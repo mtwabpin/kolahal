@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -66,9 +69,6 @@ import com.mtwabpin.kolahal.terminal.LivePreview
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UndoOffer
-import com.mtwabpin.kolahal.ui.homeCutout
-import com.mtwabpin.kolahal.ui.homeNavigationBar
-import com.mtwabpin.kolahal.ui.homeStatusBar
 import com.mtwabpin.kolahal.ui.home.HeldNotice
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
@@ -173,9 +173,9 @@ internal fun TtyHome(
                     ),
                     marked = shader != Modifier || played != Modifier,
                 )
-                .windowInsetsPadding(WindowInsets.homeStatusBar.union(WindowInsets.homeCutout).only(WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
                 .windowInsetsPadding(
-                    WindowInsets.homeNavigationBar
+                    WindowInsets.navigationBars
                         .add(WindowInsets(bottom = remember(configVersion) { config[Keys.PROMPT_BOTTOM_PADDING].dp }))
                         .union(WindowInsets.ime),
                 )
@@ -196,7 +196,7 @@ internal fun TtyHome(
                 onTarget = calls.onHeaderTap,
                 onProfileTap = calls.onProfileTap,
                 onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
-            ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.homeStatusBar.union(WindowInsets.homeCutout)))
+            ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
             // What's playing and the pinned status lines; hidden while typing, so the suggestions have the room.
             AnimatedVisibility(
                 visible = !searching,
