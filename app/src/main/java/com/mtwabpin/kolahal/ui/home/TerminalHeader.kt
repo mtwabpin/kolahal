@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
@@ -52,10 +55,6 @@ import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.HeaderPart
 import com.mtwabpin.kolahal.terminal.HeaderTarget
 import com.mtwabpin.kolahal.terminal.headerParts
-import com.mtwabpin.kolahal.ui.homeCutout
-import com.mtwabpin.kolahal.ui.homeStatusBar
-import com.mtwabpin.kolahal.ui.homeStatusBarSpace
-import com.mtwabpin.kolahal.ui.rememberTopRoom
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
 import com.mtwabpin.kolahal.ui.theme.ScreenCorners
@@ -355,16 +354,16 @@ internal fun Header(
     val bold = Term.small.copy(color = Term.fg, fontWeight = FontWeight.Bold)
     val iconSize = (Term.fontSize + 1).dp
 
-    // The band beside the camera: the cutout's height when `screen.hide-bars` hides the status bar. The
-    // bar's room follows the setting, not the bar at the moment ([rememberTopRoom]): the line stays put
-    // while the bar shows for a while.
+    // The band beside the camera: the cutout's height when the status bar is hidden.
     val density = LocalDensity.current
-    val room = rememberTopRoom()
-    val barTop = room.bar
-    val band = if (preview || belowBar) 0 else (room.cutout - barTop).coerceAtLeast(0)
+    val barTop = WindowInsets.statusBars.getTop(density)
+    val band =
+        if (preview || belowBar) 0 else (WindowInsets.displayCutout.getTop(density) - barTop).coerceAtLeast(
+            0
+        )
     // Below the bar: keep the status bar's space (shown or hidden) and the camera's space clear above the line.
     val topInsets =
-        if (belowBar) WindowInsets.homeStatusBarSpace.union(WindowInsets.homeCutout) else WindowInsets.homeStatusBar
+        if (belowBar) WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout) else WindowInsets.statusBars
     // One line of text (or an icon, if taller) with `header.padding` above and below it; beside the
     // camera, at least the band's height.
     val height = with(density) {

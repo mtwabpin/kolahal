@@ -7,15 +7,11 @@ import android.view.View
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -62,11 +58,9 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
-import com.mtwabpin.kolahal.ui.homeCutout
-import com.mtwabpin.kolahal.ui.homeNavigationBar
-import com.mtwabpin.kolahal.ui.homeStatusBar
 import com.mtwabpin.kolahal.ui.home.HomeAppSelector
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.widgets.KolahalWidgetView
 import com.mtwabpin.kolahal.widgets.PlacedWidget
@@ -321,8 +315,8 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
             Box(
                 Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.homeStatusBar.union(WindowInsets.homeCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .windowInsetsPadding(WindowInsets.homeNavigationBar)
+                    .cutoutSafePadding()
+                    .navigationBarsPadding()
                     .onGloballyPositioned { top = it.positionInWindow().y }) {
                 HomeAppSelector(
                     vm,
@@ -376,7 +370,7 @@ private fun WidgetPanelContent(
         Modifier
             .fillMaxSize()
             .belowWidgetsStrip()
-            .windowInsetsPadding(WindowInsets.homeNavigationBar)
+            .navigationBarsPadding()
             // How tall the widgets show without scrolling, less the grid's 4 dp above and below: in Arrange
             // widgets, a widget can be dropped down to there (WidgetHost.measuredPageHeightDp).
             .onSizeChanged {

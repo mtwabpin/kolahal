@@ -824,36 +824,4 @@ class HomeScreenTest {
             assertEquals((keys + by).value, icon().value, 1f)
         }
     }
-
-    /**
-     * `screen.hide-bars both`, home in the gui style: the header and the prompt are in place from the
-     * first frame, and stay put while the window hides the bars and when they show again for a while
-     * ([com.mtwabpin.kolahal.ui.BarRoom]). On a fresh start the bars show until the window hides them:
-     * the prompt used to jump up for the navigation bar, then ease back down (29 November 2026).
-     */
-    @Test
-    fun withTheBarsHiddenTheLogNeverMoves() {
-        config.set(Keys.HOME_STYLE, "gui")
-        config.set(Keys.HEADER_SHOW, "on")
-        val bars = com.mtwabpin.kolahal.ui.WindowBars(compose)
-        val vm = vms.terminal(app)
-        compose.setContent {
-            bars.Watch()
-            KolahalTheme {
-                CompositionLocalProvider(com.mtwabpin.kolahal.ui.LocalBarsSetting provides com.mtwabpin.kolahal.ui.HiddenBars.BOTH) {
-                    Box(Modifier.fillMaxSize()) { TerminalScreen(vm) }
-                }
-            }
-        }
-        // The keyboard comes up for the focused prompt and would move it.
-        bars.keyboardDown()
-        fun place() = listOf("header", "prompt").map {
-            compose.onNodeWithTag(it, useUnmergedTree = true).getUnclippedBoundsInRoot().let { b -> it to listOf(b.top, b.bottom) }
-        }
-        val first = place()
-        bars.set(com.mtwabpin.kolahal.ui.HiddenBars.BOTH)
-        assertEquals("after the bars hid", first, place())
-        bars.set(com.mtwabpin.kolahal.ui.HiddenBars.NONE)
-        assertEquals("while the bars show", first, place())
-    }
 }

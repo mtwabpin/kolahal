@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -32,9 +31,6 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.HeaderTarget
-import com.mtwabpin.kolahal.ui.HiddenBars
-import com.mtwabpin.kolahal.ui.LocalBarsSetting
-import com.mtwabpin.kolahal.ui.WindowBars
 import com.mtwabpin.kolahal.ui.theme.HomePage
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -347,45 +343,5 @@ class TerminalHeaderTest {
             assertEquals((time + by).value, left("header-time").value, 1f)
             assertEquals((battery + by).value, left("header-battery").value, 1f)
         }
-    }
-
-    /**
-     * `screen.hide-bars status`: the header sits beside the camera from its first frame, and stays put
-     * while the window hides the status bar and when the bar shows again for a while ([BarRoom]). On a
-     * fresh start the bar shows until the window hides it: home used to drop for it, then jump back
-     * up (29 November 2026).
-     */
-    @Test
-    fun withTheStatusBarHiddenTheHeaderNeverMoves() {
-        val bars = WindowBars(compose)
-        val heights = mutableListOf<Int>()
-        compose.setContent {
-            bars.Watch()
-            KolahalTheme {
-                CompositionLocalProvider(LocalTopCorners provides corners, LocalBarsSetting provides HiddenBars.STATUS) {
-                    Box(Modifier.width(400.dp).onSizeChanged { heights += it.height }) {
-                        Header(
-                            status = status,
-                            unlocks = 7,
-                            profiles = emptyList(),
-                            todoCount = todos,
-                            config = config,
-                            version = version,
-                            onTarget = {},
-                            onProfileTap = {},
-                            onSwipeDown = {},
-                        )
-                    }
-                }
-            }
-        }
-        fun place() = compose.onNodeWithTag("header").getUnclippedBoundsInRoot()
-        val first = place()
-        bars.set(HiddenBars.STATUS)
-        assertEquals("after the bar hid", first, place())
-        bars.set(HiddenBars.NONE)
-        assertEquals("while the bar shows", first, place())
-        // The first frame already had the band's height: it wasn't measured without the camera first.
-        assertEquals("the header's heights, frame by frame: $heights", 1, heights.size)
     }
 }
