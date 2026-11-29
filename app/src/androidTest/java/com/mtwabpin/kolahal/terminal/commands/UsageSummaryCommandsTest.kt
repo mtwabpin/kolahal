@@ -57,7 +57,7 @@ class UsageSummaryCommandsTest {
         rows.forEach { row ->
             assertTrue(
                 row.text,
-                Regex("\\d+ (days?|weeks?|months?|years?) +\\d+ \\w+( \\d{4})? +(\\d+h )?\\d+m").matches(
+                Regex("\\d+ (days?|weeks?|months?|years?) +\\d+ \\w+( \\d{4})? +(\\d+h( \\d+m)?|\\d+m)").matches(
                     row.text
                 )
             )
@@ -76,7 +76,7 @@ class UsageSummaryCommandsTest {
             if (shown.size == 1 && shown.single().startsWith("No usage recorded")) continue
             assertTrue(
                 shown.first(),
-                Regex("≈(\\d+h )?\\d+m A day .*Total").containsMatchIn(shown.first())
+                Regex("≈(\\d+h( \\d+m)?|\\d+m) A day .*Total").containsMatchIn(shown.first())
             )
             assertTrue(shown.toString(), shown.none { it.startsWith("Android's") })
             // A row for each week or month, with its total and its time a day.
