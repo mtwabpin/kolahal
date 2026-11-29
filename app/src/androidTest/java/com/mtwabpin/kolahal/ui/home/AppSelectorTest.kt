@@ -18,7 +18,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
@@ -610,11 +610,15 @@ class AppSelectorTest {
         assertEquals("${a.value} to ${b.value}", 56f, top(b.value) - top(a.value), 1f)
     }
 
-    /** The gaps between the tops of the list's rows, against a plain one. */
+    /**
+     * The gaps between the tops of the list's rows, against a plain one. Only rows the list placed: it also keeps
+     * rows composed past its ends, unplaced, and their bounds are NaN.
+     */
     private fun gaps(): List<Float> {
         val rows = compose.onNodeWithTag("app-selector-panel").onChildren()
         val tops =
-            rows.fetchSemanticsNodes().indices.map { i -> rows[i].getUnclippedBoundsInRoot().top.value }
+            rows.fetchSemanticsNodes().indices.filter { i -> rows[i].fetchSemanticsNode().layoutInfo.isPlaced }
+                .map { i -> rows[i].getUnclippedBoundsInRoot().top.value }
                 .sorted()
         val gaps = tops.zipWithNext { a, b -> b - a }
         val plain = gaps.sorted()[gaps.size / 2]
