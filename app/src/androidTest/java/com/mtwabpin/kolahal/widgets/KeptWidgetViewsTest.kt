@@ -3,7 +3,7 @@ package com.mtwabpin.kolahal.widgets
 import android.os.Build
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertNotNull

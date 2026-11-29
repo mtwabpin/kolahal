@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -180,6 +180,8 @@ class ScriptScreenHomeTest {
         open(vm, s)
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { vm.ttyScreen.value == null }
+        // The screen stops as it leaves the composition: the rule's composition runs only while the test waits on it.
+        compose.waitForIdle()
         assertEquals(listOf("ss stopped"), lines(1))
     }
 

@@ -9,7 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -225,11 +225,14 @@ class ScriptEditorTest {
         assertEquals(code.count { it == '\n' } + 1, codeLayout().lineCount)
     }
 
-    /** A big script is colored around the view, and the colors follow once it's scrolled elsewhere. */
+    /**
+     * A big script is colored around the view, and the colors follow once it's scrolled elsewhere.
+     * It opens with the cursor at its end, in view, so the test first goes to the top.
+     */
     @Test
     fun aBigScriptIsColoredAroundTheView() {
-        val code = List(1_500) { "local x$it = $it -- line" }.joinToString("\n")
-        show(code)
+        val code = bigCode
+        showAtTopWithTheCursor(code)
         compose.waitForIdle()
         val top = coloredLines(code)
         assertTrue("top: ${top.min()}..${top.max()}", 0 in top && top.max() < 400)

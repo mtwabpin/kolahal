@@ -22,8 +22,10 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -632,6 +634,30 @@ class TtyShaderTest {
     }
 
     /**
+     * Each app icon the open list shows whole, by the app's row (its text), highest first: where it is, and the
+     * color in its middle, as the screen shows it.
+     */
+    private fun wholeIcons(): List<Triple<String, Rect, Color>> {
+        val nodes = icons().fetchSemanticsNodes()
+        // A row is one clickable node: its text is in the merged tree, under the same id.
+        val rows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().associateBy { it.id }
+        fun app(icon: androidx.compose.ui.semantics.SemanticsNode): String {
+            var p = icon.parent
+            while (p != null && p.id !in rows) p = p.parent
+            val row = checkNotNull(p?.let { rows[it.id] }) { "an icon outside a row" }
+            return (row.config.getOrElseNullable(SemanticsProperties.Text) { null }.orEmpty() +
+                    row.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }.orEmpty()).joinToString()
+        }
+        return nodes.indices
+            .filter { nodes[it].boundsInRoot.let { b -> b.width > 0f && b.height >= b.width - 1f } }
+            .sortedBy { nodes[it].boundsInRoot.top }
+            .map { i ->
+                val picture = icons()[i].captureToImage().toPixelMap()
+                Triple(app(nodes[i]), nodes[i].boundsInRoot, picture[picture.width / 2, picture.height / 2])
+            }
+    }
+
+    /**
      * A shader that isn't for text (a scene) takes the page and faint text apart by their color, and would
      * wash out an app icon high on the screen: the app selector is drawn over its picture, and an icon looks
      * as it does with no shader.
@@ -644,17 +670,21 @@ class TtyShaderTest {
         useFill(text = false)
         openSelector()
         // Its icon loads in the background: until then the shader's picture shows where it goes.
-        var over: Pair<Rect, Color>? = null
-        compose.waitFor("the icon is drawn through the shader") {
-            topIcon()?.also { over = it }?.second?.let { !isFill(it) } == true
-        }
-        // The same icon with no shader. Without it, the selector is built again, closed.
+        compose.waitFor("the icon is drawn through the shader") { topIcon()?.second?.let { !isFill(it) } == true }
+        compose.waitForIdle()
+        val over = wholeIcons()
+        assertFalse("the highest icon is drawn through the shader", isFill(over.first().third))
+        // The same icon with no shader. Without it, the selector is built again, closed. Where the list comes to
+        // rest after the slide varies by a part of a row, so the icon is found by its app, not by its place.
         config.set(Keys.SCREEN_SHADER, "off")
         compose.waitFor("the shader is still drawn") { drawn().isEmpty() }
         if (compose.onAllNodesWithTag("app-selector-panel").fetchSemanticsNodes().isEmpty()) openSelector()
-        val plain = checkNotNull(topIcon()) { "no icon shows whole" }
-        assertEquals("another icon is highest", plain.first, over!!.first)
-        val (a, b) = plain.second to over!!.second
+        val plain = checkNotNull(wholeIcons().firstOrNull()) { "no icon shows whole" }
+        assertTrue("the icon's row has its app's name", plain.first.isNotBlank())
+        val same = checkNotNull(over.firstOrNull { it.first == plain.first }) {
+            "${plain.first} isn't shown whole over the shader: ${over.map { it.first }}"
+        }
+        val (a, b) = plain.third to same.third
         for ((x, y) in listOf(a.red to b.red, a.green to b.green, a.blue to b.blue)) {
             assertEquals("$b over the shader, $a without it", x, y, 0.02f)
         }
