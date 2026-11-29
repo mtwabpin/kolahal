@@ -1,0 +1,3 @@
+What's new:
+• Home stays still as it opens: after sleep or a restart, the widgets page and the log's prompt no longer jump when a bar is set to hidden.
+• A bar you swipe in draws over home instead of moving it.
