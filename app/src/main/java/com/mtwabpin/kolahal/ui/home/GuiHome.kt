@@ -23,17 +23,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -95,6 +92,9 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.terminal.UndoOffer
 import com.mtwabpin.kolahal.terminal.tty.screens.LogDecode
+import com.mtwabpin.kolahal.ui.homeCutout
+import com.mtwabpin.kolahal.ui.homeNavigationBar
+import com.mtwabpin.kolahal.ui.homeStatusBar
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.OverShaderBox
@@ -226,14 +226,15 @@ internal fun GuiHome(
             .then(if (decode == null) Modifier else decodeArea.only)
             // No top padding here: the header fills the band beside the camera.
             .windowInsetsPadding(
-                WindowInsets.statusBars.union(WindowInsets.displayCutout)
+                WindowInsets.homeStatusBar.union(WindowInsets.homeCutout)
                     .only(WindowInsetsSides.Horizontal)
             )
             // prompt.bottom-padding: space under the lowest row (the prompt, or a key bar shown always),
             // clear of rounded screen corners. The keyboard takes the larger of the two, so while
             // typing the space is under the keyboard, and it shrinks and grows with its animation.
+            // The bars' room follows screen.hide-bars ([homeNavigationBar]): nothing moves while a bar shows or hides.
             .windowInsetsPadding(
-                WindowInsets.navigationBars
+                WindowInsets.homeNavigationBar
                     .add(WindowInsets(bottom = remember(configVersion) { config[Keys.PROMPT_BOTTOM_PADDING].dp }))
                     .union(WindowInsets.ime),
             )
@@ -254,7 +255,7 @@ internal fun GuiHome(
             onTarget = calls.onHeaderTap,
             onProfileTap = calls.onProfileTap,
             onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
-        ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
+        ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.homeStatusBar.union(WindowInsets.homeCutout)))
         // What's playing and the pinned status lines, shown in turns.
         androidx.compose.animation.AnimatedVisibility(
             visible = !searching,

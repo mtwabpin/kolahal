@@ -14,11 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -57,6 +54,10 @@ import com.mtwabpin.kolahal.terminal.headerParts
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.PinnedCells
 import com.mtwabpin.kolahal.terminal.tty.filledCells
+import com.mtwabpin.kolahal.ui.homeCutout
+import com.mtwabpin.kolahal.ui.homeStatusBar
+import com.mtwabpin.kolahal.ui.homeStatusBarSpace
+import com.mtwabpin.kolahal.ui.rememberTopRoom
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
 import com.mtwabpin.kolahal.ui.home.rememberNow
@@ -105,10 +106,12 @@ internal fun TtyHeader(
     val belowBar = remember(version) { config[Keys.HEADER_BELOW_BAR] }
     val padding = remember(version) { config[Keys.HEADER_PADDING].dp }
     val density = LocalDensity.current
-    val barTop = WindowInsets.statusBars.getTop(density)
-    // The band beside the camera: the cutout's height when the status bar is hidden.
-    val band = if (belowBar) 0 else (WindowInsets.displayCutout.getTop(density) - barTop).coerceAtLeast(0)
-    val topInsets = if (belowBar) WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout) else WindowInsets.statusBars
+    // The bar's room follows `screen.hide-bars`, not the bar at the moment ([rememberTopRoom]).
+    val room = rememberTopRoom()
+    val barTop = room.bar
+    // The band beside the camera: the cutout's height when the setting hides the status bar.
+    val band = if (belowBar) 0 else (room.cutout - barTop).coerceAtLeast(0)
+    val topInsets = if (belowBar) WindowInsets.homeStatusBarSpace.union(WindowInsets.homeCutout) else WindowInsets.homeStatusBar
     val height = maxOf(band, frame.cellH + 2 * with(density) { padding.roundToPx() })
     val view = LocalView.current
     val cutouts = remember(band, barTop, view) {

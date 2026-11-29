@@ -6,12 +6,10 @@ package com.mtwabpin.kolahal.ui.widgets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
@@ -43,7 +41,10 @@ import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.ui.home.bandCutouts
+import com.mtwabpin.kolahal.ui.homeCutout
+import com.mtwabpin.kolahal.ui.homeStatusBar
 import com.mtwabpin.kolahal.ui.home.lineZones
+import com.mtwabpin.kolahal.ui.rememberTopRoom
 import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.windowTopCorners
@@ -72,7 +73,7 @@ internal object WidgetsStripLayout {
     }
 
     /**
-     * Which place the strip has, from the status bar's top inset ([barTop], 0 while the bar is hidden)
+     * Which place the strip has, from the status bar's room at the top ([barTop], 0 where `screen.hide-bars` hides it)
      * and the camera cutout's ([cutoutTop]). It doesn't follow `header.below-bar`: on, that setting
      * keeps the bar's height empty even while the bar is hidden.
      */
@@ -179,19 +180,22 @@ private val NAME_GAP = 8.dp
 /** The page's name in the strip. */
 private fun nameStyle(): TextStyle = Term.small.copy(color = Term.prompt, fontWeight = FontWeight.Bold)
 
-/** The strip for the window's insets now ([WidgetsStripLayout.span]). */
+/**
+ * The strip for home's room at the top ([WidgetsStripLayout.span]): as `screen.hide-bars` says, not as
+ * the status bar shows at the moment ([rememberTopRoom]), so the strip and the cards stay put while it
+ * shows and hides.
+ */
 @Composable
 internal fun rememberStripSpan(): WidgetsStripLayout.Span {
     val density = LocalDensity.current
-    val barTop = WindowInsets.statusBars.getTop(density)
-    val cutoutTop = WindowInsets.displayCutout.getTop(density)
+    val room = rememberTopRoom()
     val line = with(density) { maxOf(STRIP_HEIGHT.roundToPx(), nameStyle().lineHeight.roundToPx()) }
-    return WidgetsStripLayout.span(barTop, cutoutTop, line)
+    return WidgetsStripLayout.span(room.bar, room.cutout, line)
 }
 
-/** The insets at the sides that a widgets page and its strip keep clear: the status bar's and the camera's. */
+/** The insets at the sides that a widgets page and its strip keep clear: the status bar's ([homeStatusBar]) and the camera's. */
 @Composable
-private fun sideInsets() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+private fun sideInsets() = WindowInsets.homeStatusBar.union(WindowInsets.homeCutout).only(WindowInsetsSides.Horizontal)
 
 /**
  * A widgets page's room for the strip ([WidgetsStrip]): the strip's height at the top, under it the
@@ -243,8 +247,7 @@ internal fun WidgetsStrip(
 
     val density = LocalDensity.current
     val span = rememberStripSpan()
-    val barTop = WindowInsets.statusBars.getTop(density)
-    val cutoutTop = WindowInsets.displayCutout.getTop(density)
+    val (barTop, cutoutTop) = rememberTopRoom()
     val view = LocalView.current
     // The camera's x ranges across the line: only beside the camera.
     val cutouts = remember(span, barTop, cutoutTop, view) {

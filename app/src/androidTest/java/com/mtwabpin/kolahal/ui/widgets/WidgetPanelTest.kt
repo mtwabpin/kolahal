@@ -5,10 +5,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +23,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.HiddenBars
+import com.mtwabpin.kolahal.ui.LocalBarsSetting
+import com.mtwabpin.kolahal.ui.WindowBars
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.widgets.KolahalWidgetView
 import com.mtwabpin.kolahal.widgets.TestWidgets
@@ -160,5 +166,37 @@ class WidgetPanelTest {
         }
         compose.onNodeWithText(REMOVE_PAGE).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(-1, com.mtwabpin.kolahal.widgets.WidgetPages.indexOf(widgets.pages.value, location)) }
+    }
+
+    /**
+     * `screen.hide-bars both`: the page's strip and content are in place from the first frame, and
+     * stay put while the window hides the bars and when they show again for a while ([BarRoom]). On a
+     * fresh start the bars show until the window hides them: the cards used to drop for the status
+     * bar, then jump back up (29 November 2026).
+     */
+    @Test
+    fun withTheBarsHiddenThePageNeverMoves() {
+        assumeTrue("widgets were placed before the test", widgets.widgets.value.isEmpty())
+        widgets.chosen()
+        val bars = WindowBars(compose)
+        val spans = mutableListOf<WidgetsStripLayout.Span>()
+        lateinit var vm: TerminalViewModel
+        compose.runOnUiThread { vm = vms.terminal(app) }
+        compose.setContent {
+            bars.Watch()
+            CompositionLocalProvider(LocalBarsSetting provides HiddenBars.BOTH) {
+                // The strip's place, as each composition finds it: the first one too.
+                val span = rememberStripSpan()
+                SideEffect { if (spans.lastOrNull() != span) spans += span }
+                WidgetPanel(vm, com.mtwabpin.kolahal.widgets.WidgetLocation.PANEL)
+            }
+        }
+        fun place() = compose.onNodeWithText("No widgets yet").getUnclippedBoundsInRoot()
+        val first = place()
+        bars.set(HiddenBars.BOTH)
+        assertEquals("after the bars hid", first, place())
+        bars.set(HiddenBars.NONE)
+        assertEquals("while the bars show", first, place())
+        assertEquals("the strip's places, composition by composition", 1, spans.size)
     }
 }
