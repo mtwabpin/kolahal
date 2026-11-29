@@ -17,8 +17,10 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -53,6 +55,7 @@ import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.CreateTextFile
 import com.mtwabpin.kolahal.ui.HiddenBars
 import com.mtwabpin.kolahal.ui.HidesBars
+import com.mtwabpin.kolahal.ui.LocalBarsSetting
 import com.mtwabpin.kolahal.ui.TextEditorActivity
 import com.mtwabpin.kolahal.ui.editor.ScriptEditor
 import com.mtwabpin.kolahal.ui.editor.ShaderEditor
@@ -102,6 +105,9 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     // Every sheet and dialog over home and the other screens hides what home hides (DialogBars).
     override val hiddenBars: HiddenBars get() = HiddenBars.of(vm.config[Keys.SCREEN_HIDE_BARS])
+
+    /** What [applyBars] last applied, for home's layout (LocalBarsSetting): it changes with the setting. */
+    private val barsSetting = mutableStateOf(HiddenBars.NONE)
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -278,6 +284,11 @@ class MainActivity : ComponentActivity(), HidesBars {
         followTheme()
         handleEvents()
         setHomeContent()
+        // Hide the bars as early as the window allows: the first frame is drawn without them where it
+        // can be (Android hands a window its bars only once it is in front, so on a fresh start they can
+        // still show for a moment; home's layout doesn't move for them, BarRoom). onResume and focus
+        // apply it again.
+        applyBars()
     }
 
     /**
@@ -357,160 +368,164 @@ class MainActivity : ComponentActivity(), HidesBars {
      */
     private fun setHomeContent() {
         setContent {
-            KolahalTheme {
-                // GUI screens keep their state (filters, search, scroll) while the editor or another
-                // screen is in front. Going home resets them.
-                val saved = rememberSaveableStateHolder()
-                val editing by vm.editing.collectAsStateWithLifecycle()
-                val script = editing
-                val editingShader by vm.shaderActions.editing.collectAsStateWithLifecycle()
-                val shader = editingShader
-                // A launcher never "goes back" from the home screen. The editor installs its own handler.
-                BackHandler(enabled = script == null) { }
-                if (script != null) {
-                    val jumpLine by vm.editLine.collectAsStateWithLifecycle()
-                    // The stored copy has the last run's time and result, for the editor's run feedback.
-                    val scriptList by vm.scriptList.collectAsStateWithLifecycle()
-                    val stored = scriptList.firstOrNull { it.id == script.id }
-                    // When the window shows the phone's wallpaper (log.wallpaper, widgets.wallpaper),
-                    // everything except home stays solid.
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .background(Term.bg),
-                    ) {
-                        ScriptEditor(
-                            script = script,
-                            jumpToLine = jumpLine,
-                            lastRun = stored?.lastRun,
-                            lastStatus = stored?.lastStatus,
-                            onSave = { code, done -> vm.saveScript(script, code, done) },
-                            onRun = { code, args, event, done ->
-                                vm.runScript(
-                                    script,
-                                    code,
-                                    args,
-                                    event,
-                                    done
-                                )
-                            },
-                            runLines = { since -> vm.runLines(script.name, since) },
-                            onClose = vm::closeEditor,
-                        )
-                    }
-                } else if (shader != null) {
-                    // A shader's code, from its sheet or `shader edit`. Solid, as the script editor is.
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .background(Term.bg),
-                    ) {
-                        ShaderEditor(
-                            name = shader.name,
-                            code = shader.code,
-                            bundled = shader.bundled,
-                            onSave = { code -> vm.shaderActions.save(shader.name, code) },
-                            onClose = vm.shaderActions::closeEditor,
-                        )
-                    }
-                } else {
-                    val screen by vm.screen.collectAsStateWithLifecycle()
-                    LaunchedEffect(screen) {
-                        if (screen == Screen.TERMINAL) Screen.entries.forEach { saved.removeState(it.name) }
-                    }
-                    if (screen == Screen.TERMINAL) HomePager(vm) {
-                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                            TerminalScreen(vm)
-                            // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
-                            HomeScreenOverlay(vm)
-                        }
-                    } else saved.SaveableStateProvider(screen.name) {
+            // screen.hide-bars, for home's layout: the bars' room follows the setting, not whether a bar
+            // shows at the moment (BarRoom), so nothing moves while the window hides them.
+            CompositionLocalProvider(LocalBarsSetting provides barsSetting.value) {
+                KolahalTheme {
+                    // GUI screens keep their state (filters, search, scroll) while the editor or another
+                    // screen is in front. Going home resets them.
+                    val saved = rememberSaveableStateHolder()
+                    val editing by vm.editing.collectAsStateWithLifecycle()
+                    val script = editing
+                    val editingShader by vm.shaderActions.editing.collectAsStateWithLifecycle()
+                    val shader = editingShader
+                    // A launcher never "goes back" from the home screen. The editor installs its own handler.
+                    BackHandler(enabled = script == null) { }
+                    if (script != null) {
+                        val jumpLine by vm.editLine.collectAsStateWithLifecycle()
+                        // The stored copy has the last run's time and result, for the editor's run feedback.
+                        val scriptList by vm.scriptList.collectAsStateWithLifecycle()
+                        val stored = scriptList.firstOrNull { it.id == script.id }
+                        // When the window shows the phone's wallpaper (log.wallpaper, widgets.wallpaper),
+                        // everything except home stays solid.
                         androidx.compose.foundation.layout.Box(
-                            // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
-                            // through them while you hold the eye button.
                             androidx.compose.ui.Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
-                                        Term.bg
-                                    ),
-                                ),
+                                .background(Term.bg),
                         ) {
-                            when (screen) {
-                                // A screen asks for a picker or a permission through vm.events (above). Only the
-                                // widget screens get a callback, because adding a widget needs this activity.
-                                Screen.SETTINGS -> SettingsOverHome(vm)
-                                Screen.SCRIPTS -> ScriptsScreen(vm)
-                                Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
-                                Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(
-                                    vm
-                                )
+                            ScriptEditor(
+                                script = script,
+                                jumpToLine = jumpLine,
+                                lastRun = stored?.lastRun,
+                                lastStatus = stored?.lastStatus,
+                                onSave = { code, done -> vm.saveScript(script, code, done) },
+                                onRun = { code, args, event, done ->
+                                    vm.runScript(
+                                        script,
+                                        code,
+                                        args,
+                                        event,
+                                        done
+                                    )
+                                },
+                                runLines = { since -> vm.runLines(script.name, since) },
+                                onClose = vm::closeEditor,
+                            )
+                        }
+                    } else if (shader != null) {
+                        // A shader's code, from its sheet or `shader edit`. Solid, as the script editor is.
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .background(Term.bg),
+                        ) {
+                            ShaderEditor(
+                                name = shader.name,
+                                code = shader.code,
+                                bundled = shader.bundled,
+                                onSave = { code -> vm.shaderActions.save(shader.name, code) },
+                                onClose = vm.shaderActions::closeEditor,
+                            )
+                        }
+                    } else {
+                        val screen by vm.screen.collectAsStateWithLifecycle()
+                        LaunchedEffect(screen) {
+                            if (screen == Screen.TERMINAL) Screen.entries.forEach { saved.removeState(it.name) }
+                        }
+                        if (screen == Screen.TERMINAL) HomePager(vm) {
+                            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                TerminalScreen(vm)
+                                // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
+                                HomeScreenOverlay(vm)
+                            }
+                        } else saved.SaveableStateProvider(screen.name) {
+                            androidx.compose.foundation.layout.Box(
+                                // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
+                                // through them while you hold the eye button.
+                                androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .then(
+                                        if (screen == Screen.SETTINGS || screen == Screen.SHADERS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
+                                            Term.bg
+                                        ),
+                                    ),
+                            ) {
+                                when (screen) {
+                                    // A screen asks for a picker or a permission through vm.events (above). Only the
+                                    // widget screens get a callback, because adding a widget needs this activity.
+                                    Screen.SETTINGS -> SettingsOverHome(vm)
+                                    Screen.SCRIPTS -> ScriptsScreen(vm)
+                                    Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
+                                    Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(
+                                        vm
+                                    )
 
-                                Screen.SHADERS -> ShadersOverHome(vm)
+                                    Screen.SHADERS -> ShadersOverHome(vm)
 
-                                Screen.GET_SHADERS -> GetShadersScreen(
-                                    vm.shaderActions,
-                                    vm.notice,
-                                    open = vm::openScreen,
-                                    onBack = vm::closeScreen
-                                )
+                                    Screen.GET_SHADERS -> GetShadersScreen(
+                                        vm.shaderActions,
+                                        vm.notice,
+                                        open = vm::openScreen,
+                                        onBack = vm::closeScreen
+                                    )
 
-                                Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(
-                                    vm
-                                )
+                                    Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(
+                                        vm
+                                    )
 
-                                Screen.FEEDS -> FeedsScreen(vm)
-                                Screen.SETUP -> SetupScreen(vm)
-                                Screen.ONBOARDING -> OnboardingScreen(vm)
-                                Screen.WIDGETS -> WidgetsScreen(
-                                    vm,
-                                    onSettings = { widgetBinder.reconfigure(it) },
-                                    onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
+                                    Screen.FEEDS -> FeedsScreen(vm)
+                                    Screen.SETUP -> SetupScreen(vm)
+                                    Screen.ONBOARDING -> OnboardingScreen(vm)
+                                    Screen.WIDGETS -> WidgetsScreen(
+                                        vm,
+                                        onSettings = { widgetBinder.reconfigure(it) },
+                                        onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
 
-                                Screen.WIDGET_PICKER -> WidgetPickerScreen(
-                                    vm,
-                                    onPick = { widgetBinder.add(it) })
+                                    Screen.WIDGET_PICKER -> WidgetPickerScreen(
+                                        vm,
+                                        onPick = { widgetBinder.add(it) })
 
-                                Screen.WIDGET_SETTINGS -> WidgetSettingsScreen(vm)
+                                    Screen.WIDGET_SETTINGS -> WidgetSettingsScreen(vm)
 
-                                Screen.THEME_BUILDER -> ThemeBuilderScreen(
-                                    vm
-                                )
+                                    Screen.THEME_BUILDER -> ThemeBuilderScreen(
+                                        vm
+                                    )
 
-                                Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
-                                Screen.HOME_PAGES -> HomePagesScreen(vm)
-                                // Lab's picture composer (data/Lab.kt).
-                                Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
-                                Screen.TERMINAL -> Unit
+                                    Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
+                                    Screen.HOME_PAGES -> HomePagesScreen(vm)
+                                    // Lab's picture composer (data/Lab.kt).
+                                    Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
+                                    Screen.TERMINAL -> Unit
+                                }
                             }
                         }
                     }
-                }
-                // `allow read-notifications` from the prompt, Setup or the tour shows this dialog over whatever screen is open.
-                val askingNotifications by vm.notificationAccessAsk.collectAsStateWithLifecycle()
-                if (askingNotifications) NotificationAccessDialog(
-                    onAllow = { vm.answerNotificationAccess(true) },
-                    onDismiss = { vm.answerNotificationAccess(false) },
-                )
-                // `allow overlay` from the prompt, Setup or the tour, when Display over other apps isn't given.
-                val askingOverlay by vm.overlayAccessAsk.collectAsStateWithLifecycle()
-                if (askingOverlay) OverlayAccessDialog(
-                    onAllow = { vm.answerOverlayAccess(true) },
-                    onDismiss = { vm.answerOverlayAccess(false) },
-                )
-                // `allow lock` from the prompt, Setup, the tour or the line a lock leaves, while the service is off.
-                val askingLock by vm.lockAccessAsk.collectAsStateWithLifecycle()
-                if (askingLock) LockAccessDialog(
-                    onAllow = { vm.answerLockAccess(true) },
-                    onDismiss = { vm.answerLockAccess(false) },
-                )
-                // A tap on an app whose profile is paused or locked, on any page of home: resume it and open the app?
-                val resuming by vm.resumeAsk.collectAsStateWithLifecycle()
-                resuming?.let { app ->
-                    ResumeProfileDialog(
-                        app,
-                        onResume = { vm.answerResume(true) },
-                        onDismiss = { vm.answerResume(false) })
+                    // `allow read-notifications` from the prompt, Setup or the tour shows this dialog over whatever screen is open.
+                    val askingNotifications by vm.notificationAccessAsk.collectAsStateWithLifecycle()
+                    if (askingNotifications) NotificationAccessDialog(
+                        onAllow = { vm.answerNotificationAccess(true) },
+                        onDismiss = { vm.answerNotificationAccess(false) },
+                    )
+                    // `allow overlay` from the prompt, Setup or the tour, when Display over other apps isn't given.
+                    val askingOverlay by vm.overlayAccessAsk.collectAsStateWithLifecycle()
+                    if (askingOverlay) OverlayAccessDialog(
+                        onAllow = { vm.answerOverlayAccess(true) },
+                        onDismiss = { vm.answerOverlayAccess(false) },
+                    )
+                    // `allow lock` from the prompt, Setup, the tour or the line a lock leaves, while the service is off.
+                    val askingLock by vm.lockAccessAsk.collectAsStateWithLifecycle()
+                    if (askingLock) LockAccessDialog(
+                        onAllow = { vm.answerLockAccess(true) },
+                        onDismiss = { vm.answerLockAccess(false) },
+                    )
+                    // A tap on an app whose profile is paused or locked, on any page of home: resume it and open the app?
+                    val resuming by vm.resumeAsk.collectAsStateWithLifecycle()
+                    resuming?.let { app ->
+                        ResumeProfileDialog(
+                            app,
+                            onResume = { vm.answerResume(true) },
+                            onDismiss = { vm.answerResume(false) })
+                    }
                 }
             }
         }
@@ -524,6 +539,8 @@ class MainActivity : ComponentActivity(), HidesBars {
     override fun onResume() {
         super.onResume()
         vm.onResume()
+        // Back from another app, or after the screen was off: hide the bars before home draws again.
+        applyBars()
         if (hasWindowFocus()) vm.onWindowFocused()
         PackageEvents.get(this).recheck()
         CallEvents.get(this).check()
@@ -558,7 +575,10 @@ class MainActivity : ComponentActivity(), HidesBars {
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
         // A swipe from the edge shows hidden bars for a moment, then they hide again.
-        window.hideBars(hiddenBars)
+        val bars = hiddenBars
+        // Home lays out from the setting (LocalBarsSetting), so it reads the same value.
+        if (barsSetting.value != bars) barsSetting.value = bars
+        window.hideBars(bars)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

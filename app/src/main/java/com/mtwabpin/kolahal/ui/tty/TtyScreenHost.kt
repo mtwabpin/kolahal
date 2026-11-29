@@ -14,9 +14,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -73,6 +71,8 @@ import com.mtwabpin.kolahal.terminal.tty.screens.TtyKey
 import com.mtwabpin.kolahal.terminal.tty.screens.TtyScreen
 import com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
+import com.mtwabpin.kolahal.ui.homeCutout
+import com.mtwabpin.kolahal.ui.homeSystemBars
 import com.mtwabpin.kolahal.ui.theme.page
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -296,7 +296,7 @@ fun TtyScreenHost(
         Spacer(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                .windowInsetsPadding(WindowInsets.homeSystemBars.union(WindowInsets.homeCutout))
                 .onPlaced {
                     val at = it.positionInParent()
                     areaX = at.x.toInt()
