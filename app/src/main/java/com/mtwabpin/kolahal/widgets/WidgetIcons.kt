@@ -33,9 +33,11 @@ object WidgetIcons {
             "lock",
             "unlock",
             "wifi",
+            "bluetooth",
             "battery",
             "bolt",
             "torch",
+            "camera",
             "phone",
             "dnd"
         ),
