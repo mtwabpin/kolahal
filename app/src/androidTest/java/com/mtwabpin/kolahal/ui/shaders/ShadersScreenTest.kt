@@ -151,12 +151,16 @@ class ShadersScreenTest {
     private fun tapOnSheet(label: String) =
         compose.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction()).performScrollTo().performClick()
 
-    /** None, the ones that come with Kolahal and the user's own, each with what it says of itself. None is selected at first. */
+    /**
+     * None, the ones that come with Kolahal and the user's own, each with what it says of itself. None is selected at first,
+     * and Now on, at the top, says no shader is on (where shaders are drawn).
+     */
     @Test
     fun itListsThemAll() {
         Shaders.save(app, "zz-fine", fine)
         show()
         row(ShaderCatalog.OFF).assertIsSelected()
+        if (Shaders.supported) compose.onNode(hasTestTag("shader-now") and hasText("No shader is on")).assertExists()
         // The user's own come first, so they are in sight at once.
         row("zz-fine").assertExists()
         for (name in ShaderCatalog.BUNDLED) {
@@ -542,9 +546,12 @@ class ShadersScreenTest {
         compose.waitFor("lcd isn't on") { config[Keys.SCREEN_SHADER] == "lcd" }
         compose.waitForNode(hasTestTag("shader lcd") and hasText("In use"))
         row("lcd").assertIsSelected()
+        // Now on names it, with its file.
+        compose.onNode(hasTestTag("shader-now") and hasText("Pocket LCD") and hasText("lcd.agsl")).assertExists()
         row(ShaderCatalog.OFF).assertIsNotSelected().performClick()
         compose.waitFor("it is still on") { config[Keys.SCREEN_SHADER] == ShaderCatalog.OFF }
         compose.waitForIdle()
+        compose.onNode(hasTestTag("shader-now") and hasText("No shader is on")).assertExists()
         row(ShaderCatalog.OFF).assertIsSelected()
     }
 

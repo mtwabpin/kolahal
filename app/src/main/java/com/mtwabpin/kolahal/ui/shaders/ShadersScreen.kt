@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,8 +31,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,7 +53,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -105,8 +109,12 @@ import kotlinx.coroutines.launch
 
 /**
  * The Shaders tab: the shader over home and the full-screen screens (`screen.shader`).
+ * - At the top, Now on ([NowOn]): the title and file of the shader in use, or that none is.
  * - None, the shaders that come with Kolahal, then the user's own. A tap turns one on, if it compiles:
- *   otherwise the one that is on stays, and the row says why. The one in use is selected.
+ *   otherwise the one that is on stays, and the row says why. The one in use is selected: its row is rounder, with a
+ *   check at the start ([chosenShapes]).
+ * - The chips under the search field keep the shaders that pass every one that is on ([ShaderPage.matches]). They
+ *   stay chips: any number can be on at once, and nine don't fit across the screen as one group.
  * - Details, on each row, opens its sheet ([ShaderSheet]). Its Edit opens the shader's code in the editor ([onEdit]).
  * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
  *   ([TemplateSheet]).
@@ -233,6 +241,7 @@ fun ShadersScreen(
                 )
             }
             if (all == null) return@GuiListPage
+            if (Shaders.supported) item(key = "now-on") { NowOn(all.firstOrNull { it.name == inUse }, inUse) }
             item(key = "search") {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     SearchField(query, { query = it }, "Search shaders", Modifier.fillMaxWidth().testTag("shader-search"), clear = "Clear the search")
@@ -266,17 +275,14 @@ fun ShadersScreen(
                 SegmentedListItem(
                     selected = inUse == ShaderCatalog.OFF,
                     onClick = { actions.off() },
-                    shapes = segShapes(0, noneIn),
+                    shapes = chosenShapes(0, noneIn),
                     colors = segColors(),
-                    leadingContent = {
-                        RadioButton(
-                            selected = inUse == ShaderCatalog.OFF,
-                            onClick = null
-                        )
-                    },
+                    leadingContent = if (inUse == ShaderCatalog.OFF) {
+                        { Chosen() }
+                    } else null,
                     supportingContent = { Text("No shader") },
                     modifier = Modifier.testTag("shader off"),
-                ) { Text("None") }
+                ) { Text("None", fontWeight = if (inUse == ShaderCatalog.OFF) FontWeight.Bold else null) }
             }
             if (mine.isNotEmpty()) item(key = "mine") { GroupHeader("Your shaders") }
             itemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
@@ -380,19 +386,13 @@ private fun ShaderChoice(
     SegmentedListItem(
         selected = selected,
         onClick = onUse,
-        shapes = segShapes(index, count),
+        shapes = chosenShapes(index, count),
         colors = segColors(),
         enabled = Shaders.supported,
         // A one-off isn't chosen, but played: its Play is at the end, and nothing marks it at the start.
-        leadingContent = if (row.meta.once != null) null else {
-            {
-                RadioButton(
-                    selected = selected,
-                    onClick = null,
-                    enabled = Shaders.supported
-                )
-            }
-        },
+        leadingContent = if (selected && row.meta.once == null) {
+            { Chosen() }
+        } else null,
         overlineContent = {
             Text(
                 "${row.name}.${ShaderCatalog.EXT}",
@@ -438,8 +438,57 @@ private fun ShaderChoice(
             }
         },
         modifier = Modifier.testTag("shader ${row.name}"),
-    ) { Text(row.title) }
+    ) { Text(row.title, fontWeight = if (selected) FontWeight.Bold else null) }
 }
+
+/**
+ * Now on, at the top of the list: the title of the shader in use and its file, large, in a stronger container than the
+ * rows'. [row] is the one in use, null where it isn't listed; [inUse] is its name. With none on, it says so. One that
+ * was turned off says that in place of Now on, with the reason when it is known.
+ */
+@Composable
+private fun NowOn(row: ShaderRow?, inUse: String) {
+    val off = inUse == ShaderCatalog.OFF
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("shader-now"),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(
+                if (row?.turnedOff == true) ShaderPage.turnedOff(row) else "Now on",
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                if (off) "No shader is on" else row?.title ?: inUse,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+            )
+            if (!off) Text(
+                "$inUse.${ShaderCatalog.EXT}",
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+            )
+        }
+    }
+}
+
+/** At the start of the chosen row, in the radio button's place: a check. */
+@Composable
+private fun Chosen() {
+    Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary)
+}
+
+/**
+ * A row's shapes in its group ([segShapes]), but rounder while it is the one chosen: every corner as large as the
+ * group's outer ones, as a chosen row turns in Material's Expressive lists.
+ */
+@Composable
+private fun chosenShapes(index: Int, count: Int): ListItemShapes =
+    segShapes(index, count).copy(selectedShape = RoundedCornerShape(24.dp))
 
 /**
  * Play over other apps (`screen.shader-over-apps`), under the one-off shaders: a switch, as a setting's row in
