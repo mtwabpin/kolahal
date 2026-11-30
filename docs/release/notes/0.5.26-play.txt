@@ -1,0 +1,6 @@
+What's new:
+• Memory, storage, network speed and temperature can show in the header.
+• Arrange the header shows each part live.
+• Widget icons can use any of Google's Material Symbols.
+• api opens the scripting reference.
+• Now playing's album art is a choice: none (the default), on the play button, or behind the card.
