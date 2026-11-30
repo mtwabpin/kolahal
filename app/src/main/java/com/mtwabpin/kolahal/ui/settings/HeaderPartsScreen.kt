@@ -8,7 +8,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +33,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -47,11 +52,13 @@ import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.headerSide
+import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -177,6 +184,7 @@ internal fun stuck(rows: List<ArrangeRow>, index: Int, missing: Set<String>): Bo
  * - Parts are listed under Left side, Right side and Not shown.
  * - Each part has a handle. Drag it up or down; drag it past a heading to move it to another side.
  * - A live preview of the top of home shows above the list.
+ * - Each part's row shows the part live, as the header draws it, under Not shown too.
  * - For screen readers, every part has Move up, Move down and a move to each side.
  */
 @Composable
@@ -204,6 +212,10 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     val missing = rememberMissing(remember { HEADER_PART_NEEDS.values.flatten().toSet() })
     val missingNow by rememberUpdatedState(missing)
     val ask = { access: Access -> vm.runCommand(Accesses.command(access)) }
+    // Each part's row shows the part live (RowPartPreview). The monitor parts read their figures while
+    // the screen is started, those under Not shown too, so each row has its own figure to show.
+    HeaderMonitor.Hold(remember { HeaderFigures.kinds(Keys.HEADER_PARTS) })
+    val previewInputs = rememberRowPreviewInputs(vm)
     val list = rememberLazyListState()
     // The part being dragged, and its offset from the position where the list lays it out.
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -374,7 +386,32 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                                 .padding(vertical = 2.dp)
                                 .testTag("part-${row.kind}")
                                 .semantics { customActions = actions },
-                        ) { Text(title) }
+                        ) {
+                            // The name, and at the row's end on its baseline the part as the header
+                            // draws it now. The name stays on one line; the description under it wraps.
+                            // A part that needs an access says so instead, with no preview.
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .alignByBaseline(),
+                                )
+                                if (lacks.isEmpty()) RowPartPreview(
+                                    row.kind,
+                                    previewInputs,
+                                    Modifier
+                                        .padding(start = 8.dp)
+                                        // An icon alone has no baseline: four fifths of it stand above the name's.
+                                        .alignBy { m ->
+                                            m[FirstBaseline].takeIf { it != AlignmentLine.Unspecified }
+                                                ?: (m.measuredHeight * 4 / 5)
+                                        },
+                                )
+                            }
+                        }
                     }
                 }
             }
