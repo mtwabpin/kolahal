@@ -593,6 +593,44 @@ class LibraryWidgetsTest {
         }
     }
 
+    /**
+     * With a daily unlock limit, the Unlocks chart draws it as its goal, and the top of its scale
+     * takes it in, so the line shows over a quiet week; without one, no goal. `goal` and
+     * `device.unlockLimit()` need Kolahal 0.5.28, so the script asks for it.
+     */
+    @Test
+    fun unlockLimitIsTheGoal() {
+        val code = sourceFile("src/main/assets/library/unlock-chart.lua").readText()
+        assertEquals("0.5.28", ScriptMeta.requires(code))
+        assertTrue(code.contains("local limit = device.unlockLimit()"))
+        assertTrue(code.contains("if limit and limit > most then most = limit end"))
+        assertTrue(code.contains("goal = limit and { value = limit, label = \"Limit\" } or nil,"))
+        // 40 a day, a week under it: the scale's top is the limit, not the busiest day (30).
+        fun card(max: Double, summary: String, goal: Map<*, *>?) = fromLua(
+            "unlock-chart.lua",
+            luaTable(
+                "title" to "Unlocks",
+                "icon" to "unlock",
+                "value" to 8.0,
+                "label" to "Unlocks today",
+                "points" to luaList(12.0, 30.0, 8.0),
+                "style" to "bars",
+                "min" to 0.0,
+                "max" to max,
+                "labels" to luaList("Sun", "Today"),
+                "summary" to summary,
+                "goal" to goal,
+                "tap" to luaTable("args" to "week", "page" to "log", "label" to "Show the week"),
+            ),
+        ) as WidgetSpec.Chart
+        val limited = card(40.0, "Limit 40 a day. Sun 12, Mon 30, Today 8", luaTable("value" to 40.0, "label" to "Limit"))
+        assertEquals(WidgetSpec.ChartGoal(40f, "Limit"), limited.goal)
+        assertEquals(40f, limited.max)
+        assertEquals("Limit 40 a day. Sun 12, Mon 30, Today 8", limited.summary)
+        // No limit: `goal = nil` leaves the field out, as before.
+        assertEquals(null, card(30.0, "Sun 12, Mon 30, Today 8", null).goal)
+    }
+
     /** Data this month: a bar toward the plan, red when the pace is over it; with no plan, or on Android 9, a number. */
     @Test
     fun dataMonth() {

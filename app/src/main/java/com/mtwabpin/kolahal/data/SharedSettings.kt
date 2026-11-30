@@ -20,7 +20,8 @@ object SharedSettings {
         Keys.LOG_KEEP_LINES,
         Keys.DATA_PLAN,
         Keys.DATA_START_DAY,
-        Keys.USAGE_SCREEN_TIME_LIMIT
+        Keys.USAGE_SCREEN_TIME_LIMIT,
+        Keys.USAGE_UNLOCK_LIMIT
     )
 
     fun <T> get(context: Context, key: ConfigKey<T>): T {

@@ -130,9 +130,10 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 
 | Call | What it does |
 | --- | --- |
-| `device.battery()` | → `{ level, charging }`; `level` 0 to 100, or nil when unknown. |
+| `device.battery()` | → `{ level, charging }`; `level` 0 to 100 or nil. |
 | `device.network()` | → `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"`. |
-| `device.unlocks(days?)` | → today's unlock count; with `days` (1 to 30), a list of daily counts, oldest first, today last. |
+| `device.unlocks(days?)` | → today's count; `days` (1 to 30): daily counts, oldest first. |
+| `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
 | `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
 | `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it). `@uses clipboard`. |

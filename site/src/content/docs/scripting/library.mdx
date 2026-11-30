@@ -623,8 +623,11 @@ each with the days since and its size: to tidy up. It doesn't use the network. I
 ## unlock-chart
 
 **Unlocks**: a [widget](#widgets) with today's unlock count, large, over a bar for each of the last
-7 days. The oldest day comes first. It doesn't use the network, and it needs no access.
+7 days. The oldest day comes first. It doesn't use the network, and it needs no access. It works in
+Kolahal 0.5.28 and later.
 
+- With a [daily limit](/guides/apps/#daily-limits) for unlocks, the limit is a dashed line across
+  the bars, so the days over it stand above it.
 - It runs when you unlock the phone, at most once in 30 seconds. So the count is right when you
   reach the widgets page.
 - A tap on the card logs the 7 days, each with its bar, and home turns to the log.
