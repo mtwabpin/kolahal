@@ -477,7 +477,7 @@ internal fun ScriptSheet(
         }
 
         Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (copy != null && copy.canRestore) {
                 if (copy.lib != null) CompareButton { copyDialog = CopyDialog.COMPARE }
                 // Update or Reset to the source's version. An edited copy asks first; an unedited one changes at once.

@@ -435,7 +435,7 @@ internal fun OptionDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (option.choices.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         option.choices.forEach { c ->
                             FilterChip(
                                 selected = value.text == c,
