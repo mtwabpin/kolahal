@@ -267,9 +267,20 @@ sealed interface WidgetSpec {
     ) : WidgetSpec
 
     /**
+     * One of a [Chart]'s marks: a point called out, such as a release day. [at] is the point's place
+     * in the chart's [Chart.points] as kept, from 1. The parser has moved it from the place in the
+     * points as given, past the ones the cut dropped.
+     */
+    data class ChartMark(val at: Int, val label: String? = null)
+
+    /** A [Chart]'s goal: a level to reach or to stay under, such as a budget, drawn as a dashed line. */
+    data class ChartGoal(val value: Float, val label: String? = null)
+
+    /**
      * Kind `chart`: numbers over time. [style] is `line`, `bars` or `dots`: a dot for each day, the
      * last point today, laid out as a calendar (DotCalendar). [labels] name the first and the last
-     * point; dots have the days of the week instead.
+     * point; dots have the days of the week instead. [marks] call out up to 3 points, and [goal]
+     * draws a level the scale takes in. Dots have neither: they have no height scale.
      */
     data class Chart(
         override val base: WidgetBase,
@@ -281,6 +292,8 @@ sealed interface WidgetSpec {
         val label: String? = null,
         val labels: List<String> = emptyList(),
         val summary: String? = null,
+        val marks: List<ChartMark> = emptyList(),
+        val goal: ChartGoal? = null,
     ) : WidgetSpec
 
     /**
@@ -518,6 +531,7 @@ object WidgetJson {
     const val MAX_STAGES = WidgetParser.MAX_STAGES
     const val MAX_POINTS = WidgetParser.MAX_POINTS
     const val MAX_LABELS = 2
+    const val MAX_MARKS = WidgetParser.MAX_MARKS
     const val MAX_BUTTONS = WidgetParser.MAX_BUTTONS
     const val MAX_TOGGLES = WidgetParser.MAX_TOGGLES
     const val MAX_ZONES = WidgetParser.MAX_ZONES
@@ -703,6 +717,9 @@ object WidgetJson {
                 "label" to spec.label,
                 "labels" to spec.labels.takeIf { it.isNotEmpty() },
                 "summary" to spec.summary,
+                "marks" to spec.marks.takeIf { it.isNotEmpty() }
+                    ?.map { fields("at" to it.at, "label" to it.label) },
+                "goal" to spec.goal?.let { fields("value" to number(it.value), "label" to it.label) },
             )
 
             is WidgetSpec.Countdown -> fields(
@@ -1018,21 +1035,35 @@ object WidgetJson {
                 )
             }
 
-            WidgetKind.CHART -> WidgetSpec.Chart(
-                base,
-                points = (m.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite),
-                style = m.oneOf("style", "line", "bars", "dots") ?: "line",
-                min = m.number("min"),
-                max = m.number("max"),
-                value = m.text("value"),
-                label = m.text("label")?.let(StyledText::capitalized),
-                labels = m.list("labels").orEmpty().take(MAX_LABELS).map {
-                    (it as? String)?.takeIf { s ->
-                        s.length <= MAX_TEXT && !StyledText.hasMarker(s)
-                    } ?: odd()
-                }.map(StyledText::capitalized),
-                summary = m.text("summary"),
-            )
+            WidgetKind.CHART -> {
+                val points = (m.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite)
+                WidgetSpec.Chart(
+                    base,
+                    points = points,
+                    style = m.oneOf("style", "line", "bars", "dots") ?: "line",
+                    min = m.number("min"),
+                    max = m.number("max"),
+                    value = m.text("value"),
+                    label = m.text("label")?.let(StyledText::capitalized),
+                    labels = m.list("labels").orEmpty().take(MAX_LABELS).map {
+                        (it as? String)?.takeIf { s ->
+                            s.length <= MAX_TEXT && !StyledText.hasMarker(s)
+                        } ?: odd()
+                    }.map(StyledText::capitalized),
+                    summary = m.text("summary"),
+                    // A mark is on a point that is kept: the parser moved it past the cut.
+                    marks = m.list("marks").orEmpty().take(MAX_MARKS).map {
+                        val k = obj(it)
+                        val at = k.number("at")
+                            ?.takeIf { a -> a == kotlin.math.floor(a) && a >= 1f && a <= points.size }
+                            ?: odd()
+                        WidgetSpec.ChartMark(at.toInt(), k.text("label")?.let(StyledText::capitalized))
+                    },
+                    goal = m["goal"]?.let(::obj)?.let {
+                        WidgetSpec.ChartGoal(it.number("value") ?: odd(), it.text("label")?.let(StyledText::capitalized))
+                    },
+                )
+            }
 
             WidgetKind.COUNTDOWN -> WidgetSpec.Countdown(
                 base,

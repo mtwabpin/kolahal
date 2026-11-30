@@ -31,7 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -49,7 +54,10 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - A badge ([cardBadge]) is at the end of the value's line in a large card, and right after the
  *   value in a wide one; without a value, on the label's line. It never covers the plot, and it goes
  *   when the line can't hold it ([BadgedLine]). A small card leaves it out.
- * The plot has no words of its own. The card's description says the chart for a screen reader.
+ * - Marks and a goal ([ChartMarks.shown]): with their labels in a large card, the rings and the
+ *   goal's line in a wide one, left out in a small one.
+ * The plot has no words of its own but the labels of its marks and its goal. The card's
+ * description says the chart for a screen reader.
  */
 @Composable
 internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
@@ -96,7 +104,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(top = 8.dp),
-                surface
+                surface,
+                shown = ChartMarks.shown(spec, box)
             )
             if (spec.labels.isNotEmpty()) Row(
                 Modifier
@@ -144,7 +153,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                surface
+                surface,
+                shown = ChartMarks.shown(spec, box)
             )
         }
 
@@ -185,6 +195,13 @@ internal fun olderBars(role: Color): Color = role.copy(alpha = 0.4f)
  *   scale is drawn at its edge.
  * - [surface] is the color under the plot, for the dot's ring.
  * - With [soft], a line's wash fades out toward the bottom: a stat's sparkline ([Sparkline]).
+ * - [shown] are the chart's marks and goal, as its size draws them ([ChartMarks.shown]). The goal
+ *   is a dashed line in the quiet color, on the scale, which takes it in. With its label, the plot
+ *   ends short of its room by the label's width, so the label sits beside the line, on no bar and
+ *   no dot; a label that would leave the plot less than [GOAL_ROOM] of its room is left out. A mark
+ *   on a line is a ring on its point; on bars, its bar is in full color. With the labels, the plot
+ *   keeps [ChartMarks.TOP_DP] at its top for them, a line's mark has a hairline up to its label,
+ *   and of two labels that would touch the later one shows ([ChartMarks.place]).
  */
 @Composable
 internal fun Plot(
@@ -195,35 +212,67 @@ internal fun Plot(
     color: Color,
     modifier: Modifier = Modifier,
     surface: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    soft: Boolean = false
+    soft: Boolean = false,
+    shown: ChartMarks.Shown = ChartMarks.Shown.NONE,
 ) {
     val hairline = MaterialTheme.colorScheme.outlineVariant
-    val scale = remember(points, bars, min, max) { WidgetWords.scale(points, min, max, bars) }
+    val goal = shown.goal
+    val scale = remember(points, bars, min, max, goal?.value) {
+        WidgetWords.scale(points, min, max, bars, goal?.value)
+    }
+    val looks = lookColors()
+    val quiet = looks.muted
+    val measurer = rememberTextMeasurer()
+    val small = MaterialTheme.typography.labelSmall
+    val goalText = remember(goal, shown.words, small, quiet) {
+        goal?.label?.takeIf { shown.words }?.let {
+            measurer.measure(it, small.copy(color = quiet, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false)
+        }
+    }
+    val markTexts = remember(shown, small, looks.content) {
+        shown.marks.map { m ->
+            m.label?.takeIf { shown.words }?.let {
+                measurer.measure(it, small.copy(color = looks.content, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            }
+        }
+    }
     Canvas(modifier) {
         if (points.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
         val (low, high) = scale
         val line = 2.dp.toPx()
+        // The goal's label beside its line: the plot ends short of its room by the label's width.
+        val beside = 6.dp.toPx()
+        val label = goalText?.takeIf { size.width - it.size.width - beside >= size.width * GOAL_ROOM }
+        val width = label?.let { size.width - it.size.width - beside } ?: size.width
+        // The marks' labels, each over its point, and the room at the top for them.
+        val marks = shown.marks.withIndex().filter { (_, m) -> m.at - 1 in points.indices }
+        val top = if (marks.any { (k) -> markTexts[k] != null }) ChartMarks.TOP_DP.dp.toPx() else 0f
 
         // How high a value sits, from 0 at the bottom of the scale to 1 at its top.
         fun level(v: Float) = WidgetWords.fraction(v - low, high - low)
+        val centers: List<Float>
+        val goalY: Float?
+        val ringTops = mutableListOf<Float>()
         if (bars) {
             // 4 dp between bars, less when there are many: a bar keeps two thirds of its slot.
-            val slot = size.width / points.size
+            val slot = width / points.size
             val gap = minOf(4.dp.toPx(), slot / 3)
             val thick = (slot - gap).coerceIn(1f, 24.dp.toPx())
             val round = CornerRadius(minOf(5.dp.toPx(), thick / 2))
-            // The latest bar is in full color, the others lighter: the latest value is the news.
+            val tall = size.height - top
+            val marked = marks.map { (_, m) -> m.at - 1 }.toSet()
+            // The latest bar is in full color, the others lighter: the latest value is the news. A marked one is in full color too.
             val before = Path()
             val latest = Path()
             points.forEachIndexed { i, v ->
                 val x = i * slot + (slot - thick) / 2
                 // A value at the bottom of the scale still shows as a sliver.
-                val top = (size.height * (1f - level(v))).coerceAtMost(size.height - line)
-                (if (i == points.lastIndex) latest else before).addRoundRect(
+                val barTop = (top + tall * (1f - level(v))).coerceAtMost(size.height - line)
+                (if (i == points.lastIndex || i in marked) latest else before).addRoundRect(
                     RoundRect(
                         Rect(
                             x,
-                            top,
+                            barTop,
                             x + thick,
                             size.height
                         ), topLeft = round, topRight = round
@@ -235,20 +284,22 @@ internal fun Plot(
             drawLine(
                 hairline,
                 Offset(0f, size.height),
-                Offset(size.width, size.height),
+                Offset(width, size.height),
                 strokeWidth = 1.dp.toPx()
             )
+            centers = marks.map { (_, m) -> (m.at - 1) * slot + slot / 2 }
+            goalY = goal?.let { top + tall * (1f - level(it.value)) }
         } else {
             val dot = 4.dp.toPx()
             // Room for the dot and its ring at the end, the top and the bottom.
             val pad = dot + line
             val left = line / 2
-            val right = (size.width - pad).coerceAtLeast(left)
-            val tall = (size.height - 2 * pad).coerceAtLeast(0f)
+            val right = (width - pad).coerceAtLeast(left)
+            val tall = (size.height - top - 2 * pad).coerceAtLeast(0f)
             fun x(i: Int) =
                 if (points.size == 1) right else left + (right - left) * i / (points.size - 1)
 
-            fun y(v: Float) = pad + tall * (1f - level(v))
+            fun y(v: Float) = top + pad + tall * (1f - level(v))
             if (points.size > 1) {
                 val path = Path()
                 val wash = Path()
@@ -274,9 +325,56 @@ internal fun Plot(
                     style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
+            goalY = goal?.let { y(it.value) }
+            drawGoal(goalY, width, quiet)
+            // A ring on each marked point, in the line's color, clear of the line.
+            val ring = 4.5.dp.toPx()
+            marks.forEach { (_, m) ->
+                val at = Offset(x(m.at - 1), y(points[m.at - 1]))
+                drawCircle(surface, radius = ring, center = at)
+                drawCircle(color, radius = ring, center = at, style = Stroke(width = line))
+                ringTops += at.y - ring - 1.dp.toPx()
+            }
             val end = Offset(x(points.lastIndex), y(points.last()))
             drawCircle(surface, radius = dot + line, center = end)
             drawCircle(color, radius = dot, center = end)
+            centers = marks.map { (_, m) -> x(m.at - 1) }
+        }
+        if (bars) drawGoal(goalY, width, quiet)
+        label?.let {
+            val gy = goalY ?: return@let
+            drawText(it, topLeft = Offset(width + beside, (gy - it.size.height / 2f).coerceIn(0f, (size.height - it.size.height).coerceAtLeast(0f))))
+        }
+        if (top > 0f) {
+            val texts = marks.map { (k) -> markTexts[k] }
+            val lefts = ChartMarks.place(centers, texts.map { it?.size?.width?.toFloat() }, width, ChartMarks.GAP_DP.dp.toPx())
+            lefts.forEachIndexed { i, l ->
+                val text = texts[i] ?: return@forEachIndexed
+                if (l == null) return@forEachIndexed
+                // A line's mark has a hairline from its label down to its ring.
+                ringTops.getOrNull(i)?.takeIf { it > top }?.let { bottom ->
+                    drawLine(
+                        quiet,
+                        Offset(centers[i], top),
+                        Offset(centers[i], bottom),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
+                    )
+                }
+                drawText(text, topLeft = Offset(l, (top - text.size.height) / 2f))
+            }
         }
     }
+}
+
+/** A plot keeps at least this share of its room when the goal's label is beside it. Less, and the label is left out. */
+internal const val GOAL_ROOM = 0.6f
+
+/** The goal's line at [y], from the plot's start to [width]: dashed, 1.5 dp, in the [quiet] color. */
+private fun DrawScope.drawGoal(y: Float?, width: Float, quiet: Color) {
+    if (y == null) return
+    val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+    val half = 0.75.dp.toPx()
+    val at = y.coerceIn(half, (size.height - half).coerceAtLeast(half))
+    drawLine(quiet, Offset(0f, at), Offset(width, at), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
 }

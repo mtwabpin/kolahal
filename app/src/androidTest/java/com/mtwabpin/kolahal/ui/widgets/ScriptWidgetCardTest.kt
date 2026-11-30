@@ -705,6 +705,145 @@ class ScriptWidgetCardTest {
         }
     }
 
+    /** A month of spending: a chart with no marks and no goal, as before 0.5.28. */
+    private val spending = WidgetSpec.Chart(
+        WidgetBase(title = "Spending"),
+        listOf(0f, 40f, 95f, 120f, 610f, 640f, 690f, 720f, 760f, 830f, 870f, 905f, 960f, 1010f, 1060f, 1100f, 1150f, 1240f),
+        value = "1,240",
+        label = "Spent in November",
+    )
+    private val goal = WidgetSpec.ChartGoal(1500f, "Budget")
+    private val marks = listOf(WidgetSpec.ChartMark(5, "Rent"), WidgetSpec.ChartMark(15, "Trip"))
+
+    /** Cards of these names, each [look] and [size] (width to height), one under the other; a row of them where [row] says. */
+    private fun showCards(vararg cards: Triple<String, WidgetLook, Pair<Dp, Dp>>, row: Set<Int> = emptySet()) {
+        val known = scriptsOf(*cards.map { WidgetSource.script(it.first) }.toTypedArray())
+        compose.setContent {
+            KolahalTheme {
+                Column {
+                    var i = 0
+                    while (i < cards.size) {
+                        val group = if (i in row) listOf(i, i + 1) else listOf(i)
+                        androidx.compose.foundation.layout.Row {
+                            for (j in group) {
+                                val (name, look, size) = cards[j]
+                                Box(Modifier.width(size.first)) {
+                                    SourceWidget(
+                                        PlacedWidget(null, WidgetSource.script(name), 0L, size.second.value.toInt(), j, look = look),
+                                        size.second, null, known
+                                    )
+                                }
+                            }
+                        }
+                        i += group.size
+                    }
+                }
+            }
+        }
+        for ((name) in cards) compose.waitFor("$name's card isn't drawn") {
+            compose.onAllNodes(hasTestTag("widget:$name")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** How many pixels differ between the cards of [a] and [b], which are the same size. */
+    private fun pixelsApart(a: String, b: String): Int {
+        val (pa, pb) = listOf(a, b).map { compose.onNode(hasTestTag("widget:$it")).captureToImage().toPixelMap() }
+        assertEquals("$a and $b differ in size", pa.width to pa.height, pb.width to pb.height)
+        var count = 0
+        for (x in 0 until pa.width) for (y in 0 until pa.height) {
+            val p = pa[x, y]
+            val q = pb[x, y]
+            if (abs(p.red - q.red) + abs(p.green - q.green) + abs(p.blue - q.blue) > 0.1f) count++
+        }
+        return count
+    }
+
+    private fun drawsMore(a: String, b: String) {
+        val apart = pixelsApart(a, b)
+        assertTrue("$a draws nothing more than $b: $apart pixels apart", apart > 40)
+    }
+
+    private fun drawsTheSame(a: String, b: String) {
+        val apart = pixelsApart(a, b)
+        assertTrue("$a doesn't draw as $b: $apart pixels apart", apart == 0)
+    }
+
+    private val large = 360.dp to 190.dp
+    private val wide = 360.dp to 92.dp
+    private val small = 92.dp to 92.dp
+
+    /**
+     * A large card draws a chart's marks and goal with their labels: more than the chart without
+     * them, and more than the same marks and goal without labels. A screen reader hears both.
+     */
+    @Test
+    fun aLargeChartDrawsItsMarksAndGoalWithLabels() {
+        val full = kept("marks-large", spending.copy(marks = marks, goal = goal))
+        val plain = kept("marks-large-plain", spending)
+        val bare = kept("marks-large-bare", spending.copy(marks = marks.map { it.copy(label = null) }, goal = goal.copy(label = null)))
+        showCards(
+            Triple(full, WidgetLook.PLAIN, large),
+            Triple(plain, WidgetLook.PLAIN, large),
+            Triple(bare, WidgetLook.PLAIN, large),
+        )
+        drawsMore(full, plain)
+        drawsMore(bare, plain)
+        drawsMore(full, bare)
+        says(full, "Spending: 1,240, Spent in November, 18 values, from 0 to 1240, the latest 1240, Budget 1500; marked: Rent, point 5; Trip, point 15")
+    }
+
+    /**
+     * A wide card has the rings and the goal's line without labels; a 1×1 card and a chart of dots
+     * have neither. Each looks as the same chart without them where they are left out.
+     */
+    @Test
+    fun wideDrawsRingsAndTheLineSmallAndDotsNeither() {
+        val full = spending.copy(marks = marks, goal = goal)
+        val bare = full.copy(marks = marks.map { it.copy(label = null) }, goal = goal.copy(label = null))
+        val wideFull = kept("marks-wide", full)
+        val widePlain = kept("marks-wide-plain", spending)
+        val wideBare = kept("marks-wide-bare", bare)
+        val smallFull = kept("marks-small", full)
+        val smallPlain = kept("marks-small-plain", spending)
+        val days = List(35) { if (it % 3 == 0) 0f else 1f }
+        val dotsFull = kept("marks-dots", full.copy(style = "dots", points = days))
+        val dotsPlain = kept("marks-dots-plain", spending.copy(style = "dots", points = days))
+        showCards(
+            Triple(wideFull, WidgetLook.PLAIN, wide),
+            Triple(widePlain, WidgetLook.PLAIN, wide),
+            Triple(wideBare, WidgetLook.PLAIN, wide),
+            Triple(smallFull, WidgetLook.PLAIN, small),
+            Triple(smallPlain, WidgetLook.PLAIN, small),
+            Triple(dotsFull, WidgetLook.PLAIN, wide),
+            Triple(dotsPlain, WidgetLook.PLAIN, wide),
+            row = setOf(3),
+        )
+        drawsMore(wideFull, widePlain)
+        // No labels at this size: the labels make no difference.
+        drawsTheSame(wideFull, wideBare)
+        drawsTheSame(smallFull, smallPlain)
+        drawsTheSame(dotsFull, dotsPlain)
+    }
+
+    /** Bold's and Shape's pills have the goal's line across them, and no marks. */
+    @Test
+    fun boldAndShapeDrawTheGoalWithoutMarks() {
+        val bars = spending.copy(style = "bars", points = listOf(42f, 18f, 65f, 30f, 80f, 44f, 31f), marks = listOf(WidgetSpec.ChartMark(3, "Rent")))
+        val cards = listOf(WidgetLook.BOLD, WidgetLook.SHAPE).flatMap { look ->
+            val id = look.name.lowercase()
+            listOf(
+                Triple(kept("goal-$id", bars.copy(goal = WidgetSpec.ChartGoal(60f, "Budget"))), look, wide),
+                Triple(kept("goal-$id-plain", bars.copy(marks = emptyList())), look, wide),
+                Triple(kept("goal-$id-only", bars.copy(marks = emptyList(), goal = WidgetSpec.ChartGoal(60f, "Budget"))), look, wide),
+            )
+        }
+        showCards(*cards.toTypedArray())
+        for ((full, plain, only) in cards.chunked(3)) {
+            drawsMore(full.first, plain.first)
+            drawsTheSame(full.first, only.first)
+        }
+    }
+
     /** `countdown`: the days to the moment, its own words on the day, and the days since. */
     @Test
     fun aCountdownCountsTheDays() {

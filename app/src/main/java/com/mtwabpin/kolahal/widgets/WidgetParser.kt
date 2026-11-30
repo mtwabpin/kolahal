@@ -62,6 +62,11 @@ object WidgetParser {
     /** One of a chart's two `labels`, under its first and its last point. */
     const val MAX_POINT_LABEL = 16
 
+    /** A chart keeps its first [MAX_MARKS] marks. A mark's label has [MAX_MARK_LABEL] characters, a goal's [MAX_GOAL_LABEL]. */
+    const val MAX_MARKS = 3
+    const val MAX_MARK_LABEL = 12
+    const val MAX_GOAL_LABEL = 16
+
     /** A chart's `summary`, the words a screen reader says for it. */
     const val MAX_SUMMARY = 200
 
@@ -167,6 +172,8 @@ object WidgetParser {
     private val RANGE = WidgetFields.namesOf(WidgetFields.RANGE)
     private val BAR = WidgetFields.namesOf(WidgetFields.BAR)
     private val GAUGE_ZONE = WidgetFields.namesOf(WidgetFields.GAUGE_ZONE)
+    private val MARK = WidgetFields.namesOf(WidgetFields.MARK)
+    private val GOAL = WidgetFields.namesOf(WidgetFields.GOAL)
     private val BUTTON = WidgetFields.namesOf(WidgetFields.BUTTON)
     private val TOGGLE = WidgetFields.namesOf(WidgetFields.TOGGLE)
     private val ZONE = WidgetFields.namesOf(WidgetFields.ZONE)
@@ -702,7 +709,14 @@ object WidgetParser {
         return at.toInt()
     }
 
-    /** Numbers over time. The last [MAX_POINTS] points are kept: the newest. */
+    /**
+     * Numbers over time. The last [MAX_POINTS] points are kept: the newest.
+     * - `marks`: its first [MAX_MARKS], each `{ at, label }`. `at` is the point's place in `points`
+     *   as given, from 1; a mark on a point the cut dropped is left out, and the others are moved to
+     *   their place among the points kept.
+     * - `goal`: `{ value, label }`, a level the scale takes in.
+     * Dots draw neither (they have no height scale), but they are taken all the same.
+     */
     private fun chart(t: Table, base: WidgetBase): WidgetSpec.Chart {
         val all = t.list("points", "numbers")
             ?: t.fail("points is needed: a list of numbers, the oldest first")
@@ -713,6 +727,20 @@ object WidgetParser {
         val min = t.number("min", "a number")?.let(::float)
         val max = t.number("max", "a number")?.let(::float)
         if (min != null && max != null && min >= max) t.fail("min must be below max")
+        val dropped = all.size - points.size
+        val marks = t.items("marks", MAX_MARKS, "{ ${MARK.joinToString()} }", MARK).mapNotNull { m ->
+            val at = m.number("at", "a whole number")
+                ?: m.fail("at is needed: the point's place in points, from 1")
+            if (all.isEmpty()) m.fail("at has no point to mark: points is empty")
+            if (at != kotlin.math.floor(at) || at < 1 || at > all.size) m.fail("at must be a whole number from 1 to ${all.size}, not ${shown(at)}")
+            val label = m.label("label", MAX_MARK_LABEL)
+            (at.toInt() - dropped).takeIf { it >= 1 }?.let { WidgetSpec.ChartMark(it, label) }
+        }
+        val goal = t.table("goal", "{ ${GOAL.joinToString()} }", GOAL)?.let { g ->
+            val value = g.number("value", "a number")
+                ?: g.fail("value is needed: the level to reach or to stay under")
+            WidgetSpec.ChartGoal(float(value), g.label("label", MAX_GOAL_LABEL))
+        }
         return WidgetSpec.Chart(
             base,
             points = points,
@@ -723,6 +751,8 @@ object WidgetParser {
             label = t.label("label", MAX_LABEL),
             labels = t.texts("labels", 2, MAX_POINT_LABEL).map(StyledText::capitalized),
             summary = t.text("summary", MAX_SUMMARY),
+            marks = marks,
+            goal = goal,
         )
     }
 

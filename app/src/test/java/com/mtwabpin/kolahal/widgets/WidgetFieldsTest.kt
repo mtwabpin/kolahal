@@ -74,6 +74,7 @@ class WidgetFieldsTest {
             base + mapOf(
                 "points" to listOf(41, 58, 37), "style" to "bars", "min" to 0, "max" to 80, "value" to "46",
                 "label" to "unlocks today", "labels" to listOf("2 days ago", "today"), "summary" to "Unlocks",
+                "marks" to listOf(mapOf("at" to 2, "label" to "Release")), "goal" to mapOf("value" to 50, "label" to "Budget"),
             ),
         ),
         WidgetKind.COUNTDOWN to listOf(

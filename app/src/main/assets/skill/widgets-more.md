@@ -30,7 +30,7 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `text`: small has no `caption`; large shows the text bold.
 - `list`: as many rows as fit, then "+3 more". Under 200 dp wide (a 2x2 on most phones) `detail` is left out. Small and wide show only the `lead`, when there is one; large shows it over the rows.
 - `progress`: without `style` the space picks a ring or a bar. A wide ring has the title and `label` beside it; a large one has `label` under it. Stage `details` show at 4x2 and up.
-- `chart`: `labels` show on large only, with `value` large and `label`.
+- `chart`: `labels` show on large only, with `value` large and `label`; so do `marks` and `goal` labels.
 - `countdown`: the `from` bar is left out on small, takes the label's place on wide, and is at the bottom with dates at its ends on large.
 - `buttons`: 2 fit at 2x1, 4 at 2x2 and 4x1, 8 at 4x2; a button is never under 48 dp, so later ones are left out: put the most used first. A button's or switch's `value` is left out in icon-only and low cells.
 - `clock`: small, or one zone: one large time. Wide: zones side by side. Large: a row a zone.
@@ -55,7 +55,7 @@ The card's settings page also has its color (the script's own or a role), its sh
 
 - A tap with `args` runs the script with `event.name` `"action"`, `event.widget` true, `event.label` when the tap has a `label`, and `event.instance` on a further card. It counts as a run the user started.
 - One run each 2 seconds for a card and its words: a second quick tap waits, then runs. A switch shows it is working, and taps meanwhile are left out.
-- A long press on any card opens Arrange widgets; it is never sent to the script.
+- A long press on a card opens Arrange widgets, never the script.
 - With the script off, or without its `@widget` line, a tap opens Scripts.
 
 ### Mistakes it refuses
