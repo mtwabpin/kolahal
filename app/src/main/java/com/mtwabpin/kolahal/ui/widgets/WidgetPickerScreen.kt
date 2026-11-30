@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.Profile
@@ -249,8 +250,11 @@ private val kolahalGroup =
 /**
  * The widget picker.
  * - First come Kolahal's own widgets: the built-in ones, then each saved script with a `@widget`
- *   line. Picking one places it at once ([WidgetHost.placeBuiltin], [WidgetHost.placeScript]) and
- *   goes to the Widgets screen, as an app's widget does once it is bound.
+ *   line. A built-in widget shows a preview: the real card at its starting size, with sample data,
+ *   never yours ([BuiltinPreview]). One whose card needs a permission Kolahal doesn't have
+ *   ([BuiltinNeeds]) is a plain row, as a script's widget is: that one would have to run to be drawn.
+ *   Picking one places it at once ([WidgetHost.placeBuiltin], [WidgetHost.placeScript]) and goes
+ *   to the Widgets screen, as an app's widget does once it is bound.
  * - A built-in widget is placed once. A script's widget can be placed
  *   again: a tap on a row that says "Added" places a further widget of the script
  *   ([WidgetHost.placeAnother]), and the Widgets screen then shows that widget's options, so you
@@ -287,6 +291,13 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
         value = withContext(Dispatchers.IO) { loadGroups(context, widgets, profiles, iconPx) }
     }
     var query by rememberSaveable { mutableStateOf("") }
+    // The permissions the built-in widgets' previews need, checked again each time the picker
+    // comes back: access granted in Android's settings shows the preview at once.
+    var granted by remember { mutableStateOf(BuiltinNeeds.granted(context)) }
+    LifecycleResumeEffect(Unit) {
+        granted = BuiltinNeeds.granted(context)
+        onPauseOrDispose {}
+    }
     val snackbar = rememberWidgetMessages(widgets)
     BackHandler { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
     // Free the pictures when the picker closes, and also when Android asks (the app is hidden or
@@ -396,7 +407,10 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                         b.title,
                         b.what,
                         b.size,
-                        added = pickerAdded(if (b.source in added) 1 else 0)
+                        added = pickerAdded(if (b.source in added) 1 else 0),
+                        preview = if (BuiltinNeeds.previewed(b.id, granted)) {
+                            { BuiltinPreview(b.id, b.size) }
+                        } else null,
                     ) {
                         picked(widgets.placeBuiltin(b.id, b.size), b.title)
                     }
@@ -509,7 +523,11 @@ private fun AppHeader(g: ProviderGroup) {
  * One of Kolahal's own widgets: its [title], [what] it is (its kind, or "Built-in"),
  * and the [size] it starts with. [added] is what it says when one is on the page already
  * ([pickerAdded]): "Added", or for a script's own widget that a tap adds another. Null says
- * nothing. A plain row for now, with no drawn sample of the kind.
+ * nothing.
+ * - With a [preview], the card shows it above that line, as an app's widget shows its preview
+ *   image: a built-in widget drawn with sample data ([BuiltinPreview]).
+ * - Without one it is a plain row: a script's widget, which would have to run to be drawn, and a
+ *   built-in widget whose card needs a permission Kolahal doesn't have ([BuiltinNeeds]).
  */
 @Composable
 private fun KolahalWidgetCard(
@@ -517,6 +535,7 @@ private fun KolahalWidgetCard(
     what: String,
     size: WidgetSize,
     added: String?,
+    preview: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
@@ -525,43 +544,56 @@ private fun KolahalWidgetCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    what,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        if (preview != null) {
+            Column(Modifier.padding(12.dp)) {
+                preview()
+                Spacer(Modifier.height(10.dp))
+                KolahalWidgetLine(title, what, size, added)
             }
-            if (added != null) {
-                Spacer(Modifier.width(8.dp))
-                // The longer words wrap in their own corner, so the title keeps its room.
-                Text(
-                    added,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(max = 132.dp),
-                )
+        } else {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                KolahalWidgetLine(title, what, size, added)
             }
-            Spacer(Modifier.width(8.dp))
+        }
+    }
+}
+
+/** The line of [KolahalWidgetCard]: the title and what it is, then [added] and the size. */
+@Composable
+private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, added: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             Text(
-                "${size.cells}×${size.rows}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.outline
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                what,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        if (added != null) {
+            Spacer(Modifier.width(8.dp))
+            // The longer words wrap in their own corner, so the title keeps its room.
+            Text(
+                added,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(max = 132.dp),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "${size.cells}×${size.rows}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.outline
+        )
     }
 }
 

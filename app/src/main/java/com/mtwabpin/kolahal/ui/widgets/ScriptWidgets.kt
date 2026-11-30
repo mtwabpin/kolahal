@@ -989,6 +989,8 @@ private const val MIN_REFRESH_S = 10
  *   and asks for no runs: this is the Widgets screen.
  * - [feed] is what the view model knows of the scripts. A card reads its script from there, and
  *   never from the database.
+ * - [battery], when given, is the status the Battery and network card shows in place of the
+ *   device's: the sample in Add widget ([BuiltinSamples]).
  * It brings its own [GuiTheme], because the widgets page is drawn in the terminal's styles.
  */
 @Composable
@@ -996,7 +998,8 @@ internal fun SourceWidget(
     w: PlacedWidget,
     height: Dp,
     actions: WidgetCardActions?,
-    feed: WidgetFeed
+    feed: WidgetFeed,
+    battery: Status? = null,
 ) {
     // Which widget of which script: a script can have several on the page ([WidgetRef]).
     val ref = WidgetSource.scriptRef(w.source)
@@ -1017,7 +1020,7 @@ internal fun SourceWidget(
             if (ref != null) {
                 ScriptWidget(ref, height, actions, feed)
             } else if (builtin == WidgetSource.BATTERY) {
-                BatteryWidget(height, actions)
+                BatteryWidget(height, actions, battery)
             } else if (builtin != null && OwnCards.draws(builtin)) {
                 OwnWidget(builtin, height, actions, feed.own)
             } else {
@@ -1378,13 +1381,15 @@ internal object BatteryCards {
 /**
  * The built-in Battery and network card. Kolahal fills it from [DeviceStatus], the flow the header
  * reads, so it is right when you look and needs no script and no run. A tap opens Android's battery
- * screen, as the header's battery does.
+ * screen, as the header's battery does. With a [sample] it shows that and reads nothing.
  */
 @Composable
-private fun BatteryWidget(height: Dp, actions: WidgetCardActions?) {
-    val context = LocalContext.current.applicationContext
-    val device = remember(context) { DeviceStatus.get(context) }
-    val status by device.status.collectAsStateWithLifecycle()
+private fun BatteryWidget(height: Dp, actions: WidgetCardActions?, sample: Status? = null) {
+    val status = sample ?: run {
+        val context = LocalContext.current.applicationContext
+        val device = remember(context) { DeviceStatus.get(context) }
+        device.status.collectAsStateWithLifecycle().value
+    }
     // The next alarm is in the status too. The card does not show it, so it is no reason to draw again.
     val shown = remember(
         status.batteryPct,

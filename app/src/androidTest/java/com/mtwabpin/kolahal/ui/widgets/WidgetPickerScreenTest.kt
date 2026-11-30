@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +28,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.TestWidgets
+import com.mtwabpin.kolahal.widgets.WidgetSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -173,6 +177,61 @@ class WidgetPickerScreenTest {
         scrollTo(card(clock))
         compose.onAllNodes(card(clock)).onFirst().performClick()
         compose.runOnIdle { assertEquals(clock.flat, picked?.flat) }
+    }
+
+    /**
+     * Each built-in widget shows its preview, drawn with sample data, when Kolahal has the
+     * permission its card needs ([BuiltinNeeds]); without it, the row is plain. The card inside is
+     * hidden from screen readers: in the tree they read (the merged one) no `widget:builtin:<id>`
+     * tag is in the picker. Compose keeps the cleared card in the unmerged tree, so a test looking
+     * there while the picker is open would find it.
+     */
+    @Test
+    fun eachBuiltinWidgetShowsAPreview() {
+        val granted = BuiltinNeeds.granted(app)
+        show()
+        pickerBuiltinRows.forEach { b ->
+            compose.waitUntil(10_000) {
+                runCatching {
+                    compose.onNode(hasScrollToKeyAction()).performScrollToKey("s:${b.source}")
+                }.isSuccess
+            }
+            val preview = compose.onAllNodes(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true)
+            preview.assertCountEquals(if (BuiltinNeeds.previewed(b.id, granted)) 1 else 0)
+            compose.onAllNodes(hasTestTag("widget:${b.source}")).assertCountEquals(0)
+        }
+    }
+
+    /** With the calendar permission, Agenda shows its preview. */
+    @Test
+    fun agendaShowsAPreviewWithTheCalendarPermission() {
+        // As the app asks for it. Not taken back after: Android stops an app whose permission is revoked.
+        val grant = InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("pm grant ${app.packageName} android.permission.READ_CALENDAR")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(grant).use { it.readBytes() }
+        compose.waitUntil(5_000) { BuiltinNeed.CALENDAR in BuiltinNeeds.granted(app) }
+        show()
+        compose.waitUntil(10_000) {
+            runCatching {
+                compose.onNode(hasScrollToKeyAction())
+                    .performScrollToKey("s:${WidgetSource.builtin(WidgetSource.AGENDA)}")
+            }.isSuccess
+        }
+        compose.onNode(
+            hasTestTag(builtinPreviewTag(WidgetSource.AGENDA)),
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    /** A tap on a built-in widget's preview places it, as a tap on its title does. */
+    @Test
+    fun aTapOnAPreviewPlacesTheWidget() {
+        val b = pickerBuiltinRows.first()
+        assumeTrue("${b.title} is on the page already", t.host.widgets.value.none { it.source == b.source })
+        val vm = show()
+        compose.onNode(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == b.source } }
+        compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
     }
 
     /** With the widgets page off, the picker says where the widget goes is off. */
