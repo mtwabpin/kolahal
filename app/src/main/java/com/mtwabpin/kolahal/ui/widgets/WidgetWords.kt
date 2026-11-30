@@ -106,6 +106,20 @@ internal object WidgetWords {
     }
 
     /**
+     * A chart's goal and marks in words, for a screen reader: "Budget 1500; marked: Rent, point 5;
+     * Trip, point 15". A goal without a label is "Goal 1500". Null when it has neither, and for dots,
+     * which draw neither.
+     */
+    fun marksSummary(spec: WidgetSpec.Chart): String? {
+        if (spec.style == "dots") return null
+        val goal = spec.goal?.let { "${it.label ?: "Goal"} ${num(it.value)}" }
+        val marks = spec.marks.sortedBy { it.at }.takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = "marked: ") {
+            listOfNotNull(it.label, "point ${it.at}").joinToString(", ")
+        }
+        return listOfNotNull(goal, marks).joinToString("; ").ifEmpty { null }
+    }
+
+    /**
      * A chart of dots in words (`style = "dots"`), for a screen reader. A point is a day, and the
      * last one is today.
      * - Points that are all 0 or 1 ([DotCalendar.yesNo]): "Done on 23 of the last 35 days".
@@ -236,13 +250,14 @@ internal object WidgetWords {
 
     /**
      * The scale of a chart: its lowest and its highest value. [min] and [max] win. Without them the
-     * data decides.
+     * data decides, and a [goal] is part of the data: its line sits on the scale, so a line under the
+     * goal is drawn under it.
      * - Bars stand on zero when no value is below it, so their heights can be compared.
      * - A line of one height (one point, or all the same) gets room around it and sits in the middle.
      * - The scale always has some height.
      */
-    fun scale(points: List<Float>, min: Float?, max: Float?, bars: Boolean): Pair<Float, Float> {
-        val real = points.filter { it.isFinite() }
+    fun scale(points: List<Float>, min: Float?, max: Float?, bars: Boolean, goal: Float? = null): Pair<Float, Float> {
+        val real = (points + listOfNotNull(goal)).filter { it.isFinite() }
         val low = min ?: (real.minOrNull() ?: 0f).let { if (bars) minOf(0f, it) else it }
         val high = max ?: real.maxOrNull() ?: 0f
         return when {
@@ -389,6 +404,8 @@ internal object WidgetWords {
                                 spec.points
                             )
                     )
+                    // The goal and the marks, as every size says them: a small card leaves them out.
+                    if (spec.summary == null) add(marksSummary(spec))
                 }
 
                 is WidgetSpec.Countdown -> {

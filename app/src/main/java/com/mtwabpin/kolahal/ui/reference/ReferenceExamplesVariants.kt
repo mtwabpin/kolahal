@@ -1080,6 +1080,59 @@ internal object ReferenceExamplesVariants {
             )
         },
         Widget(
+            "chart-goal", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
+            lua = """
+            widget.show{
+              kind = "chart",
+              title = "Spending",
+              points = {
+                0, 40, 95, 120, 610, 640, 690,
+                720, 760, 830, 870, 905, 960, 1010,
+                1060, 1100, 1150, 1240,
+              },
+              value = "1,240",
+              label = "Spent in November",
+              goal = { value = 1500, label = "Budget" },
+              marks = {
+                { at = 5, label = "Rent" },
+                { at = 15, label = "Trip" },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "chart",
+              title: "Spending",
+              points: [
+                0, 40, 95, 120, 610, 640, 690,
+                720, 760, 830, 870, 905, 960, 1010,
+                1060, 1100, 1150, 1240,
+              ],
+              value: "1,240",
+              label: "Spent in November",
+              goal: { value: 1500, label: "Budget" },
+              marks: [
+                { at: 5, label: "Rent" },
+                { at: 15, label: "Trip" },
+              ],
+            });
+            """,
+            of = "chart", variant = "Goal and marks",
+        ) { _, _ ->
+            WidgetSpec.Chart(
+                WidgetBase(title = "Spending"),
+                listOf(
+                    0f, 40f, 95f, 120f, 610f, 640f, 690f,
+                    720f, 760f, 830f, 870f, 905f, 960f, 1010f,
+                    1060f, 1100f, 1150f, 1240f,
+                ),
+                value = "1,240",
+                label = "Spent in November",
+                marks = listOf(WidgetSpec.ChartMark(5, "Rent"), WidgetSpec.ChartMark(15, "Trip")),
+                goal = WidgetSpec.ChartGoal(1500f, "Budget"),
+            )
+        },
+        Widget(
             "countdown-clock", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
             lua = """
             -- Three hours from now, on the hour.

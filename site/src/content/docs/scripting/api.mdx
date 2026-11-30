@@ -1811,6 +1811,11 @@ widget.show({
 | `label` | text, up to 60 | What the headline is. |
 | `labels` | a list of two texts, up to 16 each | Words for the first and the last point: `Mon`, `Today`. |
 | `summary` | text, up to 200 | What a screen reader says for the chart. |
+| `marks` | a list of up to 3 `{ at, label }` | Points to call out, such as a release day. `at` is the point's place in `points` as given, a whole number from 1; a mark on a point the 60-point cut dropped is left out. `label` is text, up to 12. On a line, a ring on the point; on bars, its bar in full color. A large card writes the labels at the plot's top, with a hairline down to a line's ring; of two labels that would touch, the later one shows. A wide card has the rings without labels; a `1x1` card, **Bold**, **Shape** and `dots` leave marks out. Needs Kolahal 0.5.28. |
+| `goal` | `{ value, label }` | A level to reach or to stay under, such as a budget: a dashed line across the plot. `value` is a number, needed; the scale takes it in, so a line under the goal is drawn under it. `label` is text, up to 16, beside the line at the plot's end on a large card. A wide card, **Bold** and **Shape** draw the line without the label; a `1x1` card and `dots` leave it out. Needs Kolahal 0.5.28. |
+
+Without a `summary`, a screen reader says the goal and the marks after the points: "Budget 1500;
+marked: Rent, point 5; Trip, point 15".
 
 With `style = "dots"`, each point is a day, and the last point is today. Needs Kolahal 0.5.16.
 
@@ -3085,6 +3090,7 @@ What a description keeps, and what it refuses.
 | `progress`: `details` | one for each stage | the first ones are kept; without `stages`, an error |
 | `chart`: `points` | 60 numbers | the last 60 are kept: the newest |
 | `chart`: `labels` | 2 texts | the first 2 are kept |
+| `chart`: `marks` | 3 marks | the first 3 are kept |
 | `buttons`: `items` | 1 to 8 buttons | an error, as for none |
 | `toggles`: `items` | 1 to 6 switches | an error, as for none |
 | `clock`: `zones` | 1 to 4 places | the first 4 are kept; none is an error |

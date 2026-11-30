@@ -126,9 +126,17 @@ object WidgetFields {
         f("details", "a line under each stage's name"),
     )
 
+    /** A chart's mark: a point called out. */
+    val MARK: List<WidgetField> = listOf(f("at", "the point's place in points, from 1"), f("label"))
+
+    /** A chart's goal: a level drawn as a dashed line. */
+    val GOAL: List<WidgetField> = names("value", "label")
+
     val CHART: List<WidgetField> = listOf(
         f("points"), f("style", choices = listOf("line", "bars", "dots")), f("min"), f("max"),
         f("value"), f("label"), f("labels"), f("summary"),
+        f("marks", "up to ${WidgetParser.MAX_MARKS} points called out; dots draw none", inner = MARK),
+        f("goal", "a level the scale takes in, drawn dashed; dots draw none", inner = GOAL, many = false),
     )
 
     val COUNTDOWN: List<WidgetField> = listOf(

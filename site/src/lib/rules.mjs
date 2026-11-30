@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.23, 591b251ec2f5), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.28, 9bde50b0c91a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -125,6 +125,7 @@ const SINCE = {
   requestTimeout: '0.5.23', // http.request's timeout: an older Kolahal stops a request after 30 s
   widgetFields: '0.5.22', // the widget fields of WIDGET_FIELDS_NEW
   versusFields: '0.5.23', // the versus fields of VERSUS_FIELDS_NEW
+  chartFields: '0.5.28', // the chart fields of CHART_FIELDS_NEW
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -155,6 +156,14 @@ const WIDGET_FIELDS_NEW = [
 const VERSUS_FIELDS_NEW = [
   [new RegExp(`${NOT_DECLARED}clock["']?\\s*[:=](?!=)`), 'a versus side\'s clock', ['versus']],
   [new RegExp(`${NOT_DECLARED}lines["']?\\s*[:=](?!=)`), 'a versus side\'s lines', ['versus']],
+];
+// Widgets of Kolahal 0.5.28: a chart's marks (up to 3 `{ at, label }`, `at` from 1, label 12) and goal (`{ value,
+// label }`, label 16), each found in the code with its field, in a script whose @widget line names chart, as `goal`
+// is also a common word. An older Kolahal refuses them: "a chart widget has no field 'goal'". The limits are
+// Kolahal's to check when the script runs: the values are seldom written out in the code.
+const CHART_FIELDS_NEW = [
+  [new RegExp(`${NOT_DECLARED}marks["']?\\s*[:=](?!=)`), 'a chart\'s marks', ['chart']],
+  [new RegExp(`${NOT_DECLARED}goal["']?\\s*[:=](?!=)`), 'a chart\'s goal', ['chart']],
 ];
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
@@ -566,6 +575,8 @@ function libraryIssues(name, code, lang) {
       if (added.length) needs(widget.line, `It uses ${added.join(', ')}`, SINCE.widgetFields);
       const versus = VERSUS_FIELDS_NEW.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
       if (versus.length) needs(widget.line, `It uses ${versus.join(', ')}`, SINCE.versusFields);
+      const chart = CHART_FIELDS_NEW.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
+      if (chart.length) needs(widget.line, `It uses ${chart.join(', ')}`, SINCE.chartFields);
     }
   }
 

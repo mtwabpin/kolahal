@@ -118,7 +118,7 @@ Built, and not in the design:
   line), =lead= and a row's =range= on =list=, =style = "dots"= on =chart=, and =id= on an
   agenda's event (taken and not kept). In 0.5.22: =badge= and =footer= on every kind (=badge= not on
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
-  stages and a versus side's =detail=. =icon= takes a name from 63 line icons
+  stages and a versus side's =detail=. In 0.5.28: a chart's =marks= and =goal=. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
 - *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never
@@ -1193,6 +1193,24 @@ kind ([[*What starts a run][What starts a run]]), so each entry names only what 
   =min=, =max= (the scale; without them, from the data). =value= and =label= (the headline).
   =labels=: two texts for the first and the last point ("Mon", "Sun"). =summary=: words for a
   screen reader.
+- Marks and goal (0.5.28) :: =marks=: up to 3 ~{ at, label }~ (the first 3 kept). =at= is the
+  point's place in =points= as given, a whole number from 1 to their number (else an error); a
+  mark on a point the 60-point cut dropped is left out, and the others move to their place among
+  the points kept, which is what is stored. =label=: 12. =goal=: ~{ value, label }~, =value= a
+  number and needed, =label= 16. The scale takes the goal in (with no =min= or =max=), so a line
+  under it is drawn under it. On a line a mark is a ring on its point (4.5 dp, 2 dp in the line's
+  color, filled with the card's); on bars its bar is in full color. The goal is a dashed line
+  (1.5 dp, 5 on 4 off) in the quiet color across the plot. Large: with labels. The plot keeps
+  14 dp at its top for the marks' labels (11 sp, semi-bold), each over its point with a dashed
+  hairline down to a line's ring; of two that would come within 4 dp, the later one shows and the
+  earlier keeps its ring. The goal's label (11 sp, quiet) sits 6 dp after the line's end: the plot
+  ends short by its width, so it is on no bar and no dot; a label that would leave the plot under
+  60% of its room is left out. Wide: the rings and the line, no labels and no room at the top.
+  1×1 and dots: neither (dots have no height scale). Split: as Plain, in the plot's tile. Bold and
+  Shape: the goal's line across the pills (or Shape's line), without its label, and no marks; a
+  card that is one shape has neither. A screen reader hears them after the points, without a
+  =summary=: "Budget 1500; marked: Rent, point 5; Trip, point 15". Not set: the plot as before.
+  ([[src:ui/widgets/ChartMarks.kt::internal object ChartMarks][ChartMarks]].)
 - Dots :: Points that are all 0 or 1 are days done (a filled dot) and missed (a ring), so no state
   rests on color alone. Other points are filled dots whose area is the value. Today's dot is
   larger; when it turns from 0 to 1 it grows into a cookie on a short spring. The days still to

@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +71,8 @@ internal val CHART_SIDE_FROM = 260.dp
  * where the pills go ([Dots]): a calendar in a large card, the last seven days in the others.
  * A badge is at the end of the title's line, at the top; it goes when the title leaves no room for
  * it ([BadgedLine]). A small card has none.
+ * A goal is a dashed line across the pills, without its label, and marks are left out
+ * ([ChartMarks.goalOnly]). A small card has neither.
  */
 @Composable
 private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -103,7 +106,8 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                 labels,
                 thick,
                 gap,
-                modifier
+                modifier,
+                goal = ChartMarks.goalOnly(spec, box).goal?.value,
             )
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -220,6 +224,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
  * plot, and the first and the last label under the plot. A chart of dots has its dots in the
  * plot's tile ([Dots]): a calendar in a large card, the last seven days in the others.
  * A badge is at the top end of the value's tile, after the title. A small card has none.
+ * Marks and a goal are drawn as in Plain, in the plot's tile ([ChartMarks.shown]).
  */
 @Composable
 private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -296,7 +301,8 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    surface = c.tile
+                    surface = c.tile,
+                    shown = ChartMarks.shown(spec, box)
                 )
                 // Dots have the days of the week instead.
                 if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty()) Row(
@@ -452,6 +458,8 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
  * Shape's chart in a wide card: the value in a cookie or the shape chosen for the card ([cardShape]), with its label in a large one, and beside
  * it the points: round pills for bars, the latest in the role's color, or the line, or dots
  * ([Dots]): a calendar in a large card, the last seven days in a 1-row one.
+ * A goal is a dashed line across the pills or the line, without its label, and marks are left out
+ * ([ChartMarks.goalOnly]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -501,7 +509,8 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 8.dp,
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
+                goal = ChartMarks.goalOnly(spec, box).goal?.value,
             )
         } else if (spec.style == "dots") {
             Dots(
@@ -519,7 +528,8 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                surface = c.card
+                surface = c.card,
+                shown = ChartMarks.goalOnly(spec, box)
             )
             if (large && spec.labels.isNotEmpty()) Row(
                 Modifier
@@ -544,6 +554,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
  * wide with [gap] between, grouped at the end of the room. The latest pill is in [accent], the
  * others in [rest]. The first and the last of [labels] are under the group's ends, the last in
  * bold. A line's points get a scale with room under the lowest, so each pill shows its height.
+ * A [goal] is a dashed line across the pills in the quiet color, on their scale, which takes it in.
  */
 @Composable
 private fun PillChart(
@@ -556,11 +567,13 @@ private fun PillChart(
     labels: List<String>,
     thick: Dp,
     gap: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    goal: Float? = null,
 ) {
     val type = MaterialTheme.typography
-    val scale = remember(points, bars, min, max) {
-        val (low, high) = WidgetWords.scale(points, min, max, bars)
+    val quiet = lookColors().muted
+    val scale = remember(points, bars, min, max, goal) {
+        val (low, high) = WidgetWords.scale(points, min, max, bars, goal)
         if (bars) low to high else (low - (high - low) / 3) to high
     }
     BoxWithConstraints(modifier) {
@@ -592,6 +605,17 @@ private fun PillChart(
                         Offset(i * (p + s), size.height - h),
                         Size(p, h),
                         round
+                    )
+                }
+                goal?.let {
+                    val y = size.height * (1f - WidgetWords.fraction(it - low, high - low))
+                    val half = 0.75.dp.toPx()
+                    drawLine(
+                        quiet,
+                        Offset(0f, y.coerceIn(half, size.height - half)),
+                        Offset(size.width, y.coerceIn(half, size.height - half)),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                     )
                 }
             }
