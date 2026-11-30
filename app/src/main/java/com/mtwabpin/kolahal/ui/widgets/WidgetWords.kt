@@ -106,6 +106,14 @@ internal object WidgetWords {
     }
 
     /**
+     * A chart's series in words, for a screen reader, each by its label: "This week: 7 values, from
+     * 4300 to 9100, the latest 8210; Last week: 7 values, from 5100 to 9600, the latest 7700". Every
+     * series, whatever the size draws of them. Null for a chart of one.
+     */
+    fun seriesSummary(spec: WidgetSpec.Chart): String? =
+        spec.series.takeIf { it.isNotEmpty() }?.joinToString("; ") { "${it.label}: ${chartSummary(it.points)}" }
+
+    /**
      * A chart's goal and marks in words, for a screen reader: "Budget 1500; marked: Rent, point 5;
      * Trip, point 15". A goal without a label is "Goal 1500". Null when it has neither, and for dots,
      * which draw neither.
@@ -400,6 +408,7 @@ internal object WidgetWords {
                     add(spec.label)
                     add(
                         spec.summary
+                            ?: seriesSummary(spec)
                             ?: if (spec.style == "dots") dotsSummary(spec.points) else chartSummary(
                                 spec.points
                             )

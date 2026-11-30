@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -72,7 +74,8 @@ internal val CHART_SIDE_FROM = 260.dp
  * A badge is at the end of the title's line, at the top; it goes when the title leaves no room for
  * it ([BadgedLine]). A small card has none.
  * A goal is a dashed line across the pills, without its label, and marks are left out
- * ([ChartMarks.goalOnly]). A small card has neither.
+ * ([ChartMarks.goalOnly]). A small card has neither. Of series, the first is drawn, without a
+ * legend: a pill holds one number.
  */
 @Composable
 private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -224,7 +227,10 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
  * plot, and the first and the last label under the plot. A chart of dots has its dots in the
  * plot's tile ([Dots]): a calendar in a large card, the last seven days in the others.
  * A badge is at the top end of the value's tile, after the title. A small card has none.
- * Marks and a goal are drawn as in Plain, in the plot's tile ([ChartMarks.shown]).
+ * Marks and a goal are drawn as in Plain, in the plot's tile ([ChartMarks.shown]), and so are
+ * series ([ChartLines]). A large card's legend ([ChartLegend]) takes the label's place in the
+ * value's tile when the tiles are one over the other (a 2×2); side by side (a 4×2) the value's tile
+ * is too narrow, so it is at the top end of the plot's tile.
  */
 @Composable
 private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -235,7 +241,11 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
     val dots = spec.style == "dots"
     val gap = SplitCorners.GAP
     val small = box == WidgetSizes.Box.SMALL
-    val valueTile: @Composable (Modifier, Shape, TextStyle) -> Unit = { modifier, shape, style ->
+    val cardRole = spec.base.color ?: StyledText.ColorRole.ACCENT
+    val lines = ChartLines.shown(spec, box, cardRole)
+    val ink = ChartLines.lines(spec, cardRole).firstOrNull()?.let { colorOf(it.role) } ?: color
+    val others = otherInks(lines)
+    val valueTile: @Composable (Modifier, Shape, TextStyle, Boolean) -> Unit = { modifier, shape, style, legend ->
         Tile(shape, c.tile, modifier) {
             Column(
                 Modifier
@@ -260,7 +270,9 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     Spacer(Modifier.weight(1f))
                 }
                 spec.value?.let { BigText(it, style) }
-                if (!small) spec.label?.let {
+                // The legend in the label's place: a screen reader still hears the label.
+                if (!small && legend) ChartLegend(lines, bars, c.muted, gap = 8.dp)
+                else if (!small) spec.label?.let {
                     Text(
                         it,
                         style = type.bodySmall,
@@ -272,7 +284,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
             }
         }
     }
-    val plotTile: @Composable (Modifier, Shape) -> Unit = { modifier, shape ->
+    val plotTile: @Composable (Modifier, Shape, Boolean) -> Unit = { modifier, shape, legend ->
         Tile(shape, c.tile, modifier) {
             Column(
                 Modifier
@@ -284,6 +296,14 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                         bottom = if (small) 8.dp else 10.dp
                     )
             ) {
+                if (legend) ChartLegend(
+                    lines,
+                    bars,
+                    c.muted,
+                    Modifier
+                        .align(Alignment.End)
+                        .padding(bottom = 6.dp)
+                )
                 if (dots) Dots(
                     spec,
                     color,
@@ -297,12 +317,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     bars,
                     spec.min,
                     spec.max,
-                    color,
+                    ink,
                     Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     surface = c.tile,
-                    shown = ChartMarks.shown(spec, box)
+                    shown = ChartMarks.shown(spec, box),
+                    others = others,
                 )
                 // Dots have the days of the week instead.
                 if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty()) Row(
@@ -329,6 +350,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val valueWidth = min(maxWidth * 0.36f, 124.dp)
+        val legend = ChartLines.legend(spec, box, maxWidth.value, CHART_SIDE_FROM.value)
         when {
             box == WidgetSizes.Box.LARGE && maxWidth >= CHART_SIDE_FROM -> Row(
                 Modifier.fillMaxSize(),
@@ -339,12 +361,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                         .width(valueWidth)
                         .fillMaxHeight(),
                     SplitCorners.inRow(0, 2),
-                    type.displaySmall.copy(fontSize = 52.sp)
+                    type.displaySmall.copy(fontSize = 52.sp),
+                    false
                 )
                 plotTile(
                     Modifier
                         .weight(1f)
-                        .fillMaxHeight(), SplitCorners.inRow(1, 2)
+                        .fillMaxHeight(), SplitCorners.inRow(1, 2), legend != ChartLines.Legend.NONE
                 )
             }
 
@@ -357,12 +380,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                         .fillMaxWidth()
                         .weight(1f),
                     SplitCorners.inColumn(0, 2),
-                    type.headlineMedium
+                    type.headlineMedium,
+                    legend != ChartLines.Legend.NONE
                 )
                 plotTile(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1.1f), SplitCorners.inColumn(1, 2)
+                        .weight(1.1f), SplitCorners.inColumn(1, 2), false
                 )
             }
 
@@ -375,12 +399,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                         .weight(1f)
                         .fillMaxHeight(),
                     SplitCorners.inRow(0, 2),
-                    type.headlineSmall
+                    type.headlineSmall,
+                    false
                 )
                 plotTile(
                     Modifier
                         .weight(1.2f)
-                        .fillMaxHeight(), SplitCorners.inRow(1, 2)
+                        .fillMaxHeight(), SplitCorners.inRow(1, 2), false
                 )
             }
 
@@ -393,12 +418,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                         .fillMaxWidth()
                         .weight(1f),
                     SplitCorners.inColumn(0, 2),
-                    type.titleLarge
+                    type.titleLarge,
+                    false
                 )
                 plotTile(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f), SplitCorners.inColumn(1, 2)
+                        .weight(1f), SplitCorners.inColumn(1, 2), false
                 )
             }
         }
@@ -459,7 +485,8 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
  * it the points: round pills for bars, the latest in the role's color, or the line, or dots
  * ([Dots]): a calendar in a large card, the last seven days in a 1-row one.
  * A goal is a dashed line across the pills or the line, without its label, and marks are left out
- * ([ChartMarks.goalOnly]).
+ * ([ChartMarks.goalOnly]). Of series, the first is drawn ([WidgetSpec.Chart.points]), without a
+ * legend.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

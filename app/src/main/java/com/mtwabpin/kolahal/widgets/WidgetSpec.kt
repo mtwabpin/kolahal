@@ -283,10 +283,24 @@ sealed interface WidgetSpec {
     data class ChartGoal(val value: Float, val label: String? = null)
 
     /**
+     * One of a [Chart]'s [Chart.series]: a line or a set of bars of its own, on the chart's one
+     * scale. [label] names it in the legend. [color] is its role; null for the default, which the
+     * card's color decides (ChartLines.roles).
+     */
+    data class ChartSeries(
+        val points: List<Float>,
+        val label: String,
+        val color: StyledText.ColorRole? = null,
+    )
+
+    /**
      * Kind `chart`: numbers over time. [style] is `line`, `bars` or `dots`: a dot for each day, the
      * last point today, laid out as a calendar (DotCalendar). [labels] name the first and the last
      * point; dots have the days of the week instead. [marks] call out up to 3 points, and [goal]
      * draws a level the scale takes in. Dots have neither: they have no height scale.
+     * - [series]: 2 or 3 lines or bar groups on one scale, given in place of the points. Then
+     *   [points] are the first series' points, so what draws one series (Bold, Shape, a 1×1 card)
+     *   draws the first, and [marks] count its points. Dots have none. Empty: one series, [points].
      */
     data class Chart(
         override val base: WidgetBase,
@@ -300,6 +314,7 @@ sealed interface WidgetSpec {
         val summary: String? = null,
         val marks: List<ChartMark> = emptyList(),
         val goal: ChartGoal? = null,
+        val series: List<ChartSeries> = emptyList(),
     ) : WidgetSpec
 
     /**
@@ -538,6 +553,8 @@ object WidgetJson {
     const val MAX_POINTS = WidgetParser.MAX_POINTS
     const val MAX_LABELS = 2
     const val MAX_MARKS = WidgetParser.MAX_MARKS
+    const val MIN_SERIES = WidgetParser.MIN_SERIES
+    const val MAX_SERIES = WidgetParser.MAX_SERIES
     const val MAX_BUTTONS = WidgetParser.MAX_BUTTONS
     const val MAX_TOGGLES = WidgetParser.MAX_TOGGLES
     const val MAX_ZONES = WidgetParser.MAX_ZONES
@@ -717,7 +734,8 @@ object WidgetJson {
 
             is WidgetSpec.Chart -> fields(
                 // A point that isn't finite has no JSON form: it goes as null, and the whole description reads back as nothing.
-                "points" to spec.points.map { number(it) },
+                // With series, the points are the first one's: they are stored once, in it.
+                "points" to spec.points.map { number(it) }.takeIf { spec.series.isEmpty() },
                 "style" to spec.style,
                 "min" to number(spec.min),
                 "max" to number(spec.max),
@@ -728,6 +746,9 @@ object WidgetJson {
                 "marks" to spec.marks.takeIf { it.isNotEmpty() }
                     ?.map { fields("at" to it.at, "label" to it.label) },
                 "goal" to spec.goal?.let { fields("value" to number(it.value), "label" to it.label) },
+                "series" to spec.series.takeIf { it.isNotEmpty() }?.map {
+                    fields("points" to it.points.map { p -> number(p) }, "label" to it.label, "color" to it.color?.role)
+                },
             )
 
             is WidgetSpec.Countdown -> fields(
@@ -1050,11 +1071,24 @@ object WidgetJson {
             }
 
             WidgetKind.CHART -> {
-                val points = (m.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite)
+                val style = m.oneOf("style", "line", "bars", "dots") ?: "line"
+                // Series come in place of the points, 2 or 3 of them, never with dots.
+                val series = m.list("series")?.let { list ->
+                    if (list.size !in MIN_SERIES..MAX_SERIES || m["points"] != null || style == "dots") odd()
+                    list.map {
+                        val s = obj(it)
+                        WidgetSpec.ChartSeries(
+                            (s.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite),
+                            StyledText.capitalized(s.needText("label")),
+                            s.color("color"),
+                        )
+                    }
+                }.orEmpty()
+                val points = series.firstOrNull()?.points ?: (m.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite)
                 WidgetSpec.Chart(
                     base,
                     points = points,
-                    style = m.oneOf("style", "line", "bars", "dots") ?: "line",
+                    style = style,
                     min = m.number("min"),
                     max = m.number("max"),
                     value = m.text("value"),
@@ -1076,6 +1110,7 @@ object WidgetJson {
                     goal = m["goal"]?.let(::obj)?.let {
                         WidgetSpec.ChartGoal(it.number("value") ?: odd(), it.text("label")?.let(StyledText::capitalized))
                     },
+                    series = series,
                 )
             }
 

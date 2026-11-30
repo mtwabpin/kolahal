@@ -1202,6 +1202,53 @@ internal object ReferenceExamplesVariants {
             )
         },
         Widget(
+            "chart-series", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
+            lua = """
+            widget.show{
+              kind = "chart",
+              title = "Steps",
+              value = "8,210",
+              label = "Steps today",
+              labels = { "Mon", "Sun" },
+              series = {
+                { label = "This week",
+                  points = { 6100, 7400, 5200, 9100, 8800, 4300, 8210 } },
+                { label = "Last week", color = "info",
+                  points = { 5800, 6900, 7000, 6400, 9600, 5100, 7700 } },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "chart",
+              title: "Steps",
+              value: "8,210",
+              label: "Steps today",
+              labels: ["Mon", "Sun"],
+              series: [
+                { label: "This week",
+                  points: [6100, 7400, 5200, 9100, 8800, 4300, 8210] },
+                { label: "Last week", color: "info",
+                  points: [5800, 6900, 7000, 6400, 9600, 5100, 7700] },
+              ],
+            });
+            """,
+            of = "chart", variant = "Two series",
+        ) { _, _ ->
+            val thisWeek = listOf(6100f, 7400f, 5200f, 9100f, 8800f, 4300f, 8210f)
+            WidgetSpec.Chart(
+                WidgetBase(title = "Steps"),
+                thisWeek,
+                value = "8,210",
+                label = "Steps today",
+                labels = listOf("Mon", "Sun"),
+                series = listOf(
+                    WidgetSpec.ChartSeries(thisWeek, "This week"),
+                    WidgetSpec.ChartSeries(listOf(5800f, 6900f, 7000f, 6400f, 9600f, 5100f, 7700f), "Last week", ColorRole.INFO),
+                ),
+            )
+        },
+        Widget(
             "countdown-clock", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
             lua = """
             -- Three hours from now, on the hour.

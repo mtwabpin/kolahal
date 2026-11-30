@@ -20,7 +20,7 @@ The `@widget` size is where a card starts; the user picks any of the six sizes a
 
 Plain is the default. Tonal fills the card with its `color`; Bold makes the main value large; Split draws connected tiles; Shape puts the main value in a shape; Poster crops a huge value at the edge; Now shows an agenda's event now and the free time after. While a card has a `note` or its last run failed, any look but Tonal draws as Plain; a `footer` doesn't.
 
-A shape the user picks for the card wins over `shape`. It is left out for `countdown`, `sky`, `list`, `agenda`, `buttons`, `toggles`, `versus` and progress bars; a clock, a gauge and rings skip `slanted`, `arch`, `ghost` and `pill`. In a square card (1x1, 2x2) the shape is the whole card; in a wide one the main value sits in it.
+A shape the user picks wins over `shape`. It is left out for `countdown`, `sky`, `list`, `agenda`, `buttons`, `toggles`, `versus` and progress bars; a clock, a gauge and rings skip `slanted`, `arch`, `ghost` and `pill`. In a square card (1x1, 2x2) the shape is the whole card; in a wide one the main value sits in it.
 
 ### What a card shows at each size
 
@@ -30,11 +30,11 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `text`: small has no `caption`; large shows the text bold.
 - `list`: as many rows as fit, then "+3 more". Under 200 dp wide (a 2x2 on most phones) `detail` is left out. Small and wide show only the `lead`, when there is one; large shows it over the rows.
 - `progress`: without `style` the space picks a ring or a bar. A wide ring has the title and `label` beside it; a large one has `label` under it. Stage `details` show at 4x2 and up.
-- `chart`: `labels` show on large only, with `value` large and `label`; so do `marks` and `goal` labels.
+- `chart`: `labels` show on large only, with `value` large and `label`; so do `marks` and `goal` labels and a `series` legend (in `label`'s place at 2x2). Series share one scale; 1x1, Bold and Shape draw the first.
 - `countdown`: the `from` bar is left out on small, takes the label's place on wide, and is at the bottom with dates at its ends on large.
 - `buttons`: 2 fit at 2x1, 4 at 2x2 and 4x1, 8 at 4x2; a button is never under 48 dp, so later ones drop: put the most used first. A button's or switch's `value` is left out in icon-only and low cells.
 - `clock`: small, or one zone: one large time. Wide: zones side by side. Large: a row a zone.
-- `image`: `caption` on large only. Cropped (`fit = "crop"`, the default) on wide and large, the picture covers the card.
+- `image`: `caption` on large only. Cropped (`fit = "crop"`, the default), the picture covers a wide or large card.
 - `agenda`: as many events as fit, then "+3 more".
 
 ### Options of a card
@@ -60,6 +60,6 @@ The card's settings page also has its color (the script's or a role), its shape,
 
 ### Mistakes it refuses
 
-Each error starts with `widget:` and names the place: `widget: a stat widget has no field 'colour'; use kind, title, …`; `item 2 of items: …`; `… must be text, not a table`; `… must be a time in seconds, not in milliseconds: divide it by 1000`; `items has 9 buttons: give 8 at most`. Also refused: more than 6 switches, an empty `items` of buttons or switches, `sides` other than 2.
+Each error starts with `widget:` and names the place: `widget: a stat widget has no field 'colour'; use kind, title, …`; `item 2 of items: …`; `… must be a time in seconds, not in milliseconds: divide it by 1000`; `items has 9 buttons: give 8 at most`. Also refused: more than 6 switches, an empty `items` of buttons or switches, `sides` other than 2.
 
 `widget.show` checks the description even when it returns false (no card placed, or access off), so `script run <name>` finds mistakes early. Code typed at the prompt can't fill a card.

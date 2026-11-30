@@ -56,11 +56,11 @@ A script runs when it is typed as a command, by `script run`, on its timer or da
 | `boot` | `uptime` (seconds) |
 | `unlock`, `offline` | none |
 | `at` | `time`, the daily time that started it (`"07:30"`) |
-| `action` | a tap on a button under a line or on its widget: `label`; `widget` is true for a widget tap; the tap's words are in `args` |
+| `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; the tap's words are in `args` |
 | `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-In a run for the second or later widget of the script, `event.instance` is that widget's number as text (`"2"`).
+In a run for the script's second or later widget, `event.instance` is its number as text (`"2"`).
 
 ### Script API
 

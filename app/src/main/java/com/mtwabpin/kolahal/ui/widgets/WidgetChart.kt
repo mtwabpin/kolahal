@@ -4,7 +4,9 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,8 +40,11 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
@@ -56,6 +61,9 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  *   when the line can't hold it ([BadgedLine]). A small card leaves it out.
  * - Marks and a goal ([ChartMarks.shown]): with their labels in a large card, the rings and the
  *   goal's line in a wide one, left out in a small one.
+ * - Series ([ChartLines]): every one in a large and a wide card, the first in a small one. A large
+ *   card has a legend ([ChartLegend]) at the end of the label's line from [CHART_SIDE_FROM] wide (a
+ *   4×2), in the label's place under it (a 2×2); a wide one has no room for it.
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -81,45 +89,75 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     // The ring around the line's last dot is in the card's color.
     val surface = colors.card
     val badge = spec.cardBadge
+    // With series, the first one's color draws the plot; without, the card's.
+    val lines = ChartLines.shown(spec, box, spec.base.color ?: StyledText.ColorRole.ACCENT)
+    val ink = ChartLines.lines(spec, spec.base.color ?: StyledText.ColorRole.ACCENT).firstOrNull()?.let { colorOf(it.role) } ?: color
+    val others = otherInks(lines)
     when (box) {
-        WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-            // The value on its own line with its label under it, as a stat has them.
-            if (value != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(value, valueStyle(box)) }
-            if (label != null) BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth()) {
+        WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            val width = maxWidth
+            val legend = ChartLines.legend(spec, box, width.value, CHART_SIDE_FROM.value)
+            val labelText: @Composable () -> Unit = {
                 Text(
-                    label,
+                    label.orEmpty(),
                     style = type.bodyMedium,
                     color = muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Plot(
-                spec.points,
-                bars,
-                spec.min,
-                spec.max,
-                color,
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                surface,
-                shown = ChartMarks.shown(spec, box)
-            )
-            if (spec.labels.isNotEmpty()) Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-            ) {
-                Text(spec.labels.first(), style = type.labelSmall, color = muted, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                if (spec.labels.size > 1) Text(
-                    spec.labels.last(),
-                    style = type.labelSmall,
-                    color = muted,
-                    maxLines = 1
+            Column(Modifier.fillMaxSize()) {
+                // The value on its own line with its label under it, as a stat has them.
+                if (value != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(value, valueStyle(box)) }
+                when (legend) {
+                    ChartLines.Legend.NONE -> if (label != null) BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth(), content = labelText)
+                    // The legend at the end of the label's line.
+                    ChartLines.Legend.END -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            if (label != null) BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth(), content = labelText)
+                        }
+                        ChartLegend(
+                            lines,
+                            bars,
+                            muted,
+                            Modifier
+                                .padding(start = 10.dp)
+                                .widthIn(max = width * 0.7f)
+                        )
+                    }
+                    // The legend in the label's place: a screen reader still hears the label.
+                    ChartLines.Legend.INSTEAD -> BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth()) {
+                        ChartLegend(lines, bars, muted, gap = 8.dp)
+                    }
+                }
+                Plot(
+                    spec.points,
+                    bars,
+                    spec.min,
+                    spec.max,
+                    ink,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    surface,
+                    shown = ChartMarks.shown(spec, box),
+                    others = others,
                 )
+                if (spec.labels.isNotEmpty()) Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
+                ) {
+                    Text(spec.labels.first(), style = type.labelSmall, color = muted, maxLines = 1)
+                    Spacer(Modifier.weight(1f))
+                    if (spec.labels.size > 1) Text(
+                        spec.labels.last(),
+                        style = type.labelSmall,
+                        color = muted,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -149,12 +187,13 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 bars,
                 spec.min,
                 spec.max,
-                color,
+                ink,
                 Modifier
                     .weight(1f)
                     .fillMaxHeight(),
                 surface,
-                shown = ChartMarks.shown(spec, box)
+                shown = ChartMarks.shown(spec, box),
+                others = others,
             )
         }
 
@@ -168,7 +207,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 bars,
                 spec.min,
                 spec.max,
-                color,
+                ink,
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -179,10 +218,71 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
 }
 
 /**
+ * A chart's legend: for each of [lines], its mark and its label in the [muted] color. A line's mark
+ * is a short stroke with the series' dash; a bar's, a small square. [gap] is between two; a label
+ * that has no room ends in "…". The card's description says the series for a screen reader.
+ */
+@Composable
+internal fun ChartLegend(
+    lines: List<ChartLines.Line>,
+    bars: Boolean,
+    muted: Color,
+    modifier: Modifier = Modifier,
+    gap: Dp = 10.dp,
+) {
+    val type = MaterialTheme.typography
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        lines.forEach { l ->
+            val ink = colorOf(l.role)
+            Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(if (bars) 8.dp else 12.dp, 8.dp)) {
+                    if (bars) {
+                        drawRoundRect(ink, cornerRadius = CornerRadius(2.dp.toPx()))
+                        return@Canvas
+                    }
+                    val effect = when (l.dash) {
+                        ChartLines.Dash.SOLID -> null
+                        ChartLines.Dash.DASHED -> PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                        ChartLines.Dash.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(0.5f, 3.dp.toPx()))
+                    }
+                    val cap = if (l.dash == ChartLines.Dash.SOLID) StrokeCap.Butt else StrokeCap.Round
+                    drawLine(
+                        ink,
+                        Offset(0f, size.height / 2),
+                        Offset(size.width, size.height / 2),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = cap,
+                        pathEffect = effect
+                    )
+                }
+                Text(
+                    l.label,
+                    style = type.labelSmall,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
  * The color of a chart's older bars, or older pills, in [role]: lighter, so the latest, in full
  * color, is the news. Plain's and Tonal's bars, and Bold's and Shape's pills ([PillChart]).
  */
 internal fun olderBars(role: Color): Color = role.copy(alpha = 0.4f)
+
+/**
+ * A chart's second or third series on a [Plot]: its [points], its [color] and its [dash]
+ * ([ChartLines.Dash]).
+ */
+internal data class SeriesInk(val points: List<Float>, val color: Color, val dash: ChartLines.Dash)
+
+/** [lines] after the first, as a [Plot] draws them in this theme ([colorOf]). */
+internal fun otherInks(lines: List<ChartLines.Line>): List<SeriesInk> =
+    lines.drop(1).map { SeriesInk(it.points, colorOf(it.role), it.dash) }
 
 /**
  * The plot of a chart, on a Canvas, in [color]. There is no chart library.
@@ -202,6 +302,12 @@ internal fun olderBars(role: Color): Color = role.copy(alpha = 0.4f)
  *   on a line is a ring on its point; on bars, its bar is in full color. With the labels, the plot
  *   keeps [ChartMarks.TOP_DP] at its top for them, a line's mark has a hairline up to its label,
  *   and of two labels that would touch the later one shows ([ChartMarks.place]).
+ * - [others] are a chart's second and third series ([ChartLines]); [points] and [color] are the
+ *   first's. All share one scale, and a slot a point of the longest: each series ends at the last
+ *   slot, so they line up at their newest point. The first keeps the wash, the dot and the marks;
+ *   the others are lines without a wash, dashed and dotted. Bars stand in a group a slot, each at
+ *   most [ChartLines.GROUP_BAR_DP] thick, the latest group in full color. Without [others], the
+ *   plot is as it was.
  */
 @Composable
 internal fun Plot(
@@ -214,11 +320,12 @@ internal fun Plot(
     surface: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     soft: Boolean = false,
     shown: ChartMarks.Shown = ChartMarks.Shown.NONE,
+    others: List<SeriesInk> = emptyList(),
 ) {
     val hairline = MaterialTheme.colorScheme.outlineVariant
     val goal = shown.goal
-    val scale = remember(points, bars, min, max, goal?.value) {
-        WidgetWords.scale(points, min, max, bars, goal?.value)
+    val scale = remember(points, others, bars, min, max, goal?.value) {
+        ChartLines.scale(listOf(points) + others.map { it.points }, min, max, bars, goal?.value)
     }
     val looks = lookColors()
     val quiet = looks.muted
@@ -237,9 +344,14 @@ internal fun Plot(
         }
     }
     Canvas(modifier) {
-        if (points.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
+        // A slot a point of the longest series: each one ends at the last slot.
+        val all = listOf(SeriesInk(points, color, ChartLines.Dash.SOLID)) + others
+        val n = ChartLines.slots(all.map { it.points })
+        if (n == 0 || size.width <= 0f || size.height <= 0f) return@Canvas
         val (low, high) = scale
         val line = 2.dp.toPx()
+        // The first series' first slot: the marks count its points.
+        val first = ChartLines.slotOf(0, points.size, n)
         // The goal's label beside its line: the plot ends short of its room by the label's width.
         val beside = 6.dp.toPx()
         val label = goalText?.takeIf { size.width - it.size.width - beside >= size.width * GOAL_ROOM }
@@ -255,39 +367,48 @@ internal fun Plot(
         val ringTops = mutableListOf<Float>()
         if (bars) {
             // 4 dp between bars, less when there are many: a bar keeps two thirds of its slot.
-            val slot = width / points.size
+            val slot = width / n
             val gap = minOf(4.dp.toPx(), slot / 3)
-            val thick = (slot - gap).coerceIn(1f, 24.dp.toPx())
+            // Series stand side by side in a group a slot, each bar thinner.
+            val count = all.size
+            val inner = if (count > 1) ChartLines.GROUP_GAP_DP.dp.toPx() else 0f
+            val thick = if (count > 1) ChartLines.groupBar(slot, gap, count, ChartLines.GROUP_BAR_DP.dp.toPx(), inner)
+            else (slot - gap).coerceIn(1f, 24.dp.toPx())
+            val group = thick * count + inner * (count - 1)
             val round = CornerRadius(minOf(5.dp.toPx(), thick / 2))
             val tall = size.height - top
-            val marked = marks.map { (_, m) -> m.at - 1 }.toSet()
-            // The latest bar is in full color, the others lighter: the latest value is the news. A marked one is in full color too.
-            val before = Path()
-            val latest = Path()
-            points.forEachIndexed { i, v ->
-                val x = i * slot + (slot - thick) / 2
-                // A value at the bottom of the scale still shows as a sliver.
-                val barTop = (top + tall * (1f - level(v))).coerceAtMost(size.height - line)
-                (if (i == points.lastIndex || i in marked) latest else before).addRoundRect(
-                    RoundRect(
-                        Rect(
-                            x,
-                            barTop,
-                            x + thick,
-                            size.height
-                        ), topLeft = round, topRight = round
+            val marked = marks.map { (_, m) -> first + m.at - 1 }.toSet()
+            fun barLeft(s: Int, j: Int) = s * slot + (slot - group) / 2 + j * (thick + inner)
+            // The latest group is in full color, the others lighter: the latest value is the news. A marked bar of the first series is in full color too.
+            all.forEachIndexed { j, ink ->
+                val before = Path()
+                val latest = Path()
+                ink.points.forEachIndexed { i, v ->
+                    val s = ChartLines.slotOf(i, ink.points.size, n)
+                    val x = barLeft(s, j)
+                    // A value at the bottom of the scale still shows as a sliver.
+                    val barTop = (top + tall * (1f - level(v))).coerceAtMost(size.height - line)
+                    (if (s == n - 1 || (j == 0 && s in marked)) latest else before).addRoundRect(
+                        RoundRect(
+                            Rect(
+                                x,
+                                barTop,
+                                x + thick,
+                                size.height
+                            ), topLeft = round, topRight = round
+                        )
                     )
-                )
+                }
+                drawPath(before, olderBars(ink.color))
+                drawPath(latest, ink.color)
             }
-            drawPath(before, olderBars(color))
-            drawPath(latest, color)
             drawLine(
                 hairline,
                 Offset(0f, size.height),
                 Offset(width, size.height),
                 strokeWidth = 1.dp.toPx()
             )
-            centers = marks.map { (_, m) -> (m.at - 1) * slot + slot / 2 }
+            centers = marks.map { (_, m) -> barLeft(first + m.at - 1, 0) + thick / 2 }
             goalY = goal?.let { top + tall * (1f - level(it.value)) }
         } else {
             val dot = 4.dp.toPx()
@@ -296,18 +417,22 @@ internal fun Plot(
             val left = line / 2
             val right = (width - pad).coerceAtLeast(left)
             val tall = (size.height - top - 2 * pad).coerceAtLeast(0f)
-            fun x(i: Int) =
-                if (points.size == 1) right else left + (right - left) * i / (points.size - 1)
+            fun x(s: Int) =
+                if (n == 1) right else left + (right - left) * s / (n - 1)
 
             fun y(v: Float) = top + pad + tall * (1f - level(v))
-            if (points.size > 1) {
+            fun pathOf(ink: SeriesInk): Path {
                 val path = Path()
-                val wash = Path()
-                wash.moveTo(left, size.height)
-                points.forEachIndexed { i, v ->
-                    if (i == 0) path.moveTo(x(i), y(v)) else path.lineTo(x(i), y(v))
-                    wash.lineTo(x(i), y(v))
+                val from = ChartLines.slotOf(0, ink.points.size, n)
+                ink.points.forEachIndexed { i, v ->
+                    if (i == 0) path.moveTo(x(from + i), y(v)) else path.lineTo(x(from + i), y(v))
                 }
+                return path
+            }
+            if (points.size > 1) {
+                val wash = Path()
+                wash.moveTo(x(first), size.height)
+                points.forEachIndexed { i, v -> wash.lineTo(x(first + i), y(v)) }
                 wash.lineTo(right, size.height)
                 wash.close()
                 if (soft) drawPath(
@@ -319,26 +444,43 @@ internal fun Plot(
                     )
                 )
                 else drawPath(wash, color.copy(alpha = 0.2f))
+            }
+            // The other series under the first: no wash, dashed or dotted.
+            others.forEach { ink ->
+                if (ink.points.size < 2) return@forEach
+                val effect = when (ink.dash) {
+                    ChartLines.Dash.SOLID -> null
+                    ChartLines.Dash.DASHED -> PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                    // A dash of almost nothing with round ends: a dot.
+                    ChartLines.Dash.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(0.5f, 4.dp.toPx()))
+                }
                 drawPath(
-                    path,
-                    color,
-                    style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    pathOf(ink),
+                    ink.color,
+                    style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect)
                 )
             }
+            if (points.size > 1) drawPath(
+                pathOf(all.first()),
+                color,
+                style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
             goalY = goal?.let { y(it.value) }
             drawGoal(goalY, width, quiet)
             // A ring on each marked point, in the line's color, clear of the line.
             val ring = 4.5.dp.toPx()
             marks.forEach { (_, m) ->
-                val at = Offset(x(m.at - 1), y(points[m.at - 1]))
+                val at = Offset(x(first + m.at - 1), y(points[m.at - 1]))
                 drawCircle(surface, radius = ring, center = at)
                 drawCircle(color, radius = ring, center = at, style = Stroke(width = line))
                 ringTops += at.y - ring - 1.dp.toPx()
             }
-            val end = Offset(x(points.lastIndex), y(points.last()))
-            drawCircle(surface, radius = dot + line, center = end)
-            drawCircle(color, radius = dot, center = end)
-            centers = marks.map { (_, m) -> x(m.at - 1) }
+            if (points.isNotEmpty()) {
+                val end = Offset(x(n - 1), y(points.last()))
+                drawCircle(surface, radius = dot + line, center = end)
+                drawCircle(color, radius = dot, center = end)
+            }
+            centers = marks.map { (_, m) -> x(first + m.at - 1) }
         }
         if (bars) drawGoal(goalY, width, quiet)
         label?.let {

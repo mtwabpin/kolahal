@@ -100,7 +100,7 @@ class ChartMarksParserTest {
     fun theFieldsAreAChartsOwn() {
         val message = refused(mapOf("goals" to 1))!!
         assertTrue(message, message.startsWith("widget: a chart widget has no field 'goals'; use "))
-        assertTrue(message, message.endsWith("summary, marks, goal"))
+        assertTrue(message, message.endsWith("summary, marks, goal, series"))
         // Another kind has neither.
         assertTrue(
             assertThrows(IllegalArgumentException::class.java) {

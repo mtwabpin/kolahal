@@ -7,7 +7,7 @@ The grid `g`: `g.cols`, `g.rows` (cells, counted from 0); `g.put(col, row, text,
 ### Not possible
 
 - Anything outside this API: no location, contacts, messages, calls, files, camera, sensors, Bluetooth, other libraries, or drawing of its own outside a widget's kinds and a screen's grid.
-- Running more often than every 15 minutes in the background; reacting to events other than the eight `@on` events.
+- Running more often than every 15 minutes in the background; reacting to any events but the eight `@on` ones.
 - Putting a terminal command behind a tap; placing its widget, pinning, or switching its notifications on.
 - Reading a secret's value, or sending it to another site.
 - Links other than http and https (`tel:`, an app's own links).

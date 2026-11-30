@@ -134,11 +134,19 @@ object WidgetFields {
     /** A chart's goal: a level drawn as a dashed line. */
     val GOAL: List<WidgetField> = names("value", "label")
 
+    /** A chart's series: a line or a set of bars of its own, on the chart's one scale. */
+    val SERIES: List<WidgetField> = listOf(f("points"), f("label", "needed: the legend names it"), f("color"))
+
     val CHART: List<WidgetField> = listOf(
         f("points"), f("style", choices = listOf("line", "bars", "dots")), f("min"), f("max"),
         f("value"), f("label"), f("labels"), f("summary"),
         f("marks", "up to ${WidgetParser.MAX_MARKS} points called out; dots draw none", inner = MARK),
         f("goal", "a level the scale takes in, drawn dashed; dots draw none", inner = GOAL, many = false),
+        f(
+            "series",
+            "${WidgetParser.MIN_SERIES} or ${WidgetParser.MAX_SERIES} on one scale, in place of points; marks count the first one's; not with dots",
+            inner = SERIES,
+        ),
     )
 
     val COUNTDOWN: List<WidgetField> = listOf(
