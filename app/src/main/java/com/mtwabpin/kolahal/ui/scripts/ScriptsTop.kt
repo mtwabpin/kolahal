@@ -150,6 +150,7 @@ internal fun ChosenFilters(
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.testTag("chosen-filters"),
     ) {
@@ -390,7 +391,7 @@ private fun ColumnScope.FilterGroups(
                 color = colors.primary,
                 modifier = Modifier.padding(top = 8.dp)
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (chip in chips) {
                     // A chip at 0 is grayed, as nothing more would show. It still works: in a group it may add nothing yet keep the others.
                     CountChip(
