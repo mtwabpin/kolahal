@@ -109,6 +109,16 @@ object HeaderCells {
         return w.build()
     }
 
+    /**
+     * The battery part's battery alone, as the row draws it before its percentage: its cells and
+     * the cell of room after them (Arrange the header shows it on the part's row).
+     */
+    fun battery(part: HeaderPart): HomeCells {
+        val w = HomeWriter(BATTERY_WIDTH)
+        batteryBar(w, part, 0)
+        return w.build()
+    }
+
     /** The battery's cells ([BoxShapes.battery]) from [from], in the part's ink; returns the column after the room that follows. */
     private fun batteryBar(w: HomeWriter, part: HeaderPart, from: Int): Int {
         val cells = StringBuilder()

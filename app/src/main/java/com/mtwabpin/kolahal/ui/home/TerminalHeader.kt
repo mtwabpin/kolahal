@@ -362,7 +362,6 @@ internal fun Header(
     val offline = status.network == "offline"
     val belowBar = remember(version) { config[Keys.HEADER_BELOW_BAR] }
     val textPadding = remember(version) { config[Keys.HEADER_PADDING].dp }
-    val bold = Term.small.copy(color = Term.fg, fontWeight = FontWeight.Bold)
     val iconSize = (Term.fontSize + 1).dp
 
     // The band beside the camera: the cutout's height when the status bar is hidden.
@@ -425,61 +424,6 @@ internal fun Header(
         ) { content() }
     }
 
-    /** What [part] shows: its icon, its text, or both. */
-    @Composable
-    fun Shown(part: HeaderPart) {
-        val color = inkColor(part.ink)
-        when (part.kind) {
-            HeaderPart.Kind.TIME -> Text(part.text, style = bold, maxLines = 1)
-            HeaderPart.Kind.DATE -> Text(part.text, style = Term.small, maxLines = 1)
-            HeaderPart.Kind.ALARM -> {
-                TintedIcon(R.drawable.ic_alarm, Term.dim, iconSize); Text(
-                    part.text,
-                    style = bold,
-                    maxLines = 1
-                )
-            }
-
-            HeaderPart.Kind.TODO -> {
-                TintedIcon(R.drawable.ic_check, Term.dim, iconSize); Text(part.text, style = bold)
-            }
-
-            HeaderPart.Kind.NETWORK -> {
-                val res = networkIcon(part.text)
-                if (res != null) TintedIcon(res, color, iconSize) else Text(
-                    part.text,
-                    style = bold.copy(color = color)
-                )
-            }
-
-            // The count in the warning or error color from the daily limit (usage.unlock-limit).
-            HeaderPart.Kind.UNLOCKS -> {
-                TintedIcon(R.drawable.ic_lock_open, Term.dim, iconSize); Text(
-                    part.text,
-                    style = bold.copy(color = color)
-                )
-            }
-
-            HeaderPart.Kind.PROFILE -> TintedIcon(
-                if (part.profile?.kind == ProfileKind.WORK) R.drawable.ic_work else R.drawable.ic_lock,
-                color,
-                iconSize
-            )
-
-            HeaderPart.Kind.SETTINGS -> TintedIcon(R.drawable.ic_settings, Term.dim, iconSize)
-            HeaderPart.Kind.SCRAMBLE -> Text(part.text, style = bold.copy(color = color), maxLines = 1)
-            HeaderPart.Kind.BATTERY -> {
-                BatteryGlyph(part.battery ?: 0, part.charging, color, iconSize); Text(
-                    part.text,
-                    style = bold.copy(color = color)
-                )
-            }
-
-            HeaderPart.Kind.MEMORY, HeaderPart.Kind.STORAGE, HeaderPart.Kind.SPEED, HeaderPart.Kind.TEMPERATURE ->
-                MonitorShown(part, offline, bold, iconSize)
-        }
-    }
-
     // A side's parts in display order. A tap on one opens what it shows, or a profile's switch.
     fun side(shown: List<HeaderPart>): List<@Composable () -> Unit> = buildList {
         for (part in shown) add {
@@ -491,7 +435,7 @@ internal fun Header(
                 onClick = {
                     val profile = part.profile
                     if (profile != null) onProfileTap(profile) else part.target?.let(onTarget)
-                }) { Shown(part) }
+                }) { HeaderPartShown(part, offline) }
         }
     }
 
@@ -547,6 +491,67 @@ internal fun Header(
             places.left.forEachIndexed { i, x -> x?.let { parts[i].place(it, 0) } }
             places.right.forEachIndexed { i, x -> x?.let { parts[n + i].place(it, 0) } }
         }
+    }
+}
+
+/**
+ * What [part] shows on the header: its icon, its text, or both, in its ink, side by side in the
+ * caller's row. [offline]: the phone has no network, so the speed shows muted dashes. The header
+ * draws each part with it, and Arrange the header in Settings shows each part's look on its row.
+ */
+@Composable
+internal fun HeaderPartShown(part: HeaderPart, offline: Boolean) {
+    val bold = Term.small.copy(color = Term.fg, fontWeight = FontWeight.Bold)
+    val iconSize = (Term.fontSize + 1).dp
+    val color = inkColor(part.ink)
+    when (part.kind) {
+        HeaderPart.Kind.TIME -> Text(part.text, style = bold, maxLines = 1)
+        HeaderPart.Kind.DATE -> Text(part.text, style = Term.small, maxLines = 1)
+        HeaderPart.Kind.ALARM -> {
+            TintedIcon(R.drawable.ic_alarm, Term.dim, iconSize); Text(
+                part.text,
+                style = bold,
+                maxLines = 1
+            )
+        }
+
+        HeaderPart.Kind.TODO -> {
+            TintedIcon(R.drawable.ic_check, Term.dim, iconSize); Text(part.text, style = bold)
+        }
+
+        HeaderPart.Kind.NETWORK -> {
+            val res = networkIcon(part.text)
+            if (res != null) TintedIcon(res, color, iconSize) else Text(
+                part.text,
+                style = bold.copy(color = color)
+            )
+        }
+
+        // The count in the warning or error color from the daily limit (usage.unlock-limit).
+        HeaderPart.Kind.UNLOCKS -> {
+            TintedIcon(R.drawable.ic_lock_open, Term.dim, iconSize); Text(
+                part.text,
+                style = bold.copy(color = color)
+            )
+        }
+
+        HeaderPart.Kind.PROFILE -> TintedIcon(
+            if (part.profile?.kind == ProfileKind.WORK) R.drawable.ic_work else R.drawable.ic_lock,
+            color,
+            iconSize
+        )
+
+        HeaderPart.Kind.SETTINGS -> TintedIcon(R.drawable.ic_settings, Term.dim, iconSize)
+        HeaderPart.Kind.SCRAMBLE -> Text(part.text, style = bold.copy(color = color), maxLines = 1)
+        HeaderPart.Kind.BATTERY -> {
+            BatteryGlyph(part.battery ?: 0, part.charging, color, iconSize); Text(
+                part.text,
+                style = bold.copy(color = color)
+            )
+        }
+
+        HeaderPart.Kind.MEMORY, HeaderPart.Kind.STORAGE, HeaderPart.Kind.SPEED, HeaderPart.Kind.TEMPERATURE ->
+            MonitorShown(part, offline, bold, iconSize)
     }
 }
 

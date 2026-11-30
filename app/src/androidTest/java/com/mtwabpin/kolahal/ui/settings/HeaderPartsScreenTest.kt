@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,13 +24,18 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Arrange the header: its parts under Left side, Right side and Not shown, dragged or moved by a screen reader. */
 @RunWith(AndroidJUnit4::class)
@@ -104,6 +111,41 @@ class HeaderPartsScreenTest {
         }
         compose.onNodeWithTag("part-speed").performCustomAccessibilityActionWithLabel("Move to the right side")
         compose.runOnIdle { assertEquals("alarm,todo,battery,speed", config[Keys.HEADER_RIGHT]) }
+    }
+
+    /** The words a part's row preview gives a screen reader ([RowPartPreview]), or null. */
+    private fun previewWords(kind: String): String? = runCatching {
+        compose.onNodeWithTag("preview-$kind", useUnmergedTree = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+    }.getOrNull()
+
+    /** Each part's row shows the part live: the time on its row, and the memory's figure under Not shown. */
+    @Test
+    fun aPartsRowShowsItLive() {
+        show()
+        val format = SimpleDateFormat(TimeFormats.clock(config[Keys.CLOCK_24H]), Locale.getDefault())
+        val before = format.format(Date())
+        val words = previewWords("time")
+        val after = format.format(Date())
+        assertTrue("time row says $words", words == before || words == after)
+        // Memory isn't in the header, and its row still shows how much is in use, once it is read.
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("part:memory")
+        compose.waitUntil(5_000) { previewWords("memory")?.contains("%") == true }
+        assertTrue(previewWords("memory")!!.startsWith("memory "))
+    }
+
+    /**
+     * In the tty style the top of home and the rows show as the grid draws them: the preview draws
+     * home's tty header (its semantics are cleared, so this checks that it draws), and the battery's
+     * row still shows the battery's level.
+     */
+    @Test
+    fun theTtyStyleShowsTheGridsHeader() {
+        config.set(Keys.HOME_STYLE, "tty")
+        show()
+        compose.onNodeWithTag("header-preview").assertExists()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("part:battery")
+        compose.waitUntil(5_000) { previewWords("battery")?.contains("%") == true }
     }
 
     /** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */

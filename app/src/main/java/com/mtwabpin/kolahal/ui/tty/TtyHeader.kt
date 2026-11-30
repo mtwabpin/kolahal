@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,14 +34,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -69,10 +76,10 @@ import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
 import com.mtwabpin.kolahal.ui.theme.ScreenCorners
 import com.mtwabpin.kolahal.ui.theme.cornerX
 import com.mtwabpin.kolahal.ui.theme.windowTopCorners
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 /** Room kept clear on each side of the camera's cutout, as the GUI's header keeps. */
 private val CUTOUT_GAP = 4.dp
@@ -84,6 +91,10 @@ private val CUTOUT_GAP = 4.dp
  * the cells that the screen's rounded corners would cut at the row's ends are left empty.
  * Each part is a node of its own (`header-<part>`), with the GUI's tap and words. A swipe down on
  * the row runs `gesture.swipe-down`.
+ *
+ * When [preview] is true, Settings draws it ([com.mtwabpin.kolahal.ui.settings.HeaderPreview]) in a
+ * [TtyPreviewFrame]: the same row home lays out, drawn smaller, with no status bar, camera or screen
+ * corners to keep clear of, and no swipe.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,6 +108,7 @@ internal fun TtyHeader(
     onTarget: (HeaderTarget) -> Unit,
     onProfileTap: (Profile) -> Unit,
     onSwipeDown: () -> Unit,
+    preview: Boolean = false,
 ) {
     val frame = LocalTtyFrame.current ?: return
     val (now, zone) = rememberNow()
@@ -117,7 +129,7 @@ internal fun TtyHeader(
     val density = LocalDensity.current
     val barTop = WindowInsets.statusBars.getTop(density)
     // The band beside the camera: the cutout's height when the status bar is hidden.
-    val band = if (belowBar) 0 else (WindowInsets.displayCutout.getTop(density) - barTop).coerceAtLeast(0)
+    val band = if (belowBar || preview) 0 else (WindowInsets.displayCutout.getTop(density) - barTop).coerceAtLeast(0)
     val topInsets = if (belowBar) WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout) else WindowInsets.statusBars
     val height = maxOf(band, frame.cellH + 2 * with(density) { padding.roundToPx() })
     val view = LocalView.current
@@ -137,7 +149,9 @@ internal fun TtyHeader(
     val gap = with(density) { CUTOUT_GAP.roundToPx() }
     val shift = rowX.roundToInt()
     val givenCorners = LocalTopCorners.current
-    val zones = remember(cutouts, shift, rowY, expectedY, frame, height, givenCorners) {
+    val zones = remember(cutouts, shift, rowY, expectedY, frame, height, givenCorners, preview) {
+        // The preview in Settings is not at the screen's top, so nothing there hides a cell.
+        if (preview) return@remember listOf(0 until frame.cols)
         // What the screen's corners hide at each end, over the rows of the cells (centered in the band).
         val corners = givenCorners ?: windowTopCorners(view)
         val top = (if (rowY.isNaN()) expectedY else rowY.roundToInt()) + (height - frame.cellH).coerceAtLeast(0) / 2
@@ -165,13 +179,14 @@ internal fun TtyHeader(
         cells,
         height,
         Modifier
-            .windowInsetsPadding(topInsets.only(WindowInsetsSides.Top))
-            .testTag("header")
+            .then(if (preview) Modifier else Modifier.windowInsetsPadding(topInsets.only(WindowInsetsSides.Top)))
+            .testTag(if (preview) "header-preview-line" else "header")
             .onPlaced {
                 rowX = cornerX(it, homePage)
                 rowY = it.positionInWindow().y
             }
-            .pointerInput(Unit) {
+            .pointerInput(preview) {
+                if (preview) return@pointerInput
                 var total = 0f
                 detectVerticalDragGestures(
                     onDragStart = { total = 0f },
@@ -191,6 +206,39 @@ internal fun TtyHeader(
             clickLabel = part.label,
             role = null,
         )
+    }
+}
+
+/**
+ * [content] on home's grid, for Settings' previews of the tty style's parts ([TtyHeader], [TtyPinned]):
+ * laid out as wide as home, with home's columns ([TtyFrame.of] of the window's width, as [TtyHome]
+ * starts from), so the same parts fit or drop as on home; then drawn scaled down to this place's width.
+ */
+@Composable
+internal fun TtyPreviewFrame(content: @Composable () -> Unit) {
+    val grid = rememberTtyGrid()
+    val margin = with(LocalDensity.current) { GRID_MARGIN.roundToPx() }
+    val window = LocalWindowInfo.current.containerSize.width
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val shown = constraints.maxWidth
+        // Home's width: the window's, never narrower than here (a window not measured yet reads 0).
+        val homeWidth = maxOf(window, shown)
+        val frame = remember(grid, homeWidth, margin) { TtyFrame.of(grid, homeWidth, margin) }
+        val scale = shown.toFloat() / homeWidth
+        CompositionLocalProvider(LocalTtyFrame provides frame) {
+            Column(
+                Modifier.layout { measurable, _ ->
+                    val placeable = measurable.measure(Constraints(minWidth = homeWidth, maxWidth = homeWidth))
+                    layout(shown, (placeable.height * scale).roundToInt()) {
+                        placeable.placeWithLayer(0, 0) {
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                    }
+                },
+            ) { content() }
+        }
     }
 }
 
