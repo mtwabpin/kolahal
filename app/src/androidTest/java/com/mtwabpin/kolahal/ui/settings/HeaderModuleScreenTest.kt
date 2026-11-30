@@ -13,8 +13,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.text.TextLayoutResult
+import com.mtwabpin.kolahal.data.ConfigKey
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -29,6 +36,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.Header
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -161,4 +169,78 @@ class HeaderModuleScreenTest {
         val first = text("time")
         compose.waitUntil(5_000) { text("time") != first && seconds.containsMatchIn(text("time")) }
     }
+
+    /** The line under [key]'s group, as it reads. */
+    private fun line(key: ConfigKey<*>): String =
+        compose.onNodeWithTag("line ${key.key}", useUnmergedTree = true).performScrollTo().fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+
+    /** The line under a group says the choice in full, and follows a tap at once. */
+    @Test
+    fun theLineFollowsATap() {
+        show("memory")
+        compose.runOnIdle { assertEquals("Warning color over 90% in use", line(Keys.HEADER_MEMORY_WARN)) }
+        click("header.memory.warn never")
+        compose.runOnIdle { assertEquals("No warning color", line(Keys.HEADER_MEMORY_WARN)) }
+        compose.waitUntil(5_000) { Regex("""Shows \d+% of memory in use""").matches(line(Keys.HEADER_MEMORY_SHOWS)) }
+        click("header.memory.shows free")
+        compose.waitUntil(5_000) { Regex("""Shows [\d.]+[KMGT]? free""").matches(line(Keys.HEADER_MEMORY_SHOWS)) }
+        val tap = Keys.HEADER_TAPS.getValue("memory")
+        compose.runOnIdle { assertEquals("A tap runs screen top", line(tap)) }
+        click("tap command")
+        compose.runOnIdle { assertEquals("A tap runs the command below", line(tap)) }
+    }
+
+    /** The TTY style's label field is not on the page in the GUI style, and shows once the style is TTY. */
+    @Test
+    fun theTtyLabelOnlyInTheTtyStyle() {
+        config.set(Keys.HOME_STYLE, "gui")
+        show("storage")
+        compose.onNodeWithTag("option header.storage.label").assertDoesNotExist()
+        compose.runOnIdle { config.set(Keys.HOME_STYLE, "tty") }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("option header.storage.label").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("field header.storage.label").performScrollTo().assertExists()
+        compose.runOnIdle { config.set(Keys.HOME_STYLE, "gui") }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("option header.storage.label").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** On a 360 dp phone every button's short label on [module]'s page fits on its one line. */
+    private fun labelsFit(module: String) {
+        show(module)
+        val keys = Keys.HEADER_MODULE_KEYS[module].orEmpty().filterIsInstance<ConfigKey.Choice>()
+        val tags = keys.flatMap { k -> k.choices.map { "${k.key} $it" } } + listOf("tap default", "tap command")
+        for (tag in tags) {
+            compose.onNodeWithTag(tag).performScrollTo()
+            val text = compose.onAllNodes(hasAnyAncestor(hasTestTag(tag)) and hasText("", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().first()
+            val results = mutableListOf<TextLayoutResult>()
+            text.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            assertTrue("$module $tag has no text", results.isNotEmpty())
+            val r = results.first()
+            val width = r.getLineRight(0) - r.getLineLeft(0)
+            assertFalse(
+                "$module $tag: \"${r.layoutInput.text}\" doesn't fit (lines ${r.lineCount}, ${width}px in ${text.size.width}px)",
+                r.lineCount > 1 || r.isLineEllipsized(0) || width > text.size.width + 0.5f,
+            )
+        }
+    }
+
+    /** Memory has the widest labels (Used/total, Percent, Android). */
+    @Test
+    fun memoryLabelsFit() = labelsFit("memory")
+
+    @Test
+    fun temperatureLabelsFit() {
+        config.set(Keys.HEADER_TEMPERATURE_UNIT, "f")
+        labelsFit("temperature")
+    }
+
+    @Test
+    fun storageLabelsFit() = labelsFit("storage")
+
+    @Test
+    fun speedLabelsFit() = labelsFit("speed")
+
+    @Test
+    fun timeLabelsFit() = labelsFit("time")
 }
