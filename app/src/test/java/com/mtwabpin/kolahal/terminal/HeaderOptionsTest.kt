@@ -174,8 +174,8 @@ class HeaderOptionsTest {
         assertEquals(Ink.WARN, HeaderFigures.tempInk(TempFigure(300, thermal = 2)))
         assertEquals(Ink.FG, HeaderFigures.tempInk(TempFigure(500, thermal = 4), "never"))
         // The page says 40 degrees in the unit chosen.
-        assertEquals("Over 40°C", HeaderModuleWords.choiceLabel(Keys.HEADER_TEMPERATURE_WARN, "40", false))
-        assertEquals("Over 104°F", HeaderModuleWords.choiceLabel(Keys.HEADER_TEMPERATURE_WARN, "40", true))
+        assertEquals("40°", HeaderModuleWords.choiceLabel(Keys.HEADER_TEMPERATURE_WARN, "40", false))
+        assertEquals("104°", HeaderModuleWords.choiceLabel(Keys.HEADER_TEMPERATURE_WARN, "40", true))
     }
 
     /** The speed: one figure only, and nothing at all while offline with hide. */
@@ -223,9 +223,11 @@ class HeaderOptionsTest {
         assertEquals("battery", part("battery", options, status = Status(batteryPct = 50)).single().command)
         assertNull(part("time", options).single().command)
         // The page's words for the two choices.
-        assertEquals("Default: screen top", HeaderModuleWords.tapDefault("memory"))
-        assertEquals("Default: clock", HeaderModuleWords.tapDefault("time"))
-        assertEquals("Default: data usage", HeaderModuleWords.tapDefault("speed"))
+        assertEquals("A tap runs screen top", HeaderModuleWords.tapLine("memory", command = false))
+        assertEquals("A tap opens the clock", HeaderModuleWords.tapLine("time", command = false))
+        assertEquals("A tap opens data usage", HeaderModuleWords.tapLine("speed", command = false))
+        assertEquals("A tap runs the command below", HeaderModuleWords.tapLine("speed", command = true))
+        for (module in Keys.HEADER_PARTS) assertFalse(module, HeaderModuleWords.tapLine(module, false).endsWith("."))
         // Every module's page has its tap; memory's label comes last, after it.
         for (module in Keys.HEADER_PARTS) assertTrue(module, Keys.HEADER_TAPS.getValue(module) in HeaderModuleWords.rows(module))
         assertEquals(
@@ -255,7 +257,50 @@ class HeaderOptionsTest {
         assertEquals("In the TTY style, label", HeaderModuleWords.rowTitle(Keys.HEADER_MEMORY_LABEL))
         assertEquals("12- or 24-hour", HeaderModuleWords.rowTitle(Keys.HEADER_TIME_HOURS))
         assertEquals("While offline", HeaderModuleWords.rowTitle(Keys.HEADER_SPEED_OFFLINE))
-        assertEquals("Android's low-memory warning", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_ERROR, "low", false))
-        assertEquals("GB used of total", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_SHOWS, "used", false))
+        assertEquals("Android", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_ERROR, "low", false))
+        assertEquals("Used/total", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_SHOWS, "used", false))
+        assertTrue(HeaderModuleWords.ttyOnly(Keys.HEADER_STORAGE_LABEL))
+        assertFalse(HeaderModuleWords.ttyOnly(Keys.HEADER_STORAGE_SHOWS))
+    }
+
+    /** Every choice on a module's page has a short label of its own, and a line under its group with no full stop. */
+    @Test
+    fun everyChoiceHasAShortLabelAndALine() {
+        for (key in Keys.HEADER_MODULE_KEYS.values.flatten().filterIsInstance<ConfigKey.Choice>()) for (value in key.choices) {
+            val label = HeaderModuleWords.choiceLabel(key, value, false)
+            assertTrue("${key.key} $value: $label", label.length <= 10 && label != value || value.all(Char::isDigit))
+            val line = HeaderModuleWords.choiceLine(key, value, MonitorFigures.NONE, false, true, true)
+            assertFalse("${key.key} $value: $line", line.endsWith("."))
+        }
+    }
+
+    /** The line under a group says the choice in full, with memory's and storage's figures, or a dash before them. */
+    @Test
+    fun theLinesUnderTheGroups() {
+        fun line(key: ConfigKey.Choice, value: String, figures: MonitorFigures = MonitorFigures.NONE, f: Boolean = false, clock24: Boolean = true, heat: Boolean = true) =
+            HeaderModuleWords.choiceLine(key, value, figures, f, clock24, heat)
+        val m = MonitorFigures(memory = MemoryFigure(7_600_000_000, 2_500_000_000, false), storage = StorageFigure(41 * gb, 128 * gb))
+        assertEquals("Shows 67% of memory in use", line(Keys.HEADER_MEMORY_SHOWS, "percent", m))
+        assertEquals("Shows 5.1G used of 7.6G", line(Keys.HEADER_MEMORY_SHOWS, "used", m))
+        assertEquals("Shows 2.5G free", line(Keys.HEADER_MEMORY_SHOWS, "free", m))
+        assertEquals("Shows –% of memory in use", line(Keys.HEADER_MEMORY_SHOWS, "percent"))
+        assertEquals("Shows – used of –", line(Keys.HEADER_MEMORY_SHOWS, "used"))
+        assertEquals("Warning color over 80% in use", line(Keys.HEADER_MEMORY_WARN, "80"))
+        assertEquals("No warning color", line(Keys.HEADER_MEMORY_WARN, "never"))
+        assertEquals("Error color when Android says memory is low", line(Keys.HEADER_MEMORY_ERROR, "low"))
+        assertEquals("Error color over 95% in use", line(Keys.HEADER_MEMORY_ERROR, "95"))
+        assertEquals("No error color", line(Keys.HEADER_MEMORY_ERROR, "never"))
+        assertEquals("Shows 41G free", line(Keys.HEADER_STORAGE_SHOWS, "free", m))
+        assertEquals("Shows 87G used", line(Keys.HEADER_STORAGE_SHOWS, "used", m))
+        assertEquals("Warning color under 20% free", line(Keys.HEADER_STORAGE_WARN, "20"))
+        assertEquals("Error color under 5% free", line(Keys.HEADER_STORAGE_ERROR, "5"))
+        assertEquals("Shows download only", line(Keys.HEADER_SPEED_SHOWS, "down"))
+        assertEquals("Takes no room while offline", line(Keys.HEADER_SPEED_OFFLINE, "hide"))
+        assertEquals("Degrees Fahrenheit", line(Keys.HEADER_TEMPERATURE_UNIT, "f"))
+        assertEquals("Warning color over 104°", line(Keys.HEADER_TEMPERATURE_WARN, "40", f = true))
+        assertEquals("Warning color from Android's heat warning", line(Keys.HEADER_TEMPERATURE_WARN, "android"))
+        assertEquals(HeaderModuleWords.NO_HEAT_WARNING, line(Keys.HEADER_TEMPERATURE_WARN, "android", heat = false))
+        assertEquals("Follows the clock setting (12-hour now)", line(Keys.HEADER_TIME_HOURS, "clock", clock24 = false))
+        assertEquals("24-hour", line(Keys.HEADER_TIME_HOURS, "24"))
     }
 }

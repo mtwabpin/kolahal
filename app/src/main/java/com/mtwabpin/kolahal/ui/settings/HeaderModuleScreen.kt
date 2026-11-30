@@ -80,12 +80,46 @@ internal object HeaderModuleWords {
     const val RESET = "Reset to defaults"
     const val RESET_LINE = "Every option on this page goes back to its default."
     const val TAP = "A tap runs"
-    const val COMMAND = "A command"
+    const val TAP_DEFAULT = "Default"
+    const val COMMAND = "Command"
+    const val COMMAND_LINE = "A tap runs the command below"
     const val COMMAND_HINT = "for example: settings"
-    const val NO_HEAT_WARNING = "Android's heat warning needs Android 10 or newer."
+    const val NO_HEAT_WARNING = "Android's heat warning needs Android 10 or newer"
 
-    /** The tap's first choice: what the module opens itself. "Default: clock". */
-    fun tapDefault(module: String): String = "Default: " + HEADER_TAP_DEFAULTS.getValue(module)
+    /** What a figure not read yet shows in a line under a group. */
+    private const val DASH = "–"
+
+    /** The buttons' short labels, one line each, by option and value. A value not here shows as it is saved. */
+    private val SHORT: Map<ConfigKey.Choice, Map<String, String>> = mapOf(
+        Keys.HEADER_MEMORY_SHOWS to mapOf("percent" to "Percent", "used" to "Used/total", "free" to "Free"),
+        Keys.HEADER_MEMORY_WARN to mapOf("90" to "90%", "80" to "80%", "never" to "Never"),
+        Keys.HEADER_MEMORY_ERROR to mapOf("low" to "Android", "95" to "95%", "never" to "Never"),
+        Keys.HEADER_STORAGE_SHOWS to mapOf("free" to "Free", "used" to "Used"),
+        Keys.HEADER_STORAGE_WARN to mapOf("10" to "10%", "20" to "20%", "never" to "Never"),
+        Keys.HEADER_STORAGE_ERROR to mapOf("5" to "5%", "never" to "Never"),
+        Keys.HEADER_SPEED_SHOWS to mapOf("both" to "Both", "down" to "Down", "up" to "Up"),
+        Keys.HEADER_SPEED_OFFLINE to mapOf("dashes" to "Dashes", "hide" to "Hide"),
+        Keys.HEADER_TEMPERATURE_UNIT to mapOf("c" to "°C", "f" to "°F"),
+        Keys.HEADER_TEMPERATURE_WARN to mapOf("android" to "Android", "never" to "Never"),
+        Keys.HEADER_TIME_HOURS to mapOf("clock" to "Clock", "12" to "12", "24" to "24"),
+    )
+
+    /** What a module's own tap does, said in full, where "A tap runs <command>" isn't how one says it. */
+    private val TAP_LINES: Map<String, String> = mapOf(
+        "time" to "A tap opens the clock",
+        "date" to "A tap opens the clock",
+        "battery" to "A tap opens battery usage",
+        "alarm" to "A tap opens alarms",
+        "network" to "A tap opens network settings",
+        "settings" to "A tap opens Settings",
+        "storage" to "A tap opens storage settings",
+        "speed" to "A tap opens data usage",
+        "temperature" to "A tap opens battery usage",
+    )
+
+    /** The line under the tap's group: what the module's own tap does ("A tap opens the clock"), or that the command below runs. */
+    fun tapLine(module: String, command: Boolean): String =
+        if (command) COMMAND_LINE else TAP_LINES[module] ?: ("A tap runs " + HEADER_TAP_DEFAULTS.getValue(module))
 
     /** What the snackbar says after Reset, with Undo: as Settings says it of a setting. */
     fun resetDone(title: String): String = "Reset “$title”"
@@ -96,14 +130,73 @@ internal object HeaderModuleWords {
         else -> (SettingTitles[key.key] ?: key.key).substringAfter(": ").replaceFirstChar(Char::uppercase)
     }
 
+    /** Whether [key] is a label that only the TTY style shows, so its field is on the page only in that style. */
+    fun ttyOnly(key: ConfigKey<*>): Boolean = key == Keys.HEADER_MEMORY_LABEL || key == Keys.HEADER_STORAGE_LABEL
+
     /**
-     * What a choice says on its button: its label ([ChoiceLabels]), and the temperature's 40 degrees in the
-     * unit chosen ([fahrenheit]): "Over 104°F".
+     * What a choice says on its button, short and on one line: "Percent", "90%", "Never". The temperature's
+     * 40 degrees is in the unit chosen ([fahrenheit]): "104°".
      */
     fun choiceLabel(key: ConfigKey.Choice, value: String, fahrenheit: Boolean): String =
-        if (key == Keys.HEADER_TEMPERATURE_WARN && value == "40") {
-            if (fahrenheit) "Over ${HeaderFigures.fahrenheitOf(HeaderFigures.HOT)}°F" else "Over ${HeaderFigures.HOT}°C"
-        } else ChoiceLabels.of(key, value)
+        if (key == Keys.HEADER_TEMPERATURE_WARN && value == "40") degrees(fahrenheit)
+        else SHORT[key]?.get(value) ?: value
+
+    private fun degrees(fahrenheit: Boolean): String =
+        (if (fahrenheit) HeaderFigures.fahrenheitOf(HeaderFigures.HOT) else HeaderFigures.HOT).toString() + "°"
+
+    /**
+     * The dim line under [key]'s group: the current choice [value] in full. Memory and storage say it with
+     * their figures ([figures]; a dash while not read yet). [fahrenheit]: the temperature's unit; [clock24]:
+     * what the clock setting says now; [heatWarning]: Android has a heat warning (Android 10 and newer).
+     */
+    fun choiceLine(
+        key: ConfigKey.Choice,
+        value: String,
+        figures: MonitorFigures,
+        fahrenheit: Boolean,
+        clock24: Boolean,
+        heatWarning: Boolean,
+    ): String {
+        val m = figures.memory
+        val s = figures.storage
+        return when (key) {
+            Keys.HEADER_MEMORY_SHOWS -> when (value) {
+                "used" -> "Shows " + (m?.let { HeaderFigures.gigabytes((it.total - it.available).coerceAtLeast(0)) + "G" } ?: DASH) +
+                    " used of " + (m?.let { HeaderFigures.gigabytes(it.total) + "G" } ?: DASH)
+                "free" -> "Shows ${m?.let { HeaderFigures.size(it.available) } ?: DASH} free"
+                else -> "Shows ${m?.let { HeaderFigures.usedPercent(it) } ?: DASH}% of memory in use"
+            }
+            Keys.HEADER_MEMORY_WARN -> if (value == "never") "No warning color" else "Warning color over $value% in use"
+            Keys.HEADER_MEMORY_ERROR -> when (value) {
+                "never" -> "No error color"
+                "low" -> "Error color when Android says memory is low"
+                else -> "Error color over $value% in use"
+            }
+            Keys.HEADER_STORAGE_SHOWS ->
+                if (value == "used") "Shows ${s?.let { HeaderFigures.size((it.total - it.free).coerceAtLeast(0)) } ?: DASH} used"
+                else "Shows ${s?.let { HeaderFigures.size(it.free) } ?: DASH} free"
+            Keys.HEADER_STORAGE_WARN -> if (value == "never") "No warning color" else "Warning color under $value% free"
+            Keys.HEADER_STORAGE_ERROR -> if (value == "never") "No error color" else "Error color under $value% free"
+            Keys.HEADER_SPEED_SHOWS -> when (value) {
+                "down" -> "Shows download only"
+                "up" -> "Shows upload only"
+                else -> "Shows download and upload"
+            }
+            Keys.HEADER_SPEED_OFFLINE -> if (value == "hide") "Takes no room while offline" else "Shows dashes while offline"
+            Keys.HEADER_TEMPERATURE_UNIT -> if (value == "f") "Degrees Fahrenheit" else "Degrees Celsius"
+            Keys.HEADER_TEMPERATURE_WARN -> when (value) {
+                "never" -> "No warning color"
+                "40" -> "Warning color over " + degrees(fahrenheit)
+                else -> if (heatWarning) "Warning color from Android's heat warning" else NO_HEAT_WARNING
+            }
+            Keys.HEADER_TIME_HOURS -> when (value) {
+                "12" -> "12-hour"
+                "24" -> "24-hour"
+                else -> "Follows the clock setting (${if (clock24) "24" else "12"}-hour now)"
+            }
+            else -> ChoiceLabels.of(key, value)
+        }
+    }
 
     /**
      * The rows of [module]'s page, in order: its choices and switches, then what a tap runs, then its
@@ -127,8 +220,11 @@ internal object HeaderModuleWords {
  *   changes at once as a choice is made, and stays there while the rest scrolls.
  * - The module's options ([HeaderModuleWords.rows]), each one tap: a connected button group for a
  *   choice, a switch for on and off, and a text field only for a command and the tty style's label.
- * - A tap runs: the module's own (Default: what it opens) or A command. The command's field shows only
- *   once A command is chosen; the command runs as if typed at the prompt.
+ * - Each button group is one row of short, one-line labels; a dim line under it says the current choice
+ *   in full ([HeaderModuleWords.choiceLine]).
+ * - A tap runs: the module's own (Default) or Command. The command's field shows only once Command is
+ *   chosen; the command runs as if typed at the prompt.
+ * - The TTY style's label fields show only while home is in the TTY style.
  * - Reset to defaults, while an option is changed. The snackbar offers Undo, which puts them back.
  */
 @Composable
@@ -179,9 +275,11 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                         .verticalScroll(scroll)
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp)
                 ) {
-                    rows.forEachIndexed { i, key ->
+                    // The TTY style's labels show only while home is in that style.
+                    val shown = rows.filter { inputs.tty || !HeaderModuleWords.ttyOnly(it) }
+                    shown.forEachIndexed { i, key ->
                         Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
-                            OptionRow(vm, module, key, version, i, rows.size, commandPicked) { commandPicked = it }
+                            OptionRow(vm, module, key, version, inputs, i, shown.size, commandPicked) { commandPicked = it }
                         }
                     }
                     ResetRow(vm, module, title, version, undo) { commandPicked = false }
@@ -232,6 +330,7 @@ private fun OptionRow(
     module: String,
     key: ConfigKey<*>,
     version: Int,
+    inputs: RowPreviewInputs,
     index: Int,
     count: Int,
     commandPicked: Boolean,
@@ -270,13 +369,12 @@ private fun OptionRow(
                             value,
                             tagPrefix = "${key.key} ",
                             label = { HeaderModuleWords.choiceLabel(key, it, fahrenheit) },
-                            lines = 3,
                         ) { vm.setConfig(key, it) }
+                        // Read here, so the line follows memory's and storage's figures each time they change.
+                        val figures = HeaderMonitor.figures(HeaderFigures.kinds(listOf(module)))
                         // Before Android 10 there is no heat warning to follow.
-                        if (key == Keys.HEADER_TEMPERATURE_WARN && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) Text(
-                            HeaderModuleWords.NO_HEAT_WARNING,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                        val heatWarning = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ChoiceLine(HeaderModuleWords.choiceLine(key, value, figures, fahrenheit, inputs.clock24, heatWarning), key)
                     }
                 },
                 modifier = Modifier.testTag("option ${key.key}"),
@@ -328,8 +426,7 @@ private fun TapRow(
                     listOf(DEFAULT, COMMAND),
                     if (command) COMMAND else DEFAULT,
                     tagPrefix = "tap ",
-                    label = { if (it == DEFAULT) HeaderModuleWords.tapDefault(module) else HeaderModuleWords.COMMAND },
-                    lines = 3,
+                    label = { if (it == DEFAULT) HeaderModuleWords.TAP_DEFAULT else HeaderModuleWords.COMMAND },
                 ) { picked ->
                     if (picked == DEFAULT) {
                         onCommandPicked(false)
@@ -339,6 +436,7 @@ private fun TapRow(
                         focusField = true
                     }
                 }
+                ChoiceLine(HeaderModuleWords.tapLine(module, command), key)
                 if (command) {
                     Spacer(Modifier.height(10.dp))
                     OptionField(vm, key, version, HeaderModuleWords.COMMAND_HINT, Modifier.focusRequester(focus))
@@ -352,6 +450,17 @@ private fun TapRow(
         modifier = Modifier.testTag("option ${key.key}"),
     ) { Text(HeaderModuleWords.TAP) }
 }
+
+/** The dim line under [key]'s button group, saying the current choice in full. */
+@Composable
+private fun ChoiceLine(text: String, key: ConfigKey<*>) = Text(
+    text,
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier
+        .padding(top = 8.dp)
+        .testTag("line ${key.key}"),
+)
 
 private const val DEFAULT = "default"
 private const val COMMAND = "command"
