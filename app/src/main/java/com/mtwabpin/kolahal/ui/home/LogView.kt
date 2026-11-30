@@ -38,10 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -487,13 +484,15 @@ fun LogLine(
                 .testTag("line-${entry.id}")
                 .then(if (!dim || !model.dimmed) Modifier else if (byPart && !touched) DIMMED_BY_PART else DIMMED)
                 .background(if (highlighted) Term.surface else Color.Transparent)
-                .then(if (!gutter) Modifier else Modifier.drawBehind {
-                    drawRect(
-                        gutterColor,
-                        topLeft = Offset.Zero,
-                        size = Size(2.dp.toPx(), size.height)
-                    )
-                })
+                // Held, the line lifts a little until its menu opens; swiped, it ticks as it crosses a third. The
+                // gutter bar is drawn here, so it lifts with the line.
+                .pressLift(
+                    settle = androidx.compose.material3.MaterialTheme.motionScheme.fastSpatialSpec(),
+                    surface = Term.surface,
+                    shadow = !dim || !model.dimmed,
+                    gutter = if (gutter) gutterColor else Color.Unspecified,
+                    tick = swipes.any,
+                )
                 .combinedClickable(
                     // Pass a source only when it is watched. Without one, the ripple is created at the first press, not when the line appears.
                     interactionSource = if (byPart) touch else null,
