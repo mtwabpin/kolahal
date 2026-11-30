@@ -95,6 +95,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`device.battery()`](#devicebattery) | `{ level, charging }` |
 | [`device.network()`](#devicenetwork) | `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"` |
 | [`device.unlocks(days?)`](#deviceunlocksdays) | today's unlock count, or a list of the last days' counts |
+| [`device.unlockLimit()`](#deviceunlocklimit) | your daily unlock limit, or nil |
 | [`device.dnd()` / `device.setDnd(mode)`](#devicednd--devicesetdndmode) | Do Not Disturb |
 | [`apps.list()`](#appslist) | `[{ label, pkg, profile }]` |
 | [`notifications.recent(n?)`](#notificationsrecentn) | `[{ pkg, app, title, text, time }]` |
@@ -4060,6 +4061,29 @@ local today = week[#week]           -- 8
 ```js
 const week = device.unlocks(7);     // [12, 30, 0, 45, 7, 1, 8]
 const today = week[week.length - 1]; // 8
+```
+</TabItem>
+</Tabs>
+
+### device.unlockLimit()
+
+Returns your [daily limit](/guides/apps/#daily-limits) for unlocks (`config set usage.unlock-limit 40`),
+a whole number, or nil (`null` in JavaScript) when none is set.
+
+- It needs no `@uses` line, like `device.unlocks`.
+- Needs Kolahal 0.5.28.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local limit = device.unlockLimit()  -- 40, or nil
+local left = limit and limit - device.unlocks()
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const limit = device.unlockLimit(); // 40, or null
+const left = limit !== null ? limit - device.unlocks() : null;
 ```
 </TabItem>
 </Tabs>

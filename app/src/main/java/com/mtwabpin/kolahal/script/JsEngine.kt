@@ -180,6 +180,7 @@ class JsEngine : ScriptEngine {
             function("battery") { toJs(host.battery()) }
             function("network") { host.network() }
             function("unlocks") { args -> toJs(host.unlocks(args.getOrNull(0))) }
+            function("unlockLimit") { host.unlockLimit() }
             function("dnd") { host.dnd() }
             function("setDnd") { args -> host.setDnd(args.req()) }
             function("work") { host.work() }

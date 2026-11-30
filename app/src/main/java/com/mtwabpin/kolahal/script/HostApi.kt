@@ -1001,6 +1001,17 @@ class HostApi(
         return com.mtwabpin.kolahal.unlock.UnlockCounter.get(context).history(n).map { it.second }
     }
 
+    /**
+     * `device.unlockLimit()`: your daily unlock limit (`usage.unlock-limit`), nil without one
+     * ([unlockLimitOf]). Like `device.unlocks`, it needs no `@uses` item: a number you set yourself.
+     */
+    fun unlockLimit(): Int? = unlockLimitOf(
+        com.mtwabpin.kolahal.data.SharedSettings.get(
+            context,
+            com.mtwabpin.kolahal.data.Keys.USAGE_UNLOCK_LIMIT
+        )
+    )
+
     /** Do Not Disturb now: `off`, `priority`, `alarms` or `none`. Nil when it is switched off for the script. */
     fun dnd(): String? {
         if (!may("dnd", "device.dnd")) return null
@@ -1348,6 +1359,12 @@ class HostApi(
         const val MAX_CLIP = 100_000
     }
 }
+
+/**
+ * What `device.unlockLimit()` gives for the setting's [value]: the limit, or null for 0 (none).
+ * It is outside [HostApi] so a JVM test can call it without Android.
+ */
+internal fun unlockLimitOf(value: Int): Int? = value.takeIf { it > 0 }
 
 /** The most days `device.unlocks(days)` returns: as many as the `unlocks` command shows. */
 internal const val MAX_UNLOCK_DAYS = 30

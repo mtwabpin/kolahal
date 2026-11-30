@@ -40,6 +40,23 @@ class ScriptEngineTest {
     @Test
     fun luaIsVersion54() = assertEquals("Lua 5.4", lua("_VERSION"))
 
+    /** `device.unlockLimit()`: the daily unlock limit as a whole number, nil/null without one (0). */
+    @Test
+    fun unlockLimitInBothLanguages() {
+        val key = com.mtwabpin.kolahal.data.Keys.USAGE_UNLOCK_LIMIT
+        val before = com.mtwabpin.kolahal.data.SharedSettings.get(context, key)
+        try {
+            com.mtwabpin.kolahal.data.SharedSettings.set(context, key, 40)
+            assertEquals("40", lua("tostring(device.unlockLimit())"))
+            assertEquals("40", js("String(device.unlockLimit())"))
+            com.mtwabpin.kolahal.data.SharedSettings.set(context, key, 0)
+            assertEquals("true", lua("tostring(device.unlockLimit() == nil)"))
+            assertEquals("true", js("String(device.unlockLimit() === null)"))
+        } finally {
+            com.mtwabpin.kolahal.data.SharedSettings.set(context, key, before)
+        }
+    }
+
     @Test
     fun luaExpressionAndTables() {
         assertEquals("3", lua("1 + 2"))

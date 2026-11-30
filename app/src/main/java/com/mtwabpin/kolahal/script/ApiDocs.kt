@@ -350,6 +350,11 @@ object ApiDocs {
             "Today's unlock count; with days (1 to 30), a list of the counts of the last days instead, the oldest first and today's last"
         ),
         ApiDoc(
+            "device.unlockLimit",
+            "device.unlockLimit() -> number?",
+            "Your daily unlock limit (usage.unlock-limit); nil/null without one"
+        ),
+        ApiDoc(
             "device.dnd",
             "device.dnd() -> string?",
             "Do Not Disturb: \"off\", \"priority\", \"alarms\" or \"none\" (needs @uses dnd)"

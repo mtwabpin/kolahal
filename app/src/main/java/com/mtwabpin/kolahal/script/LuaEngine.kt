@@ -219,6 +219,7 @@ class LuaEngine : ScriptEngine {
             "battery" to { l: Lua -> l.pushValue(host.battery()); 1 },
             "network" to { l: Lua -> l.push(host.network()); 1 },
             "unlocks" to { l: Lua -> l.pushValue(host.unlocks(l.args().firstOrNull())); 1 },
+            "unlockLimit" to { l: Lua -> l.pushValue(host.unlockLimit()); 1 },
             "dnd" to { l: Lua -> l.pushValue(host.dnd()); 1 },
             "setDnd" to { l: Lua -> l.push(host.setDnd(l.checkString())); 1 },
             "work" to { l: Lua -> l.pushValue(host.work()); 1 },
