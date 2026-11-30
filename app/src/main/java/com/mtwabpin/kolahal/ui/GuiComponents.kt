@@ -727,13 +727,16 @@ internal fun CountChip(
 /**
  * Picks how often something runs. It is a row like [SwitchRow]. Its button shows the interval and
  * opens a menu of presets. An interval set from the terminal (not a preset) shows as it is.
+ * [container] is the row's color: the sheet's own by default, so the row doesn't show as a box. A
+ * dialog, whose color differs, passes [Color.Transparent].
  */
 @Composable
 internal fun IntervalSelector(
     label: String,
     selected: Int,
     onPick: (Int) -> Unit,
-    choices: List<Pair<Int, String>>
+    choices: List<Pair<Int, String>>,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     var open by remember { mutableStateOf(false) }
     val turn by animateFloatAsState(
@@ -743,7 +746,7 @@ internal fun IntervalSelector(
     SegmentedListItem(
         onClick = { open = !open },
         shapes = rowShapes(),
-        colors = rowColors(MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = rowColors(container),
         contentPadding = ROW_PADDING,
         modifier = Modifier
             .fillMaxWidth()
