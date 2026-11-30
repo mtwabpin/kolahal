@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -345,8 +346,11 @@ internal fun Header(
     onProfileTap: (Profile) -> Unit,
     onSwipeDown: () -> Unit,
     preview: Boolean = false,
+    onCommand: (String) -> Unit = {},
 ) {
-    val (now, zone) = rememberNow()
+    // Each second while the time module shows seconds (header.time.seconds), else each minute.
+    val seconds = remember(version) { showsSeconds(config) }
+    val (now, zone) = if (seconds) rememberNowEachSecond() else rememberNow()
     // What each side shows (headerParts). A part with nothing to show (no alarm set, no todos) is left out.
     // While home is scrambled (`scramble`), the header says so first.
     val scrambled = LocalScramble.current != null
@@ -432,10 +436,7 @@ internal fun Header(
                 part.label,
                 // A monitor part says its own words, with its figure (MonitorShown).
                 description = part.description.takeUnless { part.kind.monitor },
-                onClick = {
-                    val profile = part.profile
-                    if (profile != null) onProfileTap(profile) else part.target?.let(onTarget)
-                }) { HeaderPartShown(part, offline) }
+                onClick = { part.tap(onTarget, onProfileTap, onCommand) }) { HeaderPartShown(part, offline) }
         }
     }
 
@@ -492,6 +493,45 @@ internal fun Header(
             places.right.forEachIndexed { i, x -> x?.let { parts[n + i].place(it, 0) } }
         }
     }
+}
+
+/**
+ * What a tap on [part] does: the command its module runs ([HeaderPart.command], `header.<module>.tap`),
+ * else a profile's switch, else what it opens ([HeaderPart.target]).
+ */
+internal fun HeaderPart.tap(onTarget: (HeaderTarget) -> Unit, onProfileTap: (Profile) -> Unit, onCommand: (String) -> Unit) {
+    val run = command
+    val p = profile
+    when {
+        run != null -> onCommand(run)
+        p != null -> onProfileTap(p)
+        else -> target?.let(onTarget)
+    }
+}
+
+/** Whether the header shows the time module with seconds: it is on a side and `header.time.seconds` is on. */
+internal fun showsSeconds(config: Config): Boolean =
+    config[Keys.HEADER_TIME_SECONDS] && "time" in headerSide(config[Keys.HEADER_LEFT]) + headerSide(config[Keys.HEADER_RIGHT])
+
+/**
+ * The time, updated each second while the screen that reads it is started, for the time module with
+ * seconds (`header.time.seconds`). The second value counts time-zone changes ([rememberZoneChanges]).
+ */
+@Composable
+internal fun rememberNowEachSecond(): Pair<Date, Int> {
+    val (minute, zone) = rememberNow()
+    var now by remember { androidx.compose.runtime.mutableStateOf(Date()) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                now = Date()
+                kotlinx.coroutines.delay(1_000 - System.currentTimeMillis() % 1_000)
+            }
+        }
+    }
+    // The clock set by hand comes in between two seconds: the minute's tick has it first.
+    return (if (minute.time > now.time) minute else now) to zone
 }
 
 /**
@@ -562,7 +602,7 @@ internal fun HeaderPartShown(part: HeaderPart, offline: Boolean) {
  */
 @Composable
 private fun MonitorShown(part: HeaderPart, offline: Boolean, bold: TextStyle, iconSize: Dp) {
-    val live = HeaderFigures.part(part.tag, HeaderMonitor.figures(part.kind), offline) ?: part
+    val live = HeaderFigures.part(part.tag, HeaderMonitor.figures(part.kind), offline, part.options) ?: part
     val style = bold.copy(color = inkColor(live.ink))
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -573,16 +613,19 @@ private fun MonitorShown(part: HeaderPart, offline: Boolean, bold: TextStyle, ic
             HeaderPart.Kind.MEMORY -> TintedIcon(R.drawable.ic_memory, Term.dim, iconSize)
             HeaderPart.Kind.STORAGE -> TintedIcon(R.drawable.ic_sd_storage, Term.dim, iconSize)
             HeaderPart.Kind.TEMPERATURE -> TintedIcon(R.drawable.ic_thermostat, Term.dim, iconSize)
-            HeaderPart.Kind.SPEED -> Arrow(R.drawable.ic_south, iconSize)
             else -> Unit
         }
-        // Each speed takes the room its figure needs: "0" stays narrow.
-        val speed = part.kind == HeaderPart.Kind.SPEED
-        Text(live.text, style = style, maxLines = 1)
-        if (speed) {
-            Arrow(R.drawable.ic_north, iconSize)
-            Text(live.up ?: HeaderFigures.NONE, style = style, maxLines = 1)
-        }
+        // Each speed takes the room its figure needs: "0" stays narrow. header.speed.shows may leave one out.
+        if (part.kind == HeaderPart.Kind.SPEED) {
+            if (part.options.speedDown) {
+                Arrow(R.drawable.ic_south, iconSize)
+                Text(live.text, style = style, maxLines = 1)
+            }
+            if (part.options.speedUp) {
+                Arrow(R.drawable.ic_north, iconSize)
+                Text(live.up ?: HeaderFigures.NONE, style = style, maxLines = 1)
+            }
+        } else Text(live.text, style = style, maxLines = 1)
     }
 }
 

@@ -40,6 +40,10 @@ data class HeaderPart(
     val charging: Boolean = false,
     /** The speed part's second figure, the upload speed, after its own arrow; [text] is the download speed. */
     val up: String? = null,
+    /** The command a tap runs instead of [target] or [profile] (`header.<module>.tap`), as if typed at the prompt. */
+    val command: String? = null,
+    /** The module's options it was made with ([HeaderOptions]): what draws it later draws it the same way. */
+    val options: HeaderOptions = HeaderOptions.DEFAULT,
 ) {
     /**
      * [SCRAMBLE]: home is scrambled (`scramble`); it isn't a part one can choose. [MEMORY], [STORAGE],
@@ -94,6 +98,7 @@ fun headerParts(
     todoCount,
     config[Keys.USAGE_UNLOCK_LIMIT],
     figures = figures,
+    options = HeaderOptions.of(config),
 )
 
 /**
@@ -102,7 +107,8 @@ fun headerParts(
  * both sides shows only on the left (only `config` can list it on both). [unlockLimit] is the
  * daily unlock limit (`usage.unlock-limit`, 0 for none): the unlocks are in the warning or error
  * ink from it ([UsageLimits]). [figures]: what the monitor parts (`memory`, `storage`, `speed`,
- * `temperature`) show ([HeaderFigures]); one not read yet shows muted dashes.
+ * `temperature`) show ([HeaderFigures]); one not read yet shows muted dashes. [options]: each module's
+ * own ([HeaderOptions]): what it shows, its colors, and the command a tap on it runs ([HeaderPart.command]).
  */
 fun headerParts(
     left: List<String>,
@@ -116,18 +122,24 @@ fun headerParts(
     unlockLimit: Int = 0,
     locale: Locale = Locale.getDefault(),
     figures: MonitorFigures = MonitorFigures.NONE,
+    options: HeaderOptions = HeaderOptions.DEFAULT,
 ): HeaderParts {
-    val formats = HeaderFormats(clock24, locale)
-    fun side(kinds: List<String>) = kinds.flatMap {
-        HeaderFigures.part(it, figures, status.network == "offline")?.let(::listOf)
-            ?: partsOf(it, formats, now, status, unlocks, unlockLimit, profiles, todoCount)
+    val formats = HeaderFormats(clock24, locale, options)
+    fun side(kinds: List<String>) = kinds.flatMap { kind ->
+        val parts = HeaderFigures.part(kind, figures, status.network == "offline", options)?.let(::listOf)
+            ?: partsOf(kind, formats, now, status, unlocks, unlockLimit, profiles, todoCount)
+        val command = options.tap(kind)
+        parts.map { it.copy(command = command, options = options) }
     }
     return HeaderParts(side(left), side(right.filter { it !in left }))
 }
 
-/** The header's time formats, made for one call: a format keeps the time zone it was made in. */
-private class HeaderFormats(clock24: Boolean, locale: Locale) {
-    val time = SimpleDateFormat(TimeFormats.clock(clock24), locale)
+/**
+ * The header's time formats, made for one call: a format keeps the time zone it was made in. The time
+ * module's own 12- or 24-hour and seconds come from [options]; the alarm follows the clock setting.
+ */
+private class HeaderFormats(clock24: Boolean, locale: Locale, options: HeaderOptions) {
+    val time = SimpleDateFormat(TimeFormats.clock(options.clock24(clock24), options.timeSeconds), locale)
     val date = SimpleDateFormat(TimeFormats.DAY, locale)
 
     // The alarm time has no AM or PM: the user knows their own next alarm, and the line beside a camera is short.

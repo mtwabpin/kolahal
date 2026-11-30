@@ -22,8 +22,9 @@ import kotlin.math.floor
  *   in it while charging, then `82%`: it reads as a battery at any level, 100 % too;
  * - a profile as its tag, inverse in the profile's color (` W `), muted while it is off;
  * - settings `⚙`;
- * - memory `mem 67%`, storage free `41G`, the network's speed `↓1.2M ↑ 40K` (each as wide as
- *   `1.2M`), the battery's temperature `34°C`, each figure in its part's ink;
+ * - memory `mem 67%`, storage free `disk 41G`, the network's speed `↓1.2M ↑40K`, the battery's
+ *   temperature `34°C`, each figure in its part's ink, as the module's options say ([HeaderOptions]:
+ *   the labels, the unit, one speed only);
  * - while home is scrambled, `scrambled` in the warning color, first on the left.
  * Parts that don't fit are dropped from the middle outward, as the GUI drops them: the left side
  * loses its last part first, the right side its first. A camera cutout across the row splits it
@@ -57,19 +58,26 @@ object HeaderCells {
             HeaderPart.Kind.SETTINGS -> listOf(Seg(SETTINGS, muted))
             HeaderPart.Kind.BATTERY -> listOf(Seg(part.text, ink))
             HeaderPart.Kind.SCRAMBLE -> listOf(Seg(part.text, ink))
-            HeaderPart.Kind.MEMORY -> listOf(Seg("mem ", muted), Seg(part.text, ink))
-            HeaderPart.Kind.STORAGE -> listOf(Seg("disk ", muted), Seg(part.text, ink))
-            // Each speed takes the room its figure needs, as in the GUI.
-            HeaderPart.Kind.SPEED -> listOf(
-                Seg(DOWN, muted),
-                Seg(part.text, ink),
-                Seg(" $UP", muted),
-                Seg(part.up ?: HeaderFigures.NONE, ink),
+            // Each label is the module's own (header.memory.label, header.storage.label); an empty one leaves the figure alone.
+            HeaderPart.Kind.MEMORY -> labelled(part.options.memoryLabel, part.text, ink, muted)
+            HeaderPart.Kind.STORAGE -> labelled(part.options.storageLabel, part.text, ink, muted)
+            // Each speed takes the room its figure needs, as in the GUI. header.speed.shows may leave one out.
+            HeaderPart.Kind.SPEED -> listOfNotNull(
+                Seg(DOWN, muted).takeIf { part.options.speedDown },
+                Seg(part.text, ink).takeIf { part.options.speedDown },
+                Seg(if (part.options.speedDown) " $UP" else UP, muted).takeIf { part.options.speedUp },
+                Seg(part.up ?: HeaderFigures.NONE, ink).takeIf { part.options.speedUp },
             )
 
-            HeaderPart.Kind.TEMPERATURE -> listOf(Seg(if (part.text.endsWith("°")) part.text + "C" else part.text, ink))
+            HeaderPart.Kind.TEMPERATURE -> listOf(
+                Seg(if (part.text.endsWith("°")) part.text + (if (part.options.fahrenheit) "F" else "C") else part.text, ink)
+            )
         }
     }
+
+    /** [label] and a space before [text], muted, or [text] alone for an empty label. */
+    private fun labelled(label: String, text: String, ink: CellStyle, muted: CellStyle): List<Seg> =
+        if (label.isEmpty()) listOf(Seg(text, ink)) else listOf(Seg("$label ", muted), Seg(text, ink))
 
     /** The speed's arrows, down and up: every bundled font has them. */
     const val DOWN = "↓"

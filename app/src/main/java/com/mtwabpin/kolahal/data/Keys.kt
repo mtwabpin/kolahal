@@ -133,6 +133,130 @@ object Keys {
         "Space (dp) under the pinned header's progress bar, before the log"
     )
 
+    // Each header module's own options (`header.<module>.<option>`). Settings shows them on the module's
+    // page (Arrange the header, a tap on the module), not in its lists ([CONFIG_ONLY]). Their defaults are
+    // what the header did before it had them.
+
+    /**
+     * What a tap on each header module runs ([HEADER_PARTS] to its `header.<module>.tap`): a command, as
+     * if typed at the prompt; empty for what the module opens itself ([HEADER_TAP_DEFAULTS]).
+     */
+    val HEADER_TAPS: Map<String, ConfigKey.Text> = HEADER_PARTS.associateWith { module ->
+        ConfigKey.Text(
+            "header.$module.tap",
+            "",
+            "A command that a tap on the header's $module module runs, as if typed at the prompt.\nEmpty: its default, ${HEADER_TAP_DEFAULTS.getValue(module)}",
+            ::headerTap,
+        )
+    }
+    val HEADER_MEMORY_SHOWS = ConfigKey.Choice(
+        "header.memory.shows",
+        "percent",
+        listOf("percent", "used", "free"),
+        "What the header's memory module shows: the share in use (67%), the gigabytes in use of the total (5.1/7.6G), or the free ones (2.5G)",
+        notes = mapOf("percent" to "The share in use: 67%", "used" to "In use of the total: 5.1/7.6G", "free" to "Free: 2.5G"),
+    )
+    val HEADER_MEMORY_WARN = ConfigKey.Choice(
+        "header.memory.warn",
+        "90",
+        listOf("90", "80", "never"),
+        "The memory module turns the warning color when more than this share is in use",
+        notes = mapOf("90" to "Over 90% in use", "80" to "Over 80% in use", "never" to "No warning color"),
+    )
+    val HEADER_MEMORY_ERROR = ConfigKey.Choice(
+        "header.memory.error",
+        "low",
+        listOf("low", "95", "never"),
+        "The memory module turns the error color when Android says memory is low, or when more than 95% is in use",
+        notes = mapOf("low" to "When Android says memory is low", "95" to "Over 95% in use", "never" to "No error color"),
+    )
+    val HEADER_MEMORY_LABEL = ConfigKey.Text(
+        "header.memory.label",
+        "mem",
+        "The word before the memory module's figure in the tty style (up to 8 characters, no spaces).\nEmpty: the figure alone",
+        ::headerLabel,
+    )
+    val HEADER_STORAGE_SHOWS = ConfigKey.Choice(
+        "header.storage.shows",
+        "free",
+        listOf("free", "used"),
+        "What the header's storage module shows: the free space (41G) or the space in use (87G)",
+        notes = mapOf("free" to "The free space: 41G", "used" to "The space in use: 87G"),
+    )
+    val HEADER_STORAGE_WARN = ConfigKey.Choice(
+        "header.storage.warn",
+        "10",
+        listOf("10", "20", "never"),
+        "The storage module turns the warning color when less than this share is free",
+        notes = mapOf("10" to "Under 10% free", "20" to "Under 20% free", "never" to "No warning color"),
+    )
+    val HEADER_STORAGE_ERROR = ConfigKey.Choice(
+        "header.storage.error",
+        "5",
+        listOf("5", "never"),
+        "The storage module turns the error color when less than 5% is free",
+        notes = mapOf("5" to "Under 5% free", "never" to "No error color"),
+    )
+    val HEADER_STORAGE_LABEL = ConfigKey.Text(
+        "header.storage.label",
+        "disk",
+        "The word before the storage module's figure in the tty style (up to 8 characters, no spaces).\nEmpty: the figure alone",
+        ::headerLabel,
+    )
+    val HEADER_SPEED_SHOWS = ConfigKey.Choice(
+        "header.speed.shows",
+        "both",
+        listOf("both", "down", "up"),
+        "What the header's network speed module shows: the download and upload speeds, or one of them",
+        notes = mapOf("both" to "Download and upload", "down" to "Download only", "up" to "Upload only"),
+    )
+    val HEADER_SPEED_OFFLINE = ConfigKey.Choice(
+        "header.speed.offline",
+        "dashes",
+        listOf("dashes", "hide"),
+        "What the network speed module shows while the phone is offline: dashes, or nothing, and it takes no room",
+        notes = mapOf("dashes" to "Muted dashes", "hide" to "Nothing, and it takes no room"),
+    )
+    val HEADER_TEMPERATURE_UNIT = ConfigKey.Choice(
+        "header.temperature.unit",
+        "c",
+        listOf("c", "f"),
+        "The unit of the header's temperature module: degrees Celsius or Fahrenheit",
+        notes = mapOf("c" to "Degrees Celsius", "f" to "Degrees Fahrenheit"),
+    )
+    val HEADER_TEMPERATURE_WARN = ConfigKey.Choice(
+        "header.temperature.warn",
+        "android",
+        listOf("android", "40", "never"),
+        "When the temperature module turns the warning color: at Android's heat warning (the error color when it is severe), over 40 °C (104 °F), or never.\nAndroid's heat warning needs Android 10 or newer",
+        notes = mapOf("android" to "Android's heat warning, on Android 10 and newer", "40" to "Over 40 °C (104 °F)", "never" to "No warning color"),
+    )
+    val HEADER_TIME_HOURS = ConfigKey.Choice(
+        "header.time.hours",
+        "clock",
+        listOf("clock", "12", "24"),
+        "Whether the header's time module shows 12- or 24-hour time: as the clock setting (clock.24h) says, or always one of them",
+        notes = mapOf("clock" to "As the clock setting says", "12" to "12-hour: 5:10 PM", "24" to "24-hour: 17:10"),
+    )
+    val HEADER_TIME_SECONDS = ConfigKey.Bool(
+        "header.time.seconds",
+        false,
+        "Show seconds in the header's time module.\nIt then changes each second while home is on screen"
+    )
+
+    /** The options on each header module's page, by module, after its tap ([HEADER_TAPS]). */
+    val HEADER_MODULE_KEYS: Map<String, List<ConfigKey<*>>> = mapOf(
+        "memory" to listOf(HEADER_MEMORY_SHOWS, HEADER_MEMORY_WARN, HEADER_MEMORY_ERROR, HEADER_MEMORY_LABEL),
+        "storage" to listOf(HEADER_STORAGE_SHOWS, HEADER_STORAGE_WARN, HEADER_STORAGE_ERROR, HEADER_STORAGE_LABEL),
+        "speed" to listOf(HEADER_SPEED_SHOWS, HEADER_SPEED_OFFLINE),
+        "temperature" to listOf(HEADER_TEMPERATURE_UNIT, HEADER_TEMPERATURE_WARN),
+        "time" to listOf(HEADER_TIME_HOURS, HEADER_TIME_SECONDS),
+    )
+
+    /** Every option of header module [module]: its own ([HEADER_MODULE_KEYS]), then its tap. */
+    fun headerModuleKeys(module: String): List<ConfigKey<*>> =
+        HEADER_MODULE_KEYS[module].orEmpty() + listOfNotNull(HEADER_TAPS[module])
+
     // The name in name@device: no @ of its own and no spaces, like usernames.
     val USER_NAME = ConfigKey.Text(
         "user.name", "kolahal",
@@ -978,11 +1102,14 @@ object Keys {
         TTY_KEYBAR,
         TTY_QUICK_ACTIONS,
         TTY_MENU,
+        // The header modules' own options, after them for the same reason: each is for one module.
+        *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
+        *HEADER_TAPS.values.toTypedArray(),
     )
 
     /**
      * Settings that the pages of the Settings screen leave out. Only `config` changes them, or a screen
-     * of their own (the header's sides: Settings → Header → Arrange the header; the order of home's pages:
+     * of their own (the header's sides: Settings → Header → Arrange the header; a header module's options: its page, a tap on it there; the order of home's pages:
      * Settings → Widgets → Page order; the shader and where a one-off plays: the Shaders tab).
      */
     val CONFIG_ONLY: Set<ConfigKey<*>> = setOf(
@@ -1002,6 +1129,9 @@ object Keys {
         HEADER_LEFT,
         HEADER_RIGHT,
         HOME_PAGES,
+        // Each header module's own options are on its page: Arrange the header, a tap on the module.
+        *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
+        *HEADER_TAPS.values.toTypedArray(),
         COMMANDS_OFF,
         HOME_STYLE,
         TTY_SUGGESTIONS,
@@ -1204,6 +1334,32 @@ internal fun headerParts(raw: String): String? {
 /** A header side's parts, read from its value ([Keys.HEADER_LEFT], [Keys.HEADER_RIGHT]). */
 internal fun headerSide(value: String): List<String> =
     value.split(',').filter { it in Keys.HEADER_PARTS }
+
+/**
+ * What a tap on each header module does while its `header.<module>.tap` is empty, in the words its page
+ * shows ("Default: clock").
+ */
+internal val HEADER_TAP_DEFAULTS: Map<String, String> = mapOf(
+    "time" to "clock",
+    "date" to "clock",
+    "battery" to "battery usage",
+    "alarm" to "alarms",
+    "todo" to "todo",
+    "network" to "network settings",
+    "unlocks" to "unlocks 7",
+    "profiles" to "pause or resume",
+    "settings" to "Settings",
+    "memory" to "screen top",
+    "storage" to "storage settings",
+    "speed" to "data usage",
+    "temperature" to "battery usage",
+)
+
+/** A header module's tap command ([Keys.HEADER_TAPS]): one line of up to 500 characters, or empty for its default. */
+internal fun headerTap(raw: String): String? = raw.trim().takeIf { it.length <= 500 && it.none { c -> c == '\n' || c == '\r' } }
+
+/** A word before a module's figure in the tty style ([Keys.HEADER_MEMORY_LABEL]): up to 8 characters, no spaces; empty for none. */
+internal fun headerLabel(raw: String): String? = raw.trim().takeIf { it.length <= 8 && it.none(Char::isWhitespace) }
 
 // What a keyboard's letters page doesn't have. The rest (`.`, backspace, Enter) is right below the bar.
 // From 0.4.16: the calculator's signs and @ instead of the left and right arrows (dragging across

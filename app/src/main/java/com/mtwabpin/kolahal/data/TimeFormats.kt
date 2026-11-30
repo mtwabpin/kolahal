@@ -22,8 +22,11 @@ object TimeFormats {
     /** The pattern for a day: `Tue 20 Oct`. */
     const val DAY = "EEE d MMM"
 
-    /** The pattern for a time of day: `22:40` with [clock24], `10:40 PM` without. */
-    fun clock(clock24: Boolean): String = if (clock24) "HH:mm" else "h:mm a"
+    /** The pattern for a time of day: `22:40` with [clock24], `10:40 PM` without; with [seconds], `22:40:05`. */
+    fun clock(clock24: Boolean, seconds: Boolean = false): String = when {
+        seconds -> if (clock24) "HH:mm:ss" else "h:mm:ss a"
+        else -> if (clock24) "HH:mm" else "h:mm a"
+    }
 
     /** A formatter for [clock] in [locale]. */
     fun clockFormat(clock24: Boolean, locale: Locale = Locale.getDefault()): DateTimeFormatter =

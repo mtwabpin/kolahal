@@ -70,6 +70,9 @@ import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
+import com.mtwabpin.kolahal.ui.home.showsSeconds
+import com.mtwabpin.kolahal.ui.home.tap
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
@@ -109,9 +112,12 @@ internal fun TtyHeader(
     onProfileTap: (Profile) -> Unit,
     onSwipeDown: () -> Unit,
     preview: Boolean = false,
+    onCommand: (String) -> Unit = {},
 ) {
     val frame = LocalTtyFrame.current ?: return
-    val (now, zone) = rememberNow()
+    // Each second while the time module shows seconds (header.time.seconds), else each minute.
+    val seconds = remember(version) { showsSeconds(config) }
+    val (now, zone) = if (seconds) rememberNowEachSecond() else rememberNow()
     // While home is scrambled (`scramble`), the header says so first.
     val scrambled = LocalScramble.current != null
     // The monitor parts chosen read their figures while the header is on screen. The row is one grid,
@@ -196,10 +202,7 @@ internal fun TtyHeader(
     ) { spot ->
         val part = all.getOrNull(spot.id) ?: return@TtyBand null
         SpotAction(
-            onClick = {
-                val profile = part.profile
-                if (profile != null) onProfileTap(profile) else part.target?.let(onTarget)
-            },
+            onClick = { part.tap(onTarget, onProfileTap, onCommand) },
             tag = "header-${part.tag}",
             text = part.text.ifEmpty { null },
             description = part.description,

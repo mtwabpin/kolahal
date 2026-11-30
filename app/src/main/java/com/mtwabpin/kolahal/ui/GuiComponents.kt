@@ -129,13 +129,17 @@ fun <T> produceIo(initial: T, vararg keys: Any?, what: String, read: suspend () 
     }
 }
 
-/** Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself. */
+/**
+ * Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself.
+ * [lines]: how many lines a choice's words may take, centered, before they are cut (a header module's page has longer ones).
+ */
 @Composable
 fun ConnectedChoices(
     choices: List<String>,
     selected: String,
     tagPrefix: String = "choice ",
     label: (String) -> String = { it },
+    lines: Int = 1,
     onPick: (String) -> Unit
 ) {
     Row(
@@ -155,7 +159,7 @@ fun ConnectedChoices(
                     .weight(1f)
                     .testTag(tagPrefix + choice),
             ) {
-                Text(label(choice), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label(choice), maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
         }
     }

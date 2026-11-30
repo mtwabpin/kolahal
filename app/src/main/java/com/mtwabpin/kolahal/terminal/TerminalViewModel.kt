@@ -1270,6 +1270,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
         override fun runCommand(cmd: String) = this@TerminalViewModel.runCommand(cmd)
+        override fun runTyped(cmd: String) {
+            this@TerminalViewModel.runTyped(cmd)
+            askTurn { _logTurns.tryEmit(Unit) }
+        }
+
         override fun runScriptNamed(name: String) = this@TerminalViewModel.runScriptNamed(name)
         override fun expandNotifications() {
             this@TerminalViewModel.expandNotifications()
@@ -1286,6 +1291,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     })
 
     fun onHeaderTap(target: HeaderTarget) = header.onHeaderTap(target)
+
+    /** A tap on a header module whose tap runs [command] (`header.<module>.tap`), as if typed ([HeaderActions.onCommandTap]). */
+    fun onHeaderCommand(command: String) = header.onCommandTap(command)
 
     /** A tap on a pinned script's line: runs the script, at most once in 2 seconds ([itemTaps]). */
     fun onPinTap(name: String) = header.onPinTap(name)
@@ -1857,6 +1865,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Opens the settings page of the placed widget [key] ([Screen.WIDGET_SETTINGS]). */
     fun openWidgetSettings(key: String) = navigation.openWidgetSettings(key)
+
+    /** The header module (`memory`, …) whose page is open ([Screen.HEADER_MODULE]). */
+    val headerModule: MutableState<String?> get() = navigation.headerModule
+
+    /** Opens the page of header module [module] ([Screen.HEADER_MODULE]). */
+    fun openHeaderModule(module: String) = navigation.openHeaderModule(module)
 
     /**
      * The position of the log's app selector in the window: the log's area between the header and

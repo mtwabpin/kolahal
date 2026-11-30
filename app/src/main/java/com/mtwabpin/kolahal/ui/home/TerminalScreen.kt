@@ -316,6 +316,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val calls = remember(vm, state) {
         HomeCalls(
             onHeaderTap = vm::onHeaderTap,
+            onHeaderCommand = vm::onHeaderCommand,
             onProfileTap = vm::onProfileTap,
             onGesture = vm::onGesture,
             onMediaToggle = vm::mediaToggle,

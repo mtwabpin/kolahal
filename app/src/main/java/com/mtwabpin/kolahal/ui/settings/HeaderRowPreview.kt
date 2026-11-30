@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.HeaderFigures
+import com.mtwabpin.kolahal.terminal.HeaderOptions
 import com.mtwabpin.kolahal.terminal.HeaderPart
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.MonitorFigures
@@ -44,15 +45,16 @@ import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.home.HeaderPartShown
 import com.mtwabpin.kolahal.ui.home.inkColor
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.paintCells
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import java.util.Locale
 
 /**
- * What a part's row in Arrange the header needs to show the part as the header draws it now: the
- * clock setting, the daily unlock limit, the home style ([tty]: the character grid), the time and
- * the phone's status.
+ * What a part's row in Arrange the header (and a module's page) needs to show the part as the header
+ * draws it now: the clock setting, the daily unlock limit, the home style ([tty]: the character grid),
+ * the modules' own options, the time and the phone's status.
  */
 @Immutable
 internal data class RowPreviewInputs(
@@ -65,9 +67,13 @@ internal data class RowPreviewInputs(
     val unlocks: Int,
     val profiles: List<Profile>,
     val todoCount: Int,
+    val options: HeaderOptions = HeaderOptions.DEFAULT,
 )
 
-/** The inputs of every row's preview, read once for the screen. They change with the settings, the status and each minute. */
+/**
+ * The inputs of every row's preview, read once for the screen. They change with the settings, the
+ * status and each minute, or each second while the time module shows seconds (`header.time.seconds`).
+ */
 @Composable
 internal fun rememberRowPreviewInputs(vm: TerminalViewModel): RowPreviewInputs {
     val config = vm.config
@@ -76,7 +82,8 @@ internal fun rememberRowPreviewInputs(vm: TerminalViewModel): RowPreviewInputs {
     val unlocks by vm.unlocksToday.collectAsStateWithLifecycle()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val todoCount by vm.todoCount.collectAsStateWithLifecycle()
-    val (now, zone) = rememberNow()
+    val seconds = remember(version) { config[Keys.HEADER_TIME_SECONDS] }
+    val (now, zone) = if (seconds) rememberNowEachSecond() else rememberNow()
     return remember(version, status, unlocks, profiles, todoCount, now, zone) {
         RowPreviewInputs(
             clock24 = config[Keys.CLOCK_24H],
@@ -88,6 +95,7 @@ internal fun rememberRowPreviewInputs(vm: TerminalViewModel): RowPreviewInputs {
             unlocks = unlocks,
             profiles = profiles,
             todoCount = todoCount,
+            options = HeaderOptions.of(config),
         )
     }
 }
@@ -119,6 +127,7 @@ internal object RowPreview {
         inputs.unlockLimit,
         locale,
         figures,
+        inputs.options,
     ).left
 
     /**

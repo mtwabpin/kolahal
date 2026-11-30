@@ -195,6 +195,7 @@ internal fun TtyHome(
                 version = configVersion,
                 onTarget = calls.onHeaderTap,
                 onProfileTap = calls.onProfileTap,
+                onCommand = calls.onHeaderCommand,
                 onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
             ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
             // What's playing and the pinned status lines; hidden while typing, so the suggestions have the room.

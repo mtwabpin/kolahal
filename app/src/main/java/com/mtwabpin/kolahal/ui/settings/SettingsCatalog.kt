@@ -384,6 +384,7 @@ private val CATEGORIES = listOf(
 /**
  * A screen that Settings search finds by its [title], its [subtitle] and [words]. With [after], it also
  * has a row of its own on Settings' main page, after that category. A tab has none: the tab row shows it.
+ * With [module], it is that header module's page ([Screen.HEADER_MODULE]).
  */
 internal class ScreenRow(
     val title: String,
@@ -392,6 +393,7 @@ internal class ScreenRow(
     val screen: Screen,
     val after: String?,
     val words: String,
+    val module: String? = null,
 ) {
     /** Whether the search for [q] finds it: each word of [q], in any order ([SearchWords.allIn]). */
     fun matches(q: String): Boolean =
@@ -408,7 +410,30 @@ internal val SCREEN_ROWS = listOf(
         after = null,
         words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps",
     ),
-)
+) + headerModuleRows()
+
+/**
+ * Each header module's page, found by its name and by its options' names, titles, help and choices
+ * (`header.memory.warn`, "warning color", "seconds"). They are only on its page, not in the lists
+ * ([Keys.CONFIG_ONLY]).
+ */
+private fun headerModuleRows(): List<ScreenRow> = Keys.HEADER_PARTS.map { module ->
+    val name = SettingTitles.MODULE_NAMES.getValue(module)
+    val keys = Keys.headerModuleKeys(module)
+    ScreenRow(
+        name,
+        "Header module: " + keys.joinToString { (SettingTitles[it.key] ?: it.key).substringAfter(": ") },
+        R.drawable.ic_home,
+        Screen.HEADER_MODULE,
+        after = null,
+        // The tap's help is the same for every module: its name alone, so "command" doesn't find all of them.
+        words = "header module $module " + keys.joinToString(" ") { key ->
+            (if (key == Keys.HEADER_TAPS[module]) key.key else key.key + " " + key.help) +
+                    (if (key is ConfigKey.Choice) " " + key.choices.joinToString(" ") { ChoiceLabels.of(key, it) } else "")
+        },
+        module = module,
+    )
+}
 
 /** The Backup page. It shows automatic backups, then the backup folder and the file actions ([SettingsScreen]). */
 internal const val BACKUP_CATEGORY = "backup"

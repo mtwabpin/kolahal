@@ -90,4 +90,13 @@ class Navigation(private val scripts: ScriptActions, private val host: Host) {
         widgetSettingsKey.value = key
         openScreen(Screen.WIDGET_SETTINGS)
     }
+
+    /** The header module, as `header.left` names it, whose page is open ([Screen.HEADER_MODULE]). */
+    val headerModule = mutableStateOf<String?>(null)
+
+    /** Opens the page of header module [module]: its options. Back returns to the page it was opened from. */
+    fun openHeaderModule(module: String) {
+        headerModule.value = module
+        openScreen(Screen.HEADER_MODULE)
+    }
 }

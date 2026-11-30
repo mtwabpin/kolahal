@@ -20,6 +20,17 @@ internal object ChoiceLabels {
         Keys.FONT_SANS.key to mapOf("prompt" to "Prompt only"),
         Keys.SEARCH_ENGINE.key to mapOf("duckduckgo" to "DuckDuckGo"),
         Keys.WIDGET_CORNERS.key to mapOf("own" to "Its own", "slight" to "Slightly rounded", "very" to "Very rounded"),
+        // The header modules' options, as their pages say them.
+        Keys.HEADER_MEMORY_SHOWS.key to mapOf("percent" to "Percent used", "used" to "GB used of total", "free" to "GB free"),
+        Keys.HEADER_MEMORY_WARN.key to mapOf("90" to "Over 90%", "80" to "Over 80%"),
+        Keys.HEADER_MEMORY_ERROR.key to mapOf("low" to "Android's low-memory warning", "95" to "Over 95%"),
+        Keys.HEADER_STORAGE_SHOWS.key to mapOf("free" to "Free", "used" to "Used"),
+        Keys.HEADER_STORAGE_WARN.key to mapOf("10" to "Under 10% free", "20" to "Under 20%"),
+        Keys.HEADER_STORAGE_ERROR.key to mapOf("5" to "Under 5% free"),
+        Keys.HEADER_SPEED_SHOWS.key to mapOf("both" to "Down and up", "down" to "Down only", "up" to "Up only"),
+        Keys.HEADER_TEMPERATURE_UNIT.key to mapOf("c" to "°C", "f" to "°F"),
+        Keys.HEADER_TEMPERATURE_WARN.key to mapOf("android" to "Android's heat warning", "40" to "Over 40°C"),
+        Keys.HEADER_TIME_HOURS.key to mapOf("clock" to "Follows the clock setting"),
         // The services by the names the Assistant shows (Claude, Gemini, ChatGPT). Only in a build that has it.
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) {
             arrayOf(Keys.ASSISTANT_SERVICE.key to com.mtwabpin.kolahal.assistant.Services.ALL.associate { it.id to it.name })

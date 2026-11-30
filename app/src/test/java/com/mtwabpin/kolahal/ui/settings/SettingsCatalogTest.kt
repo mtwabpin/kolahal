@@ -36,10 +36,10 @@ class SettingsCatalogTest {
         }
     }
 
-    /** The header is one line: its settings are a few, each with a title, and the full and one-line headers' are gone. */
+    /** The header is one line: its settings are a few, each with a title, and the full and one-line headers' are gone. Each module's own (`header.<module>.<option>`) are on its page. */
     @Test
     fun theHeaderHasAFewSettings() {
-        val header = Keys.ALL.filter { it.key.startsWith("header.") }
+        val header = Keys.ALL.filter { it.key.startsWith("header.") && Keys.HEADER_PARTS.none { m -> it.key.startsWith("header.$m.") } }
         assertEquals(
             listOf(
                 "header.show",

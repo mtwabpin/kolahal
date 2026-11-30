@@ -57,6 +57,21 @@ The `theme` and `font` commands didn't change.
 | `header.padding` | number 0–24 | `6` | space (dp) above and below the header's text. The header is one line of text with this much above and below it (31 dp at font size 14). Not in Settings |
 | `header.left` | header modules separated by commas, or `none` | `time,date` | the header modules on the left side, from left to right. Any of `time` `date` `battery` `alarm` `todo` `network` `unlocks` `profiles` `settings` `memory` `storage` `speed` `temperature`. Each module can be on one side only. Also in Settings → Header → Arrange the header |
 | `header.right` | as `header.left` | `alarm,todo,battery` | the header modules on the right side, from left to right. If they don't fit, modules in the middle are left out first |
+| `header.<module>.tap` | text | empty | a command that a tap on that header module runs, as if typed at the prompt, for any module of `header.left`: `header.memory.tap`, `header.time.tap` and so on. Empty: what the module opens by default. On the module's page in Settings → Header → Arrange the header (tap the module) |
+| `header.memory.shows` | choice: `percent` `used` `free` | `percent` | what the `memory` module shows: the share in use (`67%`), the gigabytes in use of the total (`5.1/7.6G`), or the free ones (`2.5G`). On the module's page |
+| `header.memory.warn` | choice: `90` `80` `never` | `90` | the `memory` module turns the warning color when more than this share is in use. On the module's page |
+| `header.memory.error` | choice: `low` `95` `never` | `low` | the `memory` module turns the error color when Android says memory is low (`low`), or when more than 95 % is in use. On the module's page |
+| `header.memory.label` | text, up to 8 characters | `mem` | the word before the `memory` figure in the TTY style. Empty: the figure alone. On the module's page |
+| `header.storage.shows` | choice: `free` `used` | `free` | what the `storage` module shows: the free space (`41G`) or the space in use (`87G`). On the module's page |
+| `header.storage.warn` | choice: `10` `20` `never` | `10` | the `storage` module turns the warning color when less than this share is free. On the module's page |
+| `header.storage.error` | choice: `5` `never` | `5` | the `storage` module turns the error color when less than 5 % is free. On the module's page |
+| `header.storage.label` | text, up to 8 characters | `disk` | the word before the `storage` figure in the TTY style. Empty: the figure alone. On the module's page |
+| `header.speed.shows` | choice: `both` `down` `up` | `both` | what the `speed` module shows: the download and upload speeds, or one of them. On the module's page |
+| `header.speed.offline` | choice: `dashes` `hide` | `dashes` | what the `speed` module shows while the phone is offline: dashes, or nothing (`hide`), and then it takes no room. On the module's page |
+| `header.temperature.unit` | choice: `c` `f` | `c` | the unit of the `temperature` module: degrees Celsius or Fahrenheit. On the module's page |
+| `header.temperature.warn` | choice: `android` `40` `never` | `android` | when the `temperature` module turns the warning color: at Android's heat warning, and the error color when Android says it's severe (Android 10 and newer); over 40 °C (104 °F); or never. On the module's page |
+| `header.time.hours` | choice: `clock` `12` `24` | `clock` | whether the `time` module shows 12- or 24-hour time: as `clock.24h` says, or always one of them. On the module's page |
+| `header.time.seconds` | bool | `off` | show seconds in the `time` module. It then changes each second while the home screen is on screen. On the module's page |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
 | `header.pinned-dots` | number 0–10 | `3` | dots at the end of the pinned header that show which item is on the screen, for up to this many items; a tap on them shows the next one. `0`: never. Not in Settings |
 | `header.pinned-bar-above` | number 0–16 | `5` | space (dp) between the pinned header's text and its progress bar. Not in Settings |
