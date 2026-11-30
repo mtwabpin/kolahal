@@ -13,7 +13,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -25,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.TestScriptWidgets
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -99,14 +100,14 @@ class WidgetPickerScriptsTest {
     private fun scrollTo(matcher: SemanticsMatcher) {
         compose.waitUntil(10_000) {
             runCatching {
-                compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+                compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToNode(matcher)
             }.isSuccess
         }
     }
 
     /** Types [text] in the search box at the top of the picker's list. */
     private fun search(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+        compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToIndex(0)
         compose.onNode(hasSetTextAction()).performTextReplacement(text)
     }
 
@@ -161,6 +162,9 @@ class WidgetPickerScriptsTest {
         // A script's own widget can be placed again, and the row says so.
         compose.waitForNode(row and hasText("Added · tap to add another"))
 
+        // Its row to the top of the list: lower down, the "Added" snackbar would take the tap. (The app
+        // leaves the picker after a widget is placed; here it stays.)
+        compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToKey("s:${WidgetSource.script(s.name)}")
         // A second tap places a further widget of the script, with a run of its own.
         compose.onNode(row).performClick()
         val second = WidgetRef(s.name, "2")
