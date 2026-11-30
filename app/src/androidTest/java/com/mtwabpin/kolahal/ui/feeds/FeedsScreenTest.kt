@@ -143,7 +143,7 @@ class FeedsScreenTest {
         }
     }
 
-    /** How often [f] is fetched, as its row says it: new feeds take feeds.interval. */
+    /** How often [f] is fetched, as its row says it. */
     private fun every(f: Feed) = "every " + CommandParsing.formatInterval(f.intervalMin)
 
     /** The subscriptions line under the title, as the screen counts them. */
@@ -304,17 +304,28 @@ class FeedsScreenTest {
         }
     }
 
-    /** Add feed takes an address, and the new feed shows in the list. */
+    /**
+     * Add feed takes an address and how often to refresh it (an hour unless another is chosen), and the
+     * new feed shows in the list.
+     */
     @Test
     fun anAddedFeedShowsInTheList() {
         show()
         tapAddFeed()
         val url = "http://127.0.0.1:9/$MARK/added.xml"
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput(url)
+        inDialog("Refresh every").assertExists()
+        inDialog("1 hour").assertExists()
+        inDialog("Refresh every").performClick()
+        compose.onNodeWithText("6 hours").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("6 hours") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+        }
         inDialog("Subscribe").performClick()
         compose.waitForText("Subscribed to 127.0.0.1 — fetching…")
         val added = repo.byUrl(url)
         assertNotNull(added)
+        assertEquals(360, added!!.intervalMin)
         compose.onNodeWithText("Feed URL").assertDoesNotExist()
         // Its row: no title yet, so its address's host.
         val row = hasContentDescription("Feed options") and hasAnyAncestor(hasText("127.0.0.1"))

@@ -151,7 +151,6 @@ three settings of the log differ here:
 | `feeds.log-lines` | 1–50 | `10` | how many new items per feed and refresh appear in the log. The rest appear as one "+N more" line |
 | `feeds.read-shown` | bool | `off` | items posted in the log count as read. When off, only items you opened or listed count as read |
 | `feeds.backlog-read` | bool | `off` | when you subscribe, the posts already in the feed count as read |
-| `feeds.interval` | 15–1440 | `60` | refresh interval (minutes) for feeds you add |
 | `feeds.notify` | bool | `off` | feeds you add send notifications about new items |
 | `feeds.wifi` | bool | `off` | scheduled refreshes run only on Wi-Fi (unmetered networks). `feed fetch` always runs |
 

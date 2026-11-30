@@ -232,13 +232,13 @@ object CommandCatalog {
         ),
         CommandSpec(
             "feed",
-            "feed [add <url>|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]",
+            "feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]",
             "RSS/Atom subscriptions with unread counts (no args: text list)",
             short = "Your feeds, with unread",
-            args = "add <url> · ls · rm · fetch · read · all · open · notify · every · on · off · url <id> <url>",
+            args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · every · on · off · url <id> <url>",
             uses = listOf(
                 "feed" to "your feeds, with unread counts",
-                "feed add <url>" to "subscribe, and fetch it now",
+                "feed add <url> [<2h>]" to "subscribe, and fetch it now (then every hour, or as given)",
                 "feed url <id> <url>" to "change a feed's address",
                 "feed rm <id>" to "unsubscribe, and delete its items",
                 "feed fetch [<id>]" to "check for new items now",

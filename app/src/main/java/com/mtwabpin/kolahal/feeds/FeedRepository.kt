@@ -67,10 +67,16 @@ class FeedRepository private constructor(private val context: Context) {
     val version: StateFlow<Int> = _version.asStateFlow()
 
     /**
-     * Subscribes to [url], after normalizing it. Adding an existing URL returns the existing feed.
+     * Subscribes to [url], after normalizing it, fetched every [intervalMin] minutes (at least
+     * [FeedScheduler.MIN_INTERVAL_MIN], as [setInterval] keeps it). Adding an existing URL returns the
+     * existing feed, as it is.
      * @throws IllegalArgumentException when the address isn't an http(s) URL.
      */
-    fun add(url: String, title: String? = null): Feed {
+    fun add(
+        url: String,
+        title: String? = null,
+        intervalMin: Int = FeedScheduler.DEFAULT_INTERVAL_MIN,
+    ): Feed {
         val normalized =
             FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
         byUrl(normalized)?.let { return it }
@@ -78,12 +84,12 @@ class FeedRepository private constructor(private val context: Context) {
             put("url", normalized)
             put("title", title?.trim()?.takeIf { it.isNotEmpty() })
             put("added_at", System.currentTimeMillis())
-            // New subscriptions take their values from the Feeds settings (feeds.interval, feeds.notify).
-            val config = com.mtwabpin.kolahal.data.Config.get(context)
             put(
                 "interval_min",
-                config[com.mtwabpin.kolahal.data.Keys.FEEDS_INTERVAL].coerceAtLeast(FeedScheduler.MIN_INTERVAL_MIN)
+                intervalMin.coerceAtLeast(FeedScheduler.MIN_INTERVAL_MIN)
             )
+            // New subscriptions notify or not as the Feeds setting says (feeds.notify).
+            val config = com.mtwabpin.kolahal.data.Config.get(context)
             put("notify", if (config[com.mtwabpin.kolahal.data.Keys.FEEDS_NOTIFY]) 1 else 0)
         }, SQLiteDatabase.CONFLICT_IGNORE)
         changed()

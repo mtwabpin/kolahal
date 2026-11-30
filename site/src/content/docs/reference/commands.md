@@ -69,7 +69,7 @@ How to read the usage:
 | Subcommand | Description |
 | --- | --- |
 | `feed`, `feed ls` | list subscriptions with unread counts, check interval and status |
-| `feed add <url>` | subscribe to a feed and fetch it now |
+| `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
 | `feed rm <id>` | unsubscribe and delete the feed's items |
 | `feed fetch [id]` | refresh now (alias `refresh`) |

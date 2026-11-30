@@ -838,12 +838,6 @@ object Keys {
         false,
         "When you subscribe, the posts already in the feed count as read. Only newer ones are unread"
     )
-    val FEEDS_INTERVAL = ConfigKey.Num(
-        "feeds.interval",
-        60,
-        15..1440,
-        "Refresh interval for newly added feeds (minutes)"
-    )
     val FEEDS_NOTIFY =
         ConfigKey.Bool("feeds.notify", false, "Newly added feeds notify about new items")
     val FEEDS_WIFI = ConfigKey.Bool(
@@ -1084,7 +1078,6 @@ object Keys {
         FEEDS_LOG_LINES,
         FEEDS_READ_SHOWN,
         FEEDS_BACKLOG_READ,
-        FEEDS_INTERVAL,
         FEEDS_NOTIFY,
         FEEDS_WIFI,
         WIDGETS_SHOW,
@@ -1206,6 +1199,8 @@ object Keys {
         "a2ui.model" to "the Assistant asks the model in assistant.model",
         // 0.5.20: the side became the order of home's pages ([migrate] carries it over).
         OLD_WIDGETS_PAGE to "widgets.show turns the widgets pages on or off, and home.pages (Settings → Widgets → Page order) sets where they are",
+        // 0.5.28: each feed has its own, chosen when you add it.
+        "feeds.interval" to "choose how often a feed refreshes when you add it (feed add <url> [interval]), and later in its settings or with feed every",
     )
 
     /** The widgets pages' side, left, right or off (to 0.5.19): now [WIDGETS_SHOW] and [HOME_PAGES]. */

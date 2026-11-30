@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -328,10 +330,11 @@ fun FeedsScreen(vm: TerminalViewModel) {
             title = "Add feed",
             confirm = "Subscribe",
             initial = "",
+            askInterval = true,
             onDismiss = { adding = false },
-            onSubmit = { url ->
+            onSubmit = { url, minutes ->
                 // The address as stored (normalized), so a known feed typed another way is found too.
-                val (feed, isNew) = subscriptions.subscribe(url)
+                val (feed, isNew) = subscriptions.subscribe(url, minutes)
                 if (!isNew) throw IllegalArgumentException("Already subscribed to ${feed.url}")
                 "Subscribed to ${feed.shortName} — fetching…"
             },
@@ -346,7 +349,7 @@ fun FeedsScreen(vm: TerminalViewModel) {
             confirm = "Save",
             initial = editing.url,
             onDismiss = { editingFeedId = null },
-            onSubmit = { url ->
+            onSubmit = { url, _ ->
                 val feed = subscriptions.moveTo(editing.id, url)
                 "${editing.displayTitle()} is at ${hostOf(feed.url)} now — fetching…"
             },
@@ -659,7 +662,10 @@ private fun FeedSheet(
 
 /**
  * A dialog for a feed's address, to add a feed or to change its address ([initial] is filled in).
- * [onSubmit] runs off the main thread with the normalized address and returns the message to show.
+ * With [askInterval], how often to refresh the feed is chosen under the address, starting at
+ * [FeedScheduler.DEFAULT_INTERVAL_MIN].
+ * [onSubmit] runs off the main thread with the normalized address and the minutes chosen, and returns
+ * the message to show.
  * If it throws, the error shows under the field.
  */
 @Composable
@@ -667,12 +673,14 @@ private fun FeedAddressDialog(
     title: String,
     confirm: String,
     initial: String,
+    askInterval: Boolean = false,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> String,
+    onSubmit: (url: String, minutes: Int) -> String,
     onDone: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf(initial) }
+    var minutes by rememberSaveable { mutableIntStateOf(FeedScheduler.DEFAULT_INTERVAL_MIN) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val normalized = remember(url) { FeedUrl.normalize(url) }
@@ -682,7 +690,7 @@ private fun FeedAddressDialog(
         if (normalized == null || busy) return
         busy = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { onSubmit(normalized) } }
+            val result = withContext(Dispatchers.IO) { runCatching { onSubmit(normalized, minutes) } }
             busy = false
             result.onSuccess(onDone).onFailure { error = it.message ?: "Couldn't use that address" }
         }
@@ -693,30 +701,36 @@ private fun FeedAddressDialog(
         icon = { Icon(painterResource(R.drawable.ic_rss), null) },
         title = { DialogBars(); Text(title) },
         text = {
-            TextField(
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                value = url,
-                onValueChange = { url = it; error = null },
-                label = { Text("Feed URL") },
-                placeholder = { Text("example.com/feed.xml") },
-                singleLine = true,
-                isError = invalid || error != null,
-                supportingText = {
-                    Text(
-                        error
-                            ?: if (invalid) "Enter an http(s) address" else "RSS or Atom; https:// is added if missing"
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    capitalization = KeyboardCapitalization.None,
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column {
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = url,
+                    onValueChange = { url = it; error = null },
+                    label = { Text("Feed URL") },
+                    placeholder = { Text("example.com/feed.xml") },
+                    singleLine = true,
+                    isError = invalid || error != null,
+                    supportingText = {
+                        Text(
+                            error
+                                ?: if (invalid) "Enter an http(s) address" else "RSS or Atom; https:// is added if missing"
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        capitalization = KeyboardCapitalization.None,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (askInterval) {
+                    Spacer(Modifier.height(8.dp))
+                    IntervalSelector("Refresh every", minutes, { minutes = it }, FEED_INTERVALS)
+                }
+            }
         },
         confirmButton = {
             TextButton(
