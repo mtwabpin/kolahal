@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 import com.mtwabpin.kolahal.widgets.WidgetKind
 
@@ -65,7 +66,7 @@ internal object ReferenceSearch {
     /**
      * Everything in the reference that has every word of [query] ([SearchWords]): an entry's name,
      * signature or line; a directive's name or line; an example's name, variant or code in [lang]; a
-     * log example's lines; an icon's name. A blank query finds nothing.
+     * log example's lines; an icon's name, Kolahal's or a Material Symbol's. A blank query finds nothing.
      */
     fun find(query: String, lang: ScriptLang): Results {
         val words = SearchWords.of(query)
@@ -98,7 +99,8 @@ internal object ReferenceSearch {
                         .toTypedArray()
                 )
             },
-            icons = WidgetIcons.NAMES.filter { has(it) },
+            // Kolahal's own icons, then the font's (MaterialSymbols).
+            icons = (WidgetIcons.NAMES + MaterialSymbols.all()).filter { has(it) },
         )
     }
 

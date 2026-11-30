@@ -486,6 +486,20 @@ class MainActivity : ComponentActivity(), HidesBars {
                         }
                     }
                 }
+                // `api`: the script editor's reference over home, in either style. Each language keeps
+                // where its page was, as the editor does for a script.
+                val referenceLang by vm.reference.collectAsStateWithLifecycle()
+                val homeReferences = androidx.compose.runtime.remember {
+                    HashMap<com.mtwabpin.kolahal.data.ScriptLang, com.mtwabpin.kolahal.ui.reference.ReferenceState>()
+                }
+                referenceLang?.let { lang ->
+                    com.mtwabpin.kolahal.ui.reference.ReferenceOverHome(
+                        lang,
+                        homeReferences.getOrPut(lang) { com.mtwabpin.kolahal.ui.reference.ReferenceState() },
+                        onClose = vm::closeReference,
+                        onCopy = vm::copyFromReference,
+                    )
+                }
                 // `allow read-notifications` from the prompt, Setup or the tour shows this dialog over whatever screen is open.
                 val askingNotifications by vm.notificationAccessAsk.collectAsStateWithLifecycle()
                 if (askingNotifications) NotificationAccessDialog(

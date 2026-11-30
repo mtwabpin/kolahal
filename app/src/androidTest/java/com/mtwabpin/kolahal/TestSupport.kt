@@ -130,6 +130,7 @@ open class TerminalUiStub : TerminalUi {
     override fun showWidgetsPage() = Unit
     override fun showWidgetsPage(page: Int) = Unit
     override fun showTtyScreen(name: String) = Unit
+    override fun openReference(lang: com.mtwabpin.kolahal.data.ScriptLang) = Unit
 }
 
 /** Runs command lines as typed at the prompt, through a [CommandProcessor] on [ui], and reads back what each printed. */

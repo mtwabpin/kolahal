@@ -212,6 +212,17 @@ object CommandCatalog {
             sensitive = true
         ),
         CommandSpec(
+            "api",
+            "api [lua|js]",
+            "Open the scripting reference the script editor shows: functions, directives, widget and log examples, and icons. Lua by default, js for JavaScript. A tap copies an entry",
+            short = "Scripting reference",
+            args = "lua · js",
+            uses = listOf(
+                "api" to "the reference for Lua",
+                "api js" to "the reference for JavaScript",
+            ),
+        ),
+        CommandSpec(
             "rss",
             "rss <url>",
             "Fetch a feed into the log once",
@@ -1043,6 +1054,7 @@ object CommandCatalog {
             "script",
             "lua",
             "js",
+            "api",
             "=",
             "status",
         ),

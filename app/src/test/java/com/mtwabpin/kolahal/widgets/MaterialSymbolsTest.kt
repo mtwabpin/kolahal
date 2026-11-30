@@ -2,13 +2,12 @@ package com.mtwabpin.kolahal.widgets
 
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The debug build's Material Symbols names: read from the font's codepoints, only when it is there. */
+/** The Material Symbols names: read from the font's codepoints in the assets. */
 class MaterialSymbolsTest {
     private val names = """
         rocket_launch eb9b
@@ -41,7 +40,7 @@ class MaterialSymbolsTest {
     /** `.fill` is the filled form: no name of Google's has a dot, so it can't be a name. */
     @Test
     fun theFillSuffixIsNoName() {
-        val file = File("src/debug/assets/material-symbols/codepoints.txt")
+        val file = File("src/main/assets/material-symbols/codepoints.txt")
         val all = MaterialSymbols.parse(file.readText())
         assertTrue(all.size > 4000)
         assertTrue(all.keys.all { Regex("[a-z0-9_]+").matches(it) })
@@ -65,23 +64,9 @@ class MaterialSymbolsTest {
         assertTrue(MaterialSymbols.suggest("ho", 10).none { it == "home" })
     }
 
-    /** Without the font (the release build) a font name is what it was: an error, or text cut to 4. */
-    @Test
-    fun withoutTheFontNothingChanges() {
-        assertFalse(MaterialSymbols.present())
-        assertFalse(WidgetIcons.isName("rocket_launch"))
-        assertEquals("rock", parse("rocket_launch"))
-        assertEquals("rock", parse("rocket_launch.fill"))
-        assertTrue(refused("sunny") != null)
-        assertEquals(emptyList<String>(), WidgetIcons.suggest("roc"))
-        assertEquals(WidgetIcons.NAMES.sorted(), WidgetIcons.completions("rock"))
-        assertEquals(16, WidgetIcons.maxName(16))
-    }
-
     @Test
     fun withTheFontItsNamesAreIcons() {
         withFont()
-        assertTrue(MaterialSymbols.present())
         assertEquals("rocket_launch", parse("rocket_launch"))
         assertEquals("rocket_launch.fill", parse("rocket_launch.fill"))
         assertEquals("sunny", parse("sunny"))
@@ -96,6 +81,14 @@ class MaterialSymbolsTest {
         // Short text and emoji are text still.
         assertEquals("ok", parse("ok"))
         assertEquals("☀️", parse("☀️"))
+    }
+
+    /** The reference lists the font's names A to Z, without the built-in ones; none before the names are read. */
+    @Test
+    fun allListsTheFontsNamesButTheBuiltInOnes() {
+        assertEquals(emptyList<String>(), MaterialSymbols.all())
+        withFont()
+        assertEquals(listOf("10k", "add_a_photo", "favorite", "rocket_launch", "sunny"), MaterialSymbols.all())
     }
 
     /** The names offered while an icon is typed: the built-in ones first, then the font's by prefix, capped. */

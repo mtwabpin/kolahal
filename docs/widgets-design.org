@@ -120,13 +120,13 @@ Built, and not in the design:
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
   stages and a versus side's =detail=. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
-- *Material Symbols, debug build only.* The debug build also takes any Material Symbols Rounded
+- *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never
   have a dot), drawn from a font in the card's color, the same size as a built-in icon; a built-in
   name keeps its drawable ([[src:widgets/MaterialSymbols.kt::object MaterialSymbols][MaterialSymbols]]).
   =tools/material-symbols.sh= makes the font: it downloads Google's variable font and codepoints and
-  cuts two styles (FILL 0 and 1; GRAD 0, opsz 24, wght 400) into =app/src/debug/assets/material-symbols/=.
-  The release and Play builds have no font and take only the built-in names.
+  cuts two styles (FILL 0 and 1; GRAD 0, opsz 24, wght 400) into =app/src/main/assets/material-symbols/=
+  (about 1.5 MB in the APK). The script editor's reference lists every name after the built-in ones.
 - *Capitals.* A label on a card starts with a capital, whatever the script wrote.
 - *Now playing* shows the track's cover, takes a drag on its bar to move in the track, and shows the
   player that played last, with Play, when nothing plays.
@@ -402,7 +402,7 @@ Every kind takes these fields. All are optional.
 |--------------+----------------------+-----------------------------------------------------------------------------------------------|
 | =kind=       | a kind's name        | Which card to draw. Default: the =@widget= line's kind.                                       |
 | =title=      | text, up to 40       | The card's name, shown small where the content needs it, and said by a screen reader. Default: the script's =@title=, else its name; a further widget adds its id ("Weather 2"). |
-| =icon=       | a name, or text up to 4 | An icon name (=WidgetIcons=, Material Symbols drawn in the card's color), or an emoji or a letter. Only the Bold, Split and Shape looks draw it (see [[*Expressive shapes and motion][Expressive shapes]]). A lower-case word over 4 letters that is no name is an error. The debug build also takes Material Symbols names (see "Material Symbols, debug build only" above). |
+| =icon=       | a name, or text up to 4 | An icon name (=WidgetIcons=, Material Symbols drawn in the card's color), or an emoji or a letter. Only the Bold, Split and Shape looks draw it (see [[*Expressive shapes and motion][Expressive shapes]]). A lower-case word over 4 letters that is no name is an error. Any Material Symbols Rounded name is one too (see "Material Symbols" above). |
 | =color=      | a role               | The color of the bar, ring, chart, note or tonal card. Default: =accent=.                     |
 | =shape=      | =cookie4=, =cookie6=, =cookie9=, =cookie12=, =clover4=, =clover8=, =sun=, =burst=, =circle=, =pixel=, =gem=, =slanted=, =arch=, =ghost=, =pill= | The card's shape in the Shape look, where it is one shape or its main value sits in one (=hasShapeChoice=) and it may take that shape (=shapesFor=), until the user picks one on its page. Default: the kind's own. |
 | =tap=        | an action            | What a tap on the card does. Default: refresh. See [[*4. Interaction][Interaction]].         |
@@ -1868,7 +1868,7 @@ became =terminal/OwnWidgets.kt= and =WidgetAge= in =terminal/WidgetActions.kt=.
 | =WidgetDrag.kt=              | The arithmetic of the page and of a drag, in pixels. Pure.                                             |
 | =WidgetLook.kt=              | The nine looks, and which ones a kind offers.                                                          |
 | =WidgetIcons.kt=             | The icon names. Pure; the drawables are in =ui/widgets/WidgetIconDrawables.kt=.                                |
-| =MaterialSymbols.kt=, =SymbolFonts.kt= | The debug build's Material Symbols names and fonts, for =icon=. The release build has none. |
+| =MaterialSymbols.kt=, =SymbolFonts.kt= | The Material Symbols names and fonts, for =icon=, from the assets. |
 | =Shortcuts.kt=               | The Shortcuts widget's list: what is kept, its stored form, and the review after an import.            |
 | =WidgetHost.kt=              | The Android side: the =AppWidgetHost=, the placed list, placing Kolahal's own widgets and a script's further ones, the copies in the database (=syncAccess=), moving, resizing and looks, the backup's export and import, and =widgets ls=. |
 | =WidgetBinder.kt=, =WidgetProviders.kt= | Adding another app's widget, opening its setup again, and the apps' widgets for the picker. |

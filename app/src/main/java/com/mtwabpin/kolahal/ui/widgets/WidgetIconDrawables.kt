@@ -118,7 +118,7 @@ internal fun isDrawnIcon(icon: String): Boolean = widgetIconDrawable(icon) != nu
 /**
  * A widget's [icon]: the drawable of an icon name in [color], [size] across, or else the text (an
  * emoji or a letter) in [style]. An icon says nothing to a screen reader: the label beside it, or
- * the card's description, does. In the debug build, a Material Symbols name that isn't built in is
+ * the card's description, does. A Material Symbols name that isn't built in is
  * drawn from the font ([SymbolGlyph]), in the same place and size.
  */
 @Composable

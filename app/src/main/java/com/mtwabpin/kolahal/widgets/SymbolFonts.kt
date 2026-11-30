@@ -7,8 +7,8 @@ import android.content.Context
 import android.graphics.Typeface
 
 /**
- * The debug build's Material Symbols fonts ([MaterialSymbols]): the names from its assets, and each
- * style's typeface, read once. The release build has no such assets: no names, no typeface.
+ * The Material Symbols fonts ([MaterialSymbols]): the names from the app's assets, and each style's
+ * typeface, read once.
  */
 object SymbolFonts {
     /** Gives [MaterialSymbols] the names from [context]'s assets. Cheap: they are read when first asked for. */
@@ -27,7 +27,7 @@ object SymbolFonts {
     /** The typeface of the [filled] or outline style once [load] has read it, or null. */
     fun loaded(filled: Boolean): Typeface? = synchronized(faces) { faces[if (filled) 1 else 0] }
 
-    /** Reads the [filled] or outline style's typeface, once: it is about 2 MB, so not on the main thread. Null without the font. */
+    /** Reads the [filled] or outline style's typeface, once: it is about 2 MB, so not on the main thread. Null if it can't be read. */
     fun load(context: Context, filled: Boolean): Typeface? = synchronized(faces) {
         val i = if (filled) 1 else 0
         if (!tried[i]) {

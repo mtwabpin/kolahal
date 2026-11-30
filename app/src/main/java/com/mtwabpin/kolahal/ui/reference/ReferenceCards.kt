@@ -345,7 +345,8 @@ internal fun LogExampleRow(
  *   chosen first. Only for an example with variants.
  * - Size: the sizes its kind is made for ([com.mtwabpin.kolahal.widgets.WidgetKind.sizes]).
  * - Look: the looks its kind offers ([WidgetLook.offeredFor]).
- * The card, the code, Copy and Insert follow what is chosen. [onInsert] gets the code.
+ * The card, the code, Copy and Insert follow what is chosen. [onInsert] gets the code; without one
+ * (the reference over home) there is only Copy.
  */
 @Composable
 internal fun WidgetExampleView(
@@ -353,7 +354,7 @@ internal fun WidgetExampleView(
     variant: Int,
     lang: ScriptLang,
     onBack: () -> Unit,
-    onInsert: (String) -> Unit
+    onInsert: ((String) -> Unit)?
 ) {
     val versions = remember(ex) { listOf(ex) + ReferenceExamples.variantsOf(ex.name) }
     var chosen by remember(ex) { mutableIntStateOf(variant.coerceIn(versions.indices)) }
@@ -364,7 +365,7 @@ internal fun WidgetExampleView(
     val code = shown.code(lang)
     Scaffold(
         topBar = { ReferenceBar(ex.heading, ex.line, onBack, code = true) },
-        bottomBar = { CopyInsertBar(code, "${ex.name} example") { onInsert(code) } },
+        bottomBar = { CopyInsertBar(code, "${ex.name} example", onInsert?.let { { it(code) } }) },
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = Modifier.testTag("widget-view ${ex.name}"),
     ) { padding ->
@@ -405,7 +406,7 @@ internal fun WidgetExampleView(
 
 /**
  * A log example's own view: its lines as the log draws them, then its code, with Copy and Insert at
- * the bottom.
+ * the bottom (only Copy without [onInsert]).
  * - Home style: the lines as the GUI style's log draws them, or as the TTY style's does, on the
  *   grid ([tty]). A tap picks one ([onTty]); the setting stays as it is.
  */
@@ -416,12 +417,12 @@ internal fun LogExampleView(
     tty: Boolean,
     onTty: (Boolean) -> Unit,
     onBack: () -> Unit,
-    onInsert: (String) -> Unit
+    onInsert: ((String) -> Unit)?
 ) {
     val code = ex.code(lang)
     Scaffold(
         topBar = { ReferenceBar(ex.heading, ReferenceSearch.Tab.LOGS.label, onBack, code = true) },
-        bottomBar = { CopyInsertBar(code, "${ex.name} example") { onInsert(code) } },
+        bottomBar = { CopyInsertBar(code, "${ex.name} example", onInsert?.let { { it(code) } }) },
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = Modifier.testTag("log-view ${ex.name}"),
     ) { padding ->
@@ -526,10 +527,10 @@ private fun CodeBlock(code: String) {
 
 /**
  * Copy and Insert, at the bottom of an example's view, as medium buttons. Copy puts [code] on the
- * clipboard (as [clipLabel]); Insert calls [onInsert].
+ * clipboard (as [clipLabel]); Insert calls [onInsert], and shows only with one.
  */
 @Composable
-private fun CopyInsertBar(code: String, clipLabel: String, onInsert: () -> Unit) {
+private fun CopyInsertBar(code: String, clipLabel: String, onInsert: (() -> Unit)?) {
     val context = LocalContext.current
     val size = ButtonDefaults.MediumContainerHeight
     Surface(
@@ -561,7 +562,7 @@ private fun CopyInsertBar(code: String, clipLabel: String, onInsert: () -> Unit)
                     .heightIn(min = size)
                     .testTag("example-copy"),
             ) { SizedIconLabel(R.drawable.ic_content_copy, "Copy", size) }
-            Button(
+            if (onInsert != null) Button(
                 shapes = ButtonDefaults.shapesFor(size),
                 contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = true),
                 onClick = onInsert,

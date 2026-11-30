@@ -955,13 +955,13 @@ class ScriptWidgetCardTest {
     }
 
     /**
-     * The debug build (device tests run on it) has the Material Symbols font: a script's `icon` may
+     * Every build has the Material Symbols font: a script's `icon` may
      * name any of its icons, outline or `.fill`, drawn as a built-in icon is. A built-in name keeps
      * its drawable, and a misspelt name is still an error.
      */
     @Test
-    fun theDebugBuildDrawsMaterialSymbols() {
-        assertTrue("the debug build has the font", MaterialSymbols.present())
+    fun materialSymbolsAreDrawn() {
+        assertTrue("the font's names are read", MaterialSymbols.isName("rocket_launch"))
         fun parsed(icon: String) = runCatching {
             WidgetParser.parse(mapOf("value" to "1", "icon" to icon), WidgetKind.STAT, { it }, { it }).base.icon
         }

@@ -99,4 +99,10 @@ interface TerminalUi {
      * ([com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens]) until a key, a tap or Back.
      */
     fun showTtyScreen(name: String)
+
+    /**
+     * For `api`: shows the script editor's reference over home, in [lang], until Back. A tap on an
+     * entry copies it ([com.mtwabpin.kolahal.commands.ApiCommand]).
+     */
+    fun openReference(lang: com.mtwabpin.kolahal.data.ScriptLang)
 }
