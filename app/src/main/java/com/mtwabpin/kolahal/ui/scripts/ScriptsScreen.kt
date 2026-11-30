@@ -48,7 +48,6 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.DialogBars
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -233,7 +232,8 @@ internal class SecretNames(val missing: List<String>, val set: List<String>)
  *   needs doing: Update, Reset or Add key.
  * - An expanded card also shows the status line and description, a line for each problem (with
  *   its fix), and lines with an icon: when it runs, its usage and its access.
- * - Add script offers new, library, shared and imported scripts.
+ * - Add script offers new, library, shared and imported scripts. While there are no scripts,
+ *   New script shows large with the other ways under it, and Add script is hidden ([ScriptsStart]).
  * - Tapping a card opens the script's sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -384,7 +384,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 )
             },
             floatingActionButton = {
-                SmallExtendedFloatingActionButton(
+                if (scripts.isNotEmpty()) SmallExtendedFloatingActionButton(
                     onClick = { adding = true },
                     icon = { Icon(painterResource(R.drawable.ic_add), null) },
                     text = { Text("Add script") },
@@ -451,20 +451,10 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             }
             when {
                 scripts.isEmpty() -> item(key = "empty") {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        EmptyNote(
-                            "No scripts yet. Write one, add one from the library, get a shared one, or import a file.",
-                            top = 24.dp,
-                            bottom = 0.dp
-                        )
-                        ActionGroup(
-                            addActions(
-                                vm,
-                                onNew = { creating = true },
-                                onImportFiles = vm::requestScriptImport
-                            )
-                        )
-                    }
+                    ScriptsStart(
+                        onNew = { creating = true },
+                        others = startActions(vm, onImportFiles = vm::requestScriptImport),
+                    )
                 }
 
                 shown.isEmpty() -> item(key = "nomatch") {
@@ -624,14 +614,24 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     }
 }
 
-/** The ways to add a script. Used in the Add script sheet, and in the Scripts tab while it is empty. */
+/** The ways to add a script, in the Add script sheet: New script, then [startActions]. */
 private fun addActions(
     vm: TerminalViewModel,
     onNew: () -> Unit,
     onImportFiles: () -> Unit,
     close: () -> Unit = {}
+) = listOf(Action(R.drawable.ic_add, "New script", "Lua or JavaScript, from a template", onClick = onNew)) +
+        startActions(vm, onImportFiles, close)
+
+/**
+ * The ways to add a script other than New script: the library, Get more scripts and Import a file.
+ * In the Add script sheet, and under New script in the Scripts tab while it is empty.
+ */
+private fun startActions(
+    vm: TerminalViewModel,
+    onImportFiles: () -> Unit,
+    close: () -> Unit = {}
 ) = listOf(
-    Action(R.drawable.ic_add, "New script", "Lua or JavaScript, from a template", onClick = onNew),
     Action(
         R.drawable.ic_code,
         "From the library",
