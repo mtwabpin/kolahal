@@ -4,8 +4,8 @@
 -- @usage [add <owner/repo>|rm <owner/repo>|list]
 -- @title GitHub releases
 -- @author Kolahal
--- @version 1.0
--- @requires 0.5.9
+-- @version 1.1
+-- @requires 0.5.28
 -- @widget list 4x2
 -- @every 3h
 -- @notify
@@ -19,7 +19,8 @@
 -- On a timer it checks every repo and notifies about each new release.
 -- The first check of a repo only records what exists, so you are not
 -- flooded with old releases.
--- Its widget, once you placed it on the widgets page, lists the newest release of each repo.
+-- Its widget, once you placed it on the widgets page, lists the newest release of each repo,
+-- each row with the picture of the repo's owner.
 
 local DEFAULT_REPOS = { "mtwabpin/kolahal", "neovim/neovim", "termux/termux-app" }
 
@@ -63,6 +64,12 @@ local function age(date)
   if days < 60 then return days .. " days ago" end
   if days < 730 then return math.floor(days / 30) .. " months ago" end
   return math.floor(days / 365) .. " years ago"
+end
+
+-- The picture of a repo's owner, a user's or an organization's, at a row's size. Nil when it isn't owner/repo.
+local function ownerPicture(repo)
+  local owner = repo:match("^([%w%-]+)/[^/]+$")
+  return owner and ("https://github.com/" .. owner .. ".png?size=96") or nil
 end
 
 -- ---------------------------------------------------------------- commands
@@ -116,16 +123,17 @@ if widget and (quiet or allowed("widget")) then
       local link = (newest.link or ""):match("^https?://%S+$")
       rows[i] = {
         title = repo,
+        image = ownerPicture(repo),
         -- The tag is the end of the release's link (…/releases/tag/v1.2.0). It is shorter than the title.
         trailing = link and link:match("/releases/tag/([^/?#]+)$") or newest.title,
         detail = age(newest.date),
         tap = link and { url = link } or nil,
       }
     elseif read then
-      rows[i] = { title = repo, detail = "No releases yet" }
+      rows[i] = { title = repo, image = ownerPicture(repo), detail = "No releases yet" }
     else
       -- One repo that can't be read (renamed, removed) doesn't hide the others.
-      rows[i] = { title = repo, detail = "Couldn't read its releases", color = "bad" }
+      rows[i] = { title = repo, image = ownerPicture(repo), detail = "Couldn't read its releases", color = "bad" }
       failed, why = failed + 1, why or tostring(feed)
     end
   end
@@ -135,7 +143,8 @@ if widget and (quiet or allowed("widget")) then
     if quiet then error("Couldn't read the releases: " .. why, 0) end
   else
     -- It runs every 3 hours: content counts as old only after 6, so the card shows no age between runs.
-    widget.show{ icon = "code", items = rows, empty = "No repos: releases add owner/repo", staleAfter = 6 * 3600 }
+    -- Owners' pictures are round, as people's are.
+    widget.show{ icon = "code", items = rows, avatars = true, empty = "No repos: releases add owner/repo", staleAfter = 6 * 3600 }
   end
 end
 -- A run for the widget stops here. It must not check for new releases: they would count as seen

@@ -930,6 +930,66 @@ class LibraryWidgetsTest {
         )
     }
 
+    /**
+     * A feed item's own picture (here an RSS `media:thumbnail`) is its row's `image`; an item with
+     * none has no picture. Only an https one counts. `image` needs Kolahal 0.5.28, so it asks for it.
+     */
+    @Test
+    fun headlinesPictures() {
+        val code = sourceFile("src/main/assets/library/headlines.js").readText()
+        assertEquals("0.5.28", ScriptMeta.requires(code))
+        assertTrue(code.contains("\"media:thumbnail\": a.url,"))
+        assertTrue(code.contains("if (src && src.length <= 2000 && /^https:\\/\\/\\S+\$/i.test(src)) return src;"))
+        assertTrue(code.contains("if (pictures[i]) row.image = pictures[i];"))
+        // <item><title>A story</title><media:thumbnail url="https://img.example/a.jpg"/></item>
+        // <item><title>Plain</title></item>
+        val spec = parse(
+            "headlines.js",
+            mapOf(
+                "title" to "News",
+                "items" to listOf(
+                    mapOf("title" to "A story", "image" to "https://img.example/a.jpg", "tap" to mapOf("url" to "https://a.example/x")),
+                    mapOf("title" to "Plain", "tap" to mapOf("url" to "https://a.example/y")),
+                ),
+                "empty" to "No items", "staleAfter" to 7200L,
+            ),
+        ) as WidgetSpec.Rows
+        assertEquals("https://img.example/a.jpg", spec.items[0].image)
+        assertEquals(null, spec.items[1].image)
+        assertEquals(false, spec.avatars)
+    }
+
+    /** Each row has its repository owner's picture, round: `avatars` and `image` need Kolahal 0.5.28. */
+    @Test
+    fun releasesPictures() {
+        val code = sourceFile("src/main/assets/library/releases.lua").readText()
+        assertEquals("0.5.28", ScriptMeta.requires(code))
+        assertTrue(code.contains("return owner and (\"https://github.com/\" .. owner .. \".png?size=96\") or nil"))
+        assertTrue(code.contains("items = rows, avatars = true,"))
+        assertEquals(3, Regex("image = ownerPicture\\(repo\\)").findAll(code).count())
+        val spec = fromLua(
+            "releases.lua",
+            luaTable(
+                "icon" to "code",
+                "items" to luaList(
+                    luaTable(
+                        "title" to "neovim/neovim",
+                        "image" to "https://github.com/neovim.png?size=96",
+                        "trailing" to "v0.11.4",
+                        "detail" to "3 days ago",
+                        "tap" to luaTable("url" to "https://github.com/neovim/neovim/releases/tag/v0.11.4"),
+                    ),
+                    luaTable("title" to "a/new", "image" to "https://github.com/a.png?size=96", "detail" to "No releases yet"),
+                ),
+                "avatars" to true,
+                "empty" to "No repos: releases add owner/repo", "staleAfter" to 21_600.0,
+            ),
+        ) as WidgetSpec.Rows
+        assertTrue(spec.avatars)
+        assertEquals("https://github.com/neovim.png?size=96", spec.items[0].image)
+        assertEquals("https://github.com/a.png?size=96", spec.items[1].image)
+    }
+
     /** The script writes the number as text itself ("67,123.46"), so the card shows it as it is. */
     @Test
     fun webnumber() {
