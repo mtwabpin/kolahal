@@ -479,7 +479,15 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         PeekFade(peek) {
                             Column(Modifier.padding(top = 12.dp)) {
                                 // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
-                                ActionGroup(screens.map { it.action { s -> if (s in FEATURE_TABS) vm.switchTab(s) else vm.openScreen(s) } })
+                                ActionGroup(screens.map { row ->
+                                    row.action { s ->
+                                        when {
+                                            row.module != null -> vm.openHeaderModule(row.module)
+                                            s in FEATURE_TABS -> vm.switchTab(s)
+                                            else -> vm.openScreen(s)
+                                        }
+                                    }
+                                })
                             }
                         }
                     }

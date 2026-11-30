@@ -105,19 +105,39 @@ object HeaderFigures {
     fun usedPercent(m: MemoryFigure): Int =
         if (m.total <= 0) 0 else ((m.total - m.available).coerceAtLeast(0) * 100.0 / m.total).roundToInt()
 
-    /** As `top` colors it: the error ink when Android says memory is low, the warning ink over 90 % in use. */
-    fun memoryInk(m: MemoryFigure): Ink = when {
-        m.low -> Ink.ERROR
-        m.total > 0 && (m.total - m.available) * 10 > m.total * 9 -> Ink.WARN
-        else -> Ink.FG
+    /** [bytes] in gigabytes (units of 1000), with no unit: one decimal under 10, none from 10 (`5.1`, `12`). */
+    fun gigabytes(bytes: Long): String {
+        val v = bytes.coerceAtLeast(0) / 1e9
+        return if (v >= 9.95) v.roundToInt().toString() else String.format(Locale.ROOT, "%.1f", v).removeSuffix(".0")
     }
 
-    /** The warning ink under 10 % free, the error ink under 5 %. */
-    fun storageInk(s: StorageFigure): Ink = when {
-        s.total <= 0 -> Ink.FG
-        s.free * 100 < s.total * 5 -> Ink.ERROR
-        s.free * 100 < s.total * 10 -> Ink.WARN
-        else -> Ink.FG
+    /** The memory in use of the total, in gigabytes: `5.1/7.6G`. */
+    fun usedOfTotal(m: MemoryFigure): String =
+        gigabytes((m.total - m.available).coerceAtLeast(0)) + "/" + gigabytes(m.total) + "G"
+
+    /**
+     * As `top` colors it by default: the error ink when Android says memory is low ([error] `low`) or
+     * over 95 % is in use (`95`), the warning ink over 90 % ([warn] `90`) or 80 % (`80`); `never` for neither.
+     */
+    fun memoryInk(m: MemoryFigure, warn: String = "90", error: String = "low"): Ink {
+        val used = m.total - m.available
+        fun over(pct: Int) = m.total > 0 && used * 100 > m.total * pct
+        return when {
+            error == "low" && m.low -> Ink.ERROR
+            error.toIntOrNull()?.let(::over) == true -> Ink.ERROR
+            warn.toIntOrNull()?.let(::over) == true -> Ink.WARN
+            else -> Ink.FG
+        }
+    }
+
+    /** By default the warning ink under 10 % free ([warn] `10`, or `20`), the error ink under 5 % ([error] `5`); `never` for neither. */
+    fun storageInk(s: StorageFigure, warn: String = "10", error: String = "5"): Ink {
+        fun under(pct: Int) = s.total > 0 && s.free * 100 < s.total * pct
+        return when {
+            error.toIntOrNull()?.let(::under) == true -> Ink.ERROR
+            warn.toIntOrNull()?.let(::under) == true -> Ink.WARN
+            else -> Ink.FG
+        }
     }
 
     /** From Android's thermal status: the warning ink at moderate, the error ink at severe or worse; none without one. */
@@ -128,58 +148,99 @@ object HeaderFigures {
         else -> Ink.FG
     }
 
+    /** The degrees over which `header.temperature.warn 40` turns the warning ink, in Celsius. */
+    const val HOT = 40
+
+    /**
+     * The temperature's ink: from Android's thermal status ([warn] `android`, [thermalInk]), the warning
+     * ink over [HOT] °C (`40`), or none (`never`).
+     */
+    fun tempInk(t: TempFigure, warn: String = "android"): Ink = when (warn) {
+        "android" -> thermalInk(t.thermal)
+        "40" -> if (t.tenths > HOT * 10) Ink.WARN else Ink.FG
+        else -> Ink.FG
+    }
+
     /** Whole degrees from tenths, rounded: 345 is 35. */
     fun degrees(tenths: Int): Int = (tenths / 10.0).roundToInt()
 
+    /** Whole degrees Fahrenheit from tenths of a degree Celsius, rounded: 250 is 77. */
+    fun fahrenheit(tenths: Int): Int = (tenths / 10.0 * 9 / 5 + 32).roundToInt()
+
+    /** [celsius] in whole degrees Fahrenheit: 40 is 104. */
+    fun fahrenheitOf(celsius: Int): Int = (celsius * 9 / 5.0 + 32).roundToInt()
+
     /**
-     * The part [name] (one of [NAMES]) with [figures]. [offline]: the phone has no network
-     * (the `network` part says offline), so the speeds are muted dashes.
+     * The part [name] (one of [NAMES]) with [figures], as its [options] say. [offline]: the phone has no
+     * network (the `network` part says offline), so the speeds are muted dashes, or, with
+     * `header.speed.offline hide`, the part isn't there (null).
      */
-    fun part(name: String, figures: MonitorFigures, offline: Boolean): HeaderPart? = when (name) {
+    fun part(name: String, figures: MonitorFigures, offline: Boolean, options: HeaderOptions = HeaderOptions.DEFAULT): HeaderPart? = when (name) {
         MEMORY -> figures.memory.let { m ->
-            if (m == null) unknown(HeaderPart.Kind.MEMORY, MEMORY, "top", "memory", HeaderTarget.MEMORY)
+            if (m == null) unknown(HeaderPart.Kind.MEMORY, MEMORY, "top", "memory", HeaderTarget.MEMORY, options)
             else {
                 val pct = usedPercent(m)
+                val used = (m.total - m.available).coerceAtLeast(0)
+                val (text, words) = when (options.memoryShows) {
+                    "used" -> usedOfTotal(m) to "memory ${gigabytes(used)} of ${gigabytes(m.total)} GB in use"
+                    "free" -> size(m.available) to "memory ${sizeWords(m.available)} free"
+                    else -> "$pct%" to "memory $pct% in use"
+                }
                 HeaderPart(
-                    HeaderPart.Kind.MEMORY, "$pct%", memoryInk(m), MEMORY, "top",
-                    description = "memory $pct% in use" + if (m.low) ", low" else "",
+                    HeaderPart.Kind.MEMORY, text, memoryInk(m, options.memoryWarn, options.memoryError), MEMORY, "top",
+                    description = words + if (m.low) ", low" else "",
                     target = HeaderTarget.MEMORY,
+                    options = options,
                 )
             }
         }
 
         STORAGE -> figures.storage.let { s ->
-            if (s == null) unknown(HeaderPart.Kind.STORAGE, STORAGE, "storage", "free storage", HeaderTarget.STORAGE)
-            else HeaderPart(
-                HeaderPart.Kind.STORAGE, size(s.free), storageInk(s), STORAGE, "storage",
-                description = "${sizeWords(s.free)} free",
-                target = HeaderTarget.STORAGE,
-            )
+            if (s == null) unknown(HeaderPart.Kind.STORAGE, STORAGE, "storage", "free storage", HeaderTarget.STORAGE, options)
+            else {
+                val used = (s.total - s.free).coerceAtLeast(0)
+                val (text, words) =
+                    if (options.storageShows == "used") size(used) to "${sizeWords(used)} of storage used"
+                    else size(s.free) to "${sizeWords(s.free)} free"
+                HeaderPart(
+                    HeaderPart.Kind.STORAGE, text, storageInk(s, options.storageWarn, options.storageError), STORAGE, "storage",
+                    description = words,
+                    target = HeaderTarget.STORAGE,
+                    options = options,
+                )
+            }
         }
 
         SPEED -> figures.speed.let { s ->
-            if (offline || s == null) HeaderPart(
+            if (offline && options.speedOffline == "hide") null
+            else if (offline || s == null) HeaderPart(
                 HeaderPart.Kind.SPEED, NONE, Ink.DIM, SPEED, "data usage",
                 description = "network speed " + if (offline) "offline" else "not known",
                 target = HeaderTarget.SPEED,
                 up = NONE,
+                options = options,
             )
             else HeaderPart(
                 HeaderPart.Kind.SPEED, rate(s.down), Ink.FG, SPEED, "data usage",
-                description = "download ${rateWords(s.down)}, upload ${rateWords(s.up)}",
+                description = listOfNotNull(
+                    "download ${rateWords(s.down)}".takeIf { options.speedDown },
+                    "upload ${rateWords(s.up)}".takeIf { options.speedUp },
+                ).joinToString(", "),
                 target = HeaderTarget.SPEED,
                 up = rate(s.up),
+                options = options,
             )
         }
 
         TEMPERATURE -> figures.temp.let { t ->
-            if (t == null) unknown(HeaderPart.Kind.TEMPERATURE, TEMPERATURE, "battery", "battery temperature", HeaderTarget.TEMPERATURE)
+            if (t == null) unknown(HeaderPart.Kind.TEMPERATURE, TEMPERATURE, "battery", "battery temperature", HeaderTarget.TEMPERATURE, options)
             else {
-                val deg = degrees(t.tenths)
+                val deg = if (options.fahrenheit) fahrenheit(t.tenths) else degrees(t.tenths)
                 HeaderPart(
-                    HeaderPart.Kind.TEMPERATURE, "$deg°", thermalInk(t.thermal), TEMPERATURE, "battery",
-                    description = "battery $deg ${if (deg == 1 || deg == -1) "degree" else "degrees"}",
+                    HeaderPart.Kind.TEMPERATURE, "$deg°", tempInk(t, options.tempWarn), TEMPERATURE, "battery",
+                    description = "battery $deg ${if (deg == 1 || deg == -1) "degree" else "degrees"}" + if (options.fahrenheit) " Fahrenheit" else "",
                     target = HeaderTarget.TEMPERATURE,
+                    options = options,
                 )
             }
         }
@@ -188,6 +249,6 @@ object HeaderFigures {
     }
 
     /** A part with no figure yet: muted dashes, and a screen reader hears that it isn't known. */
-    private fun unknown(kind: HeaderPart.Kind, tag: String, label: String, what: String, target: HeaderTarget) =
-        HeaderPart(kind, NONE, Ink.DIM, tag, label, description = "$what not known", target = target)
+    private fun unknown(kind: HeaderPart.Kind, tag: String, label: String, what: String, target: HeaderTarget, options: HeaderOptions) =
+        HeaderPart(kind, NONE, Ink.DIM, tag, label, description = "$what not known", target = target, options = options)
 }

@@ -220,6 +220,8 @@ internal fun rememberHomeState(
 @Immutable
 internal class HomeCalls(
     val onHeaderTap: (HeaderTarget) -> Unit,
+    /** A tap on a header module that runs a command (`header.<module>.tap`). */
+    val onHeaderCommand: (String) -> Unit,
     val onProfileTap: (Profile) -> Unit,
     val onGesture: (ConfigKey.Text) -> Unit,
     val onMediaToggle: () -> Unit,

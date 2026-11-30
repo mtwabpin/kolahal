@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
@@ -193,6 +194,19 @@ class HeaderPartsScreenTest {
         compose.onNodeWithText("Today's count", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("drag-unlocks", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Needs usage access", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** A tap on a module's row opens its page; a tap on its handle doesn't. */
+    @Test
+    fun aTapOnARowOpensItsPage() {
+        show()
+        compose.onNodeWithTag("drag-battery", useUnmergedTree = true).performClick()
+        compose.runOnIdle { assertTrue(vm.screen.value != com.mtwabpin.kolahal.terminal.Screen.HEADER_MODULE) }
+        compose.onNodeWithTag("part-time").performClick()
+        compose.runOnIdle {
+            assertEquals(com.mtwabpin.kolahal.terminal.Screen.HEADER_MODULE, vm.screen.value)
+            assertEquals("time", vm.headerModule.value)
+        }
     }
 
     /** Dragged by its handle up past Right side, the battery ends the left side. */

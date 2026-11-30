@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -138,6 +140,9 @@ internal object HeaderArrangement {
     }
 }
 
+/** The end of a part's row where a drag moves the part: its handle and the row's padding, not the chevron before it. */
+private val HANDLE_WIDTH = 56.dp
+
 /** For each part: its name in the arrangement, a description of what it shows, and its icon. */
 private val PART_INFO: Map<String, Triple<String, String, Int>> = mapOf(
     "time" to Triple("Time", "12- or 24-hour, as the clock setting says", R.drawable.ic_schedule),
@@ -183,6 +188,8 @@ internal fun stuck(rows: List<ArrangeRow>, index: Int, missing: Set<String>): Bo
  * The screen to arrange the header.
  * - Parts are listed under Left side, Right side and Not shown.
  * - Each part has a handle. Drag it up or down; drag it past a heading to move it to another side.
+ * - A tap on a part's row (anywhere but its handle) opens the part's page: its options ([HeaderModuleScreen]).
+ *   A chevron before the handle shows that it opens one.
  * - A live preview of the top of home shows above the list.
  * - Each part's row shows the part live, as the header draws it, under Not shown too.
  * - For screen readers, every part has Move up, Move down and a move to each side.
@@ -274,16 +281,16 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     GuiTheme {
         GuiListPage(
             title = { Text("Arrange the header") },
-            subtitle = { Text("Drag a module by its handle; past a heading, it goes to that side") },
+            subtitle = { Text("Drag a module by its handle. Tap a module for its settings.") },
             onBack = vm::closeScreen,
             pinned = { HeaderPreview(vm) },
             state = list,
             // A drag that starts on a handle (the end of a part: the right, or the left in a
-            // right-to-left language) moves the part. Anywhere else, the list scrolls. The drag is
-            // tracked on the list, not on the part, because the list stays in place while the part
-            // moves under the finger.
+            // right-to-left language) moves the part. Anywhere else, the list scrolls, and a tap opens
+            // the part's page. The drag is tracked on the list, not on the part, because the list stays
+            // in place while the part moves under the finger. The chevron before the handle is outside it.
             listModifier = Modifier.pointerInput(rtl) {
-                val handleWidth = 72.dp.toPx()
+                val handleWidth = HANDLE_WIDTH.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(pass = PointerEventPass.Initial)
                     val onHandle =
@@ -346,9 +353,9 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                                 })
                             }
                         }
-                        // Not clickable: a tap does nothing, so it shows no ripple and a screen reader
-                        // offers no "double-tap". The handle and the custom actions move a part.
+                        // A tap opens the part's page; the handle and the custom actions move it.
                         SegmentedListItem(
+                            onClick = { vm.openHeaderModule(row.kind) },
                             colors = segColors(),
                             shapes = segShapes(0, 1),
                             leadingContent = {
@@ -362,10 +369,18 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                                 if (lacks.isEmpty()) Text(detail)
                                 else Column { lacks.forEach { AccessNeeded(it, ask) } }
                             },
-                            // One that can't be put on has no handle.
-                            trailingContent = if (fixed) null else {
-                                {
+                            // The chevron: a tap opens a page. Then the handle; one that can't be put on has none.
+                            trailingContent = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
                                     Icon(
+                                        painterResource(R.drawable.ic_chevron_right),
+                                        null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (!fixed) Icon(
                                         painterResource(R.drawable.ic_drag_handle),
                                         contentDescription = "Drag $title",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

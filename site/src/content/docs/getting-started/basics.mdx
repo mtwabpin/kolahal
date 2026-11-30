@@ -406,6 +406,12 @@ To arrange the modules, open **Settings → Header → Arrange the header**:
 - Drag a module by its handle to change its order. Drag it past a heading to move it to that side, or out of the header.
 - With a screen reader, each module has Move up, Move down and a move to each side.
 
+Tap a module in **Arrange the header** (anywhere but its handle) for its settings. Its page shows the module live, and each
+change applies at once. Every module has **A tap runs**: what it opens by default, or a command of yours, which runs as if you
+typed it at the prompt. `memory`, `storage`, `speed`, `temperature` and `time` also choose what they show and when they turn the
+warning and error colors, the unit, or seconds. **Reset to defaults** puts the module's options back, with Undo. From the terminal they are
+the `header.<module>.*` [configuration keys](/reference/config/#header), such as `config header.memory.shows free`.
+
 From the terminal, list each side's modules in order, separated by commas: `config header.left time,date` and
 `config header.right alarm,todo,battery`. `none` leaves a side empty.
 
@@ -426,7 +432,7 @@ From the terminal, list each side's modules in order, separated by commas: `conf
 | `profiles` | the work profile and the private space, dimmed while paused or locked | resumes or unlocks it; to pause or lock, you tap a second time |
 
 Kolahal reads the `memory`, `storage`, `speed` and `temperature` figures only while you are on the home screen with one of them in the header.
-In the TTY style they read `mem 67%`, `disk 41G`, `↓1.2M ↑40K` and `34°C`.
+In the TTY style they read `mem 67%`, `disk 41G`, `↓1.2M ↑40K` and `34°C`. The table shows the defaults; each module's page changes them.
 
 If the modules don't fit, Kolahal leaves some out, starting from the middle: first the left side's last module, then the right side's
 first module. So the outermost modules (by default, the time and the battery) stay longest.

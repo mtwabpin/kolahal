@@ -478,6 +478,7 @@ class MainActivity : ComponentActivity(), HidesBars {
                                 )
 
                                 Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
+                                Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
                                 Screen.HOME_PAGES -> HomePagesScreen(vm)
                                 // Lab's picture composer (data/Lab.kt).
                                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)

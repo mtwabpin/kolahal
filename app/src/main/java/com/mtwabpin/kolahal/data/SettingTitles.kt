@@ -8,6 +8,42 @@ package com.mtwabpin.kolahal.data
  * them (`font` finds the font settings). The description comes from the key's help text.
  */
 object SettingTitles {
+    /** The header modules by the names Arrange the header gives them ([Keys.HEADER_PARTS]). */
+    val MODULE_NAMES: Map<String, String> = mapOf(
+        "time" to "Time",
+        "date" to "Date",
+        "battery" to "Battery",
+        "alarm" to "Next alarm",
+        "todo" to "Todos",
+        "network" to "Network",
+        "unlocks" to "Unlocks",
+        "profiles" to "Profiles",
+        "settings" to "Settings",
+        "memory" to "Memory",
+        "storage" to "Storage",
+        "speed" to "Network speed",
+        "temperature" to "Temperature",
+    )
+
+    // Each header module's options, its name first: "Memory: warning color".
+    private val HEADER_MODULES: Map<String, String>
+        get() = Keys.HEADER_PARTS.associate { "header.$it.tap" to "${MODULE_NAMES.getValue(it)}: a tap runs" } + mapOf(
+            "header.memory.shows" to "Memory: shows",
+            "header.memory.warn" to "Memory: warning color",
+            "header.memory.error" to "Memory: error color",
+            "header.memory.label" to "Memory: label in the TTY style",
+            "header.storage.shows" to "Storage: shows",
+            "header.storage.warn" to "Storage: warning color",
+            "header.storage.error" to "Storage: error color",
+            "header.storage.label" to "Storage: label in the TTY style",
+            "header.speed.shows" to "Network speed: shows",
+            "header.speed.offline" to "Network speed: while offline",
+            "header.temperature.unit" to "Temperature: unit",
+            "header.temperature.warn" to "Temperature: warning color",
+            "header.time.hours" to "Time: 12- or 24-hour",
+            "header.time.seconds" to "Time: seconds",
+        )
+
     private val ALL = mapOf(
         "theme.name" to "Theme",
         "theme.always-dark" to "Always dark",
@@ -110,7 +146,7 @@ object SettingTitles {
         "feeds.interval" to "Refresh interval for new feeds (min)",
         "feeds.notify" to "Notify for new feeds",
         "feeds.wifi" to "Refresh on Wi-Fi only",
-    )
+    ) + HEADER_MODULES
 
     operator fun get(key: String): String? = ALL[key]
 }

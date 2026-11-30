@@ -36,6 +36,12 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
 
         /** Runs [cmd] as if typed, without alias expansion. */
         fun runCommand(cmd: String)
+
+        /**
+         * Runs [cmd] as if you had typed it and pressed Enter (aliases expand), as a Shortcuts button
+         * does, and turns home to the log, where it answers.
+         */
+        fun runTyped(cmd: String)
         fun runScriptNamed(name: String)
         fun expandNotifications()
 
@@ -66,6 +72,14 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
             HeaderTarget.SPEED -> open(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
             HeaderTarget.TEMPERATURE -> open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
         }
+    }
+
+    /**
+     * A tap on a header module that runs a command of yours (`header.<module>.tap`): it runs as if
+     * typed at the prompt, at most once in 2 seconds, as the header's own commands do.
+     */
+    fun onCommandTap(cmd: String) {
+        if (taps.allow("header:run")) host.runTyped(cmd)
     }
 
     /** Opens the first of [intents] that some app has, else Android's Settings (and if even that fails, says so in the log). */
