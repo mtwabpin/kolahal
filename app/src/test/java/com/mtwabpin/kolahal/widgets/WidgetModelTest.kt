@@ -846,8 +846,8 @@ class WidgetModelTest {
     @Test
     fun withOptionsOfKeepsUnknownParts() {
         val was = PlacedWidget(null, WidgetSource.script("w"), 0L, 120, 0)
-            .copy(color = ColorRole.WARN, shown = setOf(WidgetParts.UPDATED, "later-part"), hidden = setOf("other-later"), artBackground = true, scene = CardScenes.NONE)
-        val reset = was.copy(color = null, shown = emptySet(), hidden = emptySet(), artBackground = false, scene = null, heightDp = 200)
+            .copy(color = ColorRole.WARN, shown = setOf(WidgetParts.UPDATED, "later-part"), hidden = setOf("other-later"), art = AlbumArt.BACKGROUND, scene = CardScenes.NONE)
+        val reset = was.copy(color = null, shown = emptySet(), hidden = emptySet(), art = AlbumArt.NONE, scene = null, heightDp = 200)
         val back = reset.withOptionsOf(was)
         assertEquals(was.copy(heightDp = 200), back)
     }

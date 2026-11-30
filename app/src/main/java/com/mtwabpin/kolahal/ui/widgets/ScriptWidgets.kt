@@ -338,7 +338,7 @@ internal fun WidgetCard(
         // The scene chosen on its settings page, else a stat's own ([CardScenes.shown]).
         val scene = CardScenes.shown(LocalChosenScene.current, (shown as? WidgetSpec.Stat)?.scene)
         // On Now playing the cover wins while there is one: album art and a scene are one choice ([CardScenes.overArt]).
-        val art = shown is WidgetSpec.Media && MediaArt.ground(LocalArtBackground.current, shown.cover != null, look, box)
+        val art = shown is WidgetSpec.Media && MediaArt.ground(LocalAlbumArt.current, shown.cover != null, look, box)
         // Split's tiles take the corners too, and so does what is cut to them: the cover under Now playing's tiles.
         CompositionLocalProvider(LocalCardCorners provides corners) {
             Surface(
@@ -358,7 +358,7 @@ internal fun WidgetCard(
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
                         CardScene(scene, look, WidgetJson.kindOf(shown), colors.card)
                     }
-                    // With album art as background, the track's cover is the Now playing card's ground ([MediaArtGround]).
+                    // With album art as Background, the track's cover is the Now playing card's ground ([MediaArtGround]).
                     if (shown is WidgetSpec.Media && note == null && polygon == null) MediaArtGround(shown, look, box, colors.card)
                     // The bodies inside draw in the look the card has, which may be plainer than the one chosen.
                     CompositionLocalProvider(
@@ -1011,7 +1011,7 @@ internal fun SourceWidget(
             LocalChosenColor provides w.color,
             LocalHiddenParts provides w.hidden,
             LocalShownParts provides w.shown,
-            LocalArtBackground provides w.artBackground,
+            LocalAlbumArt provides w.art,
             LocalChosenScene provides w.scene
         ) {
             if (ref != null) {

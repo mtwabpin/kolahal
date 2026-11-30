@@ -164,7 +164,7 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 | --- | --- | --- |
 | **Battery and network** | the battery's level in a ring, and the network | opens Android's battery screen |
 | **Shortcuts** | up to 8 buttons, for commands you pick | on a button: runs its command |
-| **Now playing** | the track with its cover, the artist and the app, with previous, play or pause, and next | on a button: does that. On the bar: moves in the track. On the card: opens the player |
+| **Now playing** | the track, the artist and the app, with previous, play or pause, and next | on a button: does that. On the bar: moves in the track. On the card: opens the player |
 | **Todos** | your open todos, each with a checkbox | on a row: marks the todo done. On "+2 more": runs `todo` |
 | **Agenda** | your calendar's events for today and the next days | on an event: opens it in your calendar app. On the card: runs `agenda` |
 | **Reminders** | the time to the next reminder, with its text, and the reminders after it | runs `reminders` |
@@ -253,10 +253,15 @@ Each change is saved at once, and the card follows.
 ### Now playing
 
 The card shows what plays in your music or podcast app: the title, the artist and the app, and a
-bar for the position. When the app gives the album's cover, it fills the play and pause button.
-With **Album art as background** on, on the card's [settings page](#a-widgets-settings-page), the
-cover fills the whole card instead, behind the track and the buttons, dimmed so the words stay
-readable. A track without a cover shows the card as usual.
+bar for the position. **Album art**, on the card's [settings page](#a-widgets-settings-page), sets
+where the album's cover shows when the app gives one:
+
+- **None**, the default: no cover; the play and pause button keeps its color.
+- **Play button**: the cover fills the play and pause button.
+- **Background**: the cover fills the whole card, behind the track and the buttons, dimmed so the
+  words stay readable.
+
+A track without a cover shows the card as with None.
 
 - The three buttons are previous, play or pause, and next. A narrow card has fewer buttons: play
   or pause is always there.
@@ -457,18 +462,19 @@ the rest. Back returns to Arrange widgets, with the widget still chosen.
   a clock, buttons), a 1×1 card, and a look that is all value (Bold, Split, Shape, Poster) leave it
   out rather than shrink what they show, and the switch says so. TalkBack says it either way.
   Kolahal's own widgets show what is on the phone now, so they don't have it.
-  Now playing also has **Album art as background**, off at first.
+  Now playing also has **Album art**: **None** at first, **Play button** or **Background**, one tap
+  each.
 - **Scene**, under What shows: a still of one of Kolahal's [scene shaders](/scripting/shaders/)
   behind the card, such as the pond, the dunes or rain. **None** at first; tap the row to choose one.
   The card's words and marks sit over it on a scrim of the card's color, so they still read. It
   shows in **Plain**, **Tonal** and **Bold**, and in **Next**, **Stack** and **Now**; **Split**, **Shape**
   and **Poster** keep their own, and the row says so. It is one still frame: it never moves and
-  costs nothing while the card sits there. On Now playing with album art as background, the cover
+  costs nothing while the card sits there. On Now playing with album art on Background, the cover
   shows while there is one, and the scene when there isn't. A script's number card that names its
   own scene has **As the script sets** first; your choice, **None** too, takes its place. Without it
   the card is plain: on Android 12 and older, and with TalkBack on.
-- **Reset to the card's own**: its own color, shape, name and icon again, Last updated and album
-  art off, and its own scene. A
+- **Reset to the card's own**: its own color, shape, name and icon again, Last updated off, album
+  art None, and its own scene. A
   script's options keep their values; its look and size stay. **Undo** in the message that follows
   puts them back.
 

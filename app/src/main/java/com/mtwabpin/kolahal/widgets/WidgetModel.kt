@@ -208,11 +208,11 @@ data class PlacedWidget(
      */
     val hidden: Set<String> = emptySet(),
     /**
-     * Whether the Now playing card draws the track's cover behind the whole card ([MediaArt]),
-     * chosen on its settings page. Off: the cover is play or pause's face. Only a widget Kolahal
-     * draws has it.
+     * Where the Now playing card draws the track's cover ([MediaArt]), chosen on its settings page:
+     * nowhere ([AlbumArt.NONE], the default), on play or pause, or behind the whole card. Only a
+     * widget Kolahal draws has it.
      */
-    val artBackground: Boolean = false,
+    val art: AlbumArt = AlbumArt.NONE,
     /**
      * The scene drawn behind the card ([CardScenes]), chosen on its settings page: a scene's name, or
      * [CardScenes.NONE] for none over its script's own. Null: the card's own. Only a widget Kolahal draws has one.
@@ -234,7 +234,7 @@ data class PlacedWidget(
         shape = was.shape,
         hidden = was.hidden,
         shown = was.shown,
-        artBackground = was.artBackground,
+        art = was.art,
         scene = was.scene,
     )
 
@@ -442,9 +442,9 @@ object WidgetOrder {
  *   [WidgetLook.PLAIN], and [start] gives each widget the place it had ([WidgetPlacement.placeMissing]).
  *   An older Kolahal reads fields by position and ignores the ones after those it knows.
  * - The shape, the color, the hidden parts ([WidgetParts.write]), the Now playing card's album
- *   art as background ([MediaArt.STORED]), the scene ([CardScenes]) and the parts shown that are
+ *   art ([MediaArt.write]), the scene ([CardScenes]) and the parts shown that are
  *   off by default are written only when set ([PlacedWidget.shape], [PlacedWidget.color],
- *   [PlacedWidget.hidden], [PlacedWidget.artBackground], [PlacedWidget.scene],
+ *   [PlacedWidget.hidden], [PlacedWidget.art], [PlacedWidget.scene],
  *   [PlacedWidget.shown]): a later one leaves
  *   the fields before it empty. A line without one, or with one this version doesn't know, has the
  *   card's own.
@@ -478,7 +478,7 @@ object WidgetCodec {
             w.shape?.id.orEmpty(),
             w.color?.role.orEmpty(),
             WidgetParts.write(w.hidden),
-            if (w.artBackground) MediaArt.STORED else "",
+            MediaArt.write(w.art),
             w.scene.orEmpty(),
             WidgetParts.write(w.shown)
         )
@@ -539,7 +539,7 @@ object WidgetCodec {
                 shape = shapeOf(f.getOrNull(10), source),
                 color = colorOf(f.getOrNull(11), source),
                 hidden = hiddenOf(f.getOrNull(12), source),
-                artBackground = source && MediaArt.read(f.getOrNull(13)),
+                art = if (source) MediaArt.read(f.getOrNull(13)) else AlbumArt.NONE,
                 scene = if (source) CardScenes.read(f.getOrNull(14)) else null,
                 shown = hiddenOf(f.getOrNull(15), source),
             )
@@ -578,7 +578,7 @@ object WidgetCodec {
             get() = if (statusCards > 0) "Status cards are gone: $statusCards removed from the widgets page. Status lines still show at the top of home." else null
     }
 
-    /** The backup form. Ids are device-specific, so they are left out. A shape, a color, hidden parts, album art as background, a scene or shown parts are there only once set. */
+    /** The backup form. Ids are device-specific, so they are left out. A shape, a color, hidden parts, album art other than None, a scene or shown parts are there only once set. */
     fun export(all: List<PlacedWidget>): List<Map<String, Any?>> = WidgetOrder.sorted(all).map {
         mapOf(
             "provider" to it.provider,
@@ -594,7 +594,7 @@ object WidgetCodec {
             it.shape?.let { shape -> "shape" to shape.id },
             it.color?.let { color -> "color" to color.role },
             it.hidden.takeIf { h -> h.isNotEmpty() }?.let { h -> "hidden" to h.sorted() },
-            if (it.artBackground) MediaArt.BACKUP to true else null,
+            it.art.takeIf { a -> a != AlbumArt.NONE }?.let { a -> MediaArt.BACKUP to a.id },
             it.scene?.let { scene -> CardScenes.BACKUP to scene },
             it.shown.takeIf { s -> s.isNotEmpty() }?.let { s -> "shown" to s.sorted() },
         )
@@ -643,7 +643,7 @@ object WidgetCodec {
             shape = shapeOf(m["shape"], sourced),
             color = colorOf(m["color"], sourced),
             hidden = hiddenOf(m["hidden"], sourced),
-            artBackground = sourced && MediaArt.read(m[MediaArt.BACKUP]),
+            art = if (sourced) MediaArt.fromBackup(m) else AlbumArt.NONE,
             scene = if (sourced) CardScenes.read(m[CardScenes.BACKUP]) else null,
             shown = hiddenOf(m["shown"], sourced),
         )

@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -105,10 +106,10 @@ private val MEDIA_TIMES_FROM = 122.dp
 internal val ART_SCRIM = Color.Black.copy(alpha = 0.35f)
 
 /**
- * Whether the placed widget being drawn has album art as background ([PlacedWidget.artBackground],
- * [MediaArt]). [SourceWidget] provides it.
+ * Where the placed widget being drawn has the track's cover ([PlacedWidget.art], [MediaArt]):
+ * nowhere by default. [SourceWidget] provides it.
  */
-val LocalArtBackground = staticCompositionLocalOf { false }
+val LocalAlbumArt = staticCompositionLocalOf { AlbumArt.NONE }
 
 /** True inside a media card whose ground is the track's cover ([MediaArtGround]): its texts and tiles take the colors that read over it ([mediaColors]). */
 private val LocalOverArt = staticCompositionLocalOf { false }
@@ -168,7 +169,7 @@ private fun artScrim(color: Color, box: WidgetSizes.Box): Brush {
 @Composable
 internal fun MediaArtGround(spec: WidgetSpec.Media, look: WidgetLook, box: WidgetSizes.Box, card: Color) {
     val cover = spec.cover ?: return
-    if (!MediaArt.ground(LocalArtBackground.current, cover = true, look, box)) return
+    if (!MediaArt.ground(LocalAlbumArt.current, cover = true, look, box)) return
     val picture = spec.ground ?: cover
     val image = remember(picture) { picture.asImageBitmap() }
     val split = look == WidgetLook.SPLIT
@@ -228,7 +229,8 @@ private const val SEEK_HOLD_MS = 3_000L
  *   buttons at the end. A narrow box has fewer buttons, never smaller ones ([WidgetWords.mediaButtons]).
  *   Play or pause is wider than the others where there is room.
  * - Large: the same in rows, with the position and the length under the bar.
- * - The track's cover, when the player gives one, fills play or pause ([ArtFace]).
+ * - The track's cover, when the player gives one, fills play or pause ([ArtFace]) with album art
+ *   on Play button ([MediaArt.onButton]); with None, the default, play or pause draws its plain icon.
  * - Where the player can seek, the bar is a slider wherever it shows: [SeekBar] where the card has
  *   room for its 48 dp, else a slim one in the bar's place ([MediaBar]).
  * - With nothing playing ([WidgetSpec.Media.lastPlayed]): "Last played" over the last track, and
@@ -239,7 +241,7 @@ private const val SEEK_HOLD_MS = 3_000L
  *   seen ([LevelBar]); paused, it is flat.
  * - Tonal: play or pause in the card's color, the other two on the look's tile.
  * - Split and Shape have layouts of their own ([SplitMedia], [ShapeMedia]).
- * - With album art as background ([MediaArt]) and a cover, the cover is the card's ground
+ * - With album art as Background ([MediaArt]) and a cover, the cover is the card's ground
  *   ([MediaArtGround]) and play or pause has none of its own; the texts and tiles take the colors
  *   that read over it ([mediaColors]).
  */
@@ -249,9 +251,13 @@ internal fun MediaBody(
     box: WidgetSizes.Box,
     onTap: ((WidgetTap) -> Unit)?
 ) {
-    val overArt = MediaArt.ground(LocalArtBackground.current, spec.cover != null, LocalWidgetLook.current, box)
-    // The cover is behind the whole card: the same picture on play or pause too would read badly.
-    val shown = remember(spec, overArt) { if (overArt) spec.copy(cover = null) else spec }
+    val art = LocalAlbumArt.current
+    val look = LocalWidgetLook.current
+    val overArt = MediaArt.ground(art, spec.cover != null, look, box)
+    // Play or pause has the cover only where the choice puts it there: not with None, and not while
+    // it is behind the whole card, where the same picture twice would read badly.
+    val face = MediaArt.onButton(art, spec.cover != null, look, box)
+    val shown = remember(spec, face) { if (face) spec else spec.copy(cover = null) }
     CompositionLocalProvider(LocalOverArt provides overArt) { MediaContent(shown, box, onTap) }
 }
 

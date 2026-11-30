@@ -35,7 +35,7 @@ object CardScenes {
     const val BACKUP = "scene"
 
     /** The line under the choice on Now playing, where the cover and the scene are one choice. */
-    const val ART = "With album art as background, the cover shows while there is one"
+    const val ART = "With album art as Background, the cover shows while there is one"
 
     /** The scenes offered, in the order Kolahal's shaders are listed: the set a stat's `scene` accepts ([StatScenes.drawn]). */
     val names: List<String> = ShaderCatalog.BUNDLED.filter(StatScenes::drawn)

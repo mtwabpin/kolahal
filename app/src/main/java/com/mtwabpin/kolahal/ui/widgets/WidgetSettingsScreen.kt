@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.home.colorOf
@@ -83,6 +84,7 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.CardScenes
+import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetColors
@@ -193,7 +195,7 @@ private const val PINNED_SHARE = 0.4f
  * - What shows: a switch for each part the card has to hide or show ([WidgetParts.offered]). A
  *   script's card has Last updated, off until turned on; at a size or in a look with no room for
  *   it, a line under it says so ([UpdatedLine.why]).
- *   The Now playing card has one more: album art as background ([MediaArt]).
+ *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
  *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
  * - Reset to the card's own: color, shape and what shows. A script's options keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
@@ -597,8 +599,8 @@ private data class SceneRow(val look: WidgetLook, val script: String?)
 /**
  * What shows: a switch for each part of [offered], on while the card shows it ([WidgetParts.shows]).
  * Last updated says under its words why the card leaves it out at its size or in its look
- * ([updatedWhy]). With [art] (the Now playing card, [MediaArt.offered]), a switch for album art as
- * background, off until turned on.
+ * ([updatedWhy]). With [art] (the Now playing card, [MediaArt.offered]), Album art: where the track's
+ * cover shows, None (the default), Play button or Background, one tap each ([ConnectedChoices]).
  * Last, Scene ([CardScenes]): what the card has, and why it doesn't show in a look that keeps its
  * own ground. A tap opens the choice ([SceneDialog]).
  */
@@ -632,13 +634,21 @@ private fun PartsGroup(
     }
     if (art) Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
-            checked = w.artBackground,
-            onCheckedChange = { widgets.setArtBackground(w.key, it) },
             colors = segColors(),
             shapes = segShapes(rows - 2, rows),
-            supportingContent = { Text(MediaArt.DETAIL) },
-            trailingContent = { Switch(checked = w.artBackground, onCheckedChange = null) },
-            modifier = Modifier.testTag(ART_BACKGROUND_TAG),
+            supportingContent = {
+                Column {
+                    Text(MediaArt.DETAIL)
+                    Spacer(Modifier.height(10.dp))
+                    ConnectedChoices(
+                        AlbumArt.entries.map { it.id },
+                        w.art.id,
+                        tagPrefix = ALBUM_ART_TAG + " ",
+                        label = { AlbumArt.named(it)?.label ?: it },
+                    ) { picked -> AlbumArt.named(picked)?.let { widgets.setArt(w.key, it) } }
+                }
+            },
+            modifier = Modifier.testTag(ALBUM_ART_TAG),
         ) { Text(MediaArt.LABEL) }
     }
     val shown = CardScenes.shown(w.scene, scene.script)
@@ -648,7 +658,7 @@ private fun PartsGroup(
             colors = segColors(),
             shapes = segShapes(rows - 1, rows),
             supportingContent = {
-                Text(WidgetSettingsWords.sceneLine(w.scene, scene.script, scene.look, art = art && w.artBackground))
+                Text(WidgetSettingsWords.sceneLine(w.scene, scene.script, scene.look, art = art && w.art == AlbumArt.BACKGROUND))
             },
             trailingContent = {
                 if (shown != null) SceneStill(
@@ -667,8 +677,8 @@ private fun PartsGroup(
     }
 }
 
-/** The tag of album art as background's switch row ([PartsGroup]), for tests. */
-internal const val ART_BACKGROUND_TAG = "art-background"
+/** The tag of the Album art row ([PartsGroup]), for tests; each choice's button is tagged with it, a space and the choice's [AlbumArt.id]. */
+internal const val ALBUM_ART_TAG = "album-art"
 
 /** The tag of the Scene row ([PartsGroup]), for tests. */
 internal const val SCENE_ROW_TAG = "scene"
@@ -756,7 +766,7 @@ private fun DaysGroup(vm: TerminalViewModel) {
 }
 
 /**
- * Reset to the card's own: its color, its shape and what shows, album art as background and the scene too. Only
+ * Reset to the card's own: its color, its shape and what shows, album art (None) and the scene too. Only
  * when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
  * they were.
  */
@@ -770,7 +780,7 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             widgets.resetOwn(w.key)
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
-        enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.artBackground || w.scene != null ||
+        enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
                 w.shown.isNotEmpty(),
         modifier = Modifier
             .fillMaxWidth()

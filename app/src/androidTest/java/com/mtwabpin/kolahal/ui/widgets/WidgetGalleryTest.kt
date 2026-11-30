@@ -46,6 +46,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -275,7 +276,8 @@ class WidgetGalleryTest {
                         ) {
                             cards.forEachIndexed { i, shot ->
                                 Box(Modifier.gridPlace(places[i])) {
-                                    CompositionLocalProvider(LocalWidgetLook provides siteLookOf(shot)) {
+                                    // A shot with a cover shows it on play or pause ([AlbumArt.BUTTON]), not the default None.
+                                    CompositionLocalProvider(LocalWidgetLook provides siteLookOf(shot), LocalAlbumArt provides AlbumArt.BUTTON) {
                                     WidgetCard(
                                         title = shot.title,
                                         height = WidgetSizes.heightDp(shot.size, pageDp).dp,
@@ -334,7 +336,9 @@ class WidgetGalleryTest {
                             LocalWidgetsShown provides shot.inView,
                             LocalWidgetLook provides shot.look,
                             LocalBattery provides shot.battery,
-                            LocalChosenColor provides shot.color
+                            LocalChosenColor provides shot.color,
+                            // A shot with a cover shows it on play or pause, not the default None.
+                            LocalAlbumArt provides AlbumArt.BUTTON
                         ) {
                             // The page's color shows around the card's round corners.
                             Box(

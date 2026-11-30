@@ -44,6 +44,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
+import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -124,8 +125,8 @@ class NowPlayingCardTest {
     private var actions by mutableStateOf<WidgetCardActions?>(null)
     private var look by mutableStateOf(WidgetLook.PLAIN)
 
-    /** Album art as background ([MediaArt]), as the placed card has it. */
-    private var artBackground by mutableStateOf(false)
+    /** Where the card draws the track's cover ([MediaArt]), as the placed card has it: None, as a card has at first. */
+    private var albumArt by mutableStateOf(AlbumArt.NONE)
 
     /** The card's width and height: 4×2 on a page 395 dp wide. */
     private var size by mutableStateOf(395.dp to 192.dp)
@@ -138,7 +139,7 @@ class NowPlayingCardTest {
                 GuiTheme {
                     CompositionLocalProvider(
                         LocalWidgetLook provides look,
-                        LocalArtBackground provides artBackground
+                        LocalAlbumArt provides albumArt
                     ) {
                         Box(Modifier.width(size.first)) {
                             OwnWidget(
@@ -328,6 +329,7 @@ class NowPlayingCardTest {
      */
     @Test
     fun theArtFillsPlayOrPause() {
+        albumArt = AlbumArt.BUTTON
         playing.value = track(canSeek = true)
         show(Asked())
         compose.waitForNode(inCard and hasText("Gymnopédie No. 1"))
@@ -356,6 +358,7 @@ class NowPlayingCardTest {
      */
     @Test
     fun everyLookDrawsTheNewParts() {
+        albumArt = AlbumArt.BUTTON
         show(Asked())
         val art = art()
         for (l in listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT, WidgetLook.SHAPE)) {
@@ -448,22 +451,22 @@ class NowPlayingCardTest {
             )) {
                 val where = "${l.id}, ${s.first} by ${s.second}"
                 val box = WidgetSizes.box(s.first.value.toInt(), s.second.value.toInt())
-                val behind = MediaArt.ground(on = true, cover = true, l, box)
+                val behind = MediaArt.ground(AlbumArt.BACKGROUND, cover = true, l, box)
 
-                // Off: the cover is play or pause's face, and nothing is behind the card.
+                // Play button: the cover is play or pause's face, and nothing is behind the card.
                 compose.runOnIdle {
                     look = l
                     size = s
                     last.value = null
-                    artBackground = false
+                    albumArt = AlbumArt.BUTTON
                     playing.value = invented(art)
                 }
                 compose.waitFor("$where: no art is drawn") { covers() == 1 }
                 assertEquals(where, 0, grounds())
                 val before = said()
 
-                // On: the cover is behind the card, and play or pause has none.
-                compose.runOnIdle { artBackground = true }
+                // Background: the cover is behind the card, and play or pause has none.
+                compose.runOnIdle { albumArt = AlbumArt.BACKGROUND }
                 compose.waitFor("$where: the cover isn't where it should be") {
                     grounds() == (if (behind) 1 else 0) && covers() == (if (behind) 0 else 1)
                 }
@@ -472,7 +475,7 @@ class NowPlayingCardTest {
                     .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
                 assertEquals(where, before, said())
 
-                // On, without a cover: the card as it is with the choice off.
+                // Background, without a cover: the card as it is without one.
                 compose.runOnIdle { playing.value = invented(null) }
                 // A small card shows no words, so this waits for the pictures to go, not for the title.
                 compose.waitFor("$where: without a cover nothing of it is drawn") { grounds() == 0 && covers() == 0 }
@@ -484,12 +487,51 @@ class NowPlayingCardTest {
     /** With nothing playing and no cover, "Last played" with the choice on is the card as it was. */
     @Test
     fun albumArtAsBackgroundWithoutACoverChangesNothing() {
-        artBackground = true
+        albumArt = AlbumArt.BACKGROUND
         last.value = LastPlayer("com.example.music", "Music", "Quiet Orbit", "Example Ensemble")
         show(Asked())
         compose.waitForNode(inCard and hasText("Last played"))
         compose.onNode(inCard and hasText("Quiet Orbit")).assertExists()
         assertEquals(0, grounds())
         assertEquals(0, covers())
+    }
+
+    /**
+     * With album art None, the default, a track with a cover draws it nowhere, in each look and at
+     * each size: play or pause has its plain icon, and nothing is behind the card. Play button puts
+     * the cover on play or pause again.
+     */
+    @Test
+    fun albumArtNoneDrawsNoCover() {
+        show(Asked())
+        val art = art()
+        for (l in listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT, WidgetLook.SHAPE)) {
+            for (s in listOf(
+                395.dp to 192.dp,
+                395.dp to 120.dp,
+                395.dp to 92.dp,
+                193.dp to 92.dp,
+                92.dp to 92.dp
+            )) {
+                val where = "${l.id}, ${s.first} by ${s.second}"
+                compose.runOnIdle {
+                    look = l
+                    size = s
+                    last.value = null
+                    albumArt = AlbumArt.NONE
+                    playing.value = invented(art)
+                }
+                // Play or pause with its plain icon, and no cover on it or behind the card.
+                compose.waitFor("$where: the cover is drawn with None") {
+                    covers() == 0 && compose.onAllNodes(inCard and hasContentDescription("Play")).fetchSemanticsNodes().size == 1
+                }
+                assertEquals(where, 0, grounds())
+
+                compose.runOnIdle { albumArt = AlbumArt.BUTTON }
+                compose.waitFor("$where: the cover isn't on play or pause") { covers() == 1 }
+                assertEquals(where, 0, grounds())
+                compose.onAllNodes(inCard and hasContentDescription("Play")).assertCountEquals(1)
+            }
+        }
     }
 }

@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.widgets.CardScenes
+import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.TestScriptWidgets
 import com.mtwabpin.kolahal.widgets.WidgetLocation
@@ -356,41 +357,43 @@ class WidgetSettingsScreenTest {
     }
 
     /**
-     * The Now playing card has album art as background under What shows, off at first. A tap turns
-     * it on and keeps it for that card; another turns it off. Reset turns it off, and Undo on again.
+     * The Now playing card has Album art under What shows: None at first, then Play button and
+     * Background, each one tap, kept for that card. Reset gives None again, and Undo the choice before.
      */
     @Test
-    fun nowPlayingHasAlbumArtAsBackground() {
+    fun nowPlayingHasAlbumArt() {
         assumeTrue(
             "Now playing was on the widgets page before the test",
             t.host.placeBuiltin(WidgetSource.MEDIA, WidgetSize.S4X2)
         )
         val key = "s:" + WidgetSource.builtin(WidgetSource.MEDIA)
-        fun on() = t.host.widgets.value.firstOrNull { it.key == key }?.artBackground
+        fun art() = t.host.widgets.value.firstOrNull { it.key == key }?.art
+        fun choice(a: AlbumArt) = compose.onNodeWithTag("$ALBUM_ART_TAG ${a.id}")
         val vm = show()
         open(vm, WidgetSource.builtinTitle(WidgetSource.MEDIA)!!)
         compose.onNodeWithText(MediaArt.LABEL).performScrollTo().assertExists()
         compose.onNodeWithText(MediaArt.DETAIL).assertExists()
-        val row = compose.onNodeWithTag(ART_BACKGROUND_TAG)
-        row.performScrollTo().assertIsOff()
-        assertEquals(false, on())
+        choice(AlbumArt.NONE).performScrollTo().assertIsOn()
+        choice(AlbumArt.BUTTON).assertIsOff()
+        choice(AlbumArt.BACKGROUND).assertIsOff()
+        assertEquals(AlbumArt.NONE, art())
         compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
 
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).performScrollTo().performClick()
-        compose.waitFor("album art as background isn't kept") { on() == true }
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).assertIsOn()
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).performClick()
-        compose.waitFor("album art as background isn't off again") { on() == false }
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).assertIsOff()
+        for (a in listOf(AlbumArt.BUTTON, AlbumArt.BACKGROUND, AlbumArt.NONE)) {
+            choice(a).performScrollTo().performClick()
+            compose.waitFor("album art ${a.id} isn't kept") { art() == a }
+            choice(a).assertIsOn()
+            (AlbumArt.entries - a).forEach { choice(it).assertIsOff() }
+        }
 
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).performClick()
-        compose.waitFor("album art as background isn't kept") { on() == true }
+        choice(AlbumArt.BUTTON).performScrollTo().performClick()
+        compose.waitFor("album art Play button isn't kept") { art() == AlbumArt.BUTTON }
         compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
-        compose.waitFor("Reset didn't turn album art as background off") { on() == false }
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).performScrollTo().assertIsOff()
+        compose.waitFor("Reset didn't give album art None") { art() == AlbumArt.NONE }
+        choice(AlbumArt.NONE).performScrollTo().assertIsOn()
         compose.waitForText(WidgetSettingsWords.resetDone(WidgetSource.builtinTitle(WidgetSource.MEDIA)!!))
         compose.onNodeWithText("Undo").performClick()
-        compose.waitFor("Undo didn't turn album art as background on again") { on() == true }
+        compose.waitFor("Undo didn't give album art Play button again") { art() == AlbumArt.BUTTON }
     }
 
     /**
@@ -457,8 +460,8 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag("colors").assertExists()
         compose.onNodeWithTag("shapes").assertDoesNotExist()
         assertNull(t.entry(s.name)?.shape)
-        // Album art as background is the Now playing card's alone.
-        compose.onNodeWithTag(ART_BACKGROUND_TAG).assertDoesNotExist()
+        // Album art is the Now playing card's alone.
+        compose.onNodeWithTag(ALBUM_ART_TAG).assertDoesNotExist()
         // The Agenda's days are its own.
         compose.onNodeWithTag("days Auto").assertDoesNotExist()
         back()
