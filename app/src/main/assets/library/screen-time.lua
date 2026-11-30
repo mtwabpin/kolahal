@@ -2,11 +2,11 @@
 -- @title Screen time
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @widget chart 2x2
 -- @uses usage
 -- @tags screen time, usage, chart
--- @requires 0.5.12
+-- @requires 0.5.28
 --
 -- Its widget, once you placed it on the widgets page, shows today's screen time large, over a bar
 -- for each day, the oldest first. The days are those Android has usage data for, so on a phone
@@ -14,7 +14,8 @@
 -- Run by hand (script run screen-time), it logs them too.
 -- With a daily limit for screen time (config set usage.screen-time-limit 180, in minutes), the card
 -- is in the warning color from the limit and in the error color from one and a half times it, and
--- its label says the time left ("1h 12m left"), or the time over it ("22m over").
+-- its label says the time left ("1h 12m left"), or the time over it ("22m over"). The limit shows
+-- as a dashed line across the bars, so the days over it stand above it.
 -- On a 2x2 card in the Plain or Tonal look, its last line names the app you used most today
 -- ("Maps 48m").
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
@@ -95,6 +96,8 @@ if widget then
     min = 0,
     labels = { #days > 1 and weekday(#days - 1) or "Today", "Today" },
     summary = table.concat(heard, ". "),
+    -- Your daily limit as a dashed line, in minutes as the bars are; none without a limit.
+    goal = today.limit and { value = today.limit, label = "Limit" } or nil,
     -- "warn" or "bad" against your daily limit, as Kolahal colors today's screen time; nil under it.
     color = today.color,
     -- Usage moves all the time: a new look when the card shows after 15 minutes.
