@@ -186,10 +186,10 @@ internal class AssistantSession(
         items += Item.Failed("The answer couldn't be drawn\n$message", null, null)
     }
 
-    /** Asks [text]. In debug builds, a hand-written answer typed in (starting with `[`) is drawn as a model's would be. */
+    /** Asks [text]. In the debug and fast builds, a hand-written answer typed in (starting with `[`) is drawn as a model's would be. */
     fun ask(with: AskWith, text: String) {
         if (busy || text.isBlank()) return
-        if (BuildConfig.DEBUG && text.startsWith("[")) {
+        if (BuildConfig.DEV_BUILD &&text.startsWith("[")) {
             draw(text, replay = false)
             return
         }

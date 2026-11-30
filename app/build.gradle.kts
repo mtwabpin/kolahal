@@ -56,6 +56,9 @@ android {
         buildConfigField("boolean", "SHADER_OVER_APPS", "true")
         // The Assistant (`assistant.page`, its settings page, its keys): full build only.
         buildConfigField("boolean", "ASSISTANT", "true")
+        // The debug and fast builds: the developer's checks (Singleton, SharedSettings) and the Assistant's
+        // hand-written answers (a question starting with `[`).
+        buildConfigField("boolean", "DEV_BUILD", "false")
     }
 
     signingConfigs {
@@ -95,6 +98,20 @@ android {
             val coverage = providers.gradleProperty("coverage").isPresent
             enableUnitTestCoverage = coverage
             enableAndroidTestCoverage = coverage
+            buildConfigField("boolean", "DEV_BUILD", "true")
+        }
+        // The debug app at release speed (`assembleFast`, then `adb install -r` over the debug build): R8 and the
+        // release baseline profile as release, with the debug app's package (.debug), name (src/debug/res) and key,
+        // so it replaces the debug build and keeps its data. DEV_BUILD as debug; no `update`, as a release APK can't
+        // replace the debug app. Not debuggable, and its stack traces are obfuscated:
+        // app/build/outputs/mapping/fast/mapping.txt reads them back (retrace). Device tests stay on debug.
+        create("fast") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "DEV_BUILD", "true")
         }
         // Google Play (`bundlePlay`): the release build without the call log (src/play removes it), which Play's
         // policy keeps for phone, SMS and assistant apps: no calls in the log. The screen lock stays, with Play's
@@ -135,6 +152,10 @@ android {
 
     // The same startup profile as release.
     sourceSets.getByName("play").baselineProfiles.directories.add("src/release/generated/baselineProfiles")
+    sourceSets.getByName("fast") {
+        baselineProfiles.directories.add("src/release/generated/baselineProfiles")
+        res.directories.add("src/debug/res")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

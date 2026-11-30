@@ -9,6 +9,7 @@ publishing.
 
 #+begin_src sh
 ./gradlew :app:assembleDebug              # debug APK ("Kolahal debug", package suffix .debug)
+./gradlew :app:assembleFast               # the debug app at release speed (R8, debug key): adb install -r over it
 ./gradlew :app:assembleRelease            # R8-optimized; signed with keystore.properties or the debug key
 ./gradlew :app:bundlePlay                 # Google Play: release without accessibility, the call log, reading contacts and update
 ./gradlew -PplayApk :app:assemblePlay     # the same as an APK, signed with the release key (GitHub releases)
@@ -190,7 +191,7 @@ gives paths from there.
 #+begin_example
 kolahal/
 ├── app/                        the launcher (the only shipping module)
-│   ├── build.gradle.kts        app id, SDK levels, build types (debug, release, play) and their feature switches, R8, signing, dependencies
+│   ├── build.gradle.kts        app id, SDK levels, build types (debug, fast, release, play) and their feature switches, R8, signing, dependencies
 │   ├── proguard-rules.pro      R8 rules
 │   └── src/
 │       ├── main/

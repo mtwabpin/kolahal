@@ -12,7 +12,7 @@ import com.mtwabpin.kolahal.BuildConfig
  * application context is kept, so an activity passed in is not held.
  *
  * [mainOnly]: [T] caches a prefs file that only the main process writes. The :script process would
- * read it once and never see a change, and its own writes would be lost. In a debug build, asking
+ * read it once and never see a change, and its own writes would be lost. In the debug and fast builds, asking
  * for it there throws, so a test finds the mistake. Settings that :script needs go through
  * [SharedSettings] or a [KvStore].
  */
@@ -25,7 +25,7 @@ open class Singleton<T : Any>(
 
     fun get(context: Context): T = instance ?: synchronized(this) {
         instance ?: run {
-            if (mainOnly && BuildConfig.DEBUG && !inMainProcess) {
+            if (mainOnly && BuildConfig.DEV_BUILD && !inMainProcess) {
                 error("${this::class.java.name} is for the main process only: another process can't see its file change")
             }
             create(context.applicationContext).also { instance = it }
