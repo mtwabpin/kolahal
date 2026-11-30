@@ -10,8 +10,8 @@ package com.mtwabpin.kolahal.widgets
  *   to 4 characters is drawn as it is: an emoji or a letter.
  * - The icons are Material Symbols Rounded (Apache License 2.0), in `res/drawable/wi_<name>.xml`.
  * - A name, once here, stays: a script may use it. New names can be added.
- * - The debug build also takes any Material Symbols name ([MaterialSymbols]), drawn from a font.
- *   A built-in name keeps priority. The release build has no font: only [NAMES] are names there.
+ * - Any Material Symbols name ([MaterialSymbols]) is a name too, drawn from a font. A built-in
+ *   name keeps priority.
  */
 object WidgetIcons {
     /** The names in groups, as the script editor's reference and the scripting guide show them. */
@@ -67,22 +67,21 @@ object WidgetIcons {
     /** Whether [icon] is one of the built-in icons, [NAMES]: those have a drawable. */
     fun isBuiltIn(icon: String): Boolean = icon in SET
 
-    /** Whether [icon] names one of the icons: a built-in one, or in the debug build the font's ([MaterialSymbols]). */
+    /** Whether [icon] names one of the icons: a built-in one, or the font's ([MaterialSymbols]). */
     fun isName(icon: String): Boolean = isBuiltIn(icon) || MaterialSymbols.isName(icon)
 
-    /** A word that looks like an icon name: lower-case letters, perhaps with a hyphen. */
-    private val NAME_LIKE = Regex("[a-z]+(-[a-z]+)*")
-
-    /** With the font ([MaterialSymbols]), its names too: letters, digits and underscores, perhaps with `.fill` (or a typo of it). */
-    private val SYMBOL_LIKE = Regex("[a-z][a-z0-9]*([_-][a-z0-9]+)*(\\.[a-z]+)?")
+    /**
+     * A word that looks like an icon name: lower-case letters, digits, underscores or hyphens, as
+     * the font's names ([MaterialSymbols]) are, perhaps with `.fill` (or a typo of it).
+     */
+    private val NAME_LIKE = Regex("[a-z][a-z0-9]*([_-][a-z0-9]+)*(\\.[a-z]+)?")
 
     /** Whether [icon] looks like a name but is none: a typo, such as "sunn". Such an icon is an error. */
     fun looksLikeName(icon: String): Boolean =
-        icon.length > 4 && !isName(icon) &&
-            (NAME_LIKE.matches(icon) || (MaterialSymbols.present() && SYMBOL_LIKE.matches(icon)))
+        icon.length > 4 && !isName(icon) && NAME_LIKE.matches(icon)
 
     /** The longest icon name: a built-in one is short, and the font's ([MaterialSymbols]) longer. */
-    fun maxName(builtIn: Int): Int = if (MaterialSymbols.present()) maxOf(builtIn, MaterialSymbols.MAX_NAME) else builtIn
+    fun maxName(builtIn: Int): Int = maxOf(builtIn, MaterialSymbols.MAX_NAME)
 
     /**
      * Whether a script's `@option` [name] takes an icon, so the places that set it offer the names
@@ -98,8 +97,8 @@ object WidgetIcons {
     /**
      * The names to offer for what is [typed] in an icon's box, A to Z: those that start with it,
      * then those that contain it. Every name while the box is empty, none once a whole name is typed
-     * alone. Other text (an emoji) gets none, and stays allowed. In the debug build, the font's
-     * names that start with it follow ([MaterialSymbols.suggest]): no more than there are [NAMES].
+     * alone. Other text (an emoji) gets none, and stays allowed. The font's names that start with
+     * it follow ([MaterialSymbols.suggest]): no more than there are [NAMES].
      */
     fun suggest(typed: String): List<String> {
         val t = typed.trim().lowercase()
@@ -112,7 +111,7 @@ object WidgetIcons {
 
     /**
      * The names to complete [typed] with at the prompt (`script set`), A to Z: every built-in name,
-     * then in the debug build the font's that start with [typed], no more than there are [NAMES].
+     * then the font's that start with [typed], no more than there are [NAMES].
      */
     fun completions(typed: String): List<String> =
         NAMES.sorted() + MaterialSymbols.suggest(typed.lowercase(), NAMES.size)

@@ -1,29 +1,39 @@
 package com.mtwabpin.kolahal.ui.reference
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.TerminalUiStub
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +41,8 @@ import org.junit.runner.RunWith
 /**
  * A log example's view draws its lines in either home style: GUI or TTY, one tap apart. It starts
  * on home's style, a tap changes only the reference, and the choice holds from example to example.
- * Widget examples have no such choice.
+ * Widget examples have no such choice. Also the reference's Material Symbols, and `api`, which opens
+ * the reference over home.
  */
 @RunWith(AndroidJUnit4::class)
 class ReferenceStyleTest {
@@ -163,5 +174,75 @@ class ReferenceStyleTest {
         openLog("links")
         compose.onNodeWithTag("style links TTY").assertIsOn()
         gridInPreview().assertExists()
+    }
+
+    /**
+     * `api` opens the reference over home: Lua with no word or `lua`, JavaScript with `js`, and any
+     * other word is a usage error that opens nothing. There a tap copies what the editor would insert.
+     */
+    @Test
+    fun theApiCommandOpensTheReferenceInItsLanguage() {
+        val opened = mutableListOf<ScriptLang>()
+        val commands = CommandRunner(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            object : TerminalUiStub() {
+                override fun openReference(lang: ScriptLang) {
+                    opened += lang
+                }
+            })
+        commands.run("api")
+        commands.run("api lua")
+        commands.run("api js")
+        assertEquals(listOf(ScriptLang.LUA, ScriptLang.LUA, ScriptLang.JS), opened)
+        val bad = commands.run("api python")
+        assertEquals(3, opened.size)
+        assertTrue(bad.toString(), bad.any { it.startsWith("Usage: api [lua|js]") })
+
+        var copied: String? = null
+        compose.setContent {
+            KolahalTheme {
+                ReferenceOverHome(opened.last(), remember { ReferenceState() }, onClose = {}, onCopy = { copied = it })
+            }
+        }
+        tab("Directives")
+        compose.onNodeWithText("// @command", substring = true).assertExists()
+        compose.onNodeWithText("-- @command", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("A tap copies one.", substring = true).assertExists()
+        tab("Icons")
+        compose.onNodeWithTag("reference-list").performScrollToNode(hasTestTag("icon sun"))
+        compose.onNodeWithTag("icon sun").performClick()
+        compose.runOnIdle { assertEquals("\"sun\"", copied) }
+    }
+
+    /**
+     * After Kolahal's own icons the Icons tab lists every Material Symbols name, the built-in ones
+     * left out: a tap gives the name, a long press its filled form. The search finds them too.
+     */
+    @Test
+    fun materialSymbolsAreListedAfterTheBuiltInIcons() {
+        val picked = mutableListOf<String>()
+        compose.setContent {
+            KolahalTheme {
+                ReferencePage(
+                    ScriptLang.LUA,
+                    onBack = {},
+                    onPick = {},
+                    onDirective = {},
+                    onIcon = { picked += it },
+                    onExample = {},
+                )
+            }
+        }
+        tab("Icons")
+        // `home` is Kolahal's: the font's is not listed again.
+        compose.onAllNodesWithTag("icon home").assertCountEquals(1)
+        compose.onNodeWithTag("reference-list").performScrollToNode(hasTestTag("icon rocket_launch"))
+        compose.onNodeWithTag("icon rocket_launch").performClick()
+        compose.onNodeWithTag("icon rocket_launch").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(listOf("rocket_launch", "rocket_launch.fill"), picked) }
+        compose.onNodeWithTag("reference-search").performTextInput("rocket_la")
+        compose.onNodeWithTag("reference-results").performScrollToNode(hasTestTag("icon rocket_launch"))
+        compose.onNodeWithTag("icon rocket_launch").performClick()
+        compose.runOnIdle { assertEquals("rocket_launch", picked.last()) }
     }
 }

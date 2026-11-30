@@ -145,6 +145,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `script <sub> <name>` | manage scripts; see the subcommands below |
 | `lua <code>` | run Lua 5.4 code |
 | `js <code>` | run JavaScript code (QuickJS) |
+| `api [lua\|js]` | open the [scripting reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
 | `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
 | `status [clear <name\|all>]` | show scripts' status lines, with the pinned ones marked; `clear` removes them |
 

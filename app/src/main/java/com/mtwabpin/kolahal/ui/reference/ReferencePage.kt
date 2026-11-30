@@ -5,6 +5,7 @@ package com.mtwabpin.kolahal.ui.reference
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +27,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,13 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -64,10 +66,12 @@ import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.markMatches
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
-import com.mtwabpin.kolahal.ui.widgets.widgetIconDrawable
+import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
 private typealias RefTab = ReferenceSearch.Tab
@@ -118,7 +122,8 @@ internal class ReferenceState {
  *   keywords follow them.
  * - Widgets and Log lines: a row for each example. A tap opens its view ([WidgetExampleView],
  *   [LogExampleView]); its Insert gives the code to [onExample].
- * - Icons: a grid by group; a tap gives the name to [onIcon].
+ * - Icons: a grid by group, then every Material Symbols name A to Z ([MaterialSymbols]); a tap
+ *   gives the name to [onIcon], a long press on a Material Symbol its filled form (`name.fill`).
  * - The search looks in every tab at once ([ReferenceSearch.find]) and lists what it finds by tab.
  *   A tap does what it does in the tab. Back from an example opened there returns to the results.
  * - The log examples show their lines as the GUI style's log draws them, or the TTY style's: home's
@@ -128,6 +133,9 @@ internal class ReferenceState {
  *
  * The search, tab, group and scroll positions are in [ref], which outlives the page, so it reopens
  * where it was.
+ *
+ * [copying]: the page is over home (`api`), with no script to put things in. The callbacks copy
+ * instead, the lines that say what a tap does say so, and an example's view offers Copy alone.
  */
 @Composable
 internal fun ReferencePage(
@@ -138,7 +146,8 @@ internal fun ReferencePage(
     onIcon: (String) -> Unit,
     onExample: (String) -> Unit,
     ref: ReferenceState = remember { ReferenceState() },
-) = GuiTheme {
+    copying: Boolean = false,
+) = GuiTheme { CompositionLocalProvider(LocalTapVerb provides if (copying) "Copy" else "Insert") {
     val query = ref.query
     val tab = ref.tab
     val namespace = ref.namespace
@@ -148,6 +157,8 @@ internal fun ReferencePage(
     var tty by rememberSaveable { mutableStateOf(HomeStyles.ttyNow(Config.get(context))) }
     val lists = ref.lists
     val resultsList = ref.resultsList
+    // Read once and kept (MaterialSymbols): LauncherApp has read the names already.
+    val symbols = remember { MaterialSymbols.all() }
     BackHandler {
         when {
             opened != null -> opened = null
@@ -167,7 +178,7 @@ internal fun ReferencePage(
                 o.variant,
                 lang,
                 onBack = { opened = null },
-                onInsert = onExample
+                onInsert = onExample.takeUnless { copying }
             )
 
             is Opened.Log -> LogExampleView(
@@ -176,7 +187,7 @@ internal fun ReferencePage(
                 tty,
                 onTty = { tty = it },
                 onBack = { opened = null },
-                onInsert = onExample
+                onInsert = onExample.takeUnless { copying }
             )
 
             null -> Scaffold(
@@ -243,7 +254,7 @@ internal fun ReferencePage(
                             )
 
                             RefTab.DIRECTIVES -> RefList(state, bottom) {
-                                item { TabHint("Comment lines at the top of a script. A tap puts one above the cursor's line.") }
+                                item { TabHint("Comment lines at the top of a script. " + if (copying) "A tap copies one." else "A tap puts one above the cursor's line.") }
                                 items(ApiDocs.directives) {
                                     DirectiveRow(
                                         it,
@@ -274,7 +285,7 @@ internal fun ReferencePage(
                             }
 
                             RefTab.ICONS -> RefList(state, bottom) {
-                                item { TabHint("For a widget's icon, such as icon = \"sun\". A tap puts the name in quotes.") }
+                                item { TabHint("For a widget's icon, such as icon = \"sun\". A tap " + (if (copying) "copies" else "puts") + " the name in quotes.") }
                                 WidgetIcons.GROUPS.forEach { (group, names) ->
                                     iconGroup(
                                         group,
@@ -282,6 +293,10 @@ internal fun ReferencePage(
                                         words,
                                         onIcon
                                     )
+                                }
+                                if (symbols.isNotEmpty()) {
+                                    item(key = "icons symbols") { SymbolsHead() }
+                                    iconGroup(null, symbols, words, onIcon)
                                 }
                             }
                         }
@@ -305,7 +320,7 @@ internal fun ReferencePage(
             }
         }
     }
-}
+} }
 
 /** One tab's list. Its test tag is the same in every tab: one shows at a time. */
 @Composable
@@ -399,7 +414,7 @@ private fun GroupHead(g: ReferenceSearch.Group, onPick: (ApiDoc) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (head != null) Modifier.clickable(onClickLabel = "Insert") { onPick(head) } else Modifier)
+            .then(if (head != null) Modifier.clickable(onClickLabel = LocalTapVerb.current) { onPick(head) } else Modifier)
             .semantics(mergeDescendants = true) { heading() }
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
     ) {
@@ -426,7 +441,7 @@ private fun EntryRow(d: ApiDoc, words: List<String>, onPick: (ApiDoc) -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = "Insert") { onPick(d) }
+            .clickable(onClickLabel = LocalTapVerb.current) { onPick(d) }
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(marked(d.signature, words), style = codeStyle())
@@ -462,7 +477,7 @@ private fun DirectiveRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = "Insert") { onDirective("$comment @${d.name}" + if (d.args.isEmpty()) "\n" else " ") }
+            .clickable(onClickLabel = LocalTapVerb.current) { onDirective("$comment @${d.name}" + if (d.args.isEmpty()) "\n" else " ") }
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(marked("$comment @${d.name} ${d.args}".trimEnd(), words), style = codeStyle())
@@ -496,7 +511,11 @@ private fun Keywords(lang: ScriptLang) {
 /** The icons per row of the grid. */
 private const val ICON_COLUMNS = 5
 
-/** An icon group's name, then its icons, [ICON_COLUMNS] to a row, each with its name under it. */
+/**
+ * An icon group's name, then its icons, [ICON_COLUMNS] to a row, each with its name under it. A tap
+ * gives the name to [onIcon]; on a Material Symbols icon ([MaterialSymbols]) a long press gives its
+ * filled form, `name.fill`. A long name breaks after an underscore, on two lines at most.
+ */
 private fun LazyListScope.iconGroup(
     group: String?,
     names: List<String>,
@@ -530,20 +549,16 @@ private fun LazyListScope.iconGroup(
                         .weight(1f)
                         .heightIn(min = 64.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = "Insert") { onIcon(name) }
+                        .then(iconTaps(name, onIcon))
+                        .padding(vertical = 4.dp)
                         .testTag("icon $name"),
                 ) {
-                    widgetIconDrawable(name)?.let {
-                        Icon(
-                            painterResource(it),
-                            null,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    WidgetIconText(name, codeStyle(), size = 22.dp)
                     Text(
-                        marked(name, words),
-                        style = codeStyle().copy(fontSize = 11.sp),
-                        maxLines = 1,
+                        markMatches(AnnotatedString(breakable(name)), words.map(::breakable)),
+                        style = codeStyle().copy(fontSize = 11.sp, lineHeight = 13.sp),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -552,6 +567,24 @@ private fun LazyListScope.iconGroup(
         }
     }
 }
+
+/** [name] with a place to break after each underscore: Google's names are long. */
+private fun breakable(name: String): String = name.replace("_", "_​")
+
+/** A tap on an icon gives [name] to [onIcon]; a long press on a Material Symbols icon gives its filled form. */
+@Composable
+private fun iconTaps(name: String, onIcon: (String) -> Unit): Modifier {
+    val verb = LocalTapVerb.current
+    return if (MaterialSymbols.isName(name) && !name.endsWith(MaterialSymbols.FILL)) Modifier.combinedClickable(
+        onClickLabel = verb,
+        onLongClickLabel = "$verb filled",
+        onLongClick = { onIcon(name + MaterialSymbols.FILL) },
+    ) { onIcon(name) }
+    else Modifier.clickable(onClickLabel = verb) { onIcon(name) }
+}
+
+/** What a tap on an entry does, for TalkBack: Insert in the editor, Copy over home. */
+private val LocalTapVerb = staticCompositionLocalOf { "Insert" }
 
 /** The name of a group of search results: the tab's, and how many were found there. */
 @Composable
@@ -629,3 +662,49 @@ private fun Results(
         }
     }
 }
+
+/** The head of the Material Symbols in the Icons tab: their name, and how to get the filled form. */
+@Composable
+private fun SymbolsHead() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)
+            .semantics(mergeDescendants = true) { heading() },
+    ) {
+        Text(
+            "Material Symbols",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "Google's Material Symbols Rounded. Long-press one for the filled form, such as \"rocket_launch.fill\".",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * The reference over home, for `api` ([com.mtwabpin.kolahal.commands.ApiCommand]): the editor's
+ * page in [lang], with no script to put things in. A tap copies what the editor would insert
+ * ([onCopy] gets it, to put on the clipboard), and an example's view has Copy alone. [ref] keeps
+ * where the page was, as the editor's does.
+ */
+@Composable
+internal fun ReferenceOverHome(
+    lang: ScriptLang,
+    ref: ReferenceState,
+    onClose: () -> Unit,
+    onCopy: (String) -> Unit,
+) = ReferencePage(
+    lang,
+    onBack = onClose,
+    onPick = { doc -> onCopy(doc.name + if (doc.kind == ApiDoc.Kind.FUNCTION) "(" else "") },
+    onDirective = { onCopy(it.trimEnd('\n')) },
+    // As the editor puts it in an empty script: in quotes.
+    onIcon = { onCopy(EditorLogic.iconInsert("", 0, it)) },
+    onExample = onCopy,
+    ref = ref,
+    copying = true,
+)

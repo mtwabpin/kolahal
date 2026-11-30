@@ -1322,6 +1322,33 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         askTurn { _widgetsTurns.tryEmit(page) }
     }
 
+    // ---- the scripting reference over home (`api`) ------------------------------------------
+
+    private val _reference = MutableStateFlow<com.mtwabpin.kolahal.data.ScriptLang?>(null)
+
+    /** The language of the reference open over home ([openReference]), or null. */
+    val reference: StateFlow<com.mtwabpin.kolahal.data.ScriptLang?> = _reference.asStateFlow()
+
+    override fun openReference(lang: com.mtwabpin.kolahal.data.ScriptLang) {
+        _events.tryEmit(UiEvent.HideKeyboard)
+        _reference.value = lang
+    }
+
+    fun closeReference() {
+        _reference.value = null
+    }
+
+    /**
+     * A tap on an entry of the reference over home: [text], what the editor would have inserted,
+     * goes on the clipboard, the page closes, and the log says what was copied.
+     */
+    fun copyFromReference(text: String) {
+        context.getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText("Kolahal reference", text))
+        _reference.value = null
+        logs.add(LogKind.INFO, com.mtwabpin.kolahal.commands.ApiCommand.copied(text))
+    }
+
     // ---- full-screen screens (matrix, clock, pipes, decode, sl, top, boot) ------------------
 
     private val _ttyScreen = MutableStateFlow<String?>(null)

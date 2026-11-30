@@ -10,6 +10,7 @@ import android.provider.Settings
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.commands.ApiCommand
 import com.mtwabpin.kolahal.commands.CommandCatalog.PRODUCTIVITY
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
@@ -177,6 +178,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "edit" -> editCommands.run(args)
                 "lua" -> calcCommands.eval(ScriptLang.LUA, rest)
                 "js" -> calcCommands.eval(ScriptLang.JS, rest)
+                "api" -> ApiCommand.lang(args)?.let(ui::openReference) ?: usage("api")
                 // Created only behind the build switch, so R8 removes the updater from the Play build.
                 // Play allows no updates except its own (tools/check-play-build.sh checks this).
                 "update" -> if (com.mtwabpin.kolahal.BuildConfig.SELF_UPDATE) {

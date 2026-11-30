@@ -113,11 +113,12 @@ At the top is one search field, then a tab for each part:
   picture of it.
 - **Log lines** has a row for each example of the lines that
   [`log`, `md.log` and `fmt`](/scripting/api/#output) make.
-- **Icons** shows every [widget icon](/scripting/api/#icons) with its name, in groups.
+- **Icons** shows every [widget icon](/scripting/api/#icons) with its name: Kolahal's own in groups,
+  then every Material Symbols Rounded name from A to Z.
 
 Tap a function to insert it at the cursor, ready for its arguments. An `@` line goes in as a whole
 comment line, above the cursor's line. An icon's name goes in quotes, unless the cursor is already
-after a quote.
+after a quote. Long-press a Material Symbols icon to insert its filled form, such as `"rocket_launch.fill"`.
 
 Tap a widget or log example to open it. Its view shows the card or the lines as Kolahal draws
 them, then its code in the script's language: the same examples as the scripting guide.
@@ -141,6 +142,9 @@ Typing in the search looks in every tab at once: names, signatures, descriptions
 icon names. The results come in groups by tab, with how many each has, and the words found are
 marked. A tap on a result does what it does in its tab. **Back** from an example opened there
 returns to the results; clearing the search returns to the tabs.
+
+The `api` command opens the same reference from the prompt, without a script: `api` for Lua, `api js`
+for JavaScript. There a tap copies what it would insert, and an example's view has **Copy** alone.
 
 
 ## Editing elsewhere

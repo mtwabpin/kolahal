@@ -1254,7 +1254,9 @@ widget.show({
 
 ### Icons
 
-A widget's `icon` can be the name of a line icon. Kolahal draws it in the card's color, so it follows the theme, where an emoji keeps its own colors. Names are lower case. Any other text of up to 4 characters is drawn as it is: an emoji or a letter. A lower-case word longer than 4 letters that is no name is an error, so a typo such as `"sunny"` doesn't pass unseen. The icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0).
+A widget's `icon` can be the name of a line icon. Kolahal draws it in the card's color, so it follows the theme, where an emoji keeps its own colors. Names are lower case. Any other text of up to 4 characters is drawn as it is: an emoji or a letter. A lower-case word longer than 4 letters that is no name is an error, so a typo such as `"sunn"` doesn't pass unseen.
+
+Kolahal's own names are in the table below. Any [Material Symbols Rounded](https://fonts.google.com/icons?icon.style=Rounded) name works too, as Google writes it: `"rocket_launch"` draws the outline icon, `"rocket_launch.fill"` the filled one. Where a name is in both, Kolahal's own icon is drawn. The script editor's [reference](/scripting/editor/#reference) lists every name. The icons are Material Symbols (Apache License 2.0).
 
 | Group | Names |
 | --- | --- |
