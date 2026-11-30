@@ -83,6 +83,8 @@ internal fun widgetIconDrawable(name: String): Int? = when (name) {
     "pin" -> R.drawable.wi_pin
     "globe" -> R.drawable.wi_globe
     "news" -> R.drawable.wi_news
+    "bluetooth" -> R.drawable.wi_bluetooth
+    "camera" -> R.drawable.wi_camera
     "book" -> R.drawable.wi_book
     "code" -> R.drawable.wi_code
     "bug" -> R.drawable.wi_bug
