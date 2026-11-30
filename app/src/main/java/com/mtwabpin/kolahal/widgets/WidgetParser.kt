@@ -67,6 +67,11 @@ object WidgetParser {
     const val MAX_MARK_LABEL = 12
     const val MAX_GOAL_LABEL = 16
 
+    /** A chart's `series`: [MIN_SERIES] to [MAX_SERIES], each with a label of [MAX_SERIES_LABEL] characters for the legend. */
+    const val MIN_SERIES = 2
+    const val MAX_SERIES = 3
+    const val MAX_SERIES_LABEL = 16
+
     /** A chart's `summary`, the words a screen reader says for it. */
     const val MAX_SUMMARY = 200
 
@@ -174,6 +179,7 @@ object WidgetParser {
     private val GAUGE_ZONE = WidgetFields.namesOf(WidgetFields.GAUGE_ZONE)
     private val MARK = WidgetFields.namesOf(WidgetFields.MARK)
     private val GOAL = WidgetFields.namesOf(WidgetFields.GOAL)
+    private val SERIES = WidgetFields.namesOf(WidgetFields.SERIES)
     private val BUTTON = WidgetFields.namesOf(WidgetFields.BUTTON)
     private val TOGGLE = WidgetFields.namesOf(WidgetFields.TOGGLE)
     private val ZONE = WidgetFields.namesOf(WidgetFields.ZONE)
@@ -723,14 +729,18 @@ object WidgetParser {
      *   their place among the points kept.
      * - `goal`: `{ value, label }`, a level the scale takes in.
      * Dots draw neither (they have no height scale), but they are taken all the same.
+     * - `series`: in place of `points`, [MIN_SERIES] to [MAX_SERIES] `{ points, label, color }`, each
+     *   cut to its last [MAX_POINTS]. The label is needed: the legend names each. The chart's points
+     *   are then the first series' points, and a mark's `at` counts them. Dots take no series: a dot
+     *   a day holds one number.
      */
     private fun chart(t: Table, base: WidgetBase): WidgetSpec.Chart {
-        val all = t.list("points", "numbers")
+        val style = t.choice("style", CHART_STYLES) ?: "line"
+        val series = chartSeries(t, style)
+        val all = series?.first()?.first
+            ?: t.list("points", "numbers")
             ?: t.fail("points is needed: a list of numbers, the oldest first")
-        val points = all.takeLast(MAX_POINTS).map { p ->
-            (p as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let(::float)
-                ?: t.fail("points must be a list of numbers; one of them is ${shown(p)}")
-        }
+        val points = series?.first()?.second?.points ?: chartPoints(t, all)
         val min = t.number("min", "a number")?.let(::float)
         val max = t.number("max", "a number")?.let(::float)
         if (min != null && max != null && min >= max) t.fail("min must be below max")
@@ -751,7 +761,7 @@ object WidgetParser {
         return WidgetSpec.Chart(
             base,
             points = points,
-            style = t.choice("style", CHART_STYLES) ?: "line",
+            style = style,
             min = min,
             max = max,
             value = t.text("value", MAX_VALUE),
@@ -760,7 +770,35 @@ object WidgetParser {
             summary = t.text("summary", MAX_SUMMARY),
             marks = marks,
             goal = goal,
+            series = series?.map { it.second }.orEmpty(),
         )
+    }
+
+    /** The last [MAX_POINTS] of [all], a chart's or a series' `points` as given, each a finite number. */
+    private fun chartPoints(t: Table, all: List<Any?>): List<Float> =
+        all.takeLast(MAX_POINTS).map { p ->
+            (p as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let(::float)
+                ?: t.fail("points must be a list of numbers; one of them is ${shown(p)}")
+        }
+
+    /**
+     * A chart's `series`, each with its points as given (for the marks, which count the first one's)
+     * and as kept. Null when it has none.
+     */
+    private fun chartSeries(t: Table, style: String): List<Pair<List<Any?>, WidgetSpec.ChartSeries>>? {
+        val shape = "{ ${SERIES.joinToString()} }"
+        val what = "$MIN_SERIES or $MAX_SERIES $shape"
+        val raw = t.list("series", what) ?: return null
+        if (t.has("points")) t.fail("give points or series, not both")
+        if (raw.size !in MIN_SERIES..MAX_SERIES) t.fail("series must be a list of $what; this one has ${raw.size}")
+        if (style == "dots") t.fail("style dots can't draw series: a dot a day holds one number")
+        return t.items("series", MAX_SERIES, shape, SERIES).map { s ->
+            val all = s.list("points", "numbers")
+                ?: s.fail("points is needed: a list of numbers, the oldest first")
+            val label = s.label("label", MAX_SERIES_LABEL)
+                ?: s.fail("label is needed: a chart's series needs a label for the legend")
+            all to WidgetSpec.ChartSeries(chartPoints(s, all), label, s.color())
+        }
     }
 
     /** The time to a moment. The script gives the moment once, and Kolahal counts. */

@@ -77,6 +77,13 @@ class WidgetFieldsTest {
                 "label" to "unlocks today", "labels" to listOf("2 days ago", "today"), "summary" to "Unlocks",
                 "marks" to listOf(mapOf("at" to 2, "label" to "Release")), "goal" to mapOf("value" to 50, "label" to "Budget"),
             ),
+            // Series come in place of points.
+            mapOf(
+                "series" to listOf(
+                    mapOf("points" to listOf(6, 7, 5), "label" to "This week", "color" to "info"),
+                    mapOf("points" to listOf(5, 8), "label" to "Last week"),
+                ),
+            ),
         ),
         WidgetKind.COUNTDOWN to listOf(
             base + mapOf(

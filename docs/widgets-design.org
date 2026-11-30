@@ -118,7 +118,7 @@ Built, and not in the design:
   line), =lead= and a row's =range= on =list=, =style = "dots"= on =chart=, and =id= on an
   agenda's event (taken and not kept). In 0.5.22: =badge= and =footer= on every kind (=badge= not on
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
-  stages and a versus side's =detail=. In 0.5.28: a chart's =marks= and =goal=, a list row's =image= and the list's =avatars=. =icon= takes a name from 63 line icons
+  stages and a versus side's =detail=. In 0.5.28: a chart's =marks=, =goal= and =series=, a list row's =image= and the list's =avatars=. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
 - *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never
@@ -1230,6 +1230,27 @@ kind ([[*What starts a run][What starts a run]]), so each entry names only what 
   card that is one shape has neither. A screen reader hears them after the points, without a
   =summary=: "Budget 1500; marked: Rent, point 5; Trip, point 15". Not set: the plot as before.
   ([[src:ui/widgets/ChartMarks.kt::internal object ChartMarks][ChartMarks]].)
+- Series (0.5.28) :: =series=: 2 or 3 ~{ points, label, color }~ in place of =points= (both, 1 or 4
+  are errors; so is =style = "dots"=: a dot a day holds one number). Each =points= is cut to its
+  last 60; =label= (16) is needed, for the legend; =color= is a role. The chart's =points= are then
+  the first series', so what draws one series draws the first, and =marks= count its points as
+  given. Without a color the first series is in the card's color, the second in link, the third in
+  warn; a color another series has gives way to the first of card, link, warn, info, good, bad that
+  none has. Lines 2 and 3 are dashed (5 on 4 off) and dotted, so they part without color. One scale
+  takes in every series and the goal; series of different lengths line up at their newest point,
+  at the right, a slot a point of the longest. The first keeps the line's wash, the dot on its
+  latest point and the marks' rings; the others are 2 dp lines without a wash, under the first. Bars
+  stand in a group a slot, each at most 12 dp with 1 dp between, the latest group in full color.
+  Plain and Tonal: Large draws every series with a legend (a 12 dp stroke with the line's dash, or
+  an 8 dp square for bars, and the label in 11 sp, quiet), at the end of the label's line from
+  260 dp wide (a 4×2), in the label's place under it (a 2×2: a screen reader still hears the
+  label); Wide draws every series with no legend; 1×1 the first only. Split: every series in the
+  plot's tile; the legend in the value's tile in the label's place when the tiles are one over the
+  other, at the top end of the plot's tile when they are side by side. Bold and Shape: the first
+  only (pills hold one number a point), no legend. Without a =summary= a screen reader hears each
+  series by its label: "This week: 7 values, from 4300 to 9100, the latest 8210; Last week: …". Not
+  set: the chart as before. An older Kolahal says =points= is needed, so a script with series needs
+  =@requires 0.5.28=. ([[src:ui/widgets/ChartLines.kt::internal object ChartLines][ChartLines]].)
 - Dots :: Points that are all 0 or 1 are days done (a filled dot) and missed (a ring), so no state
   rests on color alone. Other points are filled dots whose area is the value. Today's dot is
   larger; when it turns from 0 to 1 it grows into a cookie on a short spring. The days still to

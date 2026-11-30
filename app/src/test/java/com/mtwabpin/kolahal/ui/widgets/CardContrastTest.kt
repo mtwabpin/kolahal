@@ -24,7 +24,7 @@ class CardContrastTest {
         val dir = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets")
         val plain = java.io.File(dir, "WidgetChart.kt").readText()
         val looks = java.io.File(dir, "WidgetChartLooks.kt").readText()
-        assertTrue("drawPath(before, olderBars(color))" in plain)
+        assertTrue("drawPath(before, olderBars(ink.color))" in plain)
         assertEquals(2, Regex("""olderBars\(color\)""").findAll(looks).count())
         assertTrue("surfaceContainerHighest" !in looks)
         assertTrue("alpha = 0.4f" !in looks)

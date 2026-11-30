@@ -1016,6 +1016,118 @@ class ScriptWidgetCardTest {
     @Test
     fun noPicturesInSmallOrWideShape() = noPicturesInSmallOrWide(WidgetLook.SHAPE)
 
+    /** A week of steps: a chart of one series, as before 0.5.28. */
+    private val steps = WidgetSpec.Chart(
+        WidgetBase(title = "Steps"),
+        listOf(6100f, 7400f, 5200f, 9100f, 8800f, 4300f, 8210f),
+        value = "8,210",
+        label = "Steps today",
+        labels = listOf("Mon", "Sun"),
+    )
+    private val lastWeek = listOf(5800f, 6900f, 7000f, 6400f, 9600f, 5100f, 7700f)
+
+    /** This week against the last: [steps] with two series, the first its own points. */
+    private val twoWeeks = steps.copy(
+        series = listOf(
+            WidgetSpec.ChartSeries(steps.points, "This week"),
+            WidgetSpec.ChartSeries(lastWeek, "Last week", StyledText.ColorRole.INFO),
+        )
+    )
+    private val square = 170.dp to 170.dp
+    private val twoWeeksSaid =
+        "Steps: 8,210, Steps today, This week: 7 values, from 4300 to 9100, the latest 8210; Last week: 7 values, from 5100 to 9600, the latest 7700"
+
+    /**
+     * A large Plain card (4×2) draws both series, more than the first alone, with the legend at the
+     * end of the label's line; a 2×2 has the legend in the label's place. A screen reader hears the
+     * label and each series.
+     */
+    @Test
+    fun aLargeChartDrawsEachSeriesWithALegend() {
+        val both = kept("series-large", twoWeeks)
+        val one = kept("series-large-one", steps)
+        val bars = kept("series-square", twoWeeks.copy(style = "bars"))
+        showCards(
+            Triple(both, WidgetLook.PLAIN, large),
+            Triple(one, WidgetLook.PLAIN, large),
+            Triple(bars, WidgetLook.PLAIN, square),
+        )
+        drawsMore(both, one)
+        draws(both, "8,210", "Steps today", "This week", "Last week")
+        assertFalse("${texts(one)}", texts(one).any { it == "This week" || it == "Last week" })
+        says(both, twoWeeksSaid)
+        // On a 2×2 the legend takes the label's line, and the label is still said.
+        draws(bars, "8,210", "This week", "Last week")
+        assertFalse("${texts(bars)}", "Steps today" in texts(bars))
+        says(bars, twoWeeksSaid)
+    }
+
+    /**
+     * Each card a chart of two series and the same chart of its first alone, in [looks] (look, size,
+     * a name), a pair a row where [row] says: each pair must look the same, with no legend.
+     */
+    private fun drawsTheFirstOnly(vararg looks: Triple<WidgetLook, Pair<Dp, Dp>, String>, row: Set<Int> = emptySet()) {
+        val cards = looks.toList().flatMap { (look, size, id) ->
+            listOf(
+                Triple(kept("series-$id", twoWeeks), look, size),
+                Triple(kept("series-$id-one", steps), look, size),
+            )
+        }
+        showCards(*cards.toTypedArray(), row = row)
+        for ((both, one) in cards.chunked(2)) {
+            drawsTheSame(both.first, one.first)
+            assertFalse("${texts(both.first)}", texts(both.first).any { it == "This week" || it == "Last week" })
+        }
+    }
+
+    /** A 1×1 card, and Bold and Shape, draw the first series only, without a legend: as the chart of its points alone. */
+    @Test
+    fun smallBoldAndShapeDrawTheFirstSeriesOnly() = drawsTheFirstOnly(
+        Triple(WidgetLook.PLAIN, small, "plain-small"),
+        Triple(WidgetLook.BOLD, small, "bold-small"),
+        Triple(WidgetLook.BOLD, wide, "bold-wide"),
+        Triple(WidgetLook.SHAPE, wide, "shape-wide"),
+        row = setOf(0, 2),
+    )
+
+    /** A large Bold card draws the first series only too: its pills hold one number a point. */
+    @Test
+    fun largeBoldDrawsTheFirstSeriesOnly() = drawsTheFirstOnly(Triple(WidgetLook.BOLD, large, "bold-large"))
+
+    /** A wide card (4×1) draws both lines, more than the first alone, and has no room for a legend. */
+    @Test
+    fun aWideChartDrawsBothLinesWithoutALegend() {
+        val both = kept("series-wide", twoWeeks)
+        val one = kept("series-wide-one", steps)
+        showCards(Triple(both, WidgetLook.PLAIN, wide), Triple(one, WidgetLook.PLAIN, wide))
+        drawsMore(both, one)
+        draws(both, "8,210", "Steps today")
+        assertFalse("${texts(both)}", texts(both).any { it == "This week" || it == "Last week" })
+    }
+
+    /**
+     * A chart without series is today's chart: its first series draws exactly as before. A second
+     * series with no points draws nothing, so on a wide card (no legend) the chart is the chart of
+     * the first alone, in Plain, Tonal and Split.
+     */
+    @Test
+    fun withoutSeriesTheChartIsAsBefore() {
+        val empty = steps.copy(
+            series = listOf(WidgetSpec.ChartSeries(steps.points, "This week"), WidgetSpec.ChartSeries(emptyList(), "Last week"))
+        )
+        val cards = listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT).flatMap { look ->
+            val id = look.name.lowercase()
+            listOf(
+                Triple(kept("series-empty-$id", empty), look, wide),
+                Triple(kept("series-none-$id", steps), look, wide),
+            )
+        }
+        showCards(*cards.toTypedArray())
+        for ((withEmpty, none) in cards.chunked(2)) drawsTheSame(withEmpty.first, none.first)
+        // Stored and read back, a chart without series has none.
+        assertEquals(steps, WidgetJson.decode(WidgetJson.encode(steps)))
+    }
+
     /** `countdown`: the days to the moment, its own words on the day, and the days since. */
     @Test
     fun aCountdownCountsTheDays() {
