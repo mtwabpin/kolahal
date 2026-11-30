@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -185,10 +186,24 @@ class FeedsScreenTest {
         show()
         compose.waitForText("No feeds yet", substring = true)
         compose.onNodeWithText("RSS · Atom").assertExists()
-        compose.onNodeWithContentDescription("Refresh all").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Export OPML").assertIsNotEnabled()
+        compose.onNodeWithText("Refresh").assertIsNotEnabled()
         compose.onNodeWithText("Add a feed").performClick()
         compose.onNodeWithText("Feed URL").assertExists()
+    }
+
+    /** Add feed's arrow opens Import OPML and Export OPML. With no feeds, Export is off. */
+    @Test
+    fun addFeedsMenuImportsAndExports() {
+        assumeTrue("no feeds of the phone's own", repo.all().isEmpty())
+        show()
+        compose.waitForText("No feeds yet", substring = true)
+        compose.onNodeWithContentDescription("Import or export OPML").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Export OPML") and hasAnyAncestor(isPopup()))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("Import OPML") and hasAnyAncestor(isPopup())).assertIsEnabled()
+        compose.onNode(hasText("Export OPML") and hasAnyAncestor(isPopup())).assertIsNotEnabled()
     }
 
     /** A feed shows its unread and stored counts, and the title line and the Feeds tab add up what is unread. */
@@ -201,7 +216,7 @@ class FeedsScreenTest {
         compose.waitForText(subtitle())
         val unread = repo.all().filter { it.enabled }.sumOf { it.unread }
         compose.waitForText("Feeds · $unread")
-        compose.onNodeWithContentDescription("Refresh all").assertIsEnabled()
+        compose.onNodeWithText("Refresh").assertIsEnabled()
     }
 
     /** The sheet says what the feed is, and Mark all read clears its count. */
