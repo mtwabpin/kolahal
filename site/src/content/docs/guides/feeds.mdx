@@ -13,9 +13,14 @@ Kolahal has a small built-in feed reader. You don't need a script to use it.
 ```sh
 feed add https://hnrss.org/frontpage
 feed add lwn.net/headlines/rss       # https:// is assumed; feed:// links work too
+feed add xkcd.com/atom.xml 6h        # refresh every 6 hours
 ```
 
 When you add a feed, Kolahal fetches it right away.
+
+You choose how often a feed refreshes when you add it: `feed add <url> [interval]` (`30m`, `2h`, `1d`: at least 15 minutes),
+or **Refresh every** in the Feeds screen's **Add feed** dialog. Without a choice it is every hour, and so are feeds
+imported from OPML. Change it later in the feed's settings or with `feed every`.
 
 - Kolahal cleans up the address. If you add the same feed twice, you get the existing subscription.
 - `feed://` links open as `https://`.
@@ -82,14 +87,14 @@ At the bottom of the same screen, under **Settings**, you can set:
 - whether new items go to the log, and how many
 - the read / unread options above
 - refresh on Wi-Fi only (`feeds.wifi`)
-- the interval and notification setting for new subscriptions (`feeds.interval`, `feeds.notify`)
+- whether new subscriptions notify you (`feeds.notify`)
 
 You can also find these with Settings search.
 
 ## Per-feed settings
 
 ```sh
-feed every 2 2h          # check feed #2 every 2 hours (minimum 15m; default 1h)
+feed every 2 2h          # check feed #2 every 2 hours (minimum 15m)
 feed notify 2 on         # one notification per fetch with new items (off to stop)
 feed off 2               # pause a feed; feed on 2 resumes it
 feed url 2 lwn.net/headlines/newrss   # a new address (a typo fixed): its items stay

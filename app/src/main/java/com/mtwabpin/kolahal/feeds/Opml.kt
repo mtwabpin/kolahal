@@ -91,7 +91,7 @@ object Opml {
 /** Subscribes to every feed in an OPML document and returns how many were new. Invalid URLs are skipped. */
 fun FeedRepository.importOpml(xml: String): Int {
     val before = feeds().size
-    for ((title, url) in Opml.parse(xml)) runCatching { add(url, title) }
+    for ((title, url) in Opml.parse(xml)) runCatching { add(url, title, FeedScheduler.DEFAULT_INTERVAL_MIN) }
     return feeds().size - before
 }
 

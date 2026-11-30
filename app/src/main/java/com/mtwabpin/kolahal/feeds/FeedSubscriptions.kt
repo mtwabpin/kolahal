@@ -17,15 +17,15 @@ class FeedSubscriptions(private val context: Context) {
     data class Subscribed(val feed: Feed, val isNew: Boolean)
 
     /**
-     * Subscribes to [url], and fetches it now. An address already subscribed (after normalizing it, as
+     * Subscribes to [url], fetched every [intervalMin] minutes ([FeedRepository.add]), and fetches it now. An address already subscribed (after normalizing it, as
      * the repository stores it) gives that feed, and is not fetched again.
      * @throws IllegalArgumentException when the address isn't an http(s) URL.
      */
-    fun subscribe(url: String): Subscribed {
+    fun subscribe(url: String, intervalMin: Int): Subscribed {
         val normalized =
             FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
         repo.byUrl(normalized)?.let { return Subscribed(it, isNew = false) }
-        val feed = repo.add(normalized)
+        val feed = repo.add(normalized, intervalMin = intervalMin)
         FeedScheduler.sync(context)
         FeedScheduler.fetchNow(context, feed.id)
         return Subscribed(feed, isNew = true)

@@ -423,7 +423,7 @@ class TerminalViewModelTest {
     fun aFeedAddedOnTheFeedsScreenIsSuggested() {
         val vm = home()
         val (feed, _) = com.mtwabpin.kolahal.feeds.FeedSubscriptions(app)
-            .subscribe("http://127.0.0.1:9/$token")
+            .subscribe("http://127.0.0.1:9/$token", com.mtwabpin.kolahal.feeds.FeedScheduler.DEFAULT_INTERVAL_MIN)
         try {
             waitUntil("the feed suggested") {
                 vm.suggestions("feed rm ")

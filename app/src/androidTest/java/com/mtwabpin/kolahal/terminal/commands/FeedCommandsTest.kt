@@ -175,11 +175,39 @@ class FeedCommandsTest {
             work.getWorkInfosForUniqueWork("feeds-now-${feed.id}").get().all { it.state.isFinished }
         }
 
-        assertEquals(listOf("Usage: feed add <url>"), run("feed add"))
+        assertEquals(listOf("Usage: feed add <url> [30m|2h|…]"), run("feed add"))
         assertEquals(
             listOf("Not an http(s) URL: ftp://127.0.0.1/feed"),
             run("feed add ftp://127.0.0.1/feed")
         )
+    }
+
+    /** An interval after the address is how often the feed refreshes; one that isn't an interval subscribes to nothing. */
+    @Test
+    fun feedAddTakesAnInterval() {
+        assertEquals(
+            listOf("Not an interval: often\nUsage: feed add <url> [30m|2h|…]"),
+            run("feed add ${BASE}every often")
+        )
+        assertEquals(
+            listOf("Not an interval: off\nUsage: feed add <url> [30m|2h|…]"),
+            run("feed add ${BASE}every off")
+        )
+        assertEquals(null, feeds.byUrl("${BASE}every"))
+
+        run("feed add ${BASE}every 30m")
+        val feed = feeds.byUrl("${BASE}every")!!
+        assertEquals(30, feed.intervalMin)
+        // Under the least a feed takes, it is fetched at that least.
+        run("feed add ${BASE}often 5m")
+        val often = feeds.byUrl("${BASE}often")!!
+        assertEquals(FeedScheduler.MIN_INTERVAL_MIN, often.intervalMin)
+        val work = androidx.work.WorkManager.getInstance(context)
+        waitUntil("no fetch to come", ms = 30_000) {
+            listOf(feed, often).all { f ->
+                work.getWorkInfosForUniqueWork("feeds-now-${f.id}").get().all { it.state.isFinished }
+            }
+        }
     }
 
     /** `feed ls` is a line per feed, tapped to read it, with its counts and settings beside it; `feeds` alone opens the manager. */
@@ -377,7 +405,7 @@ class FeedCommandsTest {
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm"))
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm first"))
         assertEquals(
-            listOf("Usage: feed [add <url>|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]"),
+            listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]"),
             run("feed bogus")
         )
     }

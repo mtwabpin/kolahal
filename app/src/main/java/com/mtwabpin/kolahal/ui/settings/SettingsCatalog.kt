@@ -287,7 +287,6 @@ private val CATEGORIES = listOf(
             ),
             "Refreshing" to listOf(Keys.FEEDS_WIFI),
             "New subscriptions" to listOf(
-                Keys.FEEDS_INTERVAL,
                 Keys.FEEDS_NOTIFY,
             ),
         ),

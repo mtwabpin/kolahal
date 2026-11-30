@@ -85,8 +85,13 @@ class FeedCommands(
             }
 
             "add" -> {
-                val url = args.getOrNull(1) ?: return error("Usage: feed add <url>")
-                val (feed, isNew) = runCatching { subscriptions.subscribe(url) }.getOrElse {
+                val url = args.getOrNull(1) ?: return error("Usage: $ADD_USAGE")
+                // How often it refreshes: an hour unless an interval follows the address, as `feed every` takes it.
+                val every = args.getOrNull(2)
+                val minutes = if (every == null) scheduler.DEFAULT_INTERVAL_MIN
+                else CommandParsing.parseInterval(every)?.takeIf { it > 0 }
+                    ?: return error("Not an interval: $every\nUsage: $ADD_USAGE")
+                val (feed, isNew) = runCatching { subscriptions.subscribe(url, minutes) }.getOrElse {
                     return error(
                         it.message ?: "Invalid URL"
                     )
@@ -288,6 +293,9 @@ class FeedCommands(
     companion object {
         /** The most browser tabs that one `feed open` opens. The other items stay unread. */
         const val MAX_FEED_OPEN = 5
+
+        /** How `feed add` is typed: an address, then how often to refresh it (an hour without one). */
+        private const val ADD_USAGE = "feed add <url> [30m|2h|…]"
 
         /** The hint under "No feed #3": the command that lists the feeds, which Copy gives ([LIST_COPY]). */
         private const val FEEDS_LIST = "'feeds' lists them"

@@ -26,6 +26,9 @@ object FeedScheduler {
     /** Minimum interval for a feed. It is WorkManager's periodic minimum, and it also keeps us polite to servers. */
     const val MIN_INTERVAL_MIN = 15
 
+    /** How often a feed is fetched when it is added without a choice (an OPML import, or `feed add` without an interval). */
+    const val DEFAULT_INTERVAL_MIN = 60
+
     private val network by lazy {
         Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     }

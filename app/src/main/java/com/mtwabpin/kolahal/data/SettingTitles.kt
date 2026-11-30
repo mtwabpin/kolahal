@@ -143,7 +143,6 @@ object SettingTitles {
         "feeds.log-lines" to "Items per feed per refresh",
         "feeds.read-shown" to "Items shown in the log count as read",
         "feeds.backlog-read" to "Mark existing posts read when subscribing",
-        "feeds.interval" to "Refresh interval for new feeds (min)",
         "feeds.notify" to "Notify for new feeds",
         "feeds.wifi" to "Refresh on Wi-Fi only",
     ) + HEADER_MODULES
