@@ -374,11 +374,11 @@ class WidgetHost private constructor(context: Context) {
 
     /**
      * Tells Now playing whether some card in [list] is a Now playing card with album art as
-     * background: only then does it keep the large cover ([MediaRepository.wantLargeCover]). Told
+     * its background ([AlbumArt.BACKGROUND]): only then does it keep the large cover ([MediaRepository.wantLargeCover]). Told
      * only when that changes, so a list without one never starts it.
      */
     private fun tellArt(list: List<PlacedWidget>) {
-        val on = list.any { it.artBackground && WidgetSource.builtinId(it.source) == WidgetSource.MEDIA }
+        val on = list.any { it.art == AlbumArt.BACKGROUND && WidgetSource.builtinId(it.source) == WidgetSource.MEDIA }
         if (on == artTold) return
         artTold = on
         runCatching { MediaRepository.get(app).wantLargeCover(on) }
@@ -773,9 +773,9 @@ class WidgetHost private constructor(context: Context) {
         }
     }
 
-    /** Draws the track's cover behind the whole Now playing card [key] ([MediaArt]), or on play or pause again ([on] false). Only a widget Kolahal draws has it. */
-    fun setArtBackground(key: String, on: Boolean) = update { all ->
-        all.map { if (it.key == key && it.source != null && it.artBackground != on) it.copy(artBackground = on) else it }
+    /** Sets where the Now playing card [key] draws the track's cover ([MediaArt]): nowhere, on play or pause, or behind the whole card. Only a widget Kolahal draws has it. */
+    fun setArt(key: String, art: AlbumArt) = update { all ->
+        all.map { if (it.key == key && it.source != null && it.art != art) it.copy(art = art) else it }
     }
 
     /** Sets the scene drawn behind the widget [key] ([CardScenes]): a scene's name, [CardScenes.NONE], or null for its own. Only a widget Kolahal draws has one. */
@@ -783,9 +783,9 @@ class WidgetHost private constructor(context: Context) {
         all.map { if (it.key == key && it.source != null && it.scene != scene) it.copy(scene = scene) else it }
     }
 
-    /** Gives the widget [key] its own color, shape and parts again, and album art off and its own scene: what its settings page's Reset does. Its look and size stay. */
+    /** Gives the widget [key] its own color, shape and parts again, album art None and its own scene: what its settings page's Reset does. Its look and size stay. */
     fun resetOwn(key: String) = update { all ->
-        all.map { if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), artBackground = false, scene = null, shown = emptySet()) else it }
+        all.map { if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet()) else it }
     }
 
     /** Gives the widget [before] its options back as [before] had them ([PlacedWidget.withOptionsOf]): Undo after [resetOwn]. */

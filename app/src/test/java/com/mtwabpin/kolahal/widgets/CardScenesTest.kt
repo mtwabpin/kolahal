@@ -66,9 +66,9 @@ class CardScenesTest {
     @Test
     fun albumArtWinsWhileThereIsACover() {
         val wide = WidgetSizes.Box.WIDE
-        assertFalse(CardScenes.overArt(MediaArt.ground(on = true, cover = true, WidgetLook.PLAIN, wide)))
-        assertTrue(CardScenes.overArt(MediaArt.ground(on = true, cover = false, WidgetLook.PLAIN, wide)))
-        assertTrue(CardScenes.overArt(MediaArt.ground(on = false, cover = true, WidgetLook.PLAIN, wide)))
+        assertFalse(CardScenes.overArt(MediaArt.ground(AlbumArt.BACKGROUND, cover = true, WidgetLook.PLAIN, wide)))
+        assertTrue(CardScenes.overArt(MediaArt.ground(AlbumArt.BACKGROUND, cover = false, WidgetLook.PLAIN, wide)))
+        assertTrue(CardScenes.overArt(MediaArt.ground(AlbumArt.BUTTON, cover = true, WidgetLook.PLAIN, wide)))
         // The page says so only with both chosen.
         val line = WidgetSettingsWords.sceneLine("pond", null, WidgetLook.PLAIN, art = true)
         assertEquals("Pond\n${CardScenes.ART}", line)
