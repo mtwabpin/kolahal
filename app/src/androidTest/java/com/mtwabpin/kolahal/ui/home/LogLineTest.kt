@@ -465,6 +465,26 @@ class LogLineTest {
         compose.waitUntil(5_000) { bounds(e).left == 0.dp }
     }
 
+    /** A dragged line lifts onto a card in the surface color; let go short of a third, it springs back and does nothing. */
+    @Test
+    fun aDraggedLineLiftsOntoACard() {
+        val e = entry("lift")
+        show { Line(row(e), timeMode = TimeMode.OFF) }
+        line(e).performTouchInput { down(center); moveBy(Offset(width * 0.25f, 0f)) }
+        compose.waitUntil(5_000) { bounds(e).left > 0.dp }
+        val pixels = line(e).captureToImage().toPixelMap()
+        // Halfway along the line: past its text, away from its rounded corners, and still on the screen. The
+        // line moved right, so its end may be past the screen's edge.
+        val at = pixels[pixels.width / 2, pixels.height / 2]
+        val surface = Term.surface
+        assertEquals(surface.red, at.red, 0.02f)
+        assertEquals(surface.green, at.green, 0.02f)
+        assertEquals(surface.blue, at.blue, 0.02f)
+        line(e).performTouchInput { up() }
+        compose.waitUntil(5_000) { bounds(e).left == 0.dp }
+        staysPut()
+    }
+
     /** While a line is dragged, what letting go would do shows where it moved from; brought back, it does nothing. */
     @Test
     fun aDragSaysWhatItWillDo() {
