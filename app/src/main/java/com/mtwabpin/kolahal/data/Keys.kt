@@ -81,7 +81,7 @@ object Keys {
     val HEADER_SHOW = ConfigKey.Bool(
         "header.show",
         false,
-        "Show the header, the line at the top of home: the time, the date, the battery and the parts you chose.\nOff: only the pinned header shows, while music plays or a script is pinned. Open Settings with the settings command"
+        "Show the header, the line at the top of home: the time, the date, the battery and the header modules you chose.\nOff: only the pinned header shows, while music plays or a script is pinned. Open Settings with the settings command"
     )
     val HEADER_BELOW_BAR = ConfigKey.Bool(
         "header.below-bar",
@@ -99,13 +99,13 @@ object Keys {
     val HEADER_LEFT = ConfigKey.Text(
         "header.left",
         "time,date",
-        "The parts on the header's left side, from the left.\n$HEADER_PARTS_HELP",
+        "The header modules on the left side, from the left.\n$HEADER_PARTS_HELP",
         ::headerParts
     )
     val HEADER_RIGHT = ConfigKey.Text(
         "header.right",
         "alarm,todo,battery",
-        "The parts on the header's right side, from the left.\n$HEADER_PARTS_HELP",
+        "The header modules on the right side, from the left.\n$HEADER_PARTS_HELP",
         ::headerParts
     )
     val HEADER_PINNED_SECONDS = ConfigKey.Num(
@@ -1062,11 +1062,11 @@ object Keys {
         // 0.4.16: always on.
         "header.media" to "what's playing always shows in the pinned header, with notification access",
         // 0.4.14: the header is one line, next to the camera.
-        *HEADER_GONE.map { it to "the header is one line: choose its parts with header.left and header.right" }
+        *HEADER_GONE.map { it to "the header is one line: choose its modules with header.left and header.right" }
             .toTypedArray(),
         // 0.4.16: two lists of parts instead of two items.
-        "header.item-1" to "choose the header's parts, on each side, with header.left and header.right (Settings → Header → Arrange the header)",
-        "header.item-2" to "choose the header's parts, on each side, with header.left and header.right (Settings → Header → Arrange the header)",
+        "header.item-1" to "choose the header modules on each side with header.left and header.right (Settings → Header → Arrange the header)",
+        "header.item-2" to "choose the header modules on each side with header.left and header.right (Settings → Header → Arrange the header)",
         *COMPACT_GONE.map { it to "the header is one line, the same while typing" }.toTypedArray(),
         "header.autohide" to "the header is one line and stays as it is",
         "header.icons" to "the header shows icons",
@@ -1191,7 +1191,7 @@ object Keys {
 }
 
 private const val HEADER_PARTS_HELP =
-    "Any of time, date, battery, alarm (the next one), todo (open todos), network, unlocks (today's count), profiles (work and private), settings (a button), memory (in use), storage (free), speed (download and upload) and temperature (the battery's), separated by commas.\nA part shows on one side at most.\nFor an empty side, write none"
+    "Any of time, date, battery, alarm (the next one), todo (open todos), network, unlocks (today's count), profiles (work and private), settings (a button), memory (in use), storage (free), speed (download and upload) and temperature (the battery's), separated by commas.\nA header module shows on one side at most.\nFor an empty side, write none"
 
 /** The parts in [raw] (separated by commas, spaces or both) as a header side's value. Returns none for an empty side, or null for an unknown or repeated part. */
 internal fun headerParts(raw: String): String? {

@@ -25,7 +25,7 @@ todo clear                # delete all finished items
 - `<n>` is the number that `todo` shows. After you type `todo done `, the suggestion strip lists the open items.
   So you rarely need to remember numbers.
 - If your todo starts with a subcommand word (`all`, `done`, `clear`, …), use `todo add …`.
-- The header can have a `todo` part. By default it is on the header's right side (`header.right`).
+- The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
 ## Notes

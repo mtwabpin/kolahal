@@ -274,7 +274,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     GuiTheme {
         GuiListPage(
             title = { Text("Arrange the header") },
-            subtitle = { Text("Drag a part by its handle; past a heading, it goes to that side") },
+            subtitle = { Text("Drag a module by its handle; past a heading, it goes to that side") },
             onBack = vm::closeScreen,
             pinned = { HeaderPreview(vm) },
             state = list,
@@ -417,7 +417,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
             }
             item(key = "hint") {
                 Spacer(Modifier.height(8.dp))
-                PageHint("Each side shows its parts from the left. What doesn't fit goes from the middle out, so the outermost parts stay longest. Terminal: config header.left, config header.right")
+                PageHint("Each side shows its modules from the left. What doesn't fit goes from the middle out, so the outermost modules stay longest. Terminal: config header.left, config header.right")
             }
         }
     }
