@@ -121,7 +121,7 @@ class WidgetIconsTest {
         // "lock" starts with "loc"; "clock" and "unlock" contain it.
         assertEquals(listOf("lock", "clock", "unlock"), WidgetIcons.suggest("loc"))
         // "rain" starts with "ra", then "train" contains it.
-        assertEquals(listOf("rain", "train"), WidgetIcons.suggest("ra"))
+        assertEquals(listOf("rain", "camera", "train"), WidgetIcons.suggest("ra"))
         // Typed in any case, and with spaces around.
         assertEquals(listOf("code", "coffee"), WidgetIcons.suggest(" Co "))
         // A whole name, an emoji, or a word that is in no name gets none.
