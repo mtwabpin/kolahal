@@ -1,0 +1,4 @@
+What's new:
+• Each header module has its own settings page: what a tap on it runs, and for memory, storage, speed, temperature and time what they show and when they change color.
+• The header's parts are now called header modules.
+• The speed module no longer keeps room for longer figures.
