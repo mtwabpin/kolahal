@@ -556,6 +556,43 @@ class LibraryWidgetsTest {
         )
     }
 
+    /**
+     * With a daily limit, both screen-time charts draw it as their goal, in minutes as their bars
+     * are; without one, no goal. `goal` needs Kolahal 0.5.28, so both scripts ask for it.
+     */
+    @Test
+    fun screenTimeLimitIsTheGoal() {
+        for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
+            val code = sourceFile("src/main/assets/library/$file").readText()
+            assertEquals(file, "0.5.28", ScriptMeta.requires(code))
+            assertTrue(file, code.contains("goal = ") && code.contains("{ value = ") && code.contains("label = \"Limit\" } or nil,"))
+        }
+        // 3h limit, today 3h 22m: a bar over the line.
+        fun card(file: String, goal: Map<*, *>?) = fromLua(
+            file,
+            luaTable(
+                "title" to "Screen time",
+                "icon" to "timer",
+                "value" to "3h 22m",
+                "label" to "22m over",
+                "points" to luaList(200.0, 150.0, 202.0),
+                "style" to "bars",
+                "min" to 0.0,
+                "labels" to luaList("Tue", "Today"),
+                "summary" to "Tue 3h 20m, Wed 2h 30m, Today 3h 22m",
+                "goal" to goal,
+                "staleAfter" to 900.0,
+                "tap" to luaTable("args" to "today", "page" to "log", "label" to "Show today's apps"),
+            ),
+        ) as WidgetSpec.Chart
+        for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
+            val limited = card(file, luaTable("value" to 180.0, "label" to "Limit"))
+            assertEquals(WidgetSpec.ChartGoal(180f, "Limit"), limited.goal)
+            // No limit: `goal = nil` leaves the field out, as before.
+            assertEquals(null, card(file, null).goal)
+        }
+    }
+
     /** Data this month: a bar toward the plan, red when the pace is over it; with no plan, or on Android 9, a number. */
     @Test
     fun dataMonth() {

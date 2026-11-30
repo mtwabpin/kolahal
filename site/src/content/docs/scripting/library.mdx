@@ -566,13 +566,14 @@ doesn't use the network.
 
 **Screen time**: a [widget](#widgets) with today's screen time, large, over a bar for each of the
 last 7 days, the oldest first. It doesn't use the network. It needs `@uses usage` ("Your app usage")
-and usage access for Kolahal (`allow usage`).
+and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.28 and later.
 
 - The days are the ones Android has usage data for: on a phone that keeps less than a week, there
   are fewer bars.
 - With a [daily limit](/guides/apps/#daily-limits) for screen time, the label under the time says
-  what is left ("1h 12m left") or how far over you are ("22m over"), and the card is in the
-  warning color from the limit.
+  what is left ("1h 12m left") or how far over you are ("22m over"), the card is in the
+  warning color from the limit, and the limit is a dashed line across the bars, so the days over
+  it stand above it.
 - A 2x2 card in the Plain or Tonal look names the app you used most today on its last line
   ("Maps 48m").
 - A tap on the card logs the apps you used most today, each with its bar, and home turns to the
@@ -583,10 +584,12 @@ and usage access for Kolahal (`allow usage`).
 
 **Screen time by month**: a [widget](#widgets) with your screen time a day, large, over a bar for
 each month Android keeps (about 6), the oldest first. It doesn't use the network. It needs `@uses usage`
-("Your app usage") and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.15 and later.
+("Your app usage") and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.28 and later.
 
 - The numbers are the ones `usage month` shows: Android's own totals, about right, not exact.
   Android starts each month where the one before ended, not on the 1st, so the dates are its own.
+- With a [daily limit](/guides/apps/#daily-limits) for screen time, the limit is a dashed line
+  across the bars, so the months whose average day went over it stand above it.
 - A tap on the card logs a row for each month (its dates, its total and its time a day), and home
   turns to the log. `script run screen-time-months` logs them too.
 

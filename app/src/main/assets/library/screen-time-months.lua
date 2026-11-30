@@ -2,16 +2,18 @@
 -- @title Screen time by month
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget chart 2x2
 -- @uses usage
 -- @tags screen time, usage, chart
--- @requires 0.5.15
+-- @requires 0.5.28
 --
 -- Its widget, once you placed it on the widgets page, shows your screen time a day over the months
 -- Android keeps (about 6), large, over a bar for each month, the oldest first: the same numbers as
 -- the usage month command. Android starts each month where the one before ended, not on
--- the 1st, so the dates are its own. A tap on it logs a row for each month.
+-- the 1st, so the dates are its own. With a daily limit for screen time (config set
+-- usage.screen-time-limit 180, in minutes), the limit shows as a dashed line across the bars, so
+-- the months whose average day went over it stand above it. A tap on it logs a row for each month.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), or you (nil).
@@ -42,6 +44,9 @@ if s == nil then
 end
 
 local rows = s.rows
+-- Your daily limit for screen time in minutes, nil without one: a line on the card.
+local today = usage.today(1)
+local limit = today and today.limit
 
 if widget then
   if #rows == 0 then
@@ -62,7 +67,10 @@ if widget then
       style = "bars",
       min = 0,
       labels = { day(rows[1].from), last.current and "Now" or day(last.from) },
-      summary = table.concat(said, ", "),
+      -- A screen reader hears the limit first, then each month.
+      summary = (limit and "Limit " .. duration(limit) .. " a day. " or "") .. table.concat(said, ", "),
+      -- Your daily limit as a dashed line, in minutes a day as the bars are; none without a limit.
+      goal = limit and { value = limit, label = "Limit" } or nil,
       -- Months move slowly: a new look when the card shows after an hour.
       staleAfter = 60 * 60,
       tap = tap,
