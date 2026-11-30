@@ -167,13 +167,14 @@ internal class PickerScriptRow(
 }
 
 /**
- * The widgets your scripts have, by title: one for each script with a `@widget` line.
+ * The widgets your scripts have, by title: one for each script that is on and has a `@widget` line.
+ * A switched-off script offers none: its card would never fill.
  *
  * [scripts] are the scripts as the view model has read them ([WidgetScript]). No code is read here,
  * so this is cheap enough for the main thread.
  */
 internal fun pickerScriptRows(scripts: Collection<WidgetScript>): List<PickerScriptRow> =
-    scripts.mapNotNull { s ->
+    scripts.filter { it.enabled }.mapNotNull { s ->
         val title = s.title ?: s.name
         s.widget?.let { w ->
             PickerScriptRow(

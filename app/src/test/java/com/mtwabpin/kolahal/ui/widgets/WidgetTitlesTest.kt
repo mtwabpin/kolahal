@@ -9,13 +9,13 @@ import org.junit.Test
 
 /** The Widgets screen names a widget Kolahal draws itself by its script ([sourceTitle]). */
 class WidgetTitlesTest {
-    private fun script(name: String, code: String) = Script(
+    private fun script(name: String, code: String, enabled: Boolean = true) = Script(
         1,
         name,
         ScriptLang.LUA,
         code,
         0,
-        enabled = true,
+        enabled = enabled,
         notify = false,
         lastRun = null,
         lastStatus = null
@@ -133,6 +133,20 @@ class WidgetTitlesTest {
             rows.filter { it.search.contains("stat ") || it.search.endsWith("stat") }
                 .map { it.source })
         assertEquals(emptyList<String>(), pickerScriptRows(emptyList()).map { it.source })
+    }
+
+    /** A switched-off script offers no widget to add: its card would never fill. */
+    @Test
+    fun thePickerLeavesOutSwitchedOffScripts() {
+        val rows = pickerScriptRows(
+            WidgetScriptReader().read(
+                listOf(
+                    script("air", "-- @title Air\n-- @widget progress 1x1\nwidget.show{}"),
+                    script("off", "-- @title Off\n-- @widget stat\nwidget.show{}", enabled = false),
+                )
+            ).values
+        )
+        assertEquals(listOf("air"), rows.map { it.script })
     }
 
     /**
