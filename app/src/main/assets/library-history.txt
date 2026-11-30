@@ -130,6 +130,7 @@ habit.lua eae20eb3462c574f
 headlines.js 289c4d79253585b4
 headlines.js a632e4f4ab80e6c6
 headlines.js b3868809e6a33d18
+headlines.js d76ffc6f427beb5f
 hn.lua 022db4083bfb71fd
 hn.lua 07f1fc775735591e
 hn.lua 23d2bbbed84c5e9c
@@ -210,6 +211,7 @@ releases.lua b49a1180e2be7a4b
 releases.lua bcfb61927e536ad3
 releases.lua c94a0f2b3907e6f8
 releases.lua c9510e74ea35cf22
+releases.lua cd5b00113c604d39
 releases.lua d90cc1b7b42dcf71
 releases.lua dd263f6d062f3725
 releases.lua e4ba66eeeddedf65
