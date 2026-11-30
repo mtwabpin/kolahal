@@ -97,6 +97,7 @@ object WidgetFields {
     val ROW: List<WidgetField> = listOf(
         f("title"), f("detail"), f("trailing"), f("icon"), f("color"), f("tap"), f("done"),
         f("range", "drawn as a bar", inner = RANGE, many = false),
+        f("image", "an https link to a small picture at the row's start, on a large card"),
     )
 
     /** The big line over a list's rows. */
@@ -106,6 +107,7 @@ object WidgetFields {
         f("items", inner = ROW),
         f("empty"),
         f("lead", "a big line over the rows", inner = LEAD, many = false),
+        f("avatars", "true: the rows' pictures are round"),
     )
 
     /** A progress widget's bar or ring. */

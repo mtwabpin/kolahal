@@ -183,7 +183,8 @@ sealed interface WidgetSpec {
     /**
      * One row of [Rows]. With [done] (true or false) the row has a checkbox, ticked or not, for a todo
      * or a habit. With null it has none. With a [range], the row has a bar from its low to its high,
-     * on one scale with the other rows' bars.
+     * on one scale with the other rows' bars. [image] is a picture's https link, drawn small at the
+     * row's start on a large card (RowPicture); home fetches it.
      */
     data class Row(
         val title: String,
@@ -194,6 +195,7 @@ sealed interface WidgetSpec {
         val tap: WidgetTap? = null,
         val done: Boolean? = null,
         val range: Range? = null,
+        val image: String? = null,
     )
 
     /**
@@ -209,12 +211,16 @@ sealed interface WidgetSpec {
      */
     data class Lead(val value: String, val unit: String? = null, val label: String? = null)
 
-    /** Kind `list`: rows, and perhaps a [lead] over them. [empty] is what to say with no rows. */
+    /**
+     * Kind `list`: rows, and perhaps a [lead] over them. [empty] is what to say with no rows. With
+     * [avatars], the rows' pictures ([Row.image]) are round, as people's are.
+     */
     data class Rows(
         override val base: WidgetBase,
         val items: List<Row>,
         val empty: String? = null,
-        val lead: Lead? = null
+        val lead: Lead? = null,
+        val avatars: Boolean = false,
     ) : WidgetSpec
 
     /**
@@ -495,8 +501,8 @@ sealed interface WidgetSpec {
  *   the wrong type, a needed field that is missing, a number that isn't finite, a color that isn't
  *   a role, a style that isn't one of its words, a tap without exactly one of `args` and `url`, a
  *   link that isn't a web link, a text or a description far longer than `widget.show` allows.
- * - A picture's link must start with `https://` and have at most [MAX_LINK] characters, and
- *   its `alt` text must not be blank. `widget.show` refuses the same ([isHttps]). A tap's link has
+ * - A picture's link (an `image` card's, a list row's) must start with `https://` and have at
+ *   most [MAX_LINK] characters, and an `image` card's `alt` text must not be blank. `widget.show` refuses the same ([isHttps]). A tap's link has
  *   the same limit.
  * - A text with a style marker in it is refused, except in the few fields that may have styles
  *   ([WidgetParser.STYLED]). Such a field passes through [StyledText.inline] again, so no stored
@@ -668,6 +674,7 @@ object WidgetJson {
                                 "value" to number(r.value)
                             )
                         },
+                        "image" to it.image,
                     )
                 },
                 "empty" to spec.empty,
@@ -678,6 +685,7 @@ object WidgetJson {
                         "label" to it.label
                     )
                 },
+                "avatars" to flag(spec.avatars),
             )
 
             is WidgetSpec.Progress -> fields(
@@ -910,6 +918,10 @@ object WidgetJson {
     private fun Map<*, *>.picture(key: String): String =
         needText(key).also { if (!isHttps(it) || it.length > MAX_LINK) odd() }
 
+    /** The same, where it may be left out: a list row's picture. */
+    private fun Map<*, *>.pictureOrNull(key: String): String? =
+        if (this[key] == null) null else picture(key)
+
     private fun Map<*, *>.tap(key: String): WidgetTap? {
         val m = obj(this[key] ?: return null)
         val args = m.text("args")
@@ -979,6 +991,7 @@ object WidgetJson {
                         r.tap("tap"),
                         r.flagOrNull("done"),
                         r["range"]?.let { raw -> range(obj(raw)) },
+                        r.pictureOrNull("image"),
                     )
                 },
                 empty = m.text("empty")?.let(StyledText::capitalized),
@@ -989,6 +1002,7 @@ object WidgetJson {
                         it.text("label")?.let(StyledText::capitalized)
                     )
                 },
+                avatars = m.flag("avatars"),
             )
 
             WidgetKind.PROGRESS -> {

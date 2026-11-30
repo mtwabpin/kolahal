@@ -579,6 +579,75 @@ internal object ReferenceExamplesVariants {
             )
         },
         Widget(
+            "list-pictures", WidgetKind.LIST, WidgetSize.S4X2, "List",
+            lua = """
+            widget.show{
+              kind = "list",
+              title = "Calls",
+              avatars = true,
+              items = {
+                {
+                  title = "Sam",
+                  detail = "Missed · mobile",
+                  trailing = "09:12",
+                  image = "https://example.com/people/sam.jpg",
+                },
+                {
+                  title = "Ana",
+                  detail = "12 min · work",
+                  trailing = "08:40",
+                  image = "https://example.com/people/ana.jpg",
+                },
+                {
+                  title = "Lee",
+                  detail = "3 min · mobile",
+                  trailing = "Mon",
+                  image = "https://example.com/people/lee.jpg",
+                },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "list",
+              title: "Calls",
+              avatars: true,
+              items: [
+                {
+                  title: "Sam",
+                  detail: "Missed · mobile",
+                  trailing: "09:12",
+                  image: "https://example.com/people/sam.jpg",
+                },
+                {
+                  title: "Ana",
+                  detail: "12 min · work",
+                  trailing: "08:40",
+                  image: "https://example.com/people/ana.jpg",
+                },
+                {
+                  title: "Lee",
+                  detail: "3 min · mobile",
+                  trailing: "Mon",
+                  image: "https://example.com/people/lee.jpg",
+                },
+              ],
+            });
+            """,
+            of = "list", variant = "With pictures",
+        ) { _, _ ->
+            // The reference fetches nothing: each row shows its first letter where its picture goes.
+            WidgetSpec.Rows(
+                WidgetBase(title = "Calls"),
+                listOf(
+                    WidgetSpec.Row("Sam", detail = "Missed · mobile", trailing = "09:12", image = "https://example.com/people/sam.jpg"),
+                    WidgetSpec.Row("Ana", detail = "12 min · work", trailing = "08:40", image = "https://example.com/people/ana.jpg"),
+                    WidgetSpec.Row("Lee", detail = "3 min · mobile", trailing = "Mon", image = "https://example.com/people/lee.jpg"),
+                ),
+                avatars = true,
+            )
+        },
+        Widget(
             "progress-bars", WidgetKind.PROGRESS, WidgetSize.S2X1, "Progress",
             lua = """
             widget.show{

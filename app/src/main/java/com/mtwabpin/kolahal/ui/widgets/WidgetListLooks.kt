@@ -72,7 +72,8 @@ private val BOLD_LINE = 44.dp
  * the list's lead) large, then as many rows as fit as plain lines. Every row keeps its own tap.
  * Rows with a range have a bar ([boldBars]): a line before its end text, the first row at the end
  * of its second line, all in one column. The card's badge is at the title's end, before "+3 more",
- * where the title leaves it room.
+ * where the title leaves it room. In a large card the first row has its picture ([RowPictures.BOLD_DP])
+ * before its words, after its checkbox; it gives way to that row's bar.
  */
 @Composable
 private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -130,7 +131,10 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         // The first row's second line: its detail and its end text.
         val second =
             first?.let { listOfNotNull(it.detail, it.trailing).joinToString(" · ") }.orEmpty()
-        val (bars, firstBar) = boldBars(first, second, shown, maxWidth, lineStyle, endStyle)
+        val large = box == WidgetSizes.Box.LARGE
+        val pictureRoom = if (large && first?.image != null) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).dp else 0.dp
+        val (bars, firstBar, pictured) =
+            boldBars(first, second, shown, maxWidth, lineStyle, endStyle, pictureRoom)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BadgedLine(badge, role, Modifier.weight(1f)) {
@@ -153,19 +157,19 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         .padding(start = 8.dp)
                 )
             }
-            val large = box == WidgetSizes.Box.LARGE
             if (first != null) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = if (large) 8.dp else 2.dp)
-                        .then(rowPress(first, onTap))
-                ) {
+                val firstColor = first.color?.let { k -> colorOf(k) } ?: role
+                val press = Modifier
+                    .fillMaxWidth()
+                    .padding(top = if (large) 8.dp else 2.dp)
+                    .then(rowPress(first, onTap))
+                // With its picture, the row's checkbox comes before the picture, not before its title.
+                val words: @Composable (Modifier) -> Unit = { modifier -> Column(modifier) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        first.done?.let {
+                        if (!pictured) first.done?.let {
                             RowCheck(
                                 it,
-                                first.color?.let { k -> colorOf(k) } ?: role,
+                                firstColor,
                                 Modifier.padding(end = 8.dp))
                         }
                         Text(
@@ -196,7 +200,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             RangeSlot(
                                 first.copy(trailing = null),
                                 bars,
-                                first.color?.let { colorOf(it) } ?: role,
+                                firstColor,
                                 c.card,
                                 endStyle,
                                 c.muted)
@@ -211,7 +215,18 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
-                }
+                } }
+                if (pictured) Row(press, verticalAlignment = Alignment.CenterVertically) {
+                    first.done?.let { RowCheck(it, firstColor, Modifier.padding(end = 8.dp)) }
+                    RowPicture(
+                        first,
+                        RowPictures.BOLD_DP.dp,
+                        RowPictures.shape(spec.avatars),
+                        role,
+                        Modifier.padding(end = BOLD_PICTURE_GAP.dp)
+                    )
+                    words(Modifier.weight(1f))
+                } else words(press)
             } else if (lead != null) {
                 Box(
                     Modifier
@@ -289,13 +304,23 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
     }
 }
 
+/** The room after Bold's first row's picture, in dp. */
+private const val BOLD_PICTURE_GAP = 12
+
+/**
+ * What Bold's list draws of its bars and its first row's picture ([boldBars]): the [bars], whether
+ * the [first] row has its bar too, and whether it has its [picture].
+ */
+private data class BoldBars(val bars: RangeBars?, val first: Boolean, val picture: Boolean)
+
 /**
  * The bars of Bold's list ([RangeBars]), [width] wide: its [lines] under the [first] row, and that
- * row itself, which has its bar at the end of its [second] line. True with the bars when the first
- * row has its bar too.
+ * row itself, which has its bar at the end of its [second] line.
  * - All the bars are in one column. So the first row's second line counts as words, as the lines'
  *   titles do: a checkbox takes 26 dp before a line's title.
- * - When the second line leaves no room, only the lines have bars. Bold's rows have no icons.
+ * - When the second line leaves no room, only the lines have bars. Bold's lines have no icons.
+ * - The first row's picture takes [picture] before its second line (0 for none). It gives way
+ *   first: the row has its bar without its picture where both don't fit.
  */
 @Composable
 private fun boldBars(
@@ -304,20 +329,25 @@ private fun boldBars(
     lines: List<WidgetSpec.Row>,
     width: Dp,
     lineStyle: TextStyle,
-    endStyle: TextStyle
-): Pair<RangeBars?, Boolean> {
+    endStyle: TextStyle,
+    picture: Dp = 0.dp
+): BoldBars {
+    val pictured = picture > 0.dp
     val rows = listOfNotNull(first) + lines
-    if (rows.none { it.range != null }) return null to false
+    if (rows.none { it.range != null }) return BoldBars(null, false, pictured)
     val check = if (lines.any { it.done != null }) 26.dp else 0.dp
     val titles =
         if (lines.isEmpty()) 0.dp else widestText(lines.map { it.title }, lineStyle) + check
     val trailing = widestText(lines.mapNotNull { it.trailing }, endStyle)
     if (first?.range != null) {
-        val words = maxOf(titles, widestText(listOf(second), MaterialTheme.typography.bodySmall))
-        rangeBars(rows, width, words, trailing, 0.dp)?.let { return it to true }
+        val words = widestText(listOf(second), MaterialTheme.typography.bodySmall)
+        rangeBars(rows, width, maxOf(titles, words + picture), trailing, 0.dp)
+            ?.let { return BoldBars(it, true, pictured) }
+        if (pictured) rangeBars(rows, width, maxOf(titles, words), trailing, 0.dp)
+            ?.let { return BoldBars(it, true, false) }
     }
-    if (lines.none { it.range != null }) return null to false
-    return rangeBars(rows, width, titles, trailing, 0.dp) to false
+    if (lines.none { it.range != null }) return BoldBars(null, false, pictured)
+    return BoldBars(rangeBars(rows, width, titles, trailing, 0.dp), false, pictured)
 }
 
 /**
@@ -374,6 +404,16 @@ private fun RowMark(
             }
         }
     }
+}
+
+/**
+ * What starts a row of Split or Shape that has its picture ([RowPicture]): its checkbox, if it has
+ * one, [gap] before the picture, then the picture, [side] across in [shape].
+ */
+@Composable
+private fun PicturedMark(row: WidgetSpec.Row, role: Color, shape: Shape, side: Dp, gap: Dp) {
+    row.done?.let { RowCheck(it, row.color?.let { k -> colorOf(k) } ?: role, Modifier.padding(end = gap)) }
+    RowPicture(row, side, shape, role)
 }
 
 /**
@@ -443,6 +483,8 @@ private fun RowWords(
  * - with its mark ([RowMark]), [start], the mark and [gap]. The mark is a rank [side] across, or an
  *   icon: in a shape of that side with [inShape], else as wide as it is drawn. The marks give way
  *   to the bars.
+ * - with its picture, when the rows have them ([picture] across, else 0): after its checkbox or
+ *   [start], then [gap]. It gives way to the bars as a mark does; a checkbox stays.
  * - without, [start].
  */
 @Composable
@@ -455,12 +497,14 @@ private fun lookBars(
     gap: Dp,
     style: TextStyle,
     inShape: Boolean,
-    details: Boolean
+    details: Boolean,
+    picture: Dp = 0.dp
 ): RangeBars? {
     if (rows.none { it.range != null }) return null
     val type = MaterialTheme.typography
     val icon = if (inShape) side else iconWidth(rows, type.titleMedium)
     fun marked(r: WidgetSpec.Row) = when {
+        picture > 0.dp && r.image != null -> (if (r.done != null) checked else start) + picture + gap
         r.done != null -> checked
         r.icon != null -> start + icon + gap
         else -> start + side + gap
@@ -511,7 +555,8 @@ private fun LeadWords(
  * beside it; a small one has the rows alone. Rows with a range have a bar before their end text
  * ([RangeBars]), where the tiles have room: the ranks give way first. A small card's rows have
  * their titles alone, so no bars either. The card's badge is in the title's tile, at the title's
- * end (before "+3 more"), where the title leaves it room.
+ * end (before "+3 more"), where the title leaves it room. In a large card a row's picture
+ * ([RowPictures.SPLIT_DP]) takes its rank's place, after its checkbox; it gives way as the ranks do.
  */
 @Composable
 private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -533,6 +578,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     ((maxHeight - 40.dp - leadRoom) / (44.dp + gap)).toInt().coerceIn(0, items.size)
                 val more = items.size - fit
                 val count = 1 + (if (lead != null) 1 else 0) + fit
+                val picture = if (items.take(fit).any { it.image != null }) RowPictures.SPLIT_DP.dp else 0.dp
                 // A row's words start 10 dp in, after its mark: a check at 6 dp, or a rank at 10 dp. Its end has 16 dp.
                 val bars = lookBars(
                     items.take(fit),
@@ -543,7 +589,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     gap = 10.dp,
                     rowStyle,
                     inShape = false,
-                    details = details
+                    details = details,
+                    picture = picture
                 )
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     // The last tile takes what is left, so the tiles reach the card's bottom.
@@ -617,7 +664,13 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         ), verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val marked = bars?.marks != false || row.done != null
-                                    if (marked) RowMark(
+                                    if (picture > 0.dp && row.image != null && bars?.marks != false) PicturedMark(
+                                        row,
+                                        role,
+                                        RowPictures.shape(spec.avatars),
+                                        picture,
+                                        10.dp
+                                    ) else if (marked) RowMark(
                                         i,
                                         row,
                                         role,
@@ -809,7 +862,9 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
  * its rank in a small shape: a cookie, a clover, a sun, in turn. A list's lead is in a cookie.
  * Rows with a range have a bar before their end text ([RangeBars]) where they have room: the
  * shapes give way first. A large card has the card's badge at the title's end, before "+3 more",
- * where the title leaves it room; the others have no title line, and no badge.
+ * where the title leaves it room; the others have no title line, and no badge. In a large card a
+ * row's picture is cut to its rank's shape, in its place, after its checkbox; it gives way as the
+ * shapes do.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -849,6 +904,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         val leadSide = minOf(leadHeight, 64.dp)
         val style =
             if (box == WidgetSizes.Box.SMALL) type.bodySmall.copy(fontWeight = FontWeight.SemiBold) else rowStyle
+        val picture = if (large && items.take(fit).any { it.image != null }) mark else 0.dp
         // A row's words start 10 dp after its shape, or after its checkbox.
         val bars = lookBars(
             items.take(fit),
@@ -859,7 +915,8 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             gap = 10.dp,
             style,
             inShape = true,
-            details = details
+            details = details,
+            picture = picture
         )
         Column(Modifier.fillMaxSize()) {
             if (large) {
@@ -945,7 +1002,13 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val marked = bars?.marks != false || row.done != null
-                            if (marked) RowMark(
+                            if (picture > 0.dp && row.image != null && bars?.marks != false) PicturedMark(
+                                row,
+                                role,
+                                rankPolygon(i).toShape(),
+                                picture,
+                                10.dp
+                            ) else if (marked) RowMark(
                                 i,
                                 row,
                                 role,

@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.28, 741a6bd23d7b), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.28, 381a051eabe5), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -126,6 +126,7 @@ const SINCE = {
   widgetFields: '0.5.22', // the widget fields of WIDGET_FIELDS_NEW
   versusFields: '0.5.23', // the versus fields of VERSUS_FIELDS_NEW
   chartFields: '0.5.28', // the chart fields of CHART_FIELDS_NEW
+  listFields: '0.5.28', // the list fields of LIST_FIELDS_NEW
   unlockLimit: '0.5.28', // device.unlockLimit
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
@@ -165,6 +166,15 @@ const VERSUS_FIELDS_NEW = [
 const CHART_FIELDS_NEW = [
   [new RegExp(`${NOT_DECLARED}marks["']?\\s*[:=](?!=)`), 'a chart\'s marks', ['chart']],
   [new RegExp(`${NOT_DECLARED}goal["']?\\s*[:=](?!=)`), 'a chart\'s goal', ['chart']],
+];
+// Widgets of Kolahal 0.5.28 too: a list row's image (an https link to a small picture at its start) and the
+// list's avatars (true: the pictures are round), each found in the code with its field, in a script whose
+// @widget line names list, as `image` is also an image card's field and a log line's. An older Kolahal refuses
+// them: "item 1 of items: no field 'image'". Whether the link is https is Kolahal's to check when the script
+// runs: it is seldom written out in the code.
+const LIST_FIELDS_NEW = [
+  [new RegExp(`${NOT_DECLARED}image["']?\\s*[:=](?!=)`), 'a list row\'s image', ['list']],
+  [new RegExp(`${NOT_DECLARED}avatars["']?\\s*[:=](?!=)`), 'a list\'s avatars', ['list']],
 ];
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
@@ -578,6 +588,8 @@ function libraryIssues(name, code, lang) {
       if (versus.length) needs(widget.line, `It uses ${versus.join(', ')}`, SINCE.versusFields);
       const chart = CHART_FIELDS_NEW.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
       if (chart.length) needs(widget.line, `It uses ${chart.join(', ')}`, SINCE.chartFields);
+      const list = LIST_FIELDS_NEW.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
+      if (list.length) needs(widget.line, `It uses ${list.join(', ')}`, SINCE.listFields);
     }
   }
 

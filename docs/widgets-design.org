@@ -118,7 +118,7 @@ Built, and not in the design:
   line), =lead= and a row's =range= on =list=, =style = "dots"= on =chart=, and =id= on an
   agenda's event (taken and not kept). In 0.5.22: =badge= and =footer= on every kind (=badge= not on
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
-  stages and a versus side's =detail=. In 0.5.28: a chart's =marks= and =goal=. =icon= takes a name from 63 line icons
+  stages and a versus side's =detail=. In 0.5.28: a chart's =marks= and =goal=, a list row's =image= and the list's =avatars=. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
 - *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never
@@ -1140,7 +1140,7 @@ kind ([[*What starts a run][What starts a run]]), so each entry names only what 
   height evenly, up to 56 dp: three days of a forecast fill a 2×2 card. Rows under a =lead= keep
   their height.
 - Fields :: =items= (needed, may be empty; the first 12 are kept): each ~{ title, detail,
-  trailing, icon, color, tap, done, range }~, with only =title= needed. A row's =title= (up to 80),
+  trailing, icon, color, tap, done, range, image }~, with only =title= needed. A row's =title= (up to 80),
   =detail= (up to 120) and =trailing= (up to 24) may have styles. =empty=: what to say with no rows
   ("Nothing new"). =lead= ~{ value, unit, label }~: a big line over the rows (the Reminders card's
   next reminder). A small or a wide card shows the lead alone. (=lead= was not in the design.)
@@ -1149,6 +1149,25 @@ kind ([[*What starts a run][What starts a run]]), so each entry names only what 
   high, between its title and its =trailing= text, with a dot at =value=. The bars of the rows shown
   share one scale and one column, so the forecast's days compare at a glance. Where a row is
   narrow, its icon gives way first, then the bar; the texts stay.
+- Pictures (0.5.28) :: =image= on an item: a picture's link, which must start with =https://=
+  (as an =image= card's; at most 2000 characters, never cut). The list's =avatars= (true or false)
+  makes the pictures round; else they are rounded squares, 8 dp corners. A large card only: a 1×1
+  or a wide card shows its lead, or rows too low for one. Plain and Tonal: in the icon's place,
+  10 dp before the words; its side is the row's height less 12 dp, from 24 to 40 dp (32 in a 44 dp
+  row), and 24 dp under 200 dp wide; the row's icon or color dot is left out. Split: in the rank
+  chip's place, 28 dp. Shape: cut to the row's rank shape, in its place and size. Bold: its large
+  first row only, 40 dp, 12 dp before its words; Bold's lines get none. With =done= the checkbox
+  comes first, then the picture. Where range bars need the room, pictures give way first, as icons
+  do (Bold: the first row keeps its bar and loses its picture). While loading or failed: the row's
+  icon, else the title's first letter or digit in capitals, in the row's color (or the card's) on
+  its container, in the same shape: never a spinner or a hole. Loading is the =image= card's
+  (=LogImages=): only while the page is in view, https only, at most 10 MB, on the disk cache, two
+  at a time, decoded off the main thread for the size it is drawn at (=WidgetWords.pictureSize=:
+  at most twice the side across and twice its pixels, so a cropped picture stays sharp), into the
+  cards' bounded memory cache; a link that gave no picture waits 10 minutes. Only the rows drawn
+  fetch theirs, so a card fetches at most as many as it shows (12 at most). The picture is
+  decorative: a screen reader hears the row's words. Not set: the rows as before.
+  ([[src:ui/widgets/RowPictures.kt::internal object RowPictures][RowPictures]].)
 - When small :: 2×2 shows 3 rows without their second line.
 - Data :: Any script. Built-in: Todos, Reminders (phase 2).
 - Taps :: Each row, and the card.
