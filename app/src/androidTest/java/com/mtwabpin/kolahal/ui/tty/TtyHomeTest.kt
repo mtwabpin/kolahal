@@ -308,6 +308,27 @@ class TtyHomeTest {
         compose.runOnIdle { assertEquals("", vm.input.text) }
     }
 
+    /**
+     * Memory, storage and the temperature on the grid, once chosen: each with its figure in its
+     * text, and the GUI's words for a screen reader.
+     */
+    @Test
+    fun theMonitorPartsShowOnTheGrid() {
+        config.set(Keys.HEADER_SHOW, "on")
+        config.set(Keys.HEADER_LEFT, "memory,storage")
+        config.set(Keys.HEADER_RIGHT, "temperature")
+        show()
+        fun shows(tag: String, text: String, words: String) = compose.onAllNodes(
+            hasTestTag(tag) and SemanticsMatcher("shows $text, says $words") { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex(text).matches(it.text) } &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { Regex(words).matches(it) }
+            },
+        ).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(5_000) { shows("header-memory", "\\d+%", "memory \\d+% in use(, low)?") }
+        compose.waitUntil(5_000) { shows("header-storage", "[\\d.]+[BKMGT]", "[\\d.]+ (bytes?|KB|MB|GB|TB) free") }
+        compose.waitUntil(5_000) { shows("header-temperature", "-?\\d+°", "battery -?\\d+ degrees?") }
+    }
+
     /** `tty.suggestions`: the GUI's list by default, the grid's once set. A tap picks in both. */
     @Test
     fun theSuggestionsAreTheGuisOrTheGrids() {

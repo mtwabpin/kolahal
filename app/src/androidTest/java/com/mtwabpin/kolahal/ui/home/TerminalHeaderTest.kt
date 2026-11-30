@@ -11,7 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -120,6 +124,8 @@ class TerminalHeaderTest {
         compose.onNodeWithTag("header-todo").assertExists()
         compose.onNodeWithText("50%").assertExists()
         compose.onNodeWithTag("header").assertHeightIsEqualTo(line() + 12.dp)
+        // The monitor parts show only once chosen.
+        for (part in listOf("memory", "storage", "speed", "temperature")) compose.onNodeWithTag("header-$part").assertDoesNotExist()
         // All on the one line.
         val tops =
             listOf("header-time", "header-date", "header-alarm", "header-todo", "header-battery")
@@ -218,6 +224,48 @@ class TerminalHeaderTest {
         compose.onNodeWithTag("header")
             .performTouchInput { swipeDown(startY = top + 1f, endY = bottom + 200.dp.toPx()) }
         compose.runOnIdle { assertEquals(1, swipes) }
+    }
+
+    /** Whether the part [tag] says words that match [pattern] to a screen reader. */
+    private fun says(tag: String, pattern: String): Boolean {
+        val words = Regex(pattern)
+        return compose.onAllNodes(
+            hasTestTag(tag) and SemanticsMatcher("says $pattern") { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { words.matches(it) }
+            },
+        ).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /**
+     * Memory, storage, speed and temperature, once chosen, show the phone's figures as they are read,
+     * and a screen reader hears each with its figure. Offline, the speeds are dashes. A tap on each
+     * opens what it shows.
+     */
+    @Test
+    fun theMonitorPartsShowTheirFigures() {
+        status = Status(batteryPct = 50, network = "wifi")
+        config.set(Keys.HEADER_LEFT, "memory,storage")
+        config.set(Keys.HEADER_RIGHT, "speed,temperature")
+        show()
+        val figures = mapOf(
+            "header-memory" to "memory \\d+% in use(, low)?",
+            "header-storage" to "[\\d.]+ (bytes?|KB|MB|GB|TB) free",
+            "header-speed" to "download [\\d.]+ \\w+ a second, upload [\\d.]+ \\w+ a second",
+            "header-temperature" to "battery -?\\d+ degrees?",
+        )
+        // Memory and the temperature at once, storage off the main thread, the speed after its first second.
+        for ((tag, pattern) in figures) compose.waitUntil(5_000) { says(tag, pattern) }
+        // All on the one line.
+        val tops = figures.keys.map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot().top }
+        assertTrue(tops.toString(), tops.distinct().size == 1)
+
+        compose.runOnIdle { status = Status(batteryPct = 50, network = "offline") }
+        compose.waitUntil(5_000) { says("header-speed", "network speed offline") }
+
+        for (tag in figures.keys) compose.onNodeWithTag(tag).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(HeaderTarget.MEMORY, HeaderTarget.STORAGE, HeaderTarget.SPEED, HeaderTarget.TEMPERATURE), taps)
+        }
     }
 
     /** Little room: what doesn't fit is left out from the middle out, the battery last, and it stays one line. */

@@ -49,7 +49,9 @@ import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
+import com.mtwabpin.kolahal.data.headerSide
 import com.mtwabpin.kolahal.status.Status
+import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.HeaderTarget
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.PinnedTurns
@@ -57,6 +59,7 @@ import com.mtwabpin.kolahal.terminal.headerParts
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.PinnedCells
 import com.mtwabpin.kolahal.terminal.tty.filledCells
+import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
 import com.mtwabpin.kolahal.ui.home.rememberNow
@@ -99,8 +102,15 @@ internal fun TtyHeader(
     val (now, zone) = rememberNow()
     // While home is scrambled (`scramble`), the header says so first.
     val scrambled = LocalScramble.current != null
-    val parts = remember(now, zone, status, unlocks, profiles, todoCount, version, scrambled) {
-        headerParts(status, unlocks, profiles, todoCount, config, now.time).let { if (scrambled) it.scrambled() else it }
+    // The monitor parts chosen read their figures while the header is on screen. The row is one grid,
+    // so a new figure redraws the row.
+    val monitored = remember(version) {
+        HeaderFigures.kinds(headerSide(config[Keys.HEADER_LEFT]) + headerSide(config[Keys.HEADER_RIGHT]))
+    }
+    HeaderMonitor.Hold(monitored)
+    val figures = HeaderMonitor.figures(monitored)
+    val parts = remember(now, zone, status, unlocks, profiles, todoCount, version, scrambled, figures) {
+        headerParts(status, unlocks, profiles, todoCount, config, now.time, figures).let { if (scrambled) it.scrambled() else it }
     }
     val belowBar = remember(version) { config[Keys.HEADER_BELOW_BAR] }
     val padding = remember(version) { config[Keys.HEADER_PADDING].dp }

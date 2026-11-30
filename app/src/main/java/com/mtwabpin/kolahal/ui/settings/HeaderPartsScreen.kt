@@ -150,6 +150,10 @@ private val PART_INFO: Map<String, Triple<String, String, Int>> = mapOf(
         R.drawable.ic_work
     ),
     "settings" to Triple("Settings", "A button that opens Settings", R.drawable.ic_settings),
+    "memory" to Triple("Memory", "How much is in use, each second", R.drawable.ic_memory),
+    "storage" to Triple("Storage", "How much is free", R.drawable.ic_sd_storage),
+    "speed" to Triple("Network speed", "Download and upload, each second", R.drawable.ic_swap_vert),
+    "temperature" to Triple("Temperature", "The battery's, with a warning color when the phone runs hot", R.drawable.ic_thermostat),
 )
 
 /**

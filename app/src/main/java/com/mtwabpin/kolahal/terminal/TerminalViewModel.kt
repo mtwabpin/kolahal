@@ -1266,6 +1266,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Header taps and the quick actions ([HeaderActions]). */
     private val header = HeaderActions(itemTaps, object : HeaderActions.Host {
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
+        override fun tryStartActivity(intent: Intent): Boolean =
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
         override fun runCommand(cmd: String) = this@TerminalViewModel.runCommand(cmd)
         override fun runScriptNamed(name: String) = this@TerminalViewModel.runScriptNamed(name)

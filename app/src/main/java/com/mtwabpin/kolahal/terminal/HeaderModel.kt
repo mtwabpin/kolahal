@@ -38,9 +38,19 @@ data class HeaderPart(
     /** The battery's level, and whether it is charging. */
     val battery: Int? = null,
     val charging: Boolean = false,
+    /** The speed part's second figure, the upload speed, after its own arrow; [text] is the download speed. */
+    val up: String? = null,
 ) {
-    /** [SCRAMBLE]: home is scrambled (`scramble`); it isn't a part one can choose. */
-    enum class Kind { TIME, DATE, ALARM, TODO, NETWORK, UNLOCKS, PROFILE, SETTINGS, BATTERY, SCRAMBLE }
+    /**
+     * [SCRAMBLE]: home is scrambled (`scramble`); it isn't a part one can choose. [MEMORY], [STORAGE],
+     * [SPEED] and [TEMPERATURE] show figures read while home is on screen ([HeaderFigures]).
+     */
+    enum class Kind {
+        TIME, DATE, ALARM, TODO, NETWORK, UNLOCKS, PROFILE, SETTINGS, BATTERY, SCRAMBLE, MEMORY, STORAGE, SPEED, TEMPERATURE;
+
+        /** Whether its figure changes while home is on screen, read by a ticker ([HeaderFigures]). */
+        val monitor: Boolean get() = this == MEMORY || this == STORAGE || this == SPEED || this == TEMPERATURE
+    }
 }
 
 /** The header's parts on each side, in their order. */
@@ -72,6 +82,7 @@ fun headerParts(
     todoCount: Int,
     config: Config,
     now: Long,
+    figures: MonitorFigures = MonitorFigures.NONE,
 ): HeaderParts = headerParts(
     headerSide(config[Keys.HEADER_LEFT]),
     headerSide(config[Keys.HEADER_RIGHT]),
@@ -82,6 +93,7 @@ fun headerParts(
     profiles,
     todoCount,
     config[Keys.USAGE_UNLOCK_LIMIT],
+    figures = figures,
 )
 
 /**
@@ -89,7 +101,8 @@ fun headerParts(
  * nothing to show (no alarm set, no todos, no battery level) is left out, and a part listed on
  * both sides shows only on the left (only `config` can list it on both). [unlockLimit] is the
  * daily unlock limit (`usage.unlock-limit`, 0 for none): the unlocks are in the warning or error
- * ink from it ([UsageLimits]).
+ * ink from it ([UsageLimits]). [figures]: what the monitor parts (`memory`, `storage`, `speed`,
+ * `temperature`) show ([HeaderFigures]); one not read yet shows muted dashes.
  */
 fun headerParts(
     left: List<String>,
@@ -102,10 +115,13 @@ fun headerParts(
     todoCount: Int,
     unlockLimit: Int = 0,
     locale: Locale = Locale.getDefault(),
+    figures: MonitorFigures = MonitorFigures.NONE,
 ): HeaderParts {
     val formats = HeaderFormats(clock24, locale)
-    fun side(kinds: List<String>) =
-        kinds.flatMap { partsOf(it, formats, now, status, unlocks, unlockLimit, profiles, todoCount) }
+    fun side(kinds: List<String>) = kinds.flatMap {
+        HeaderFigures.part(it, figures, status.network == "offline")?.let(::listOf)
+            ?: partsOf(it, formats, now, status, unlocks, unlockLimit, profiles, todoCount)
+    }
     return HeaderParts(side(left), side(right.filter { it !in left }))
 }
 
