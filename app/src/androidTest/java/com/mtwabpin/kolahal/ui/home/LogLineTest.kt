@@ -559,6 +559,30 @@ class LogLineTest {
         }
     }
 
+    /**
+     * A held line lifts a little until its menu opens, then settles back and looks as it did. Held a moment and then
+     * swiped, it still swipes: the lift only watches the finger.
+     */
+    @Test
+    fun aHeldLineSettlesBackAndStillSwipes() {
+        val e = entry("hold me")
+        show { Line(row(e)) }
+        fun end() = line(e).captureToImage().toPixelMap().let { it[it.width - 40, it.height / 2] }
+        val rest = end()
+        line(e).performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(listOf(e), longPressed.toList()) }
+        compose.waitUntil(5_000) { end() == rest }
+        line(e).performTouchInput {
+            down(center)
+            advanceEventTime(250)
+            moveBy(Offset(width * 0.45f, 0f))
+            up()
+        }
+        compose.waitUntil(5_000) { copied.isNotEmpty() }
+        assertTrue("tapped $tapped", tapped.isEmpty())
+        assertEquals(1, longPressed.size)
+    }
+
     private fun app(
         label: String,
         kind: ProfileKind = ProfileKind.PERSONAL,
