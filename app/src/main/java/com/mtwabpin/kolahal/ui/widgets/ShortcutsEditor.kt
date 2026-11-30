@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
+import com.mtwabpin.kolahal.widgets.WidgetIcons
 
 /** The editor's pure part: which commands it offers while you type one. */
 internal object ShortcutPicks {
@@ -308,7 +309,7 @@ private fun ShortcutDialog(
                     value = icon,
                     // Room for an icon name ("torch"). Saving cuts any other text to an emoji or a few letters.
                     onValueChange = {
-                        icon = it.replace('\n', ' ').takeWhole(Shortcuts.MAX_ICON_TYPED)
+                        icon = it.replace('\n', ' ').takeWhole(WidgetIcons.maxName(Shortcuts.MAX_ICON_TYPED))
                     },
                     label = { Text("Icon") },
                     placeholder = { Text("A name such as torch, or an emoji") },

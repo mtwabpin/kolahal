@@ -747,7 +747,7 @@ class Completer(private val context: Context, private val data: Data) {
                         val o = scriptList.firstOrNull { it.name == parts[2] }
                             ?.let { wordsOf(it).options }?.firstOrNull { it.name == parts[3] }
                         // An icon's option (`icon`, `left_icon`) gets the icon names, A to Z.
-                        val icons = if (o != null && WidgetIcons.isIconOption(o.name)) WidgetIcons.NAMES.sorted() else emptyList()
+                        val icons = if (o != null && WidgetIcons.isIconOption(o.name)) WidgetIcons.completions(last) else emptyList()
                         words(o?.choices.orEmpty() + icons + listOf("--reset"))
                     } else if (parts.size == 4 && (sub == "secret" || sub == "secrets")) {
                         // The script's @secret names.

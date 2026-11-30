@@ -69,6 +69,8 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
+import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -950,6 +952,75 @@ class ScriptWidgetCardTest {
         draws(tiny, "42")
         assertFalse(texts(tiny).any { it.startsWith("Updated") })
         says(tiny, "Air: 42. Updated 3 minutes ago")
+    }
+
+    /**
+     * The debug build (device tests run on it) has the Material Symbols font: a script's `icon` may
+     * name any of its icons, outline or `.fill`, drawn as a built-in icon is. A built-in name keeps
+     * its drawable, and a misspelt name is still an error.
+     */
+    @Test
+    fun theDebugBuildDrawsMaterialSymbols() {
+        assertTrue("the debug build has the font", MaterialSymbols.present())
+        fun parsed(icon: String) = runCatching {
+            WidgetParser.parse(mapOf("value" to "1", "icon" to icon), WidgetKind.STAT, { it }, { it }).base.icon
+        }
+        assertEquals("rocket_launch", parsed("rocket_launch").getOrThrow())
+        assertEquals("rocket_launch.fill", parsed("rocket_launch.fill").getOrThrow())
+        for (typo in listOf("rockett", "rocket_lanch", "rocket_launch.fil"))
+            assertTrue(typo, parsed(typo).exceptionOrNull()?.message.orEmpty().contains("is no icon name"))
+
+        val icons = listOf("rocket_launch", "rocket_launch.fill", "home")
+        val cards = icons.map { kept("symbol-${it.replace('.', '-')}", WidgetSpec.Stat(WidgetBase(title = "Launch", icon = it), "3")) }
+        val known = scriptsOf(*cards.map(WidgetSource::script).toTypedArray())
+        compose.setContent {
+            KolahalTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    cards.forEach { name ->
+                        Box(Modifier.width(320.dp)) {
+                            SourceWidget(
+                                PlacedWidget(null, WidgetSource.script(name), 0L, 200, 0, look = WidgetLook.BOLD),
+                                200.dp, null, known
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        /** How many pixels of [icon]'s glyph in [name]'s card differ from its corner: the glyph's ink. */
+        fun ink(name: String, icon: String): Int {
+            val pixels = compose.onNode(inCard(name) and hasTestTag("$SYMBOL_TAG $icon"), useUnmergedTree = true)
+                .captureToImage().toPixelMap()
+            val bg = pixels[0, 0]
+            var count = 0
+            for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+                val p = pixels[x, y]
+                if (abs(p.red - bg.red) + abs(p.green - bg.green) + abs(p.blue - bg.blue) > 0.3f) count++
+            }
+            return count
+        }
+        val (outline, filled, home) = cards
+        draws(outline, "3")
+        // Bold's badge draws the icon: the font's in place of a drawable.
+        for ((name, icon) in listOf(outline to "rocket_launch", filled to "rocket_launch.fill"))
+            compose.waitFor("$name's card has no glyph of $icon") {
+                compose.onAllNodes(inCard(name) and hasTestTag("$SYMBOL_TAG $icon"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        // The font is read off the main thread: the glyph shows once it is.
+        com.mtwabpin.kolahal.waitUntil("the outline rocket isn't drawn") { runCatching { ink(outline, "rocket_launch") > 20 }.getOrDefault(false) }
+        com.mtwabpin.kolahal.waitUntil("the filled rocket isn't drawn") { runCatching { ink(filled, "rocket_launch.fill") > 20 }.getOrDefault(false) }
+        assertTrue(
+            "the filled rocket has more ink than the outline",
+            ink(filled, "rocket_launch.fill") > ink(outline, "rocket_launch")
+        )
+        // The glyph's box is the built-in icon's: square, the size WidgetIconText is given.
+        val size = compose.onNode(inCard(outline) and hasTestTag("$SYMBOL_TAG rocket_launch"), useUnmergedTree = true)
+            .fetchSemanticsNode().size
+        assertEquals(size.width, size.height)
+        // A built-in name is the drawable, not the font's.
+        draws(home, "3")
+        compose.onAllNodes(inCard(home) and hasTestTag("$SYMBOL_TAG home"), useUnmergedTree = true).assertCountEquals(0)
     }
 
     /** While the widgets page is in view, a card whose content is old asks for one run. Current content asks for none. */
