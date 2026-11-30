@@ -207,7 +207,7 @@ private val CATEGORIES = listOf(
         ),
     ),
     Category(
-        HEADER_CATEGORY, "Header", "Its parts on each side, clock, your name, daily limits", R.drawable.ic_home,
+        HEADER_CATEGORY, "Header", "Its modules on each side, clock, your name, daily limits", R.drawable.ic_home,
         listOf(
             null to listOf(
                 Keys.HEADER_SHOW,
@@ -226,7 +226,7 @@ private val CATEGORIES = listOf(
         manage = listOf(
             Manage(
                 "Arrange the header",
-                "The parts on each side and their order",
+                "The modules on each side and their order",
                 Screen.HEADER_PARTS
             )
         ),

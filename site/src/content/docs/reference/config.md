@@ -40,7 +40,7 @@ The old names still work in `config`, which tells you the new name. Older backup
 | `header.media` | removed in 0.4.16: what's playing always shows in the [pinned header](/getting-started/basics/#the-pinned-header), if Kolahal has notification access |
 | `header.item-1`, `header.item-2` | removed in 0.4.16: the header's sides are now lists, `header.left` and `header.right`. Your two items moved to the right side, before the battery |
 | `header.clock`, `header.date`, `header.battery` | removed in 0.4.14: the [header](/getting-started/basics/#the-header) always shows the time, the date and the battery |
-| `header.unlocks`, `header.network`, `header.alarm`, `header.todo`, `header.settings`, `header.profiles` | removed in 0.4.14: choose the header's parts with `header.left` and `header.right` (the first two that were on moved over) |
+| `header.unlocks`, `header.network`, `header.alarm`, `header.todo`, `header.settings`, `header.profiles` | removed in 0.4.14: choose the header modules with `header.left` and `header.right` (the first two that were on moved over) |
 | `header.device` | removed in 0.4.14: `fetch` shows `name@device` |
 | `header.status` | removed in 0.4.14: a script's status line shows at the top after you [pin the script](/getting-started/basics/#the-pinned-header) |
 | `header.autohide`, `header.icons`, `header.compact.*` | removed in 0.4.14: the header is one line with icons, and it looks the same all the time |
@@ -55,8 +55,8 @@ The `theme` and `font` commands didn't change.
 | `header.show` | bool | `off` | show the [header](/getting-started/basics/#the-header), the line at the top of home, with the parts you chose on each side. When off, only the [pinned header](/getting-started/basics/#the-pinned-header) is at the top, and you open settings with `settings` |
 | `header.below-bar` | bool | `on` | with the status bar hidden (`screen.hide-bars`), put the header below the status bar's area instead of next to the camera. When the status bar is shown, the header is always below it |
 | `header.padding` | number 0–24 | `6` | space (dp) above and below the header's text. The header is one line of text with this much above and below it (31 dp at font size 14). Not in Settings |
-| `header.left` | parts separated by commas, or `none` | `time,date` | the parts on the header's left side, from left to right. Any of `time` `date` `battery` `alarm` `todo` `network` `unlocks` `profiles` `settings` `memory` `storage` `speed` `temperature`. Each part can be on one side only. Also in Settings → Header → Arrange the header |
-| `header.right` | as `header.left` | `alarm,todo,battery` | the parts on the header's right side, from left to right. If they don't fit, parts in the middle are left out first |
+| `header.left` | header modules separated by commas, or `none` | `time,date` | the header modules on the left side, from left to right. Any of `time` `date` `battery` `alarm` `todo` `network` `unlocks` `profiles` `settings` `memory` `storage` `speed` `temperature`. Each module can be on one side only. Also in Settings → Header → Arrange the header |
+| `header.right` | as `header.left` | `alarm,todo,battery` | the header modules on the right side, from left to right. If they don't fit, modules in the middle are left out first |
 | `header.pinned-seconds` | number 2–60 | `5` | how many seconds each item in the pinned header shows before the next one. Not in Settings |
 | `header.pinned-dots` | number 0–10 | `3` | dots at the end of the pinned header that show which item is on the screen, for up to this many items; a tap on them shows the next one. `0`: never. Not in Settings |
 | `header.pinned-bar-above` | number 0–16 | `5` | space (dp) between the pinned header's text and its progress bar. Not in Settings |
@@ -156,7 +156,7 @@ you. Both are in **Settings → Header → Daily limits**.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `usage.screen-time-limit` | number 0–1440 | `0` | a daily limit for screen time, in minutes: `180` is 3 hours. It colors today's screen time in `usage` (with a line that says how far over it is) and in `top`, and scripts read it with `usage.today`. 0: no limit |
-| `usage.unlock-limit` | number 0–500 | `0` | a daily limit for unlocks. It colors today's count in the header's `unlocks` part, in `unlocks` (with a line that says how far over it is, and each day's line by its own count), in `top` and in `fetch`. 0: no limit |
+| `usage.unlock-limit` | number 0–500 | `0` | a daily limit for unlocks. It colors today's count in the header's `unlocks` module, in `unlocks` (with a line that says how far over it is, and each day's line by its own count), in `top` and in `fetch`. 0: no limit |
 
 ## Launching and suggestions
 

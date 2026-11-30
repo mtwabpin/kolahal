@@ -389,7 +389,7 @@ What the sheet offers, for example:
 
 ## The header
 
-The header is one line at the top of the home screen, like a status bar of its own. You choose the parts on each side. By default:
+The header is one line at the top of the home screen, like a status bar of its own. You choose the header modules on each side. By default:
 
 - on the left: the time and date
 - on the right: the next alarm, open todos and the battery
@@ -399,17 +399,17 @@ If you turn it off, then with the status bar hidden the header sits next to the 
 no room from the log. It keeps clear of the camera, and on Android 12 and newer of the screen's rounded corners. The header looks the same all the time,
 also while you type and while you scroll back.
 
-To arrange the parts, open **Settings → Header → Arrange the header**:
+To arrange the modules, open **Settings → Header → Arrange the header**:
 
-- Every part is listed under **Left side**, **Right side** or **Not shown**. A preview of the top of the home screen is above the list.
-- Each part's row shows the part as the header draws it now, so you can see one under **Not shown** without moving it into the header.
-- Drag a part by its handle to change its order. Drag it past a heading to move it to that side, or out of the header.
-- With a screen reader, each part has Move up, Move down and a move to each side.
+- Every module is listed under **Left side**, **Right side** or **Not shown**. A preview of the top of the home screen is above the list.
+- Each module's row shows the module as the header draws it now, so you can see one under **Not shown** without moving it into the header.
+- Drag a module by its handle to change its order. Drag it past a heading to move it to that side, or out of the header.
+- With a screen reader, each module has Move up, Move down and a move to each side.
 
-From the terminal, list each side's parts in order, separated by commas: `config header.left time,date` and
+From the terminal, list each side's modules in order, separated by commas: `config header.left time,date` and
 `config header.right alarm,todo,battery`. `none` leaves a side empty.
 
-| Part | Shows | Tap |
+| Module | Shows | Tap |
 | --- | --- | --- |
 | `time` | the time, 12- or 24-hour (`clock.24h`) | opens your alarms |
 | `date` | the day and date | opens your alarms |
@@ -428,8 +428,8 @@ From the terminal, list each side's parts in order, separated by commas: `config
 Kolahal reads the `memory`, `storage`, `speed` and `temperature` figures only while you are on the home screen with one of them in the header.
 In the TTY style they read `mem 67%`, `disk 41G`, `↓1.2M ↑40K` and `34°C`.
 
-If the parts don't fit, Kolahal leaves some out, starting from the middle: first the left side's last part, then the right side's
-first part. So the outermost parts (by default, the time and the battery) stay longest.
+If the modules don't fit, Kolahal leaves some out, starting from the middle: first the left side's last module, then the right side's
+first module. So the outermost modules (by default, the time and the battery) stay longest.
 
 Swipe down on the header to pull down the notification shade. This is a [gesture](/guides/gestures/) you can change.
 

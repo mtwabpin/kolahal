@@ -52,7 +52,7 @@ private on           # unlock it
 
 To turn profiles on or off, you need **Android 10+**, and Kolahal must be the **default home app** (`home`).
 
-- You can add `profiles` as one of the header's parts (`header.left` or `header.right`). Then the header
+- You can add `profiles` as one of the header modules (`header.left` or `header.right`). Then the header
   shows the work profile and the private space. Tap one to resume or unlock it. To pause or lock, you must tap twice,
   so you can't do it by accident.
 - Apps in a paused work profile are faded. Tap one, in the app selector, a search or the log, and Kolahal
