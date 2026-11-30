@@ -1,0 +1,6 @@
+What's new:
+• Add widget shows the built-in widgets as they look, drawn with sample data.
+• You choose how often a feed refreshes when you add it; the feeds.interval setting is removed.
+• Script charts can mark points, draw a goal line and show two or three series; list rows can have pictures.
+• Screen time and Unlocks draw your daily limit; Feed headlines and Releases show pictures.
+• The API reference's widget examples are in a menu.
