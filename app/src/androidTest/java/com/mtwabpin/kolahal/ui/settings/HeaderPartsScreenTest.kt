@@ -93,6 +93,19 @@ class HeaderPartsScreenTest {
         compose.runOnIdle { assertEquals("network,date", config[Keys.HEADER_LEFT]) }
     }
 
+    /** Memory, storage, speed and temperature are listed under Not shown, and a screen reader puts one on a side. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun theMonitorPartsCanBeAdded() {
+        show()
+        for ((key, title) in listOf("memory" to "Memory", "storage" to "Storage", "speed" to "Network speed", "temperature" to "Temperature")) {
+            compose.onNode(hasScrollToKeyAction()).performScrollToKey("part:$key")
+            compose.onNodeWithText(title, useUnmergedTree = true).assertExists()
+        }
+        compose.onNodeWithTag("part-speed").performCustomAccessibilityActionWithLabel("Move to the right side")
+        compose.runOnIdle { assertEquals("alarm,todo,battery,speed", config[Keys.HEADER_RIGHT]) }
+    }
+
     /** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */
     private fun withUsageAccess(mode: String, block: () -> Unit) {
         val before = Regex("GET_USAGE_STATS: (\\w+)")

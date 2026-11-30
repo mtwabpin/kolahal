@@ -3,6 +3,7 @@
  */
 package com.mtwabpin.kolahal.terminal.tty
 
+import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.HeaderPart
 import com.mtwabpin.kolahal.terminal.HeaderParts
 import com.mtwabpin.kolahal.terminal.Ink
@@ -20,7 +21,9 @@ import kotlin.math.floor
  * - battery as a battery the painter draws ([BoxShapes.battery]), filled to its level, with a bolt
  *   in it while charging, then `82%`: it reads as a battery at any level, 100 % too;
  * - a profile as its tag, inverse in the profile's color (` W `), muted while it is off;
- * - settings `⚙`.
+ * - settings `⚙`;
+ * - memory `mem 67%`, storage free `41G`, the network's speed `↓1.2M ↑ 40K` (each as wide as
+ *   `1.2M`), the battery's temperature `34°C`, each figure in its part's ink;
  * - while home is scrambled, `scrambled` in the warning color, first on the left.
  * Parts that don't fit are dropped from the middle outward, as the GUI drops them: the left side
  * loses its last part first, the right side its first. A camera cutout across the row splits it
@@ -54,8 +57,23 @@ object HeaderCells {
             HeaderPart.Kind.SETTINGS -> listOf(Seg(SETTINGS, muted))
             HeaderPart.Kind.BATTERY -> listOf(Seg(part.text, ink))
             HeaderPart.Kind.SCRAMBLE -> listOf(Seg(part.text, ink))
+            HeaderPart.Kind.MEMORY -> listOf(Seg("mem ", muted), Seg(part.text, ink))
+            HeaderPart.Kind.STORAGE -> listOf(Seg(part.text, ink))
+            // The speeds keep a width of their own, as in the GUI, so the parts beside them stay put.
+            HeaderPart.Kind.SPEED -> listOf(
+                Seg(DOWN, muted),
+                Seg(HeaderFigures.padded(part.text), ink),
+                Seg(" $UP", muted),
+                Seg(HeaderFigures.padded(part.up ?: HeaderFigures.NONE), ink),
+            )
+
+            HeaderPart.Kind.TEMPERATURE -> listOf(Seg(if (part.text.endsWith("°")) part.text + "C" else part.text, ink))
         }
     }
+
+    /** The speed's arrows, down and up: every bundled font has them. */
+    const val DOWN = "↓"
+    const val UP = "↑"
 
     /** ⚙ as text, never as a color emoji. */
     const val SETTINGS = "⚙\uFE0E"

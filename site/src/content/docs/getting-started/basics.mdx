@@ -418,7 +418,14 @@ From the terminal, list each side's parts in order, separated by commas: `config
 | `network` | Wi-Fi, mobile or offline (in red) | network settings |
 | `unlocks` | today's unlock count, in the warning or error color from your [daily limit](/guides/apps/#daily-limits) | runs `unlocks 7` |
 | `settings` | ⚙︎ | the [settings screen](/guides/themes-and-settings/) |
+| `memory` | the share of memory in use, each second: in the warning color over 90 %, in the error color when Android says memory is low | opens [`top`](/reference/commands/#screens) |
+| `storage` | the free space on the phone, each minute: in the warning color under 10 % free, in the error color under 5 % | storage settings |
+| `speed` | the download and upload speed, each second, after a down and an up arrow; dashes while offline | data usage (network settings if the phone has none) |
+| `temperature` | the battery's temperature in °C: in the warning color when Android says the phone is warm, in the error color when it is hot (Android 10 and newer) | battery usage |
 | `profiles` | the work profile and the private space, dimmed while paused or locked | resumes or unlocks it; to pause or lock, you tap a second time |
+
+Kolahal reads the `memory`, `storage`, `speed` and `temperature` figures only while you are on the home screen with one of them in the header.
+In the TTY style they read `mem 67%`, `41G`, `↓1.2M ↑ 40K` and `34°C`.
 
 If the parts don't fit, Kolahal leaves some out, starting from the middle: first the left side's last part, then the right side's
 first part. So the outermost parts (by default, the time and the battery) stay longest.

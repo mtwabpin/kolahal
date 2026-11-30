@@ -33,7 +33,11 @@ class HeaderArrangementTest {
                 "network",
                 "unlocks",
                 "profiles",
-                "settings"
+                "settings",
+                "memory",
+                "storage",
+                "speed",
+                "temperature",
             ),
             keys(default),
         )

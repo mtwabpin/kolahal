@@ -40,8 +40,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -51,7 +53,9 @@ import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.headerSide
 import com.mtwabpin.kolahal.status.Status
+import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.HeaderPart
 import com.mtwabpin.kolahal.terminal.HeaderTarget
 import com.mtwabpin.kolahal.terminal.headerParts
@@ -349,6 +353,13 @@ internal fun Header(
     val parts = remember(now, zone, status, unlocks, profiles, todoCount, version, scrambled) {
         headerParts(status, unlocks, profiles, todoCount, config, now.time).let { if (scrambled) it.scrambled() else it }
     }
+    // The monitor parts chosen read their figures while the header is on screen. Each draws its own figure
+    // (MonitorShown), so a new figure each second redraws that part alone, not the line.
+    val monitored = remember(version) {
+        HeaderFigures.kinds(headerSide(config[Keys.HEADER_LEFT]) + headerSide(config[Keys.HEADER_RIGHT]))
+    }
+    HeaderMonitor.Hold(monitored)
+    val offline = status.network == "offline"
     val belowBar = remember(version) { config[Keys.HEADER_BELOW_BAR] }
     val textPadding = remember(version) { config[Keys.HEADER_PADDING].dp }
     val bold = Term.small.copy(color = Term.fg, fontWeight = FontWeight.Bold)
@@ -463,6 +474,9 @@ internal fun Header(
                     style = bold.copy(color = color)
                 )
             }
+
+            HeaderPart.Kind.MEMORY, HeaderPart.Kind.STORAGE, HeaderPart.Kind.SPEED, HeaderPart.Kind.TEMPERATURE ->
+                MonitorShown(part, offline, bold, iconSize)
         }
     }
 
@@ -472,7 +486,8 @@ internal fun Header(
             Part(
                 part.tag,
                 part.label,
-                description = part.description,
+                // A monitor part says its own words, with its figure (MonitorShown).
+                description = part.description.takeUnless { part.kind.monitor },
                 onClick = {
                     val profile = part.profile
                     if (profile != null) onProfileTap(profile) else part.target?.let(onTarget)
@@ -533,6 +548,48 @@ internal fun Header(
             places.right.forEachIndexed { i, x -> x?.let { parts[n + i].place(it, 0) } }
         }
     }
+}
+
+/**
+ * A monitor part (memory, storage, speed, temperature) with its figure now ([HeaderMonitor]): a muted
+ * icon, and the figure in its ink. It reads only its own figure, so a new one redraws it alone. Its
+ * words for a screen reader come with the figure; the speed reads both of its figures.
+ */
+@Composable
+private fun MonitorShown(part: HeaderPart, offline: Boolean, bold: TextStyle, iconSize: Dp) {
+    val live = HeaderFigures.part(part.tag, HeaderMonitor.figures(part.kind), offline) ?: part
+    val style = bold.copy(color = inkColor(live.ink))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.clearAndSetSemantics { live.description?.let { contentDescription = it } },
+    ) {
+        when (part.kind) {
+            HeaderPart.Kind.MEMORY -> TintedIcon(R.drawable.ic_memory, Term.dim, iconSize)
+            HeaderPart.Kind.STORAGE -> TintedIcon(R.drawable.ic_sd_storage, Term.dim, iconSize)
+            HeaderPart.Kind.TEMPERATURE -> TintedIcon(R.drawable.ic_thermostat, Term.dim, iconSize)
+            HeaderPart.Kind.SPEED -> Arrow(R.drawable.ic_south, iconSize)
+            else -> Unit
+        }
+        // The speeds keep a width of their own (`1.2M`), so the line doesn't shift each second.
+        val speed = part.kind == HeaderPart.Kind.SPEED
+        Text(if (speed) HeaderFigures.padded(live.text) else live.text, style = style, maxLines = 1)
+        if (speed) {
+            Arrow(R.drawable.ic_north, iconSize)
+            Text(HeaderFigures.padded(live.up ?: HeaderFigures.NONE), style = style, maxLines = 1)
+        }
+    }
+}
+
+/** The speed's thin arrow, muted: as tall as the other icons, and only as wide as it is drawn. */
+@Composable
+private fun Arrow(res: Int, height: Dp) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(res),
+        contentDescription = null,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Term.dim),
+        modifier = Modifier.size(width = height * (14f / 24f), height = height),
+    )
 }
 
 /** The icon of a network, as [com.mtwabpin.kolahal.status.Status.network] names it, or null for one with none. The Battery card uses it too. */

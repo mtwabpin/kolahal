@@ -14,7 +14,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.status.Status
 
 /** What a tap on a header item does. The header (ui/TerminalHeader) names the item tapped. */
-enum class HeaderTarget { CLOCK, UNLOCKS, BATTERY, NETWORK, ALARM, SETTINGS, TODO }
+enum class HeaderTarget { CLOCK, UNLOCKS, BATTERY, NETWORK, ALARM, SETTINGS, TODO, MEMORY, STORAGE, SPEED, TEMPERATURE }
 
 /**
  * What a tap on the header does (the clock, battery, a profile, a pinned script's line), and the
@@ -29,6 +29,9 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
     /** What these actions need from the view model. */
     interface Host {
         fun startActivity(intent: Intent)
+
+        /** Starts [intent] if some app has an activity for it. Returns false, and logs nothing, if none has. */
+        fun tryStartActivity(intent: Intent): Boolean
         fun openScreen(screen: Screen)
 
         /** Runs [cmd] as if typed, without alias expansion. */
@@ -56,7 +59,18 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
             HeaderTarget.NETWORK -> host.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
             HeaderTarget.SETTINGS -> host.openScreen(Screen.SETTINGS)
             HeaderTarget.TODO -> if (taps.allow("header:todo")) host.runCommand("todo")
+            // `top`, the screen of the phone's memory; typed in full (`screen top`) it runs in both home styles.
+            HeaderTarget.MEMORY -> if (taps.allow("header:memory")) host.runCommand("screen top")
+            HeaderTarget.STORAGE -> open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            // A phone without mobile data may have no data usage page: then what the network part opens.
+            HeaderTarget.SPEED -> open(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+            HeaderTarget.TEMPERATURE -> open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
         }
+    }
+
+    /** Opens the first of [intents] that some app has, else Android's Settings (and if even that fails, says so in the log). */
+    private fun open(vararg intents: Intent) {
+        if (intents.none { host.tryStartActivity(it) }) host.startActivity(Intent(Settings.ACTION_SETTINGS))
     }
 
     /** A tap on a pinned script's line: runs the script, at most once in 2 seconds. */

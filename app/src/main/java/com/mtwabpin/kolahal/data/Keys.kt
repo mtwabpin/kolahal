@@ -72,7 +72,11 @@ object Keys {
         "network",
         "unlocks",
         "profiles",
-        "settings"
+        "settings",
+        "memory",
+        "storage",
+        "speed",
+        "temperature",
     )
     val HEADER_SHOW = ConfigKey.Bool(
         "header.show",
@@ -1187,7 +1191,7 @@ object Keys {
 }
 
 private const val HEADER_PARTS_HELP =
-    "Any of time, date, battery, alarm (the next one), todo (open todos), network, unlocks (today's count), profiles (work and private) and settings (a button), separated by commas.\nA part shows on one side at most.\nFor an empty side, write none"
+    "Any of time, date, battery, alarm (the next one), todo (open todos), network, unlocks (today's count), profiles (work and private), settings (a button), memory (in use), storage (free), speed (download and upload) and temperature (the battery's), separated by commas.\nA part shows on one side at most.\nFor an empty side, write none"
 
 /** The parts in [raw] (separated by commas, spaces or both) as a header side's value. Returns none for an empty side, or null for an unknown or repeated part. */
 internal fun headerParts(raw: String): String? {
