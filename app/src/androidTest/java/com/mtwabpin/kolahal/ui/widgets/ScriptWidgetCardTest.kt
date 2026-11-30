@@ -1,5 +1,6 @@
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ScrollState
@@ -61,6 +62,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.terminal.WidgetScript
+import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
@@ -86,6 +88,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -106,8 +110,34 @@ class ScriptWidgetCardTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val names = mutableListOf<String>()
 
+    /** The pictures a test put where [LogImages] keeps its downloads ([downloaded]). */
+    private val pictures = mutableListOf<File>()
+
     @After
-    fun tearDown() = names.forEach { WidgetStates.forget(context, it) }
+    fun tearDown() {
+        names.forEach { WidgetStates.forget(context, it) }
+        pictures.forEach { it.delete() }
+        if (pictures.isNotEmpty()) LogImages.trim()
+    }
+
+    /**
+     * A link no test used before, whose picture is already downloaded: a [width] by [height] picture
+     * in [color], or with [broken] a file that is no picture. Nothing asks the web: [LogImages] finds
+     * the file where it keeps its downloads, as ImageWidgetCardTest has it.
+     */
+    private fun downloaded(color: Int, broken: Boolean = false, width: Int = 120, height: Int = 90): String {
+        val url = "https://example.com/row-picture-${System.nanoTime()}.png"
+        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val file = File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
+        pictures += file
+        file.outputStream().use { out ->
+            if (broken) out.write("<html>not a picture</html>".toByteArray())
+            else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+                .compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        return url
+    }
 
     /** A name no script has. What a test keeps for its widget is forgotten after it. */
     private fun name(suffix: String): String = "wcard-$suffix".also {
@@ -716,10 +746,15 @@ class ScriptWidgetCardTest {
     private val marks = listOf(WidgetSpec.ChartMark(5, "Rent"), WidgetSpec.ChartMark(15, "Trip"))
 
     /** Cards of these names, each [look] and [size] (width to height), one under the other; a row of them where [row] says. */
-    private fun showCards(vararg cards: Triple<String, WidgetLook, Pair<Dp, Dp>>, row: Set<Int> = emptySet()) {
+    private fun showCards(
+        vararg cards: Triple<String, WidgetLook, Pair<Dp, Dp>>,
+        row: Set<Int> = emptySet(),
+        inView: Boolean = false
+    ) {
         val known = scriptsOf(*cards.map { WidgetSource.script(it.first) }.toTypedArray())
         compose.setContent {
             KolahalTheme {
+                CompositionLocalProvider(LocalWidgetsShown provides inView) {
                 Column {
                     var i = 0
                     while (i < cards.size) {
@@ -737,6 +772,7 @@ class ScriptWidgetCardTest {
                         }
                         i += group.size
                     }
+                }
                 }
             }
         }
@@ -843,6 +879,142 @@ class ScriptWidgetCardTest {
             drawsTheSame(full.first, only.first)
         }
     }
+
+    /** Headlines with a picture on each row, as the mockup has them. */
+    private fun headlines(vararg images: String?, avatars: Boolean = false) = WidgetSpec.Rows(
+        WidgetBase(title = "Headlines"),
+        listOf(
+            WidgetSpec.Row("Rail line extension opens in spring", detail = "City desk · 4 min read", trailing = "09:40"),
+            WidgetSpec.Row("Harbour market moves indoors", detail = "Local · 3 min read", trailing = "08:15"),
+            WidgetSpec.Row("Library adds late hours", detail = "Education · 2 min read", trailing = "07:50"),
+        ).mapIndexed { i, r -> r.copy(image = images.getOrNull(i)) },
+        avatars = avatars,
+    )
+
+    /** A 4×2 card tall enough for the three headlines. */
+    private val tall = 360.dp to 240.dp
+
+    /** How many of [tag] [name]'s card draws: its rows' pictures, or what stands in for them. */
+    private fun counted(name: String, tag: String) =
+        compose.onAllNodes(inCard(name) and hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun drawsPictures(name: String, pictures: Int, standIns: Int = 0) =
+        compose.waitFor("$name's card doesn't draw $pictures pictures and $standIns stand-ins: " +
+                "${counted(name, RowPictures.TAG)} and ${counted(name, RowPictures.STAND_IN_TAG)}") {
+            counted(name, RowPictures.TAG) == pictures && counted(name, RowPictures.STAND_IN_TAG) == standIns
+        }
+
+    /**
+     * A 4×2 Plain list draws its rows' pictures, fetched while the page is in view; its words and
+     * what a screen reader hears are the same as without them. A picture that can't be decoded has
+     * the title's letter on the card color's container in its place, never a hole.
+     */
+    @Test
+    fun aListDrawsItsRowsPictures() {
+        val red = android.graphics.Color.rgb(200, 40, 40)
+        val full = kept("pictures", headlines(downloaded(red), downloaded(red), downloaded(red)))
+        val broken = kept("pictures-broken", headlines(downloaded(red), downloaded(red), downloaded(0, broken = true)))
+        val none = kept("pictures-none", headlines())
+        showCards(
+            Triple(full, WidgetLook.PLAIN, tall),
+            Triple(broken, WidgetLook.PLAIN, tall),
+            Triple(none, WidgetLook.PLAIN, tall),
+            inView = true,
+        )
+        drawsPictures(full, 3)
+        drawsPictures(broken, 2, standIns = 1)
+        drawsPictures(none, 0)
+        compose.waitForIdle()
+        // The broken one stays a letter on its container: still more than a row without a picture.
+        drawsPictures(broken, 2, standIns = 1)
+        drawsMore(full, none)
+        drawsMore(broken, none)
+        drawsMore(full, broken)
+        // The picture is no item: the card says what it said without them.
+        val words = "Headlines: Rail line extension opens in spring, City desk · 4 min read, 09:40, " +
+                "Harbour market moves indoors, Local · 3 min read, 08:15, Library adds late hours, Education · 2 min read, 07:50"
+        says(full, words)
+        says(none, words)
+    }
+
+    /** With `avatars`, the same pictures are round: the corners differ, and nothing else does. */
+    @Test
+    fun avatarsAreRound() {
+        val blue = android.graphics.Color.rgb(30, 60, 200)
+        val images = arrayOf(downloaded(blue), downloaded(blue), downloaded(blue))
+        val square = kept("avatars-square", headlines(*images))
+        val round = kept("avatars-round", headlines(*images, avatars = true))
+        showCards(Triple(square, WidgetLook.PLAIN, tall), Triple(round, WidgetLook.PLAIN, tall), inView = true)
+        drawsPictures(square, 3)
+        drawsPictures(round, 3)
+        compose.waitForIdle()
+        drawsMore(round, square)
+    }
+
+    /** Out of view, nothing is fetched: a picture not yet in memory has its stand-in. */
+    @Test
+    fun outOfViewNothingIsFetched() {
+        val name = kept("pictures-away", headlines(downloaded(android.graphics.Color.GREEN)))
+        showCards(Triple(name, WidgetLook.PLAIN, large))
+        drawsPictures(name, 0, standIns = 1)
+    }
+
+    /**
+     * Every look draws pictures in a large card: Plain, Tonal, Split and Shape on each row that
+     * fits, Bold on its first row only.
+     */
+    @Test
+    fun everyLookDrawsPicturesInALargeCard() {
+        val green = android.graphics.Color.rgb(40, 160, 80)
+        val images = arrayOf(downloaded(green), downloaded(green), downloaded(green))
+        val looks = listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT, WidgetLook.SHAPE, WidgetLook.BOLD)
+        val cards = looks.map { look -> Triple(kept("pictures-${look.id}", headlines(*images)), look, large) }
+        showCards(*cards.toTypedArray(), inView = true)
+        for ((name, look) in cards) {
+            if (look == WidgetLook.BOLD) drawsPictures(name, 1)
+            else compose.waitFor("$name draws no pictures") { counted(name, RowPictures.TAG) >= 2 }
+        }
+    }
+
+    /**
+     * A 1×1 or a wide list in [look] has no pictures: it draws as the same list without them. And a
+     * large list without pictures draws as before: `avatars` alone changes nothing.
+     */
+    private fun noPicturesInSmallOrWide(look: WidgetLook) {
+        val gold = android.graphics.Color.rgb(220, 170, 30)
+        val images = arrayOf(downloaded(gold), downloaded(gold), downloaded(gold))
+        val id = look.id
+        val pairs = listOf(
+            Triple(kept("nopics-$id-small", headlines(*images, avatars = true)), kept("nopics-$id-small-plain", headlines()), small),
+            Triple(kept("nopics-$id-wide", headlines(*images, avatars = true)), kept("nopics-$id-wide-plain", headlines()), wide),
+            Triple(kept("nopics-$id-avatars", headlines(avatars = true)), kept("nopics-$id-large", headlines()), large),
+        )
+        showCards(
+            *pairs.flatMap { (with, without, size) -> listOf(Triple(with, look, size), Triple(without, look, size)) }.toTypedArray(),
+            row = setOf(0),
+            inView = true,
+        )
+        compose.waitForIdle()
+        for ((with, without) in pairs) {
+            assertEquals(with, 0, counted(with, RowPictures.TAG) + counted(with, RowPictures.STAND_IN_TAG))
+            drawsTheSame(with, without)
+        }
+    }
+
+    @Test
+    fun noPicturesInSmallOrWidePlain() = noPicturesInSmallOrWide(WidgetLook.PLAIN)
+
+    @Test
+    fun noPicturesInSmallOrWideTonal() = noPicturesInSmallOrWide(WidgetLook.TONAL)
+
+    @Test
+    fun noPicturesInSmallOrWideBold() = noPicturesInSmallOrWide(WidgetLook.BOLD)
+
+    @Test
+    fun noPicturesInSmallOrWideSplit() = noPicturesInSmallOrWide(WidgetLook.SPLIT)
+
+    @Test
+    fun noPicturesInSmallOrWideShape() = noPicturesInSmallOrWide(WidgetLook.SHAPE)
 
     /** `countdown`: the days to the moment, its own words on the day, and the days since. */
     @Test

@@ -405,6 +405,7 @@ object WidgetParser {
     }
 
     private const val ALT_IS = "what the picture shows, in words, for a screen reader"
+    private const val PICTURE_IS = "a link to a picture that starts with https://"
     private const val SIDE_NAME_IS = "the side's name, such as a player or a team"
     private const val SCORE_IS = "the score between the sides, as text, such as \"2–1\", or each side's own score or clock"
 
@@ -466,6 +467,10 @@ object WidgetParser {
         }
     }
 
+    /**
+     * A list's rows. A row's `image` is a picture's link, as an `image` card's is ([Table.picture]),
+     * but it may be left out. The list's `avatars` makes the pictures round.
+     */
     private fun rows(t: Table, base: WidgetBase): WidgetSpec.Rows {
         if (!t.has("items")) t.fail("items is needed: a list of rows, each { ${ROW.joinToString()} }")
         return WidgetSpec.Rows(
@@ -480,6 +485,7 @@ object WidgetParser {
                     tap = r.tap(),
                     done = r.flagOrNull("done"),
                     range = r.table("range", "{ ${RANGE.joinToString()} }", RANGE)?.let(::range),
+                    image = r.pictureOrNull("image"),
                 )
             },
             empty = t.label("empty", MAX_LABEL),
@@ -490,6 +496,7 @@ object WidgetParser {
                     label = l.label("label", MAX_LABEL),
                 )
             },
+            avatars = t.flag("avatars"),
         )
     }
 
@@ -1000,10 +1007,16 @@ object WidgetParser {
          * An error never quotes the link: it could hold a secret.
          */
         fun picture(key: String): String {
-            val what = "a link to a picture that starts with https://"
-            val v = values[key] ?: fail("$key is needed: $what")
+            val v = values[key] ?: fail("$key is needed: $PICTURE_IS")
+            return picture(key, v)
+        }
+
+        /** A picture's link that may be left out, with the same rules: a list row's `image`. */
+        fun pictureOrNull(key: String): String? = values[key]?.let { picture(key, it) }
+
+        private fun picture(key: String, v: Any): String {
             val given = (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: fail("$key must be $what, not ${if (v is String) "an empty text" else shown(v)}")
+                ?: fail("$key must be $PICTURE_IS, not ${if (v is String) "an empty text" else shown(v)}")
             val checked = link(given)
             if (!WidgetJson.isHttps(checked)) fail("$key must start with https://: a widget's picture is not fetched over plain http")
             if (checked.length > WidgetJson.MAX_LINK) fail("$key is over ${WidgetJson.MAX_LINK} characters")

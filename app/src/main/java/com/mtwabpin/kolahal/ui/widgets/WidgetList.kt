@@ -86,6 +86,7 @@ private const val MORE_DP = 20
  *   has room for the lead alone.
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
  *   of the first line: the lead's value, or the first row's words, before its trailing text.
+ * - Rows' pictures ([RowPictures]) in a large box only, in the icon's place.
  */
 @Composable
 internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -123,7 +124,8 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 RowList(
                     spec.items,
                     onTap,
-                    roleColor(spec.base)
+                    roleColor(spec.base),
+                    pictures = RowPictures.shape(spec.avatars)
                 )
             }
         }
@@ -152,7 +154,8 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         spec.items,
                         onTap,
                         roleColor(spec.base),
-                        fill = false
+                        fill = false,
+                        pictures = RowPictures.shape(spec.avatars)
                     )
                 }
             }
@@ -211,7 +214,8 @@ private fun LeadLine(
 /**
  * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]). With [fill], rows that all fit
  * share the box's height. [role] is the card's color, for the bars of rows with a range. The card's
- * [badge] is on the first row ([ListRow]).
+ * [badge] is on the first row ([ListRow]). With [pictures] (a large box's), rows with an `image`
+ * have it at their start in that shape, as big as the rows' height lets it be ([RowPictures.plainDp]).
  */
 @Composable
 private fun RowList(
@@ -219,7 +223,8 @@ private fun RowList(
     onTap: ((WidgetTap) -> Unit)?,
     role: Color,
     fill: Boolean = true,
-    badge: String? = null
+    badge: String? = null,
+    pictures: Shape? = null
 ) {
     val type = MaterialTheme.typography
     val titleDp = linesDp(type.bodyMedium)
@@ -243,7 +248,9 @@ private fun RowList(
             ROW_GAP_DP
         ).dp else rowDp.dp
         val rows = items.take(shown)
-        val (bars, ends) = listBars(rows, maxWidth, details)
+        val picture = pictures?.takeIf { rows.any { it.image != null } }
+            ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
+        val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
             rows.forEachIndexed { i, row ->
                 key(i) {
@@ -256,7 +263,8 @@ private fun RowList(
                         bars,
                         ends,
                         role,
-                        badge.takeIf { i == 0 }
+                        badge.takeIf { i == 0 },
+                        picture
                     )
                 }
             }
@@ -307,6 +315,10 @@ internal fun segmentShape(index: Int, count: Int): Shape {
     )
 }
 
+/** A row's picture: [side] across, in [shape] ([RowPicture]). */
+@Immutable
+internal data class RowPictureAt(val side: Dp, val shape: Shape)
+
 /** The tint of a segmented row ([segmentShape]): a little lighter than the card. */
 @Composable
 internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
@@ -329,6 +341,9 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  *
  * With [badge] (the card's, on the first row of a list with no name line over it), the badge is at
  * the end of the row's words, before its trailing text, where the words leave it room ([BadgedLine]).
+ *
+ * With [picture], a row with an `image` has it in its icon's place, after its checkbox: its icon or
+ * its color's dot is left out. It gives way to the bar as an icon does.
  */
 @Composable
 private fun ListRow(
@@ -340,7 +355,8 @@ private fun ListRow(
     bars: RangeBars?,
     ends: Dp,
     role: Color,
-    badge: String? = null
+    badge: String? = null,
+    picture: RowPictureAt? = null
 ) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
@@ -363,13 +379,22 @@ private fun ListRow(
             .padding(start = if (done != null) 0.dp else ends, end = ends),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val pictured = picture?.takeIf { row.image != null && marks }
         val icon = row.icon.takeIf { marks }
         if (done != null) RowCheck(
             done,
             color ?: scheme.primary,
             Modifier.padding(start = 8.dp, end = 8.dp)
         )
-        if (icon != null) {
+        if (pictured != null) {
+            RowPicture(
+                row,
+                pictured.side,
+                pictured.shape,
+                role,
+                Modifier.padding(end = RowPictures.GAP_DP.dp)
+            )
+        } else if (icon != null) {
             // Small and quiet, as in the mockup: the row's text says what it is, the icon only helps.
             WidgetIconText(
                 icon,
@@ -460,8 +485,8 @@ private val RANGE_ROW_PAD = 8.dp
 /**
  * The bars of a Plain or Tonal list's [rows], in rows [width] wide ([RangeBars]), and the room at a
  * row's ends with them.
- * - A checkbox takes 34 dp from a row's start, and stays. An icon takes 28 dp more and a color's
- *   dot 18: those give way to the bars.
+ * - A checkbox takes 34 dp from a row's start, and stays. An icon takes 28 dp more, a color's
+ *   dot 18 and a [picture] its side and 10: those give way to the bars.
  * - Less room at the ends ([RANGE_ROW_PAD]) comes before the icons give way.
  * - Without bars, the rows keep [ROW_PAD].
  */
@@ -469,7 +494,8 @@ private val RANGE_ROW_PAD = 8.dp
 private fun listBars(
     rows: List<WidgetSpec.Row>,
     width: Dp,
-    details: Boolean
+    details: Boolean,
+    picture: Dp? = null
 ): Pair<RangeBars?, Dp> {
     if (rows.none { it.range != null }) return null to ROW_PAD
     val type = MaterialTheme.typography
@@ -481,6 +507,7 @@ private fun listBars(
     val words = maxOf(titles, seconds)
     val trailing = widestText(rows.mapNotNull { it.trailing }, type.labelLarge)
     fun mark(r: WidgetSpec.Row) = when {
+        picture != null && r.image != null -> picture + RowPictures.GAP_DP.dp
         r.icon != null -> icon
         r.done == null && r.color != null -> 18.dp
         else -> 0.dp

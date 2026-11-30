@@ -43,12 +43,13 @@ class WidgetFieldsTest {
                 "items" to listOf(
                     mapOf(
                         "title" to "Story", "detail" to "by pg", "trailing" to "412", "icon" to "Y", "color" to "good",
-                        "tap" to mapOf("url" to "https://example.com/1"), "done" to true,
+                        "tap" to mapOf("url" to "https://example.com/1"), "done" to true, "image" to "https://example.com/story.png",
                     ),
                     mapOf("title" to "BTC", "range" to mapOf("low" to 94_100.5, "high" to 97_900, "value" to 97_420)),
                 ),
                 "empty" to "Nothing new",
                 "lead" to mapOf("value" to "42", "unit" to "min", "label" to "Next"),
+                "avatars" to true,
             ),
         ),
         WidgetKind.PROGRESS to listOf(

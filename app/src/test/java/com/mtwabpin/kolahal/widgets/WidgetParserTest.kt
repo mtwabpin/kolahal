@@ -156,11 +156,11 @@ class WidgetParserTest {
             )
         )
         assertEquals(
-            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range }, not 'rows'",
+            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range, image }, not 'rows'",
             refused(mapOf("items" to "rows"), WidgetKind.LIST)
         )
         assertEquals(
-            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range }, not 'a row'",
+            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range, image }, not 'a row'",
             refused(mapOf("items" to listOf("a row")), WidgetKind.LIST)
         )
     }
@@ -648,7 +648,7 @@ class WidgetParserTest {
             refused(mapOf("id" to 1, "events" to rows), WidgetKind.AGENDA)
         )
         assertEquals(
-            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range",
+            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range, image",
             refused(mapOf("items" to listOf(mapOf("id" to 1, "title" to "a"))), WidgetKind.LIST)
         )
     }
@@ -1334,7 +1334,7 @@ class WidgetParserTest {
             refused(mapOf("text" to "a", "value" to 1), WidgetKind.TEXT),
         )
         assertEquals(
-            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range",
+            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range, image",
             refused(
                 mapOf(
                     "items" to listOf(
