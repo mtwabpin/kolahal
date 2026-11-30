@@ -41,7 +41,7 @@ class HeaderFiguresTest {
         assertEquals("999K", HeaderFigures.rate(999_400))
         assertEquals("1G", HeaderFigures.rate(1_000_000_000))
         // As wide as the widest, so the line doesn't shift.
-        assertEquals("   0", HeaderFigures.padded("0"))
+        assertEquals("0   ", HeaderFigures.padded("0"))
         assertEquals("1.2M", HeaderFigures.padded("1.2M"))
     }
 
@@ -173,8 +173,8 @@ class HeaderFiguresTest {
         )
         fun text(name: String) = HeaderCells.row(HeaderParts(parts(name, figures), emptyList()), 30).text()
         assertEquals("mem 67%", text("memory"))
-        assertEquals("41G", text("storage"))
-        assertEquals("↓1.2M ↑ 40K", text("speed"))
+        assertEquals("disk 41G", text("storage"))
+        assertEquals("↓1.2M ↑40K", text("speed"))
         assertEquals("34°C", text("temperature"))
     }
 }

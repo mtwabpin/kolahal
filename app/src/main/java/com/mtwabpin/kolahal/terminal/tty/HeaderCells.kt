@@ -58,7 +58,7 @@ object HeaderCells {
             HeaderPart.Kind.BATTERY -> listOf(Seg(part.text, ink))
             HeaderPart.Kind.SCRAMBLE -> listOf(Seg(part.text, ink))
             HeaderPart.Kind.MEMORY -> listOf(Seg("mem ", muted), Seg(part.text, ink))
-            HeaderPart.Kind.STORAGE -> listOf(Seg(part.text, ink))
+            HeaderPart.Kind.STORAGE -> listOf(Seg("disk ", muted), Seg(part.text, ink))
             // The speeds keep a width of their own, as in the GUI, so the parts beside them stay put.
             HeaderPart.Kind.SPEED -> listOf(
                 Seg(DOWN, muted),
