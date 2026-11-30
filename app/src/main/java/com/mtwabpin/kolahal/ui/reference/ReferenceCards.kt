@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,15 +34,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -55,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +76,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -341,8 +350,8 @@ internal fun LogExampleRow(
 /**
  * A widget example's own view: its card, large, and what an author can try on it, each one tap,
  * then its code, with Copy and Insert at the bottom.
- * - Example: the guide's example and its variants ([ReferenceExamples.variantsOf]), [variant]
- *   chosen first. Only for an example with variants.
+ * - Example: the guide's example and its variants ([ReferenceExamples.variantsOf]), in a dropdown
+ *   (there are too many for one row), [variant] chosen first. Only for an example with variants.
  * - Size: the sizes its kind is made for ([com.mtwabpin.kolahal.widgets.WidgetKind.sizes]).
  * - Look: the looks its kind offers ([WidgetLook.offeredFor]).
  * The card, the code, Copy and Insert follow what is chosen. [onInsert] gets the code; without one
@@ -383,10 +392,10 @@ internal fun WidgetExampleView(
             }
             if (versions.size > 1) {
                 ChoiceLabel("Example")
-                ExampleChoices(
+                ExampleDropdown(
                     versions.map { it.variant ?: GUIDE },
-                    shown.variant ?: GUIDE,
-                    "variant ${ex.name} "
+                    chosen,
+                    "variant ${ex.name}"
                 ) { chosen = it }
             }
             ChoiceLabel("Size")
@@ -504,6 +513,77 @@ private fun ExampleChoices(
                     .testTag(tagPrefix + choice),
             ) {
                 Text(choice, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/**
+ * [choices] in a dropdown: a full-width button showing the one [selected], that opens a menu of them
+ * all. A pick closes it ([onPick] with its index). The button is tagged [tag], each item [tag], a
+ * space and its words.
+ */
+@Composable
+private fun ExampleDropdown(
+    choices: List<String>,
+    selected: Int,
+    tag: String,
+    onPick: (Int) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(
+        if (open) 180f else 0f,
+        MaterialTheme.motionScheme.defaultSpatialSpec()
+    )
+    Box(Modifier.fillMaxWidth()) {
+        FilledTonalToggleButton(
+            checked = open,
+            onCheckedChange = { open = it },
+            shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .semantics {
+                    role = Role.DropdownList
+                    stateDescription = choices[selected]
+                }
+                .testTag(tag),
+        ) {
+            Text(
+                choices[selected],
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Icon(
+                painterResource(R.drawable.ic_expand_more),
+                null,
+                Modifier
+                    .size(ButtonDefaults.IconSize)
+                    .rotate(turn)
+            )
+        }
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                // The theme's accent, as in the app's other menus (Material's default is the work profile's color here).
+                val colors = MenuDefaults.selectableItemColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+                )
+                choices.forEachIndexed { i, name ->
+                    SelectableDropdownMenuItem(
+                        selected = i == selected,
+                        onClick = {
+                            open = false
+                            if (i != selected) onPick(i)
+                        },
+                        text = { Text(name) },
+                        shapes = MenuDefaults.itemShape(i, choices.size),
+                        colors = colors,
+                        modifier = Modifier.testTag("$tag $name"),
+                    )
+                }
             }
         }
     }
