@@ -92,9 +92,6 @@ object HeaderFigures {
     /** A speed in bytes a second, short: `1.2M`, `40K`, and `0` for none. */
     fun rate(perSecond: Long): String = if (perSecond <= 0) "0" else size(perSecond)
 
-    /** A speed as wide as the widest ([rate] is at most 4 characters: `1.2M`), so the parts beside it stay put. The room goes after it, so each figure stays beside its arrow. */
-    fun padded(figure: String): String = figure.padEnd(4)
-
     /** A size for a screen reader: `41 GB`. */
     fun sizeWords(bytes: Long): String = scaled(bytes).let { (n, u) -> "$n ${if (u == 0 && n == "1") "byte" else SHORT_WORDS[u]}" }
 

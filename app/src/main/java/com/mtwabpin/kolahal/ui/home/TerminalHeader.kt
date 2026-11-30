@@ -576,12 +576,12 @@ private fun MonitorShown(part: HeaderPart, offline: Boolean, bold: TextStyle, ic
             HeaderPart.Kind.SPEED -> Arrow(R.drawable.ic_south, iconSize)
             else -> Unit
         }
-        // The speeds keep a width of their own (`1.2M`), so the line doesn't shift each second.
+        // Each speed takes the room its figure needs: "0" stays narrow.
         val speed = part.kind == HeaderPart.Kind.SPEED
-        Text(if (speed) HeaderFigures.padded(live.text) else live.text, style = style, maxLines = 1)
+        Text(live.text, style = style, maxLines = 1)
         if (speed) {
             Arrow(R.drawable.ic_north, iconSize)
-            Text(HeaderFigures.padded(live.up ?: HeaderFigures.NONE), style = style, maxLines = 1)
+            Text(live.up ?: HeaderFigures.NONE, style = style, maxLines = 1)
         }
     }
 }

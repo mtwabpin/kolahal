@@ -59,12 +59,12 @@ object HeaderCells {
             HeaderPart.Kind.SCRAMBLE -> listOf(Seg(part.text, ink))
             HeaderPart.Kind.MEMORY -> listOf(Seg("mem ", muted), Seg(part.text, ink))
             HeaderPart.Kind.STORAGE -> listOf(Seg("disk ", muted), Seg(part.text, ink))
-            // The speeds keep a width of their own, as in the GUI, so the parts beside them stay put.
+            // Each speed takes the room its figure needs, as in the GUI.
             HeaderPart.Kind.SPEED -> listOf(
                 Seg(DOWN, muted),
-                Seg(HeaderFigures.padded(part.text), ink),
+                Seg(part.text, ink),
                 Seg(" $UP", muted),
-                Seg(HeaderFigures.padded(part.up ?: HeaderFigures.NONE), ink),
+                Seg(part.up ?: HeaderFigures.NONE, ink),
             )
 
             HeaderPart.Kind.TEMPERATURE -> listOf(Seg(if (part.text.endsWith("°")) part.text + "C" else part.text, ink))

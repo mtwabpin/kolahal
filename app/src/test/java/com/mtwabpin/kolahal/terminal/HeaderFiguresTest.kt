@@ -40,9 +40,6 @@ class HeaderFiguresTest {
         assertEquals("1M", HeaderFigures.rate(999_600))
         assertEquals("999K", HeaderFigures.rate(999_400))
         assertEquals("1G", HeaderFigures.rate(1_000_000_000))
-        // As wide as the widest, so the line doesn't shift.
-        assertEquals("0   ", HeaderFigures.padded("0"))
-        assertEquals("1.2M", HeaderFigures.padded("1.2M"))
     }
 
     /** Sizes: `41G`, `4.5G`, `512M`, and in words for a screen reader. */
@@ -162,7 +159,7 @@ class HeaderFiguresTest {
         )
     }
 
-    /** On the grid: `mem 67%`, `41G`, the speeds after their arrows, `34°C`. */
+    /** On the grid: `mem 67%`, `disk 41G`, the speeds after their arrows, `34°C`. */
     @Test
     fun onTheGrid() {
         val figures = MonitorFigures(
@@ -176,5 +173,8 @@ class HeaderFiguresTest {
         assertEquals("disk 41G", text("storage"))
         assertEquals("↓1.2M ↑40K", text("speed"))
         assertEquals("34°C", text("temperature"))
+        // An idle speed takes the room of its figures alone, not of the widest one.
+        val idle = figures.copy(speed = SpeedFigure(0, 0))
+        assertEquals("↓0 ↑0", HeaderCells.row(HeaderParts(parts("speed", idle), emptyList()), 30).text())
     }
 }
