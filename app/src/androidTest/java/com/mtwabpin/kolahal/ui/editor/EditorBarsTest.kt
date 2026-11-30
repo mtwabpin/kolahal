@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -434,10 +435,13 @@ class EditorBarsTest {
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         openWidget("toggles")
-        compose.onNodeWithTag("variant toggles As in the guide").assertIsOn()
+        compose.onNodeWithTag("variant toggles").assertTextEquals("As in the guide")
         picture("view-toggles-guide")
+        // The Example dropdown opens a menu of the guide's example and its variants.
+        compose.onNodeWithTag("variant toggles").performClick()
         compose.onNodeWithTag("variant toggles 4 switches").performClick()
-        compose.onNodeWithTag("variant toggles 4 switches").assertIsOn()
+        compose.onNodeWithTag("variant toggles 4 switches").assertDoesNotExist()
+        compose.onNodeWithTag("variant toggles").assertTextEquals("4 switches")
         compose.waitForIdle()
         picture("view-toggles-4")
         val example = ReferenceExamples.variantsOf("toggles").single { it.variant == "4 switches" }
@@ -569,7 +573,7 @@ class EditorBarsTest {
         compose.onNodeWithTag("widget-row toggles-2").performClick()
         // The variant found is the one chosen.
         compose.onNodeWithTag("widget-view toggles").assertExists()
-        compose.onNodeWithTag("variant toggles 2 switches").assertIsOn()
+        compose.onNodeWithTag("variant toggles").assertTextEquals("2 switches")
         pressBack()
         compose.onNodeWithTag("reference-results").assertExists()
         compose.onNodeWithTag("widget-row toggles-2").assertExists()
