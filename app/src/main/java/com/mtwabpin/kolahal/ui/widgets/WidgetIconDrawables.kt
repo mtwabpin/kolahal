@@ -3,6 +3,7 @@
  */
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.graphics.Paint
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -18,16 +19,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
+import com.mtwabpin.kolahal.widgets.SymbolFonts
 import com.mtwabpin.kolahal.widgets.WidgetIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The drawable of the widget icon [name] ([WidgetIcons]), or null when [name] is no icon name: then
@@ -100,10 +112,14 @@ internal fun widgetIconDrawable(name: String): Int? = when (name) {
     else -> null
 }
 
+/** Whether [icon] is drawn as an icon ([WidgetIconText]): a built-in name's drawable or the font's glyph ([MaterialSymbols]), not as text. */
+internal fun isDrawnIcon(icon: String): Boolean = widgetIconDrawable(icon) != null || MaterialSymbols.isName(icon)
+
 /**
  * A widget's [icon]: the drawable of an icon name in [color], [size] across, or else the text (an
  * emoji or a letter) in [style]. An icon says nothing to a screen reader: the label beside it, or
- * the card's description, does.
+ * the card's description, does. In the debug build, a Material Symbols name that isn't built in is
+ * drawn from the font ([SymbolGlyph]), in the same place and size.
  */
 @Composable
 internal fun WidgetIconText(
@@ -114,12 +130,14 @@ internal fun WidgetIconText(
     modifier: Modifier = Modifier
 ) {
     val drawable = widgetIconDrawable(icon)
+    val glyph = if (drawable == null) MaterialSymbols.glyph(icon) else null
     if (drawable != null) Icon(
         painterResource(drawable),
         contentDescription = null,
         tint = color,
         modifier = modifier.size(size)
     )
+    else if (glyph != null) SymbolGlyph(glyph, color, size, modifier.testTag("$SYMBOL_TAG $icon"))
     else Text(
         icon,
         style = style,
@@ -129,6 +147,30 @@ internal fun WidgetIconText(
         modifier = modifier
     )
 }
+
+/**
+ * A Material Symbols icon ([MaterialSymbols]) in [color], [size] across: its character in the font,
+ * whose em square is the icon's 24-unit box, as the built-in drawables' is. The font is read once,
+ * off the main thread; until then the place stays empty.
+ */
+@Composable
+private fun SymbolGlyph(glyph: MaterialSymbols.Glyph, color: Color, size: Dp, modifier: Modifier) {
+    val context = LocalContext.current
+    val face by produceState(SymbolFonts.loaded(glyph.filled), glyph.filled) {
+        if (value == null) value = withContext(Dispatchers.IO) { SymbolFonts.load(context, glyph.filled) }
+    }
+    val paint = remember(face) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face } }
+    Spacer(modifier.size(size).drawBehind {
+        if (face == null) return@drawBehind
+        paint.color = color.toArgb()
+        // The font's em is 960 units, from the baseline up: the glyph fills the box as the drawable does.
+        paint.textSize = this.size.height
+        drawIntoCanvas { it.nativeCanvas.drawText(glyph.text, 0f, this.size.height, paint) }
+    })
+}
+
+/** The test tag of a [SymbolGlyph], with its name after a space. */
+internal const val SYMBOL_TAG = "symbol"
 
 /**
  * The icon names to pick from under a box where an icon is typed ([WidgetIcons.suggest]): each its

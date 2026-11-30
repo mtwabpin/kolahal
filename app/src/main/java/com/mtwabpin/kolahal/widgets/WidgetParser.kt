@@ -793,7 +793,7 @@ object WidgetParser {
          * letters that is no name is an error: most likely a typo, such as "sunn".
          */
         fun icon(): String? {
-            val given = text("icon", MAX_ICON_NAME) ?: return null
+            val given = text("icon", WidgetIcons.maxName(MAX_ICON_NAME)) ?: return null
             if (WidgetIcons.isName(given)) return given
             if (WidgetIcons.looksLikeName(given)) fail("icon \"$given\" is no icon name: the scripting guide lists them, or give an emoji")
             return given.takeSeen(MAX_ICON, MAX_ICON_UNITS).ifEmpty { null }

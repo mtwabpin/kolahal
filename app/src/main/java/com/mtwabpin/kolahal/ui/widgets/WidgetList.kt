@@ -566,7 +566,7 @@ internal fun widestText(texts: List<String>, style: TextStyle): Dp {
 internal fun iconWidth(rows: List<WidgetSpec.Row>, style: TextStyle): Dp {
     val icons = rows.mapNotNull { it.icon }
     if (icons.isEmpty()) return 0.dp
-    return maxOf(18.dp, widestText(icons.filter { widgetIconDrawable(it) == null }, style))
+    return maxOf(18.dp, widestText(icons.filter { !isDrawnIcon(it) }, style))
 }
 
 /**

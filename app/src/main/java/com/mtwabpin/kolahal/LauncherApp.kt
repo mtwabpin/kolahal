@@ -39,6 +39,8 @@ import com.mtwabpin.kolahal.script.TriggerDispatcher
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.unlock.UnlockCounter
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
+import com.mtwabpin.kolahal.widgets.SymbolFonts
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +126,8 @@ class LauncherApp : Application(), Configuration.Provider {
         // Install this before anything else can fail, so a crash in either process leaves a report (see `crashes`).
         CrashReports.install(this)
         Notifier.createChannels(this)
+        // A script's widget may name a Material Symbols icon: the debug build's font has its names.
+        SymbolFonts.install(this)
     }
 
     /**
@@ -168,6 +172,8 @@ class LauncherApp : Application(), Configuration.Provider {
             // Do this first. Otherwise, the first log line with a notification icon would list the saved
             // icons on the main thread.
             runCatching { NotifIcons.preload(this) }
+            // The debug build's Material Symbols names, so that a widget's check needn't read them.
+            runCatching { MaterialSymbols.present() }
             runCatching { CrashReports.announce(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.
             val quietly = Quietly
