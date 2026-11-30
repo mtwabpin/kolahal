@@ -10,8 +10,12 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
 /**
@@ -84,6 +88,14 @@ object FeedScheduler {
         WorkManager.getInstance(context)
             .enqueueUniqueWork(name, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
+
+    /**
+     * True while a fetch runs, scheduled or asked for. A fetch that waits for a network is not running yet.
+     */
+    fun fetching(context: Context): Flow<Boolean> =
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(UNIQUE_NAME)
+            .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING } }
+            .distinctUntilChanged()
 
     /** True when a scheduled run at [now] should fetch [feed]. */
     fun isDue(feed: Feed, now: Long = System.currentTimeMillis()): Boolean =
