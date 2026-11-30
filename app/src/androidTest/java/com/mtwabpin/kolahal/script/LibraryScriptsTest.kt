@@ -1220,11 +1220,14 @@ class LibraryScriptsTest {
             notify = function(title, body) log('notified ' .. title .. ' ' .. body) end
         """.trimIndent() + "\n" + luaKeepsShown
         val empty = "No repos: releases add owner/repo"
+        // Each row starts with its owner's GitHub picture, round (avatars).
+        fun picture(repo: String) = "https://github.com/${repo.substringBefore('/')}.png?size=96"
         fun release(repo: String, age: String?) = listOfNotNull(
             "title" to repo,
             "trailing" to "v2.0",
             age?.let { "detail" to it },
             "tap" to mapOf("url" to "https://github.com/$repo/releases/tag/v2.0"),
+            "image" to picture(repo),
         ).toMap()
 
         run("releases.lua", event = forWidget, before = feeds)
@@ -1234,14 +1237,15 @@ class LibraryScriptsTest {
             mapOf(
                 "items" to listOf(
                     release("mtwabpin/kolahal", "3 days ago"),
-                    mapOf("title" to "neovim/neovim", "detail" to "No releases yet"),
+                    mapOf("title" to "neovim/neovim", "detail" to "No releases yet", "image" to picture("neovim/neovim")),
                     mapOf(
                         "title" to "termux/termux-app",
                         "detail" to "Couldn't read its releases",
-                        "color" to "bad"
+                        "color" to "bad",
+                        "image" to picture("termux/termux-app"),
                     ),
                 ),
-                "empty" to empty, "icon" to "code", "staleAfter" to 21_600.0,
+                "empty" to empty, "icon" to "code", "staleAfter" to 21_600.0, "avatars" to true,
             ),
             shown(),
         )
@@ -1266,7 +1270,8 @@ class LibraryScriptsTest {
                 mapOf(
                     "title" to "x/undated",
                     "trailing" to "First",
-                    "tap" to mapOf("url" to "https://github.com/x/undated/releases/1")
+                    "tap" to mapOf("url" to "https://github.com/x/undated/releases/1"),
+                    "image" to picture("x/undated"),
                 ),
             ),
             (shown() as Map<*, *>)["items"],
