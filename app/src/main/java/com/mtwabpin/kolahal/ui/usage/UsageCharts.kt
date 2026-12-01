@@ -10,13 +10,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -45,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -64,6 +63,7 @@ import com.mtwabpin.kolahal.ui.home.AppIcons
 import com.mtwabpin.kolahal.ui.widgets.olderBars
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.BucketEvents
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -285,19 +285,28 @@ internal fun TimelineCard(timeline: BucketEvents.Timeline, names: Map<String, St
                 )
             }
         }
-        BoxWithConstraints(
-            Modifier
+        // Each hour centred on its tick, kept inside the card: the last tick sits near the right edge.
+        Layout(
+            content = {
+                timeline.ticks.forEach { t ->
+                    Text(
+                        words.hour(t.hour),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            },
+            modifier = Modifier
                 .fillMaxWidth()
-                .height(20.dp)
-                .padding(top = 4.dp)
-        ) {
-            timeline.ticks.forEach { t ->
-                Text(
-                    words.hour(t.hour),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.offset(x = maxWidth * t.at),
-                )
+                .padding(top = 4.dp),
+        ) { measurables, constraints ->
+            val labels = measurables.map { it.measure(constraints.copy(minWidth = 0)) }
+            val width = constraints.maxWidth
+            layout(width, labels.maxOfOrNull { it.height } ?: 0) {
+                labels.forEachIndexed { i, label ->
+                    val x = (timeline.ticks[i].at * width - label.width / 2f).roundToInt()
+                    label.placeRelative(x.coerceIn(0, maxOf(0, width - label.width)), 0)
+                }
             }
         }
         FlowRow(
@@ -330,8 +339,8 @@ private val packageIcons = LruCache<String, ImageBitmap>(64)
 
 /**
  * The icon of the package [pkg] at [size]: the app list's icon ([AppIcons]) where the app has one,
- * else Android's icon for the package. An empty space of the same size while it loads, or when
- * there is none. It loads off the main thread.
+ * else Android's icon for the package, else Android's default app icon. An empty space of the same
+ * size while it loads. It loads off the main thread.
  */
 @Composable
 internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
@@ -350,6 +359,8 @@ private fun loadIcon(context: Context, pkg: String, px: Int): ImageBitmap? {
     val entry = runCatching { AppRepository.get(context).byPackage()[pkg] }.getOrNull()
     val icon = entry?.let { AppIcons.load(context, it, px) }
         ?: runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()
+        // A package Kolahal can't see (no launcher entry, hidden by package visibility): Android's default icon.
+        ?: runCatching { context.packageManager.defaultActivityIcon.toBitmap(px, px).asImageBitmap() }.getOrNull()
     if (icon != null) packageIcons.put(key, icon)
     return icon
 }
