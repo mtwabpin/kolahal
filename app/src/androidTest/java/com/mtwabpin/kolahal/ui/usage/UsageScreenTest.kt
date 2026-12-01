@@ -111,6 +111,8 @@ class UsageScreenTest {
         compose.waitForText("Yesterday App")
         compose.onNodeWithTag("usage-bucket-${today - day}")
             .assert(hasText("UTC", substring = true) and !hasText("open", substring = true))
+        // Its last row can sit just under the screen's edge: a lazy list composes only what shows.
+        scrollTo("1 app")
         compose.onNodeWithText("1 app").assertExists()
     }
 
