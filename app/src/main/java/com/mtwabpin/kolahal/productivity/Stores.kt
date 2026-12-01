@@ -138,6 +138,62 @@ class TodoStore private constructor(context: Context) {
     /** Deletes finished items and returns how many it deleted. */
     fun clearDone(): Int = written.after(db.writableDatabase.delete("todos", "done = 1", null))
 
+    /**
+     * A todo as the table holds it, with when it was made and finished ([doneAt], null while open):
+     * what [take] and [takeDone] hand back, and [restore] puts back in its place in the list.
+     */
+    data class Kept(val id: Long, val text: String, val done: Boolean, val created: Long, val doneAt: Long?)
+
+    /** Deletes todo [id] and hands it back, for Undo ([restore]). Null when there is no such todo. */
+    fun take(id: Long): Kept? = takeWhere("id = ?", arrayOf(id.toString())).firstOrNull()
+
+    /** Deletes the finished todos, as [clearDone] does, and hands them back for Undo ([restore]). */
+    fun takeDone(): List<Kept> = takeWhere("done = 1", null)
+
+    /** Reads the rows [where] selects and deletes them, in one transaction. One write, when there were any. */
+    private fun takeWhere(where: String, args: Array<String>?): List<Kept> {
+        val w = db.writableDatabase
+        val out = ArrayList<Kept>()
+        w.beginTransaction()
+        try {
+            w.rawQuery("SELECT id, text, done, created, done_at FROM todos WHERE $where", args).use { c ->
+                while (c.moveToNext()) out += Kept(
+                    c.getLong(0),
+                    c.getString(1),
+                    c.getInt(2) != 0,
+                    c.getLong(3),
+                    if (c.isNull(4)) null else c.getLong(4),
+                )
+            }
+            if (out.isNotEmpty()) w.delete("todos", where, args)
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+        if (out.isNotEmpty()) written.after(Unit)
+        return out
+    }
+
+    /** Puts [todos] back as they were, ids and times too, so each takes its old place: Undo of a delete. */
+    fun restore(todos: List<Kept>) {
+        if (todos.isEmpty()) return
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            for (t in todos) w.insertWithOnConflict("todos", null, ContentValues().apply {
+                put("id", t.id)
+                put("text", t.text)
+                put("done", if (t.done) 1 else 0)
+                put("created", t.created)
+                if (t.doneAt != null) put("done_at", t.doneAt) else putNull("done_at")
+            }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+        written.after(Unit)
+    }
+
     companion object : Singleton<TodoStore>(::TodoStore) {
         /**
          * Sent inside the app when a script changed a todo in the `:script` process (`todos.setDone`),

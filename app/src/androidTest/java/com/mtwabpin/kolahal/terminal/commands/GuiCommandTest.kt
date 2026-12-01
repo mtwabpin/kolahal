@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.TerminalUiStub
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.Screen
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,11 +18,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes` still lists notes in the log. */
+/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes` and `todo` still list in the log. */
 @RunWith(AndroidJUnit4::class)
 class GuiCommandTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val notes = NoteStore.get(context)
+    private val todos = TodoStore.get(context)
 
     @get:Rule
     val logLines = LogLinesSince()
@@ -33,7 +35,10 @@ class GuiCommandTest {
     })
 
     @After
-    fun tearDown() = notes.all().filter { "guitest" in it.text }.forEach { notes.remove(it.id) }
+    fun tearDown() {
+        notes.all().filter { "guitest" in it.text }.forEach { notes.remove(it.id) }
+        todos.all().filter { "guitest" in it.text }.forEach { todos.remove(it.id) }
+    }
 
     @Test
     fun guiNotesOpensTheNotesScreen() {
@@ -44,18 +49,24 @@ class GuiCommandTest {
     }
 
     @Test
+    fun guiTodoOpensTheTodoScreen() {
+        assertEquals(emptyList<String>(), commands.run("gui todo"))
+        assertEquals(listOf(Screen.TODO), opened)
+    }
+
+    @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        assertEquals(listOf("notes"), lines.map { it.text })
-        assertEquals("gui notes", lines.single().ctx.values[LogContext.RUN])
-        assertTrue(lines.single().ctx.values[LogContext.DESC].orEmpty().isNotBlank())
+        assertEquals(listOf("notes", "todo"), lines.map { it.text })
+        assertEquals(listOf("gui notes", "gui todo"), lines.map { it.ctx.values[LogContext.RUN] })
+        assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
         assertEquals(emptyList<Screen>(), opened)
     }
 
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
     }
@@ -67,6 +78,16 @@ class GuiCommandTest {
         val lines = commands.run("notes grep guitest")
         assertTrue(lines.toString(), lines.any { it.endsWith(". guitest one") })
         assertTrue(lines.toString(), commands.run("notes").any { it.endsWith(". guitest one") })
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
+    /** `todo` lists in the log as before and adds as before; the screen opens only by `gui todo`. */
+    @Test
+    fun todoStillListsInTheLog() {
+        commands.run("todo guitest one")
+        assertTrue(todos.all().any { it.text == "guitest one" })
+        val lines = commands.run("todo")
+        assertTrue(lines.toString(), lines.any { it.endsWith("[ ] guitest one") })
         assertEquals(emptyList<Screen>(), opened)
     }
 }
