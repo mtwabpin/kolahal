@@ -226,7 +226,7 @@ private fun UsageList(
         ) {
             item(key = "line") { Line(USAGE_LINE) }
             if (!granted) {
-                item(key = "what") { Line(USAGE_ACCESS_LINE, Modifier.testTag("usage-access-line")) }
+                item(key = "what") { Line(USAGE_ACCESS_LINE, Modifier.testTag("usage-no-access-line")) }
                 item(key = "access") {
                     AccessNeeded(Accesses.USAGE, { onAsk() }, Modifier.padding(horizontal = 16.dp))
                 }
