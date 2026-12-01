@@ -38,7 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -50,6 +53,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -293,13 +297,13 @@ fun LogLine(
     val entry = model.entry
     val body = model.body
     // Swipe right to copy, left to delete (the terminal offers Undo), or what [swipes] says.
-    // The swipe must pass a third of the width. Its animation is made on the first drag (LineDrag).
-    val swipe = remember { LineDrag() }
+    // The swipe must pass a third of the width.
+    val swipe = remember { androidx.compose.animation.core.Animatable(0f) }
     val currentEntry by androidx.compose.runtime.rememberUpdatedState(entry)
     val currentOnSwipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
     val currentSwipeDoes by androidx.compose.runtime.rememberUpdatedState(swipeDoes)
-    // Springs back and slides out on the theme's Expressive spatial spring.
-    val motion = androidx.compose.material3.MaterialTheme.motionScheme
+    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    var rowWidth by remember { androidx.compose.runtime.mutableIntStateOf(1) }
     val haptics = LocalHapticFeedback.current
     val gutterColor = gutterColor(model.gutter)
     val context = LocalContext.current
@@ -392,7 +396,7 @@ fun LogLine(
     }
     // The swipe direction (or 0). The content changes only when the direction changes, not on every
     // frame the line moves. The offset and the reveal read the swipe value during layout and draw.
-    val swiped = swipe.side
+    val swiped by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.sign(swipe.value) } }
     // What the swipe this way does, when it does something on this line: nothing is drawn otherwise.
     val does = swipes.toward(swiped).takeIf { swiped != 0f && swipeDoes(entry, it) }
     Box(Modifier.padding(top = topGap)) {
@@ -400,99 +404,78 @@ fun LogLine(
         // left, so the line needs no background of its own and home's page (or wallpaper) shows through.
         if (does != null) {
             // The sign always goes on the outer edge, where the line moved from.
-            val right = swiped > 0
-            val color = if (does.destructive) Term.error else Term.prompt
             Text(
-                does.label(entry, right = right),
-                style = Term.text.copy(color = color),
-                onTextLayout = { swipe.placeIcon(it, right) },
+                does.label(entry, right = swiped > 0),
+                style = Term.text.copy(color = if (does.destructive) Term.error else Term.prompt),
                 modifier = Modifier
                     .matchParentSize()
                     .drawWithContent {
-                        val s = swipe.offset
+                        val s = swipe.value
                         clipRect(
                             left = if (s > 0) 0f else size.width + s,
                             right = if (s > 0) s else size.width
                         ) {
-                            // Behind the icon, a shape that grows with the swipe and turns past a third.
-                            swipe.drawIconShape(this, s, color, LABEL_PADDING.dp.toPx())
                             this@drawWithContent.drawContent()
                         }
                     }
                     .wrapContentHeight()
-                    .padding(horizontal = LABEL_PADDING.dp),
-                textAlign = if (right) androidx.compose.ui.text.style.TextAlign.Left else androidx.compose.ui.text.style.TextAlign.Right,
+                    .padding(horizontal = 16.dp),
+                textAlign = if (swiped > 0) androidx.compose.ui.text.style.TextAlign.Left else androidx.compose.ui.text.style.TextAlign.Right,
             )
         }
         // When a line is taller than its text (log.taller-taps), the text stays centered vertically.
         Box(
             contentAlignment = Alignment.CenterStart,
             modifier = Modifier
+                .onSizeChanged { rowWidth = it.width.coerceAtLeast(1) }
                 // The swipe is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
-                .absoluteOffset { androidx.compose.ui.unit.IntOffset(swipe.offset.toInt(), 0) }
+                .absoluteOffset { androidx.compose.ui.unit.IntOffset(swipe.value.toInt(), 0) }
                 .then(if (!swipes.any) Modifier else Modifier.pointerInput(entry.id, swipes) {
                     // Only a side that does something on this line takes the drag; any other goes to the pager.
                     fun does(act: LineSwipe) = currentSwipeDoes(currentEntry, act)
-                    // The swipe's animations run in the gesture's own scope: the line needs no scope of its own.
-                    kotlinx.coroutines.coroutineScope {
-                        detectLineSwipe(
-                            takes = { dx -> swipes.takes(dx, ::does) },
-                            onDragEnd = {
-                                val width = size.width
-                                val limit = width / 3f
-                                val a = swipe.animatable()
-                                launch {
-                                    val s = a.value
-                                    val e = currentEntry
-                                    val act = swipes.toward(s)
-                                    val spring = motion.defaultSpatialSpec<Float>()
-                                    when {
-                                        kotlin.math.abs(s) <= limit || !currentSwipeDoes(e, act) -> a.animateTo(0f, spring)
-                                        act == LineSwipe.DELETE -> {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            // The line slides out of sight the way it was swiped.
-                                            a.animateTo(kotlin.math.sign(s) * width, spring)
-                                            currentOnSwipe(e, act)
-                                        }
+                    detectLineSwipe(
+                        takes = { dx -> swipes.takes(dx, ::does) },
+                        onDragEnd = {
+                            val limit = rowWidth / 3f
+                            swipeScope.launch {
+                                val s = swipe.value
+                                val e = currentEntry
+                                val act = swipes.toward(s)
+                                when {
+                                    kotlin.math.abs(s) <= limit || !currentSwipeDoes(e, act) -> swipe.animateTo(0f)
+                                    act == LineSwipe.DELETE -> {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        // The line slides out of sight the way it was swiped.
+                                        swipe.animateTo(kotlin.math.sign(s) * rowWidth)
+                                        currentOnSwipe(e, act)
+                                    }
 
-                                        else -> {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            currentOnSwipe(e, act)
-                                            a.animateTo(0f, spring)
-                                        }
+                                    else -> {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        currentOnSwipe(e, act)
+                                        swipe.animateTo(0f)
                                     }
                                 }
-                            },
-                            onDragCancel = {
-                                val a = swipe.animatable()
-                                launch { a.animateTo(0f, motion.defaultSpatialSpec()) }
-                            },
-                        ) { dx ->
-                            // A side that does nothing on the line keeps it from moving that way.
-                            val a = swipe.animatable()
-                            launch { a.snapTo(swipes.reach(a.value + dx, ::does)) }
-                        }
+                            }
+                        },
+                        onDragCancel = { swipeScope.launch { swipe.animateTo(0f) } },
+                    ) { dx ->
+                        // A side that does nothing on the line keeps it from moving that way.
+                        swipeScope.launch { swipe.snapTo(swipes.reach(swipe.value + dx, ::does)) }
                     }
                 })
                 .fillMaxWidth()
                 .heightIn(min = minHeight + itemGap)
-                // Lifted while swiped: a card with rounded corners and a soft shadow, drawn from the swipe's offset.
-                .drawWithContent {
-                    val lift = LineLift.lift(swipe.offset, LineLift.FULL.toPx())
-                    if (lift == 0f) drawContent() else swipe.drawLifted(this, lift, Term.surface)
-                }
                 .testTag("line-${entry.id}")
                 .then(if (!dim || !model.dimmed) Modifier else if (byPart && !touched) DIMMED_BY_PART else DIMMED)
                 .background(if (highlighted) Term.surface else Color.Transparent)
-                // Held, the line lifts a little until its menu opens; swiped, it ticks as it crosses a third. The
-                // gutter bar is drawn here, so it lifts with the line.
-                .pressLift(
-                    settle = androidx.compose.material3.MaterialTheme.motionScheme.fastSpatialSpec(),
-                    surface = Term.surface,
-                    shadow = !dim || !model.dimmed,
-                    gutter = if (gutter) gutterColor else Color.Unspecified,
-                    tick = swipes.any,
-                )
+                .then(if (!gutter) Modifier else Modifier.drawBehind {
+                    drawRect(
+                        gutterColor,
+                        topLeft = Offset.Zero,
+                        size = Size(2.dp.toPx(), size.height)
+                    )
+                })
                 .combinedClickable(
                     // Pass a source only when it is watched. Without one, the ripple is created at the first press, not when the line appears.
                     interactionSource = if (byPart) touch else null,
@@ -686,9 +669,6 @@ private val DIMMED_BY_PART = Modifier.graphicsLayer(
 
 /** How long a dimmed line keeps fading whole after a press, focus or pointer leaves it: the time its ripple takes to grow and fade. */
 private const val RIPPLE_DONE_MS = 450L
-
-/** The space between a swiped line's label and the edge it is revealed from, in dp. */
-private const val LABEL_PADDING = 16
 
 /**
  * Whether [text] looks the same faded part by part as faded whole. This needs:

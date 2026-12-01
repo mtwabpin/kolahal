@@ -1440,12 +1440,6 @@ private fun SelectorRow(
                     }
                 }
             }
-            // Held, the row shrinks a little and its press rounds until its menu opens, as a log line does. Its look
-            // at rest is the same.
-            .then(
-                if (!enabled) Modifier
-                else Modifier.pressLift(settle = androidx.compose.material3.MaterialTheme.motionScheme.fastSpatialSpec())
-            )
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
             // Room on the strip's side, between the row's end and the bubble.

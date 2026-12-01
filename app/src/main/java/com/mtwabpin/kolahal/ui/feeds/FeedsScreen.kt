@@ -8,7 +8,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,26 +28,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarExitDirection
-import androidx.compose.material3.FloatingToolbarScrollBehavior
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorPosition
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -72,16 +58,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -431,9 +411,6 @@ private fun FeedListPage(
     val unread = feeds?.filter { it.enabled }?.sumOf { it.unread } ?: 0
     // "Reset …" with Undo, after a feed setting is reset to its default.
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
-    val context = LocalContext.current
-    val fetching by remember { FeedScheduler.fetching(context) }.collectAsStateWithLifecycle(false)
-    val toolbarScroll = FloatingToolbarDefaults.exitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom)
     GuiListPage(
         title = { Text("Feeds") },
         subtitle = {
@@ -446,19 +423,29 @@ private fun FeedListPage(
         },
         onBack = onBack,
         snackbar = snackbar,
-        // In the bottom bar, the list's padding leaves room for the toolbar, so it covers nothing at the end.
-        bottomBar = {
-            FeedsToolbar(
-                hasFeeds = !feeds.isNullOrEmpty(),
-                fetching = fetching,
-                scrollBehavior = toolbarScroll,
-                onRefreshAll = onRefreshAll,
-                onAdd = onAdd,
-                onImport = onImport,
-                onExport = onExport,
+        actions = {
+            LabeledIconButton(
+                R.drawable.ic_refresh,
+                "Refresh all",
+                onClick = onRefreshAll,
+                enabled = !feeds.isNullOrEmpty()
+            )
+            LabeledIconButton(R.drawable.ic_upload, "Import OPML", onClick = onImport)
+            LabeledIconButton(
+                R.drawable.ic_download,
+                "Export OPML",
+                onClick = onExport,
+                enabled = !feeds.isNullOrEmpty()
             )
         },
-        listModifier = Modifier.nestedScroll(toolbarScroll),
+        floatingActionButton = {
+            SmallExtendedFloatingActionButton(
+                onClick = onAdd,
+                icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                text = { Text("Add feed") },
+            )
+        },
+        bottom = 96.dp,
     ) {
         item(key = "tabs") { FeatureTabs(vm, Screen.FEEDS) }
         when {
@@ -505,125 +492,6 @@ private fun FeedListPage(
         // The feed settings are here, next to the feeds. Settings search finds them too.
         item(key = "h:settings") { GroupHeader("Settings") }
         categorySettings(vm, FEEDS_CATEGORY, configVersion, applicable, undo)
-    }
-}
-
-/**
- * The feed list's actions, in a floating toolbar at the bottom. It slides away while the list
- * scrolls down and comes back when it scrolls up.
- * - Refresh fetches every feed. A wavy indicator takes its icon's place while a fetch runs.
- * - Add feed is a split button. Its arrow opens a menu with Import OPML and Export OPML.
- * Refresh and Export are off while there is no feed.
- */
-@Composable
-private fun FeedsToolbar(
-    hasFeeds: Boolean,
-    fetching: Boolean,
-    scrollBehavior: FloatingToolbarScrollBehavior,
-    onRefreshAll: () -> Unit,
-    onAdd: () -> Unit,
-    onImport: () -> Unit,
-    onExport: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(
-        if (menu) 180f else 0f,
-        MaterialTheme.motionScheme.defaultSpatialSpec()
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
-        contentAlignment = Alignment.Center,
-    ) {
-        HorizontalFloatingToolbar(expanded = true, scrollBehavior = scrollBehavior) {
-            TextButton(onClick = onRefreshAll, enabled = hasFeeds, shapes = ButtonDefaults.shapes()) {
-                if (fetching) {
-                    val stroke = with(LocalDensity.current) { Stroke(2.dp.toPx(), cap = StrokeCap.Round) }
-                    CircularWavyProgressIndicator(
-                        Modifier.size(ButtonDefaults.IconSize),
-                        color = LocalContentColor.current,
-                        trackColor = Color.Transparent,
-                        stroke = stroke,
-                        trackStroke = stroke,
-                        wavelength = 6.dp,
-                    )
-                } else {
-                    Icon(
-                        painterResource(R.drawable.ic_refresh),
-                        null,
-                        Modifier.size(ButtonDefaults.IconSize)
-                    )
-                }
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("Refresh")
-            }
-            Spacer(Modifier.width(8.dp))
-            SplitButtonLayout(
-                leadingButton = {
-                    SplitButtonDefaults.LeadingButton(
-                        onClick = onAdd,
-                        shapes = SplitButtonDefaults.leadingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_add),
-                            null,
-                            Modifier.size(SplitButtonDefaults.LeadingIconSize)
-                        )
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        Text("Add feed")
-                    }
-                },
-                trailingButton = {
-                    Box {
-                        SplitButtonDefaults.TrailingButton(
-                            checked = menu,
-                            onCheckedChange = { menu = it },
-                            shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
-                            modifier = Modifier.semantics { contentDescription = "Import or export OPML" },
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_expand_more),
-                                null,
-                                Modifier
-                                    .size(SplitButtonDefaults.TrailingIconSize)
-                                    .rotate(turn)
-                            )
-                        }
-                        DropdownMenuPopup(
-                            expanded = menu,
-                            onDismissRequest = { menu = false },
-                            popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
-                                MenuAnchorPosition.Above
-                            ),
-                        ) {
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                                DropdownMenuItem(
-                                    onClick = {
-                                        menu = false
-                                        onImport()
-                                    },
-                                    text = { Text("Import OPML") },
-                                    shape = MenuDefaults.itemShape(0, 2).shape,
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                                )
-                                DropdownMenuItem(
-                                    onClick = {
-                                        menu = false
-                                        onExport()
-                                    },
-                                    text = { Text("Export OPML") },
-                                    shape = MenuDefaults.itemShape(1, 2).shape,
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_download), null) },
-                                    enabled = hasFeeds,
-                                )
-                            }
-                        }
-                    }
-                },
-            )
-        }
     }
 }
 

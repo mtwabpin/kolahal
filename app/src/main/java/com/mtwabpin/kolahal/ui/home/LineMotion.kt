@@ -54,7 +54,7 @@ internal class LineMotion {
     companion object {
         /**
          * How long the lines move after the offer changes. The line goes or comes back after the log is written,
-         * in a frame or a few; its animation is about half a second.
+         * in a frame or a few; its animation is about a quarter of a second.
          */
         val WINDOW = 1_000.milliseconds
 
@@ -87,9 +87,9 @@ internal fun LineMotion.Follow(undoOffer: UndoOffer?) {
 
 /**
  * A log line's item in the list: while [motion] is on, it fades in when it comes, fades out when it goes, and slides
- * to its new place when others come or go, on the theme's Expressive motion (effects for the fades, the default
- * spatial spring for the move, the one a swiped line springs back and slides out on). Otherwise it is where it is at
- * once. With the phone's animations off, all of it is at once.
+ * to its new place when others come or go, on the theme's Expressive motion (effects for the fades, the fast
+ * spatial spring for the move: each about a quarter of a second). Otherwise it is where it is at once. With the
+ * phone's animations off, all of it is at once.
  */
 @Composable
 internal fun LazyItemScope.lineMotion(motion: LineMotion): Modifier {
@@ -97,7 +97,7 @@ internal fun LazyItemScope.lineMotion(motion: LineMotion): Modifier {
     val scheme = MaterialTheme.motionScheme
     return Modifier.animateItem(
         fadeInSpec = scheme.defaultEffectsSpec(),
-        placementSpec = scheme.defaultSpatialSpec(),
+        placementSpec = scheme.fastSpatialSpec(),
         fadeOutSpec = scheme.defaultEffectsSpec(),
     )
 }

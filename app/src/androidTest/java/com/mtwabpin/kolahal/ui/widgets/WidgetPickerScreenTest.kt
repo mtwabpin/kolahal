@@ -5,15 +5,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -81,28 +81,15 @@ class WidgetPickerScreenTest {
     private fun scrollTo(matcher: SemanticsMatcher) {
         compose.waitUntil(10_000) {
             runCatching {
-                compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToNode(matcher)
+                compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
             }.isSuccess
         }
     }
 
     /** Types [text] in the search box at the top of the list. */
     private fun search(text: String) {
-        compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToIndex(0)
+        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
         compose.onNode(hasSetTextAction()).performTextReplacement(text)
-    }
-
-    /**
-     * Scrolls the list to the built-in widgets' carousel, then the carousel to the [index]th of
-     * them, once the picker shows them.
-     */
-    private fun scrollToBuiltin(index: Int) {
-        compose.waitUntil(10_000) {
-            runCatching {
-                compose.onNodeWithTag(PICKER_LIST_TAG).performScrollToKey("builtins")
-                compose.onNodeWithTag(BUILTIN_CAROUSEL_TAG).performScrollToIndex(index)
-            }.isSuccess
-        }
     }
 
     /** Every clock widget is listed under the clock app, by name, with its size. */
@@ -193,8 +180,8 @@ class WidgetPickerScreenTest {
     }
 
     /**
-     * Each built-in widget shows its preview in the carousel, drawn with sample data, when Kolahal
-     * has the permission its card needs ([BuiltinNeeds]); without it, its tile is plain. The card inside is
+     * Each built-in widget shows its preview, drawn with sample data, when Kolahal has the
+     * permission its card needs ([BuiltinNeeds]); without it, the row is plain. The card inside is
      * hidden from screen readers: in the tree they read (the merged one) no `widget:builtin:<id>`
      * tag is in the picker. Compose keeps the cleared card in the unmerged tree, so a test looking
      * there while the picker is open would find it.
@@ -203,8 +190,12 @@ class WidgetPickerScreenTest {
     fun eachBuiltinWidgetShowsAPreview() {
         val granted = BuiltinNeeds.granted(app)
         show()
-        pickerBuiltinRows.forEachIndexed { i, b ->
-            scrollToBuiltin(i)
+        pickerBuiltinRows.forEach { b ->
+            compose.waitUntil(10_000) {
+                runCatching {
+                    compose.onNode(hasScrollToKeyAction()).performScrollToKey("s:${b.source}")
+                }.isSuccess
+            }
             val preview = compose.onAllNodes(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true)
             preview.assertCountEquals(if (BuiltinNeeds.previewed(b.id, granted)) 1 else 0)
             compose.onAllNodes(hasTestTag("widget:${b.source}")).assertCountEquals(0)
@@ -220,29 +211,16 @@ class WidgetPickerScreenTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(grant).use { it.readBytes() }
         compose.waitUntil(5_000) { BuiltinNeed.CALENDAR in BuiltinNeeds.granted(app) }
         show()
-        scrollToBuiltin(pickerBuiltinRows.indexOfFirst { it.id == WidgetSource.AGENDA })
+        compose.waitUntil(10_000) {
+            runCatching {
+                compose.onNode(hasScrollToKeyAction())
+                    .performScrollToKey("s:${WidgetSource.builtin(WidgetSource.AGENDA)}")
+            }.isSuccess
+        }
         compose.onNode(
             hasTestTag(builtinPreviewTag(WidgetSource.AGENDA)),
             useUnmergedTree = true
         ).assertExists()
-    }
-
-    /**
-     * A search filters the carousel as it does the rows: the name of one built-in widget leaves
-     * that one in it, and a search that matches none leaves no carousel.
-     */
-    @Test
-    fun aSearchFiltersTheBuiltinWidgets() {
-        val shortcuts = pickerBuiltinRows.first { it.id == WidgetSource.SHORTCUTS }
-        val other = pickerBuiltinRows.first { it.id == WidgetSource.BATTERY }
-        show()
-        scrollToBuiltin(0)
-        search("shortcuts")
-        scrollToBuiltin(0)
-        compose.onNode(hasText(shortcuts.title) and hasClickAction()).assertExists()
-        compose.onAllNodes(hasText(other.title)).assertCountEquals(0)
-        search("zzqx")
-        compose.onAllNodesWithTag(BUILTIN_CAROUSEL_TAG).assertCountEquals(0)
     }
 
     /** A tap on a built-in widget's preview places it, as a tap on its title does. */
