@@ -35,6 +35,8 @@ class GuiScreensTest {
     fun aNameIsFoundWhateverItsCase() {
         assertEquals(Screen.NOTES, GuiScreens.named("notes")?.screen)
         assertEquals(Screen.NOTES, GuiScreens.named("Notes")?.screen)
+        assertEquals(Screen.TODO, GuiScreens.named("todo")?.screen)
+        assertEquals(Screen.TODO, GuiScreens.named("TODO")?.screen)
         assertNull(GuiScreens.named("matrix"))
     }
 }

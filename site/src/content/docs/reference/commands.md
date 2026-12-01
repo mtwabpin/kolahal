@@ -126,6 +126,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `todo done\|undo\|rm <n>` | | tick, untick or delete an item |
 | `todo edit <n> <text>` | | change an item's text |
 | `todo all` / `todo clear` | | show finished items too / delete finished items |
+| `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit and delete items |
 | `note <text>` | | save a quick note |
 | `notes [grep <text>\|rm <n>]` | | show notes, newest first (tap one to copy it) |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
@@ -247,7 +248,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | a screen that has no place in Settings, in either home style: `gui notes` opens [Notes](/guides/productivity/#notes-screen). Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | a screen that has no place in Settings, in either home style: `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen). Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |

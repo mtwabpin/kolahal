@@ -28,6 +28,16 @@ todo clear                # delete all finished items
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
+### Todo screen
+
+`gui todo` opens your todo list on a screen of its own:
+
+- Type in **Add a todo** and press Enter to add an item. The keyboard stays up, so you can add several in a row.
+- Open items come first, finished ones after them, struck through.
+- Tap an item to tick or untick it. Long-press it for **Edit** and **Delete**. Delete shows **Undo** for a while.
+- The menu (⋮) has **Delete finished**, as `todo clear` does, with Undo too.
+- The list follows changes made from the prompt, the widget or a script.
+
 ## Notes
 
 ```sh

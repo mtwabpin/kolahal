@@ -594,12 +594,13 @@ object CommandCatalog {
         CommandSpec(
             "gui",
             "gui [<name>]",
-            "Open a screen of Kolahal's own that has no place in Settings: notes",
+            "Open a screen of Kolahal's own that has no place in Settings: notes, todo",
             short = "Open a GUI screen",
             args = "<name>",
             uses = listOf(
                 "gui" to "the screens, a tap opens one",
                 "gui notes" to "your notes, to read, search and edit",
+                "gui todo" to "your todo list, to tick, add and edit",
             ),
             sensitive = true,
         ),

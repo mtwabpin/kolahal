@@ -484,6 +484,7 @@ class MainActivity : ComponentActivity(), HidesBars {
                                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
                                 // The screens only `gui <name>` opens (terminal/GuiScreens.kt).
                                 Screen.NOTES -> com.mtwabpin.kolahal.ui.notes.NotesScreen(vm)
+                                Screen.TODO -> com.mtwabpin.kolahal.ui.todo.TodoScreen(vm)
                                 Screen.TERMINAL -> Unit
                             }
                         }

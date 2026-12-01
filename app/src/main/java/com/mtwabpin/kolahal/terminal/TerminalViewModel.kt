@@ -1645,6 +1645,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
     })
 
+    /** The Todo screen's writes (`gui todo`): add, tick, edit, and deletes with Undo. */
+    val todoActions = TodoActions(app, viewModelScope) { text, undo -> notice(text, undo = undo) }
+
     /** Settings, Feeds and Scripts are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
     fun switchTab(screen: Screen) = navigation.switchTab(screen)
 
