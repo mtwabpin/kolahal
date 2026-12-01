@@ -393,7 +393,7 @@ this phone.
   (=tilt=) is =ShaderTilt= and =ui/tty/LiveTilt.kt=.
 - New full-screen screen :: a class in =terminal/tty/screens/= that implements =TtyScreen= (pure: time
   and chance come in through =start= and =frame=), added to =TtyScreens.names= and =named=, and
-  named in the help of the =screen= command. It can also be a screensaver (=Keys.SCREEN_SAVER=,
+  named in the help of the =tty= command. It can also be a screensaver (=Keys.SCREEN_SAVER=,
   with a note) or a command of its own (as =matrix= is). =ScreensTest= fails until the catalog
   names it, then runs it at every size.
 - New screen with a row on Settings' main page :: a value in =Screen= (=terminal/TerminalUi.kt=), its

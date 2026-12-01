@@ -304,7 +304,7 @@ words: `clock` opens your clock app, as any other app's name does.
 | `top` | | this phone and Kolahal at a glance, updated every second |
 | `decode` | | the log lines on home scramble and settle again |
 | `boot` | | a short startup sequence with this phone's counts |
-| `screen <name>` | | one of the screens by name, in either home style: `screen clock` |
+| `tty [<name>]` | | one of the screens by name, in either home style: `tty clock`. Alone, it lists them; tap one to open it |
 
 What the screens show:
 

@@ -33,10 +33,14 @@ class UsageValuesTest {
         assertEquals(UsageValues.SCREEN_BLOCKS, UsageValues.series("screen.h3"))
     }
 
-    /** A script under one of these names would give values that pass for Kolahal's: both are commands, which no script can be called. */
+    /**
+     * A script under one of these names would give values that pass for Kolahal's. `unlocks` is a command, which
+     * no script can be called; `screen` isn't, so what a script of that name gives is dropped ([ShaderValues.scripts]).
+     */
     @Test
     fun noScriptHasTheirNames() {
-        assertTrue(UsageValues.GROUPS.all { it in CommandCatalog.RESERVED_NAMES })
+        assertTrue(UsageValues.UNLOCKS in CommandCatalog.RESERVED_NAMES)
+        assertEquals(emptyMap<String, String>(), ShaderValues.scripts(UsageValues.GROUPS.associateWith { """{"usual":"9"}""" }))
         // Every id with a second word has one of these first.
         assertTrue(UsageValues.IDS.filter { '.' in it }.all { it.substringBefore('.') in UsageValues.GROUPS })
         // The one-word ones can't be a script's, which always has two.

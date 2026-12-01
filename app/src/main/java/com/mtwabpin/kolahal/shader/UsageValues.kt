@@ -23,8 +23,8 @@ object UsageValues {
     const val AWAY = "away"
 
     /**
-     * The first word of those that have a second. Both are commands, so no script has either name ([ShaderValues.load]
-     * drops what one gave all the same), and a script's value, named `<script>.<name>`, is never one of these.
+     * The first word of those that have a second. What a script of either name gives is dropped ([ShaderValues.give],
+     * [ShaderValues.load]), so a script's value, named `<script>.<name>`, is never one of these.
      */
     val GROUPS: Set<String> = setOf(UNLOCKS, SCREEN)
 

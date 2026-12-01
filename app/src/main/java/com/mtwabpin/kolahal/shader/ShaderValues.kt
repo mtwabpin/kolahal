@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * - Kolahal's are one word (`battery`); a script's has the script's name first (`weather.rain`).
  * - Kolahal's values from the phone's use ([UsageValues]: `unlocks`, `screen.usual`, `away`) are worked out by
  *   [UsageWatch] and kept with the scripts' in [given], so they reach the live wallpaper the same way. Their
- *   first words are commands, which no script can be called, and a script's value under one is dropped. As
+ *   first words are kept from scripts: a script's value under one is dropped ([give], [scripts]), whether or not it is a command. As
  *   they were last worked out, they are kept with the scripts' values too ([keepUse]), so a parameter that
  *   follows one starts there at the next start, rather than at its slider.
  * - A value is a number, or a word. Kolahal's numbers are in their own units: `battery` from 0 to 100 ([unit]).
@@ -108,7 +108,7 @@ object ShaderValues {
 
     /** What scripts gave, by id, of [all] that the store keeps ([load]). */
     internal fun scripts(all: Map<String, String>): Map<String, String> =
-        // A script under the name of a command can be restored from a backup: its values would pass for Kolahal's.
+        // A script named `unlocks` or `screen` (one can be restored from a backup, and `screen` is no command): its values would pass for Kolahal's.
         all.filterKeys { it !in UsageValues.GROUPS && it != USE }
             .flatMap { (script, raw) -> read(raw).map { (name, value) -> id(script, name) to value } }.toMap()
 
@@ -212,8 +212,13 @@ object ShaderValues {
         else -> throw IllegalArgumentException("shader.give: a value is a number or a word")
     }
 
-    /** Keeps [script]'s value [name], and tells home. Null takes it away. True when that changed something. Any process. */
+    /**
+     * Keeps [script]'s value [name], and tells home. Null takes it away. True when that changed something. Any process.
+     * A script named as one of [UsageValues.GROUPS] (`screen` is no command, so a script can have its name) gives
+     * nothing: its values would pass for Kolahal's.
+     */
     fun give(context: Context, script: String, name: String, value: String?): Boolean {
+        if (script in UsageValues.GROUPS) return false
         val store = KvStore(context, Stores.SHADER_VALUES)
         val before = read(store.get(script))
         if (before[name] == value) return false

@@ -8,11 +8,11 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 /**
  * The commands that belong to the tty home style (`home.style tty`). The full-screen screens draw a
  * character grid, so the style that draws home on one offers them, and the gui style doesn't.
- * - In the tty style, the screens' commands ([SCREENS]) and `screen` are offered as any other, and
+ * - In the tty style, the screens' commands ([SCREENS]) and `tty` are offered as any other, and
  *   so is a script that draws a screen of its own (`@uses screen`, [ScriptMeta.isScreen]).
  * - In the gui style none of them is offered: not suggested, not in `help`, Settings → Commands or
  *   any list to pick a command from, not run by instant launch. The [SCREENS] names are not commands
- *   there at all: `clock` opens what it matches, an alias, a script or an app. `screen <name>` and a
+ *   there at all: `clock` opens what it matches, an alias, a script or an app. `tty <name>` and a
  *   screen script still run when typed in full, as [CommandCatalog.HIDDEN] does.
  *
  * Every function takes [tty]: whether the style is tty now (`HomeStyles.ttyNow`, in data). The style
@@ -22,13 +22,13 @@ object TtyCommands {
     /** The screens' own commands: each opens the full-screen screen of its name. Commands only in the tty style. */
     val SCREENS: Set<String> = setOf("matrix", "pipes", "sl", "clock", "top", "decode", "boot")
 
-    /** Offered only in the tty style: [SCREENS], and `screen`, which the gui style runs only when typed in full. */
-    val ONLY: Set<String> = SCREENS + "screen"
+    /** Offered only in the tty style: [SCREENS], and `tty`, which the gui style runs only when typed in full. */
+    val ONLY: Set<String> = SCREENS + "tty"
 
     /** The built-in commands offered in the gui style. */
     private val OFFERED_GUI: List<CommandSpec> = CommandCatalog.OFFERED.filter { it.name !in ONLY }
     private val OFFERED_GUI_NAMES: Set<String> = OFFERED_GUI.mapTo(LinkedHashSet()) { it.name }
-    private val HIDDEN_GUI: Set<String> = CommandCatalog.HIDDEN + "screen"
+    private val HIDDEN_GUI: Set<String> = CommandCatalog.HIDDEN + "tty"
 
     /**
      * Names that no script or alias of yours can lose to a built-in, in either style: the command
@@ -44,7 +44,7 @@ object TtyCommands {
     fun offeredNames(tty: Boolean): Set<String> =
         if (tty) CommandCatalog.OFFERED_NAMES else OFFERED_GUI_NAMES
 
-    /** Commands offered to nobody in the style, that still run when typed in full: [CommandCatalog.HIDDEN], and `screen` in the gui style. */
+    /** Commands offered to nobody in the style, that still run when typed in full: [CommandCatalog.HIDDEN], and `tty` in the gui style. */
     fun hidden(tty: Boolean): Set<String> = if (tty) CommandCatalog.HIDDEN else HIDDEN_GUI
 
     /** Whether [name] (a first word, in lowercase) is a built-in command in the style: a [SCREENS] name is one only in the tty style. */

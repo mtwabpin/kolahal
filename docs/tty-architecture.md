@@ -60,8 +60,8 @@ TTY gets both (§3.4, §2.7); the thumb should then be added to the GUI too, or 
   so log rows, home's parts and screens all paint through the same `GridPainter.draw(CellBuffer)`.
 - *Colors*: as designed; the contrast nudge is not built (§5.1).
 - *Screens*: each of the seven is a command of its own (`matrix`, `clock`, `top`…), in the TTY
-  style only; `screen <name>` opens any of them in both styles. In the GUI style the seven names are
-  plain words (an alias, a script or an app), `screen` and scripts with `@uses screen` are offered
+  style only; `tty <name>` opens any of them in both styles. In the GUI style the seven names are
+  plain words (an alias, a script or an app), `tty` and scripts with `@uses screen` are offered
   nowhere but run when typed in full, and the screensaver offers only `decode` (§6.1, `TtyCommands`).
 - *Settings of one style*: `log.item-spacing` and `log.taller-taps` do nothing in the TTY style,
   which has no gap between a list's items and no line taller than a row; Settings and `config`
@@ -992,8 +992,8 @@ with a FG head; on a light theme it is dark rain on paper).
 | `clock` | big digits from block cells, date under it; fps 0, ticks each second (or minute without seconds) |
 | `pipes` | box-drawing geometry, so pipes join at any font |
 | `sl` | ends by itself; `frame` returns false |
-| `top` | built in step 5, as `top` or `screen top`: Kolahal's uptime, today's unlocks, bars for the battery, free memory, Kolahal's memory and today's screen time (usage access), then the scripts by latest run with their result and next timer; read each second from `ScreenData.top` (`TopSource`, made by `terminal/TopFacts`); any key or tap leaves |
-| `decode` | the log lines on home scramble and settle (`terminal/tty/Decode`), as `decode`, `screen decode` or the screensaver; see "The lines home shows" below |
+| `top` | built in step 5, as `top` or `tty top`: Kolahal's uptime, today's unlocks, bars for the battery, free memory, Kolahal's memory and today's screen time (usage access), then the scripts by latest run with their result and next timer; read each second from `ScreenData.top` (`TopSource`, made by `terminal/TopFacts`); any key or tap leaves |
+| `decode` | the log lines on home scramble and settle (`terminal/tty/Decode`), as `decode`, `tty decode` or the screensaver; see "The lines home shows" below |
 | `boot` | `[ ok ]` lines from real startup facts (apps read, scripts loaded, theme); at most 1.2 s; `tty.boot on` plays it at cold start only, never after process death recovery |
 
 **As built.** The interface is in `terminal/tty/screens/TtyScreen.kt` with more than the sketch:
@@ -1006,10 +1006,10 @@ when the phone is hot). `PlacedRows` lets a screen put each grid row at its own 
 `pipes`, `decode`, `sl`, `top`, `boot`.
 
 - Commands: in the TTY style every screen is a command of its own, sensitive, so only its whole
-  name and Enter open it; `screen <name>` (`SystemCommands.screen`) opens one in either style and
-  lists them when the name is unknown. `commands/TtyCommands.kt` holds the rule: in the GUI style
+  name and Enter open it; `tty <name>` (`SystemCommands.tty`) opens one in either style; `tty`
+  alone lists them, as `gui` lists its screens. `commands/TtyCommands.kt` holds the rule: in the GUI style
   the seven names are not commands (`CommandProcessor` sends them on to a script or an app, aliases
-  of them expand), `screen` is hidden as `skill.md` is, and command scripts with `@uses screen`
+  of them expand), `tty` is hidden as `skill.md` is, and command scripts with `@uses screen`
   (`ScriptMeta.isScreen`) are not suggested, listed or run by instant launch. Making or renaming a
   script or alias checks the style's names (`TtyCommands.reserved`); reading them back from the
   folder or a backup checks `TtyCommands.ALWAYS_RESERVED`, which leaves the seven out, so none is
@@ -1021,7 +1021,7 @@ when the phone is hot). `PlacedRows` lets a screen put each grid row at its own 
   block digits centered as drawn (a one-digit hour too) with the date, AM/PM beside them without
   `clock.24h`; `pipes` heavy box lines; `sl` crosses once.
 - `boot` types its lines through `Decode` (each character passes through a few others), 0.9 s to
-  type and 0.3 s held. It runs only as `boot` or `screen boot`: there is no `tty.boot` and no cold-start run.
+  type and 0.3 s held. It runs only as `boot` or `tty boot`: there is no `tty.boot` and no cold-start run.
 
 ### 6.2 Host and lifecycle (`ui/tty/TtyScreenHost`)
 
@@ -1380,7 +1380,7 @@ refused.
   kept yet, once a day). Screen time and `away` need usage access. They are kept with the scripts'
   values in `ShaderValues.given` (`setUse`, only when they changed), so they reach the live wallpaper
   in its state, and in the scripts' store under `@use`, no script's name (`keepUse`), so the next start
-  begins with them rather than the sliders; a script named `unlocks` or `screen` (both commands) has its values dropped. The Follow
+  begins with them rather than the sliders; what a script named `unlocks` or `screen` gives is dropped. The Follow
   menu lists `unlocks`, `unlocks.usual`, `screen`, `screen.usual` and `away`, not the rows of days and
   blocks; `shader values` puts each row on one line. Scripts give more
   with `shader.give(name, value)` under an `@gives` line, named `<script>.<name>` (at most 8 a
@@ -1566,7 +1566,7 @@ split across agents by block type once `CellBlock` is fixed.
 **As built (0.5.17).** Steps 0, 1, 2, 3, 6 and 7 are built; [tty.org](tty.org) has each step's
 state and what is left.
 
-- 1: `clock` and `boot` are commands in the TTY style, and open as `screen clock` and `screen boot` in both.
+- 1: `clock` and `boot` are commands in the TTY style, and open as `tty clock` and `tty boot` in both.
 - 2: `TtyLineRow` instead of `TtyBlock`; images as their names, by the decisions.
 - 3: built without the scroll thumb; each part can also be the GUI's own (`tty.*` keys).
 - 4: the groundwork is built (RTL and bidi, shaped runs, the TalkBack pass, `ParityTest`, the

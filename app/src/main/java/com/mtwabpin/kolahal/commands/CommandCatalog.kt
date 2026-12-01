@@ -684,13 +684,17 @@ object CommandCatalog {
         // The screens take the whole screen until a key or a tap. Each is sensitive: typing `cl`
         // or `ma` on the way to an app must not open one, and a script can't. They are commands only
         // in the tty home style ([TtyCommands]): in the gui style `clock` opens the Clock app, and
-        // `screen <name>` runs only when typed in full.
+        // `tty <name>` runs only when typed in full.
         CommandSpec(
-            "screen",
-            "screen <name>",
-            "A full-screen screen until a key or a tap: matrix, clock, pipes, decode, sl, top or boot",
-            short = "A full-screen screen",
+            "tty",
+            "tty [<name>]",
+            "Open a full-screen screen until a key or a tap: matrix, clock, pipes, decode, sl, top or boot",
+            short = "Open a TTY screen",
             args = "<name>",
+            uses = listOf(
+                "tty" to "the screens, a tap opens one",
+                "tty clock" to "the time in big digits, until a key or a tap",
+            ),
             sensitive = true
         ),
         CommandSpec(
@@ -1116,7 +1120,7 @@ object CommandCatalog {
             "system",
         ),
         "screens" to listOf(
-            "screen",
+            "tty",
             "matrix",
             "pipes",
             "sl",

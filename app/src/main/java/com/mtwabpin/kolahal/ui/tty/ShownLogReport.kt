@@ -51,7 +51,7 @@ import kotlin.math.roundToInt
 /**
  * Tells [to] which log lines [list] shows, as cells and where they are ([ShownLog]), while the list
  * is on screen. Both lists of the tty home (the log, a search's results) use it, and the lines are
- * as they have them. Nothing is laid out until it is asked for (`screen decode`).
+ * as they have them. Nothing is laid out until it is asked for (`tty decode`).
  *
  * The list is home's: newest first, from the bottom up, the empty log's hints and the hidden lines'
  * row under their keys ([EMPTY_HINT_KEY], [HIDDEN_LINES_KEY]).

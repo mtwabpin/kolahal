@@ -1344,7 +1344,7 @@ internal val HEADER_TAP_DEFAULTS: Map<String, String> = mapOf(
     "unlocks" to "unlocks 7",
     "profiles" to "pause or resume",
     "settings" to "Settings",
-    "memory" to "screen top",
+    "memory" to "tty top",
     "storage" to "storage settings",
     "speed" to "data usage",
     "temperature" to "battery usage",
