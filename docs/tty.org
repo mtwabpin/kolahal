@@ -12,7 +12,7 @@ How a user reaches TTY today: =config set home.style tty= (values =gui=, the def
 key is in =Keys.CONFIG_ONLY=, so it is on no Settings page and nothing in Settings switches it; the
 part keys (=tty.suggestions=, =tty.selector=, =tty.keybar=, =tty.quick-actions=, =tty.menu=) are config
 only too. Shaders (the Shaders tab) work in both styles. The full-screen screens are commands of
-the TTY style (=clock=, =top=…); in the GUI style only =screen <name>= typed in full opens one, and the
+the TTY style (=clock=, =top=…); in the GUI style only =tty <name>= typed in full opens one, and the
 screensaver (Settings → Look & feel → Screensaver) offers =decode= alone.
 
 - One step at a time, in order; each leaves master shippable. Steps 0 and 1 can run in parallel.
@@ -50,8 +50,8 @@ screensaver (Settings → Look & feel → Screensaver) offers =decode= alone.
 - Commands that work in today's home: =matrix=, =clock=, =pipes=, =sl=, =boot=. Any key or tap leaves.
 - What you'd see: =matrix= fills home with cmatrix rain in the theme's colors until you tap.
 - Built: all of the above, in both home styles. =matrix=, =pipes= and =sl= are commands; every screen
-  (=matrix=, =clock=, =pipes=, =decode=, =sl=, =top=, =boot=) opens with =screen <name>=, so =clock= and
-  =boot= are =screen clock= and =screen boot=. The box and block shapes are =terminal/tty/BoxShapes.kt=,
+  (=matrix=, =clock=, =pipes=, =decode=, =sl=, =top=, =boot=) opens with =tty <name>=, so =clock= and
+  =boot= are =tty clock= and =tty boot=. The box and block shapes are =terminal/tty/BoxShapes.kt=,
   drawn by =ui/tty/BoxGlyphs.kt=. JVM: =CellWidthTest=, =CellBufferTest=, =BoxShapesTest=, =ScreensTest=.
 - Remark:
 
@@ -128,7 +128,7 @@ screensaver (Settings → Look & feel → Screensaver) offers =decode= alone.
 ** TODO Step 5: extras  :extras:
 - Size M, each part on its own: selection mode on the grid, =top=, an idle screensaver. (=tty.crt=, a
   CRT look drawn without shaders, was built and removed on 22 November: the =crt= shader does it.)
-- [X] =top= (=screen top=): Kolahal's uptime, the battery, memory, today's screen time and unlocks,
+- [X] =top= (=tty top=): Kolahal's uptime, the battery, memory, today's screen time and unlocks,
   and the scripts by latest run (=terminal/tty/screens/Top.kt=, facts from =terminal/TopFacts.kt=;
   JVM: =TopScreenTest=).
 - [X] The idle screensaver: =screen.saver= (=off=, =matrix=, =clock=, =pipes=, =decode=) and
@@ -136,7 +136,7 @@ screensaver (Settings → Look & feel → Screensaver) offers =decode= alone.
   styles. When it opens is =terminal/ScreenSaver.kt= (JVM: =ScreenSaverTest=; device:
   =HomeScreensaverTest=). Unlike design §4, it opens with a screen reader on too.
 - [ ] Left: selection mode on the grid (design §3.4); nothing of it is built.
-- [X] =screen decode= and =screen.saver decode= (22 November): the
+- [X] =tty decode= and =screen.saver decode= (22 November): the
   log lines on home scramble and settle, as on the website, from where home draws them. In
   the gui style home's own texts draw it (=ui/home/DecodedText.kt=, =LogDecode=), so nothing moves and the
   grid has no part in it. On the grid the effect is =terminal/tty/Decode.kt=; =boot=

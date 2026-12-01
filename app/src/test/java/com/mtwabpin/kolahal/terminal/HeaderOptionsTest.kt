@@ -223,7 +223,7 @@ class HeaderOptionsTest {
         assertEquals("battery", part("battery", options, status = Status(batteryPct = 50)).single().command)
         assertNull(part("time", options).single().command)
         // The page's words for the two choices.
-        assertEquals("A tap runs screen top", HeaderModuleWords.tapLine("memory", command = false))
+        assertEquals("A tap runs tty top", HeaderModuleWords.tapLine("memory", command = false))
         assertEquals("A tap opens the clock", HeaderModuleWords.tapLine("time", command = false))
         assertEquals("A tap opens data usage", HeaderModuleWords.tapLine("speed", command = false))
         assertEquals("A tap runs the command below", HeaderModuleWords.tapLine("speed", command = true))

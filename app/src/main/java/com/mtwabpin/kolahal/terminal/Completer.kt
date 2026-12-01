@@ -248,7 +248,7 @@ class Completer(private val context: Context, private val data: Data) {
             // Enter may launch an app, as the prompt's fallback does: on its whole name, on the only
             // match, or with launch.top on a prefix match. Then that app is the first, highlighted row,
             // so Enter, TAB and the highlight agree. A command offered to nobody (`skill.md`, and in the
-            // gui style `screen` and the screen scripts) runs on Enter, so then no app is that row.
+            // gui style `tty` and the screen scripts) runs on Enter, so then no app is that row.
             val top = ranked.firstOrNull()
             val enterLaunches =
                 top != null && head !in names && head !in TtyCommands.hidden(tty) && !unofferedScript(head, tty) &&
@@ -288,7 +288,7 @@ class Completer(private val context: Context, private val data: Data) {
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return usageOptions(cmd, parts)
         // Commands that this build leaves out (Play build: the call log, `update`) and
-        // those offered to nobody (`skill.md`; in the gui style `screen` and the screen scripts) get no suggestions.
+        // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (cmd in CommandCatalog.UNAVAILABLE || cmd in TtyCommands.hidden(tty) || cmd in off || unofferedScript(cmd, tty)) return emptyList()
         val specific = argSuggestions(cmd, head, parts, scriptList)
         // Commands without their own completer still get the options that their usage line lists.
@@ -843,8 +843,8 @@ class Completer(private val context: Context, private val data: Data) {
             "gui" -> GuiScreens.names.filter { it.starts(arg) }
                 .map { Suggestion.Completion(it, "$head $it") }
 
-            // `screen m`: offer the screens' names.
-            "screen" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }
+            // `tty m`: offer the screens' names.
+            "tty" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }
                 .map { Suggestion.Completion(it, "$head $it") }
 
             // `shader c`: its subcommands and the shaders; `shader use c`: the shaders.
@@ -1357,7 +1357,7 @@ class Completer(private val context: Context, private val data: Data) {
             "=" to "math sum",
             "date" to "clock",
             "theme" to "colors colors dark light",
-            "screen" to "matrix clock pipes decode sl top boot screensaver memory",
+            "tty" to "screen matrix clock pipes decode sl top boot screensaver memory",
             "gui" to "screen page notes",
             "shader" to "effect agsl glsl crt rain paper glow",
             "matrix" to "screen rain",

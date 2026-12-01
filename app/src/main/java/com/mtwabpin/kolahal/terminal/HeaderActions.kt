@@ -65,8 +65,8 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
             HeaderTarget.NETWORK -> host.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
             HeaderTarget.SETTINGS -> host.openScreen(Screen.SETTINGS)
             HeaderTarget.TODO -> if (taps.allow("header:todo")) host.runCommand("todo")
-            // `top`, the screen of the phone's memory; typed in full (`screen top`) it runs in both home styles.
-            HeaderTarget.MEMORY -> if (taps.allow("header:memory")) host.runCommand("screen top")
+            // `top`, the screen of the phone's memory; typed in full (`tty top`) it runs in both home styles.
+            HeaderTarget.MEMORY -> if (taps.allow("header:memory")) host.runCommand("tty top")
             HeaderTarget.STORAGE -> open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             // A phone without mobile data may have no data usage page: then what the network part opens.
             HeaderTarget.SPEED -> open(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))

@@ -78,6 +78,23 @@ class CompleterTest {
             completer.suggestions("log only fe").map { (it as Suggestion.Completion).replacement })
     }
 
+    /**
+     * `tty …` offers the screens' names in the tty style; in the gui style it is offered to nobody, so
+     * nothing. `screen`, the prefix before it, is no command: it offers no screen.
+     */
+    @Test
+    fun ttySuggestsTheScreens() {
+        fun replacements(text: String) = completer.suggestions(text)
+            .filterIsInstance<Suggestion.Completion>().map { it.replacement }
+        config.set(Keys.HOME_STYLE, "tty")
+        val all = replacements("tty ")
+        assertTrue(all.toString(), com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.all { "tty $it" in all })
+        assertEquals(listOf("tty clock"), replacements("tty cl"))
+        assertTrue(replacements("screen ").none { it.startsWith("screen clock") })
+        config.set(Keys.HOME_STYLE, "gui")
+        assertEquals(emptyList<String>(), replacements("tty "))
+    }
+
     @get:Rule
     val configReset = ConfigReset()
 

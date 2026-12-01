@@ -279,7 +279,7 @@ private fun TtyList(
     val marks = search.orEmpty()
     // In a right-to-left layout the grid turns: the gutter on the right, the time on the left.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // The lines on screen, for `screen decode`.
+    // The lines on screen, for `tty decode`.
     val report = shownLogReport(
         shownLog, list, rows, search, folds, apps, config, hiddenLines, timeFormat, today, cache,
     )

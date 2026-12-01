@@ -15,7 +15,7 @@ import org.junit.Test
 
 /**
  * The full-screen screens' commands belong to the tty home style: offered there as any other, and in
- * the gui style not offered at all, their short names plain words, `screen <name>` still running when
+ * the gui style not offered at all, their short names plain words, `tty <name>` still running when
  * typed in full.
  */
 class TtyCommandsTest {
@@ -47,14 +47,26 @@ class TtyCommandsTest {
         )
     }
 
-    /** In the gui style `screen` is as `skill.md`: offered to nobody, and it runs when typed in full. */
+    /** In the gui style `tty` is as `skill.md`: offered to nobody, and it runs when typed in full. */
     @Test
-    fun screenRunsInBothStyles() {
+    fun ttyRunsInBothStyles() {
         assertEquals(CommandCatalog.HIDDEN, TtyCommands.hidden(tty = true))
-        assertTrue("screen" in TtyCommands.hidden(tty = false))
+        assertTrue("tty" in TtyCommands.hidden(tty = false))
+        assertTrue("tty" in TtyCommands.ONLY)
         assertTrue("skill.md" in TtyCommands.hidden(tty = false))
-        assertTrue(TtyCommands.isCommand("screen", tty = false))
-        assertTrue(TtyCommands.isCommand("screen", tty = true))
+        assertTrue(TtyCommands.isCommand("tty", tty = false))
+        assertTrue(TtyCommands.isCommand("tty", tty = true))
+    }
+
+    /** `screen` was the prefix before `tty`: it is no command now, in either style, so it is a word like any other. */
+    @Test
+    fun screenIsNoCommand() {
+        assertFalse(TtyCommands.isCommand("screen", tty = false))
+        assertFalse(TtyCommands.isCommand("screen", tty = true))
+        assertFalse("screen" in CommandCatalog.RESERVED_NAMES)
+        assertFalse("screen" in TtyCommands.hidden(tty = false))
+        val processor = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/CommandProcessor.kt").readText()
+        assertFalse(processor.contains("\"screen\" ->"))
     }
 
     /** The short names are commands in the tty style, and plain words in the gui style; the rest are commands in both. */
@@ -84,7 +96,7 @@ class TtyCommandsTest {
     fun turnedOffCountsOnlyWhereItIsACommand() {
         assertEquals(setOf("clock", "maps"), TtyCommands.off(setOf("clock", "maps"), tty = true))
         assertEquals(setOf("maps"), TtyCommands.off(setOf("clock", "maps"), tty = false))
-        assertEquals(setOf("screen"), TtyCommands.off(setOf("screen"), tty = false))
+        assertEquals(setOf("tty"), TtyCommands.off(setOf("tty"), tty = false))
         // The stored value keeps them: the switches come back with the tty style.
         assertTrue(screens.all { it in CommandsOff.CHOICES })
         assertEquals("clock,maps", CommandsOff.parse("maps clock")?.split(',')?.sorted()?.joinToString(","))
@@ -153,14 +165,14 @@ class TtyCommandsTest {
         assertEquals(Target.App("Topaz"), target("top", listOf("Topaz"), guiCommands))
         // An alias named after a screen is the user's own word there.
         assertEquals(Target.Command("boot"), target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch")))
-        // `screen` is offered to nobody in the gui style: no prefix of it stands in an app's way.
-        assertFalse("screen" in guiCommands)
+        // `tty` is offered to nobody in the gui style: no prefix of it stands in an app's way.
+        assertFalse("tty" in guiCommands)
     }
 
     /**
      * What a script may send with `launcher.run`: never a screen in the tty style, where its name opens
      * one. In the gui style the name is the user's app, alias or script, as before the screens, and
-     * `screen <name>` stays refused in both.
+     * `tty <name>` stays refused in both.
      */
     @Test
     fun aScriptStartsNoScreenButMayUseItsNameInTheGuiStyle() {
@@ -169,7 +181,7 @@ class TtyCommandsTest {
             assertFalse(name, InstantRun.isSensitive(name, tty = false))
             assertTrue(name, InstantRun.isSensitive("x", mapOf("x" to name), tty = true))
             assertFalse(name, InstantRun.isSensitive("x", mapOf("x" to name), tty = false))
-            assertTrue(name, InstantRun.isSensitive("screen $name", tty = false))
+            assertTrue(name, InstantRun.isSensitive("tty $name", tty = false))
         }
         // Every other sensitive command stays one in both styles, and the style is the tty one unless said.
         assertTrue(InstantRun.isSensitive("clear", tty = false))
@@ -189,9 +201,11 @@ class TtyCommandsTest {
             assertEquals(Aliases.Request.Define(name, "open clock"), Aliases.parse("$name = open clock", TtyCommands.reserved(tty = false)))
             assertEquals(Aliases.Request.BuiltIn(name), Aliases.parse("$name = open clock", TtyCommands.reserved(tty = true)))
         }
-        // `screen` and the other commands stay built-in in both styles.
-        assertEquals(Aliases.Request.BuiltIn("screen"), Aliases.parse("screen = top", TtyCommands.reserved(tty = false)))
-        assertEquals("screen", Aliases.expand("screen", TtyCommands.reserved(tty = false)) { "echo no" }.trim())
+        // `tty` and the other commands stay built-in in both styles.
+        assertEquals(Aliases.Request.BuiltIn("tty"), Aliases.parse("tty = top", TtyCommands.reserved(tty = false)))
+        assertEquals("tty", Aliases.expand("tty", TtyCommands.reserved(tty = false)) { "echo no" }.trim())
+        // `screen` is no command any more: an alias can have its name.
+        assertEquals(Aliases.Request.Define("screen", "tty top"), Aliases.parse("screen = tty top", TtyCommands.reserved(tty = true)))
     }
 
     /**
@@ -206,7 +220,7 @@ class TtyCommandsTest {
             assertNull(name, ScriptNames.invalid(name, TtyCommands.reserved(tty = false)) { false })
             assertTrue(name, ScriptNames.invalid(name, TtyCommands.reserved(tty = true)) { false }.orEmpty().contains("built-in command"))
         }
-        assertFalse(ScriptImport.named("screen"))
+        assertFalse(ScriptImport.named("tty"))
         assertFalse(ScriptImport.named("shader"))
         assertEquals(CommandCatalog.RESERVED_NAMES, TtyCommands.ALWAYS_RESERVED + screens)
     }

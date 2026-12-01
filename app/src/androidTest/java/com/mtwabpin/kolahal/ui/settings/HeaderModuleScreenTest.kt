@@ -186,7 +186,7 @@ class HeaderModuleScreenTest {
         click("header.memory.shows free")
         compose.waitUntil(5_000) { Regex("""Shows [\d.]+[KMGT]? free""").matches(line(Keys.HEADER_MEMORY_SHOWS)) }
         val tap = Keys.HEADER_TAPS.getValue("memory")
-        compose.runOnIdle { assertEquals("A tap runs screen top", line(tap)) }
+        compose.runOnIdle { assertEquals("A tap runs tty top", line(tap)) }
         click("tap command")
         compose.runOnIdle { assertEquals("A tap runs the command below", line(tap)) }
     }

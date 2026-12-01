@@ -53,28 +53,29 @@ class ScreensTest {
     }
 
     /**
-     * `screen <name>` opens every screen, and each screen is a command of its own too, in the tty home
+     * `tty <name>` opens every screen, and each screen is a command of its own too, in the tty home
      * style only ([TtyCommands]): in the gui style `clock` opens the clock app, and "top" is a plain word.
      */
     @Test
     fun theCommandsAndTheScreensAgree() {
         assertEquals(
-            listOf("screen", "matrix", "pipes", "sl", "clock", "top", "decode", "boot"),
+            listOf("tty", "matrix", "pipes", "sl", "clock", "top", "decode", "boot"),
             CommandCatalog.HELP_SECTIONS["screens"],
         )
         // shader draws over the screens and home but isn't a screen: it is in Look, with the theme, the font and the wallpaper.
-        assertEquals(TtyScreens.names.toSet(), CommandCatalog.HELP_SECTIONS.getValue("screens").toSet() - setOf("screen"))
+        assertEquals(TtyScreens.names.toSet(), CommandCatalog.HELP_SECTIONS.getValue("screens").toSet() - setOf("tty"))
         assertTrue("shader" in CommandCatalog.HELP_SECTIONS.getValue("look"))
         assertEquals(TtyScreens.names.toSet(), TtyCommands.SCREENS)
         val commands = CommandCatalog.COMMANDS.map { it.name }.toSet()
-        assertTrue("screen" in commands)
+        assertTrue("tty" in commands)
+        assertFalse("screen" in commands)
         // Each waits for Enter: typing `cl` on the way to an app never opens one, and a script can't.
         for (name in TtyScreens.names) {
             assertTrue(name, name in commands)
             assertTrue(name, name in CommandCatalog.SENSITIVE)
         }
-        // The screen command's help names every screen.
-        val help = CommandCatalog.COMMANDS.first { it.name == "screen" }.help
+        // The tty command's help names every screen.
+        val help = CommandCatalog.COMMANDS.first { it.name == "tty" }.help
         for (name in TtyScreens.names) assertTrue(name, name in help)
         for (name in TtyScreens.names) assertEquals(name, TtyScreens.named(name)?.name)
         assertNull(TtyScreens.named("ls"))

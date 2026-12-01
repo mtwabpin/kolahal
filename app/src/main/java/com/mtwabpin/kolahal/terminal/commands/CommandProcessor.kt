@@ -248,7 +248,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 // in the tty style (TtyCommands.SCREENS): in the gui style the name is a plain word, as below.
                 "matrix", "pipes", "sl", "clock", "top", "decode", "boot" -> if (tty()) ui.showTtyScreen(name)
                 else scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
-                "screen" -> systemCommands.screen(args)
+                "tty" -> systemCommands.tty(args)
                 "gui" -> systemCommands.gui(args)
                 "shader" -> shaderCommands.run(args)
                 "shaders" -> if (args.isEmpty()) ui.openScreen(Screen.SHADERS) else shaderCommands.run(args)

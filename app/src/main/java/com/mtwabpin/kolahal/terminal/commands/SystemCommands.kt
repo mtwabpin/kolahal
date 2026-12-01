@@ -24,7 +24,7 @@ import java.util.Date
 
 /**
  * Commands about the phone and home: `date` and `cal`, `widget` and `widgets`, `wallpaper`,
- * `screen`, `scramble`, `fetch`, `backup`, `restart` and `setup text`.
+ * `tty`, `gui`, `scramble`, `fetch`, `backup`, `restart` and `setup text`.
  */
 class SystemCommands(
     context: Context,
@@ -251,11 +251,6 @@ class SystemCommands(
     }
 
     /**
-     * `screen <name>`: one of the full-screen screens over home
-     * ([com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens]). Without a known name it lists them.
-     * It runs in both home styles; the gui style doesn't offer it ([com.mtwabpin.kolahal.commands.TtyCommands]).
-     */
-    /**
      * `scramble [on|off]`: home shows its log scrambled, for a screen recording, or as it is again
      * ([com.mtwabpin.kolahal.data.HomeScramble]). Its line in the log is scrambled like the others.
      */
@@ -268,10 +263,16 @@ class SystemCommands(
         else info(line, if (on) LogContext.of(LogContext.COPY to scramble.COPY) else LogContext.EMPTY)
     }
 
-    fun screen(args: List<String>) {
+    /**
+     * `tty <name>`: one of the full-screen screens over home
+     * ([com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens]), in either home style; the gui style
+     * doesn't offer it ([com.mtwabpin.kolahal.commands.TtyCommands]). `tty` alone lists them, a tap
+     * on one opens it, as `gui` does for its screens.
+     */
+    fun tty(args: List<String>) {
         val names = com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names
-        val name = args.firstOrNull()?.lowercase() ?: return usage("screen")
-        if (name !in names) return error("No screen called $name\nScreens: ${names.joinToString(", ")}")
+        val shorts = com.mtwabpin.kolahal.commands.CommandCatalog.COMMANDS.associate { it.name to it.short }
+        val name = screenName("tty", "TTY", names.map { it to shorts[it].orEmpty() }, args) ?: return
         ui.showTtyScreen(name)
     }
 
@@ -280,12 +281,25 @@ class SystemCommands(
      * `gui` alone lists them, a tap on one opens it.
      */
     fun gui(args: List<String>) {
-        val name = args.firstOrNull() ?: return GuiScreens.ALL.forEach {
-            out(it.name, LogContext.of(LogContext.RUN to "gui ${it.name}", LogContext.DESC to it.what))
+        val name = screenName("gui", "GUI", GuiScreens.ALL.map { it.name to it.what }, args) ?: return
+        GuiScreens.named(name)?.let { ui.openScreen(it.screen) }
+    }
+
+    /**
+     * The screen [args] names for the prefix [command] (`gui`, `tty`), from [screens] (each a name
+     * and a few words on it), in lowercase. Without a name it lists them, a tap on one opens it; an
+     * unknown name is an error that names them. Either way it returns null.
+     */
+    private fun screenName(command: String, kind: String, screens: List<Pair<String, String>>, args: List<String>): String? {
+        val name = args.firstOrNull()?.lowercase() ?: run {
+            for ((each, what) in screens) out(each, LogContext.of(LogContext.RUN to "$command $each", LogContext.DESC to what))
+            return null
         }
-        val entry = GuiScreens.named(name)
-            ?: return error("No GUI screen called ${name.lowercase()}\nScreens: ${GuiScreens.names.joinToString(", ")}")
-        ui.openScreen(entry.screen)
+        if (screens.none { it.first == name }) {
+            error("No $kind screen called $name\nScreens: ${screens.joinToString(", ") { it.first }}")
+            return null
+        }
+        return name
     }
 
     /** `fetch`: a summary of this phone and Kolahal ([Fetch]), aligned in the terminal font. */

@@ -44,7 +44,7 @@ import org.junit.runner.RunWith
 import kotlin.random.Random
 
 /**
- * `screen decode` and `screen.saver decode` over home: the lines home shows, in both home styles,
+ * `tty decode` and `screen.saver decode` over home: the lines home shows, in both home styles,
  * until a touch. Device tests run with animations off, so the screen shows the plain text; what
  * it shows is read from the same place it reads ([TerminalViewModel.shownLog]).
  */
