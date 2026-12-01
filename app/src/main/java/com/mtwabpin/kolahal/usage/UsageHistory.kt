@@ -67,20 +67,28 @@ object UsageHistory {
             .filter { it == today || hasData(context, it, today) }
 
     /** The oldest day, back to [LOOK_BACK_DAYS], that has any usage event. */
-    private fun oldestDayWithEvents(context: Context, today: LocalDate): LocalDate? {
+    private fun oldestDayWithEvents(context: Context, today: LocalDate): LocalDate? =
+        oldestEvent(context, today)?.let { java.time.Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+
+    /**
+     * The time of Android's oldest usage event, back to [LOOK_BACK_DAYS] before [today], or null when it
+     * has none (no usage access, or nothing recorded yet): where Android's event log starts. The Usage
+     * screen counts opens only in buckets after it ([BucketEvents.covers]).
+     */
+    fun oldestEvent(context: Context, today: LocalDate = LocalDate.now()): Long? {
         val usage = context.getSystemService(UsageStatsManager::class.java) ?: return null
         val zone = ZoneId.systemDefault()
         for (back in LOOK_BACK_DAYS downTo 0) {
             val day = today.minusDays(back)
             val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
             val until = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            if (hasEvents(usage, from, until)) return day
+            firstEvent(usage, from, until)?.let { return it }
         }
         return null
     }
 
-    /** Whether Android has any event in [from, until). From Android 15 it reads only the screen and lock events. */
-    private fun hasEvents(usage: UsageStatsManager, from: Long, until: Long): Boolean =
+    /** The time of Android's first event in [from, until), or null with none. From Android 15 it reads only the screen and lock events, and screens coming to the front. */
+    private fun firstEvent(usage: UsageStatsManager, from: Long, until: Long): Long? =
         runCatching {
             val events = if (Build.VERSION.SDK_INT >= 35) {
                 usage.queryEvents(
@@ -95,6 +103,7 @@ object UsageHistory {
             } else {
                 usage.queryEvents(from, until)
             }
-            events?.hasNextEvent() == true
-        }.getOrDefault(false)
+            if (events?.hasNextEvent() == true) UsageEvents.Event().also { events.getNextEvent(it) }.timeStamp
+            else null
+        }.getOrNull()
 }
