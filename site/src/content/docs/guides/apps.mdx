@@ -253,24 +253,41 @@ Kolahal asks for those with an icon or a widget. Kolahal can't tell which, so it
 midnight, out of Android's events; this screen shows Android's own buckets instead, with their own
 start and end, in UTC.
 
-- **Day**, **Week**, **Month** and **Year** pick one of Android's intervals. Each lists every bucket
-  Android has for it, the newest first, under a header such as `Bucket 1 Dec 00:00 – 2 Dec 00:00 UTC`.
-- A bucket shows the phone's screen time and unlocks (**Phone**), then the five apps that were in
-  front the longest, with their time in front. Under each app: how long it was visible, how long it
-  ran a foreground service, and when it was last used.
-- **All N apps** opens the bucket: every app in it with every field Android gives: in front, visible,
-  service, last used, last visible and last service. Back returns to the list.
+- **Day**, **Week**, **Month** and **Year** pick one of Android's intervals. A chart on top has a bar
+  for each bucket Android has for it, the oldest on the left: its screen-on time. The newest bucket's
+  bar is dashed: Android is still filling it.
+- Tap a bar to pick its bucket; the newest is picked at first. Under the chart: the bucket, such as
+  `Bucket 1 Dec 00:00 – 2 Dec 00:00 UTC`, its screen-on time, and the unlocks, the times the screen
+  came on and the time it was off, where Android gives them. Where Android has no screen-on time for a
+  bucket, its bar adds up the apps' time in front, and the chart says so.
+- Then the bucket's apps, the longest in front first: each with its time in front, a bar for its share
+  of the bucket, how long it was visible, and how many times you opened it. **All N apps** shows the
+  rest of them in place.
+- Tap an app for its page: every field Android gives for it in that bucket (in front, visible,
+  service, last used, last visible and last service), its opens and its longest session, a chart of
+  its time in front in each bucket, the Wi-Fi and mobile data it used in the bucket, its size now (the
+  app, its data and its cache), and whether Android marks it inactive. Back returns to the list, on
+  the same bucket.
+- A day's bucket has a **Timeline**: its 24 hours in UTC, with a colored stretch for each time one of
+  its five top apps was in front, and **Other** for the rest. The gaps are when the screen was off.
 
 Android cuts its buckets at an hour of its own, midnight UTC on many phones: at UTC+5:30, a day bucket
 runs from 05:30 to 05:30. The newest bucket says **open**: Android is still filling it, and it ends
 where Android last saved, not at the end of the day, week, month or year.
 
+The opens, the longest session and the timeline come from Android's event log, which Android keeps
+for a few days only, about 10 on many phones. A bucket that starts before the log shows when each app
+was last used instead, and a line under its apps says where the log starts. An app opens when it comes
+to the front after another app or after the screen was off, as `usage` counts it.
+
 Every app with any time counts, system apps, the home screen and the phone app too; apps with nothing
 at all in a bucket are left out. Apps are named as Android names them, or by their package name. On
-Android 9 there are no visible or service times, and a time Android doesn't know shows as —.
+Android 9 there are no visible or service times, and a time Android doesn't know shows as —. Android 9
+doesn't tell an app's mobile data either: its row says so.
 
-The screen needs **Usage access**; without it, it shows **Allow usage access**. It shows the usage of
-your personal profile only: Android keeps the work profile's and the private space's apart.
+The screen needs **Usage access**, which gives it the data and storage too; without it, the screen
+says what it shows with it, and shows **Allow usage access**. It shows the usage of your personal
+profile only: Android keeps the work profile's and the private space's apart.
 
 
 ## Data and storage
