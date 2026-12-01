@@ -32,7 +32,7 @@ class JsEngine : ScriptEngine {
         args: List<String>,
         event: Map<*, *>?,
     ): String? {
-        val js = QuickJs.create(Dispatchers.IO)
+        val js = synchronized(lifecycle) { QuickJs.create(Dispatchers.IO) }
         host.startClock(timeoutMs)
         // QuickJS stops a run at its timeout only at points where the bytecode checks. Some built-ins
         // never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue one another
@@ -83,7 +83,7 @@ class JsEngine : ScriptEngine {
             host.finish()
             // Closing waits for the engine. A run stuck in a job loop never gets past it, so the
             // watchdog, still running, stops it.
-            watchdog.use { js.close() }
+            watchdog.use { synchronized(lifecycle) { js.close() } }
         }
     }
 
@@ -396,6 +396,18 @@ class JsEngine : ScriptEngine {
 
     private companion object {
         const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+        /**
+         * Held while an engine is made or closed. quickjs-kt keeps class references for the whole process
+         * in native statics, with no lock, and counts its engines in a plain int: each engine made replaces
+         * two of the references (deleting the old ones), and the last engine closed deletes them all. Two
+         * at once delete one reference twice, and ART aborts the process ("attempt to remove stale
+         * Global"). Scripts run at once in the script process (widgets refreshing together), so making and
+         * closing go one at a time. Nothing of a script runs under it.
+         * A plain monitor: both calls block and are short (a close stuck on a run is the watchdog's, which
+         * kills the process), and close() runs in a `finally`, where a cancelled coroutine can't take a Mutex.
+         */
+        val lifecycle = Any()
 
         /**
          * Runs before the script. Every host function takes a plain copy of its arguments. The copy is
