@@ -18,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes` and `todo` still list in the log. */
+/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes`, `todo` and `usage` still write in the log. */
 @RunWith(AndroidJUnit4::class)
 class GuiCommandTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -55,10 +55,23 @@ class GuiCommandTest {
     }
 
     @Test
+    fun guiUsageOpensTheUsageScreen() {
+        assertEquals(emptyList<String>(), commands.run("gui usage"))
+        assertEquals(listOf(Screen.USAGE), opened)
+    }
+
+    /** `usage` writes in the log as before, with or without usage access; the screen opens only by `gui usage`. */
+    @Test
+    fun usageStillWritesInTheLog() {
+        assertTrue(commands.run("usage").isNotEmpty())
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
+    @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        assertEquals(listOf("notes", "todo"), lines.map { it.text })
-        assertEquals(listOf("gui notes", "gui todo"), lines.map { it.ctx.values[LogContext.RUN] })
+        assertEquals(listOf("notes", "todo", "usage"), lines.map { it.text })
+        assertEquals(listOf("gui notes", "gui todo", "gui usage"), lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
         assertEquals(emptyList<Screen>(), opened)
     }
@@ -66,7 +79,7 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
     }
