@@ -268,6 +268,7 @@ private val ACTIONABLE_KEYS = setOf(
     LogContext.SHORTCUT,
     "notif",
     LogContext.NOTE,
+    LogContext.OPEN_NOTE,
     LogContext.EVENT,
     LogContext.REMINDER,
 )

@@ -1,0 +1,72 @@
+package com.mtwabpin.kolahal.terminal.commands
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.CommandRunner
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.TerminalUiStub
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.terminal.Screen
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes` still lists notes in the log. */
+@RunWith(AndroidJUnit4::class)
+class GuiCommandTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val notes = NoteStore.get(context)
+
+    @get:Rule
+    val logLines = LogLinesSince()
+    private val opened = CopyOnWriteArrayList<Screen>()
+    private val commands = CommandRunner(context, object : TerminalUiStub() {
+        override fun openScreen(screen: Screen) {
+            opened += screen
+        }
+    })
+
+    @After
+    fun tearDown() = notes.all().filter { "guitest" in it.text }.forEach { notes.remove(it.id) }
+
+    @Test
+    fun guiNotesOpensTheNotesScreen() {
+        assertEquals(emptyList<String>(), commands.run("gui notes"))
+        assertEquals(listOf(Screen.NOTES), opened)
+        commands.run("gui Notes")
+        assertEquals(listOf(Screen.NOTES, Screen.NOTES), opened)
+    }
+
+    @Test
+    fun guiAloneListsTheScreensATapOpensOne() {
+        val lines = commands.lines("gui")
+        assertEquals(listOf("notes"), lines.map { it.text })
+        assertEquals("gui notes", lines.single().ctx.values[LogContext.RUN])
+        assertTrue(lines.single().ctx.values[LogContext.DESC].orEmpty().isNotBlank())
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
+    @Test
+    fun anUnknownNameSaysWhichThereAre() {
+        val lines = commands.lines("gui matrix")
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes"), lines.map { it.text })
+        assertEquals(LogKind.ERROR, lines.single().kind)
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
+    /** `notes` lists in the log as before; the screen opens only by `gui notes`. */
+    @Test
+    fun notesStillListsInTheLog() {
+        commands.run("note guitest one")
+        val lines = commands.run("notes grep guitest")
+        assertTrue(lines.toString(), lines.any { it.endsWith(". guitest one") })
+        assertTrue(lines.toString(), commands.run("notes").any { it.endsWith(". guitest one") })
+        assertEquals(emptyList<Screen>(), opened)
+    }
+}

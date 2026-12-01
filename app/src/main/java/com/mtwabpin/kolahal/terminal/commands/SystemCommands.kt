@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.MonthCalendar
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SetupChecks
@@ -272,6 +273,19 @@ class SystemCommands(
         val name = args.firstOrNull()?.lowercase() ?: return usage("screen")
         if (name !in names) return error("No screen called $name\nScreens: ${names.joinToString(", ")}")
         ui.showTtyScreen(name)
+    }
+
+    /**
+     * `gui <name>` opens a screen that only this command opens ([GuiScreens]), in either home style.
+     * `gui` alone lists them, a tap on one opens it.
+     */
+    fun gui(args: List<String>) {
+        val name = args.firstOrNull() ?: return GuiScreens.ALL.forEach {
+            out(it.name, LogContext.of(LogContext.RUN to "gui ${it.name}", LogContext.DESC to it.what))
+        }
+        val entry = GuiScreens.named(name)
+            ?: return error("No GUI screen called ${name.lowercase()}\nScreens: ${GuiScreens.names.joinToString(", ")}")
+        ui.openScreen(entry.screen)
     }
 
     /** `fetch`: a summary of this phone and Kolahal ([Fetch]), aligned in the terminal font. */

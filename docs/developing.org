@@ -399,6 +399,11 @@ this phone.
 - New screen with a row on Settings' main page :: a value in =Screen= (=terminal/TerminalUi.kt=), its
   branch in =MainActivity.setHomeContent=, and an entry in =SCREEN_ROWS= (=ui/settings/SettingsCatalog.kt=)
   with the words the search finds it by. A page of settings is a =Category= instead.
+- New screen that only a command opens :: no tab and no row in Settings: an =Entry= in =GuiScreens.ALL=
+  (=terminal/GuiScreens.kt=; =gui <name>= opens it, and =gui= alone, its completion and =GuiScreensTest=
+  read the list), a value in =Screen=, and its branch in =MainActivity.setHomeContent=, drawn in
+  =CommandScreen= (=ui/CommandScreen.kt=: the top bar with Back and the title). Name it in the =gui=
+  command's help in =CommandCatalog= and in =reference/commands.md=. Notes (=ui/notes/=) is one.
 - New script API :: add it to =HostApi=, bind it in both =LuaEngine= and =JsEngine=, and describe it in
   =ApiDocs= (=ApiDocsTest= checks that the names match). A new JavaScript namespace goes into
   =guard.js='s =spaces= list (=JsEngine.GUARD=; =ApiDocsTest= checks that too), and an async

@@ -590,6 +590,19 @@ object CommandCatalog {
             short = "Kolahal settings",
             aka = listOf("prefs")
         ),
+        // The screens only this command opens (terminal/GuiScreens.kt), in both home styles. GuiScreensTest checks the names here.
+        CommandSpec(
+            "gui",
+            "gui [<name>]",
+            "Open a screen of Kolahal's own that has no place in Settings: notes",
+            short = "Open a GUI screen",
+            args = "<name>",
+            uses = listOf(
+                "gui" to "the screens, a tap opens one",
+                "gui notes" to "your notes, to read, search and edit",
+            ),
+            sensitive = true,
+        ),
         CommandSpec(
             "scripts",
             "scripts",
@@ -1089,6 +1102,7 @@ object CommandCatalog {
         ),
         "device" to listOf(
             "settings",
+            "gui",
             "setup",
             "tour",
             "fetch",

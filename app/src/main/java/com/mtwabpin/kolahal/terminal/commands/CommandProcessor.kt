@@ -249,6 +249,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "matrix", "pipes", "sl", "clock", "top", "decode", "boot" -> if (tty()) ui.showTtyScreen(name)
                 else scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
                 "screen" -> systemCommands.screen(args)
+                "gui" -> systemCommands.gui(args)
                 "shader" -> shaderCommands.run(args)
                 "shaders" -> if (args.isEmpty()) ui.openScreen(Screen.SHADERS) else shaderCommands.run(args)
                 "clear", "cls" -> logCommands.clear(args)

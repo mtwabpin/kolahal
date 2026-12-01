@@ -786,6 +786,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     fun onPause() {
         _peek.value = null
+        noteActions.flush()
         session.onPause()
     }
 
@@ -993,6 +994,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
         override fun filterLog(filter: LogFilter?) = this@TerminalViewModel.filterLog(filter)
+        override fun openNote(id: Long) = noteActions.openById(id)
     })
 
     /** Single tap: runs the most likely action for this line. */
@@ -1635,6 +1637,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun openScreen(screen: Screen) = navigation.openScreen(screen)
 
+    /** The Notes screen's editor (`gui notes`): the open note and its saves. */
+    val noteActions = NoteActions(app, viewModelScope, object : NoteActions.Host {
+        override fun notice(text: String, undo: (() -> Unit)?) =
+            this@TerminalViewModel.notice(text, undo = undo)
+
+        override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
+    })
+
     /** Settings, Feeds and Scripts are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
     fun switchTab(screen: Screen) = navigation.switchTab(screen)
 
@@ -1964,6 +1974,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         // The library is read before `script install ` completes it: not on the main thread at the first key.
         viewModelScope.launch(Dispatchers.IO) { runCatching { libraryNames } }
         checkFirstRun()
+        // The note open in the editor is saved and closed when its screen goes: Home, another screen.
+        viewModelScope.launch { navigation.screen.collect { if (it != Screen.NOTES) noteActions.close() } }
     }
 
     /** On the first start: a welcome and the tour, which sets up the first few things. */

@@ -167,7 +167,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
     private fun addNote(text: String) {
         if (text.isBlank()) return usage("note")
         val id = notes.add(text.trim())
-        info("Note saved", noteCtx(id, text.trim()))
+        // A tap opens it in the Notes screen's editor; a list's lines copy their note.
+        info("Note saved", noteCtx(id, text.trim()) + mapOf(LogContext.OPEN_NOTE to id.toString()))
     }
 
     private fun notes(rest: String) {
@@ -216,7 +217,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     n.text
                 ) + mapOf(
                     LogContext.DESC to fmt.format(
-                        Instant.ofEpochMilli(n.created).atZone(zone)
+                        Instant.ofEpochMilli(n.updated).atZone(zone)
                     )
                 ) + LogContext.ALIGNED + LogContext.ITEM,
             )

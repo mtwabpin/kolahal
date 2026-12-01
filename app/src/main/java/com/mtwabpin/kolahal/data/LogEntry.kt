@@ -127,6 +127,9 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val NOTE = "note"
         const val REMINDER = "reminder"
 
+        /** The note, by id, that a tap opens in the Notes screen's editor: on the line `note <text>` prints. */
+        const val OPEN_NOTE = "open-note"
+
         /** A calendar event id (with BEGIN/END of the instance). A tap opens it. */
         const val EVENT = "event"
         const val BEGIN = "begin"

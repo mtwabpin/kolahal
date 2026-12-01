@@ -84,6 +84,8 @@ class ActionSheetTest {
         override fun filterLog(filter: LogFilter?) {
             ran++
         }
+
+        override fun openNote(id: Long) {}
     }
 
     private val home = Home()

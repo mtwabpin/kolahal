@@ -199,6 +199,7 @@ class ActivityCommandsTest {
             override fun openEditorAt(script: com.mtwabpin.kolahal.data.Script, line: Int?) {}
             override fun startActivity(intent: android.content.Intent) {}
             override fun filterLog(filter: LogFilter?) {}
+            override fun openNote(id: Long) {}
         }
         val actions = LogLineActions(context, commands.processor, host)
         val labels = actions.actionsFor(line).map { it.label }
