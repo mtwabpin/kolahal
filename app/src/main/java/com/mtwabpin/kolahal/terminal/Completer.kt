@@ -10,6 +10,7 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.Calc
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
@@ -189,6 +190,15 @@ class Completer(private val context: Context, private val data: Data) {
     @Volatile
     private var recent: Pair<List<String>, Map<String, Int>>? = null
 
+    /**
+     * This suggestion for the last command of a `&&` line, with [before] (the commands before it) in
+     * front. An app becomes a completion, so a tap puts its name in the line rather than open it.
+     */
+    private fun Suggestion.after(before: String): Suggestion.Completion = when (this) {
+        is Suggestion.App -> Suggestion.Completion(app.label, before + app.label, app = app, enter = enter)
+        is Suggestion.Completion -> copy(replacement = before + replacement)
+    }
+
     /** Where each command was last used: 0 for the newest. Made again only when the history changes. */
     private fun recentRanks(history: List<String>): Map<String, Int> {
         recent?.let { (from, ranks) -> if (from === history) return ranks }
@@ -200,6 +210,11 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     fun suggestions(text: String): List<Suggestion> {
+        // After `&&` comes a new command: its suggestions are those of a fresh line, the commands before it kept in front.
+        Chains.lastStart(text)?.let { at ->
+            val before = text.substring(0, at).trimEnd() + " "
+            return suggestions(text.substring(at).trimStart()).map { it.after(before) }.distinctBy { it.key }
+        }
         if (text.isBlank()) {
             return if (config[Keys.SUGGEST_IDLE]) appsRepo.top(config[Keys.SUGGESTIONS])
                 .map { Suggestion.App(it) } else emptyList()

@@ -45,6 +45,7 @@ class LogRepository private constructor(private val context: Context) {
         ctx: LogContext = LogContext.EMPTY,
     ): Long {
         val line = Pending(kind, text, source, caused(ctx), System.currentTimeMillis())
+        if (kind == LogKind.ERROR) WorkWatch.now?.noteError()
         capture.get()?.let { buffer ->
             buffer += line
             return -1
@@ -207,6 +208,7 @@ class LogRepository private constructor(private val context: Context) {
      */
     fun addAll(lines: List<Pending>): List<Long>? {
         if (lines.isEmpty()) return emptyList()
+        if (lines.any { it.kind == LogKind.ERROR }) WorkWatch.now?.noteError()
         val tagged = lines.map { it.copy(ctx = caused(it.ctx)) }
         capture.get()?.let { buffer ->
             buffer += tagged
@@ -623,6 +625,20 @@ class LogRepository private constructor(private val context: Context) {
             cleared.toString(),
             hidden.toString()
         ).toInt()
+    }
+
+    /**
+     * Whether an error line marked as [commandId]'s output ([LogContext.FROM]) came after line
+     * [afterId]: also one that a script or a feed fetch wrote in its own process. Hidden lines count.
+     */
+    fun erredSince(afterId: Long, commandId: Long): Boolean = db.readableDatabase.rawQuery(
+        "SELECT $ENTRY_COLUMNS FROM logs WHERE id > ? AND kind = ?",
+        arrayOf(afterId.toString(), LogKind.ERROR.key),
+    ).use { c ->
+        val from = commandId.toString()
+        var found = false
+        while (!found && c.moveToNext()) found = c.entry().ctx.values[LogContext.FROM] == from
+        found
     }
 
     /** The newest line. Used to avoid logging the same command twice in a row with nothing in between. */

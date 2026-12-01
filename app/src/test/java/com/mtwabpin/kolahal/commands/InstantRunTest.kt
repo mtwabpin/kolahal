@@ -382,4 +382,44 @@ class InstantRunTest {
         assertEquals(listOf("Camera" to 5), ranked("cmaera"))
         assertNull(target("cmaera"))
     }
+
+    /** A line with `&&` always waits for Enter: typing a chain never launches or runs part of it. */
+    @Test
+    fun aChainNeverRunsWithoutEnter() {
+        val usages = commands + mapOf("torch" to "torch [on|off]", "dnd" to "dnd [on|off|alarms|none|access]")
+        fun target(text: String, mode: String = InstantRun.ALL) =
+            InstantRun.target(text, mode, 2, ::ranked, { it }, usages, emptyMap(), emptyList())
+        // Without the `&&`, these run at once.
+        assertEquals(Target.App("Grove"), target("grov"))
+        assertEquals(Target.Command("torch on"), target("torch on"))
+        for (line in listOf("settings && grov", "torch on && grov", "torch on &&", "torch on && dnd off")) {
+            assertNull(line, target(line))
+            assertNull(line, target(line, InstantRun.APPS))
+        }
+        assertTrue(InstantRun.wholeLine("torch on", usages, emptyMap()))
+        assertFalse(InstantRun.wholeLine("torch on && dnd off", usages, emptyMap()))
+        // A tapped line of several commands waits too.
+        assertTrue(InstantRun.canRun("settings", commands, emptyMap(), emptyList()))
+        assertFalse(InstantRun.canRun("settings && help", commands, emptyMap(), emptyList()))
+    }
+
+    /** Each command of a `&&` line is checked: `echo hi && clear` clears, so a script may not send it. */
+    @Test
+    fun eachCommandOfAChainIsChecked() {
+        assertTrue(InstantRun.isSensitive("echo hi && clear"))
+        assertTrue(InstantRun.isSensitive("help | grep x && call mom"))
+        assertTrue(InstantRun.isSensitive("echo hi&&= 1+1"))
+        assertFalse(InstantRun.isSensitive("help && history | grep feed"))
+        // Quoted, `&&` is text: this is one command, `help`.
+        assertFalse(InstantRun.isSensitive("help \"a && clear\""))
+        val aliases = mapOf("c" to "clear", "w" to "weather", "m" to "w && c", "ok" to "w && help")
+        assertTrue(InstantRun.isSensitive("w && c", aliases))
+        // An alias that stands for several commands.
+        assertTrue(InstantRun.isSensitive("m", aliases))
+        assertTrue(InstantRun.isSensitive("help && m", aliases))
+        assertFalse(InstantRun.isSensitive("ok", aliases))
+        assertFalse(InstantRun.isSensitive("ok && w london", aliases))
+        // A cycle through `&&` is refused.
+        assertTrue(InstantRun.isSensitive("a", mapOf("a" to "b && a", "b" to "help")))
+    }
 }

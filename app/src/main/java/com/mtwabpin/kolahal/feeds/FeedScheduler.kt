@@ -83,6 +83,8 @@ object FeedScheduler {
         val name = if (feedId == null) NOW_NAME else "$NOW_NAME-$feedId"
         WorkManager.getInstance(context)
             .enqueueUniqueWork(name, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        // A command of a `&&` line that asked for the fetch waits for it.
+        com.mtwabpin.kolahal.data.WorkWatch.now?.workQueued(request.id)
     }
 
     /** True when a scheduled run at [now] should fetch [feed]. */

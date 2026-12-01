@@ -10,8 +10,10 @@ import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.waitUntil
@@ -59,7 +61,7 @@ class CommandProcessorTest {
     @After
     fun tearDown() {
         for (name in listOf("tt", "t2", "tself", "tsec")) prefs.setAlias(name, null)
-        ScriptRepository.get(context).byName("cptest")
+        for (name in listOf("cptest", "cpchain")) ScriptRepository.get(context).byName(name)
             ?.let { ScriptRepository.get(context).delete(it.id) }
     }
 
@@ -270,5 +272,80 @@ class CommandProcessorTest {
             // Later tests find it as it was.
             appsUntil { !now().hidden && now().label == app.originalLabel }
         }
+    }
+
+    // ---- && ---------------------------------------------------------------------------------
+
+    /** `a && b && c`: the typed line is logged once, as typed, and each command's output follows in order. */
+    @Test
+    fun aChainRunsEachInOrder() {
+        val from = logs.maxId()
+        assertEquals(listOf("one", "two", "three"), run("echo one && echo two&&echo three"))
+        val commandLines = logs.recent(400, afterId = from).filter { it.kind == LogKind.COMMAND }
+        assertEquals(listOf("echo one && echo two&&echo three"), commandLines.map { it.text })
+        // Quotes keep `&&` as text (echo prints its words as typed, quotes and all).
+        assertEquals(listOf("\"milk && eggs\"", "done"), run("echo \"milk && eggs\" && echo done"))
+        // A pipe filters only its own command.
+        assertEquals(listOf("1", "after"), run("echo x | count && echo after"))
+    }
+
+    /** At the first command that prints an error the rest don't run, silently. */
+    @Test
+    fun aChainStopsAtAnError() {
+        val out = run("echo one && definitely-not-an-app-zzz && echo three")
+        assertEquals(2, out.size)
+        assertEquals("one", out[0])
+        assertTrue(out[1], out[1].startsWith("Command not found"))
+        assertEquals(listOf("Usage: unalias <name>"), run("unalias && echo after").map { it.substringBefore('\n') })
+    }
+
+    @Test
+    fun anEmptyCommandIsAnError() {
+        val message = "&& needs a command on each side\nFor example: feed fetch && feed read"
+        for (line in listOf("echo a &&", "&& echo b", "echo a && && echo b", "&&")) {
+            assertEquals(line, listOf(message), run(line))
+        }
+    }
+
+    /** An alias may stand for several commands, and `alias` keeps the `&&` in its definition. */
+    @Test
+    fun anAliasMayHoldAChain() {
+        run("alias tt = echo one && echo two")
+        assertEquals(listOf("tt = echo one && echo two"), run("alias tt"))
+        assertEquals(listOf("one", "two", "three"), run("tt && echo three"))
+        // Each command's aliases expand.
+        run("alias t2 = echo second")
+        assertEquals(listOf("one", "two", "second"), run("tt && t2"))
+    }
+
+    /** A script's run ends after its command returned: the next command waits for it, and runs only if it worked. */
+    @Test
+    fun aChainWaitsForAScriptRun() {
+        ScriptRepository.get(context).create(
+            "cpchain", ScriptLang.LUA, "-- @command\nsleep(800)\nlog('cpchain printed')"
+        )
+        val from = logs.maxId()
+        commands.processor.run("cpchain && echo after the script")
+        waitUntil("the echo ran", 30_000) {
+            logs.recent(400, afterId = from).any { it.text == "after the script" }
+        }
+        val lines = logs.recent(400, afterId = from)
+        val printed = lines.indexOfFirst { it.text == "cpchain printed" }
+        val after = lines.indexOfFirst { it.text == "after the script" }
+        assertTrue(lines.joinToString { it.text }, printed in 0 until after)
+    }
+
+    @Test
+    fun aScriptThatFailsStopsTheChain() {
+        ScriptRepository.get(context).create("cpchain", ScriptLang.LUA, "-- @command\nerror('cpchain broke')")
+        val from = logs.maxId()
+        commands.processor.run("cpchain && echo after the script")
+        waitUntil("the script's error", 30_000) {
+            logs.recent(400, afterId = from).any { it.kind == LogKind.ERROR && "cpchain broke" in it.text }
+        }
+        // The chain goes on, if it does, as soon as it sees the run end.
+        Thread.sleep(1_500)
+        val texts = logs.recent(400, afterId = from).map { it.text }
+        assertFalse(texts.toString(), "after the script" in texts)
     }
 }

@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.ApiCommand
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog.PRODUCTIVITY
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
@@ -25,6 +26,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
@@ -64,14 +66,25 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val systemCommands = SystemCommands(context, ui, ::background)
     private val allowCommands = AllowCommands(context, ui)
 
-    /** Runs [block] outside the command's thread. What it prints still counts as the command's output. */
+    /**
+     * Runs [block] outside the command's thread. What it prints still counts as the command's output,
+     * and in a `&&` line the next command waits for it ([WorkWatch]).
+     */
     private fun background(label: String, block: () -> Unit) {
         val cause = logs.currentCause
+        val watch = WorkWatch.now
+        watch?.jobStarted()
         // The command's lines wait in its batch until it ends: written now, they stay above the block's.
         logs.flushBatch()
         backgroundScope.launch {
-            logs.withCause(cause) {
-                runCatching(block).onFailure { error("$label: ${it.reason()}") }
+            try {
+                WorkWatch.during(watch) {
+                    logs.withCause(cause) {
+                        runCatching(block).onFailure { error("$label: ${it.reason()}") }
+                    }
+                }
+            } finally {
+                watch?.jobEnded()
             }
         }
     }
@@ -86,14 +99,14 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     fun run(line: String, expand: Boolean = true, fromApp: Boolean = false) {
         val typed = CommandParsing.spaces(line).trim()
         if (typed.isEmpty()) return
+        // The commands to run, each with its aliases expanded. Null: `a &&`, `&& b`, nothing between two.
+        val commands = commandsOf(typed, expand)
         // Which command lines are logged:
         // - The same command again with nothing printed in between (settings, settings…) stays one line.
         // - `fresh` is not logged at all, because it would put a line straight back on the clean screen.
         // - A line that contains a script secret's value is not logged. So the log, and the history
         //   built from it, never see the value.
-        val secret = ScriptCommands.carriesSecret(typed) || (expand && ScriptCommands.carriesSecret(
-            expandAliases(typed)
-        ))
+        val secret = carriesSecret(typed) || commands?.any(ScriptCommands::carriesSecret) == true
         val last = logs.last()
         val commandId = when {
             typed.lowercase() == "fresh" || secret -> null
@@ -110,13 +123,88 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 .lowercase() != "log"
         ) ui.filterLog(null)
         // Everything it prints, now or later (a script, a feed fetch, a download), is marked as its output.
-        logs.withCause(commandId) { runLogged(typed, expand, fromApp) }
+        when {
+            commands == null -> logs.withCause(commandId) {
+                error("&& needs a command on each side\nFor example: feed fetch && feed read")
+            }
+
+            commands.size == 1 -> logs.withCause(commandId) { runLogged(commands[0], fromApp) }
+            else -> {
+                // A command a script sent: so are the rest, also those that run later on another thread.
+                val byScript = ScriptScheduler.runningSentCommand
+                Chains.run(
+                    commands,
+                    start = { part ->
+                        if (byScript) ScriptScheduler.sentByScript { runPart(part, fromApp, commandId) }
+                        else runPart(part, fromApp, commandId)
+                    },
+                    // Waiting for a script or a fetch never holds up the commands typed meanwhile.
+                    later = { rest ->
+                        backgroundScope.launch {
+                            // As on the command queue: a failure is logged, and never takes home down.
+                            runCatching { rest() }.onFailure { logs.withCause(commandId) { error("Error: ${it.reason()}") } }
+                        }
+                    },
+                )
+            }
+        }
     }
 
-    /** Writes the command's output together ([LogRepository.batched]): one write for a page of output, not one per line. */
-    private fun runLogged(typed: String, expand: Boolean, fromApp: Boolean) = logs.batched {
-        // Expand aliases first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition.
-        val expanded = if (expand) expandAliases(typed) else typed
+    /** Whether one of [line]'s commands holds a script secret's value ([ScriptCommands.carriesSecret]). */
+    private fun carriesSecret(line: String) = Chains.split(line).any(ScriptCommands::carriesSecret)
+
+    /**
+     * The commands of [line] ([Chains]), with each one's aliases expanded when [expand] is true. An
+     * alias may stand for several (`alias morning = wifi on && weather`). Null when one is empty.
+     */
+    private fun commandsOf(line: String, expand: Boolean, depth: Int = 0): List<String>? {
+        val parts = Chains.split(line)
+        if (parts.size > 1 && parts.any { it.isEmpty() }) return null
+        if (!expand) return parts
+        return parts.flatMap { part ->
+            val expanded = expandAliases(part)
+            // As deep as aliases expand on one line ([Aliases.LEVELS]), never in a circle.
+            if (Chains.separators(expanded).isEmpty()) listOf(expanded)
+            else commandsOf(expanded, depth + 1 < Aliases.LEVELS, depth + 1) ?: return null
+        }
+    }
+
+    /**
+     * Runs [part], one command of a `&&` line, as [commandId]'s output, and says how it ended. It
+     * failed when it logged an error line. When it left work running, the next command waits for it,
+     * at most [CHAIN_WAIT_MS], and then a run failed when it logged an error line too.
+     */
+    private fun runPart(part: String, fromApp: Boolean, commandId: Long?): Chains.Ended {
+        val watch = WorkWatch()
+        val mark = logs.maxId()
+        WorkWatch.during(watch) { logs.withCause(commandId) { runLogged(part, fromApp) } }
+        if (watch.erred) return Chains.Ended.Failed
+        if (!watch.busy) return Chains.Ended.Ok
+        return Chains.Ended.Later {
+            val work = androidx.work.WorkManager.getInstance(context)
+            val done = watch.await(System.currentTimeMillis() + CHAIN_WAIT_MS, { id ->
+                val state = runCatching { work.getWorkInfoById(id).get() }.getOrNull()?.state
+                when {
+                    // Gone from WorkManager: it ended. Its error lines, if any, are in the log.
+                    state == null -> true
+                    !state.isFinished -> null
+                    else -> state == androidx.work.WorkInfo.State.SUCCEEDED
+                }
+            })
+            if (!done) logs.withCause(commandId) {
+                info("'${part.substringBefore(' ')}' is still running after ${CHAIN_WAIT_MS / 60_000} min\nThe commands after it didn't run")
+            }
+            // A script or a fetch writes its lines in its own process: only the log has them.
+            done && !watch.erred && !(commandId != null && logs.erredSince(mark, commandId))
+        }
+    }
+
+    /**
+     * Runs one command whose aliases are expanded, with its pipes. Writes its output together
+     * ([LogRepository.batched]): one write for a page of output, not one per line.
+     */
+    private fun runLogged(expanded: String, fromApp: Boolean) = logs.batched {
+        // Aliases were expanded first, so `alias hf = help | grep feed` pipes too. The `alias` command itself keeps the pipe in its definition.
         val stages = if (expanded.substringBefore(' ')
                 .lowercase() == "alias"
         ) listOf(expanded) else Pipes.split(expanded)
@@ -268,7 +356,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     fun abbreviation(word: String): String? {
         if (prefs.alias(word) == null) return null
         val line = expandAliases(word).trim()
-        if (line == word || ScriptCommands.carriesSecret(line) || expandAliases(line).trim() != line) return null
+        if (line == word || carriesSecret(line) || expandAliases(line).trim() != line) return null
         return line
     }
 
@@ -337,4 +425,14 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     }
 
     private fun startSettings(action: String) = startActivity(Intent(action))
+
+    companion object {
+        /**
+         * The longest a command of a `&&` line waits for the work the one before it started. A script
+         * run stops itself after a minute, two when a request asked to wait longer
+         * ([com.mtwabpin.kolahal.script.ScriptWorker.MAX_TIMEOUT_MS]). A fetch that waits for a network
+         * or a long download is let go then, and the rest of the line doesn't run.
+         */
+        const val CHAIN_WAIT_MS = 3 * 60_000L
+    }
 }

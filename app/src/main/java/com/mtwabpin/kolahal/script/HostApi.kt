@@ -1142,8 +1142,12 @@ class HostApi(
             logError("launcher.run didn't run the command\nIt doesn't work in a script another script started")
             return false
         }
-        if (++commands > MAX_COMMANDS_PER_RUN) {
-            if (commands == MAX_COMMANDS_PER_RUN + 1) logError("launcher.run: more than $MAX_COMMANDS_PER_RUN commands in one run\nThe rest don't run")
+        // Each command of a `&&` line counts, and each is checked below as if sent alone.
+        val parts = com.mtwabpin.kolahal.commands.Chains.split(command)
+        val before = commands
+        commands += parts.size
+        if (commands > MAX_COMMANDS_PER_RUN) {
+            if (before <= MAX_COMMANDS_PER_RUN) logError("launcher.run: more than $MAX_COMMANDS_PER_RUN commands in one run\nThe rest don't run")
             return false
         }
         // A command goes to the terminal, its log and its history, and on to apps and sites. So it must never hold a secret.
@@ -1155,13 +1159,13 @@ class HostApi(
         // again with your aliases and the home style: this process can't see them change (an alias such as
         // `c = clear`). So a screen's name (`clock`) passes here, as in the gui style it is your app, alias or
         // script; in the tty style, where it opens the screen, home refuses it.
-        if (com.mtwabpin.kolahal.commands.InstantRun.isSensitive(command, tty = false)) {
-            logError("launcher.run refused '${command.substringBefore(' ')}'\nSensitive commands must be typed")
+        parts.firstOrNull { com.mtwabpin.kolahal.commands.InstantRun.isSensitive(it, tty = false) }?.let {
+            logError("launcher.run refused '${it.substringBefore(' ')}'\nSensitive commands must be typed")
             return false
         }
-        if (command.contains(' ') && grants != null && !grants.allows(ScriptAccess.INTERNET)) {
+        if (grants != null && !grants.allows(ScriptAccess.INTERNET)) for (part in parts.filter { ' ' in it }) {
             val verb =
-                com.mtwabpin.kolahal.commands.InstantRun.canonical(command.substringBefore(' '))
+                com.mtwabpin.kolahal.commands.InstantRun.canonical(part.substringBefore(' '))
             // A search or a place sends its words to a site through another app, so it needs the internet.
             if (verb in WEB_COMMANDS) {
                 logError("launcher.run refused '$verb'\nIt sends text to a website\nThis script has no internet access")

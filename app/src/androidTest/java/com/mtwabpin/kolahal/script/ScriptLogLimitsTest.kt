@@ -135,6 +135,25 @@ class ScriptLogLimitsTest {
             lines().map { it.text })
     }
 
+    /** Each command of a `&&` line is checked as if sent alone, and counts toward the ten. */
+    @Test
+    fun eachCommandOfAChainCounts() {
+        val host = host(interactive = true)
+        // A sensitive command anywhere in the line refuses it, and is named.
+        assertFalse(host.runCommand("date && clear"))
+        // 2 so far, then 3: 5.
+        assertEquals(true, host.runCommand("date && date && date"))
+        assertEquals(List(5) { true }, (1..5).map { host.runCommand("date") })
+        assertFalse(host.runCommand("date && date"))
+        host.flush()
+        assertEquals(
+            listOf(
+                "launcher.run refused 'clear'\nSensitive commands must be typed",
+                "launcher.run: more than 10 commands in one run\nThe rest don't run",
+            ),
+            lines().map { it.text })
+    }
+
     @Test
     fun aScriptAnotherScriptStartedSendsNoCommands() {
         val host = host(interactive = true, byScript = true)
