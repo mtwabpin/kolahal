@@ -2,6 +2,7 @@ package com.mtwabpin.kolahal.ui.usage
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOn
@@ -302,7 +303,7 @@ class UsageScreenTest {
         val source = fake().apply { access = false }
         show(source)
         compose.waitForText("Needs usage access")
-        compose.onNodeWithTag("usage-access-line").assert(hasText(USAGE_ACCESS_LINE))
+        compose.onNodeWithTag("usage-no-access-line").assert(hasText(USAGE_ACCESS_LINE))
         compose.onNodeWithText("Allow usage access").assertExists()
         assertTrue("Test App 1 is shown", gone("Test App 1"))
         assertEquals(0, compose.onAllNodes(aBar).fetchSemanticsNodes().size)
