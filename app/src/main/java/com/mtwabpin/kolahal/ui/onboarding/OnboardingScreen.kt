@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -291,7 +292,11 @@ private fun Choices(vm: TerminalViewModel, key: ConfigKey<*>, choices: List<Pair
     }
 }
 
-/** A switch for the on/off setting [key]: [title], and [help] under it. It follows the setting, and a tap changes it. */
+/**
+ * A switch for the on/off setting [key]: [title], and [help] under it. It follows the setting, and a tap changes it.
+ * The row has no space at its sides, so it takes the page's own color: its words line up with the
+ * other settings' titles, with no box drawn around them.
+ */
 @Composable
 private fun ConfigSwitch(
     vm: TerminalViewModel,
@@ -300,7 +305,7 @@ private fun ConfigSwitch(
     help: String
 ) {
     val version by vm.config.version.collectAsStateWithLifecycle()
-    SwitchRow(title, help, remember(version, key) { vm.config[key] }) {
+    SwitchRow(title, help, remember(version, key) { vm.config[key] }, color = Color.Transparent) {
         vm.setConfig(
             key,
             if (it) "on" else "off"
