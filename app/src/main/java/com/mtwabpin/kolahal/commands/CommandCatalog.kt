@@ -594,13 +594,14 @@ object CommandCatalog {
         CommandSpec(
             "gui",
             "gui [<name>]",
-            "Open a screen of Kolahal's own that has no place in Settings: notes, todo",
+            "Open a screen of Kolahal's own that has no place in Settings: notes, todo, usage",
             short = "Open a GUI screen",
             args = "<name>",
             uses = listOf(
                 "gui" to "the screens, a tap opens one",
                 "gui notes" to "your notes, to read, search and edit",
                 "gui todo" to "your todo list, to tick, add and edit",
+                "gui usage" to "Android's usage buckets, as Android keeps them, in UTC",
             ),
             sensitive = true,
         ),

@@ -37,6 +37,8 @@ class GuiScreensTest {
         assertEquals(Screen.NOTES, GuiScreens.named("Notes")?.screen)
         assertEquals(Screen.TODO, GuiScreens.named("todo")?.screen)
         assertEquals(Screen.TODO, GuiScreens.named("TODO")?.screen)
+        assertEquals(Screen.USAGE, GuiScreens.named("usage")?.screen)
+        assertEquals(Screen.USAGE, GuiScreens.named("Usage")?.screen)
         assertNull(GuiScreens.named("matrix"))
     }
 }

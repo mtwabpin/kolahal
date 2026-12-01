@@ -18,9 +18,10 @@ object GuiScreens {
     val ALL: List<Entry> = listOf(
         Entry("notes", Screen.NOTES, "Your notes, to read, search and edit"),
         Entry("todo", Screen.TODO, "Your todo list, to tick, add and edit"),
+        Entry("usage", Screen.USAGE, "Android's usage buckets, as Android keeps them"),
     )
 
-    /** The names, in order: `notes`, `todo`. */
+    /** The names, in order: `notes`, `todo`, `usage`. */
     val names: List<String> get() = ALL.map { it.name }
 
     /** The screen called [name], whatever its case, or null. */

@@ -6,6 +6,7 @@ package com.mtwabpin.kolahal.usage
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.os.Build
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -34,24 +35,41 @@ class UsageLevels(context: Context) {
     /** The buckets of [level], the oldest first, each with its apps' time and its unlocks. */
     fun read(level: Level): List<Bucket> {
         val now = System.currentTimeMillis()
-        val from = now - level.lookBackDays * DAY_MS
-        val stats =
+        val read = query(level, now - level.lookBackDays * DAY_MS, now)
+        val stats = read.apps.map { Stat(it.pkg, it.start, it.end, it.inFront, it.lastUsed) }
+        // Unlocks: the same count as `unlocks`, Android's "keyguard hidden", per bucket.
+        val unlocks = read.events
+            .filter { it.type == UsageEvents.Event.KEYGUARD_HIDDEN }
+            .associate { it.start to it.count }
+        return buckets(stats, unlocks)
+    }
+
+    /**
+     * Android's rows of [level] in [from, now): every `UsageStats` and `EventStats` as it gives them, in
+     * its order, nothing summed or left out. [read] and the Usage screen ([AndroidBuckets]) both read
+     * through here. The fields of Android 10 are null on Android 9. Empty when Android gives nothing
+     * (no usage access, or a locked user).
+     */
+    fun query(level: Level, from: Long, now: Long): AndroidBuckets.Read {
+        val apps =
             runCatching { usage.queryUsageStats(level.interval, from, now) }.getOrNull().orEmpty()
                 .map {
-                    Stat(
-                        it.packageName,
-                        it.firstTimeStamp,
-                        it.lastTimeStamp,
-                        it.totalTimeInForeground,
-                        it.lastTimeUsed
+                    AndroidBuckets.AppStat(
+                        pkg = it.packageName,
+                        start = it.firstTimeStamp,
+                        end = it.lastTimeStamp,
+                        inFront = it.totalTimeInForeground,
+                        lastUsed = it.lastTimeUsed,
+                        visible = if (Build.VERSION.SDK_INT >= 29) it.totalTimeVisible else null,
+                        lastVisible = if (Build.VERSION.SDK_INT >= 29) it.lastTimeVisible else null,
+                        service = if (Build.VERSION.SDK_INT >= 29) it.totalTimeForegroundServiceUsed else null,
+                        lastService = if (Build.VERSION.SDK_INT >= 29) it.lastTimeForegroundServiceUsed else null,
                     )
                 }
-        // Unlocks: the same count as `unlocks`, Android's "keyguard hidden", per bucket.
-        val unlocks =
+        val events =
             runCatching { usage.queryEventStats(level.interval, from, now) }.getOrNull().orEmpty()
-                .filter { it.eventType == UsageEvents.Event.KEYGUARD_HIDDEN }
-                .associate { it.firstTimeStamp to it.count }
-        return buckets(stats, unlocks)
+                .map { AndroidBuckets.EventStat(it.eventType, it.firstTimeStamp, it.count, it.totalTime) }
+        return AndroidBuckets.Read(apps, events)
     }
 
     /**
