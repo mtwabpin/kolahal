@@ -95,6 +95,7 @@ class LogLineActionsTest {
         val commands = mutableListOf<String>()
         val intents = mutableListOf<Intent>()
         val editors = mutableListOf<Pair<String, Int?>>()
+        val notes = mutableListOf<Long>()
 
         override val entries get() = lines
         override val scripts get() = scriptList
@@ -128,6 +129,10 @@ class LogLineActionsTest {
             this.filter = filter
         }
 
+        override fun openNote(id: Long) {
+            notes += id
+        }
+
         fun forget() {
             prompt = null
             submits = 0
@@ -136,6 +141,7 @@ class LogLineActionsTest {
             commands.clear()
             intents.clear()
             editors.clear()
+            notes.clear()
         }
     }
 
@@ -425,6 +431,23 @@ class LogLineActionsTest {
         } finally {
             context.unregisterReceiver(receiver)
         }
+    }
+
+    /** A tap on the line `note <text>` prints opens that note in the Notes screen's editor; it copies nothing. */
+    @Test
+    fun aTapOnANoteSavedLineOpensTheNote() {
+        val saved = line(
+            LogKind.INFO,
+            "Note saved",
+            LogContext.NOTE to "9",
+            LogContext.COPY to "Llat idea",
+            LogContext.OPEN_NOTE to "9",
+        )
+        actions.onTap(saved)
+        assertEquals(listOf(9L), home.notes)
+        assertEquals(emptyList<String>(), home.commands)
+        // The long-press still has Delete, under Note.
+        assertTrue(action(saved, "Delete note").destructive)
     }
 
     /** A tap on a note copies it; a swipe copies what a line shows, and a call's line as sensitive. */

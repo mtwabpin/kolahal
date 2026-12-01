@@ -839,6 +839,10 @@ class Completer(private val context: Context, private val data: Data) {
                 }
             }
 
+            // `gui n`: offer the screens' names.
+            "gui" -> GuiScreens.names.filter { it.starts(arg) }
+                .map { Suggestion.Completion(it, "$head $it") }
+
             // `screen m`: offer the screens' names.
             "screen" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }
                 .map { Suggestion.Completion(it, "$head $it") }
@@ -1354,6 +1358,7 @@ class Completer(private val context: Context, private val data: Data) {
             "date" to "clock",
             "theme" to "colors colors dark light",
             "screen" to "matrix clock pipes decode sl top boot screensaver memory",
+            "gui" to "screen page notes",
             "shader" to "effect agsl glsl crt rain paper glow",
             "matrix" to "screen rain",
             "pipes" to "screen",

@@ -63,6 +63,9 @@ class LogLineActions(
 
         /** Runs `log only …` from a line's long-press menu. */
         fun filterLog(filter: LogFilter?)
+
+        /** Opens note [id] in the Notes screen's editor. */
+        fun openNote(id: Long)
     }
 
     private val logs = LogRepository.get(context)
@@ -79,6 +82,9 @@ class LogLineActions(
                 val name = ctx.script!!
                 host.io { scripts.byName(name)?.let { host.openEditorAt(it, errorLine) } }
             }
+
+            ctx.values[LogContext.OPEN_NOTE]?.toLongOrNull() != null ->
+                host.openNote(ctx.values.getValue(LogContext.OPEN_NOTE).toLong())
 
             ctx.values[LogContext.NOTE] != null -> copy(ctx.copy ?: entry.text)
             ctx.values[LogContext.EVENT] != null -> ProductivityCommands.eventIntent(ctx)

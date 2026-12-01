@@ -1,0 +1,219 @@
+package com.mtwabpin.kolahal.ui.notes
+
+import android.app.Application
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
+import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.waitForValue
+import com.mtwabpin.kolahal.waitUntil
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
+ * an empty note, Delete with Undo, and a `note` line's tap. Notes of the test hold [MARK].
+ */
+@RunWith(AndroidJUnit4::class)
+class NotesScreenTest {
+    @get:Rule
+    val vms = com.mtwabpin.kolahal.TestViewModels()
+
+    @get:Rule
+    val compose = createComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as Application
+    private val store = NoteStore.get(app)
+    private val logs = LogRepository.get(app)
+    private var logStart = 0L
+    private lateinit var vm: TerminalViewModel
+
+    @Before
+    fun setUp() {
+        logStart = logs.maxId()
+        clean()
+    }
+
+    @After
+    fun tearDown() {
+        clean()
+        logs.recent(200).filter { it.id > logStart }.forEach { logs.delete(it.id) }
+    }
+
+    private fun clean() = store.all().filter { MARK in it.text }.forEach { store.remove(it.id) }
+
+    private fun mine() = store.all().filter { MARK in it.text }
+
+    private fun show() {
+        vm = vms.terminal(app)
+        instrumentation.runOnMainSync { vm.openScreen(Screen.NOTES) }
+        compose.setContent { NotesScreen(vm) }
+    }
+
+    /** Taps New note, the button at the bottom; its words are inside it (the unmerged tree). */
+    private fun newNote() {
+        compose.waitFor("New note isn't shown") {
+            compose.onAllNodesWithText("New note", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("New note", useUnmergedTree = true).performClick()
+    }
+
+    /** The list is shown: its New note button is there. */
+    private fun waitForList() = compose.waitFor("the list isn't shown") {
+        compose.onAllNodesWithText("New note", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun back() = compose.onNodeWithContentDescription("Back").performClick()
+
+    @Test
+    fun theListShowsTheNotesAndTheSearchFiltersThem() {
+        store.add("$MARK groceries\noat milk, eggs\nspinach\nrice")
+        store.add("$MARK books\nThe Dispossessed")
+        store.add("$MARK buy milk")
+        show()
+        compose.waitForText("$MARK groceries")
+        compose.onNodeWithText("$MARK books").assertExists()
+        compose.onNodeWithText("$MARK buy milk").assertExists()
+        // The rest of a note under its title, its lines on one.
+        compose.onNodeWithText("oat milk, eggs spinach rice").assertExists()
+
+        compose.onNodeWithTag("notes-search").performTextInput("milk $MARK")
+        compose.waitFor("only the notes with milk") {
+            compose.onAllNodesWithTextCount("$MARK books") == 0
+        }
+        compose.onNodeWithText("$MARK groceries").assertExists()
+        compose.onNodeWithText("$MARK buy milk").assertExists()
+
+        compose.onNodeWithTag("notes-search").performTextReplacement("$MARK nowhere-to-be-found")
+        compose.waitForText("No notes match", substring = true)
+    }
+
+    @Test
+    fun aNewNoteIsSavedWhenTypedAndLeft() {
+        show()
+        newNote()
+        compose.waitForNode(hasContentDescription("Title"))
+        compose.onNodeWithTag("note-title").performTextInput("$MARK trip")
+        compose.onNodeWithTag("note-body").performTextInput("passport\ntickets")
+        back()
+        // Back from the editor: the list, with the note on top.
+        compose.waitForText("$MARK trip")
+        val note = waitForValue("the note is saved") { mine().singleOrNull() }
+        assertEquals("$MARK trip\npassport\ntickets", note.text)
+        assertEquals(note.id, store.all().first().id)
+        // It is one note, however many saves it took.
+        assertEquals(1, mine().size)
+    }
+
+    @Test
+    fun aNewNoteLeftEmptyIsNotKept() {
+        val before = store.all().size
+        show()
+        newNote()
+        compose.waitForNode(hasContentDescription("Title"))
+        back()
+        waitForList()
+        Thread.sleep(1_000)
+        assertEquals(before, store.all().size)
+        assertNull(vm.noteActions.draft.value)
+    }
+
+    @Test
+    fun anEditedNoteIsSavedAndMovesToTheTop() {
+        val old = store.add("$MARK old one\nfirst words", System.currentTimeMillis() - 86_400_000L)
+        store.add("$MARK newer one")
+        show()
+        compose.waitForText("$MARK old one")
+        compose.onNodeWithText("$MARK old one").performClick()
+        compose.waitForNode(hasContentDescription("Note"))
+        compose.onNodeWithTag("note-body").performTextReplacement("first words, and more")
+        // Saved as it is typed, before the editor closes.
+        waitUntil("saved while typed") { store.byId(old)?.text == "$MARK old one\nfirst words, and more" }
+        compose.waitForText("Edited", substring = true)
+        back()
+        compose.waitForText("$MARK newer one")
+        val note = store.byId(old)!!
+        assertTrue(note.updated > note.created)
+        assertEquals(old, store.all().first().id)
+    }
+
+    @Test
+    fun deleteRemovesTheNoteAndUndoPutsItBack() {
+        val id = store.add("$MARK to delete\nbody")
+        show()
+        compose.waitForText("$MARK to delete")
+        compose.onNodeWithText("$MARK to delete").performClick()
+        compose.waitForNode(hasContentDescription("More options"))
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Delete")
+        compose.onNodeWithText("Delete").performClick()
+        waitUntil("deleted") { store.byId(id) == null }
+        compose.waitForText("Deleted note")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { store.byId(id)?.text == "$MARK to delete\nbody" }
+    }
+
+    @Test
+    fun anExistingNoteEmptiedAndLeftIsDeletedWithUndo() {
+        val id = store.add("$MARK emptied\nbody")
+        show()
+        compose.waitForText("$MARK emptied")
+        compose.onNodeWithText("$MARK emptied").performClick()
+        compose.waitForNode(hasContentDescription("Title"))
+        compose.onNodeWithTag("note-title").performTextReplacement("")
+        compose.onNodeWithTag("note-body").performTextReplacement("")
+        back()
+        waitUntil("deleted") { store.byId(id) == null }
+        compose.waitForText("Deleted empty note")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { store.byId(id)?.text == "$MARK emptied\nbody" }
+    }
+
+    /** The line `note <text>` prints opens that note in the editor when tapped. */
+    @Test
+    fun aNoteLineOpensItsNote() {
+        show()
+        waitForList()
+        instrumentation.runOnMainSync { vm.closeScreen() }
+        vm.runCommand("note $MARK from the prompt")
+        val line = waitForValue("the Note saved line") {
+            logs.recent(50).lastOrNull { it.id > logStart && it.kind == LogKind.INFO && it.text == "Note saved" }
+        }
+        val id = line.ctx.values[LogContext.OPEN_NOTE]!!.toLong()
+        assertEquals("$MARK from the prompt", store.byId(id)!!.text)
+        instrumentation.runOnMainSync { vm.onTap(line) }
+        waitUntil("the Notes screen opens") { vm.screen.value == Screen.NOTES }
+        compose.waitForNode(hasText("$MARK from the prompt") and hasContentDescription("Title"))
+        assertEquals(id, vm.noteActions.draft.value?.start?.id)
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextCount(text: String) =
+        onAllNodes(hasText(text)).fetchSemanticsNodes().size
+
+    companion object {
+        const val MARK = "nstest"
+    }
+}
