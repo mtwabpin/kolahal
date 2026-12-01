@@ -83,6 +83,11 @@ If Kolahal stops unexpectedly, it keeps a report on the phone. The report has:
 On Android 11 and newer, the report also notes when Kolahal froze ("not responding") or crashed inside native code, such as the
 script engines. This comes from what Android recorded.
 
+On Android 12 and newer, a native crash's report also has Android's abort message, its short note on the cause
+(such as "null pointer dereference") with the memory address involved, and the stack of the thread that crashed:
+the names of its libraries and functions, without their folders. The rest of what Android recorded about the crash
+is left out: memory contents, registers, other threads, open files and the system log.
+
 The next time you open the home screen, a red line says that Kolahal stopped unexpectedly. Tap it to share the
 report with the share sheet (by email, in a chat, or by pasting it into a GitHub issue).
 
