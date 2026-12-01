@@ -54,6 +54,29 @@ class DataUsage(context: Context) {
         return Summary(mobile, wifi, apps)
     }
 
+    /**
+     * What one app sent and received in [from, until), in bytes: [mobile] and [wifi], each null when
+     * Android doesn't tell. On Android 9 [mobile] is null, as in [between].
+     */
+    data class Used(val mobile: Long?, val wifi: Long?)
+
+    /**
+     * The data the app with Android's user id [uid] used in [from, until), for the Usage screen's app
+     * page. Apps that share a user id share its numbers, as Android counts them.
+     */
+    fun ofUid(uid: Int, from: Long, until: Long): Used {
+        @Suppress("DEPRECATION")
+        val mobileType = ConnectivityManager.TYPE_MOBILE
+
+        @Suppress("DEPRECATION")
+        val wifiType = ConnectivityManager.TYPE_WIFI
+        // Android 9 tells the mobile data only with the SIM's subscriber id: unknown, not 0.
+        val mobile = if (android.os.Build.VERSION.SDK_INT < 29) null
+        else perApp(mobileType, from, until)?.let { it[uid] ?: 0L }
+        val wifi = perApp(wifiType, from, until)?.let { it[uid] ?: 0L }
+        return Used(mobile, wifi)
+    }
+
     /** The phone's bytes on [type] in [from, until), or null when Android doesn't tell. */
     private fun device(type: Int, from: Long, until: Long): Long? = runCatching {
         @Suppress("DEPRECATION")

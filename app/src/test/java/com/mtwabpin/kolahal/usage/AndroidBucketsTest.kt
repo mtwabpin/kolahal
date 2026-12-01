@@ -6,6 +6,8 @@ import com.mtwabpin.kolahal.usage.AndroidBuckets.KEYGUARD_HIDDEN
 import com.mtwabpin.kolahal.usage.AndroidBuckets.NONE
 import com.mtwabpin.kolahal.usage.AndroidBuckets.Read
 import com.mtwabpin.kolahal.usage.AndroidBuckets.SCREEN_INTERACTIVE
+import com.mtwabpin.kolahal.usage.AndroidBuckets.SCREEN_NON_INTERACTIVE
+import com.mtwabpin.kolahal.usage.UsageLevels.Level
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -123,7 +125,9 @@ class AndroidBucketsTest {
         val w = words()
         assertEquals(NONE, w.span(a.visible))
         assertEquals(NONE, w.at(b, a.lastUsed))
-        assertEquals("visible — · service — · last used —", w.summary(b, a))
+        assertEquals("visible — · last used —", w.summary(b, a))
+        // Android 9 has no visible time, and no opens counted: still a dash.
+        assertEquals("visible — · opened 2 times", w.summary(b, a, opens = 2))
         assertEquals(
             listOf(
                 "In front" to "10m", "Visible" to NONE, "Service" to NONE,
@@ -133,7 +137,7 @@ class AndroidBucketsTest {
         )
     }
 
-    /** The line under an app: its visible time, its service time when it has some, and when it was last used, in UTC. */
+    /** The line under an app: its visible time, then how often it was opened where the event log counts it, else when it was last used, in UTC. */
     @Test
     fun theSummaryLine() {
         val b = buckets(
@@ -143,8 +147,12 @@ class AndroidBucketsTest {
             )
         ).single()
         val w = words()
-        assertEquals("visible 1h 22m · service 3m · last used 09:12 UTC", w.summary(b, b.apps[0]))
+        assertEquals("visible 1h 22m · last used 09:12 UTC", w.summary(b, b.apps[0]))
         assertEquals("visible 49m · last used 08:40 UTC", w.summary(b, b.apps[1]))
+        assertEquals("visible 1h 22m · opened 12 times", w.summary(b, b.apps[0], opens = 12))
+        assertEquals("visible 49m · opened 1 time", w.summary(b, b.apps[1], opens = 1))
+        // Covered by the event log, but never opened in the bucket: when it was last used.
+        assertEquals("visible 49m · last used 08:40 UTC", w.summary(b, b.apps[1], opens = 0))
         assertEquals("1h 18m", w.span(b.apps[0].inFront))
         assertEquals("40s", w.span(40_000))
         assertEquals("<1s", w.span(400))
@@ -167,9 +175,9 @@ class AndroidBucketsTest {
         assertEquals("1 Dec 9:12 AM", words(clock24 = false).at(cut, at("2026-12-01T09:12:00Z")))
     }
 
-    /** The list shows the five apps most in front, biggest first; a tie goes to the more visible. */
+    /** The list shows the eight apps most in front, biggest first; a tie goes to the more visible. */
     @Test
-    fun theTopFiveMostInFront() {
+    fun theTopEightMostInFront() {
         val b = buckets(
             listOf(
                 stat("g", dec1, dec2, 1 * min),
@@ -179,14 +187,17 @@ class AndroidBucketsTest {
                 stat("f", dec1, dec2, 10 * min, visible = 30 * min),
                 stat("c", dec1, dec2, 50 * min),
                 stat("d", dec1, dec2, 0, visible = 5 * min),
+                stat("h", dec1, dec2, 40 * min),
+                stat("i", dec1, dec2, 30 * min),
+                stat("j", dec1, dec2, 20 * min),
             )
         ).single()
-        assertEquals(listOf("a", "b", "c", "f", "e", "g", "d"), b.apps.map { it.pkg })
-        assertEquals(listOf("a", "b", "c", "f", "e"), b.top.map { it.pkg })
-        assertEquals("All 7 apps", words().all(b))
+        assertEquals(listOf("a", "b", "c", "h", "i", "j", "f", "e", "g", "d"), b.apps.map { it.pkg })
+        assertEquals(listOf("a", "b", "c", "h", "i", "j", "f", "e"), b.top.map { it.pkg })
+        assertEquals("All 10 apps", words().all(b))
     }
 
-    /** The phone's row comes from the EventStats with the bucket's own start; without any, there is none. */
+    /** The phone's numbers come from the EventStats with the bucket's own start; without any, there are none. */
     @Test
     fun eventStatsMatchByStart() {
         val list = buckets(
@@ -199,18 +210,24 @@ class AndroidBucketsTest {
                 EventStat(SCREEN_INTERACTIVE, dec1, 30, 6 * hour + 12 * min),
                 EventStat(KEYGUARD_HIDDEN, dec1, 58, 0),
                 EventStat(KEYGUARD_HIDDEN, dec2, 1, 0),
+                EventStat(SCREEN_NON_INTERACTIVE, dec1, 30, 17 * hour + 48 * min),
                 // Other kinds, and a bucket the usage rows don't have, are left out.
-                EventStat(16, dec1, 30, 18 * hour),
+                EventStat(17, dec1, 59, 18 * hour),
                 EventStat(KEYGUARD_HIDDEN, nov30 - 24 * hour, 40, 0),
             ),
         )
         val (open, day, before) = list
-        assertEquals("Screen on 6h 12m · 58 unlocks", words().phone(day))
+        assertEquals(listOf("58 unlocks", "30 screen-ons", "17h 48m screen off"), words().facts(day))
         assertEquals(6 * hour + 12 * min, day.screenOn)
         assertEquals(58, day.unlocks)
-        assertEquals("1 unlock", words().phone(open))
+        assertEquals(30, day.screenOns)
+        assertEquals(17 * hour + 48 * min, day.screenOff)
+        assertFalse(day.fromApps)
+        assertEquals("Screen on", words().screenLabel(day))
+        assertEquals(listOf("1 unlock"), words().facts(open))
         assertNull(open.screenOn)
-        assertNull(words().phone(before))
+        assertNull(open.screenOns)
+        assertTrue(words().facts(before).isEmpty())
     }
 
     /** An app is named as Android names it, each package asked once; without a name, its package. */
@@ -239,5 +256,169 @@ class AndroidBucketsTest {
         val b = buckets(listOf(stat("a", dec1, dec2, 0))).single()
         assertTrue(b.apps.isEmpty())
         assertEquals("1 app", words().all(b.copy(apps = listOf(AndroidBuckets.App("a", "A", 1, 0, null, null, null, null)))))
+    }
+
+    /** A bar a bucket, the oldest first, each as high as its screen-on time against the tallest; the newest is open. */
+    @Test
+    fun barsAreOldestFirstWithTheOpenOneMarked() {
+        val list = buckets(
+            listOf(
+                stat("a", dec2, now, hour),
+                stat("a", nov30, dec1, hour),
+                stat("a", dec1, dec2, hour),
+            ),
+            listOf(
+                EventStat(SCREEN_INTERACTIVE, nov30, 10, 2 * hour),
+                EventStat(SCREEN_INTERACTIVE, dec1, 20, 4 * hour),
+                EventStat(SCREEN_INTERACTIVE, dec2, 5, 1 * hour),
+            ),
+        )
+        val bars = AndroidBuckets.bars(list)
+        assertEquals(listOf(nov30, dec1, dec2), bars.map { it.start })
+        assertEquals(listOf(2 * hour, 4 * hour, hour), bars.map { it.value })
+        assertEquals(listOf(0.5f, 1f, 0.25f), bars.map { it.height })
+        assertEquals(listOf(false, false, true), bars.map { it.open })
+        assertEquals(listOf(false, false, false), bars.map { it.fromApps })
+        assertEquals("Screen on, per bucket", words().caption(list))
+    }
+
+    /** Without Android's screen-on time for a bucket, its bar is its apps' time in front, and the words say so. */
+    @Test
+    fun aBucketWithoutScreenEventsUsesItsAppsTime() {
+        val list = buckets(
+            listOf(
+                stat("a", dec2, now, hour),
+                stat("b", dec2, now, 30 * min),
+                stat("a", dec1, dec2, hour),
+            ),
+            listOf(EventStat(SCREEN_INTERACTIVE, dec1, 20, 3 * hour)),
+        )
+        val (open, day) = list
+        assertTrue(open.fromApps)
+        assertEquals(90 * min, open.screenTime)
+        assertEquals("Apps in front", words().screenLabel(open))
+        val bars = AndroidBuckets.bars(list)
+        assertEquals(listOf(3 * hour, 90 * min), bars.map { it.value })
+        assertEquals(listOf(false, true), bars.map { it.fromApps })
+        assertEquals(3 * hour, day.screenTime)
+        assertEquals("Screen on, per bucket; apps' time in front where Android gives no screen-on time", words().caption(list))
+        assertEquals("Apps' time in front, per bucket: Android gives no screen-on time", words().caption(listOf(open)))
+    }
+
+    /** With no time anywhere, every bar is flat; no buckets, no bars. */
+    @Test
+    fun barsWithNoTime() {
+        val list = buckets(listOf(stat("a", dec1, dec2, 0, lastUsed = dec1), stat("a", dec2, now, 0, lastUsed = dec2)))
+        assertEquals(listOf(0f, 0f), AndroidBuckets.bars(list).map { it.height })
+        assertTrue(AndroidBuckets.bars(emptyList()).isEmpty())
+    }
+
+    /** An app's chart: its time in front in each bucket, 0 where it has none. */
+    @Test
+    fun anAppsBars() {
+        val list = buckets(
+            listOf(
+                stat("a", nov30, dec1, 2 * hour),
+                stat("b", dec1, dec2, hour),
+                stat("a", dec2, now, hour),
+            ),
+            listOf(EventStat(SCREEN_INTERACTIVE, dec2, 5, 5 * hour)),
+        )
+        val bars = AndroidBuckets.appBars(list, "a")
+        assertEquals(listOf(2 * hour, 0L, hour), bars.map { it.value })
+        assertEquals(listOf(1f, 0f, 0.5f), bars.map { it.height })
+        assertEquals(listOf(false, false, true), bars.map { it.open })
+        assertEquals(listOf(false, false, false), bars.map { it.fromApps })
+    }
+
+    /** The guide line stands at a round time under the tallest bar's top. */
+    @Test
+    fun theGuideLine() {
+        assertEquals(4 * hour, AndroidBuckets.guide(5 * hour))
+        assertEquals(8 * hour, AndroidBuckets.guide(10 * hour))
+        assertEquals(20 * hour, AndroidBuckets.guide(30 * hour))
+        assertEquals(30 * min, AndroidBuckets.guide(40 * min))
+        assertNull(AndroidBuckets.guide(40_000))
+        assertNull(AndroidBuckets.guide(0))
+    }
+
+    /** An app's share bar is its part of the bucket's time in front; a bucket with none gives every app none. */
+    @Test
+    fun shareBars() {
+        val b = buckets(
+            listOf(
+                stat("a", dec1, dec2, 60 * min),
+                stat("b", dec1, dec2, 20 * min),
+                stat("c", dec1, dec2, 20 * min),
+            )
+        ).single()
+        assertEquals(listOf(0.6f, 0.2f, 0.2f), b.apps.map { AndroidBuckets.share(it, b) })
+        val none = buckets(listOf(stat("a", dec1, dec2, 0, lastUsed = dec1))).single()
+        assertEquals(0f, AndroidBuckets.share(none.apps.single(), none), 0f)
+    }
+
+    /** Under a bar, the day of the month for a day, the day and month otherwise, the year when it isn't this one; a screen reader hears it all. */
+    @Test
+    fun barLabelsAndWhatAScreenReaderHears() {
+        val w = words()
+        assertEquals("1", w.barLabel(dec1, Level.DAYS))
+        assertEquals("30 Nov", w.barLabel(nov30, Level.WEEKS))
+        assertEquals("12 Dec\n2025", w.barLabel(at("2025-12-12T00:00:00Z"), Level.YEARS))
+        val bar = AndroidBuckets.Bar(dec1, 6 * hour + 12 * min, 1f, open = true, fromApps = false)
+        assertEquals("1 Dec, 6 hours 12 minutes, open", w.barSpoken(bar))
+        assertEquals("30 Nov, 1 hour 1 minute", w.barSpoken(bar.copy(start = nov30, value = 61 * min, open = false)))
+        assertEquals("12 Dec 2025, no time", w.barSpoken(bar.copy(start = at("2025-12-12T00:00:00Z"), value = 0, open = false)))
+        assertEquals("under a minute", w.spoken(30_000))
+        assertEquals("2 hours", w.spoken(2 * hour))
+    }
+
+    /** An app's page: Android's fields, then its opens and longest session where the event log covers the bucket. */
+    @Test
+    fun theFieldsWithTheEventLog() {
+        val b = buckets(listOf(stat("a", dec1, dec2, hour), stat("b", dec1, dec2, min))).single()
+        val use = BucketEvents.Use(
+            dec1,
+            listOf(
+                AppSessions.Companion.Session("a", dec1 + hour, dec1 + hour + 20 * min, opened = true),
+                AppSessions.Companion.Session("a", dec1 + 2 * hour, dec1 + 2 * hour + 5 * min, opened = true),
+            ),
+        )
+        val w = words()
+        val a = w.fields(b, b.apps[0], use)
+        assertEquals("Opened" to "2 times", a[6])
+        assertEquals("Longest session" to "20m", a[7])
+        val other = w.fields(b, b.apps[1], use)
+        assertEquals("Opened" to "0 times", other[6])
+        assertEquals("Longest session" to NONE, other[7])
+        // Not covered: Android's fields only.
+        assertEquals(6, w.fields(b, b.apps[0]).size)
+    }
+
+    /** Sizes as Android writes them; mobile data says why it is missing, Android 9 by name. */
+    @Test
+    fun sizesAndMissingData() {
+        val w = words()
+        assertEquals("980 B", w.bytes(980))
+        assertEquals("4.5 MB", w.bytes(4_500_000))
+        assertEquals("12 MB", w.bytes(12_345_678))
+        assertEquals("1.2 GB", w.bytes(1_234_000_000))
+        assertEquals(NONE, w.bytes(null))
+        assertEquals("2 MB", w.mobile(2_000_000, 34))
+        assertEquals("Not available on Android 9", w.mobile(null, 28))
+        assertEquals("Not available", w.mobile(null, 34))
+        assertEquals("Not available", w.wifi(null))
+        assertEquals("0 B", w.wifi(0))
+    }
+
+    /** The timeline's hours in the 24-hour setting's form; where the event log starts, in UTC. */
+    @Test
+    fun hoursAndTheEventLogNote() {
+        assertEquals(listOf("00", "06", "12", "18"), listOf(0, 6, 12, 18).map { words().hour(it) })
+        assertEquals(listOf("12 AM", "6 AM", "12 PM", "6 PM"), listOf(0, 6, 12, 18).map { words(clock24 = false).hour(it) })
+        assertEquals(
+            "Opens and the timeline come from Android's event log, which starts 1 Dec 09:12 UTC.",
+            words().eventsNote(at("2026-12-01T09:12:00Z")),
+        )
+        assertEquals("Opens and the timeline come from Android's event log, which has nothing yet.", words().eventsNote(null))
     }
 }

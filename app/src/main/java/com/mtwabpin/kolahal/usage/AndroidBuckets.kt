@@ -4,6 +4,7 @@
 package com.mtwabpin.kolahal.usage
 
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.usage.UsageLevels.Level
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -20,23 +21,30 @@ import java.util.Locale
  *   added, the "last" times the latest.
  * - An app whose fields are all zero in a bucket is left out of it; system apps, the launcher and
  *   the phone app stay.
- * - The phone's own row is Android's EventStats of the same interval, matched by `firstTimeStamp`:
- *   screen on (SCREEN_INTERACTIVE's total time) and unlocks (KEYGUARD_HIDDEN's count).
+ * - The phone's own numbers are Android's EventStats of the same interval, matched by
+ *   `firstTimeStamp`: screen on (SCREEN_INTERACTIVE's total time and count), screen off
+ *   (SCREEN_NON_INTERACTIVE's total time) and unlocks (KEYGUARD_HIDDEN's count).
+ * - The chart has a bar a bucket ([bars]): its screen-on time, or where Android gives no EventStats
+ *   for it, its apps' time in front added up ([Bucket.fromApps]).
  * - Every time is written in UTC ([Words]); a field Android 9 doesn't have, or a "last" time of 0
  *   (not known), is [NONE].
  *
  * Elsewhere Kolahal counts from local midnight (`usage`, the Screen time card); this is the one place
- * that shows Android's buckets as they are.
+ * that shows Android's buckets as they are. Opens and the timeline come from Android's event log
+ * ([BucketEvents]).
  */
 object AndroidBuckets {
-    /** Android's `UsageEvents.Event.SCREEN_INTERACTIVE`: the screen was on, for an EventStats' total time. */
+    /** Android's `UsageEvents.Event.SCREEN_INTERACTIVE`: the screen was on, for an EventStats' total time and count. */
     const val SCREEN_INTERACTIVE = 15
+
+    /** Android's `UsageEvents.Event.SCREEN_NON_INTERACTIVE`: the screen was off, for an EventStats' total time. */
+    const val SCREEN_NON_INTERACTIVE = 16
 
     /** Android's `UsageEvents.Event.KEYGUARD_HIDDEN`: an unlock, for an EventStats' count. */
     const val KEYGUARD_HIDDEN = 18
 
-    /** How many apps a bucket shows on the list; "All N apps" has the rest. */
-    const val TOP = 5
+    /** How many apps the picked bucket shows before "All N apps" opens the rest in place. */
+    const val TOP = 8
 
     /** What a field shows when Android doesn't have it, or doesn't know it. */
     const val NONE = "—"
@@ -77,8 +85,9 @@ object AndroidBuckets {
 
     /**
      * One of Android's buckets: [start] and [end] as Android has them, whether it is [open], its
-     * [apps] the most in front first, and the phone's [screenOn] time and [unlocks] (null when Android
-     * gives no EventStats of that kind for it).
+     * [apps] the most in front first, and the phone's EventStats for it: [screenOn] time, [unlocks],
+     * [screenOns] (times the screen came on) and [screenOff] time. Each is null when Android gives no
+     * EventStats of that kind for it.
      */
     data class Bucket(
         val start: Long,
@@ -87,9 +96,20 @@ object AndroidBuckets {
         val apps: List<App>,
         val screenOn: Long?,
         val unlocks: Int?,
+        val screenOns: Int? = null,
+        val screenOff: Long? = null,
     ) {
-        /** The apps the list shows: the [TOP] most in front. */
+        /** The apps shown before "All N apps": the [TOP] most in front. */
         val top: List<App> get() = apps.take(TOP)
+
+        /** Every app's time in front, added up. */
+        val inFront: Long get() = apps.sumOf { it.inFront }
+
+        /** True when Android gives no screen-on time for it, so its bar is its apps' time in front. */
+        val fromApps: Boolean get() = screenOn == null
+
+        /** Its bar's height: the screen-on time, or without it the apps' time in front. */
+        val screenTime: Long get() = screenOn ?: inFront
     }
 
     /**
@@ -112,13 +132,16 @@ object AndroidBuckets {
                     )
                 }.sortedWith(ORDER)
             val own = events[start].orEmpty()
+            fun of(type: Int) = own.filter { it.type == type }.takeIf { it.isNotEmpty() }
             Bucket(
                 start = start,
                 end = rows.maxOf { it.end },
                 open = start == newest,
                 apps = apps,
-                screenOn = own.filter { it.type == SCREEN_INTERACTIVE }.takeIf { it.isNotEmpty() }?.sumOf { it.total },
-                unlocks = own.filter { it.type == KEYGUARD_HIDDEN }.takeIf { it.isNotEmpty() }?.sumOf { it.count },
+                screenOn = of(SCREEN_INTERACTIVE)?.sumOf { it.total },
+                unlocks = of(KEYGUARD_HIDDEN)?.sumOf { it.count },
+                screenOns = of(SCREEN_INTERACTIVE)?.sumOf { it.count },
+                screenOff = of(SCREEN_NON_INTERACTIVE)?.sumOf { it.total },
             )
         }.sortedByDescending { it.start }
     }
@@ -153,14 +176,69 @@ object AndroidBuckets {
         .thenBy { it.name.lowercase() }
 
     /**
+     * One bar of a chart: its bucket's [start], its [value] in milliseconds, its [height] from 0 to 1
+     * (the tallest bar is 1), whether its bucket is [open], and whether the value is the apps' time in
+     * front for want of Android's screen-on time ([fromApps]).
+     */
+    data class Bar(val start: Long, val value: Long, val height: Float, val open: Boolean, val fromApps: Boolean)
+
+    /**
+     * A bar for each of [buckets], the oldest first: [value] of each, the screen-on time unless said
+     * otherwise. With every value 0, every bar is 0 high.
+     */
+    fun bars(buckets: List<Bucket>, value: (Bucket) -> Long = { it.screenTime }): List<Bar> {
+        val oldestFirst = buckets.sortedBy { it.start }
+        val values = oldestFirst.map { value(it).coerceAtLeast(0L) }
+        val max = values.maxOrNull() ?: 0L
+        return oldestFirst.mapIndexed { i, b ->
+            Bar(
+                start = b.start,
+                value = values[i],
+                height = if (max <= 0L) 0f else values[i].toFloat() / max,
+                open = b.open,
+                fromApps = b.fromApps,
+            )
+        }
+    }
+
+    /** One app's time in front in each of [buckets], as bars: the oldest first, 0 where it has none. */
+    fun appBars(buckets: List<Bucket>, pkg: String): List<Bar> =
+        bars(buckets) { b -> b.apps.firstOrNull { it.pkg == pkg }?.inFront ?: 0L }
+            .map { it.copy(fromApps = false) }
+
+    private const val MIN_MS = 60_000L
+    private const val HOUR_MS = 3_600_000L
+
+    /** Round times a chart's guide line can stand at, the smallest first. */
+    private val GUIDES: List<Long> = (
+        listOf(1L, 2L, 5L, 10L, 15L, 30L).map { it * MIN_MS } +
+                listOf(1L, 2L, 3L, 4L, 6L, 8L, 12L).map { it * HOUR_MS } +
+                generateSequence(10L) { it * 10 }.take(5).flatMap { sequenceOf(it, it * 2, it * 5) }
+                    .map { it * HOUR_MS }.toList()
+        ).sorted()
+
+    /**
+     * Where a chart whose tallest bar is [max] puts its one guide line: the largest round time no
+     * higher than nine tenths of it, so it sits under the top. Null when no round time fits.
+     */
+    fun guide(max: Long): Long? = GUIDES.lastOrNull { it <= max * 0.9 }
+
+    /** [app]'s share of its bucket's time in front, from 0 to 1: the thin bar under it. */
+    fun share(app: App, b: Bucket): Float {
+        val total = b.inFront
+        return if (total <= 0L) 0f else (app.inFront.toFloat() / total).coerceIn(0f, 1f)
+    }
+
+    /**
      * The words the screen shows, in UTC: [clock24] the app's 24-hour setting, [now] when the buckets
      * were read (a year shows when it isn't this one).
      */
-    class Words(clock24: Boolean, now: Long, private val locale: Locale = Locale.getDefault()) {
+    class Words(private val clock24: Boolean, now: Long, private val locale: Locale = Locale.getDefault()) {
         private val clock = TimeFormats.clock(clock24)
         private val thisYear = utc(now).year
         private val day = DateTimeFormatter.ofPattern("d MMM", locale)
         private val dayYear = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+        private val dayOfMonth = DateTimeFormatter.ofPattern("d", locale)
         private val time = DateTimeFormatter.ofPattern(clock, locale)
 
         /** "Bucket 1 Dec 00:00 – 2 Dec 00:00 UTC", and "· open" after the newest. */
@@ -172,11 +250,31 @@ object AndroidBuckets {
             return "Bucket ${dayTime(from, year)} – ${dayTime(to, year)} UTC$open"
         }
 
-        /** The phone's row: "Screen on 6h 12m · 58 unlocks", either alone; null when Android has neither. */
-        fun phone(b: Bucket): String? = listOfNotNull(
-            b.screenOn?.let { "Screen on ${span(it)}" },
-            b.unlocks?.let { if (it == 1) "1 unlock" else "$it unlocks" },
-        ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        /** What the picked bucket's big time is: "Screen on", or "Apps in front" where Android gives no screen-on time. */
+        fun screenLabel(b: Bucket): String = if (b.fromApps) "Apps in front" else "Screen on"
+
+        /**
+         * The chart's small caption: what its bars are. Where Android gives no screen-on time for some
+         * [buckets], it says their bars add up the apps' time in front.
+         */
+        fun caption(buckets: List<Bucket>): String = when {
+            buckets.none { it.fromApps } -> "Screen on, per bucket"
+            buckets.all { it.fromApps } -> "Apps' time in front, per bucket: Android gives no screen-on time"
+            else -> "Screen on, per bucket; apps' time in front where Android gives no screen-on time"
+        }
+
+        /**
+         * The phone's numbers beside the big time, those Android gives: "58 unlocks", "30 screen-ons",
+         * "17h 48m screen off".
+         */
+        fun facts(b: Bucket): List<String> = listOfNotNull(
+            b.unlocks?.let { count(it, "unlock") },
+            b.screenOns?.let { count(it, "screen-on") },
+            b.screenOff?.let { "${span(it)} screen off" },
+        )
+
+        /** "1 unlock", "58 unlocks". */
+        private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
 
         /** A time span: "1h 22m", "3m", "40s" under a minute, "<1s" under a second; [NONE] when Android doesn't have it. */
         fun span(ms: Long?): String = when {
@@ -184,6 +282,19 @@ object AndroidBuckets {
             ms in 1L until 1_000L -> "<1s"
             ms in 1_000L until 60_000L -> "${ms / 1000}s"
             else -> TimeFormats.duration(ms)
+        }
+
+        /** A time span for a screen reader: "6 hours 12 minutes", "1 hour", "under a minute", "no time". */
+        fun spoken(ms: Long): String {
+            if (ms <= 0L) return "no time"
+            val minutes = ms / MIN_MS
+            if (minutes == 0L) return "under a minute"
+            val h = minutes / 60
+            val m = minutes % 60
+            return listOfNotNull(
+                h.takeIf { it > 0 }?.let { if (it == 1L) "1 hour" else "$it hours" },
+                m.takeIf { it > 0 }?.let { if (it == 1L) "1 minute" else "$it minutes" },
+            ).joinToString(" ")
         }
 
         /**
@@ -199,32 +310,109 @@ object AndroidBuckets {
             return if (oneDay && z.toLocalDate() == first) z.format(time) else dayTime(z, z.year != thisYear)
         }
 
-        /** The line under an app on the list: "visible 1h 22m · service 3m · last used 09:12 UTC". No service time, no service. */
-        fun summary(b: Bucket, app: App): String {
-            val last = at(b, app.lastUsed).let { if (it == NONE) it else "$it UTC" }
-            return listOfNotNull(
-                "visible ${span(app.visible)}",
-                if (app.service == 0L) null else "service ${span(app.service)}",
-                "last used $last",
-            ).joinToString(" · ")
+        /** "opened 1 time", "opened 12 times". */
+        fun opened(n: Int): String = if (n == 1) "opened 1 time" else "opened $n times"
+
+        /**
+         * The line under an app: "visible 1h 22m · opened 12 times", where Android's event log counts
+         * its [opens]; without any, "visible 1h 22m · last used 09:12 UTC".
+         */
+        fun summary(b: Bucket, app: App, opens: Int? = null): String {
+            val second = if (opens != null && opens > 0) opened(opens)
+            else "last used " + at(b, app.lastUsed).let { if (it == NONE) it else "$it UTC" }
+            return "visible ${span(app.visible)} · $second"
         }
 
-        /** The last row of a bucket: "All 27 apps", "1 app". */
+        /** The row that shows the rest of a bucket's apps: "All 27 apps". */
         fun all(b: Bucket): String = if (b.apps.size == 1) "1 app" else "All ${b.apps.size} apps"
 
-        /** The fields of one app on its bucket's page: each name and its value, in Android's order. */
-        fun fields(b: Bucket, app: App): List<Pair<String, String>> = listOf(
+        /**
+         * The fields of one app on its page: each name and its value, in Android's order; then, with
+         * [use] from Android's event log, its opens and its longest session.
+         */
+        fun fields(b: Bucket, app: App, use: BucketEvents.Use? = null): List<Pair<String, String>> = listOf(
             "In front" to span(app.inFront),
             "Visible" to span(app.visible),
             "Service" to span(app.service),
             "Last used" to at(b, app.lastUsed),
             "Last visible" to at(b, app.lastVisible),
             "Last service" to at(b, app.lastService),
-        )
+        ) + (use?.let { u ->
+            listOf(
+                "Opened" to (u.opens[app.pkg] ?: 0).let { if (it == 1) "1 time" else "$it times" },
+                "Longest session" to (u.longest[app.pkg]?.let { span(it) } ?: NONE),
+            )
+        } ?: emptyList())
+
+        /**
+         * A bar's words under it, in UTC: the day of the month for a day bucket ("25"), the day and
+         * month otherwise ("25 Nov"); the year under them when it isn't this one.
+         */
+        fun barLabel(start: Long, level: Level): String {
+            val z = utc(start)
+            val text = if (level == Level.DAYS) z.format(dayOfMonth) else z.format(day)
+            return if (z.year != thisYear) "$text\n${z.year}" else text
+        }
+
+        /** A bar for a screen reader: "1 Dec, 6 hours 12 minutes, open". */
+        fun barSpoken(bar: Bar): String {
+            val z = utc(bar.start)
+            return listOfNotNull(
+                z.format(if (z.year != thisYear) dayYear else day),
+                spoken(bar.value),
+                "open".takeIf { bar.open },
+            ).joinToString(", ")
+        }
+
+        /**
+         * The line under the apps when Android's event log doesn't reach back over the bucket: where
+         * it starts ([oldest]), or that it has nothing.
+         */
+        fun eventsNote(oldest: Long?): String =
+            if (oldest == null) "Opens and the timeline come from Android's event log, which has nothing yet."
+            else "Opens and the timeline come from Android's event log, which starts ${dayTime(utc(oldest), utc(oldest).year != thisYear)} UTC."
+
+        /** An hour mark of the timeline: "06" with the 24-hour setting, "6 AM" without. */
+        fun hour(h: Int): String = when {
+            clock24 -> "%02d".format(Locale.ROOT, h)
+            h == 0 -> "12 AM"
+            h < 12 -> "$h AM"
+            h == 12 -> "12 PM"
+            else -> "${h - 12} PM"
+        }
+
+        /** A size in bytes, as Android writes one (units of 1000): "980 B", "4.5 MB", "1.2 GB". */
+        fun bytes(n: Long?): String {
+            if (n == null) return NONE
+            var v = n.coerceAtLeast(0L).toDouble()
+            var unit = 0
+            while (v >= 999.5 && unit < UNITS.lastIndex) {
+                v /= 1000
+                unit++
+            }
+            val text = if (unit == 0 || v >= 9.95) Math.round(v).toString()
+            else String.format(Locale.ROOT, "%.1f", v).removeSuffix(".0")
+            return "$text ${UNITS[unit]}"
+        }
+
+        /**
+         * The mobile data row's value: [bytes] when Android tells it, else why not: on Android 9 ([sdk]
+         * 28) Android tells an app's mobile data only with the SIM's subscriber id, which Kolahal doesn't read.
+         */
+        fun mobile(bytes: Long?, sdk: Int): String = when {
+            bytes != null -> bytes(bytes)
+            sdk < 29 -> "Not available on Android 9"
+            else -> "Not available"
+        }
+
+        /** The Wi-Fi row's value: [bytes], or "Not available" when Android doesn't tell. */
+        fun wifi(bytes: Long?): String = if (bytes == null) "Not available" else bytes(bytes)
 
         private fun dayTime(z: ZonedDateTime, year: Boolean): String =
             "${z.format(if (year) dayYear else day)} ${z.format(time)}"
     }
 
-    private fun utc(ms: Long): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC)
+    private val UNITS = listOf("B", "kB", "MB", "GB", "TB")
+
+    internal fun utc(ms: Long): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC)
 }

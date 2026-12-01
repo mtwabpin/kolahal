@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -42,6 +45,7 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.scripts.ListLoading
@@ -52,12 +56,18 @@ import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import com.mtwabpin.kolahal.usage.AndroidBucketSource
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.AndroidBuckets.Bucket
+import com.mtwabpin.kolahal.usage.BucketEvents
 import com.mtwabpin.kolahal.usage.BucketSource
 import com.mtwabpin.kolahal.usage.UsageLevels.Level
 import java.util.Locale
 
 /** The line under the title: what the screen shows. */
 internal const val USAGE_LINE = "Android's buckets, as Android keeps them. Times in UTC."
+
+/** The lines over the access button: what the screen shows once usage access is allowed. */
+internal const val USAGE_ACCESS_LINE =
+    "With usage access, this shows your screen time and apps for each day, week, month and year " +
+            "as Android records them, with how often you opened each app, its data and its storage."
 
 /** The interval picker's words for each of Android's intervals. */
 internal fun intervalLabel(level: Level): String = when (level) {
@@ -69,11 +79,15 @@ internal fun intervalLabel(level: Level): String = when (level) {
 
 /**
  * Usage (`gui usage`): Android's own usage buckets, as Android keeps them ([AndroidBuckets]), in UTC.
- * - Day, Week, Month or Year picks Android's interval; each bucket of it, the newest first, shows
- *   the phone's screen time and unlocks, and its [AndroidBuckets.TOP] apps most in front.
- * - "All N apps" opens the bucket's page: every app with every field Android gives. Back returns.
- * - Without usage access, the line and button that ask for it.
- * - [source] reads the rows: Android's, or a test's ([BucketSource]). The personal profile only.
+ * - Day, Week, Month or Year picks Android's interval. A chart has a bar for each of its buckets,
+ *   the oldest first: its screen-on time. A tap on a bar picks that bucket; the newest is picked first.
+ * - Under the chart, the picked bucket: its range, its screen-on time, unlocks, screen-ons and
+ *   screen-off time; then its apps by time in front, the [AndroidBuckets.TOP] first, and "All N apps",
+ *   which shows the rest in place. Where Android's event log covers the bucket, each app says how
+ *   often it was opened, and a Day bucket has a timeline ([BucketEvents]).
+ * - A tap on an app opens its page ([AppPage]). Back returns to the list, as it was.
+ * - Without usage access, what the screen shows with it, and the button that asks for it.
+ * - [source] reads everything: Android's, or a test's ([BucketSource]). The personal profile only.
  *
  * `usage` and the Screen time card count from local midnight instead; this screen doesn't change them.
  */
@@ -84,10 +98,13 @@ internal fun UsageScreen(vm: TerminalViewModel, source: BucketSource? = null) {
     UsagePages(read, onBack = vm::closeScreen)
 }
 
-/** What was read for one interval: its [buckets], and [now], when. */
-private class Shown(val level: Level, val buckets: List<Bucket>, val now: Long)
+/** What was read for one interval: its [buckets], the newest first, and [now], when. */
+internal class Shown(val level: Level, val buckets: List<Bucket>, val now: Long)
 
-/** The list, or the page of the bucket whose All N apps was tapped. */
+/** Where Android's event log starts ([at]; null: it has nothing), once that is known. */
+private class Oldest(val at: Long?)
+
+/** The list, or the page of the app tapped on it. */
 @Composable
 private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -95,8 +112,16 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val granted = remember(lifecycle, source) { source.granted() }
     var level by rememberSaveable { mutableStateOf(Level.DAYS) }
-    // The bucket whose page is open, by its start; null: the list.
-    var detail by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The picked bucket, by its start; null: the newest.
+    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Whether the picked bucket shows all its apps.
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    // The app whose page is open, by its package; null: the list.
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    // Kept here, so the list is where it was when an app's page closes.
+    val listState = rememberLazyListState()
+
+    // One read of the interval: every bucket's numbers come from it.
     val read by produceIo<Shown?>(null, source, level, granted, what = "Usage buckets") {
         if (!granted) null
         else {
@@ -104,44 +129,89 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
             Shown(level, AndroidBuckets.buckets(source.read(level), source::name), now)
         }
     }
+    val oldest by produceIo<Oldest?>(null, source, granted, what = "Usage event log") {
+        if (!granted) null else Oldest(source.oldestEvent())
+    }
     // The last read stays while the next one runs: one of another interval isn't shown as this one.
     val shown = read?.takeIf { it.level == level && granted }
+    val bucket = shown?.buckets?.let { list -> list.firstOrNull { it.start == picked } ?: list.firstOrNull() }
+    val covered = bucket != null && oldest != null && BucketEvents.covers(oldest?.at, bucket)
+    // The events of the picked bucket alone, and only where the log covers it.
+    val use by produceIo<BucketEvents.Use?>(null, source, bucket, covered, what = "Usage events") {
+        if (bucket == null || !covered) null
+        else BucketEvents.use(source.events(BucketEvents.readFrom(bucket), bucket.end), bucket)
+    }
+    val bucketUse = use?.takeIf { covered && it.start == bucket?.start }
+
     val clock24 = rememberClock24()
     val words = remember(clock24, shown?.now) {
         AndroidBuckets.Words(clock24, shown?.now ?: System.currentTimeMillis(), Locale.getDefault())
     }
 
-    val open = detail?.let { start -> shown?.buckets?.firstOrNull { it.start == start } }
-    if (open != null) BucketPage(open, words, onBack = { detail = null })
-    else BucketList(
-        granted,
-        level,
-        shown,
-        words,
-        onLevel = { level = it },
-        onAll = { detail = it.start },
+    val app = page?.let { pkg -> bucket?.apps?.firstOrNull { it.pkg == pkg } }
+    if (app != null && bucket != null && shown != null) AppPage(
+        source = source,
+        app = app,
+        bucket = bucket,
+        buckets = shown.buckets,
+        level = level,
+        words = words,
+        use = bucketUse,
+        onBack = { page = null },
+    )
+    else UsageList(
+        granted = granted,
+        level = level,
+        shown = shown,
+        bucket = bucket,
+        use = bucketUse,
+        // Said only once the log is known, and the bucket isn't covered.
+        eventsNote = if (bucket != null && oldest != null && !covered) words.eventsNote(oldest?.at) else null,
+        expanded = expanded,
+        words = words,
+        listState = listState,
+        onLevel = {
+            level = it
+            picked = null
+            expanded = false
+        },
+        onPick = {
+            picked = it
+            expanded = false
+        },
+        onExpand = { expanded = true },
+        onApp = { page = it.pkg },
         onAsk = { openUsageAccess(context) },
         onBack = onBack,
     )
 }
 
 /**
- * The list: the line under the title, then the interval picker and [shown]'s buckets, or without
- * usage access ([granted]) the line and button that ask for it ([onAsk]).
+ * The list: the line under the title, the interval picker, the chart of [shown]'s buckets, then the
+ * picked [bucket]: its numbers, its apps ([use] has their opens) and, for a day, its timeline. Without
+ * usage access ([granted]) what the screen shows with it, and the button that asks for it ([onAsk]).
  */
 @Composable
-private fun BucketList(
+private fun UsageList(
     granted: Boolean,
     level: Level,
     shown: Shown?,
+    bucket: Bucket?,
+    use: BucketEvents.Use?,
+    eventsNote: String?,
+    expanded: Boolean,
     words: AndroidBuckets.Words,
+    listState: LazyListState,
     onLevel: (Level) -> Unit,
-    onAll: (Bucket) -> Unit,
+    onPick: (Long) -> Unit,
+    onExpand: () -> Unit,
+    onApp: (AndroidBuckets.App) -> Unit,
     onAsk: () -> Unit,
     onBack: () -> Unit,
 ) {
     CommandScreen(title = { Text("Usage") }, onBack = onBack) { padding ->
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -156,6 +226,7 @@ private fun BucketList(
         ) {
             item(key = "line") { Line(USAGE_LINE) }
             if (!granted) {
+                item(key = "what") { Line(USAGE_ACCESS_LINE, Modifier.testTag("usage-access-line")) }
                 item(key = "access") {
                     AccessNeeded(Accesses.USAGE, { onAsk() }, Modifier.padding(horizontal = 16.dp))
                 }
@@ -173,8 +244,32 @@ private fun BucketList(
             }
             when {
                 shown == null -> item(key = "loading") { ListLoading() }
-                shown.buckets.isEmpty() -> item(key = "empty") { EmptyNote("No usage data") }
-                else -> shown.buckets.forEach { b -> bucket(b, words) { onAll(b) } }
+                shown.buckets.isEmpty() || bucket == null -> item(key = "empty") { EmptyNote("No usage data") }
+                else -> {
+                    item(key = "chart") {
+                        ChartCard(
+                            caption = words.caption(shown.buckets),
+                            bars = AndroidBuckets.bars(shown.buckets),
+                            picked = bucket.start,
+                            label = { words.barLabel(it.start, level) },
+                            spoken = words::barSpoken,
+                            onPick = onPick,
+                            tag = "usage-bar-",
+                        )
+                    }
+                    item(key = "picked") { Picked(bucket, words) }
+                    apps(bucket, use, expanded, words, onExpand, onApp)
+                    if (eventsNote != null) item(key = "events-note") { PageHint(eventsNote, top = 8.dp) }
+                    if (level == Level.DAYS && use != null && use.sessions.isNotEmpty()) {
+                        item(key = "timeline-header") { GroupHeader("Timeline") }
+                        item(key = "timeline") {
+                            val timeline = remember(use, bucket) {
+                                BucketEvents.timeline(use, bucket.apps.map { it.pkg }, bucket.start)
+                            }
+                            TimelineCard(timeline, names = bucket.apps.associate { it.pkg to it.name }, words = words)
+                        }
+                    }
+                }
             }
         }
     }
@@ -182,130 +277,128 @@ private fun BucketList(
 
 /** One line of words under the title, in the rows' margin. */
 @Composable
-private fun Line(text: String) {
+internal fun Line(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
     )
 }
 
 /**
- * One bucket on the list: its header, then one group of rows: the phone (when Android has
- * EventStats for it), its top apps, and "All N apps", which calls [onAll].
+ * The picked bucket under the chart: its range (a heading), its screen-on time large, and beside it
+ * the phone's numbers Android gives for it.
  */
-private fun LazyListScope.bucket(b: Bucket, words: AndroidBuckets.Words, onAll: () -> Unit) {
-    val phone = words.phone(b)
-    val apps = b.top
-    // The group's rows: the phone, the apps, and All N apps (or the line that there are none).
-    val count = (if (phone != null) 1 else 0) + apps.size + 1
-    val first = if (phone != null) 1 else 0
-    item(key = "h${b.start}") {
-        // One node with its words, a heading to a screen reader.
-        Column(
-            Modifier
-                .semantics(mergeDescendants = true) { heading() }
-                .testTag("usage-bucket-${b.start}")
-        ) { GroupHeader(words.header(b)) }
-    }
-    if (phone != null) item(key = "p${b.start}") {
-        SegmentedListItem(
-            shapes = segShapes(0, count),
-            colors = segColors(),
-            supportingContent = { Text(phone) },
+@Composable
+private fun Picked(b: Bucket, words: AndroidBuckets.Words) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
+        Text(
+            words.header(b),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .semantics { heading() }
+                .testTag("usage-bucket-header"),
+        )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("usage-phone-${b.start}"),
-        ) { Text("Phone") }
+                .padding(top = 8.dp),
+        ) {
+            // One node: "Screen on, 6h 12m".
+            Column(
+                Modifier
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("usage-screen-time")
+            ) {
+                Text(
+                    words.screenLabel(b),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    words.span(b.screenTime),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                words.facts(b).forEach {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
-    itemsIndexed(apps, key = { _, a -> "a${b.start}:${a.pkg}" }) { i, app ->
+}
+
+/**
+ * The picked bucket's apps in one group, by time in front: each with its icon, its time, the line
+ * under it and its share of the bucket's time in front. The [AndroidBuckets.TOP] first, then "All N
+ * apps", which shows the rest in place ([onExpand]); with [expanded], every app. A tap on an app
+ * opens its page ([onApp]).
+ */
+private fun LazyListScope.apps(
+    b: Bucket,
+    use: BucketEvents.Use?,
+    expanded: Boolean,
+    words: AndroidBuckets.Words,
+    onExpand: () -> Unit,
+    onApp: (AndroidBuckets.App) -> Unit,
+) {
+    if (b.apps.isEmpty()) {
+        item(key = "no-apps") {
+            SegmentedListItem(
+                shapes = segShapes(0, 1),
+                colors = segColors(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("No apps", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        return
+    }
+    val rows = if (expanded) b.apps else b.top
+    val more = !expanded && b.apps.size > rows.size
+    val count = rows.size + if (more) 1 else 0
+    itemsIndexed(rows, key = { _, a -> "a${b.start}:${a.pkg}" }) { i, app ->
+        // Opens are known only where the event log covers the bucket ([use]); 0 there is none.
+        val opens = use?.let { it.opens[app.pkg] ?: 0 }
         SegmentedListItem(
-            shapes = segShapes(first + i, count),
+            onClick = { onApp(app) },
+            shapes = segShapes(i, count),
             colors = segColors(),
-            supportingContent = { Text(words.summary(b, app)) },
+            leadingContent = { PackageIcon(app.pkg, 40.dp) },
+            supportingContent = {
+                Column {
+                    Text(words.summary(b, app, opens), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    ShareBar(AndroidBuckets.share(app, b), Modifier.padding(top = 6.dp))
+                }
+            },
             trailingContent = { Text(words.span(app.inFront), style = MaterialTheme.typography.bodyMedium) },
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("usage-app-${b.start}-${app.pkg}"),
+                .testTag("usage-app-${app.pkg}"),
         ) { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    item(key = "all${b.start}") {
-        if (b.apps.isEmpty()) SegmentedListItem(
-            shapes = segShapes(count - 1, count),
-            colors = segColors(),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("No apps", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else SegmentedListItem(
-            onClick = onAll,
+    if (more) item(key = "all${b.start}") {
+        SegmentedListItem(
+            onClick = onExpand,
             shapes = segShapes(count - 1, count),
             colors = segColors(),
             trailingContent = {
                 Icon(
-                    painterResource(R.drawable.ic_chevron_right),
+                    painterResource(R.drawable.ic_expand_more),
                     null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("usage-all-${b.start}"),
+                .testTag("usage-all"),
         ) { Text(words.all(b), color = MaterialTheme.colorScheme.primary) }
-    }
-}
-
-/**
- * A bucket's page: its header, then every app in it with every field Android gives, in two rows of
- * three ([AndroidBuckets.Words.fields]). Back, the bar's or the phone's, returns to the list.
- */
-@Composable
-private fun BucketPage(b: Bucket, words: AndroidBuckets.Words, onBack: () -> Unit) {
-    CommandScreen(title = { Text(words.all(b)) }, onBack = onBack) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarScrim()
-                .testTag("usage-detail"),
-        ) {
-            item(key = "line") { Line(words.header(b)) }
-            itemsIndexed(b.apps, key = { _, a -> a.pkg }) { i, app ->
-                SegmentedListItem(
-                    shapes = segShapes(i, b.apps.size),
-                    colors = segColors(),
-                    supportingContent = { Fields(words.fields(b, app)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("usage-detail-${app.pkg}"),
-                ) { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-        }
-    }
-}
-
-/** An app's fields in rows of three: each name small, its value under it. */
-@Composable
-private fun Fields(fields: List<Pair<String, String>>) {
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        fields.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, value) ->
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(value, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
     }
 }

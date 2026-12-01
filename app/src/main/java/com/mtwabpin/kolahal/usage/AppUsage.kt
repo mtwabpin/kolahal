@@ -91,9 +91,12 @@ class AppUsage(private val context: Context) {
         return days.map { d -> total(read.between(startOf(d), startOf(d.plusDays(1)))) }
     }
 
-    /** Android's usage events in [from, until), only of the kinds [AppSessions] reads, and the unlocks with [unlocks]. */
+    /**
+     * Android's usage events in [from, until), only of the kinds [AppSessions] reads, and the unlocks with [unlocks].
+     * The Usage screen reads a bucket's through here too ([AndroidBucketSource.events]).
+     */
     @SuppressLint("WrongConstant")
-    private fun events(from: Long, until: Long, unlocks: Boolean = false): List<AppSessions.Companion.Event> {
+    internal fun events(from: Long, until: Long, unlocks: Boolean = false): List<AppSessions.Companion.Event> {
         val sessionKinds = intArrayOf(
             AppSessions.RESUMED,
             AppSessions.PAUSED,
