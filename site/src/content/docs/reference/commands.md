@@ -15,6 +15,9 @@ How to read the usage:
 - `[square brackets]`: optional
 - `a|b`: one of the choices
 
+To filter a command's output or run several commands in a row, see [Pipes](/getting-started/basics/#pipes) and
+[`&&`](/getting-started/basics/#running-commands-in-a-row).
+
 ## Apps
 
 | Usage | Aliases | Description |

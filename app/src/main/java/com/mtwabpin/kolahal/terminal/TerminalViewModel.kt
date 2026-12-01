@@ -548,12 +548,17 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             // Checked here, where the command runs, with the aliases as they are now: a sensitive command
             // never runs from a script. (The :script process checks first, but only without aliases.)
             val command = intent.getStringExtra(HostApi.EXTRA_COMMAND) ?: return
-            if (InstantRun.isSensitive(command, appPrefs.aliases(), HomeStyles.ttyNow(config))) {
+            // In a `&&` line, the command that is sensitive is named.
+            val aliases = appPrefs.aliases()
+            val tty = HomeStyles.ttyNow(config)
+            val refused = com.mtwabpin.kolahal.commands.Chains.split(command)
+                .firstOrNull { InstantRun.isSensitive(it, aliases, tty) }
+            if (refused != null) {
                 io {
                     logs.add(
                         LogKind.ERROR,
                         "launcher.run refused '${
-                            command.trim().substringBefore(' ')
+                            refused.substringBefore(' ')
                         }'\nSensitive commands must be typed"
                     )
                 }

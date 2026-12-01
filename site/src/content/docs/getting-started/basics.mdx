@@ -338,6 +338,19 @@ Rules:
 - The spaces around `|` are optional. But if there is no space before it, the `|` stays part of a `grep` pattern, code, quoted text
   and text you're saving. For example, `grep head|tail` finds either word, and `grep feed |head 3` is a second filter.
 
+### Running commands in a row
+
+`&&` runs the next command only if the one before it worked, like in a shell:
+
+```sh
+feed fetch && feed read       # read the feeds once they're fetched
+```
+
+- A command fails when it prints an error. Then the commands after it don't run. Opening an app, a link or a screen counts as success.
+- If a command starts a script, a fetch or a download, the next one waits until it's done, for up to 3 minutes.
+- A pipe belongs to its own command: `help | grep feed && feeds` filters only `help`.
+- `&&` in quotes (`note "milk && eggs"`), in an alias's definition and in `js` code is kept as typed. A single `&` is plain text.
+
 ### Tap and long-press
 
 **Tap** a line to run its main action:

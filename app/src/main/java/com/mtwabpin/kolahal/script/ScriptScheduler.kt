@@ -9,6 +9,7 @@ import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -19,6 +20,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptScheduler.RECHECK_MS
 import com.mtwabpin.kolahal.script.ScriptScheduler.refresh
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -174,7 +176,8 @@ object ScriptScheduler {
         args: List<String> = emptyList(),
         event: Map<String, Any?>? = null
     ) {
-        WorkManager.getInstance(context).enqueue(
+        enqueueWatched(
+            context,
             OneTimeWorkRequestBuilder<ScriptWorker>()
                 .setInputData(remoteData(context) {
                     putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
@@ -393,7 +396,8 @@ object ScriptScheduler {
     fun eval(context: Context, lang: ScriptLang, code: String, name: String? = null): Boolean {
         // WorkManager Data is capped at 10 KB of serialized bytes, not characters.
         if (code.toByteArray().size > MAX_INLINE_CODE) return false
-        WorkManager.getInstance(context).enqueue(
+        enqueueWatched(
+            context,
             OneTimeWorkRequestBuilder<ScriptWorker>()
                 .setInputData(remoteData(context) {
                     putString(ScriptWorker.KEY_LANG, lang.ext)
@@ -404,6 +408,12 @@ object ScriptScheduler {
                 .build()
         )
         return true
+    }
+
+    /** Queues [request]. A command of a `&&` line that started it waits for it ([WorkWatch]). */
+    private fun enqueueWatched(context: Context, request: OneTimeWorkRequest) {
+        WorkManager.getInstance(context).enqueue(request)
+        WorkWatch.now?.workQueued(request.id)
     }
 
     /** Set on the thread that runs a command a script sent with launcher.run ([sentByScript]). */

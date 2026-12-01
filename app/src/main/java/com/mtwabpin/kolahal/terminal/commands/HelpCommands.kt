@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.commands.CommandSpec
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LabCommands
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.SkillText
 import com.mtwabpin.kolahal.commands.TtyCommands
@@ -115,6 +116,8 @@ class HelpCommands(
         info(key("long-press") + muted(" for more"))
         // No-break spaces keep the example on one line. A line may still break after "|" there; the word joiner stops it.
         info(muted("Pipes: ") + Pipes.SHOWN.joinToString(" ") { key(it) } + muted(" · help\u00A0|\u2060\u00A0grep\u00A0feed"))
+        // The next command runs only if the one before it worked.
+        info(muted("Chains: ") + key(Chains.AND) + muted(" · feed\u00A0fetch\u00A0&&\u2060\u00A0feed\u00A0read"))
     }
 
     /**

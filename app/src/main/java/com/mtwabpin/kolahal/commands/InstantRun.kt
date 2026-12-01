@@ -36,9 +36,13 @@ object InstantRun {
      * [tty]: home is in the tty style. In the gui style a screen's name ([TtyCommands.SCREENS]) is no
      * command: `clock` there is an app, an alias or a script of the user's, which a script may start.
      */
-    fun isSensitive(line: String, tty: Boolean = true): Boolean {
+    fun isSensitive(line: String, tty: Boolean = true): Boolean =
+        // Each command of a `&&` line counts: `echo hi && clear` clears.
+        Chains.split(CommandParsing.spaces(line)).any { sensitiveCommand(it, tty) }
+
+    private fun sensitiveCommand(line: String, tty: Boolean): Boolean {
         // Add spaces around pipes first: `torch|head` runs `torch`, and a script may not send that.
-        val t = Pipes.spaced(CommandParsing.spaces(line)).trim()
+        val t = Pipes.spaced(line).trim()
         // `=…` runs code in the calculator. (`=notify(…)` has no space after the `=`.)
         if (t.startsWith("=")) return true
         val head = canonical(t.substringBefore(' '))
@@ -51,13 +55,21 @@ object InstantRun {
      * Like [isSensitive], but also expands [aliases] the way the dispatcher does (up to 5 levels).
      * So an alias such as `c = clear` can't hide a sensitive command from the check.
      */
-    fun isSensitive(line: String, aliases: Map<String, String>, tty: Boolean = true): Boolean {
-        var current = Pipes.spaced(CommandParsing.spaces(line))
+    fun isSensitive(line: String, aliases: Map<String, String>, tty: Boolean = true): Boolean =
+        sensitiveExpanded(CommandParsing.spaces(line), aliases, tty, 0)
+
+    /** [isSensitive] for each command of [line]. An alias may stand for several (`a = echo hi && clear`). */
+    private fun sensitiveExpanded(line: String, aliases: Map<String, String>, tty: Boolean, depth: Int): Boolean {
+        val parts = Chains.split(line)
+        if (parts.size > 1) return depth > 6 || parts.any { sensitiveExpanded(it, aliases, tty, depth + 1) }
+        var current = Pipes.spaced(line)
         repeat(6) {
-            if (isSensitive(current, tty)) return true
+            if (sensitiveCommand(current, tty)) return true
             val head = current.substringBefore(' ')
             val body = aliases[head] ?: aliases[head.lowercase()] ?: return false
-            current = Pipes.spaced(body + " " + current.substringAfter(' ', ""))
+            current = CommandParsing.spaces(body) + " " + current.substringAfter(' ', "")
+            if (Chains.separators(current).isNotEmpty()) return sensitiveExpanded(current, aliases, tty, depth + 1)
+            current = Pipes.spaced(current)
         }
         return true // deeper than the dispatcher expands: refuse rather than guess
     }
@@ -88,6 +100,8 @@ object InstantRun {
         isOn: (A) -> Boolean = { false },
     ): Target<A>? {
         if (mode == OFF) return null
+        // A line of several commands (`wifi on && spot…`) always waits for Enter.
+        if (Chains.AND in text) return null
         val q = text.trimStart().lowercase()
         // With arguments, the whole line runs once there is nothing left to choose (`torch on`).
         if (q.any { it.isWhitespace() }) return if (mode == ALL && wholeLine(
@@ -153,6 +167,8 @@ object InstantRun {
         commands: Map<String, String>,
         aliases: Map<String, String>
     ): Boolean {
+        // Several commands (`torch on && dnd on`) wait for Enter.
+        if (Chains.AND in line) return false
         val word = line.trim().lowercase().substringBefore(' ')
         // An alias may stand for anything, so it waits for Enter.
         if (word in aliases) return false
@@ -178,6 +194,8 @@ object InstantRun {
         tapped: Boolean = false,
         isApp: (String) -> Boolean = { false },
     ): Boolean {
+        // Several commands (a tapped `wifi on && feed read`) wait for Enter.
+        if (Chains.AND in line) return false
         var current = line.trim()
         val seen = HashSet<String>()
         while (true) {

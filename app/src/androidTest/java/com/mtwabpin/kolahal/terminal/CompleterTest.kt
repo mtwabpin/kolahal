@@ -92,6 +92,28 @@ class CompleterTest {
         completer.suggestions(text).filterIsInstance<Suggestion.Completion>()
             .map { it.replacement.trim() }
 
+    /** After `&&` comes a fresh command line: its suggestions, with the commands before it kept in front. */
+    @Test
+    fun afterAndComesAFreshLine() {
+        fun line(s: Suggestion) = when (s) {
+            is Suggestion.App -> s.app.label
+            is Suggestion.Completion -> s.replacement
+        }
+        val fresh = completer.suggestions("tor")
+        val chained = completer.suggestions("echo a && tor")
+        assertTrue(fresh.toString(), fresh.isNotEmpty())
+        assertEquals(fresh.map { "echo a && " + line(it) }.distinct(), chained.map(::line))
+        assertTrue(chained.toString(), chained.all { it is Suggestion.Completion })
+        // An argument too, and the spaces before it are tidied.
+        assertEquals(lines("log only fe").map { "echo a && $it" }, lines("echo a &&log only fe"))
+        // An app is put in the line, not opened.
+        val app = apps.apps.value.first { !it.hidden && it.profile.kind == ProfileKind.PERSONAL }
+        val rows = completer.suggestions("echo a && ${app.label}").filterIsInstance<Suggestion.Completion>()
+        assertTrue(rows.toString(), rows.any { it.app?.key == app.key && it.replacement == "echo a && ${app.label}" })
+        // In quotes, `&&` is text.
+        assertTrue(lines("note \"a && tor").none { it.startsWith("note \"a && torch") })
+    }
+
     /** `shortcuts ` offers apps before a letter is typed, the most used first; a letter narrows them. */
     @Test
     fun shortcutsOffersAppsAtOnce() {
