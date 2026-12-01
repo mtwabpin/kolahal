@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +41,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.TestScriptWidgets
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -128,8 +130,9 @@ class WidgetPickerScriptsTest {
 
         // Its title, its kind and the size of its `@widget` line.
         val row = hasText(title) and hasText("Stat") and hasText("2×1") and hasClickAction()
+        // The section's title first: the built-in widgets' previews put it off the screen by the row.
+        scrollTo(hasText("Kolahal"))
         scrollTo(row)
-        compose.onNodeWithText("Kolahal").assertExists()
         compose.onAllNodes(row and hasText("Added", substring = true)).assertCountEquals(0)
         compose.onAllNodesWithText("Wpick Plain").assertCountEquals(0)
 
@@ -161,6 +164,9 @@ class WidgetPickerScriptsTest {
         // A script's own widget can be placed again, and the row says so.
         compose.waitForNode(row and hasText("Added · tap to add another"))
 
+        // Its row to the top of the list: lower down, the "Added" snackbar would take the tap. (The app
+        // leaves the picker after a widget is placed; here it stays.)
+        compose.onNode(hasScrollToNodeAction()).performScrollToKey("s:${WidgetSource.script(s.name)}")
         // A second tap places a further widget of the script, with a run of its own.
         compose.onNode(row).performClick()
         val second = WidgetRef(s.name, "2")
