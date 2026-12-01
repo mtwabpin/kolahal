@@ -16,7 +16,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -192,7 +191,7 @@ class WidgetsScreenTest {
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 
-    /** The floating Add widget opens the picker. */
+    /** Add widget in the top bar opens the picker. */
     @Test
     fun addWidgetOpensThePicker() {
         val vm = show()
@@ -765,10 +764,9 @@ class WidgetsScreenTest {
     }
 
     /**
-     * With two pages: a button for each with its widget count, the chosen widget's Page row moves it
-     * to the other page in one tap, the screen goes with it, and the counts follow. To a screen
-     * reader each page is a tab, "Selected" on the page being arranged, and Add page is a button,
-     * neither checked nor not.
+     * With two pages: a tab for each, the chosen widget's Page row moves it to the other page in one
+     * tap, the screen goes with it, and the first tab no longer shows it. To a screen reader each tab
+     * is a tab, "Selected" on the page being arranged, and + is a button, neither checked nor not.
      */
     @Test
     fun thePageRowMovesAWidgetToAnotherPage() {
@@ -781,9 +779,7 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("page-tab Page 1").assertIsSelected()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
-            .assertContentDescriptionEquals("Page 1, 1 widget")
         compose.onNodeWithTag("page-tab Page 2").assertIsNotSelected()
-            .assertContentDescriptionEquals("Page 2, 0 widgets")
         compose.onNodeWithTag("page-add")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
@@ -791,7 +787,6 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("page Page 2").performClick()
         compose.waitUntil(5_000) { t.get(w.key)?.location == second }
         compose.onNodeWithTag("page-tab Page 2").assertIsSelected()
-            .assertContentDescriptionEquals("Page 2, 1 widget")
         card(label).assertExists()
         compose.onNodeWithTag("page-tab Page 1").performClick()
         card(label).assertDoesNotExist()

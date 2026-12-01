@@ -95,14 +95,14 @@ first: there it is your way to open apps. Turn it on in **Settings → App selec
 
 You can have up to five widgets pages. Page 1 is next to the log, then page 2, and so on outward,
 unless [Page order](#page-order) puts them elsewhere. Add a page in [Arrange widgets](#arrange-and-resize) with
-**Add page**, after the pages. Each page shows how many widgets it has.
+the **+** after the page tabs.
 
 - A swipe goes one page at a time. Back or Home goes from any page straight to the log, in one step.
   With `widgets.start`, page 1 is the one home opens on, and Back and Home go there.
 - Each page scrolls up and down on its own.
 - The top of each page shows its name, and its marks show which of home's pages you are on. It
   stays in place while you swipe. The log shows nothing new.
-- A page is "Page 2" until you name it. Long-press it in Arrange widgets to rename it. A name is
+- A page is "Page 2" until you name it. Long-press its tab in Arrange widgets to rename it. A name is
   up to 16 characters and not only digits, and two pages can't share one.
 - `widget page 2` turns home to page 2, and `widget page work` to the page called Work. The start of
   a name is enough when only one page starts so.
@@ -135,11 +135,11 @@ to move it. The change applies at once. With TalkBack, each page has **Move up**
 You can add a widget in three ways:
 
 - On a widgets page with no widgets, tap **Add a widget**. On a page with widgets, hold a
-  widget, then tap **Add widget** at the bottom.
+  widget, then tap **Add widget** in the top bar.
 - Open **Settings → Widgets → Arrange widgets** (or run `widgets`) and tap **Add widget**.
 - Run `widget add` to go straight to the picker.
 
-The picker lists every installed widget, grouped by app under **From apps**. It shows each widget's preview and default size
+The picker lists every installed widget, grouped by app. It shows each widget's preview and default size
 (`4×2` and so on). Tap a widget to add it:
 
 1. The first time, Android asks if Kolahal may create widgets. Allow it. Tick "always" so Android doesn't ask
@@ -153,11 +153,10 @@ The picker lists every installed widget, grouped by app under **From apps**. It 
 Kolahal has seven widgets of its own. They show what Kolahal knows itself: your todos, your
 reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 
-- The picker lists them first, in the **Kolahal** group: a carousel of previews, each with its size.
-  Swipe it sideways to see the others. A search narrows it to the ones that match.
+- The picker lists them first, in the **Kolahal** group.
 - They are live. A card changes when its data changes. No script runs for them, and they have no
   setup screen.
-- Each is placed once. After that the picker says **Added** under its name.
+- Each is placed once. After that its row in the picker says **Added**.
 - A long-press on a card opens **Arrange widgets**. There you move and resize it like any other
   widget, and choose its [look](#looks).
 

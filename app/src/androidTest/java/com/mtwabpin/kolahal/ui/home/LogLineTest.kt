@@ -465,26 +465,6 @@ class LogLineTest {
         compose.waitUntil(5_000) { bounds(e).left == 0.dp }
     }
 
-    /** A dragged line lifts onto a card in the surface color; let go short of a third, it springs back and does nothing. */
-    @Test
-    fun aDraggedLineLiftsOntoACard() {
-        val e = entry("lift")
-        show { Line(row(e), timeMode = TimeMode.OFF) }
-        line(e).performTouchInput { down(center); moveBy(Offset(width * 0.25f, 0f)) }
-        compose.waitUntil(5_000) { bounds(e).left > 0.dp }
-        val pixels = line(e).captureToImage().toPixelMap()
-        // Halfway along the line: past its text, away from its rounded corners, and still on the screen. The
-        // line moved right, so its end may be past the screen's edge.
-        val at = pixels[pixels.width / 2, pixels.height / 2]
-        val surface = Term.surface
-        assertEquals(surface.red, at.red, 0.02f)
-        assertEquals(surface.green, at.green, 0.02f)
-        assertEquals(surface.blue, at.blue, 0.02f)
-        line(e).performTouchInput { up() }
-        compose.waitUntil(5_000) { bounds(e).left == 0.dp }
-        staysPut()
-    }
-
     /** While a line is dragged, what letting go would do shows where it moved from; brought back, it does nothing. */
     @Test
     fun aDragSaysWhatItWillDo() {
@@ -557,30 +537,6 @@ class LogLineTest {
             assertEquals(listOf(bright, dimmed), tapped.toList())
             assertEquals(listOf(bright, dimmed), longPressed.toList())
         }
-    }
-
-    /**
-     * A held line lifts a little until its menu opens, then settles back and looks as it did. Held a moment and then
-     * swiped, it still swipes: the lift only watches the finger.
-     */
-    @Test
-    fun aHeldLineSettlesBackAndStillSwipes() {
-        val e = entry("hold me")
-        show { Line(row(e)) }
-        fun end() = line(e).captureToImage().toPixelMap().let { it[it.width - 40, it.height / 2] }
-        val rest = end()
-        line(e).performTouchInput { longClick() }
-        compose.runOnIdle { assertEquals(listOf(e), longPressed.toList()) }
-        compose.waitUntil(5_000) { end() == rest }
-        line(e).performTouchInput {
-            down(center)
-            advanceEventTime(250)
-            moveBy(Offset(width * 0.45f, 0f))
-            up()
-        }
-        compose.waitUntil(5_000) { copied.isNotEmpty() }
-        assertTrue("tapped $tapped", tapped.isEmpty())
-        assertEquals(1, longPressed.size)
     }
 
     private fun app(

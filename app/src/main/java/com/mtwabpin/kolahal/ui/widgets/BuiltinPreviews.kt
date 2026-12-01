@@ -174,8 +174,8 @@ private const val PREVIEW_PAD_DP = 8
 /**
  * The built-in widget [id] as it is placed at [size], with sample data ([BuiltinSamples]), made
  * smaller to fit the preview box. It is the real card, drawn as the Widgets screen draws it: it
- * takes no touches and reads nothing, so a tap goes to the carousel item around it. A screen
- * reader skips it: the item says what it is.
+ * takes no touches and reads nothing, so a tap goes to the row around it. A screen reader skips
+ * it: the row says what it is.
  */
 @Composable
 internal fun BuiltinPreview(id: String, size: WidgetSize, modifier: Modifier = Modifier) {

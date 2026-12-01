@@ -16,7 +16,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,16 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,9 +53,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -256,13 +249,10 @@ private val kolahalGroup =
 
 /**
  * The widget picker.
- * - First come Kolahal's own widgets: the built-in ones in a carousel ([BuiltinCarousel]), then
- *   each saved script with a `@widget` line as a row. A built-in widget shows a preview: the real
- *   card at its starting size, with sample data, never yours ([BuiltinPreview]). One whose card
- *   needs a permission Kolahal doesn't have ([BuiltinNeeds]) is a plain tile with its name and
- *   size. A script's widget is a plain row: it would have to run to be drawn.
- * - The search filters the carousel as it filters the rows: "battery" leaves Battery and network
- *   alone in it, and a search no built-in widget matches leaves no carousel.
+ * - First come Kolahal's own widgets: the built-in ones, then each saved script with a `@widget`
+ *   line. A built-in widget shows a preview: the real card at its starting size, with sample data,
+ *   never yours ([BuiltinPreview]). One whose card needs a permission Kolahal doesn't have
+ *   ([BuiltinNeeds]) is a plain row, as a script's widget is: that one would have to run to be drawn.
  *   Picking one places it at once ([WidgetHost.placeBuiltin], [WidgetHost.placeScript]) and goes
  *   to the Widgets screen, as an app's widget does once it is bound.
  * - A built-in widget is placed once. A script's widget can be placed
@@ -271,8 +261,8 @@ private val kolahalGroup =
  *   can set what differs from the first one. When the script's first widget was removed and a
  *   further one is still there, the tap places the first one again: only that one is filled by
  *   the runs on the script's timer.
- * - Then, under From apps, the installed providers from every profile, grouped by app. Work and
- *   private apps get a badge. Each provider shows its preview and default size. Picking one starts the bind flow in MainActivity.
+ * - Then the installed providers from every profile, grouped by app. Work and private apps get a
+ *   badge. Each provider shows its preview and default size. Picking one starts the bind flow in MainActivity.
  */
 @Composable
 fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
@@ -400,7 +390,6 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
             onBack = { vm.closeScreen() },
             snackbar = snackbar,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            listModifier = Modifier.testTag(PICKER_LIST_TAG),
         ) {
             item(key = "search") {
                 SearchField(
@@ -413,8 +402,16 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
             }
             if (anyOwn) {
                 item(key = "g:kolahal") { AppHeader(kolahalGroup) }
-                if (builtinsShown.isNotEmpty()) item(key = "builtins") {
-                    BuiltinCarousel(builtinsShown, added, granted) { b ->
+                items(builtinsShown, key = { "s:${it.source}" }) { b ->
+                    KolahalWidgetCard(
+                        b.title,
+                        b.what,
+                        b.size,
+                        added = pickerAdded(if (b.source in added) 1 else 0),
+                        preview = if (BuiltinNeeds.previewed(b.id, granted)) {
+                            { BuiltinPreview(b.id, b.size) }
+                        } else null,
+                    ) {
                         picked(widgets.placeBuiltin(b.id, b.size), b.title)
                     }
                 }
@@ -469,8 +466,7 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                     )
                 }
 
-                else -> shown.forEachIndexed { n, g ->
-                    if (n == 0) item(key = "from-apps") { FromAppsHeader() }
+                else -> shown.forEach { g ->
                     item(key = "g:${g.key}") { AppHeader(g) }
                     itemsIndexed(
                         g.providers,
@@ -486,132 +482,6 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
             }
         }
     }
-}
-
-/** The tag of the picker's list, for tests: the built-in widgets' carousel scrolls too. */
-internal const val PICKER_LIST_TAG = "picker list"
-
-/** The tag of the built-in widgets' carousel, for tests. */
-internal const val BUILTIN_CAROUSEL_TAG = "picker builtins"
-
-/** The width the carousel gives its large item, in dp: the one that shows a preview whole. */
-private const val BUILTIN_ITEM_DP = 240
-
-/** The room around an item's content in the carousel, in dp. */
-private const val BUILTIN_PAD_DP = 12
-
-/** The height of a preview in the carousel, as [BuiltinPreview] draws it, in dp. */
-private const val BUILTIN_PREVIEW_DP = 120
-
-/**
- * The built-in widgets ([rows]) in a multi-browse carousel: a large item, then smaller ones that
- * peek in. Each shows its preview ([BuiltinPreview]) over its name and its size in a bold badge,
- * and "Added" when it is on a page already ([added], by source). One whose card needs a permission
- * Kolahal doesn't have ([granted], [BuiltinNeeds]) is a plain tile: its name and size, no preview.
- * A tap on an item, large or small, picks it ([onPick]). When a search changes the widgets shown,
- * the carousel starts again at its first.
- */
-@Composable
-private fun BuiltinCarousel(
-    rows: List<PickerBuiltinRow>,
-    added: Set<String>,
-    granted: Set<BuiltinNeed>,
-    onPick: (PickerBuiltinRow) -> Unit,
-) {
-    val count by rememberUpdatedState(rows.size)
-    val state = rememberCarouselState { count }
-    val ids = rows.map { it.id }
-    var shownIds by remember { mutableStateOf(ids) }
-    LaunchedEffect(ids) {
-        if (ids != shownIds) {
-            shownIds = ids
-            state.scrollToItem(0)
-        }
-    }
-    val title = MaterialTheme.typography.titleSmall
-    val label = MaterialTheme.typography.labelLarge
-    // The preview, and under it the name over "Added": two lines that grow with the font size.
-    val textDp = with(LocalDensity.current) { title.lineHeight.toDp() + label.lineHeight.toDp() }
-    HorizontalMultiBrowseCarousel(
-        state = state,
-        preferredItemWidth = BUILTIN_ITEM_DP.dp,
-        itemSpacing = 8.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height((2 * BUILTIN_PAD_DP + BUILTIN_PREVIEW_DP + 8).dp + textDp)
-            .testTag(BUILTIN_CAROUSEL_TAG),
-    ) { i ->
-        val b = rows.getOrNull(i) ?: return@HorizontalMultiBrowseCarousel
-        val isAdded = pickerAdded(if (b.source in added) 1 else 0)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .maskClip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(role = Role.Button) { onPick(b) }
-                .padding(BUILTIN_PAD_DP.dp),
-        ) {
-            if (BuiltinNeeds.previewed(b.id, granted)) {
-                Column {
-                    BuiltinPreview(b.id, b.size)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(b.title, style = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (isAdded != null) Text(isAdded, style = label, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        SizeBadge(b.size)
-                    }
-                }
-            } else {
-                // No preview: the card would only say "Allow …".
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Text(
-                        b.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    SizeBadge(b.size)
-                    if (isAdded != null) Text(isAdded, style = label, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** A built-in widget's starting [size] in a bold badge: "2×1". */
-@Composable
-private fun SizeBadge(size: WidgetSize) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Text(
-            "${size.cells}×${size.rows}",
-            style = MaterialTheme.typography.labelLargeEmphasized,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-        )
-    }
-}
-
-/** The title over the apps' widgets, after Kolahal's own. */
-@Composable
-private fun FromAppsHeader() {
-    Text(
-        "From apps",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 24.dp),
-    )
 }
 
 @Composable
@@ -650,9 +520,14 @@ private fun AppHeader(g: ProviderGroup) {
 }
 
 /**
- * A script's widget: its [title], [what] it is (its kind), and the [size] it starts with, as a
- * plain row: it would have to run to be drawn. [added] is what it says when one is on the page
- * already ([pickerAdded]): that a tap adds another, or how many there are. Null says nothing.
+ * One of Kolahal's own widgets: its [title], [what] it is (its kind, or "Built-in"),
+ * and the [size] it starts with. [added] is what it says when one is on the page already
+ * ([pickerAdded]): "Added", or for a script's own widget that a tap adds another. Null says
+ * nothing.
+ * - With a [preview], the card shows it above that line, as an app's widget shows its preview
+ *   image: a built-in widget drawn with sample data ([BuiltinPreview]).
+ * - Without one it is a plain row: a script's widget, which would have to run to be drawn, and a
+ *   built-in widget whose card needs a permission Kolahal doesn't have ([BuiltinNeeds]).
  */
 @Composable
 private fun KolahalWidgetCard(
@@ -660,6 +535,7 @@ private fun KolahalWidgetCard(
     what: String,
     size: WidgetSize,
     added: String?,
+    preview: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
@@ -668,8 +544,16 @@ private fun KolahalWidgetCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            KolahalWidgetLine(title, what, size, added)
+        if (preview != null) {
+            Column(Modifier.padding(12.dp)) {
+                preview()
+                Spacer(Modifier.height(10.dp))
+                KolahalWidgetLine(title, what, size, added)
+            }
+        } else {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                KolahalWidgetLine(title, what, size, added)
+            }
         }
     }
 }

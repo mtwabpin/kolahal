@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -158,18 +157,16 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
  *   ([WidgetSettingsScreen]): its options, color, shape and what shows. An app's widget's toolbar
  *   has Widget settings when its setup can run again ([onSettings]).
- * - The top bar has Close gaps. After Close gaps, a drop that moved a widget and a resize, the
- *   snackbar offers Undo, which puts the page back as it was ([ArrangeUndo]).
- * - Add widget is the floating button: over the toolbar while a widget is chosen, put away while
- *   one is held.
+ * - The top bar has Close gaps and Add widget. After Close gaps, a drop that moved a widget and a
+ *   resize, the snackbar offers Undo, which puts the page back as it was ([ArrangeUndo]).
  * - A screen reader has actions on each widget: move it,
  *   resize it, the toolbar's Settings or Widget settings, remove it.
- * - Under the title, a button for each widgets page with its widget count, and Add page ([PageTabs]).
- *   The screen arranges the checked page, and opens on the page the person came from
- *   ([WidgetHost.addTo]) or on the page of the widget it is asked to choose. A long-press on a page
- *   names or removes it ([PageDialog]). With more than one page, a widget moves to another one
- *   by the toolbar's Page row, or held at the screen's edge ([ArrangedPage]'s onEdge). An empty
- *   page other than page 1 says so ([EmptyPage]), and stays until it is removed.
+ * - Under the title, a tab for each widgets page and + for another ([PageTabs]). The screen arranges
+ *   the tab's page, and opens on the page the person came from ([WidgetHost.addTo]) or on the page
+ *   of the widget it is asked to choose. A long-press on a tab names or removes its page
+ *   ([PageDialog]). With more than one page, a widget moves to another one by the toolbar's Page row,
+ *   or held at the screen's edge ([ArrangedPage]'s onEdge). An empty page other than page 1 says so
+ *   ([EmptyPage]), and stays until it is removed.
  * Entries restored from a backup show an "Add again" row.
  */
 @Composable
@@ -240,8 +237,6 @@ fun WidgetsScreen(
     }
     // Every page's widgets, for the title: "9 on 3 pages".
     val onPages = remember(all) { all.count(WidgetPlacement::onPage) }
-    // Each page's widgets, for its button: "Page 1 · 3".
-    val counts = remember(all, pages) { pages.map { p -> all.count { WidgetPlacement.onPage(it) && it.location == p.location } } }
     val pending = remember(all) { WidgetOrder.sorted(all.filter { it.pending }) }
     // Each label needs a binder call and a load from the other app, so they load off the main thread
     // ([WidgetHost.label]), again only when widgets are added or removed, not on every resize step.
@@ -377,9 +372,7 @@ fun WidgetsScreen(
     // Arranges the page at [i]: from the top, with nothing chosen.
     fun pick(i: Int) {
         val to = pages.getOrNull(i)?.location ?: return
-        // The page arranged now, read at the tap: the buttons keep the [pick] of an earlier frame,
-        // whose [location] may be another page by then.
-        if (to == pages.getOrNull(WidgetPages.indexOf(pages, arranging).coerceAtLeast(0))?.location) return
+        if (to == location) return
         arranging = to
         selected = null
         scope.launch { page.scrollTo(0) }
@@ -422,6 +415,10 @@ fun WidgetsScreen(
                                     widgets.closeGaps(location)
                                     arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
                                 })
+                            LabeledIconButton(
+                                R.drawable.ic_add,
+                                "Add widget",
+                                onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
                         },
                         scrollBehavior = scroll,
                     )
@@ -431,10 +428,9 @@ fun WidgetsScreen(
                         Modifier.matchParentSize()
                     ) { removeAt = it }
                 }
-                // A button for each widgets page, and Add page.
+                // A tab for each widgets page, and + for another.
                 PageTabs(
                     pages,
-                    counts = counts,
                     current = pageIndex,
                     onPick = ::pick,
                     onAdd = {
@@ -499,17 +495,6 @@ fun WidgetsScreen(
                     )
                 }
             },
-            // Put away while a widget is held, as the toolbar is.
-            floatingActionButton = {
-                if (dragged == null) {
-                    SmallExtendedFloatingActionButton(
-                        onClick = { vm.openScreen(Screen.WIDGET_PICKER) },
-                        // The button reads its icon's description to a screen reader: its text is hidden from it.
-                        icon = { Icon(painterResource(R.drawable.ic_add), "Add widget") },
-                        text = { Text("Add widget") },
-                    )
-                }
-            },
         ) { padding ->
             // While a widget is held the toolbar is put away, but the page keeps the room it left.
             // Otherwise a page scrolled to its end would jump under the finger.
@@ -525,8 +510,7 @@ fun WidgetsScreen(
                     .verticalScroll(page)
                     .padding(
                         top = padding.calculateTopPadding(),
-                        // Room for the floating Add widget under the last row.
-                        bottom = (if (dragged != null) keptBottom else liveBottom) + 88.dp
+                        bottom = (if (dragged != null) keptBottom else liveBottom) + 16.dp
                     )
                     // The widgets get the same width as on the widgets page (its margins and side
                     // insets). Text keeps the usual margin.
@@ -658,7 +642,7 @@ fun WidgetsScreen(
                     )
                 }
                 if (pages.size > 1 && panel.isNotEmpty()) {
-                    PageHint("Long-press a page to rename or remove it. Hold a widget at the screen's edge for the next page.", inset)
+                    PageHint("Long-press a page's tab to rename or remove it. Hold a widget at the screen's edge for the next page.", inset)
                 }
             }
         }

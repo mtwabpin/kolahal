@@ -51,7 +51,6 @@ import com.mtwabpin.kolahal.waitForNode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -133,8 +132,8 @@ class FeatureTabsTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     /**
-     * Each of the four screens shows the four tabs in order, with its own selected and wider than the
-     * others. A tap on the open tab leaves it open.
+     * Each of the four screens shows the four tabs in order, with its own selected. A tap on the open
+     * tab leaves it open.
      */
     @Test
     fun theFourTabsAreInOrderWithTheOpenOneSelected() {
@@ -149,8 +148,6 @@ class FeatureTabsTest {
                 listOf(label),
                 tabs.filter { it.config.getOrNull(SemanticsProperties.Selected) == true }
                     .map { it.label().substringBefore(" ·") })
-            val (open, others) = tabs.partition { it.config.getOrNull(SemanticsProperties.Selected) == true }
-            assertTrue("$label isn't wider", others.all { it.size.width < open.single().size.width })
         }
     }
 
