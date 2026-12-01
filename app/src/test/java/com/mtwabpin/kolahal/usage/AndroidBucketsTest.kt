@@ -147,6 +147,7 @@ class AndroidBucketsTest {
         assertEquals("visible 49m · last used 08:40 UTC", w.summary(b, b.apps[1]))
         assertEquals("1h 18m", w.span(b.apps[0].inFront))
         assertEquals("40s", w.span(40_000))
+        assertEquals("<1s", w.span(400))
         assertEquals("0m", w.span(0))
     }
 

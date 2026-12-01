@@ -178,10 +178,11 @@ object AndroidBuckets {
             b.unlocks?.let { if (it == 1) "1 unlock" else "$it unlocks" },
         ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-        /** A time span: "1h 22m", "3m", "40s" under a minute; [NONE] when Android doesn't have it. */
+        /** A time span: "1h 22m", "3m", "40s" under a minute, "<1s" under a second; [NONE] when Android doesn't have it. */
         fun span(ms: Long?): String = when {
             ms == null -> NONE
-            ms in 1L until 60_000L -> "${ms / 1000}s"
+            ms in 1L until 1_000L -> "<1s"
+            ms in 1_000L until 60_000L -> "${ms / 1000}s"
             else -> TimeFormats.duration(ms)
         }
 
