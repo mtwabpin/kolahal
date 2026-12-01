@@ -36,7 +36,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `rename <app> = <name>` | | give an app your own label; `rename <app> =` restores the original |
 | `usage [<days> \| <app>]` | `screentime` | screen time for each app, named as Android names it (1–30 days), or one app in detail: today by hour and its last 7 days (needs Usage Access) |
 | `usage [summary \| week \| month \| year \| full] [<app>]` | `screentime` | screen time over Android's weeks, months and years: `summary`, a line for each with its time a day; `full` shows all; with an app after `week`, `month` or `year`, that app alone. A word is the word only on its own or before an app: `usage weekly` is the app Weekly (needs Usage Access) |
-| `gui usage` | | open the [Usage screen](/guides/apps/#usage-screen): Android's own usage buckets for days, weeks, months and years, as Android keeps them, in UTC (needs Usage Access) |
+| `gui usage` | | open the [Usage screen](/guides/apps/#usage-screen): a chart of Android's own usage buckets for days, weeks, months and years, as Android keeps them, in UTC; tap a bar for its apps, tap an app for its page (needs Usage Access) |
 | `storage` | | free space, the largest apps with their cache, and apps not opened for 30 days (needs Usage Access) |
 | `installs [<n>]` | `updates` | recent app installs, updates and uninstalls |
 
