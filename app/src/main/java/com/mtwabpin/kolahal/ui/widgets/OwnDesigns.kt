@@ -222,7 +222,7 @@ internal object OwnDesigns {
         locale: Locale = Locale.getDefault()
     ): NoteStack? {
         val newest = OwnCards.notes(list, 1, zone, clock24, locale) ?: return null
-        val written = Instant.ofEpochMilli(list[0].created).atZone(zone)
+        val written = Instant.ofEpochMilli(list[0].updated).atZone(zone)
         val at = written.format(TimeFormats.dayFormat(locale)) + " " +
                 TimeFormats.clockFormat(clock24, locale).format(written)
         return NoteStack(newest.text, at, list.size)

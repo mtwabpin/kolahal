@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class Todo(val id: Long, val text: String, val done: Boolean)
-data class Note(val id: Long, val text: String, val created: Long)
+/** A note: [text] (its first line is the title), when it was made ([created]) and last edited ([updated]). */
+data class Note(val id: Long, val text: String, val created: Long, val updated: Long = created)
 
 /**
  * - [repeat]: a [Repeat] rule, or null for a reminder that fires once.
@@ -147,30 +148,63 @@ class TodoStore private constructor(context: Context) {
     }
 }
 
-/** Quick notes, newest first. */
+/**
+ * Notes, the most recently edited first. A note is one text: its first line is its title, the rest
+ * its body ([NoteText]).
+ */
 class NoteStore private constructor(context: Context) {
     private val db = Db.get(context)
     private val written = Changes()
 
-    /** Rises on every write, in this process. The Notes widget reads the notes again when it does. */
+    /** Rises on every write, in this process. The Notes widget and the Notes screen read the notes again when it does. */
     val changes: StateFlow<Int> get() = written.flow
 
-    fun all(): List<Note> {
+    /**
+     * Every note, the most recently edited first. [byCreated]: the newest made first instead, as
+     * scripts' `notes.list` has them.
+     */
+    fun all(byCreated: Boolean = false): List<Note> {
         val out = ArrayList<Note>()
+        val order = if (byCreated) "created DESC, id DESC" else "COALESCE(updated, created) DESC, id DESC"
         db.readableDatabase.rawQuery(
-            "SELECT id, text, created FROM notes ORDER BY created DESC, id DESC",
+            "SELECT id, text, created, COALESCE(updated, created) FROM notes ORDER BY $order",
             null
         ).use { c ->
-            while (c.moveToNext()) out += Note(c.getLong(0), c.getString(1), c.getLong(2))
+            while (c.moveToNext()) out += Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3))
         }
         return out
     }
 
-    fun add(text: String): Long =
+    /** The note [id], or null when there is none. */
+    fun byId(id: Long): Note? =
+        db.readableDatabase.rawQuery(
+            "SELECT id, text, created, COALESCE(updated, created) FROM notes WHERE id = ?",
+            arrayOf(id.toString())
+        ).use { c -> if (c.moveToFirst()) Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3)) else null }
+
+    fun add(text: String, at: Long = System.currentTimeMillis()): Long =
         written.after(db.writableDatabase.insert("notes", null, ContentValues().apply {
             put("text", text)
-            put("created", System.currentTimeMillis())
+            put("created", at)
+            put("updated", at)
         }))
+
+    /** Sets note [id]'s text, and its edit time to [at]. Whether there was such a note. */
+    fun edit(id: Long, text: String, at: Long = System.currentTimeMillis()): Boolean =
+        written.after(db.writableDatabase.update("notes", ContentValues().apply {
+            put("text", text)
+            put("updated", at)
+        }, "id = ?", arrayOf(id.toString()))) > 0
+
+    /** Puts [note] back as it was, id and times too: Undo of a delete. */
+    fun restore(note: Note) {
+        written.after(db.writableDatabase.insertWithOnConflict("notes", null, ContentValues().apply {
+            put("id", note.id)
+            put("text", note.text)
+            put("created", note.created)
+            put("updated", note.updated)
+        }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE))
+    }
 
     fun remove(id: Long): Int =
         written.after(db.writableDatabase.delete("notes", "id = ?", arrayOf(id.toString())))

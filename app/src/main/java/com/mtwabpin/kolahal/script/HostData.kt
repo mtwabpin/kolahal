@@ -99,7 +99,7 @@ internal class HostData(
     fun notesList(n: Any?): List<Map<String, Any?>> {
         if (!may(NOTES, "notes.list")) return emptyList()
         val count = listCount("notes.list", "n", n, MAX_NOTES, DEFAULT_NOTES)
-        return NoteStore.get(context).all().take(count).map(::noteRow)
+        return NoteStore.get(context).all(byCreated = true).take(count).map(::noteRow)
     }
 
     /** `reminders.list()`: the reminders that are set, the soonest first. */

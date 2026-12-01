@@ -71,7 +71,7 @@ class Db internal constructor(context: Context, name: String) :
         createProductivityTables(db)
     }
 
-    /** `todo`, `note` and `remind` (schema version 3). */
+    /** `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10). */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -89,7 +89,8 @@ class Db internal constructor(context: Context, name: String) :
             CREATE TABLE IF NOT EXISTS notes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 text TEXT NOT NULL,
-                created INTEGER NOT NULL
+                created INTEGER NOT NULL,
+                updated INTEGER
             )
             """.trimIndent()
         )
@@ -163,6 +164,15 @@ class Db internal constructor(context: Context, name: String) :
                 "changed_at"
             )
         ) db.execSQL("ALTER TABLE scripts ADD COLUMN changed_at INTEGER")
+        // When a note was last edited (version 10), for the Notes screen's order. Older notes were never edited: their time is when they were made.
+        if (oldVersion < 10) addNoteUpdated(db)
+    }
+
+    /** The `updated` column of `notes` (version 10), set to `created` where it is empty. A database without notes (a test's) has nothing to change. */
+    private fun addNoteUpdated(db: SQLiteDatabase) {
+        if (db.number("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'notes'") == 0L) return
+        if (!hasColumn(db, "notes", "updated")) db.execSQL("ALTER TABLE notes ADD COLUMN updated INTEGER")
+        db.execSQL("UPDATE notes SET updated = created WHERE updated IS NULL")
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
@@ -200,7 +210,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 9
+        private const val VERSION = 10
 
         /** An index of only the starred lines, by kind. A trim counts them with it instead of reading every line. */
         private const val STARRED_INDEX =

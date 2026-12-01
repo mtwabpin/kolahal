@@ -137,6 +137,7 @@ object FullBackup {
                         "logs" -> withSafeCtx(row)
                         "reminders" -> withReadableRepeat(row)
                         "items" -> withWebLink(row)
+                        "notes" -> com.mtwabpin.kolahal.productivity.NoteText.withUpdated(row)
                         else -> row
                     }
                     // A value too big to read back would break home for good: every row must fit the 2 MB
