@@ -403,10 +403,10 @@ internal object OwnCards {
     // ---- notes ------------------------------------------------------------------------------
 
     /**
-     * The Notes card for [list], which is newest first. Null with no notes: the card then says so ([quiet]).
+     * The Notes card for [list], which is the most recently edited first. Null with no notes: the card then says so ([quiet]).
      * - With [count] 1 it is the newest note, with its line breaks.
      * - With more, it is the newest [count] notes, each on one line of its own.
-     * - The caption is when the newest note was written, then a count of the notes that are not
+     * - The caption is when the newest note was last edited, then a count of the notes that are not
      *   shown: "Fri 13 Nov 18:05 · +2 more". The date is always written out, never "today", so the
      *   caption is still right after midnight with no new read.
      */
@@ -429,7 +429,7 @@ internal object OwnCards {
             )
         }
         val more = list.size - shown.size
-        val written = Instant.ofEpochMilli(list[0].created).atZone(zone)
+        val written = Instant.ofEpochMilli(list[0].updated).atZone(zone)
         val at = written.format(TimeFormats.dayFormat(locale)) + " " + TimeFormats.clockFormat(
             clock24,
             locale
