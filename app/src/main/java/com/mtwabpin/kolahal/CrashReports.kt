@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.shortTime
 import java.io.File
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,7 +24,8 @@ import java.util.Locale
  * Crash reports that stay on the phone until the user shares them. There is no crash reporting service.
  * - An uncaught exception in either process is written to `filesDir/crash` before the process ends.
  * - On Android 11+, the exit reasons that Android recorded add what that handler can't see: freezes
- *   (not responding) and crashes in native code, such as the script engines.
+ *   (not responding) and crashes in native code, such as the script engines. On Android 12+, a native
+ *   crash's report also has its abort message and the crashing thread's stack ([CrashText.tombstone]).
  * - Each new report gets one log line. A tap shares it. `crashes` lists all reports.
  */
 object CrashReports {
@@ -39,6 +41,7 @@ object CrashReports {
     private const val DIR = "crash"
     private const val KEEP = 10
     private const val MAX_BODY = 64 * 1024
+    private const val MAX_TOMBSTONE = 2 * 1024 * 1024
 
     enum class Kind(val key: String, val label: String) {
         CRASH("crash", "crash"),
@@ -188,11 +191,20 @@ object CrashReports {
                         ?.use { r -> CrashText.mainThread(r.lineSequence().take(20_000)) }
                 }.getOrNull()
             } else null
+            // On Android 12+, a native crash's trace is its tombstone. CrashText.tombstone reads only
+            // the abort message, the signal and the crashing thread's stack from it.
+            val tombstone = if (kind == Kind.NATIVE && Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    info.traceInputStream?.use {
+                        CrashText.tombstone(it.readAtMost(MAX_TOMBSTONE), info.status)
+                    }
+                }.getOrNull()
+            } else null
             // For a native crash, Android's status is the signal number (11 is a bad memory access).
             val signal =
                 if (kind == Kind.NATIVE && info.status > 0) CrashText.signal(info.status) else null
             val body = listOfNotNull(
-                signal,
+                tombstone ?: signal,
                 info.description?.takeIf { it.isNotBlank() },
                 trace
             ).joinToString("\n\n").ifEmpty { "(Android gave no details)" }
@@ -208,6 +220,18 @@ object CrashReports {
             }
         }
         if (newest > seen) prefs.edit(commit = true) { putLong("exits_seen", newest) }
+    }
+
+    /** Reads at most [max] bytes. A tombstone can be large, and the parts read from it come first. */
+    private fun InputStream.readAtMost(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (out.size() < max) {
+            val n = read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     /** Returns "at 19:55" for today, else "on 20 Oct at 19:55". The time follows `clock.24h`, like the log. */
@@ -245,6 +269,146 @@ internal object CrashText {
         return if (name != null) "Signal $n ($name)" else "Signal $n"
     }
 
+    private const val MAX_FRAMES = 24
+
+    /**
+     * Returns what a native crash's tombstone (Android 12+) tells about the crash: the abort message
+     * first, so that it is the report's summary, then the signal and the crashing thread's stack.
+     * The bytes are a `Tombstone` protobuf, as in AOSP's `system/core/debuggerd/proto/tombstone.proto`.
+     * [status] is Android's signal number, used when the tombstone has none. Returns null when the
+     * bytes hold none of these, and never throws: bytes that end early give what came before.
+     *
+     * Nothing else is read. Registers, memory dumps, memory maps, open files, log buffers (they can
+     * hold other apps' or the user's text), the command line, other threads and the build
+     * fingerprint stay out of the report.
+     */
+    fun tombstone(bytes: ByteArray, status: Int = 0): String? =
+        runCatching { readTombstone(bytes, status) }.getOrNull()
+
+    private fun readTombstone(bytes: ByteArray, status: Int): String? {
+        var tid = 0L
+        var abort = ""
+        var signalLine: String? = null
+        val causes = ArrayList<String>()
+        val threads = HashMap<Long, ProtoWire.Field>()
+        // Bytes that end early or make no sense stop the reading. What came before is kept.
+        runCatching {
+            ProtoWire.forEach(bytes, 0, bytes.size) { f ->
+                when {
+                    f.number == 6 && f.wire == ProtoWire.VARINT -> tid = f.value // Tombstone.tid
+                    f.wire != ProtoWire.LEN -> {}
+                    f.number == 10 -> signalLine = runCatching { signalText(f) }.getOrNull() // signal_info
+                    f.number == 14 -> abort = f.text(2000).trim() // Tombstone.abort_message
+                    f.number == 15 && causes.size < MAX_CAUSES -> // causes
+                        runCatching { causeText(f) }.getOrNull()?.let { causes += "Cause: $it" }
+                    f.number == 16 -> runCatching { threadEntry(f) }.getOrNull() // threads
+                        ?.let { (key, thread) -> threads[key] = thread }
+                }
+            }
+        }
+        val thread = threads[tid]?.let { runCatching { threadText(it, tid) }.getOrNull() }
+        if (abort.isEmpty() && signalLine == null && causes.isEmpty() && thread == null) return null
+        val crash = listOfNotNull(signalLine ?: if (status > 0) signal(status) else null) + causes +
+                listOfNotNull(thread)
+        return listOfNotNull(abort.ifEmpty { null }, crash.joinToString("\n").ifEmpty { null })
+            .joinToString("\n\n")
+    }
+
+    private const val MAX_CAUSES = 3
+
+    /**
+     * `Signal`: number 1, name 2, code 3, code_name 4, has_fault_address 8, fault_address 9. Returns
+     * "Signal 6 (SIGABRT), code -1 (SI_QUEUE)", or "Signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0"
+     * for a signal that has an address.
+     */
+    private fun signalText(f: ProtoWire.Field): String? {
+        var number = 0
+        var name = ""
+        var code = 0
+        var codeName = ""
+        var hasAddress = false
+        var address = 0L
+        f.forEach { s ->
+            when {
+                s.number == 1 && s.wire == ProtoWire.VARINT -> number = s.value.toInt()
+                s.number == 2 && s.wire == ProtoWire.LEN -> name = s.text(40).trim()
+                s.number == 3 && s.wire == ProtoWire.VARINT -> code = s.value.toInt()
+                s.number == 4 && s.wire == ProtoWire.LEN -> codeName = s.text(40).trim()
+                s.number == 8 && s.wire == ProtoWire.VARINT -> hasAddress = s.value != 0L
+                s.number == 9 && s.wire == ProtoWire.VARINT -> address = s.value
+            }
+        }
+        if (number == 0 && name.isEmpty()) return null
+        val head = if (name.isNotEmpty()) "Signal $number ($name)" else signal(number)
+        return "$head, code $code" + (if (codeName.isNotEmpty()) " ($codeName)" else "") +
+                if (hasAddress) ", fault addr 0x" + java.lang.Long.toHexString(address) else ""
+    }
+
+    /** `Cause`: human_readable 1, such as "null pointer dereference". */
+    private fun causeText(f: ProtoWire.Field): String? {
+        var text = ""
+        f.forEach { c -> if (c.number == 1 && c.wire == ProtoWire.LEN) text = c.text(200).trim() }
+        return text.lineSequence().firstOrNull()?.trim()?.ifEmpty { null }
+    }
+
+    /** One entry of `Tombstone.threads`, a map: the key (a tid) is field 1, the `Thread` field 2. */
+    private fun threadEntry(f: ProtoWire.Field): Pair<Long, ProtoWire.Field>? {
+        var key = 0L
+        var value: ProtoWire.Field? = null
+        f.forEach { e ->
+            if (e.number == 1 && e.wire == ProtoWire.VARINT) key = e.value
+            if (e.number == 2 && e.wire == ProtoWire.LEN) value = e
+        }
+        return value?.let { key to it }
+    }
+
+    /** `Thread`: name 2, current_backtrace 4. The thread's line, then its top frames. */
+    private fun threadText(f: ProtoWire.Field, tid: Long): String {
+        var name = ""
+        val frames = ArrayList<String>()
+        var count = 0
+        f.forEach { t ->
+            when {
+                t.number == 2 && t.wire == ProtoWire.LEN -> name = t.text(80).trim()
+                t.number == 4 && t.wire == ProtoWire.LEN -> {
+                    if (count < MAX_FRAMES) frames += "  #" + count.toString().padStart(2, '0') + " " +
+                            (runCatching { frameText(t) }.getOrNull() ?: "?")
+                    count++
+                }
+            }
+        }
+        val head = if (name.isNotEmpty()) "Thread: $name (tid $tid)" else "Thread: tid $tid"
+        val more = if (count > MAX_FRAMES) listOf("  (${count - MAX_FRAMES} more frames)") else emptyList()
+        return (listOf(head) + frames + more).joinToString("\n")
+    }
+
+    /**
+     * `BacktraceFrame`: rel_pc 1, function_name 4, function_offset 5, file_name 6. Returns
+     * "libquickjs.so (Java_com_dokar_quickjs_QuickJs_initGlobals+184)", or "base.apk (pc 0x2f1c0)"
+     * without a function name. The file's name only: its folder holds random names.
+     */
+    private fun frameText(f: ProtoWire.Field): String {
+        var pc = 0L
+        var function = ""
+        var offset = 0L
+        var file = ""
+        f.forEach { b ->
+            when {
+                b.number == 1 && b.wire == ProtoWire.VARINT -> pc = b.value
+                b.number == 4 && b.wire == ProtoWire.LEN -> function = b.text(300).trim()
+                b.number == 5 && b.wire == ProtoWire.VARINT -> offset = b.value
+                b.number == 6 && b.wire == ProtoWire.LEN -> file = b.text(1000)
+            }
+        }
+        val lib = file.substringAfterLast('/').trim().ifEmpty { "?" }
+        val where = when {
+            function.isEmpty() -> "pc 0x" + java.lang.Long.toHexString(pc)
+            offset != 0L -> "$function+$offset"
+            else -> function
+        }
+        return "$lib ($where)"
+    }
+
     /** Returns only the main thread from a "not responding" thread dump, because the freeze is there. */
     fun mainThread(lines: Sequence<String>): String? {
         val out = mutableListOf<String>()
@@ -258,5 +422,70 @@ internal object CrashText {
             }
         }
         return out.takeIf { it.isNotEmpty() }?.joinToString("\n")
+    }
+}
+
+/**
+ * A small reader of the protobuf wire format, enough for [CrashText.tombstone]: varint, 64-bit,
+ * length-delimited and 32-bit fields. Callers skip the fields they don't know. Groups, long out of
+ * use, stop the reading like bytes that aren't protobuf.
+ */
+internal object ProtoWire {
+    const val VARINT = 0
+    const val I64 = 1
+    const val LEN = 2
+    const val I32 = 5
+
+    /** One field: [value] holds a number, or a length-delimited field's bytes are [from] until [to]. */
+    class Field(val number: Int, val wire: Int, val value: Long, val bytes: ByteArray, val from: Int, val to: Int) {
+        /** The bytes as UTF-8 text, at most [max] characters. */
+        fun text(max: Int): String =
+            String(bytes, from, minOf(to - from, max * 4), Charsets.UTF_8).take(max)
+
+        /** The fields of the message in this field's bytes. */
+        fun forEach(f: (Field) -> Unit) = ProtoWire.forEach(bytes, from, to, f)
+    }
+
+    /** Calls [f] for each field from [from] until [to]. Throws where the bytes end early or aren't protobuf. */
+    fun forEach(bytes: ByteArray, from: Int, to: Int, f: (Field) -> Unit) {
+        var pos = from
+        fun varint(): Long {
+            var v = 0L
+            var shift = 0
+            while (true) {
+                require(pos < to && shift < 64) { "bad varint" }
+                val b = bytes[pos++].toInt()
+                v = v or ((b and 0x7f).toLong() shl shift)
+                if (b and 0x80 == 0) return v
+                shift += 7
+            }
+        }
+
+        fun fixed(n: Int): Long {
+            require(to - pos >= n) { "ends early" }
+            var v = 0L
+            for (i in 0 until n) v = v or ((bytes[pos + i].toLong() and 0xff) shl (8 * i))
+            pos += n
+            return v
+        }
+        while (pos < to) {
+            val key = varint()
+            val number = key ushr 3
+            require(number in 1L..0x1fffffffL) { "bad field number" }
+            when (val wire = (key and 7).toInt()) {
+                VARINT -> f(Field(number.toInt(), wire, varint(), bytes, 0, 0))
+                I64 -> f(Field(number.toInt(), wire, fixed(8), bytes, 0, 0))
+                I32 -> f(Field(number.toInt(), wire, fixed(4), bytes, 0, 0))
+                LEN -> {
+                    val n = varint()
+                    require(n in 0L..(to - pos).toLong()) { "ends early" }
+                    val start = pos
+                    pos += n.toInt()
+                    f(Field(number.toInt(), wire, n, bytes, start, pos))
+                }
+
+                else -> throw IllegalArgumentException("wire type $wire")
+            }
+        }
     }
 }
