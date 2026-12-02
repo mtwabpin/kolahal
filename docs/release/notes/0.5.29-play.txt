@@ -1,0 +1,6 @@
+What's new:
+• gui opens screens by name: Notes (gui notes), Todo (gui todo) and Usage (gui usage), Android's usage buckets with a chart, each app's page and a day's timeline.
+• && runs the next command when the one before succeeded.
+• screen is now tty (tty top), and scripts' @uses screen is now @uses tty.
+• Notes are ordered by last edit.
+• Scripts no longer crash when several widgets refresh at once.
