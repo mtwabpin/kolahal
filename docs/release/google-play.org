@@ -232,7 +232,10 @@ say to turn the app selector on, and the header's swipe applies only while the h
 off at first); Notes, To-dos and Usage went in with their =gui= commands, and the windows of their
 own that they and the script and shader editors open in (Recents, split screen); the ready-made
 scripts are 39, not 57 (that counted the 18 templates). Web search went out, and seven lines were
-made shorter to make room. Play Console has the older text until this one is pasted again.
+made shorter to make room. The same day this text, the new feature graphic and the new phone
+screenshots went into Play Console and were sent for review. Play's AI asset declaration on the
+listing's Review step is answered "Don't label assets": the pictures are captures of the app, not
+made with generative AI.
 
 App name (30 characters at most; this is 27):
 
