@@ -1,6 +1,7 @@
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
+import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,6 +75,14 @@ class GuiScreensTest {
         val offered = GuiScreens.offered(setOf("scripts", "tour")).map { it.name }
         assertEquals(GuiScreens.names - setOf("scripts", "tour"), offered)
         assertTrue(GuiScreens.offered(setOf("notes", "todo", "usage")).map { it.name }.containsAll(listOf("notes", "todo", "usage")))
+    }
+
+    /** Each page runs without Enter as a whole `gui <page>` line: no page's name starts another's. */
+    @Test
+    fun everyPageRunsAsAWholeLine() {
+        for (name in GuiScreens.names) {
+            assertTrue(name, InstantRun.wholeLine("gui $name", CommandCatalog.COMMAND_USAGES, emptyMap(), GuiScreens.names))
+        }
     }
 
     @Test

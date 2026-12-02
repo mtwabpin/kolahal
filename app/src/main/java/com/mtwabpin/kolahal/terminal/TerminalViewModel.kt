@@ -266,10 +266,17 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     private fun usages(): Map<String, String> {
         val tty = HomeStyles.ttyNow(config)
-        val off = TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
+        val off = commandsOff(tty)
         val all = if (tty) commandUsages else guiUsages
         return if (off.isEmpty()) all else all - off
     }
+
+    /** The built-in commands turned off (commands.off), as the home style ([tty]) counts them. */
+    private fun commandsOff(tty: Boolean = HomeStyles.ttyNow(config)): Set<String> =
+        TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
+
+    /** The pages `gui` offers now ([GuiScreens.offered]): a whole `gui <page>` runs without Enter ([InstantRun.wholeLine]). */
+    private fun guiPages(): List<String> = GuiScreens.offered(commandsOff()).map { it.name }
 
     /** The command scripts the home style offers ([TtyCommands.offeredScripts]): in the gui style, none that draws a screen. */
     private fun offeredScripts(): List<String> =
@@ -901,7 +908,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             text, config[Keys.LAUNCH_INSTANT], config[Keys.LAUNCH_INSTANT_MIN],
             rankedApps = { appsRepo.searchRanked(it) }, appLabel = { it.label },
             commands = usages(), aliases = appPrefs.aliases(), scriptCommands = offeredScripts(),
-            isOn = { !it.profile.quiet },
+            isOn = { !it.profile.quiet }, guiPages = guiPages(),
         )
 
         override fun runsOnTap(line: String) = this@TerminalViewModel.runsOnTap(line)
@@ -936,7 +943,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 tapped = true
             ) { name ->
                 appsRepo.searchRanked(name).firstOrNull()?.second == 0
-            } || InstantRun.wholeLine(line, usages(), appPrefs.aliases()))
+            } || InstantRun.wholeLine(line, usages(), appPrefs.aliases(), guiPages()))
 
     fun submit() = prompt.submit()
 
