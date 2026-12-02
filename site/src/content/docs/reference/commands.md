@@ -166,7 +166,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `script source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its scripts |
 | `script source rm <name>` | remove a source you added; the scripts you installed from it stay |
 | `script new <name>[.lua\|.js] [lua\|js] [--cmd]` | create a script from a template and open the editor |
-| `script edit <name>` | open the editor |
+| `script edit <name>` | open the script in the [editor](/scripting/editor/), a window of its own with its own card in Recents |
 | `script run <name> [<words>]` | run now; the words become its `args`, as when you run it by name |
 | `script cat <name>` | print the code with line numbers (alias `show`) |
 | `script diff <name>` | compare your copy with the library version. Lines only in the library show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
@@ -223,7 +223,7 @@ How home looks: its colors, its font, what is drawn over it and what is behind i
 | `shader play <name>` · `shader words <name> <words>` | | play a [one-off shader](/scripting/shaders/#one-off-shaders), such as `hearts`, once over home; `words` plays it when a notification has one of them, also [over the app in front](/scripting/shaders/#over-other-apps) |
 | `shader get [<name>]` · `shader get --update` | | [shared shaders](/scripting/shaders/#getting-shaders-from-others): `get` lists them and marks those with a newer version, or installs or updates one; `--update` updates every one you installed |
 | `shader check\|save\|rm <name>` · `shader reload` | | work with the shaders of [your own](/scripting/shaders/#adding-your-own) |
-| `shader edit <name>` | | open a shader's code in the [editor](/scripting/shaders/#editing-one); one that comes with Kolahal becomes yours when you save it |
+| `shader edit <name>` | | open a shader's code in the [editor](/scripting/shaders/#editing-one), a window of its own with its own card in Recents; one that comes with Kolahal becomes yours when you save it |
 | `wallpaper` | | says what the home screen wallpaper is: yours, the theme's color or a shader, and the lock screen's when it differs. Then it lists what the wallpaper can become, each as a line to tap |
 | `wallpaper theme` | | a plain wallpaper in your theme's color, so your wallpaper doesn't flash when you swipe home. It follows the theme until you set another wallpaper. Kolahal asks you to confirm first, because the old wallpaper can't be restored. The lock screen wallpaper doesn't change. **Settings → Look & feel → Wallpaper** has it too, with a shader and Android's list beside it. See the [FAQ](/reference/faq/#what-wallpaper-theme-does) |
 | `wallpaper shader <name>` | | open Android's own preview with a shader as your [live wallpaper](/scripting/shaders/#as-a-live-wallpaper), to set it for the home screen, the lock screen or both |

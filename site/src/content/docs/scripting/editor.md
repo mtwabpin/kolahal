@@ -15,6 +15,14 @@ it, numbered.
 
 A [shader's code](/scripting/shaders/#editing-one) opens in the same editor, with **Save** and **Close**.
 
+Each script opens in a window of its own, with a card in Recents named after its file (`clock.lua`):
+
+- Home closes nothing. Recents, the quick switch and split screen go between the editor, home, Notes and
+  other scripts' editors.
+- Opening the same script again brings its window back as you left it. From an error, the cursor goes
+  to the line that failed. Another script opens another window.
+- Back, `Esc` and **Close** save your changes, then close the window and its card.
+
 - The title shows `name.lua`, with `*` while there are unsaved changes.
 - Next to the title are icon buttons: **Find** (magnifier), **API reference** (question mark),
   **Save**, **Run** (play) and **Close** (×). Run saves first. TalkBack reads each button's name.
@@ -47,6 +55,14 @@ A [shader's code](/scripting/shaders/#editing-one) opens in the same editor, wit
   few seconds.
 - Your changes are saved when you close the editor, press Back or switch to another app. If you
   close with unsaved changes, the log shows `Saved name.lua`.
+- If the script changes elsewhere while its editor is open (a `script` command, the script folder
+  read again, an update), the editor shows it as it is now when you have no unsaved changes. With
+  unsaved changes, it says so, and **Save** asks first: **Overwrite** with your text, or **Reload**
+  the script as it is now. After a reload, undo brings your text back.
+- If the script is deleted while its editor is open, your text stays in the window until you close
+  it. Closing then offers to copy the text.
+- A script that draws a [screen of its own](/scripting/api/#screens) shows it over home: **Run**
+  brings home to the front. The editor stays in Recents.
 
 ## Symbol bar
 

@@ -67,12 +67,6 @@ data class ShaderRow(
 }
 
 /**
- * A shader open in the editor: its [name] and its [code] as it was read or last saved. [bundled]: it comes with
- * Kolahal and the user has no file of it yet ([ShaderCatalog.Edit.COPY]); the first save makes one.
- */
-data class ShaderEdit(val name: String, val code: String, val bundled: Boolean)
-
-/**
  * What the Shaders screen and Get more shaders do: turn a shader on or off, import, check, edit, copy and
  * remove the user's own, and install shared ones.
  *
@@ -127,6 +121,9 @@ class ShaderActions(
     val problems: StateFlow<Map<String, String>> = _problems.asStateFlow()
 
     private fun forgetProblems(names: Collection<String>) = _problems.update { it - names.toSet() }
+
+    /** Shader [name] was saved in its editor's window ([EditorSaves]): what was found wrong with it before is forgotten. */
+    fun forget(name: String) = forgetProblems(listOf(name))
 
     // ---- using one -------------------------------------------------------------------------
 
@@ -253,54 +250,18 @@ class ShaderActions(
 
     // ---- the editor ------------------------------------------------------------------------
 
-    private val _editing = MutableStateFlow<ShaderEdit?>(null)
-
-    /** The shader open in the editor, or null. Home's window shows the editor while there is one. */
-    val editing: StateFlow<ShaderEdit?> = _editing.asStateFlow()
-
     /**
-     * Opens shader [name] in the editor: the user's file, or the code of the one that comes with Kolahal
-     * ([ShaderCatalog.edit]). Reads a file, on the view model's thread.
+     * Opens shader [name] in the editor, a window of its own ([UiEvent.OpenShaderEditor]): the user's
+     * file, or the code of the one that comes with Kolahal ([ShaderCatalog.edit]). A name that isn't a
+     * shader's, or one that can't be read, is said here instead, and no window opens. Reads a file, on
+     * the view model's thread.
      */
     fun edit(name: String) = host.io {
-        val how = ShaderCatalog.edit(name, Shaders.userNames)
+        ShaderCatalog.edit(name, Shaders.userNames)
             ?: return@io host.notice("No shader '$name'", error = true)
-        val code = Shaders.source(context, name)
+        Shaders.source(context, name)
             ?: return@io host.notice("Shader $name can't be read", error = true)
-        _editing.value = ShaderEdit(name, code, bundled = how == ShaderCatalog.Edit.COPY)
-    }
-
-    /**
-     * Saves [code] as the user's shader [name] ([Shaders.save]), so home, the live wallpaper and the Shaders screen
-     * read it again, and checks it as `shader check` does. When the script folder has a file of it, that file gets
-     * the same code ([ShaderCommands.saveInFolder]); when it can't, the first of the check's warnings says so.
-     * What the check found; null when the file can't be read. Throws when it can't be saved.
-     */
-    suspend fun save(name: String, code: String): Shaders.Check? = withContext(Dispatchers.IO) {
-        Shaders.save(context, name, code)
-        forgetProblems(listOf(name))
-        // The editor's copy is the saved one now, and the user's own.
-        _editing.update { e -> if (e?.name == name) e.copy(code = code, bundled = false) else e }
-        val inFolder = ShaderCommands.saveInFolder(folder, name, code)
-        val check = Shaders.check(context, name)
-        if (check == null || inFolder == null) check
-        else with(check) { Shaders.Check(problem, sets, unset, animated, params, pace, listOf(inFolder) + warnings, line) }
-    }
-
-    /**
-     * Closes the editor. [saved]: the editor saved its changes on the way out ([save]), and the page you return to
-     * says so, and what the check found ([check]).
-     */
-    fun closeEditor(saved: Boolean = false, check: Shaders.Check? = null) {
-        val edit = _editing.value ?: return
-        _editing.value = null
-        if (saved) {
-            val problem = check?.problem ?: check?.warnings?.firstOrNull()
-            host.notice(
-                listOfNotNull("Saved ${edit.name}.${ShaderCatalog.EXT}", problem).joinToString(" · "),
-                error = problem != null,
-            )
-        }
+        host.emit(UiEvent.OpenShaderEditor(name))
     }
 
     // ---- files -----------------------------------------------------------------------------

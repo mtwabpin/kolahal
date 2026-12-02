@@ -63,8 +63,8 @@ class EditorBarsTest {
                     jumpToLine = null,
                     lastRun = null,
                     lastStatus = null,
-                    onSave = { _, done -> done(null, null) },
-                    onRun = { _, _, _, done -> done(null, null) },
+                    onSave = { com.mtwabpin.kolahal.terminal.CodeSave.Done() },
+                    onRun = { _, _, _ -> com.mtwabpin.kolahal.terminal.CodeSave.Done() },
                     runLines = { emptyList() },
                     onClose = {},
                 )

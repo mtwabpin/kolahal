@@ -159,6 +159,31 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
+        <!-- The script editor and the shader editor: a window of their own for each script and each shader,
+             as the text editor has for each file, not a page of the launcher's task
+             (ui/editor/ScriptEditorActivity.kt, ui/editor/ShaderEditorActivity.kt).
+             - taskAffinity: tasks of their own, apart from home's and the text editor's.
+             - documentLaunchMode="intoExisting": one task per address. A script's is kolahal://script/<id>
+               (its id, so a rename keeps the window), a shader's kolahal://shader/<name>. Opening it again
+               brings that task back as it was.
+             - configChanges and windowSoftInputMode as home's, where the editors were before. -->
+        <activity
+            android:name=".ui.editor.ScriptEditorActivity"
+            android:exported="false"
+            android:label="@string/script_editor_window"
+            android:taskAffinity="${applicationId}.scripteditor"
+            android:documentLaunchMode="intoExisting"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity
+            android:name=".ui.editor.ShaderEditorActivity"
+            android:exported="false"
+            android:label="@string/shader_editor_window"
+            android:taskAffinity="${applicationId}.shadereditor"
+            android:documentLaunchMode="intoExisting"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+
         <!-- A shader as the live wallpaper (Android 13 and newer), in a process of its own: one that crashes doesn't take home along. -->
         <service
             android:name=".ui.wallpaper.ShaderWallpaper"

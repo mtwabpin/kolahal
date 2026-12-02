@@ -3,7 +3,9 @@
  */
 package com.mtwabpin.kolahal.ui
 
+import android.app.ActivityManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,7 +30,9 @@ import kotlinx.coroutines.launch
 
 /**
  * A window of Kolahal's own beside home, as a separate app's would be: the text editor
- * ([TextEditorActivity]) and the screens `gui` opens in a window ([GuiWindows]: Notes, Todo, Usage).
+ * ([TextEditorActivity]), the script and shader editors ([com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity],
+ * [com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity]) and the screens `gui` opens in a window
+ * ([GuiWindows]: Notes, Todo, Usage).
  *
  * Why windows of their own. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that is cleared
  * when you press Home and is kept out of Recents, so a page inside it is lost when you leave, and only
@@ -77,6 +81,18 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
 
     /** Closes the window, and its card in Recents with it. */
     protected fun close() = finishAndRemoveTask()
+
+    /**
+     * Names the window's card in Recents [label], in place of the activity's label: an editor's window
+     * is named after its file.
+     */
+    protected fun nameWindow(label: String) {
+        @Suppress("DEPRECATION") // The builder is from Android 13.
+        setTaskDescription(
+            if (Build.VERSION.SDK_INT >= 33) ActivityManager.TaskDescription.Builder().setLabel(label).build()
+            else ActivityManager.TaskDescription(label),
+        )
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

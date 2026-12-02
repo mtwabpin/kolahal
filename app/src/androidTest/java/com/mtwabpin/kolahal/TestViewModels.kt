@@ -40,6 +40,12 @@ class TestViewModels : ExternalResource() {
     /** The same, for the Todo window. */
     fun todo(app: Application) = of { com.mtwabpin.kolahal.terminal.TodoViewModel(app) }
 
+    /** The same, for a script editor's window. */
+    fun scriptEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ScriptEditorViewModel(app) }
+
+    /** The same, for a shader editor's window. */
+    fun shaderEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ShaderEditorViewModel(app) }
+
     /** A view model [make] makes, on the main thread, kept in the store so it is cleared after the test. */
     private inline fun <reified T : ViewModel> of(crossinline make: () -> T): T {
         val factory = object : ViewModelProvider.Factory {
@@ -47,9 +53,9 @@ class TestViewModels : ExternalResource() {
             override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
         }
         lateinit var vm: T
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            vm = ViewModelProvider(store, factory)["vm${made++}", T::class.java]
-        }
+        // From a test thread, or on the main thread already (a screen of the test making one).
+        val get = { vm = ViewModelProvider(store, factory)["vm${made++}", T::class.java] }
+        if (Looper.myLooper() == Looper.getMainLooper()) get() else InstrumentationRegistry.getInstrumentation().runOnMainSync { get() }
         return vm
     }
 

@@ -275,6 +275,8 @@ Kolahal is used instead of it, until you remove it.
 
 **Edit** in a shader's details (**Shaders**, then the details button of its row) opens its code
 in the same editor as [scripts](/scripting/editor/). `shader edit <name>` does the same at the prompt.
+Each shader opens in a window of its own, with a card in Recents named after its file (`rain.agsl`), so
+the editor can stay beside home in split screen while you watch the shader there. Back closes the window.
 
 - The code is colored as AGSL: its types, the word of each [header](#the-header) line, such as `@name`, and
   the names Kolahal sets, such as `time` and `content`.
@@ -287,6 +289,9 @@ in the same editor as [scripts](/scripting/editor/). `shader edit <name>` does t
 - When the shader is on, or is your live wallpaper, what you save shows at once.
 - Closing, Back and switching to another app save your changes too. When they can't be saved, the editor stays
   open and says why.
+- If the shader changes elsewhere while its editor is open (`shader reload`, an update), the editor shows it as
+  it is now when you have no unsaved changes. With unsaved changes, **Save** asks first: **Overwrite** or
+  **Reload**. If it is removed, **Save** asks whether to make it again.
 - When the script folder (`script dir`) has a file of the shader, saving writes that file too, so `shader reload`
   reads what you saved.
 

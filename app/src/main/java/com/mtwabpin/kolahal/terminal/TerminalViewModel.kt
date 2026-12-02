@@ -23,7 +23,6 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandCatalog
-import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
@@ -518,19 +517,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val previewed: LivePreview?
         get() = entered ?: livePreview?.takeIf { screen.value == Screen.TERMINAL }
 
-    private val _editing = MutableStateFlow<Script?>(null)
-    val editing: StateFlow<Script?> = _editing.asStateFlow()
-
-    private val _editLine = MutableStateFlow<Int?>(null)
-
-    /** The line to jump to (and flash) when the editor opens from an error. */
-    val editLine: StateFlow<Int?> = _editLine.asStateFlow()
-
+    /**
+     * Opens [script] in the script editor, a window of its own for each script, at [line] when given
+     * (an error's): MainActivity opens it ([UiEvent.OpenScriptEditor]). Home stays as it is.
+     */
     fun openEditorAt(script: Script, line: Int?) {
-        // Clear the notice. Otherwise the screen below shows its last message again when the editor closes.
-        _notice.value = null
-        _editLine.value = line
-        _editing.value = script
+        _events.tryEmit(UiEvent.OpenScriptEditor(script.id, line))
     }
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
@@ -890,7 +882,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     fun onWindowFocused() {
         if (!focusOnWindowFocus) return
         focusOnWindowFocus = false
-        if (config[Keys.FOCUS_ON_HOME] && (logShown || !widgetsFirst()) && screen.value == Screen.TERMINAL && _editing.value == null && shaderActions.editing.value == null) _events.tryEmit(
+        if (config[Keys.FOCUS_ON_HOME] && (logShown || !widgetsFirst()) && screen.value == Screen.TERMINAL) _events.tryEmit(
             UiEvent.FocusPrompt
         )
     }
@@ -1170,106 +1162,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { io { logs.add(LogKind.ERROR, "Can't open: ${it.message}") } }
     }
-
-    // ---- script editor --------------------------------------------------------------------
-
-    /**
-     * Saves the editor's text. [onDone] then gets:
-     * - the error, or null once the text is written;
-     * - what saving changed beyond the code ([saveCode]).
-     */
-    fun saveScript(
-        script: Script,
-        code: String,
-        onDone: (Throwable?, String?) -> Unit = { _, _ -> }
-    ) {
-        _editing.value = script.copy(code = code)
-        viewModelScope.launch {
-            var changed: String? = null
-            val failure = withContext(serialIo) {
-                runCatching {
-                    changed = saveCode(script, code)
-                    scriptActions.refreshScriptCaches()
-                }.exceptionOrNull()
-            }
-            onDone(failure, changed)
-        }
-    }
-
-    /**
-     * Saves [code] and runs the script, with [args] and as [event] when given (the editor's "Run with").
-     * [onDone] gets the save error, if any, and what saving changed.
-     */
-    fun runScript(
-        script: Script,
-        code: String,
-        args: List<String> = emptyList(),
-        event: Map<String, Any?>? = null,
-        onDone: (Throwable?, String?) -> Unit = { _, _ -> },
-    ) {
-        viewModelScope.launch {
-            var changed: String? = null
-            val failure = withContext(serialIo) {
-                runCatching {
-                    changed = saveCode(script, code)
-                    scriptActions.refreshScriptCaches()
-                    // The line names the script as the editor has it, and is logged even if the script is gone.
-                    scripts.byId(script.id)?.let { runNowWithText(context, it, args, event) }
-                    logs.add(
-                        LogKind.INFO,
-                        runningText(script.name),
-                        ctx = LogContext.of(LogContext.SCRIPT to script.name)
-                    )
-                }.exceptionOrNull()
-            }
-            onDone(failure, changed)
-        }
-    }
-
-    /**
-     * Writes [code] from the editor, and applies its `@every` and `@at` lines to the script's timers:
-     * - A new or changed line sets the timers.
-     * - A removed line undoes what it had set. A timer set in the sheet stays.
-     * - The timers are synced in every case, because whether the script waits for a network depends on the code.
-     *
-     * Returns what changed, such as "runs every 1h", or null.
-     */
-    private fun saveCode(script: Script, code: String): String? {
-        val before = scripts.byId(script.id) ?: return null
-        scripts.saveCode(script.id, code, byUser = true)
-        val notes = ArrayList<String>()
-        val minutes = ScriptMeta.intervalAfter(before.code, code, before.intervalMin)
-        if (minutes != before.intervalMin) {
-            scripts.setInterval(script.id, minutes)
-            notes += if (minutes == 0) "timer off" else "runs every ${
-                CommandParsing.formatInterval(
-                    minutes
-                )
-            }"
-        }
-        val times = ScriptMeta.timesAfter(before.code, code, before.atTimes)
-        if (times != before.atTimes) {
-            scripts.setAtTimes(script.id, times)
-            notes += if (times.isEmpty()) "no daily times" else "daily at ${times.joinToString(", ")}"
-        }
-        val after = scripts.byId(script.id)
-        after?.let { ScriptScheduler.sync(context, it) }
-        if (notes.isNotEmpty() && !before.enabled) notes += "once it's on"
-        // Saving allows what the code newly declares (pasted code too). When that gives it the
-        // internet together with private data it didn't have, the message says what it can now do.
-        val pair = after?.let { ScriptAccess.privateWithInternet(it.grants) }.orEmpty()
-        val had = ScriptAccess.privateWithInternet(before.grants)
-        if (pair.any { it !in had }) {
-            notes += "it " + ScriptAccess.canRead(pair)
-        }
-        return notes.joinToString(" · ").ifEmpty { null }
-    }
-
-    /** Returns what [script] logged from [since] on, oldest first. This is a run's output, for the editor. */
-    suspend fun runLines(script: String, since: Long): List<LogEntry> =
-        withContext(Dispatchers.IO) {
-            logs.recent(limit = 200).filter { it.source == script && it.ts >= since }
-        }
 
     /**
      * Header and pinned items, profile taps and the log's line buttons that run a command or a script,
@@ -1591,26 +1483,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         io { processor.run(command) }
     }
 
-    /**
-     * Closes the editor. [unsaved] is the editor's text when it had changes. It is saved first,
-     * and the result is shown on the screen you return to.
-     */
-    fun closeEditor(unsaved: String? = null) {
-        val script = _editing.value
-        _editLine.value = null
-        _editing.value = null
-        if (script != null && unsaved != null) io {
-            val changed = saveCode(script, unsaved)
-            scriptActions.refreshScriptCaches()
-            notice(
-                listOfNotNull(
-                    "Saved ${script.name}.${script.lang.ext}",
-                    changed?.replaceFirstChar(Char::uppercase)
-                ).joinToString("\n")
-            )
-        }
-    }
-
     // ---- GUI screens (settings, script manager) ------------------------------------------
 
     private val _notice = MutableStateFlow<Notice?>(null)
@@ -1735,11 +1607,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun openEditor(script: Script) = openEditorAt(script, null)
 
-    /** Opens shader [name] in the editor. The notice is cleared, as for a script ([openEditorAt]). */
-    override fun openShaderEditor(name: String) {
-        _notice.value = null
-        shaderActions.edit(name)
-    }
+    /** Opens shader [name] in the shader editor, a window of its own ([ShaderActions.edit]). */
+    override fun openShaderEditor(name: String) = shaderActions.edit(name)
 
     /** Permissions and pickers: what Kolahal asks for, and what it does with the answer. */
     private val requests = RequestActions(context, object : RequestActions.Host {
@@ -1788,6 +1657,19 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val lockAccessAsk: StateFlow<Boolean> get() = requests.lockAccessAsk
     override fun askLockAccess() = requests.askLockAccess()
     fun answerLockAccess(allow: Boolean) = requests.answerLockAccess(allow)
+
+    /**
+     * True while home has something to show that only home shows: one of its questions (the dialogs
+     * above), or a script's own screen (`tty.screen`). A script run from the script editor's window can
+     * ask for these while that window is in front (with `launcher.run`, or by drawing a screen), and
+     * MainActivity then comes to the front, or nobody would see them.
+     */
+    val asksForHome: kotlinx.coroutines.flow.Flow<Boolean>
+        get() = combine(
+            notificationAccessAsk, overlayAccessAsk, lockAccessAsk, resumeAsk, ttyScreen,
+        ) { notifications, overlay, lock, resume, tty ->
+            notifications || overlay || lock || resume != null || tty?.startsWith(ScriptScreenRequests.PREFIX) == true
+        }.distinctUntilChanged()
     override fun requestCalendarPermission() = requests.requestCalendarPermission()
     fun onCalendarPermission(granted: Boolean) {
         requests.onCalendarPermission(granted)
@@ -1927,7 +1809,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     fun onHomePageShown(log: Boolean, opened: Boolean = true) {
         logShown = log
-        if (!opened || screen.value != Screen.TERMINAL || _editing.value != null || shaderActions.editing.value != null) return
+        if (!opened || screen.value != Screen.TERMINAL) return
         if (!log) _events.tryEmit(UiEvent.HideKeyboard)
         else if (config[Keys.FOCUS_ON_HOME]) _events.tryEmit(UiEvent.FocusPrompt)
     }
@@ -1941,8 +1823,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         _ttyScreen.value = null
         _screenSaverOn.value = false
         _homePresses.value++
-        _editing.value?.let { return }
-        shaderActions.editing.value?.let { return }
         val fromOtherScreen = screen.value != Screen.TERMINAL
         openScreen(Screen.TERMINAL) // Home always lands on the terminal and forgets the page stack
         escape()
@@ -1980,6 +1860,16 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         viewModelScope.launch(deleteIo) { runCatching { logs.purgeCleared() } }
         // The library is read before `script install ` completes it: not on the main thread at the first key.
         viewModelScope.launch(Dispatchers.IO) { runCatching { libraryNames } }
+        // Saves in the script and shader editors, which are windows of their own: the scripts are read
+        // again (at once while home shows, otherwise when it comes back), and a shader's old problem goes.
+        viewModelScope.launch {
+            EditorSaves.saves.collect {
+                when (it) {
+                    is EditorSaves.Saved.Script -> requestReload()
+                    is EditorSaves.Saved.Shader -> shaderActions.forget(it.name)
+                }
+            }
+        }
         checkFirstRun()
     }
 

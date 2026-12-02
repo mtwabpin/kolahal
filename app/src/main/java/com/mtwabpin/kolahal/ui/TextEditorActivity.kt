@@ -7,7 +7,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.webkit.MimeTypeMap
 import androidx.activity.result.contract.ActivityResultContract
@@ -115,14 +114,7 @@ class TextEditorActivity : WindowActivity() {
 
     /** The window's name in Recents: the file's name, then the editor's. */
     private fun nameTask(file: String) {
-        val label =
-            if (file.isEmpty()) getString(R.string.editor_name) else "$file · ${getString(R.string.editor_name)}"
-        @Suppress("DEPRECATION") // The builder is from Android 13.
-        setTaskDescription(
-            if (Build.VERSION.SDK_INT >= 33) ActivityManager.TaskDescription.Builder()
-                .setLabel(label).build()
-            else ActivityManager.TaskDescription(label),
-        )
+        nameWindow(if (file.isEmpty()) getString(R.string.editor_name) else "$file · ${getString(R.string.editor_name)}")
     }
 
     /**

@@ -1,0 +1,370 @@
+package com.mtwabpin.kolahal.ui.editor
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.MainActivity
+import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.SaveRequest
+import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
+import com.mtwabpin.kolahal.terminal.ScriptEdits
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForValue
+import com.mtwabpin.kolahal.waitUntil
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The script editor and the shader editor in windows of their own ([ScriptEditorActivity],
+ * [ShaderEditorActivity]): `script edit` opens a task that isn't home's, named after the file; the same
+ * script twice is one window, two scripts are two, and a rename keeps the window; an error line opens
+ * at its line, also in an open window; a save there reaches home; Back saves, closes the window and its
+ * card, and home is in front; a change made elsewhere is never written over unasked; a deleted
+ * script's text stays. Scripts of the test are named from [PREFIX].
+ */
+@RunWith(AndroidJUnit4::class)
+class EditorWindowsTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @get:Rule
+    val logLines = LogLinesSince()
+
+    @get:Rule
+    val configReset = ConfigReset()
+
+    @get:Rule
+    val vms = TestViewModels()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val app = context.applicationContext as Application
+    private val scripts = ScriptRepository.get(context)
+    private val logs = LogRepository.get(context)
+    private val token = "${PREFIX}${System.nanoTime() % 1_000_000}"
+
+    @Before
+    fun setUp() {
+        // No welcome and tour: home opens on the log.
+        context.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        closeWindows()
+    }
+
+    @After
+    fun tearDown() {
+        closeWindows()
+        scripts.all().filter { it.name.startsWith(PREFIX) }.forEach {
+            ScriptScheduler.cancel(app, it.id)
+            scripts.delete(it.id)
+        }
+        Shaders.userNames.filter { it.startsWith(PREFIX) }.forEach { Shaders.remove(context, it) }
+    }
+
+    private val tasks: List<ActivityManager.AppTask>
+        get() = context.getSystemService(ActivityManager::class.java).appTasks
+
+    /** The tasks whose first activity is [activity]. */
+    private fun tasksOf(activity: Class<*>) = tasks.filter {
+        runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
+    }
+
+    /** What the card of [task] in Recents says. */
+    private fun label(task: ActivityManager.AppTask): String? =
+        runCatching { task.taskInfo?.taskDescription?.label?.toString() }.getOrNull()
+
+    /** Closes every editor window a test left open, with its card in Recents. */
+    private fun closeWindows() = listOf(ScriptEditorActivity::class.java, ShaderEditorActivity::class.java).forEach { a ->
+        tasksOf(a).forEach { runCatching { it.finishAndRemoveTask() } }
+    }
+
+    /** The resumed activity of class [type] that [where] picks, once there is one. */
+    private fun <T : Activity> resumed(type: Class<T>, where: (T) -> Boolean = { true }): T =
+        waitForValue("${type.simpleName} in front") {
+            var found: T? = null
+            instrumentation.runOnMainSync {
+                found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance(type).firstOrNull(where)
+            }
+            found
+        }
+
+    /** The editor window of script [id], in front. */
+    private fun scriptWindow(id: Long) = resumed(ScriptEditorActivity::class.java) { it.intent?.data == ScriptEditorActivity.address(id) }
+
+    private fun editorVm(window: ScriptEditorActivity) = ViewModelProvider(window)[ScriptEditorViewModel::class.java]
+
+    /** Home, as Android shows it, with its view model, for [block]. */
+    private fun home(block: (ActivityScenario<MainActivity>, TerminalViewModel, homeTask: Int) -> Unit) =
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            var task = -1
+            scenario.onActivity {
+                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                task = it.taskId
+            }
+            block(scenario, vm, task)
+        }
+
+    /** Brings home to the front again, as the Home button does: its task, which is singleTask. */
+    private fun backHome() {
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        resumed(MainActivity::class.java)
+    }
+
+    /** Waits for the editor's code to show, in the one editor window shown. */
+    private fun editorShown() = compose.waitFor("the editor shows the code", 10_000) {
+        compose.onAllNodesWithTag("editor").fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun editorText() = compose.onNodeWithTag("editor").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+    private fun selection() = compose.onNodeWithTag("editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+    private fun message() = runCatching {
+        compose.onNodeWithTag("message").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    }.getOrDefault("")
+
+    @Test
+    fun scriptEditOpensATaskOfItsOwnNamedAfterTheFile() {
+        val s = scripts.create("${token}a", ScriptLang.LUA, "log(1)")
+        home { _, vm, homeTask ->
+            vm.runCommand("script edit ${s.name}")
+            val window = scriptWindow(s.id)
+            assertNotEquals("not home's task", homeTask, window.taskId)
+            val task = tasksOf(ScriptEditorActivity::class.java).single()
+            waitUntil("the card says the file's name") { label(task) == "${s.name}.lua" }
+            editorShown()
+            assertEquals("log(1)", editorText())
+            // Home leaves it open: it is in Recents, stopped, not closed.
+            backHome()
+            waitUntil("the window is hidden, not closed") { !window.isFinishing && !window.isDestroyed }
+            assertEquals(1, tasksOf(ScriptEditorActivity::class.java).size)
+        }
+    }
+
+    @Test
+    fun theSameScriptTwiceIsOneWindowTwoScriptsAreTwoAndARenameKeepsIt() {
+        val a = scripts.create("${token}a", ScriptLang.LUA, "log('a')")
+        val b = scripts.create("${token}b", ScriptLang.LUA, "log('b')")
+        home { _, vm, _ ->
+            vm.runCommand("script edit ${a.name}")
+            val first = scriptWindow(a.id)
+            backHome()
+            vm.runCommand("script edit ${a.name}")
+            assertSame(first, scriptWindow(a.id))
+            assertEquals(1, tasksOf(ScriptEditorActivity::class.java).size)
+            backHome()
+            vm.runCommand("script edit ${b.name}")
+            val second = scriptWindow(b.id)
+            assertNotEquals(first.taskId, second.taskId)
+            assertEquals(2, tasksOf(ScriptEditorActivity::class.java).size)
+            // A rename keeps the window: its address is the script's id. Its card takes the new name.
+            backHome()
+            scripts.rename(a.id, "${token}c")
+            logs.add(LogKind.INFO, "renamed for the test")
+            vm.runCommand("script edit ${token}c")
+            assertSame(first, scriptWindow(a.id))
+            assertEquals(2, tasksOf(ScriptEditorActivity::class.java).size)
+            val task = tasksOf(ScriptEditorActivity::class.java).single { it.taskInfo?.baseIntent?.data == ScriptEditorActivity.address(a.id) }
+            waitUntil("the card says the new name") { label(task) == "${token}c.lua" }
+        }
+    }
+
+    /** An error line's tap opens the editor at its line; another one, with the window open, moves the cursor there. */
+    @Test
+    fun anErrorLineOpensTheEditorAtItsLine() {
+        val code = "log(1)\nlog(2)\nerror(3)\nlog(4)"
+        val s = scripts.create("${token}e", ScriptLang.LUA, code)
+        home { _, vm, _ ->
+            fun tapError(line: Int) {
+                val id = logs.add(
+                    LogKind.ERROR, "$token failed at $line", source = s.name,
+                    ctx = LogContext.of(LogContext.SCRIPT to s.name, LogContext.LINE to "$line"),
+                )
+                waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
+                instrumentation.runOnMainSync { vm.onTap(vm.entries.value.single { it.id == id }) }
+            }
+            tapError(3)
+            val window = scriptWindow(s.id)
+            editorShown()
+            compose.waitFor("at line 3") { selection() == TextRange(EditorLogic.lineStart(code, 3)) }
+            backHome()
+            tapError(4)
+            assertSame(window, scriptWindow(s.id))
+            compose.waitFor("at line 4") { selection() == TextRange(EditorLogic.lineStart(code, 4)) }
+            assertEquals(code, scripts.byId(s.id)!!.code)
+        }
+    }
+
+    /** A save in the window reaches home: its timer is set, and home's script list has it. */
+    @Test
+    fun aSaveInTheWindowReachesHome() {
+        val s = scripts.create("${token}t", ScriptLang.LUA, "log(1)")
+        val home = vms.terminal(app)
+        waitUntil("home has the script") { home.scriptList.value.any { it.id == s.id } }
+        val code = "-- @every 1h\nlog(1)"
+        val saved = ScriptEdits(app).save(s.id, SaveRequest(code, base = "log(1)"))
+        assertEquals(CodeSave.Done("runs every 1h"), saved)
+        assertEquals(60, scripts.byId(s.id)!!.intervalMin)
+        waitUntil("home's list has the new code") {
+            home.scriptList.value.single { it.id == s.id }.let { it.code == code && it.intervalMin == 60 }
+        }
+    }
+
+    /** Back saves what was typed, closes the window and its card, and home is in front. */
+    @Test
+    fun backSavesClosesTheWindowAndHomeIsInFront() {
+        val s = scripts.create("${token}b", ScriptLang.LUA, "log(1)")
+        home { scenario, vm, _ ->
+            vm.runCommand("script edit ${s.name}")
+            val window = scriptWindow(s.id)
+            editorShown()
+            compose.onNodeWithTag("editor").performTextReplacement("log(2)")
+            instrumentation.runOnMainSync { window.onBackPressedDispatcher.onBackPressed() }
+            // Through the compose rule: the save on the way out runs in the screen's coroutines.
+            compose.waitFor("the window is closed") { window.isDestroyed }
+            waitUntil("and gone from Recents") { tasksOf(ScriptEditorActivity::class.java).isEmpty() }
+            waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
+            assertEquals("log(2)", scripts.byId(s.id)!!.code)
+            waitUntil("the log says so") { logs.recent(30).any { it.text == "Saved ${s.name}.lua" } }
+        }
+    }
+
+    /**
+     * A script changed elsewhere while the window has unsaved text: Save asks first and writes nothing,
+     * Overwrite then writes. With nothing unsaved, the window shows the change.
+     */
+    @Test
+    fun aChangeMadeElsewhereIsNotWrittenOverUnasked() {
+        val s = scripts.create("${token}c", ScriptLang.LUA, "log(1)")
+        home { _, vm, _ ->
+            vm.runCommand("script edit ${s.name}")
+            scriptWindow(s.id)
+            editorShown()
+            // Nothing unsaved: the change shows.
+            scripts.saveCode(s.id, "log('elsewhere')", byUser = true)
+            logs.add(LogKind.INFO, "changed for the test")
+            compose.waitFor("the change shows") { editorText() == "log('elsewhere')" }
+            // Unsaved text: Save asks.
+            compose.onNodeWithTag("editor").performTextReplacement("log('mine')")
+            scripts.saveCode(s.id, "log('again')", byUser = true)
+            logs.add(LogKind.INFO, "changed again for the test")
+            compose.waitFor("the note") { "changed elsewhere" in message() }
+            compose.onNodeWithContentDescription("Save").performClick()
+            compose.waitFor("the question") {
+                compose.onAllNodesWithText("${s.name}.lua changed elsewhere").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals("log('again')", scripts.byId(s.id)!!.code)
+            compose.onNodeWithText("Overwrite").performClick()
+            compose.waitFor("written") { scripts.byId(s.id)!!.code == "log('mine')" }
+        }
+        // The same, in the actions both use: a stale base writes nothing.
+        val edits = ScriptEdits(app)
+        assertEquals(CodeSave.Changed("log('mine')"), edits.save(s.id, SaveRequest("x", base = "log(1)")))
+        assertTrue(edits.save(s.id, SaveRequest("x", base = "log(1)", overwrite = true)) is CodeSave.Done)
+    }
+
+    /** A script deleted while its window is open: the window says so and keeps the text. */
+    @Test
+    fun aDeletedScriptKeepsItsText() {
+        val s = scripts.create("${token}d", ScriptLang.LUA, "log(1)")
+        home { _, vm, _ ->
+            vm.runCommand("script edit ${s.name}")
+            val window = scriptWindow(s.id)
+            editorShown()
+            compose.onNodeWithTag("editor").performTextReplacement("log('kept')")
+            scripts.delete(s.id)
+            logs.add(LogKind.INFO, "deleted for the test")
+            waitUntil("the window knows") { editorVm(window).gone.value }
+            compose.waitFor("says so") { "was deleted" in message() }
+            assertEquals("log('kept')", editorText())
+            assertEquals(CodeSave.Gone, ScriptEdits(app).save(s.id, SaveRequest("x", base = "log(1)")))
+        }
+    }
+
+    /** `shader edit` opens a window for each shader, named after its file; the same one twice is one window. */
+    @Test
+    fun shaderEditOpensAWindowPerShader() {
+        val name = "${token}s"
+        Shaders.save(context, name, SHADER)
+        home { _, vm, homeTask ->
+            vm.runCommand("shader edit $name")
+            val window = resumed(ShaderEditorActivity::class.java)
+            assertNotEquals(homeTask, window.taskId)
+            val task = tasksOf(ShaderEditorActivity::class.java).single()
+            waitUntil("the card says the file's name") { label(task) == "$name.agsl" }
+            editorShown()
+            assertEquals(SHADER, editorText())
+            backHome()
+            vm.runCommand("shader edit $name")
+            assertSame(window, resumed(ShaderEditorActivity::class.java))
+            assertEquals(1, tasksOf(ShaderEditorActivity::class.java).size)
+            // Saved in the window: the file, and Back closes it.
+            compose.onNodeWithTag("editor").performTextReplacement("$SHADER\n// more")
+            instrumentation.runOnMainSync { window.onBackPressedDispatcher.onBackPressed() }
+            compose.waitFor("gone from Recents") { tasksOf(ShaderEditorActivity::class.java).isEmpty() }
+            assertEquals("$SHADER\n// more", Shaders.own(context, name))
+        }
+    }
+
+    /** A shader saved in its window: what home found wrong with it before is forgotten. */
+    @Test
+    fun aShaderSavedInItsWindowLosesItsOldProblem() {
+        assumeTrue(Shaders.supported)
+        val name = "${token}p"
+        Shaders.save(context, name, "// @name Broken\nhalf4 main(float2 p) { return nope; }")
+        val home = vms.terminal(app)
+        instrumentation.runOnMainSync { home.shaderActions.use(name) }
+        waitUntil("home found it broken") { name in home.shaderActions.problems.value }
+        val saved = runBlocking {
+            val editor = vms.shaderEditor(app)
+            instrumentation.runOnMainSync { editor.open(name) }
+            waitUntil("read") { editor.opened.value != null }
+            editor.save(SaveRequest(SHADER, base = editor.opened.value!!.code))
+        }
+        assertTrue("$saved", saved is CodeSave.Done)
+        waitUntil("the problem is gone") { name !in home.shaderActions.problems.value }
+    }
+
+    private companion object {
+        const val PREFIX = "ewt"
+        const val SHADER = "// @name Glow\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
+    }
+}

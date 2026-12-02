@@ -198,7 +198,7 @@ private fun EditorNotice(title: String, why: String?, buttons: @Composable () ->
  * editor's other dialogs.
  */
 @Composable
-private fun EditorQuestion(
+internal fun EditorQuestion(
     title: String,
     text: String,
     confirm: Pair<String, () -> Unit>,
