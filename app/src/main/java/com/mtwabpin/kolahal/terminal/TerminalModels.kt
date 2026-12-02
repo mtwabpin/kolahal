@@ -46,6 +46,12 @@ sealed interface UiEvent {
 
     /** `edit <file>`: opens the file at [uri] in the text editor. */
     data class OpenTextFile(val uri: String) : UiEvent
+
+    /**
+     * `gui notes`, `gui todo`, `gui usage`: opens [window], a window of its own ([GuiWindow]). With
+     * [note], the Notes window opens that note in its editor: a tap on a `note` line.
+     */
+    data class OpenWindow(val window: GuiWindow, val note: Long? = null) : UiEvent
 }
 
 /** Something the user can tap in the suggestion strip. Immutable, as each kind of it is. */

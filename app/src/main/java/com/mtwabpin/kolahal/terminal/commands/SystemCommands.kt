@@ -279,7 +279,7 @@ class SystemCommands(
     /**
      * `gui <name>` opens one of [GuiScreens], in either home style. `gui` alone lists them, a tap on
      * one opens it.
-     * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here.
+     * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here, in its window of its own.
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      */
@@ -287,8 +287,8 @@ class SystemCommands(
         val offered = GuiScreens.offered(off)
         val name = screenName("gui", "GUI", offered.map { it.name to it.what }, args) ?: return
         val entry = offered.first { it.name == name }
-        val screen = entry.screen
-        if (screen != null) ui.openScreen(screen) else run(entry.name)
+        val window = entry.window
+        if (window != null) ui.openWindow(window) else run(entry.name)
     }
 
     /**

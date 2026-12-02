@@ -13,12 +13,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
-import com.mtwabpin.kolahal.terminal.Screen
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -26,6 +24,7 @@ import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -35,7 +34,8 @@ import org.junit.runner.RunWith
 
 /**
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
- * an empty note, Delete with Undo, and a `note` line's tap. Notes of the test hold [MARK].
+ * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
+ * the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class NotesScreenTest {
@@ -49,7 +49,7 @@ class NotesScreenTest {
     private val store = NoteStore.get(app)
     private val logs = LogRepository.get(app)
     private var logStart = 0L
-    private lateinit var vm: TerminalViewModel
+    private lateinit var vm: NotesViewModel
 
     @Before
     fun setUp() {
@@ -67,10 +67,11 @@ class NotesScreenTest {
 
     private fun mine() = store.all().filter { MARK in it.text }
 
+    private var closed = false
+
     private fun show() {
-        vm = vms.terminal(app)
-        instrumentation.runOnMainSync { vm.openScreen(Screen.NOTES) }
-        compose.setContent { NotesScreen(vm) }
+        vm = vms.notes(app)
+        compose.setContent { NotesScreen(vm, onClose = { closed = true }) }
     }
 
     /** Taps New note, the button at the bottom; its words are inside it (the unmerged tree). */
@@ -138,7 +139,7 @@ class NotesScreenTest {
         waitForList()
         Thread.sleep(1_000)
         assertEquals(before, store.all().size)
-        assertNull(vm.noteActions.draft.value)
+        assertNull(vm.actions.draft.value)
     }
 
     @Test
@@ -192,22 +193,38 @@ class NotesScreenTest {
         waitUntil("back after Undo") { store.byId(id)?.text == "$MARK emptied\nbody" }
     }
 
-    /** The line `note <text>` prints opens that note in the editor when tapped. */
+    /**
+     * A `note` line's tap opens the window on its note ([NoteActions.openById]); one deleted since
+     * says so. The tap itself, from home to the window, is in GuiWindowsTest.
+     */
     @Test
-    fun aNoteLineOpensItsNote() {
+    fun aNoteOpenedByItsIdShowsInTheEditor() {
+        val id = store.add("$MARK by id\nbody")
         show()
         waitForList()
-        instrumentation.runOnMainSync { vm.closeScreen() }
-        vm.runCommand("note $MARK from the prompt")
-        val line = waitForValue("the Note saved line") {
-            logs.recent(50).lastOrNull { it.id > logStart && it.kind == LogKind.INFO && it.text == "Note saved" }
+        instrumentation.runOnMainSync { vm.actions.openById(id) }
+        compose.waitForNode(hasText("$MARK by id") and hasContentDescription("Title"))
+        assertEquals(id, vm.actions.draft.value?.start?.id)
+        store.remove(id)
+        back()
+        waitForList()
+        instrumentation.runOnMainSync { vm.actions.openById(id) }
+        compose.waitForText("Note not found", substring = true)
+        assertNull(vm.actions.draft.value)
+        // The window's messages are written in the log, which home shows.
+        waitUntil("in the log") {
+            logs.recent(50).any { it.id > logStart && it.kind == LogKind.INFO && it.text.startsWith("Note not found") }
         }
-        val id = line.ctx.values[LogContext.OPEN_NOTE]!!.toLong()
-        assertEquals("$MARK from the prompt", store.byId(id)!!.text)
-        instrumentation.runOnMainSync { vm.onTap(line) }
-        waitUntil("the Notes screen opens") { vm.screen.value == Screen.NOTES }
-        compose.waitForNode(hasText("$MARK from the prompt") and hasContentDescription("Title"))
-        assertEquals(id, vm.noteActions.draft.value?.start?.id)
+    }
+
+    /** Back on the list closes the window. */
+    @Test
+    fun backOnTheListClosesTheWindow() {
+        show()
+        waitForList()
+        assertFalse(closed)
+        back()
+        waitUntil("closed") { closed }
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextCount(text: String) =

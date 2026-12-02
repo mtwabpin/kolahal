@@ -34,6 +34,25 @@ class TestViewModels : ExternalResource() {
         return ViewModelProvider(store, factory)["vm${made++}", TerminalViewModel::class.java]
     }
 
+    /** A new view model of the Notes window, cleared after the test. */
+    fun notes(app: Application) = of { com.mtwabpin.kolahal.terminal.NotesViewModel(app) }
+
+    /** The same, for the Todo window. */
+    fun todo(app: Application) = of { com.mtwabpin.kolahal.terminal.TodoViewModel(app) }
+
+    /** A view model [make] makes, on the main thread, kept in the store so it is cleared after the test. */
+    private inline fun <reified T : ViewModel> of(crossinline make: () -> T): T {
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
+        }
+        lateinit var vm: T
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            vm = ViewModelProvider(store, factory)["vm${made++}", T::class.java]
+        }
+        return vm
+    }
+
     override fun after() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { store.clear() }
     }

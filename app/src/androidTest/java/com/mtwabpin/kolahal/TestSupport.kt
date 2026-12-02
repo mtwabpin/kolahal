@@ -106,6 +106,7 @@ fun shell(command: String, errors: Boolean = false): String {
 open class TerminalUiStub : TerminalUi {
     override fun requestContactsPermission() = Unit
     override fun openScreen(screen: Screen) = Unit
+    override fun openWindow(window: com.mtwabpin.kolahal.terminal.GuiWindow) = Unit
     override fun pickScriptFolder() = Unit
     override fun requestFontImport() = Unit
     override fun openEditor(script: Script) = Unit

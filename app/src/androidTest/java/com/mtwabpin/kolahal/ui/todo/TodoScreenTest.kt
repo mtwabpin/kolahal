@@ -17,8 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.TodoStore
-import com.mtwabpin.kolahal.terminal.Screen
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
@@ -45,7 +44,7 @@ class TodoScreenTest {
     private val store = TodoStore.get(app)
     private val logs = LogRepository.get(app)
     private var logStart = 0L
-    private lateinit var vm: TerminalViewModel
+    private lateinit var vm: TodoViewModel
 
     @Before
     fun setUp() {
@@ -64,9 +63,8 @@ class TodoScreenTest {
     private fun mine() = store.all().filter { MARK in it.text }
 
     private fun show() {
-        vm = vms.terminal(app)
-        instrumentation.runOnMainSync { vm.openScreen(Screen.TODO) }
-        compose.setContent { TodoScreen(vm) }
+        vm = vms.todo(app)
+        compose.setContent { TodoScreen(vm, onClose = {}) }
     }
 
     private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()

@@ -7,10 +7,10 @@ import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Script
 
 /**
- * Full-screen GUI pages other than the terminal. The script editor is separate. The ones that only
- * the `gui` command opens are in [GuiScreens].
+ * Full-screen GUI pages of home, other than the terminal. The script editor is separate. The screens
+ * that only the `gui` command opens are windows of their own instead ([GuiWindow], [GuiScreens]).
  */
-enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, NOTES, TODO, USAGE }
+enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE }
 
 /**
  * Operations that only the UI can do. The processor cannot do them from an application context.
@@ -23,6 +23,12 @@ interface TerminalUi {
     /** Opens Android's contact picker (used by the Play build, which has no READ_CONTACTS). [then] gets the picked contact, if any. */
     fun pickContact(then: (com.mtwabpin.kolahal.contacts.Contact) -> Unit)
     fun openScreen(screen: Screen)
+
+    /**
+     * For `gui notes`, `gui todo` and `gui usage`: opens that screen in its window of its own, or
+     * brings the window to the front as it was left ([GuiWindow]).
+     */
+    fun openWindow(window: GuiWindow)
     fun pickScriptFolder()
 
     /** Opens the file picker for `font import` (a .ttf/.otf file). */

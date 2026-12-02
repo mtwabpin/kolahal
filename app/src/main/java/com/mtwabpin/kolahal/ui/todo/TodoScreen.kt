@@ -56,7 +56,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoActions
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -68,28 +68,29 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
 /**
- * Todo (`gui todo`): the todo list, open items first and finished ones after, in the store's order
- * within each ([TodoStore.all]), with a field to add one at the top.
+ * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list, open items first and
+ * finished ones after, in the store's order within each ([TodoStore.all]), with a field to add one
+ * at the top. Back closes the window ([onClose]).
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
  * - A long press on a row offers Edit and Delete; the top bar's menu has Delete finished. Deletes
  *   show Undo ([TodoActions]).
  * - The list follows writes made anywhere: the prompt, the widget, a script ([TodoStore.changes]).
  */
 @Composable
-internal fun TodoScreen(vm: TerminalViewModel) {
-    val actions = vm.todoActions
+internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
+    val actions = vm.actions
     val context = LocalContext.current
     val store = remember { TodoStore.get(context) }
     val changes by store.changes.collectAsStateWithLifecycle()
     val todos by produceIo<List<Todo>?>(null, changes, what = "Todos") { store.all() }
-    val snackbar = rememberNoticeSnackbar(vm)
+    val snackbar = rememberNoticeSnackbar(vm.notices.current)
     val field = rememberTextFieldState()
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Todo?>(null) }
 
     CommandScreen(
         title = { Text("Todo") },
-        onBack = vm::closeScreen,
+        onBack = onClose,
         snackbar = snackbar,
         actions = {
             Box {

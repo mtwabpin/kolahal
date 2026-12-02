@@ -2,6 +2,10 @@
     <string name="app_name">Kolahal</string>
     <!-- The text editor's name in Recents and in other apps' "Open with" list. -->
     <string name="editor_name">Kolahal Editor</string>
+    <!-- The names of the windows `gui` opens, on their cards in Recents. -->
+    <string name="notes_window">Notes</string>
+    <string name="todo_window">Todo</string>
+    <string name="usage_window">Usage</string>
     <string name="lock_service_label">Kolahal screen lock</string>
     <string name="lock_service_description">Locks the screen when you ask Kolahal to: with the lock command or the gesture you set to lock, such as a double-tap on the home screen. It does not read the screen, what you type or other apps, and it collects and sends nothing.</string>
     <string name="channel_scripts">Script notifications</string>

@@ -6,35 +6,20 @@ package com.mtwabpin.kolahal.ui
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.MimeTypeMap
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.drawable.toDrawable
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.documents.Documents
 import com.mtwabpin.kolahal.ui.editor.TextEditorScreen
 import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel
 import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel.Event
-import com.mtwabpin.kolahal.ui.theme.KolahalTheme
-import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
-import com.mtwabpin.kolahal.ui.theme.Term
-import com.mtwabpin.kolahal.ui.theme.applyTermSettings
-import com.mtwabpin.kolahal.ui.theme.darkTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -53,13 +38,16 @@ import kotlinx.coroutines.launch
  * What it is opened with: a `content:` address in the intent's data. It comes from Kolahal's `edit`
  * command, from this editor's own menu, or from another app's "Open with".
  *
- * What it does itself: the file pickers, the window's colors and name, and telling the view model
- * when the window is hidden (the draft is written then) and shown. Everything else is in
- * [TextEditorViewModel] and [TextEditorScreen].
+ * What it does itself: the file pickers, the window's name, and telling the view model when the
+ * window is hidden (the draft is written then) and shown. The theme, the colors and the bars are
+ * [WindowActivity]'s, as for Kolahal's other windows. Everything else is in [TextEditorViewModel]
+ * and [TextEditorScreen].
  */
-class TextEditorActivity : ComponentActivity() {
+class TextEditorActivity : WindowActivity() {
     private val vm: TextEditorViewModel by viewModels()
-    private val config by lazy { Config.get(this) }
+
+    // A page of code: the bars stay, whatever home hides (`screen.hide-bars`).
+    override val hiddenBars: HiddenBars get() = HiddenBars.NONE
 
     // Any file may be picked, not only text/*: many apps call a .lua, .toml or .conf file a binary
     // one. The editor itself refuses what isn't text.
@@ -82,25 +70,17 @@ class TextEditorActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
         super.onCreate(savedInstanceState)
         val uri = intent?.data
         if (uri == null) {
             finishAndRemoveTask()
             return
         }
-        // The editor can be Kolahal's first window in a new process ("Open with", or back from
-        // Recents after Android closed it), so it applies the theme itself.
-        applyPhoneColors()
-        lifecycleScope.launch { config.version.collect { applyTheme() } }
         lifecycleScope.launch { snapshotFlow { vm.name }.collect(::nameTask) }
         lifecycleScope.launch {
             vm.events.collect { event ->
                 when (event) {
-                    Event.Close -> finishAndRemoveTask()
+                    Event.Close -> close()
                     Event.AskSaveAs -> launchPicker { saveAs.launch(vm.name) }
                     is Event.AskFromFolder -> launchPicker { fromFolder.launch(event.folder) }
                     // A window stands for one file. So the other file opens in its own, and this one closes.
@@ -112,52 +92,25 @@ class TextEditorActivity : ComponentActivity() {
             }
         }
         vm.open(uri)
-        setContent {
-            KolahalTheme {
-                TextEditorScreen(
-                    vm,
-                    onOpen = { launchPicker { openFile.launch(arrayOf("*/*")) } },
-                    onNew = { launchPicker { newFile.launch("untitled.txt") } },
-                    // As Home does: the file stays open, and Recents or `edit` brings it back.
-                    onLeave = { moveTaskToBack(true) },
-                )
-            }
+        setWindowContent {
+            TextEditorScreen(
+                vm,
+                onOpen = { launchPicker { openFile.launch(arrayOf("*/*")) } },
+                onNew = { launchPicker { newFile.launch("untitled.txt") } },
+                // As Home does: the file stays open, and Recents or `edit` brings it back.
+                onLeave = { moveTaskToBack(true) },
+            )
         }
     }
 
     override fun onStart() {
         super.onStart()
-        applyTheme()
         vm.onShown()
     }
 
     override fun onStop() {
         super.onStop()
         vm.onHidden()
-    }
-
-    // uiMode and assetsPaths are in configChanges, as for home. So a dark mode change, or a new
-    // wallpaper's colors, calls this instead of building the window again.
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        applyPhoneColors()
-    }
-
-    /** The material-you theme takes its colors from the wallpaper, which Android reports as a configuration change. */
-    private fun applyPhoneColors() {
-        MaterialYouPalettes.refresh(this)
-        applyTheme()
-    }
-
-    /** The app's theme and font, as home applies them, on this window: its background and the color of the bars' icons. */
-    private fun applyTheme() {
-        applyTermSettings(this, config, darkTheme(config, resources.configuration))
-        window.setBackgroundDrawable(Term.bg.toArgb().toDrawable())
-        val light = Term.bg.luminance() > 0.5f
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
-        }
     }
 
     /** The window's name in Recents: the file's name, then the editor's. */

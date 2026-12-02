@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.CreateTextFile
+import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.HiddenBars
 import com.mtwabpin.kolahal.ui.HidesBars
 import com.mtwabpin.kolahal.ui.TextEditorActivity
@@ -237,6 +238,9 @@ class MainActivity : ComponentActivity(), HidesBars {
         DeviceStatus.get(this).watchBattery(true)
         // Show the current time from the first frame back. Home is built again after Settings and similar screens.
         HomeClock.acquire(this)
+        // A window of its own (Notes, the text editor) applies the kept theme when it shows. Settings
+        // may be showing another one here before it is kept, so home applies that one again.
+        if (vm.previewed != null) applyTheme()
         vm.onStarted(true)
     }
 
@@ -344,6 +348,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                         this@MainActivity,
                         it.uri.toUri()
                     )
+                    // Notes, Todo and Usage: each a window of its own, beside home (terminal/GuiScreens.kt).
+                    is UiEvent.OpenWindow -> GuiWindows.open(this@MainActivity, it.window, it.note)
                     // The terminal screen handles these: they are about its log, prompt and menu.
                     UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick -> Unit
                 }
@@ -482,10 +488,6 @@ class MainActivity : ComponentActivity(), HidesBars {
                                 Screen.HOME_PAGES -> HomePagesScreen(vm)
                                 // Lab's picture composer (data/Lab.kt).
                                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
-                                // The screens only `gui <name>` opens (terminal/GuiScreens.kt).
-                                Screen.NOTES -> com.mtwabpin.kolahal.ui.notes.NotesScreen(vm)
-                                Screen.TODO -> com.mtwabpin.kolahal.ui.todo.TodoScreen(vm)
-                                Screen.USAGE -> com.mtwabpin.kolahal.ui.usage.UsageScreen(vm)
                                 Screen.TERMINAL -> Unit
                             }
                         }

@@ -30,13 +30,15 @@ todo clear                # delete all finished items
 
 ### Todo screen
 
-`gui todo` opens your todo list on a screen of its own:
+`gui todo` opens your todo list in a window of its own, with its own card in Recents, as a separate
+app's would be. Going home leaves it open: switch back to it from Recents, or with `gui todo` again.
 
 - Type in **Add a todo** and press Enter to add an item. The keyboard stays up, so you can add several in a row.
 - Open items come first, finished ones after them, struck through.
 - Tap an item to tick or untick it. Long-press it for **Edit** and **Delete**. Delete shows **Undo** for a while.
 - The menu (⋮) has **Delete finished**, as `todo clear` does, with Undo too.
 - The list follows changes made from the prompt, the widget or a script.
+- Back closes the window.
 
 ## Notes
 
@@ -48,11 +50,13 @@ notes rm 2                # delete
 ```
 
 Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**. Tap the
-**Note saved** line that `note` prints to open that note in the Notes screen.
+**Note saved** line that `note` prints to open that note in the Notes window.
 
 ### Notes screen
 
-`gui notes` opens your notes on a screen of their own:
+`gui notes` opens your notes in a window of their own, with its own card in Recents. Going home leaves
+it open, the note you were writing too: switch back to it from Recents, or with `gui notes` again. It
+can share the screen with home or another app in split screen.
 
 - The list shows each note's first line, up to two lines of the rest, and when it was last edited.
   The most recently edited note is on top. **Search notes** keeps the notes with every word you type.
@@ -60,7 +64,7 @@ Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**.
   the rest is the note. It saves as you type, and when you leave.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
-- Back goes from a note to the list, and from the list home.
+- Back goes from a note to the list, and from the list it closes the window.
 
 ## Reminders
 

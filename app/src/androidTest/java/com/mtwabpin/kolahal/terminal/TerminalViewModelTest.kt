@@ -412,6 +412,7 @@ class TerminalViewModelTest {
     fun aWholeGuiPageRunsWithoutEnter() {
         config.set(Keys.LAUNCH_INSTANT, InstantRun.ALL)
         val vm = home()
+        val sent = events(vm)
         try {
             for (n in 1..<"gui todo".length) {
                 vm.typed("gui todo".take(n))
@@ -420,8 +421,7 @@ class TerminalViewModelTest {
             vm.typed("gui todo")
             assertEquals("", vm.input.text)
             waitUntil("gui todo run") { added().any { it.kind == LogKind.COMMAND && it.text == "gui todo" } }
-            waitUntil("the todo screen") { vm.screen.value == Screen.TODO }
-            main { vm.openScreen(Screen.TERMINAL) }
+            waitUntil("the todo window") { UiEvent.OpenWindow(GuiWindow.TODO) in sent }
             assertTrue(config.set(Keys.COMMANDS_OFF, "scripts"))
             vm.typed("gui scripts")
             assertEquals("gui scripts", vm.input.text)

@@ -23,11 +23,11 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The Notes screen's editor (`gui notes`): which note is open, and its saves. The view model holds one.
+ * The Notes window's editor (`gui notes`): which note is open, and its saves. [NotesViewModel] holds one.
  * - The open note is a [Draft]: its title and body fields' text. It lives here, not on the screen,
  *   so a save when the screen goes away still has it.
  * - What is typed is saved [SAVE_AFTER] after the last key, and when the editor closes ([close]):
- *   Back, Home, another screen. The view model saves it too when the app goes to the background ([flush]).
+ *   Back, or the window closing. The window saves it too when it goes to the background ([flush]).
  * - A save writes the one note. Nothing reads the whole list while a note is typed.
  * - A new note left empty is not kept. An existing note emptied and left is deleted, with Undo, as
  *   Delete in the menu does ([delete]).
@@ -35,11 +35,9 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class NoteActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the editor needs from the view model. */
-    interface Host {
-        /** Shows [text] on the GUI pages, with Undo when [undo] is given, and writes it in the log. */
-        fun notice(text: String, undo: (() -> Unit)? = null)
-
-        fun openScreen(screen: Screen)
+    fun interface Host {
+        /** Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log. */
+        fun notice(text: String, undo: (() -> Unit)?)
     }
 
     private val store = NoteStore.get(context)
@@ -85,15 +83,14 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
     fun open(note: Note) = show(Draft(note))
 
     /**
-     * Opens note [id] in the editor, and the Notes screen with it: a tap on the line `note <text>`
-     * printed. A note deleted since says so instead.
+     * Opens note [id] in the editor: a tap on the line `note <text>` printed, which opened the Notes
+     * window. A note deleted since says so instead.
      */
     fun openById(id: Long) {
         scope.launch {
             val note = withContext(writes) { runCatching { store.byId(id) }.getOrNull() }
-            if (note == null) return@launch host.notice("Note not found\nIt was deleted")
+            if (note == null) return@launch host.notice("Note not found\nIt was deleted", undo = null)
             open(note)
-            host.openScreen(Screen.NOTES)
         }
     }
 
@@ -133,7 +130,7 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
                 // One made in this editor and emptied again is dropped as a new empty one is.
                 d.saved?.takeIf { d.start != null }
             } ?: return@launch
-            host.notice("Deleted empty note", undo = { putBack(gone) })
+            host.notice("Deleted empty note") { putBack(gone) }
         }
     }
 
@@ -151,7 +148,7 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
                 if (NoteText.isBlank(title, body)) saved
                 else saved.copy(text = NoteText.join(title, body), updated = System.currentTimeMillis())
             } ?: return@launch
-            host.notice("Deleted note", undo = { putBack(gone) })
+            host.notice("Deleted note") { putBack(gone) }
         }
     }
 

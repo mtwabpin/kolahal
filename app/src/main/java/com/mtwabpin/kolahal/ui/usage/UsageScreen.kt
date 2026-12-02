@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
@@ -78,7 +77,8 @@ internal fun intervalLabel(level: Level): String = when (level) {
 }
 
 /**
- * Usage (`gui usage`): Android's own usage buckets, as Android keeps them ([AndroidBuckets]), in UTC.
+ * Usage (`gui usage`), in its window of its own ([UsageActivity]): Android's own usage buckets, as
+ * Android keeps them ([AndroidBuckets]), in UTC. Back on the list closes the window ([onClose]).
  * - Day, Week, Month or Year picks Android's interval. A chart has a bar for each of its buckets,
  *   the oldest first: its screen-on time. A tap on a bar picks that bucket; the newest is picked first.
  * - Under the chart, the picked bucket: its range, its screen-on time, unlocks, screen-ons and
@@ -92,10 +92,10 @@ internal fun intervalLabel(level: Level): String = when (level) {
  * `usage` and the Screen time card count from local midnight instead; this screen doesn't change them.
  */
 @Composable
-internal fun UsageScreen(vm: TerminalViewModel, source: BucketSource? = null) {
+internal fun UsageScreen(onClose: () -> Unit, source: BucketSource? = null) {
     val context = LocalContext.current
     val read = remember(source) { source ?: AndroidBucketSource(context) }
-    UsagePages(read, onBack = vm::closeScreen)
+    UsagePages(read, onBack = onClose)
 }
 
 /** What was read for one interval: its [buckets], the newest first, and [now], when. */
