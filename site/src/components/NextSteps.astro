@@ -4,11 +4,15 @@
  * with an arrow at the end (↗ for another site). It reads on the page's ground and on a sheet.
  */
 import { external } from '../links';
-import { DIRECT_DOWNLOADS } from '../release';
+import { DIRECT_DOWNLOADS, PLAY_PUBLIC, PLAY_STORE } from '../release';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** Install: the Play Store page once Kolahal is public there (release.ts), else the install page. */
+const INSTALL = PLAY_PUBLIC
+	? { name: 'Install', text: 'Get it on Google Play; the tour opens the first time', href: PLAY_STORE, external: true }
+	: { name: 'Install', text: DIRECT_DOWNLOADS ? 'Download and install; the tour opens the first time' : 'Join the alpha test on Google Play; the tour opens the first time', href: `${base}/getting-started/install/` };
 const ROWS: { name: string; text: string; href: string; external?: boolean }[] = [
-	{ name: 'Install', text: DIRECT_DOWNLOADS ? 'Download and install; the tour opens the first time' : 'Join the alpha test on Google Play; the tour opens the first time', href: `${base}/getting-started/install/` },
+	INSTALL,
 	{ name: 'Basics', text: 'Suggestions, the key bar, tap and long-press, shortcuts', href: `${base}/getting-started/basics/` },
 	{ name: 'Scripts', text: 'The scripting overview, the API and the library', href: `${base}/scripting/overview/` },
 	{ name: 'Commands', text: 'Every built-in command', href: `${base}/reference/commands/` },

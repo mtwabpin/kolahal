@@ -5,15 +5,28 @@ slug: getting-started/install
 ---
 
 import { VERSION } from '../../../release';
+import PlayPublic from '../../../components/PlayPublic.astro';
 
-{/* While DIRECT_DOWNLOADS is off (src/release.ts), this page replaces install.mdx. */}
+{/* While DIRECT_DOWNLOADS is off (src/release.ts), this page replaces install.mdx. Its parts for the closed
+    test and for Kolahal public on Google Play follow PLAY_PUBLIC (<PlayPublic>, and routeData.ts for the description). */}
 
 Kolahal (package `com.mtwabpin.kolahal`) needs **Android 9 (API 28) or newer**.
+
+<PlayPublic off>
 
 Kolahal is in alpha testing on Google Play. To install it, join the test and install it from the Play Store.
 The newest release is Kolahal {VERSION}.
 
+</PlayPublic>
+<PlayPublic>
+
+Install Kolahal from Google Play. The newest release is Kolahal {VERSION}.
+
+</PlayPublic>
+
 ## Install from Google Play
+
+<PlayPublic off>
 
 1. **Join the group** [groups.google.com/g/kolahal](https://groups.google.com/g/kolahal). Use the
    Google account that your phone's Play Store uses. Google Play uses the group to know who the testers
@@ -25,16 +38,38 @@ The newest release is Kolahal {VERSION}.
    [Play Store page](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal). After step 2, it can
    take a few minutes before Kolahal appears there.
 
+</PlayPublic>
+<PlayPublic>
+
+Open Kolahal's [Play Store page](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal) on your phone
+and tap **Install**.
+
+</PlayPublic>
+
 Kolahal updates through the Play Store, like any other app.
+
+<PlayPublic off>
 
 Please keep it installed for 14 days. Google Play releases Kolahal to everyone only after at least 12 testers
 keep it for 14 days in a row. [Test on Google Play](/getting-started/play-testing/) explains the test, how to
 send feedback and how to leave.
 
+</PlayPublic>
+
 ## The Play build
+
+<PlayPublic off>
 
 The alpha test installs the Play build, the version of Kolahal for Google Play. Because of Google Play's rules,
 it is different from the full build in these ways:
+
+</PlayPublic>
+<PlayPublic>
+
+Google Play installs the Play build, the version of Kolahal for Google Play. Because of Google Play's rules,
+it is different from the full build in these ways:
+
+</PlayPublic>
 
 - **No call log.** Play doesn't let a launcher read the call log. So the Play build has no calls in the log and no `calls`.
 - **No contacts permission.** Play requires apps to use Android's contact picker when the picker is enough. So `call`, `sms` and `contacts` open the picker and remember who you pick ([People](/guides/people/#in-the-play-build)).

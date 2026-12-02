@@ -1,13 +1,13 @@
 ---
 /**
- * Starlight Banner override. During the alpha test (DIRECT_DOWNLOADS off, release.ts), every page but the alpha
- * test's own opens with one quiet line about it, with a small label. Otherwise, Starlight's banner.
+ * Starlight Banner override. During the alpha test (DIRECT_DOWNLOADS and PLAY_PUBLIC off, release.ts), every page
+ * but the alpha test's own opens with one quiet line about it, with a small label. Otherwise, Starlight's banner.
  */
 import Default from '@astrojs/starlight/components/Banner.astro';
-import { DIRECT_DOWNLOADS } from '../release';
+import { DIRECT_DOWNLOADS, PLAY_PUBLIC } from '../release';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const show = !DIRECT_DOWNLOADS && Astro.locals.starlightRoute.id !== 'getting-started/play-testing';
+const show = !DIRECT_DOWNLOADS && !PLAY_PUBLIC && Astro.locals.starlightRoute.id !== 'getting-started/play-testing';
 ---
 
 {

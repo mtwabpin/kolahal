@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { satteri } from '@astrojs/markdown-satteri';
 import { canvaskit } from './src/tools/canvaskit.mjs';
+import { PLAY_PUBLIC } from './src/release.ts';
 
 // Where the site is published. For a fork, change these two values (or set the env vars):
 //   SITE  https://<github-user>.github.io
@@ -51,6 +52,9 @@ const baseLinks = {
 export default defineConfig({
 	site: SITE,
 	base: BASE,
+	// Once Kolahal is public on Google Play (release.ts), the closed test's page is gone: its address, linked
+	// from old posts and elsewhere, opens the install page.
+	redirects: PLAY_PUBLIC ? { '/getting-started/play-testing/': withBase('/getting-started/install/') } : {},
 	markdown: { processor: satteri({ hastPlugins: [baseLinks] }) },
 	integrations: [
 		canvaskit(),
@@ -73,6 +77,8 @@ export default defineConfig({
 				'./src/styles/tokens.css',
 				'./src/styles/site.css',
 			],
+			// Matches the install page's description to the site's state (src/routeData.ts).
+			routeMiddleware: './src/routeData.ts',
 			components: {
 				Banner: './src/components/Banner.astro',
 				EditLink: './src/components/EditLink.astro',
@@ -136,7 +142,7 @@ export default defineConfig({
 					label: 'Getting started',
 					items: [
 						{ slug: 'getting-started/install' },
-						{ slug: 'getting-started/play-testing' },
+						...(PLAY_PUBLIC ? [] : [{ slug: 'getting-started/play-testing' }]),
 						{ slug: 'tour', label: 'Tour' },
 						{ slug: 'getting-started/setup' },
 						{ slug: 'getting-started/parts' },

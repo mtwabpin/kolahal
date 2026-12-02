@@ -1,0 +1,15 @@
+---
+/**
+ * A part of a page that holds only once Kolahal is public on Google Play: shown only while PLAY_PUBLIC is on
+ * (release.ts). With `off`, the part is shown only while it is off, during the closed test. Like `<Downloads>`,
+ * for paragraphs and lists, not headings: a heading inside still shows in "On this page".
+ */
+import { PLAY_PUBLIC } from '../release';
+
+interface Props {
+	off?: boolean;
+}
+const show = Astro.props.off ? !PLAY_PUBLIC : PLAY_PUBLIC;
+---
+
+{show && <slot />}

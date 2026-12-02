@@ -5,6 +5,9 @@ description: Download the Kolahal APK or build it from source, then make it your
 
 import { Code, LinkButton } from '@astrojs/starlight/components';
 import { APK, PLAY_APK, RELEASES, VERSION } from '../../../release';
+import PlayPublic from '../../../components/PlayPublic.astro';
+
+{/* The sentences about Google Play follow PLAY_PUBLIC (src/release.ts): the closed test, or Kolahal public there. */}
 
 Kolahal (package `com.mtwabpin.kolahal`) needs **Android 9 (API 28) or newer**.
 
@@ -25,7 +28,16 @@ You can find release notes and older versions on the [releases page](https://git
 Both APKs have the same package name and the same signing key. So you can install either one over the other,
 or over an earlier version (0.3.1 or later), and you keep your data. Next, [sideload the APK](#sideload-the-apk).
 
+<PlayPublic off>
+
 Kolahal is also in a closed test on Google Play. If you want to install it from the Play Store and help release it to everyone, [join the test](/getting-started/play-testing/).
+
+</PlayPublic>
+<PlayPublic>
+
+Kolahal is also on [Google Play](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal). From there you get the Play build, and it updates through the Play Store.
+
+</PlayPublic>
 
 ### If Play Protect blocks it
 
@@ -41,7 +53,16 @@ To install Kolahal anyway, do one of these:
 - Turn off **Play Store → profile → Play Protect → ⚙︎ → Scan apps with Play Protect**, install Kolahal, then turn the setting back on.
 - Use `adb install`.
 
+<PlayPublic off>
+
 When Kolahal is on Google Play, you can install it from there and Play Protect won't block it.
+
+</PlayPublic>
+<PlayPublic>
+
+Or install Kolahal from [Google Play](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal). Play Protect doesn't block it there.
+
+</PlayPublic>
 
 ### Updating
 
@@ -71,7 +92,16 @@ If you used the lite APK, install the Play build. It is the closest to the lite 
 
 ### The Play build
 
+<PlayPublic off>
+
 The Play build is the version for Google Play, where Kolahal will be available soon. Each release includes its APK.
+
+</PlayPublic>
+<PlayPublic>
+
+The Play build is the version on [Google Play](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal). Each release includes its APK.
+
+</PlayPublic>
 
 Because of Google Play's rules, the Play build is different from the full build in these ways:
 
