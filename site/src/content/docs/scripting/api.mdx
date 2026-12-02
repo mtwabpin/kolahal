@@ -3123,7 +3123,7 @@ What a description keeps, and what it refuses.
 | `sky`: `phases` | 4 phases | the first 4 are kept |
 | `staleAfter` | 60 to 604800 seconds | held between them |
 | `refresh` | 10 to 3600 seconds | held between them |
-| A tap's `args` | 200 characters | cut |
+| A tap's `args` | 200 characters | an error: args are never cut; keep the long part in `store` |
 | A tap's `url` | 2000 characters | an error: a link is never cut |
 | A tap's `label` | 24 characters | cut |
 | Taps on one card, row, button or event | one run in 2 seconds | one tap waits and runs when the 2 seconds are over; more are ignored |

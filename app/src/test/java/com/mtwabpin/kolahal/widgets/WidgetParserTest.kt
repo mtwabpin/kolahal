@@ -1389,13 +1389,12 @@ class WidgetParserTest {
         val spec = stat(
             "title" to long,
             "icon" to "Abcdef",
-            "tap" to mapOf("args" to long, "label" to long)
+            "tap" to mapOf("args" to "", "label" to long)
         )
         assertEquals("x".repeat(39) + "…", spec.base.title)
         // An icon is cut with no "…".
         assertEquals("Abcd", spec.base.icon)
         assertEquals("x".repeat(23) + "…", spec.base.tap!!.label)
-        assertEquals("x".repeat(199) + "…", spec.base.tap!!.args)
         val text =
             parse(mapOf("text" to long, "caption" to long), WidgetKind.TEXT) as WidgetSpec.Text
         assertEquals("x".repeat(499) + "…", text.text)
@@ -1403,6 +1402,20 @@ class WidgetParserTest {
         // At the limit, nothing is cut.
         assertEquals("y".repeat(40), stat("title" to "y".repeat(40)).base.title)
         assertEquals("☀️🌧", stat("icon" to "☀️🌧").base.icon)
+    }
+
+    /**
+     * A tap's args are never cut: a cut "open <link>" would run with other args. 200 characters
+     * pass whole; one more is an error that says where the long part goes.
+     */
+    @Test
+    fun aTapsArgsAreNeverCut() {
+        val most = "open " + "x".repeat(WidgetParser.MAX_ARGS - 5)
+        assertEquals(most, stat("tap" to mapOf("args" to most)).base.tap!!.args)
+        assertEquals(
+            "widget: tap: args is over 200 characters: keep the long part in store and pass its key",
+            refused(mapOf("value" to 1, "tap" to mapOf("args" to most + "y")))
+        )
     }
 
     /** A cut never ends in half an emoji. */

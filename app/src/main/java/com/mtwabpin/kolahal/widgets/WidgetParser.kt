@@ -1083,11 +1083,12 @@ object WidgetParser {
             } ?: false
             return when {
                 t.has("args") && t.has("url") -> t.fail("give args or url, not both")
-                t.has("args") -> WidgetTap(
-                    args = t.need("args", MAX_ARGS, "the arguments"),
-                    label = label,
-                    toLog = toLog
-                )
+                t.has("args") -> {
+                    // Never cut, as a link isn't: a cut "open <link>" would run with other args.
+                    val args = t.need("args", Int.MAX_VALUE, "the arguments")
+                    if (args.length > MAX_ARGS) t.fail("args is over $MAX_ARGS characters: keep the long part in store and pass its key")
+                    WidgetTap(args = args, label = label, toLog = toLog)
+                }
 
                 t.has("url") -> {
                     if (toLog) t.fail("page goes with args, not with url")
