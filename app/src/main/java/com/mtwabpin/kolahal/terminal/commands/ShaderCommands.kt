@@ -464,12 +464,14 @@ class ShaderCommands(
          * What completes the last word of `shader …`: the subcommands and shaders, then the shaders of
          * the subcommand, then a shader's parameters and what they can be. [shared]: the shared shaders, as
          * far as they are known ([ScriptSources.ref]). [values]: the values to follow. [params]: a shader's parameters.
+         * [once]: the one-off shaders, all `play` offers, as `play` refuses the rest ([notOnce]); asked only after `play`.
          */
         fun completions(
             parts: List<String>,
             shared: List<String> = emptyList(),
             values: () -> List<String> = { emptyList() },
             params: (String) -> List<ShaderParam> = { emptyList() },
+            once: () -> List<String> = { emptyList() },
         ): List<String> = when {
             parts.size == 4 && parts[1] in setOf("set", "reset", "follow") -> params(parts[2]).map { it.name }
             parts.size == 5 && parts[1] == "follow" ->
@@ -485,6 +487,7 @@ class ShaderCommands(
             parts[1] in setOf("rm", "delete") -> Shaders.userNames
             // A template's name makes a shader of the user's from it.
             parts[1] == "save" -> Shaders.names + ShaderCatalog.TEMPLATES.filter { it !in Shaders.names }
+            parts[1] == "play" -> once()
             parts[1] in TAKE_NAME -> Shaders.names
             else -> emptyList()
         }

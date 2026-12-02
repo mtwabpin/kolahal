@@ -522,6 +522,19 @@ class Completer(private val context: Context, private val data: Data) {
         return emptyList()
     }
 
+    /** The one-off shaders, read off the main thread once for each version of the shader files. */
+    private val onceRead = ReadAtVersion<List<String>>()
+
+    /** What `shader play` offers, the shaders with `@once` ([Shaders.once]): none until it is read. */
+    private fun onceShaders(): List<String> {
+        val version = Shaders.version.value
+        onceRead.get(version, "once")?.let { return it }
+        loadSoon("once-shaders") {
+            onceRead.put(version, "once", Shaders.names.filter { runCatching { Shaders.once(context, it) }.getOrDefault(false) })
+        }
+        return emptyList()
+    }
+
     /**
      * The values a shader's parameter can follow, and the list of scripts ([Data.scripts]) they were read
      * for: a new list reads them again.
@@ -849,7 +862,9 @@ class Completer(private val context: Context, private val data: Data) {
                 .map { Suggestion.Completion(it, "$head $it") }
 
             // `shader c`: its subcommands and the shaders; `shader use c`: the shaders.
-            "shader" -> ShaderCommands.completions(parts.map { it.lowercase() }, data.sharedShaders, { valueIds(scriptList) }) { shaderParams(it) }
+            "shader" -> ShaderCommands.completions(
+                parts.map { it.lowercase() }, data.sharedShaders, { valueIds(scriptList) }, { shaderParams(it) }, ::onceShaders,
+            )
                 .filter { it.starts(last) }
                 .map {
                     val sub = parts.size == 2 && it in ShaderCommands.SUBCOMMANDS
