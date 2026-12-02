@@ -415,10 +415,11 @@ taken out of the Play build again.
 ** Taking the captures again
 
 On the emulator only, never a phone, with =adb -s emulator-5554= for every command (a phone may be
-attached too). They were taken on 24 November 2026 with the debug build of 0.5.17 (the full build,
-package =com.mtwabpin.kolahal.debug=); what the Play build lacked then (the screen lock, calls in the log,
-=update=) is kept out of them. With the Play build (=./gradlew -PplayApk :app:assemblePlay=) the
-steps are the same with its package name.
+attached too). They were taken on 2 December 2026 with the debug build of 0.5.30 (the full build,
+package =com.mtwabpin.kolahal.debug=); what the Play build lacks (calls in the log, =update=) is kept out
+of them. The candle (=scene-candle-screen-time=) is still the one from 24 November 2026 (0.5.17): on the
+debug build =usage= names the app "Kolahal debug", so take it again with the Play build. With the Play
+build (=./gradlew -PplayApk :app:assemblePlay=) the steps are the same with its package name.
 
 The emulator: =sdk_gphone64_x86_64= (Android 16, API 36, Google Play image), 1080 × 2400 at 420 dpi
 (=wm size=), gesture navigation, the host's GPU (shaders draw), animations off (the device tests
