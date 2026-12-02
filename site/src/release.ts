@@ -26,3 +26,27 @@ const DIRECT_DOWNLOADS_ON = false;
 
 const override = import.meta.env.PUBLIC_DIRECT_DOWNLOADS;
 export const DIRECT_DOWNLOADS: boolean = override === 'true' ? true : override === 'false' ? false : DIRECT_DOWNLOADS_ON;
+
+/** Kolahal's page on the Play Store. */
+export const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal';
+
+/**
+ * Whether Kolahal is public on Google Play (in production), not only in the closed test. Independent of
+ * DIRECT_DOWNLOADS: all four pairs work. Turn it on once Google has approved production and the release is out
+ * there (docs/release/README.org → Going public). With it on:
+ * - no banner about the test (components/Banner.astro);
+ * - the home page's first button and its Install row go to the Play Store page (Hero.astro, NextSteps.astro);
+ * - the install page says to install from Google Play: `<PlayPublic>` shows or hides a part of a page
+ *   (components/PlayPublic.astro), and routeData.ts gives the page a description to match;
+ * - the test's page (getting-started/play-testing) is left out of the site and the sidebar, and its address
+ *   sends people to the install page (content.config.ts, astro.config.mjs);
+ * - the release workflow links the Play Store page instead of the test: .github/workflows/release.yml reads
+ *   the line below, so keep its form, `const PLAY_PUBLIC_ON = true;` or `= false;`.
+ *
+ * To preview the other state without changing this file: `PUBLIC_PLAY_PUBLIC=true pnpm build` (or `=false`).
+ */
+const PLAY_PUBLIC_ON = false;
+
+// process.env too: astro.config.mjs reads this file as well, and its import.meta.env has no PUBLIC_ values.
+const playOverride = import.meta.env.PUBLIC_PLAY_PUBLIC ?? process.env.PUBLIC_PLAY_PUBLIC;
+export const PLAY_PUBLIC: boolean = playOverride === 'true' ? true : playOverride === 'false' ? false : PLAY_PUBLIC_ON;

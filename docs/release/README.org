@@ -152,6 +152,24 @@ the last version's branch when the work starts), and =kolahal-scripts-template= 
 changes. Both are pushed then, not at the release: the site publishes each version branch in a
 folder of its own, so nothing reaches an older Kolahal.
 
+* Going public
+
+Kolahal is in a closed test on Google Play until Google approves it for production. Then, in order:
+
+1. Google approves production access in Play Console.
+2. In Play Console, promote the closed test's release to production and roll it out. Wait until the
+   store page installs it for anyone.
+3. Flip the switch: =PLAY_PUBLIC_ON= to =true= in =site/src/release.ts=. The website loses the test's
+   banner and its page (the page's address opens the install page), and its buttons go to the Play
+   Store page. The Release workflow reads the same line, so the GitHub release and the Discord post
+   link the store page too. The APKs on GitHub are a separate switch: =DIRECT_DOWNLOADS_ON= there,
+   with =PUBLISH_APKS= in =release.yml=.
+4. In the same commit, the wording that can't follow the switch: README.org (Status and Get it),
+   the website's security page (=reference/security.mdx=) and this file's test wording.
+5. Push it to master; the Website workflow deploys the site.
+6. Later releases still go to =PLAY_TRACK= (alpha when unset): set it to =production= to send each
+   release to everyone, or promote each one in Play Console.
+
 * History
 
 - 0.1.0 to 0.3.0 were built on the maintainer's computer and published by hand with =gh=. Their

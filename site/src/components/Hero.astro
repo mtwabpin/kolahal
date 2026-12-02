@@ -16,7 +16,8 @@
  * The phone: the capture `shots/hero/<scene>-<light|dark>.png` (CAPTURES.md) in a phone's frame;
  * until it is there, the drawn stand-in (ScenePhone).
  *
- * - The first button: the APK while the site offers it, else the test on Google Play (release.ts).
+ * - The first button: the Play Store page once Kolahal is public there, else the APK while the site offers it,
+ *   else the test on Google Play (release.ts).
  *   Then the front matter's actions, then "Take the tour" (/tour/).
  * - Any other page with a hero (Starlight's 404) gets its title, tagline and actions only.
  * - On this page only, the header is see-through over the scene and fills in as the page scrolls
@@ -39,7 +40,7 @@ import pondTall from '../assets/scenes/pond.webp';
 import mountainsDarkTall from '../assets/scenes/mountains-dark.webp';
 import dunesDarkTall from '../assets/scenes/dunes-dark.webp';
 import { asset } from '../shots';
-import { APK, DIRECT_DOWNLOADS, PLAY_APK, VERSION } from '../release';
+import { APK, DIRECT_DOWNLOADS, PLAY_APK, PLAY_PUBLIC, PLAY_STORE, VERSION } from '../release';
 import { external } from '../links';
 
 const { data, id } = Astro.locals.starlightRoute.entry;
@@ -111,7 +112,9 @@ const layers = await Promise.all(
 			<h1 id="_top" data-page-title set:html={title} />
 			{tagline && <p class="s-tagline" set:html={tagline} />}
 			<div class="s-actions">
-				{DIRECT_DOWNLOADS ? (
+				{PLAY_PUBLIC ? (
+					<SceneButton href={PLAY_STORE} variant="filled" icon="arrow">Get it on Google Play</SceneButton>
+				) : DIRECT_DOWNLOADS ? (
 					<SceneButton href={APK} variant="filled" icon="download">Download the APK</SceneButton>
 				) : (
 					<SceneButton href={withBase('/getting-started/play-testing/')} variant="filled" icon="arrow">Join the test on Google Play</SceneButton>
@@ -121,7 +124,11 @@ const layers = await Promise.all(
 				))}
 				<SceneButton href={withBase('/tour/')} variant="plain">Take the tour</SceneButton>
 			</div>
-			{DIRECT_DOWNLOADS ? (
+			{PLAY_PUBLIC ? (
+				<p class="s-note">
+					Kolahal {VERSION} · Android 9 or newer{DIRECT_DOWNLOADS && <> · or <a href={APK} {...external(APK)}>download the APK</a></>}
+				</p>
+			) : DIRECT_DOWNLOADS ? (
 				<p class="s-note">
 					Kolahal {VERSION} · Android 9 or newer · the <a href={PLAY_APK} {...external(PLAY_APK)}>Play build</a> if Play Protect blocks this one
 				</p>

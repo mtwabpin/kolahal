@@ -33,7 +33,11 @@ env:
   # Off until Kolahal is public on Google Play: people install it from there. The APKs are still built
   # and checked. Turn it on together with DIRECT_DOWNLOADS_ON in site/src/release.ts.
   PUBLISH_APKS: 'false'
+  # Where the release notes and the Discord post send people for Google Play: the closed test, or the Play
+  # Store page once Kolahal is public there. Which one follows PLAY_PUBLIC_ON in site/src/release.ts, the
+  # website's switch, read in the first check below: flipping that one line changes both.
   PLAY_TEST: https://mtwabpin.github.io/kolahal/getting-started/play-testing/
+  PLAY_STORE: https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal
 
 concurrency:
   group: release
@@ -86,6 +90,13 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          # Whether Kolahal is public on Google Play: the website's switch (env above).
+          play_public=$(sed -n 's/^const PLAY_PUBLIC_ON = \(true\|false\);$/\1/p' site/src/release.ts)
+          if [ -z "$play_public" ]; then
+            echo "::error::site/src/release.ts has no line 'const PLAY_PUBLIC_ON = true;' or '= false;'."
+            exit 1
+          fi
+          echo "PLAY_PUBLIC=$play_public" >> "$GITHUB_ENV"
 
       - name: Signing keys
         env:
@@ -154,8 +165,17 @@ jobs:
           # R8's names for each build, to read crash traces with retrace.
           (cd app/build/outputs/mapping && zip -qr "$GITHUB_WORKSPACE/out/kolahal-$VERSION-mapping.zip" release play)
           cp "docs/release/notes/$VERSION.md" out/notes.md
-          if [ "$PUBLISH_APKS" = true ]; then
-            # shellcheck disable=SC2016  # the backticks are Markdown, not a command
+          if [ "$PLAY_PUBLIC" = true ]; then
+            printf '\n\nGet it on [Google Play](%s).' "$PLAY_STORE" >> out/notes.md
+            if [ "$PUBLISH_APKS" = true ]; then
+              # shellcheck disable=SC2016  # the backticks are Markdown, not a command
+              printf ' Both APKs and the Play bundle are built from `%s`, the commit this tag points to.\n' "${GITHUB_SHA::7}" >> out/notes.md
+            else
+              # shellcheck disable=SC2016
+              printf ' The Play bundle is built from `%s`, the commit this tag points to.\n' "${GITHUB_SHA::7}" >> out/notes.md
+            fi
+          elif [ "$PUBLISH_APKS" = true ]; then
+            # shellcheck disable=SC2016
             printf '\n\nBoth APKs and the Play bundle are built from `%s`, the commit this tag points to.\n' "${GITHUB_SHA::7}" >> out/notes.md
           else
             # shellcheck disable=SC2016
@@ -190,9 +210,12 @@ jobs:
             if [ -s "$notes" ]; then echo; cat "$notes"; fi
             echo
             # <…> keeps Discord from adding a preview card under each link.
+            if [ "$PLAY_PUBLIC" = true ]; then
+              echo "Get it on Google Play: <$PLAY_STORE>"
+            fi
             if [ "$PUBLISH_APKS" = true ]; then
               echo "Download the APK: <$apk>"
-            else
+            elif [ "$PLAY_PUBLIC" != true ]; then
               echo "Get it on Google Play: <$PLAY_TEST>"
             fi
             echo "All changes: <$page>"
