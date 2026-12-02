@@ -227,6 +227,12 @@ the badge on work and private apps, and American spelling): Play Console has the
 until this one is pasted again.
 On 26 November 2026 the screen lock's line went in under BY TOUCH, and six lines were made shorter
 to stay under 4000 (the feed reader, the widgets, the status line, the ready-made scripts, the shaders, the sliders).
+On 2 December 2026 the full description caught up with the app: the opening and the selector's line
+say to turn the app selector on, and the header's swipe applies only while the header shows (both are
+off at first); Notes, To-dos and Usage went in with their =gui= commands, and the windows of their
+own that they and the script and shader editors open in (Recents, split screen); the ready-made
+scripts are 39, not 57 (that counted the 18 templates). Web search went out, and seven lines were
+made shorter to make room. Play Console has the older text until this one is pasted again.
 
 App name (30 characters at most; this is 27):
 
@@ -253,32 +259,32 @@ standard punctuation; no capitals for emphasis; no claims ("best", "new", "#1"),
 Full description:
 
 #+begin_example
-Kolahal is a home screen made for touch and typing. Slide a thumb along the edge of the screen to any app, or type part of its name and press Enter. What you run stays in a log you can tap, swipe and long-press, and everything else is a short command away.
+Kolahal is a home screen made for touch and typing. Type part of an app's name and press Enter, or turn on the edge selector and slide a thumb to any app. What you run stays in a log you can tap, swipe and long-press, and everything else is a short command away.
 
 BY TOUCH
-• An app selector on the screen's edge: slide your thumb through all your apps and lift to open one.
+• Turn on the app selector on the screen's edge: slide your thumb through all your apps and lift to open one.
 • Tap a line of the log for its main action; long-press for copy, share, open, run again and more.
 • Swipe a line right to copy it, left to delete it.
-• Gestures that run any command: a double-tap, a swipe down on the header, a swipe up on the prompt.
+• Gestures that run any command: a double-tap, a swipe up on the prompt, a swipe down on the header if shown.
 • Up to five widgets pages a swipe away, and a touch key bar while you type.
+• Notes, to-dos, usage and the script and shader editors open in their own windows, for Recents and split screen.
 • Double-tap to lock the screen, with an optional accessibility service that only locks it.
 
 BY TYPING
-• Type any part of an app's name: the closest match sits right above your thumb.
+• The closest match to what you type sits right above your thumb.
 • Instant launch opens an app as soon as the letters match only that app.
-• With an empty prompt, your most-used apps are one tap away; pin favorites to keep them at the front.
+• With an empty prompt, your most-used and pinned apps are one tap away.
 • Aliases for anything you type often, app shortcuts, and every past command one ↑ away.
 
 ALSO IN THE LOG
 • App installs, updates and uninstalls show up as they happen.
-• If you allow it, your notifications show up too, with media controls for what's playing.
+• If you allow it, notifications show up too, with media controls for what's playing.
 
 LITTLE TOOLS BUILT IN
 • A calculator with units and currencies: = 2^10, = 5 km in mi, = 100 usd in eur
-• Web search with the engine you choose
 • Call and text people by name: pick them once from your contacts
-• To-dos, notes, reminders, timers and alarms, and your calendar's agenda
-• Screen time per app, unlocks and daily limits
+• Notes, to-dos, screen time with unlocks and daily limits: gui notes, gui todo, gui usage
+• Reminders, timers, alarms and your calendar's agenda
 • Torch, volume, ring mode, Do Not Disturb, brightness and rotation from the prompt
 • An RSS and Atom reader with unread counts and OPML import and export
 
@@ -288,16 +294,16 @@ WIDGETS
 • Each widget has its size, color and look, such as Bold, Shape or Poster.
 
 SCRIPTS IN LUA OR JAVASCRIPT
-• Run a script on a timer, at set times, or when something happens, such as an unlock or plugging in.
+• Run a script on a timer, at set times, or on an unlock, plugging in and more.
 • Make a script into a command of your own that takes arguments.
 • Pin a status line at the top, post a notification, fetch from the web.
-• Start from 57 ready-made scripts, such as weather and live scores, in an editor with completion.
+• Start from 39 ready-made scripts, such as weather, live scores and seven terminal screens, in an editor with completion.
 • Each script has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
 • On Android 13 and newer, 45 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
 • Some are drawn from your screen time and unlocks, such as a candle that burns down through the day.
-• Sliders change a shader and can follow the battery, the time of day or a value from a script.
+• Sliders change a shader, or follow the battery, the time of day or a script.
 • A scene can also be your phone's live wallpaper, and you can write shaders of your own.
 • Off by default: a word in a notification can play a shader over the app you're in. It needs "Display over other apps".
 
@@ -311,10 +317,10 @@ PRIVATE BY DESIGN
 • No account, no ads, no analytics: Kolahal sends nothing to its developer.
 • Everything stays on your phone, and backs up to one file that you keep.
 • Crash reports stay on your phone until you choose to email one.
-• Before you record or share the screen, one command replaces the text on home with random letters.
+• One command scrambles the text on home before you record or share the screen.
 
 WORK PROFILE AND PRIVATE SPACE
-• Their apps sit in the same list as yours, their icons badged, and you can pause or resume the work profile with a tap or a command.
+• Their apps sit in your list, badged; pause or resume the work profile with a tap or a command.
 
 The guide: mtwabpin.github.io/kolahal
 The source code: github.com/mtwabpin/kolahal
@@ -357,7 +363,7 @@ Sans, the title in Bricolage Grotesque, a sentence under it), and the phone in t
 phones show the app in its =rose-pine= theme, dark, and its light version (Rosé Pine Dawn) in the
 drafts named =-light=; every widget is in one of the looks Bold, Split or Shape, never Plain or
 Tonal (as on the website, =site/CAPTURES.md=). The words say what the
-website and the guide say: no claims, no "new", no calls to action. The store name stays "Kolahal:
+website and the guide say: no claims, no "new", no calls to action. The store name stays "Kolahal -
 Terminal Launcher"; the feature graphic shows "Kolahal", and its =c-dunes-name= variant adds
 "Terminal Launcher" under it.
 
@@ -544,6 +550,17 @@ step, after the GitHub release is out):
    The first ones on Play introduced Kolahal and how to start; later ones list what changed since
    the last one on Play.
 4. Roll out.
+
+On production: once Google approves the application for production, the first production release
+is a closed-test release promoted by hand (Play Console → Test and release → the release → Promote
+release → Production). After that there are two ways:
+
+- Keep uploading to =alpha= as now, and promote each release by hand when it should go to production.
+- Give the service account Play Console's *Release to production, exclude devices, and use Play App
+  Signing* permission for Kolahal and set =PLAY_TRACK= to =production=. Today it has only *Release
+  apps to testing tracks* (below). =tools/play-upload.sh= has no staged rollout: with
+  =PLAY_SEND_FOR_REVIEW= it sends the release as =completed=, to every user at once once approved;
+  without it, a draft, rolled out by hand (where Play Console can set a percentage).
 
 * Uploads from the workflow
 
