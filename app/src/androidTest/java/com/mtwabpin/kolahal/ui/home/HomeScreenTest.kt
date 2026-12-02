@@ -176,14 +176,17 @@ class HomeScreenTest {
         }
     }
 
-    /** The suggestions follow each key: read where they show, not by all of home, they still change as you type. */
+    /**
+     * The suggestions follow each key: read where they show, not by all of home, they still change as you type.
+     * A row is found by its name alone: another row's description can name it (`gui` lists settings and todo).
+     */
     @Test
     fun theSuggestionsFollowEachKey() {
         val vm = show(360.dp, 700.dp)
         fun suggested(text: String) = compose.onAllNodes(
             hasText(
                 text,
-                substring = true,
+                substring = false,
                 ignoreCase = true
             ) and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("suggestions")),
             useUnmergedTree = true,
