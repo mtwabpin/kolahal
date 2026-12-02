@@ -249,7 +249,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | a screen that has no place in Settings, in either home style: `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen). Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen); these three open only this way. `gui settings`, `gui scripts`, `gui shaders`, `gui feeds`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |

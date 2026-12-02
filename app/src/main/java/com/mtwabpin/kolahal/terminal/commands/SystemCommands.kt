@@ -277,12 +277,18 @@ class SystemCommands(
     }
 
     /**
-     * `gui <name>` opens a screen that only this command opens ([GuiScreens]), in either home style.
-     * `gui` alone lists them, a tap on one opens it.
+     * `gui <name>` opens one of [GuiScreens], in either home style. `gui` alone lists them, a tap on
+     * one opens it.
+     * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here.
+     * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
+     *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      */
-    fun gui(args: List<String>) {
-        val name = screenName("gui", "GUI", GuiScreens.ALL.map { it.name to it.what }, args) ?: return
-        GuiScreens.named(name)?.let { ui.openScreen(it.screen) }
+    fun gui(args: List<String>, off: Set<String>, run: (String) -> Unit) {
+        val offered = GuiScreens.offered(off)
+        val name = screenName("gui", "GUI", offered.map { it.name to it.what }, args) ?: return
+        val entry = offered.first { it.name == name }
+        val screen = entry.screen
+        if (screen != null) ui.openScreen(screen) else run(entry.name)
     }
 
     /**

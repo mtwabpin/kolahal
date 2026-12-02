@@ -839,8 +839,9 @@ class Completer(private val context: Context, private val data: Data) {
                 }
             }
 
-            // `gui n`: offer the screens' names.
-            "gui" -> GuiScreens.names.filter { it.starts(arg) }
+            // `gui n`: offer the screens' names, as `gui` lists them: a plain word turned off isn't one.
+            "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty()))
+                .map { it.name }.filter { it.starts(arg) }
                 .map { Suggestion.Completion(it, "$head $it") }
 
             // `tty m`: offer the screens' names.
