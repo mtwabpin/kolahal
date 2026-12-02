@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -322,7 +323,7 @@ internal fun rememberNoticeSnackbar(vm: TerminalViewModel): SnackbarHostState =
 
 /** The same, for a page that has only the [notices]. */
 @Composable
-internal fun rememberNoticeSnackbar(notices: StateFlow<TerminalViewModel.Notice?>): SnackbarHostState {
+internal fun rememberNoticeSnackbar(notices: StateFlow<Notice?>): SnackbarHostState {
     val notice by notices.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {

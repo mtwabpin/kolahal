@@ -1,0 +1,114 @@
+/**
+ * Manual Review - Pending
+ */
+package com.mtwabpin.kolahal.ui
+
+import android.content.res.Configuration
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
+import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.applyTermSettings
+import com.mtwabpin.kolahal.ui.theme.darkTheme
+import kotlinx.coroutines.launch
+
+/**
+ * A window of Kolahal's own beside home, as a separate app's would be: the text editor
+ * ([TextEditorActivity]) and the screens `gui` opens in a window ([GuiWindows]: Notes, Todo, Usage).
+ *
+ * Why windows of their own. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that is cleared
+ * when you press Home and is kept out of Recents, so a page inside it is lost when you leave, and only
+ * one page shows at a time. Each of these windows is a task of its own instead (the manifest gives it
+ * its own `taskAffinity`), with its own card in Recents. Going home closes none of them; Recents, the
+ * quick switch and split screen go between them and home.
+ *
+ * What this class does for each, so that it looks as home does:
+ * - The app's theme and font ([applyTermSettings]), when the window shows and at each settings change
+ *   while it shows. A window can be Kolahal's first in a new process (back from Recents after Android
+ *   closed it), so it applies them itself. While it is hidden it leaves them alone: home may be
+ *   showing a theme in Settings before it is kept.
+ * - The phone's dark mode and the wallpaper's colors (Material You), which Android reports as a
+ *   configuration change. `uiMode` and `assetsPaths` are in the manifest's `configChanges`, as for
+ *   home, so the window isn't built again for them, nor for a rotation or a resize.
+ * - The window's background in the theme's color, and the bars' icons dark on a light theme.
+ * - The bars that `screen.hide-bars` hides, as home hides them ([hiddenBars]), and in its sheets and
+ *   dialogs too ([DialogBars]).
+ * - Edge to edge: the content draws under the bars and keeps clear of them and of the keyboard itself.
+ *
+ * A subclass shows its screen with [setWindowContent], and closes with [close].
+ */
+abstract class WindowActivity : ComponentActivity(), HidesBars {
+    protected val config: Config by lazy { Config.get(this) }
+
+    /** What `screen.hide-bars` hides, as on home. */
+    override val hiddenBars: HiddenBars get() = HiddenBars.of(config[Keys.SCREEN_HIDE_BARS])
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        applyPhoneColors()
+        // A StateFlow gives its value at once, so this applies the theme at each start too.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { config.version.collect { applyTheme() } }
+        }
+    }
+
+    /** Shows [content] in the app's theme. */
+    protected fun setWindowContent(content: @Composable () -> Unit) {
+        setContent { KolahalTheme(content) }
+    }
+
+    /** Closes the window, and its card in Recents with it. */
+    protected fun close() = finishAndRemoveTask()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyPhoneColors()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Dialogs and other apps can bring the bars back, so they are hidden again, as on home.
+        if (hasFocus) applyBars()
+    }
+
+    /** The Material You theme takes its colors from the wallpaper, which Android reports as a configuration change. */
+    private fun applyPhoneColors() {
+        MaterialYouPalettes.refresh(this)
+        applyTheme()
+    }
+
+    /** The app's theme and font, as home applies them, on this window: its background and its bars. */
+    private fun applyTheme() {
+        applyTermSettings(this, config, darkTheme(config, resources.configuration))
+        window.setBackgroundDrawable(Term.bg.toArgb().toDrawable())
+        applyBars()
+    }
+
+    /** The bars' icons, dark on a light theme, and the bars that [hiddenBars] hides. */
+    private fun applyBars() {
+        val light = Term.bg.luminance() > 0.5f
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+        window.hideBars(hiddenBars)
+    }
+}

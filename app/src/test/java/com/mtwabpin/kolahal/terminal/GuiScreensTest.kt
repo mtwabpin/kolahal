@@ -2,7 +2,6 @@ package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
-import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -12,7 +11,7 @@ import org.junit.Test
 
 /**
  * The screens `gui <name>` opens: each named once and in the command's help. The ones only `gui`
- * opens are no tab of Settings; the others are a plain command that opens its screen.
+ * opens are each a window of their own; the others are a plain command that opens its screen.
  */
 class GuiScreensTest {
     private val spec = CommandCatalog.COMMANDS.single { it.name == "gui" }
@@ -28,19 +27,21 @@ class GuiScreensTest {
     }
 
     @Test
-    fun eachScreenHasOneNameAndOneScreen() {
+    fun eachScreenHasOneNameAndOneWindow() {
         assertEquals(GuiScreens.names, GuiScreens.names.distinct())
-        val screens = GuiScreens.ALL.mapNotNull { it.screen }
-        assertEquals(screens, screens.distinct())
+        val windows = GuiScreens.ALL.mapNotNull { it.window }
+        assertEquals(windows, windows.distinct())
+        // Every window is one that `gui` opens.
+        assertEquals(GuiWindow.entries.toSet(), windows.toSet())
         assertTrue(GuiScreens.names.all { it == it.lowercase() && ' ' !in it })
     }
 
-    /** Every entry resolves: to its own screen, or to a command of the catalog that CommandProcessor runs. */
+    /** Every entry resolves: to its own window, or to a command of the catalog that CommandProcessor runs. */
     @Test
     fun everyEntryResolves() {
         for (entry in GuiScreens.ALL) {
             assertEquals(entry, GuiScreens.named(entry.name))
-            if (entry.screen != null) continue
+            if (entry.window != null) continue
             val command = CommandCatalog.COMMANDS.singleOrNull { it.name == entry.name }
             assertNotNull("${entry.name} is a command", command)
             assertFalse("${entry.name} opens without arguments", command!!.usage.startsWith("${entry.name} <"))
@@ -58,14 +59,9 @@ class GuiScreensTest {
     @Test
     fun theHelpNamesEveryScreen() {
         for (name in GuiScreens.names) assertTrue("$name in: ${spec.help}", name in spec.help)
-        for (entry in GuiScreens.ALL.filter { it.screen != null }) {
+        for (entry in GuiScreens.ALL.filter { it.window != null }) {
             assertTrue("gui ${entry.name} in the uses", spec.uses.any { it.first == "gui ${entry.name}" })
         }
-    }
-
-    @Test
-    fun noScreenOnlyGuiOpensIsATabOfSettings() {
-        assertTrue(GuiScreens.ALL.none { it.screen != null && it.screen in FEATURE_TABS })
     }
 
     /** A plain word turned off (commands.off) isn't offered; the screens only `gui` opens always are. */
@@ -87,14 +83,14 @@ class GuiScreensTest {
 
     @Test
     fun aNameIsFoundWhateverItsCase() {
-        assertEquals(Screen.NOTES, GuiScreens.named("notes")?.screen)
-        assertEquals(Screen.NOTES, GuiScreens.named("Notes")?.screen)
-        assertEquals(Screen.TODO, GuiScreens.named("todo")?.screen)
-        assertEquals(Screen.TODO, GuiScreens.named("TODO")?.screen)
-        assertEquals(Screen.USAGE, GuiScreens.named("usage")?.screen)
-        assertEquals(Screen.USAGE, GuiScreens.named("Usage")?.screen)
+        assertEquals(GuiWindow.NOTES, GuiScreens.named("notes")?.window)
+        assertEquals(GuiWindow.NOTES, GuiScreens.named("Notes")?.window)
+        assertEquals(GuiWindow.TODO, GuiScreens.named("todo")?.window)
+        assertEquals(GuiWindow.TODO, GuiScreens.named("TODO")?.window)
+        assertEquals(GuiWindow.USAGE, GuiScreens.named("usage")?.window)
+        assertEquals(GuiWindow.USAGE, GuiScreens.named("Usage")?.window)
         assertEquals("scripts", GuiScreens.named("Scripts")?.name)
-        assertNull(GuiScreens.named("scripts")?.screen)
+        assertNull(GuiScreens.named("scripts")?.window)
         assertNull(GuiScreens.named("matrix"))
     }
 }

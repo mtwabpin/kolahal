@@ -1,6 +1,5 @@
 package com.mtwabpin.kolahal.ui.usage
 
-import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,9 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.terminal.Screen
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.AndroidBuckets.AppStat
 import com.mtwabpin.kolahal.usage.AndroidBuckets.EventStat
@@ -33,6 +29,7 @@ import com.mtwabpin.kolahal.usage.UsageLevels.Level
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,13 +44,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UsageScreenTest {
     @get:Rule
-    val vms = com.mtwabpin.kolahal.TestViewModels()
-
-    @get:Rule
     val compose = createComposeRule()
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private lateinit var vm: TerminalViewModel
+
+    @Volatile
+    private var closed = false
 
     private val min = 60_000L
     private val hour = 60 * min
@@ -137,9 +131,7 @@ class UsageScreenTest {
     }
 
     private fun show(source: Fake) {
-        vm = vms.terminal(app)
-        instrumentation.runOnMainSync { vm.openScreen(Screen.USAGE) }
-        compose.setContent { UsageScreen(vm, source) }
+        compose.setContent { UsageScreen(onClose = { closed = true }, source) }
     }
 
     private fun gone(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty()
@@ -262,6 +254,10 @@ class UsageScreenTest {
         scrollToTag("usage-bar-$before")
         compose.onNodeWithTag("usage-bar-$before").assertIsSelected()
         header.assert(!hasText("open", substring = true))
+        // Back on the list closes the window.
+        assertFalse(closed)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitFor("the window closes") { closed }
     }
 
     /** A Day bucket the event log covers has a timeline with its apps' key; one it doesn't cover has none. */

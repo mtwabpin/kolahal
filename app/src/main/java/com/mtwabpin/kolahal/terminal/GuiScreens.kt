@@ -4,29 +4,46 @@
 package com.mtwabpin.kolahal.terminal
 
 /**
+ * The screens that open in a window of their own, as a separate app would: Notes, Todo and Usage.
+ * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
+ *   nothing: Recents, the quick switch and split screen go between home and these windows.
+ * - Opening one again brings its window to the front as it was left. There is one window for each.
+ * - Back on its first page closes the window.
+ *
+ * Why not pages of home, as Settings is. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that
+ * is cleared on Home and kept out of Recents, so a page inside it is lost when you leave, and only one
+ * page shows at a time. Settings, Scripts, Shaders and the other pages that change home stay in home.
+ *
+ * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
+ */
+enum class GuiWindow { NOTES, TODO, USAGE }
+
+/**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
  * - `notes`, `todo` and `usage` open only this way: their plain words write in the log instead. They
- *   have no tab beside Settings and no row in it, and each is drawn with the same frame
- *   ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the title, and no tab bar.
+ *   have no tab beside Settings and no row in it. Each opens in a window of its own ([GuiWindow]),
+ *   drawn with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and
+ *   the title, and no tab bar.
  * - `settings`, `scripts`, `shaders`, `feeds`, `widgets`, `setup` and `tour` have a plain word that
  *   opens them too. `gui <name>` runs that word with no arguments, so both do the same thing; when
  *   the word is turned off (commands.off), `gui` doesn't offer or open it either.
  *
- * A new screen of the first kind is an entry with its [Screen] in [ALL], a value in [Screen] and its
- * branch in MainActivity, which the compiler asks for. One of the second kind is an entry without a
- * screen, named as its command. The `gui` command, its completion and its listing read [ALL].
+ * A new screen of the first kind is an entry with its [GuiWindow] in [ALL], a value in [GuiWindow],
+ * and its activity, which `ui/GuiWindows.kt` and the manifest name (docs/developing.org says how).
+ * One of the second kind is an entry without a window, named as its command. The `gui` command, its
+ * completion and its listing read [ALL].
  */
 object GuiScreens {
     /**
-     * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [screen]
-     * is the screen only `gui` opens; null when the plain command [name] opens it, and `gui` runs it.
+     * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [window]
+     * is the window only `gui` opens; null when the plain command [name] opens it, and `gui` runs it.
      */
-    data class Entry(val name: String, val what: String, val screen: Screen? = null)
+    data class Entry(val name: String, val what: String, val window: GuiWindow? = null)
 
     val ALL: List<Entry> = listOf(
-        Entry("notes", "Your notes, to read, search and edit", Screen.NOTES),
-        Entry("todo", "Your todo list, to tick, add and edit", Screen.TODO),
-        Entry("usage", "Android's usage buckets, as Android keeps them", Screen.USAGE),
+        Entry("notes", "Your notes, to read, search and edit", GuiWindow.NOTES),
+        Entry("todo", "Your todo list, to tick, add and edit", GuiWindow.TODO),
+        Entry("usage", "Android's usage buckets, as Android keeps them", GuiWindow.USAGE),
         Entry("settings", "Kolahal settings"),
         Entry("scripts", "Script manager: import files, timers"),
         Entry("shaders", "Shaders: use one, add your own, get more"),
@@ -44,5 +61,5 @@ object GuiScreens {
 
     /** The entries `gui` offers and opens while the commands in [off] are turned off: a plain word that is off isn't one. */
     fun offered(off: Set<String>): List<Entry> =
-        ALL.filter { it.screen != null || !com.mtwabpin.kolahal.commands.CommandsOff.isOff(it.name, off) }
+        ALL.filter { it.window != null || !com.mtwabpin.kolahal.commands.CommandsOff.isOff(it.name, off) }
 }

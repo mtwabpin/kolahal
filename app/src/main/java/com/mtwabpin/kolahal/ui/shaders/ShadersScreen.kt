@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
+import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -124,7 +125,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ShadersScreen(
     actions: ShaderActions,
-    notice: StateFlow<TerminalViewModel.Notice?>,
+    notice: StateFlow<Notice?>,
     open: (Screen) -> Unit,
     onBack: () -> Unit,
     peek: StateFlow<TerminalViewModel.Peek?> = remember { MutableStateFlow(null) },

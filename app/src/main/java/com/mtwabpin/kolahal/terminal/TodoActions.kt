@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * What the Todo screen (`gui todo`) does to the list. The view model holds one.
+ * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
  * - A tap ticks a todo or unticks it, as the widget and the log do ([toggle]).
  * - Delete and Delete finished show a notice with Undo, which puts the todos back in their places.
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 class TodoActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the screen needs from the view model. */
     fun interface Host {
-        /** Shows [text] on the GUI pages, with Undo when [undo] is given, and writes it in the log. */
+        /** Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log. */
         fun notice(text: String, undo: (() -> Unit)?)
     }
 

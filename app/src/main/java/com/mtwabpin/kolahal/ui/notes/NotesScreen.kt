@@ -57,7 +57,7 @@ import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.NoteText
 import com.mtwabpin.kolahal.terminal.NoteActions
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -72,18 +72,19 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 
 /**
- * Notes (`gui notes`): the list of notes, the most recently edited first, with a search, and the
- * editor of one note ([NoteActions]). Back goes from the editor to the list, and from the list home.
+ * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the most
+ * recently edited first, with a search, and the editor of one note ([NoteActions]). Back goes from
+ * the editor to the list, and from the list it closes the window ([onClose]).
  */
 @Composable
-internal fun NotesScreen(vm: TerminalViewModel) {
-    val actions = vm.noteActions
+internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
+    val actions = vm.actions
     val draft by actions.draft.collectAsStateWithLifecycle()
     // One for both pages: "Deleted note … Undo" shows on the list the editor closed to.
-    val snackbar = rememberNoticeSnackbar(vm)
+    val snackbar = rememberNoticeSnackbar(vm.notices.current)
     val open = draft
     if (open != null) NoteEditor(open, actions, snackbar)
-    else NotesList(actions, snackbar, onBack = vm::closeScreen)
+    else NotesList(actions, snackbar, onBack = onClose)
 }
 
 /**

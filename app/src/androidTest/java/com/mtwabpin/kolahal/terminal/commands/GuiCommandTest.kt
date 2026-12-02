@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,8 +22,9 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * `gui <name>` opens a screen only it opens, or does what the plain word does (`gui scripts` as `scripts`); `gui` alone
- * lists them, and `notes`, `todo` and `usage` still write in the log.
+ * `gui <name>` opens a window only it opens (Notes, Todo, Usage), or does what the plain word does
+ * (`gui scripts` as `scripts`); `gui` alone lists them, and `notes`, `todo` and `usage` still write
+ * in the log.
  */
 @RunWith(AndroidJUnit4::class)
 class GuiCommandTest {
@@ -34,9 +36,14 @@ class GuiCommandTest {
     @get:Rule
     val logLines = LogLinesSince()
     private val opened = CopyOnWriteArrayList<Screen>()
+    private val windows = CopyOnWriteArrayList<GuiWindow>()
     private val commands = CommandRunner(context, object : TerminalUiStub() {
         override fun openScreen(screen: Screen) {
             opened += screen
+        }
+
+        override fun openWindow(window: GuiWindow) {
+            windows += window
         }
     })
 
@@ -48,23 +55,24 @@ class GuiCommandTest {
     }
 
     @Test
-    fun guiNotesOpensTheNotesScreen() {
+    fun guiNotesOpensTheNotesWindow() {
         assertEquals(emptyList<String>(), commands.run("gui notes"))
-        assertEquals(listOf(Screen.NOTES), opened)
+        assertEquals(listOf(GuiWindow.NOTES), windows)
         commands.run("gui Notes")
-        assertEquals(listOf(Screen.NOTES, Screen.NOTES), opened)
+        assertEquals(listOf(GuiWindow.NOTES, GuiWindow.NOTES), windows)
+        assertEquals(emptyList<Screen>(), opened)
     }
 
     @Test
-    fun guiTodoOpensTheTodoScreen() {
+    fun guiTodoOpensTheTodoWindow() {
         assertEquals(emptyList<String>(), commands.run("gui todo"))
-        assertEquals(listOf(Screen.TODO), opened)
+        assertEquals(listOf(GuiWindow.TODO), windows)
     }
 
     @Test
-    fun guiUsageOpensTheUsageScreen() {
+    fun guiUsageOpensTheUsageWindow() {
         assertEquals(emptyList<String>(), commands.run("gui usage"))
-        assertEquals(listOf(Screen.USAGE), opened)
+        assertEquals(listOf(GuiWindow.USAGE), windows)
     }
 
     /** `gui scripts` and `gui settings` open the same screen as `scripts` and `settings`, and print nothing either way. */
@@ -100,6 +108,7 @@ class GuiCommandTest {
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertTrue(lines.single().text, lines.single().text.startsWith("No GUI screen called scripts"))
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     /** `usage` writes in the log as before, with or without usage access; the screen opens only by `gui usage`. */
@@ -107,6 +116,7 @@ class GuiCommandTest {
     fun usageStillWritesInTheLog() {
         assertTrue(commands.run("usage").isNotEmpty())
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     @Test
@@ -117,6 +127,7 @@ class GuiCommandTest {
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     @Test
@@ -125,6 +136,7 @@ class GuiCommandTest {
         assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, settings, scripts, shaders, feeds, widgets, setup, tour"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     /** `notes` lists in the log as before; the screen opens only by `gui notes`. */
@@ -135,6 +147,7 @@ class GuiCommandTest {
         assertTrue(lines.toString(), lines.any { it.endsWith(". guitest one") })
         assertTrue(lines.toString(), commands.run("notes").any { it.endsWith(". guitest one") })
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     /** `todo` lists in the log as before and adds as before; the screen opens only by `gui todo`. */
@@ -145,5 +158,6 @@ class GuiCommandTest {
         val lines = commands.run("todo")
         assertTrue(lines.toString(), lines.any { it.endsWith("[ ] guitest one") })
         assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 }

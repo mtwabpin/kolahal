@@ -112,6 +112,9 @@ Model. Things to know:
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
   (=TextEditorActivity=, =TextEditorViewModel=). What it does with files is in the Model
   (=documents/=).
+- Notes, Todo and Usage are windows of their own too: their activities are in =ui/= (=NotesActivity=,
+  =TodoActivity=, =UsageActivity=, on =WindowActivity=), their ViewModels in =terminal/=
+  (=NotesViewModel=, =TodoViewModel=), and =TerminalViewModel= has no part in them.
 [[repo:app/src/test/java/com/mtwabpin/kolahal/LayersTest.kt::class LayersTest][LayersTest]] checks these rules, and that every package says which layer it is in.
 
 The Model never calls the View. So how does the screen find
@@ -547,6 +550,7 @@ widget needs an Activity.
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
 | Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | shown over home, so a shader can be seen on it                           |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
+| Notes, Todo, Usage        | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=); see below |
 | Feeds, Widgets, setup, …  | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=); the Agenda's days (=widgets.agenda-days=) |
 | Widget corners            | =widgets/CardCorners.kt=, =ui/widgets/WidgetsPagePreview.kt= | =widgets.corners=, one setting for every card ([[src:ui/widgets/ScriptWidgets.kt::internal fun rememberCardCorners][rememberCardCorners]]), Split's tiles too (=SplitCorners=, through =LocalCardCorners=); a card that is one shape in Shape keeps it (=CardCorners.ONE_SHAPE=); Settings → Widgets shows widgets page 1 under it |
@@ -579,10 +583,29 @@ lost when you leave. So the text editor is a second activity, with its own three
   with what the editor's text is based on. If they differ, it writes nothing and the screen asks.
   A file read again (=reread=) counts only once the editor shows it (=adopt=).
 - *The theme.* =Term= is one for the app, and the editor can be the first window in a new process
-  ("Open with"). Both activities call [[src:ui/theme/Theme.kt::fun applyTermSettings][applyTermSettings]].
+  ("Open with"). Home and [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]], which the editor extends, call [[src:ui/theme/Theme.kt::fun applyTermSettings][applyTermSettings]].
 - *From the prompt.* =EditCommands= (in =terminal/commands/=) can't name the activity, as
   =terminal/= never reads =ui/=. It asks through =TerminalUi=, the ViewModel emits a =UiEvent=, and
   =MainActivity= opens the picker or the editor.
+
+*** Notes, Todo and Usage: windows of their own
+
+The screens only =gui= opens work as separate apps would: each is a task of its own with its own
+card in Recents, so going home closes nothing, and Recents, the quick switch and split screen go
+between them and home. Settings, Scripts, Shaders, Feeds and Widgets stay pages of home, as they
+change home (Settings shows home through itself).
+
+- *One window each.* In the manifest each activity has its own =taskAffinity= and
+  =launchMode="singleTask"=: opening one again finds its task and brings it back as it was, with
+  the new intent in =onNewIntent=. =GuiWindowsManifestTest= keeps the attributes in place.
+- *Opened from home.* =gui notes= asks through =TerminalUi.openWindow=; the ViewModel emits
+  =UiEvent.OpenWindow=, and =MainActivity= hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
+  same with the note's id, after home checks the note is still there.
+- *Shared.* [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]] applies the theme, the font and the bars as home does, while the window
+  shows; Back on a window's first page closes it (=close()=: the task and its card).
+- *One copy of the data.* =NotesViewModel= and =TodoViewModel= (in =terminal/=) work on the same
+  stores as the commands and the widgets (=NoteStore=, =TodoStore=), and their messages
+  ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows.
 
 *** How =TerminalScreen= consumes the ViewModel
 

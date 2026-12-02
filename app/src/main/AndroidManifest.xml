@@ -127,6 +127,38 @@
             </intent-filter>
         </activity>
 
+        <!-- Notes, Todo and Usage (`gui notes`, `gui todo`, `gui usage`): each in a window of its own,
+             as a separate app's would be, not a page of the launcher's task, which is cleared on Home
+             and kept out of Recents (ui/WindowActivity.kt).
+             - taskAffinity: a task of its own, with its own card in Recents, named by the label.
+             - singleTask: one window each. Opening it again brings its task back as it was.
+             - Resizable (the default), for split screen and freeform windows.
+             - configChanges and windowSoftInputMode as home's, where these screens were before. -->
+        <activity
+            android:name=".ui.notes.NotesActivity"
+            android:exported="false"
+            android:label="@string/notes_window"
+            android:taskAffinity="${applicationId}.notes"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity
+            android:name=".ui.todo.TodoActivity"
+            android:exported="false"
+            android:label="@string/todo_window"
+            android:taskAffinity="${applicationId}.todo"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity
+            android:name=".ui.usage.UsageActivity"
+            android:exported="false"
+            android:label="@string/usage_window"
+            android:taskAffinity="${applicationId}.usage"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+
         <!-- A shader as the live wallpaper (Android 13 and newer), in a process of its own: one that crashes doesn't take home along. -->
         <service
             android:name=".ui.wallpaper.ShaderWallpaper"

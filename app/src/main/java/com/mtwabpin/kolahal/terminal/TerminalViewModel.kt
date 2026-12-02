@@ -42,6 +42,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -793,7 +794,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     fun onPause() {
         _peek.value = null
-        noteActions.flush()
         session.onPause()
     }
 
@@ -1001,7 +1001,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
         override fun filterLog(filter: LogFilter?) = this@TerminalViewModel.filterLog(filter)
-        override fun openNote(id: Long) = noteActions.openById(id)
+        override fun openNote(id: Long) = this@TerminalViewModel.openNote(id)
     })
 
     /** Single tap: runs the most likely action for this line. */
@@ -1613,12 +1613,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     // ---- GUI screens (settings, script manager) ------------------------------------------
 
-    /**
-     * A message for the GUI screens. [seq] makes the same text shown twice count as two messages, so both show.
-     * With [undo], the page offers Undo for a while.
-     */
-    data class Notice(val text: String, val seq: Long, val undo: (() -> Unit)? = null)
-
     private val _notice = MutableStateFlow<Notice?>(null)
     private var noticeSeq = 0L
 
@@ -1644,16 +1638,19 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun openScreen(screen: Screen) = navigation.openScreen(screen)
 
-    /** The Notes screen's editor (`gui notes`): the open note and its saves. */
-    val noteActions = NoteActions(app, viewModelScope, object : NoteActions.Host {
-        override fun notice(text: String, undo: (() -> Unit)?) =
-            this@TerminalViewModel.notice(text, undo = undo)
+    /** `gui notes`, `gui todo`, `gui usage`: MainActivity opens the window ([UiEvent.OpenWindow]). */
+    override fun openWindow(window: GuiWindow) {
+        _events.tryEmit(UiEvent.OpenWindow(window))
+    }
 
-        override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
-    })
-
-    /** The Todo screen's writes (`gui todo`): add, tick, edit, and deletes with Undo. */
-    val todoActions = TodoActions(app, viewModelScope) { text, undo -> notice(text, undo = undo) }
+    /**
+     * A tap on the line `note <text>` printed: opens note [id] in the Notes window. A note deleted
+     * since says so here instead, and no window opens.
+     */
+    private fun openNote(id: Long) = io {
+        if (NoteStore.get(context).byId(id) == null) notice("Note not found\nIt was deleted")
+        else _events.tryEmit(UiEvent.OpenWindow(GuiWindow.NOTES, note = id))
+    }
 
     /** Settings, Feeds and Scripts are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
     fun switchTab(screen: Screen) = navigation.switchTab(screen)
@@ -1984,8 +1981,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         // The library is read before `script install ` completes it: not on the main thread at the first key.
         viewModelScope.launch(Dispatchers.IO) { runCatching { libraryNames } }
         checkFirstRun()
-        // The note open in the editor is saved and closed when its screen goes: Home, another screen.
-        viewModelScope.launch { navigation.screen.collect { if (it != Screen.NOTES) noteActions.close() } }
     }
 
     /** On the first start: a welcome and the tour, which sets up the first few things. */

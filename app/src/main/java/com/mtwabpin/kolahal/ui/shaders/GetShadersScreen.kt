@@ -41,7 +41,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.SharedShaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ShaderActions
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -81,7 +81,7 @@ private data class ShaderState(val shared: SharedState, val taken: String?)
 @Composable
 fun GetShadersScreen(
     actions: ShaderActions,
-    notice: StateFlow<TerminalViewModel.Notice?>,
+    notice: StateFlow<Notice?>,
     open: (Screen) -> Unit,
     onBack: () -> Unit,
 ) {
