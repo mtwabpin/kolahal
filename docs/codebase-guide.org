@@ -665,7 +665,7 @@ deterministic: time and chance come in as arguments, so a JVM test steps one fra
   of the header (=HeaderPreview=) scrambles its pinned lines and media the same way. Calls from a line
   go to its real one (=ScrambledLog.real=), so nothing scrambled is stored or run. In the GUI style
   =ScrambleWaves= runs =LogDecode='s waves over the scrambled texts when the log scrolls or a line comes.
-- *A script's own screen.* A script that says =@uses screen= can call =tty.screen= and draw on the
+- *A script's own screen.* A script that says =@uses tty= can call =tty.screen= and draw on the
   grid. It runs in =:script= ([[src:script/ScreenSession.kt::internal class ScreenSession(][ScreenSession]]); its drawing calls become a =ScreenFrame= of plain
   numbers and texts. It asks home by broadcast (=ScreenProtocol=); home's =ScriptScreenRequests=
   binds [[src:script/ScriptScreenService.kt::class ScriptScreenService][ScriptScreenService]] and its =ScriptScreen= plays each frame on the grid and sends keys,
@@ -1292,7 +1292,7 @@ functions is the quickest way to learn what they promise.
 | profile                 | Android user profile: personal =[P]=, work =[W]=, private space =[S]=, clone =[C]=                        |
 | quiet                   | a paused work profile or a locked private space                                                           |
 | script command          | a user script marked =@command=, runnable from the prompt by name                                         |
-| =@on=, =@uses=          | script directives: run on a device event; declare access to private data (=@uses screen=: a screen)       |
+| =@on=, =@uses=          | script directives: run on a device event; declare access to private data (=@uses tty=: a screen)       |
 | =:script=, =:wallpaper= | the processes where scripts and the live wallpaper run                                                    |
 | fresh screen            | =log.fresh=: home hides old output after a while away (hidden, not deleted); Fresh from here: from a line |
 | instant run             | =launch.instant=: run without Enter once the input can only mean one thing                                |

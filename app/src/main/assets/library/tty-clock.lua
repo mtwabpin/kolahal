@@ -1,12 +1,12 @@
 -- @title Clock
 -- @desc The time in big digits over the whole screen, as clock shows it, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen
+-- @uses tty
 -- @tags screen, clock, time
--- @requires 0.5.17
+-- @requires 0.5.29
 -- @option hours 12|24 12-hour time with AM and PM, or 24-hour time
 --
 -- Kolahal's `clock`, written as a script, to read as an example of a screen. Run `tty-clock`; a

@@ -986,7 +986,7 @@ Returns whether this script may use `what`. `what` is one of:
 
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
-  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"screen"`, `"effects"`, `"work"`,
+  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each script
@@ -3468,10 +3468,10 @@ how it works.
 
 ### tty.screen(spec)
 
-Needs `@uses screen`. Opens a screen once the script's code has run to its end. `spec` says what it
+Needs `@uses tty`. Opens a screen once the script's code has run to its end. `spec` says what it
 draws and what it does with a tap or a key.
 
-- A script with `@uses screen` is always a command, with or without `@command`. It has no timer, event
+- A script with `@uses tty` is always a command, with or without `@command`. It has no timer, event
   or widget: `@every`, `@at`, `@on` and `@widget` don't work in it, and the editor says so.
 - It opens only when you start the script: from the prompt, with a tap, a shortcut or a gesture, or
   with Run in the editor. In any other run it is an error: a timer, an event, or another script's
@@ -3498,7 +3498,7 @@ it knows in the variables of its code. In JavaScript it can also keep it on the 
 the spec.
 
 ```js
-// @uses screen
+// @uses tty
 tty.screen({ start(g) { g.put(1, 1, "hello", "accent"); } });
 ```
 
@@ -3538,7 +3538,7 @@ A word that bounces around the screen:
 ```lua
 -- @command
 -- @desc A word that bounces around
--- @uses screen
+-- @uses tty
 local word = "kolahal"
 local x, y, dx, dy = 1, 1, 1, 1
 
@@ -3558,7 +3558,7 @@ tty.screen{
 ```js
 // @command
 // @desc A word that bounces around
-// @uses screen
+// @uses tty
 const word = "kolahal";
 let x = 1, y = 1, dx = 1, dy = 1;
 
@@ -3584,7 +3584,7 @@ The game of life, where a tap turns a cell over:
 ```lua
 -- @command
 -- @desc Game of life: tap to add cells
--- @uses screen
+-- @uses tty
 local cells, cols, rows = {}, 0, 0
 
 local function alive(x, y)
@@ -3624,7 +3624,7 @@ tty.screen{
 ```js
 // @command
 // @desc Game of life: tap to add cells
-// @uses screen
+// @uses tty
 let cells = [], cols = 0, rows = 0;
 
 const alive = (x, y) => cells[((y + rows) % rows) * cols + (x + cols) % cols];
@@ -3671,7 +3671,7 @@ are drawn:
 ```lua
 -- @command
 -- @desc Characters fall down the screen
--- @uses screen
+-- @uses tty
 local signs = "0123456789ABCDEFHKLNTXZ+*=<>"
 local head = { color = "text", bold = true }
 local drops, rows = {}, 0
@@ -3714,7 +3714,7 @@ tty.screen{
 ```js
 // @command
 // @desc Characters fall down the screen
-// @uses screen
+// @uses tty
 const signs = "0123456789ABCDEFHKLNTXZ+*=<>";
 const head = { color: "text", bold: true };
 let drops = [], rows = 0;

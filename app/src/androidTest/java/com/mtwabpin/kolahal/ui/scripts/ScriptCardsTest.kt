@@ -469,7 +469,7 @@ class ScriptCardsTest {
 
     /** A script with a screen of its own, and the Scripts tab with home in [style]. */
     private fun showAScreenScript(style: String) {
-        scripts.create("scpills", ScriptLang.LUA, "-- @uses screen\ntty.screen{ frame = function() end }")
+        scripts.create("scpills", ScriptLang.LUA, "-- @uses tty\ntty.screen{ frame = function() end }")
         Config.get(app).set(Keys.HOME_STYLE, style)
         show(details = false)
         compose.waitForNode(scCard)

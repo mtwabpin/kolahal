@@ -1,19 +1,19 @@
 -- @title Template: screen
 -- @desc A starting point for a full-screen screen of your own: a line of text and a block that moves, a tap to change its color
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen
+-- @uses tty
 -- @tags template, screen
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- A starting point for a script that draws a screen of its own over home. Run `template-screen`: a
 -- line of text in the middle, and a block that goes back and forth under it. A tap or Space changes
 -- the block's color; Q, Back or Home closes the screen. template-screen-js does the same in
 -- JavaScript.
 --
--- The @uses screen line lets it open a screen. Such a script is always a command: it runs when you
+-- The @uses tty line lets it open a screen. Such a script is always a command: it runs when you
 -- start it, never on a timer, an event or a widget.
 --
 -- How a screen works: the code runs to its end, and its last call, tty.screen{…}, opens the screen.

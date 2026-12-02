@@ -746,6 +746,6 @@ internal val PILL_ICONS = mapOf(
     "calendar" to R.drawable.ic_calendar,
     "feeds" to R.drawable.ic_rss,
     "usage" to R.drawable.ic_schedule,
-    "screen" to R.drawable.ic_terminal,
+    "tty" to R.drawable.ic_terminal,
     "effects" to R.drawable.ic_palette,
 )

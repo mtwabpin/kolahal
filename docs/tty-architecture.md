@@ -61,7 +61,7 @@ TTY gets both (§3.4, §2.7); the thumb should then be added to the GUI too, or 
 - *Colors*: as designed; the contrast nudge is not built (§5.1).
 - *Screens*: each of the seven is a command of its own (`matrix`, `clock`, `top`…), in the TTY
   style only; `tty <name>` opens any of them in both styles. In the GUI style the seven names are
-  plain words (an alias, a script or an app), `tty` and scripts with `@uses screen` are offered
+  plain words (an alias, a script or an app), `tty` and scripts with `@uses tty` are offered
   nowhere but run when typed in full, and the screensaver offers only `decode` (§6.1, `TtyCommands`).
 - *Settings of one style*: `log.item-spacing` and `log.taller-taps` do nothing in the TTY style,
   which has no gap between a list's items and no line taller than a row; Settings and `config`
@@ -1009,7 +1009,7 @@ when the phone is hot). `PlacedRows` lets a screen put each grid row at its own 
   name and Enter open it; `tty <name>` (`SystemCommands.tty`) opens one in either style; `tty`
   alone lists them, as `gui` lists its screens. `commands/TtyCommands.kt` holds the rule: in the GUI style
   the seven names are not commands (`CommandProcessor` sends them on to a script or an app, aliases
-  of them expand), `tty` is hidden as `skill.md` is, and command scripts with `@uses screen`
+  of them expand), `tty` is hidden as `skill.md` is, and command scripts with `@uses tty`
   (`ScriptMeta.isScreen`) are not suggested, listed or run by instant launch. Making or renaming a
   script or alias checks the style's names (`TtyCommands.reserved`); reading them back from the
   folder or a backup checks `TtyCommands.ALWAYS_RESERVED`, which leaves the seven out, so none is
@@ -1097,14 +1097,14 @@ What was built differs from the sketch below:
   the process goes away while the screen shows, home closes it and logs why.
 - Nothing grows over hours: one tick out at a time, at most 256 events waiting, a frame's calls let go
   when sent, at most 500 lines a run, and the grid forgets the clusters it no longer shows.
-- A script with `@uses screen` is a command only: `@every`, `@at`, `@on` and `@widget` count for nothing
+- A script with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` count for nothing
   (`ScriptMeta.isScreen`), stored timers are ignored, and only a run you started opens a screen: not a
   timer, an event, a refresh, or a run another script sent.
 - A style names the text's `color` and `bg`, not an `ink`, as `fmt.bar` and `status` do.
 
 ```js
 // @name life
-// @uses screen
+// @uses tty
 tty.screen({
   fps: 10,
   start(g) { /* g.cols, g.rows */ },
@@ -1119,7 +1119,7 @@ tty.screen({
 - A `ScriptScreen : TtyScreen` adapter runs the callbacks on the script engine's thread into a
   back buffer; the host swaps buffers per frame, so a slow script drops its own frames, not the
   UI's. `RunWatchdog` gets a per-frame budget (8 ms; 30 overruns in a row end the screen with a
-  log line). Same in Lua. `@uses screen` is shown at install like other permissions.
+  log line). Same in Lua. `@uses tty` is shown at install like other permissions.
 
 ## 7. Shaders (after TTY; API 33+)
 

@@ -895,7 +895,7 @@ class HostApi(
         }
         check(interactive) { "tty.screen only opens when you start the script\nNot on a timer or an event" }
         check(!byScript) { "tty.screen only opens when you start the script\nNot when another script starts it" }
-        check(screens) { "tty.screen needs `@uses screen`\nTyped code that says tty.screen can open it too" }
+        check(screens) { "tty.screen needs `@uses tty`\nTyped code that says tty.screen can open it too" }
         check(screen == null) { "tty.screen: a run opens one screen" }
         screen = ScreenSession(
             scriptName,

@@ -85,7 +85,7 @@ object ScriptAccess {
         "calendar" -> "Your calendar"
         "feeds" -> "Your feeds"
         "usage" -> "Your app usage"
-        "screen" -> "Full screen"
+        "tty" -> "Full screen"
         "effects" -> "Effects"
         else -> "Runs on $item"
     }
@@ -106,7 +106,7 @@ object ScriptAccess {
         "calendar" -> "Reads the events of the next days from the phone's calendar; when off, it sees none"
         "feeds" -> "Reads the unread items of the feeds you follow; when off, it sees none"
         "usage" -> "Reads your screen time per app, your data use and the apps you don't open; when off, it sees none"
-        "screen" -> "Draws on the whole of home when you start it, and reads your taps and keys there until it closes; when off, it can't"
+        "tty" -> "Draws on the whole of home when you start it, and reads your taps and keys there until it closes; when off, it can't"
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
         else -> "Runs when this happens (@on $item)"
     }
@@ -182,7 +182,7 @@ object ScriptAccess {
         "notify" to "Posts notifications to you; reads none",
         "commands" to "Runs commands as typed; launcher.run answers only true or false, so no output comes back",
         "dnd" to "A setting of the phone (off, priority, alarms or none), not data about you",
-        "screen" to "Draws a screen of its own; the taps and keys it reads are the ones you give it there",
+        "tty" to "Draws a screen of its own; the taps and keys it reads are the ones you give it there",
         "effects" to "Plays a shader over home; reads nothing",
         "unlock" to "Starts a run when you unlock the phone; the event carries nothing",
         "charger" to "Starts a run on charging; the event carries the battery level",

@@ -1,12 +1,12 @@
 -- @title Top
 -- @desc Live facts over the whole screen: the battery, the network and today's screen time, as top shows them, written as a script
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage
--- @uses screen, usage
+-- @uses tty, usage
 -- @tags screen, top, battery, usage
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `top`, written as a script, to read as an example of a screen. Run `tty-top`; a tap,
 -- a key or Back closes it.

@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.28, e847eed0e66b), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.29, 1eb58c826ebd), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -22,7 +22,7 @@
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'screen', 'effects'];
+export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -45,7 +45,7 @@ export const NEEDS = [
   ['calendar', /(?<![.\w])calendar\s*\.\s*events\b/],
   ['feeds', /(?<![.\w])feeds\s*\.\s*unread\b/],
   ['usage', /(?<![.\w])usage\s*\.\s*(today|days|data|summary|unused)\b/],
-  ['screen', /(?<![.\w])tty\s*\.\s*screen\b/],
+  ['tty', /(?<![.\w])tty\s*\.\s*screen\b/],
   ['effects', /(?<![.\w])shader\s*\.\s*play\b/],
 ];
 // As Kolahal's ScriptAccess.label: what the access switches are called.
@@ -53,7 +53,7 @@ export const ACCESS_LABELS = {
   internet: 'Internet', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
-  screen: 'Full screen', effects: 'Effects',
+  tty: 'Full screen', effects: 'Effects',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky'];
@@ -89,20 +89,20 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 0.5.17's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 0.5.29's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. Each version branch has the list of its Kolahal.
 export const RESERVED = [
-  'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'apps', 'backup', 'bluetooth', 'boot', 'brightness',
-  'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes', 'data', 'date',
-  'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch', 'font', 'fresh', 'g',
-  'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log', 'ls', 'lua', 'map', 'maps',
-  'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications', 'notifs', 'open', 'pin',
-  'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders', 'rename', 'restart', 'ring',
-  'rotate', 'rss', 'scramble', 'screen', 'screen-timeout', 'screentime', 'script', 'scripts', 'search', 'set',
-  'settings', 'setup', 'shade', 'shader', 'shortcuts', 'sl', 'sms', 'source', 'status', 'stopwatch', 'storage',
-  'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'unalias', 'unfav',
-  'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web',
-  'widget', 'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
+  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
+  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
+  'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
+  'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
+  'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications',
+  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
+  'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout', 'screentime', 'script', 'scripts',
+  'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts', 'skill.md', 'sl', 'sms', 'source',
+  'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top',
+  'torch', 'tour', 'tty', 'unalias', 'unfav', 'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url',
+  'usage', 'vol', 'volume', 'wallpaper', 'web', 'widget', 'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
 ];
 const VERSION = /^\d+(\.\d+){0,2}$/;
 export const MAX_BYTES = 64 * 1024;
@@ -119,7 +119,8 @@ const SINCE = {
   styles: '0.4.1', // fmt.*, md.*, logs()
   device: '0.4.4', // @uses dnd and work
   options: '0.4.7', // @option, options.*
-  screen: '0.5.17', // @uses screen and effects, @gives, and widgets' versus and sky (below)
+  screen: '0.5.17', // @uses effects, @gives, and widgets' versus and sky (below); this was also @uses screen
+  tty: '0.5.29', // @uses tty (called screen before 0.5.29, which no longer knows that name)
   notifyApps: '0.5.18', // @on notification com.example.chat: an older one runs it for every app's
   webOpen: '0.5.20', // web.open
   requestTimeout: '0.5.23', // http.request's timeout: an older Kolahal stops a request after 30 s
@@ -341,8 +342,8 @@ export const usesOf = (code) => {
   const named = new Set([...code.matchAll(/^\s*(--|\/\/)\s*@uses\b(.*)$/gm)].flatMap((m) => usesNames(m[2])));
   return USES.filter((u) => named.has(u));
 };
-/** As Kolahal's ScriptMeta.isScreen: it says `@uses screen`. */
-const isScreen = (code) => usesOf(code).includes('screen');
+/** As Kolahal's ScriptMeta.isScreen: it says `@uses tty`. */
+const isScreen = (code) => usesOf(code).includes('tty');
 
 /**
  * As Kolahal's ScriptMeta.readOn: the text after `@on`. Commas and spaces separate events. The words after
@@ -444,7 +445,7 @@ function editorIssues(code, lang, api) {
       const m = DIRECTIVE_LINE.exec(line);
       if (!m) return;
       const off = m[2] === 'every' && parseInterval(m[3].trim()) === 0;
-      if (SCREEN_REFUSES.includes(m[2]) && !off) add(i + 1, `@${m[2]} doesn't work with @uses screen: a script that draws a full screen runs only when you start it`);
+      if (SCREEN_REFUSES.includes(m[2]) && !off) add(i + 1, `@${m[2]} doesn't work with @uses tty: a script that draws a full screen runs only when you start it`);
     });
   }
 
@@ -565,8 +566,9 @@ function libraryIssues(name, code, lang) {
   }
   const giveLine = firstHit(/(?<![.\w])shader\s*\.\s*give\b/);
   if (giveLine && !gives.length) add(giveLine, 'shader.give needs a @gives line');
-  if (uses.includes('screen') || uses.includes('effects') || has(code, 'gives')) {
-    needs(lineOf(code, uses.includes('screen') || uses.includes('effects') ? 'uses' : 'gives'), 'It uses screen, effects or @gives', SINCE.screen);
+  if (uses.includes('tty')) needs(lineOf(code, 'uses'), 'It uses tty', SINCE.tty);
+  if (uses.includes('effects') || has(code, 'gives')) {
+    needs(lineOf(code, uses.includes('effects') ? 'uses' : 'gives'), 'It uses effects or @gives', SINCE.screen);
   }
 
   // The first @widget line: a size the kind isn't made for, and the newer widgets' kinds and fields.

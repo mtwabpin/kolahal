@@ -273,7 +273,7 @@ internal class ScreenSession(
 
     companion object {
         /** The `@uses` item a script needs for `tty.screen`. */
-        const val USES = "screen"
+        const val USES = "tty"
 
         /** The most frames a second a script's screen gets. Home may give fewer. */
         const val MAX_FPS = 30

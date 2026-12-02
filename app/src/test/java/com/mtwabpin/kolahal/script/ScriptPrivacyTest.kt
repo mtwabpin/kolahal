@@ -48,7 +48,7 @@ class ScriptPrivacyTest {
             listOf("notifications", "clipboard", "apps", "work", "todos", "notes", "reminders", "calendar", "feeds", "usage"),
             ScriptAccess.PRIVATE.keys.toList(),
         )
-        for (item in listOf("commands", "dnd", "screen", "effects", "notification", ScriptAccess.INTERNET)) {
+        for (item in listOf("commands", "dnd", "tty", "effects", "notification", ScriptAccess.INTERNET)) {
             assertFalse(item, item in ScriptAccess.PRIVATE)
         }
     }

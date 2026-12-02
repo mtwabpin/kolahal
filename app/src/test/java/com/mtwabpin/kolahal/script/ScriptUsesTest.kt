@@ -35,7 +35,7 @@ class ScriptUsesTest {
                 "commands",
                 "dnd",
                 "work"
-            ) + lists + "usage" + "screen" + "effects", ScriptMeta.USES
+            ) + lists + "usage" + "tty" + "effects", ScriptMeta.USES
         )
     }
 

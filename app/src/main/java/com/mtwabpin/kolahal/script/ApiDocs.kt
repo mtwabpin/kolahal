@@ -70,7 +70,7 @@ object ApiDocs {
                 "g.cols and g.rows are the size in cells, counted from 0. Draw with g.put(col, row, text, style?), g.fill(col, row, width, height, char?, style?), " +
                 "g.clear(style?), g.box(col, row, width, height, style?) and g.bar(col, row, width, value, style?); style is a color role or " +
                 "{ color, bg, bold, faint, italic, underline, strike, inverse }. Each call has ${ScreenSession.CALL_MS / 1000} s; " +
-                "the screen stays for as long as you leave it open. A script with @uses screen is a command, with no timer, event or widget (needs @uses screen)"
+                "the screen stays for as long as you leave it open. A script with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(

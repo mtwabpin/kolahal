@@ -1,12 +1,12 @@
 -- @title Matrix rain
 -- @desc Streams of characters fall down the whole screen, as matrix draws them, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen
+-- @uses tty
 -- @tags screen, matrix
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `matrix`, written as a script, to read as an example of a screen. Run `tty-matrix`; a
 -- tap, a key or Back closes it. template-screen is a short screen to start your own from.

@@ -366,7 +366,7 @@ Three parts: a directive, a call and a description.
 - =<size>= is the size it gets when placed: =1x1=, =2x1=, =2x2=, =4x1=, =4x2= or =4x4=. Without
   one, or with a word that is no size, the kind's default is used
   ([[src:script/ScriptMeta.kt::fun widget(code: String)][ScriptMeta.widget]]).
-- The first such line counts. A script with =@uses screen= has no widget: its =@widget= line counts
+- The first such line counts. A script with =@uses tty= has no widget: its =@widget= line counts
   for nothing.
 - Without this line, =widget.show= is an error that says to add it. This is the rule =@uses= has.
 - A script has one =@widget= line, and its widget can be placed up to 6 times, each with its own

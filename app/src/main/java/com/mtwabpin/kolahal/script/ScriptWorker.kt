@@ -84,7 +84,7 @@ internal object ScriptRun {
     suspend fun runForWorker(ctx: Context, inputData: Data): Boolean =
         if (mayOpenScreen(ctx, inputData)) screenRuns.run { run(ctx, inputData, it) } else run(ctx, inputData)
 
-    /** Whether this run is of a script that declares `@uses screen`, or of typed code that names `tty.screen`. */
+    /** Whether this run is of a script that declares `@uses tty`, or of typed code that names `tty.screen`. */
     private fun mayOpenScreen(ctx: Context, inputData: Data): Boolean {
         if (inputData.getBoolean(ScriptWorker.KEY_SCHEDULED, false)) return false
         val id = inputData.getLong(ScriptWorker.KEY_SCRIPT_ID, -1L)

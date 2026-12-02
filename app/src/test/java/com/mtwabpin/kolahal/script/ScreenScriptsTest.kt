@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A script with a screen of its own (`@uses screen`) is a command, and nothing else. Every other script is as it was. */
+/** A script with a screen of its own (`@uses tty`) is a command, and nothing else. Every other script is as it was. */
 class ScreenScriptsTest {
     private val lines = """
         -- @every 1h
@@ -17,7 +17,7 @@ class ScreenScriptsTest {
         -- @widget stat 2x1
         tty.screen{ start = function(g) end }
     """.trimIndent()
-    private val screen = "-- @uses screen\n$lines"
+    private val screen = "-- @uses tty\n$lines"
 
     @Test
     fun itIsACommandOnly() {
@@ -28,13 +28,13 @@ class ScreenScriptsTest {
         assertEquals(emptyList<String>(), ScriptMeta.at(screen))
         assertEquals(emptyList<String>(), ScriptMeta.events(screen))
         assertNull(ScriptMeta.widget(screen))
-        assertEquals(listOf("screen"), ScriptAccess.items(screen))
+        assertEquals(listOf("tty"), ScriptAccess.items(screen))
         assertTrue(EditorLogic.offersRunWith(screen))
         assertEquals(setOf(LibraryTag.COMMAND, LibraryTag.OFFLINE), LibraryTags.of("life", screen))
-        assertEquals(setOf(LibraryTag.COMMAND, LibraryTag.OFFLINE), LibraryTags.of("life", "// @uses clipboard, screen\n"))
+        assertEquals(setOf(LibraryTag.COMMAND, LibraryTag.OFFLINE), LibraryTags.of("life", "// @uses clipboard, tty\n"))
     }
 
-    /** The same lines without `@uses screen` mean what they always did. */
+    /** The same lines without `@uses tty` mean what they always did. */
     @Test
     fun everyOtherScriptIsAsItWas() {
         assertFalse(ScriptMeta.isScreen(lines))
@@ -60,19 +60,19 @@ class ScreenScriptsTest {
     /** The editor says which lines don't work, each on its line. */
     @Test
     fun theEditorSaysWhichLinesDontWork() {
-        val issues = ScriptCheck.check(screen, ScriptLang.LUA).filter { "doesn't work with @uses screen" in it.text }
+        val issues = ScriptCheck.check(screen, ScriptLang.LUA).filter { "doesn't work with @uses tty" in it.text }
         assertEquals(listOf(2, 3, 4, 5), issues.map { it.line })
         assertEquals(
-            "@every doesn't work with @uses screen: a script that draws a full screen runs only when you start it",
+            "@every doesn't work with @uses tty: a script that draws a full screen runs only when you start it",
             issues.first().text
         )
         assertEquals(listOf("@every", "@at", "@on", "@widget"), issues.map { it.text.substringBefore(' ') })
         assertEquals(setOf("every", "at", "on", "widget"), ScriptCheck.SCREEN_REFUSES)
         // JavaScript's comments too. A timer switched off is no timer, and @command says what is so anyway.
-        assertTrue(ScriptCheck.check("// @uses screen\n// @at 07:00", ScriptLang.JS).any { "@at doesn't work" in it.text })
+        assertTrue(ScriptCheck.check("// @uses tty\n// @at 07:00", ScriptLang.JS).any { "@at doesn't work" in it.text })
         assertEquals(
             emptyList<ScriptCheck.Issue>(),
-            ScriptCheck.check("-- @command\n-- @uses screen\n-- @every off\ntty.screen{ start = function(g) end }", ScriptLang.LUA)
+            ScriptCheck.check("-- @command\n-- @uses tty\n-- @every off\ntty.screen{ start = function(g) end }", ScriptLang.LUA)
         )
     }
 
@@ -83,6 +83,16 @@ class ScreenScriptsTest {
         assertFalse(ScriptMeta.isScreen(code))
         assertFalse(ScriptMeta.isCommand(code))
         assertTrue(ScriptMeta.opensScreen(code))
-        assertEquals(listOf("tty.screen needs a `-- @uses screen` line"), ScriptCheck.check(code, ScriptLang.LUA).map { it.text })
+        assertEquals(listOf("tty.screen needs a `-- @uses tty` line"), ScriptCheck.check(code, ScriptLang.LUA).map { it.text })
+    }
+
+    /** `@uses screen` is no longer a name: the check says so, and that tty.screen needs `@uses tty`. */
+    @Test
+    fun theOldNameIsNotKnown() {
+        val code = "-- @uses screen\ntty.screen{ start = function(g) end }"
+        assertFalse(ScriptMeta.isScreen(code))
+        val texts = ScriptCheck.check(code, ScriptLang.LUA).map { it.text }
+        assertTrue(texts.toString(), texts.any { it.startsWith("@uses screen isn't valid: ") && "tty" in it })
+        assertTrue(texts.toString(), "tty.screen needs a `-- @uses tty` line" in texts)
     }
 }

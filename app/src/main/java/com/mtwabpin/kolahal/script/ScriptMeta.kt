@@ -118,7 +118,7 @@ object ScriptMeta {
         "calendar",
         "feeds",
         "usage",
-        "screen",
+        "tty",
         "effects"
     )
 
@@ -140,11 +140,11 @@ object ScriptMeta {
     fun isCommand(code: String) = command.containsMatchIn(code) || isScreen(code)
 
     /**
-     * Whether it has a full-screen screen of its own: it says `@uses screen`. Such a script is a command
+     * Whether it has a full-screen screen of its own: it says `@uses tty`. Such a script is a command
      * and nothing else, as a screen that takes home unasked would be in the way. So its `@every`, `@at`,
      * `@on` and `@widget` lines count for nothing: [every], [at], [events] and [widget] read none.
      */
-    fun isScreen(code: String) = "screen" in uses(code)
+    fun isScreen(code: String) = ScreenSession.USES in uses(code)
 
     /** Why a script with a screen of its own has no timer, event or widget, after its name. */
     const val SCREEN_ONLY = "runs only when you start it\nIt draws a full screen"
