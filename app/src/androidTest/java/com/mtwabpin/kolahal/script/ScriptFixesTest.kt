@@ -129,16 +129,10 @@ class ScriptFixesTest {
     fun timersTypedInTheEditorApply() {
         val name = "sfedit${System.nanoTime() % 1_000_000}"
         val s = scripts.create(name, ScriptLang.LUA, "log(1)")
-        val vm = vms.terminal(app)
+        val edits = com.mtwabpin.kolahal.terminal.ScriptEdits(app)
         fun save(code: String): String? {
-            val done = java.util.concurrent.CompletableFuture<String?>()
-            instrumentation.runOnMainSync {
-                vm.saveScript(
-                    scripts.byId(s.id)!!,
-                    code
-                ) { _, changed -> done.complete(changed) }
-            }
-            return done.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            val r = edits.save(s.id, com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))
+            return (r as com.mtwabpin.kolahal.terminal.CodeSave.Done).changed
         }
         try {
             assertEquals(
@@ -164,13 +158,10 @@ class ScriptFixesTest {
     fun aSaveThatGivesTheInternetWithPrivateDataSaysSo() {
         val name = "sfpair${System.nanoTime() % 1_000_000}"
         val s = scripts.create(name, ScriptLang.LUA, "log(1)")
-        val vm = vms.terminal(app)
+        val edits = com.mtwabpin.kolahal.terminal.ScriptEdits(app)
         fun save(code: String): String? {
-            val done = java.util.concurrent.CompletableFuture<String?>()
-            instrumentation.runOnMainSync {
-                vm.saveScript(scripts.byId(s.id)!!, code) { _, changed -> done.complete(changed) }
-            }
-            return done.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            val r = edits.save(s.id, com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))
+            return (r as com.mtwabpin.kolahal.terminal.CodeSave.Done).changed
         }
         val code = "-- @uses notes\nif false then log(http.get('https://example.com').body) end"
         try {
@@ -184,24 +175,35 @@ class ScriptFixesTest {
         }
     }
 
-    /** Closing the editor with unsaved text saves it as Save does, timers and all. */
+    /**
+     * Closing the editor with unsaved text saves it as Save does, timers and all, and the log says
+     * what saving changed, as the page under the editor did when the editor was part of home.
+     */
     @Test
     fun closingTheEditorAppliesItsTimers() {
         val name = "sfclose${System.nanoTime() % 1_000_000}"
         val s = scripts.create(name, ScriptLang.LUA, "log(1)")
-        val vm = vms.terminal(app)
-        fun close(code: String) = instrumentation.runOnMainSync {
-            vm.openEditorAt(scripts.byId(s.id)!!, null)
-            vm.closeEditor(code)
+        val editor = vms.scriptEditor(app)
+        val logs = com.mtwabpin.kolahal.data.LogRepository.get(app)
+        val start = logs.maxId()
+        fun close(code: String) {
+            val saved = kotlinx.coroutines.runBlocking {
+                editor.save(com.mtwabpin.kolahal.terminal.SaveRequest(code, base = scripts.byId(s.id)!!.code))
+            }
+            instrumentation.runOnMainSync { editor.closed(saved as com.mtwabpin.kolahal.terminal.CodeSave.Done) }
         }
         try {
+            instrumentation.runOnMainSync { editor.open(s.id, null) }
+            waitUntil("the script read") { editor.script.value != null }
             close("-- @every 1h\n-- @at 7:00\nlog(1)")
             waitUntil("timers set") {
                 scripts.byId(s.id)!!.intervalMin == 60 && scripts.byId(s.id)!!.atTimes == listOf(
                     "07:00"
                 )
             }
-            waitUntil("says so") { vm.notice.value?.text == "Saved $name.lua\nRuns every 1h · daily at 07:00" }
+            waitUntil("says so") {
+                logs.recent(50).any { it.id > start && it.text == "Saved $name.lua\nRuns every 1h · daily at 07:00" }
+            }
             close("log(3)")
             waitUntil("timers off") { scripts.byId(s.id)!!.intervalMin == 0 && scripts.byId(s.id)!!.atTimes.isEmpty() }
         } finally {

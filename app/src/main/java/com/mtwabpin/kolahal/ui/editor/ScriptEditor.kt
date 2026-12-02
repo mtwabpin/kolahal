@@ -48,12 +48,16 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.terminal.CodeSave
+import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.reference.ReferencePage
 import com.mtwabpin.kolahal.ui.reference.ReferenceState
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -69,10 +73,20 @@ import kotlin.time.Duration.Companion.milliseconds
  *   command, or `@on` / `@at`), the message line says so ([EditorLogic.RUN_WITH_HINT]).
  * - The reference ([ReferencePage]) reopens where it was after an insert: its search, tab, group
  *   and scroll are kept for the script while the editor is open ([ReferenceState]).
- * - When opened from an error, [jumpToLine] is selected and briefly highlighted.
+ * - When opened from an error, [jumpToLine] is selected and briefly highlighted. A line that comes
+ *   later through [jumps] (the script opened again from an error) is gone to the same way.
  * - A message line above the symbol bar says what the last button did: saved, the run's result
  *   (from [lastRun] / [lastStatus]; tap it to go to a failing line), or how many replacements were made.
- * - [onSave] reports back with null or the failure. [onClose] gets the text if it had unsaved changes.
+ * - It shows in a window of its own ([com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity]), so the
+ *   script can change elsewhere while it is open: [script] is the stored copy as it is now.
+ *   - Changed, with nothing unsaved here: the editor shows it as it is now (Undo brings back what was there).
+ *   - Changed, with unsaved text here: the message line says so, and saving asks first: Overwrite,
+ *     or Reload, which shows the stored copy (Undo brings the text back). [onSave] never writes over
+ *     a change it didn't see ([SaveRequest.base], [CodeSave.Changed]).
+ *   - Deleted ([gone]): the text stays until the window closes. Closing with unsaved text asks first,
+ *     and offers to copy it.
+ * - [onClose] closes the window: with what was saved on the way out (Close, Back and Esc save
+ *   unsaved changes first), or null when there was nothing to save. A save that fails keeps it open.
  *
  * Keys:
  * - Ctrl+S saves; Ctrl+R saves and runs.
@@ -89,10 +103,12 @@ fun ScriptEditor(
     jumpToLine: Int?,
     lastRun: Long?,
     lastStatus: String?,
-    onSave: (String, (Throwable?, String?) -> Unit) -> Unit,
-    onRun: (String, List<String>, Map<String, Any?>?, (Throwable?, String?) -> Unit) -> Unit,
+    onSave: suspend (SaveRequest) -> CodeSave,
+    onRun: suspend (SaveRequest, List<String>, Map<String, Any?>?) -> CodeSave,
     runLines: suspend (since: Long) -> List<com.mtwabpin.kolahal.data.LogEntry>,
-    onClose: (unsaved: String?) -> Unit,
+    onClose: (saved: CodeSave.Done?) -> Unit,
+    gone: Boolean = false,
+    jumps: Flow<Int> = emptyFlow(),
 ) {
     val state = rememberSaveable(script.id, saver = EditorState.saver(script.code, jumpToLine)) {
         EditorState(
@@ -103,6 +119,7 @@ fun ScriptEditor(
     }
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
+    val file = "${script.name}.${script.lang.ext}"
 
     var referenceOpen by remember { mutableStateOf(false) }
     // The reference reopens where it was: its search, tab, group and scroll, for this script.
@@ -114,6 +131,10 @@ fun ScriptEditor(
             null
         )
     }
+    // The script changed elsewhere and saving would write over it: the question, and what Overwrite does.
+    var conflict by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // Closing with unsaved text after the script was deleted: the question.
+    var closingGone by remember { mutableStateOf(false) }
 
     /** Counts saves, so a slow check's result can't show after a later save's result. */
     var saves by remember(script.id) { mutableIntStateOf(0) }
@@ -150,6 +171,24 @@ fun ScriptEditor(
             r.line
         )
     }
+    // The stored copy changed elsewhere (a command, the script folder, an update). One that is the
+    // editor's text is its own save, read back before the save has answered: nothing to say.
+    LaunchedEffect(script.code) {
+        if (script.code == state.saved) return@LaunchedEffect
+        if (script.code == state.value.text) {
+            state.saved = script.code
+            return@LaunchedEffect
+        }
+        if (!state.dirty) {
+            state.replaceWithStored(script.code)
+            state.message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
+        } else state.message = EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE)
+    }
+    LaunchedEffect(gone) {
+        if (gone) state.message = EditorMessage(GONE_NOTE.format(file), EditorMessage.Kind.NOTE)
+    }
+    // The same script opened again from an error's line.
+    LaunchedEffect(jumps) { jumps.collect { state.goTo = it } }
 
     /** "Saved", what saving changed, and the first issue [com.mtwabpin.kolahal.script.ScriptCheck] finds (a tap goes to its line). */
     fun savedMessage(text: String, changed: String?): EditorMessage {
@@ -164,65 +203,87 @@ fun ScriptEditor(
         )
     }
 
-    /** With [quiet], it saves without a message (used when leaving the app). */
-    fun save(quiet: Boolean = false) {
-        if (!state.dirty) {
+    /**
+     * What a save that wrote nothing does: asks before writing over a change made elsewhere ([retry]
+     * is Overwrite), or says why. With [quiet] (leaving the app) it asks nothing: the text stays, and
+     * the message line says that saving asks.
+     */
+    fun notSaved(result: CodeSave, quiet: Boolean, retry: () -> Unit) {
+        when (result) {
+            is CodeSave.Changed -> if (quiet) state.message =
+                EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE) else conflict = retry
+
+            CodeSave.Gone -> state.message = EditorMessage(GONE_NOTE.format(file), EditorMessage.Kind.ERROR)
+            is CodeSave.Failed -> state.message =
+                EditorMessage("Couldn't save: ${result.why}", EditorMessage.Kind.ERROR)
+
+            is CodeSave.Done -> Unit
+        }
+    }
+
+    /**
+     * With [quiet], it saves without a message (used when leaving the app). [overwrite]: also when the
+     * script changed elsewhere. [then] runs after a save that wrote the text, in place of the message.
+     */
+    fun save(quiet: Boolean = false, overwrite: Boolean = false, then: ((CodeSave.Done) -> Unit)? = null) {
+        if (!state.dirty && !overwrite) {
             if (!quiet) state.message = EditorMessage("No changes to save", EditorMessage.Kind.INFO)
             return
         }
         val text = state.value.text
-        onSave(text) { failure, changed ->
-            if (failure == null) {
-                state.saved = text
-                // The check reads the whole script, so it runs off the main thread. Only the latest
-                // save's result shows. It does not replace a message that came in the meantime; it is
-                // fine if that message has since gone (timed out or tapped).
-                if (!quiet) {
-                    val before = state.message
-                    val save = ++saves
-                    scope.launch {
-                        val saidSaved =
-                            withContext(Dispatchers.Default) { savedMessage(text, changed) }
-                        if (save == saves && (state.message === before || state.message == null)) state.message =
-                            saidSaved
-                    }
-                }
-            } else {
-                state.message = EditorMessage(
-                    "Couldn't save: ${failure.message ?: failure.javaClass.simpleName}",
-                    EditorMessage.Kind.ERROR
-                )
+        scope.launch {
+            val result = onSave(SaveRequest(text, state.saved, overwrite))
+            if (result !is CodeSave.Done) {
+                if (result == CodeSave.Gone && then != null) closingGone = true
+                else notSaved(result, quiet) { save(overwrite = true, then = then) }
+                return@launch
+            }
+            state.saved = text
+            if (then != null) return@launch then(result)
+            // The check reads the whole script, so it runs off the main thread. Only the latest
+            // save's result shows. It does not replace a message that came in the meantime; it is
+            // fine if that message has since gone (timed out or tapped).
+            if (!quiet) {
+                val before = state.message
+                val save = ++saves
+                val saidSaved = withContext(Dispatchers.Default) { savedMessage(text, result.changed) }
+                if (save == saves && (state.message === before || state.message == null)) state.message = saidSaved
             }
         }
     }
 
-    fun run(args: List<String> = emptyList(), event: Map<String, Any?>? = null) {
+    fun run(args: List<String> = emptyList(), event: Map<String, Any?>? = null, overwrite: Boolean = false) {
         // Running saves the text first. It counts as saved only after the save succeeds, so a failed save keeps the edits.
         val text = state.value.text
         runSince = System.currentTimeMillis()
         runWithHint = args.isEmpty() && event == null && EditorLogic.offersRunWith(text)
         output = null
-        state.message = EditorMessage("Saving…", EditorMessage.Kind.BUSY)
-        onRun(text, args, event) { failure, changed ->
-            if (failure == null) {
+        val saving = EditorMessage("Saving…", EditorMessage.Kind.BUSY)
+        state.message = saving
+        scope.launch {
+            val result = onRun(SaveRequest(text, state.saved, overwrite), args, event)
+            if (result is CodeSave.Done) {
                 state.saved = text
                 state.message = EditorMessage(
-                    listOfNotNull("Saved", changed, "running…").joinToString(" · "),
+                    listOfNotNull("Saved", result.changed, "running…").joinToString(" · "),
                     EditorMessage.Kind.BUSY
                 )
             } else {
                 // It didn't run. A later run (for example, by its timer) is not the result of this one.
                 runSince = null
-                state.message = EditorMessage(
-                    "Couldn't save: ${failure.message ?: failure.javaClass.simpleName}",
-                    EditorMessage.Kind.ERROR
-                )
+                if (state.message === saving) state.message = null
+                notSaved(result, quiet = false) { run(args, event, overwrite = true) }
             }
         }
     }
 
+    /** Saves unsaved changes first, if there are any; it closes only when they are saved. */
     fun close() {
-        onClose(state.value.text.takeIf { state.dirty })
+        when {
+            !state.dirty -> onClose(null)
+            gone -> closingGone = true
+            else -> save(then = { onClose(it) })
+        }
     }
 
     fun focusEditor() {
@@ -428,7 +489,58 @@ fun ScriptEditor(
             run(args, event)
         }
     }
+
+    conflict?.let { overwrite ->
+        ChangedElsewhere(file, state, script.code, overwrite) { conflict = null }
+    }
+    if (closingGone) {
+        val clipboard = androidx.compose.ui.platform.LocalContext.current
+            .getSystemService(android.content.ClipboardManager::class.java)
+        EditorQuestion(
+            title = "$file was deleted",
+            text = "Your changes can't be saved to it. Copy them before closing?",
+            confirm = "Copy and close" to {
+                closingGone = false
+                runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(file, state.value.text)) }
+                onClose(null)
+            },
+            other = "Close" to {
+                closingGone = false
+                onClose(null)
+            },
+            onCancel = { closingGone = false },
+        )
+    }
 }
+
+/**
+ * The question when saving would write over a change made elsewhere to [file] (a script's or a
+ * shader's), which is [stored] now: Overwrite does [overwrite]; Reload shows [stored] in the editor
+ * ([state]), and Undo brings the text back. [done] closes the question, whatever the answer.
+ */
+@Composable
+internal fun ChangedElsewhere(file: String, state: EditorState, stored: String, overwrite: () -> Unit, done: () -> Unit) {
+    EditorQuestion(
+        title = "$file changed elsewhere",
+        text = "It was changed after you opened it here. Overwrite it with your text, or reload it? After a reload, Undo brings your text back.",
+        confirm = "Overwrite" to {
+            done()
+            overwrite()
+        },
+        other = "Reload" to {
+            done()
+            state.replaceWithStored(stored)
+            state.message = EditorMessage("Reloaded $file", EditorMessage.Kind.OK)
+        },
+        onCancel = done,
+    )
+}
+
+/** What the message line says when the code changed elsewhere and the editor has unsaved text. */
+internal const val CHANGED_NOTE = "%s changed elsewhere. Saving asks before it overwrites"
+
+/** What the message line says once the script was deleted while open. */
+private const val GONE_NOTE = "%s was deleted. Your text stays here until you close this window"
 
 /** A run's lines under the code, in plain text as the log shows them, with errors in red. ✕ closes it. */
 @Composable

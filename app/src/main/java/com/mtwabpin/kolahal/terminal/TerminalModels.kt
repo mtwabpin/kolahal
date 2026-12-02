@@ -52,6 +52,16 @@ sealed interface UiEvent {
      * [note], the Notes window opens that note in its editor: a tap on a `note` line.
      */
     data class OpenWindow(val window: GuiWindow, val note: Long? = null) : UiEvent
+
+    /**
+     * `script edit`, the script's sheet, an error line's tap: opens script [id] in the script editor, a
+     * window of its own for each script. With [line], the cursor goes to that line, also in a window
+     * that is open already.
+     */
+    data class OpenScriptEditor(val id: Long, val line: Int? = null) : UiEvent
+
+    /** `shader edit`, the shader's details: opens shader [name] in the shader editor, a window of its own for each shader. */
+    data class OpenShaderEditor(val name: String) : UiEvent
 }
 
 /** Something the user can tap in the suggestion strip. Immutable, as each kind of it is. */

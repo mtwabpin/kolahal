@@ -104,6 +104,23 @@ internal class EditorState(
     var message by mutableStateOf<EditorMessage?>(null)
 
     /**
+     * A line (1-based) to put the cursor on, asked for from outside while the editor is open: the same
+     * script opened again from an error's line. The editor goes there, flashes it and clears this.
+     */
+    var goTo by mutableStateOf<Int?>(null)
+
+    /**
+     * Shows [text], stored elsewhere, in place of the editor's text, as the saved text. It is one undo
+     * step, so Undo brings back what was there. The cursor stays where it was, as far as the text goes.
+     */
+    fun replaceWithStored(text: String) {
+        history.checkpoint()
+        edit(TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length))))
+        history.checkpoint()
+        saved = text
+    }
+
+    /**
      * Sets the text and cursor after a change by the user. A changed text becomes an undo step.
      * A change that makes the text grow past the [limit] is not made, and the message line says why.
      */

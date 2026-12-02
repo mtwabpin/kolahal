@@ -37,10 +37,10 @@ class ShaderEditorTest {
                     name = "glow",
                     code = code,
                     bundled = bundled,
-                    onSave = { text ->
+                    onSave = { request ->
                         if (fails != null) throw IllegalArgumentException(fails)
-                        saved = text
-                        check
+                        saved = request.text
+                        com.mtwabpin.kolahal.terminal.CodeSave.Done(check = check)
                     },
                     onClose = { done, found -> closed = done to found },
                 )

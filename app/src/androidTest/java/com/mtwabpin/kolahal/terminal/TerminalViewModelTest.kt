@@ -707,20 +707,17 @@ class TerminalViewModelTest {
         val name = "${token}run"
         val s = scripts.create(name, ScriptLang.LUA, "log(1)")
         try {
-            val vm = home()
+            val editor = vms.scriptEditor(app)
+            main { editor.open(s.id, null) }
+            waitUntil("the script read") { editor.script.value?.id == s.id }
             val since = System.currentTimeMillis()
-            val done = CompletableFuture<Throwable?>()
-            main { vm.runScript(s, "log(\"$token ran\")") { failure, _ -> done.complete(failure) } }
-            assertNull(done.get(10, TimeUnit.SECONDS))
-            assertEquals("log(\"$token ran\")", scripts.byId(s.id)!!.code)
+            val code = "log(\"$token ran\")"
+            val result = runBlocking { editor.run(SaveRequest(code, base = "log(1)"), emptyList(), null) }
+            assertTrue("$result", result is CodeSave.Done)
+            assertEquals(code, scripts.byId(s.id)!!.code)
             assertEquals(name, line("Running $name…").ctx.values[LogContext.SCRIPT])
             waitUntil("its output", ms = 15_000) {
-                runBlocking {
-                    vm.runLines(
-                        name,
-                        since
-                    )
-                }.any { it.text == "$token ran" }
+                runBlocking { editor.runLines(since) }.any { it.text == "$token ran" }
             }
         } finally {
             ScriptScheduler.cancel(app, s.id)
@@ -841,13 +838,14 @@ class TerminalViewModelTest {
         assertEquals("", vm.input.text)
     }
 
-    /** A script's error line opens the editor at that line; closing it with nothing unsaved just closes it. */
+    /** A script's error line opens the script's editor window at that line; the code stays as it is. */
     @Test
     fun aScriptErrorOpensTheEditorAtItsLine() {
         val name = "${token}err"
         val s = scripts.create(name, ScriptLang.LUA, "log(1)\nlog(2)\nerror(3)")
         try {
             val vm = home()
+            val seen = events(vm)
             val id = logs.add(
                 LogKind.ERROR,
                 "$token failed",
@@ -856,10 +854,7 @@ class TerminalViewModelTest {
             )
             waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
             main { vm.onTap(vm.entries.value.single { it.id == id }) }
-            waitUntil("the editor open") { vm.editing.value?.id == s.id }
-            assertEquals(3, vm.editLine.value)
-            main { vm.closeEditor() }
-            assertNull(vm.editing.value)
+            waitUntil("the editor asked for") { UiEvent.OpenScriptEditor(s.id, 3) in seen }
             assertEquals("log(1)\nlog(2)\nerror(3)", scripts.byId(s.id)!!.code)
         } finally {
             scripts.delete(s.id)

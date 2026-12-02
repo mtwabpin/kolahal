@@ -3,6 +3,7 @@ package com.mtwabpin.kolahal.ui.shaders
 import android.app.Application
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -918,19 +919,38 @@ class ShadersScreenTest {
         assertEquals(first.width, last.width, 2f)
     }
 
-    /** Shows the Shaders screen, or the shader editor while one is open, as home's window does. */
+    /** The shader editor's view model while one is open, as its window has it; null once it closed. */
+    private var editor by androidx.compose.runtime.mutableStateOf<com.mtwabpin.kolahal.terminal.ShaderEditorViewModel?>(null)
+
+    /**
+     * Shows the Shaders screen, or the shader editor while one is open, as home and the editor's window
+     * do: home asks for the window ([com.mtwabpin.kolahal.terminal.UiEvent.OpenShaderEditor]), and the
+     * window shows the editor on a view model of its own.
+     */
     private fun showWithEditor(): TerminalViewModel {
         val vm = vms.terminal(app)
         compose.setContent {
-            val editing by vm.shaderActions.editing.collectAsState()
-            val open = editing
-            if (open != null) KolahalTheme {
+            androidx.compose.runtime.LaunchedEffect(vm) {
+                vm.events.collect { e ->
+                    if (e is com.mtwabpin.kolahal.terminal.UiEvent.OpenShaderEditor) {
+                        editor = vms.shaderEditor(app).also { it.open(e.name) }
+                    }
+                }
+            }
+            val window = editor
+            val opened = window?.opened?.collectAsState()?.value
+            val stored = window?.stored?.collectAsState()?.value
+            if (window != null && opened != null) KolahalTheme {
                 ShaderEditor(
-                    name = open.name,
-                    code = open.code,
-                    bundled = open.bundled,
-                    onSave = { code -> vm.shaderActions.save(open.name, code) },
-                    onClose = vm.shaderActions::closeEditor,
+                    name = opened.name,
+                    code = opened.code,
+                    bundled = opened.bundled,
+                    onSave = window::save,
+                    onClose = { saved, check ->
+                        window.closed(saved, check)
+                        editor = null
+                    },
+                    stored = stored,
                 )
             } else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, onEdit = vm::openShaderEditor)
         }
@@ -962,7 +982,7 @@ class ShadersScreenTest {
         compose.waitFor("no check") { editorMessage().startsWith("Saved · ") }
         if (Shaders.supported) assertEquals("Saved · compiles", editorMessage())
         compose.onNodeWithContentDescription("Close").performClick()
-        compose.waitFor("the editor stays") { vm.shaderActions.editing.value == null }
+        compose.waitFor("the editor stays") { editor == null }
         compose.waitForNode(hasTestTag("shader zz-fine") and hasText("Changed in the editor"))
     }
 
@@ -989,12 +1009,12 @@ class ShadersScreenTest {
         val vm = showWithEditor()
         val commands = CommandRunner(app, vm)
         assertTrue(commands.run("shader edit zz-none").any { "No shader 'zz-none'" in it })
-        assertNull(vm.shaderActions.editing.value)
+        assertNull(editor)
         commands.run("shader edit zz-fine")
         compose.waitForNode(hasTestTag("editor"))
-        assertEquals(fine, vm.shaderActions.editing.value?.code)
+        assertEquals(fine, editor?.opened?.value?.code)
         compose.onNodeWithContentDescription("Close").performClick()
-        compose.waitFor("the editor stays") { vm.shaderActions.editing.value == null }
+        compose.waitFor("the editor stays") { editor == null }
         assertEquals(fine, Shaders.own(app, "zz-fine"))
     }
 
@@ -1019,7 +1039,10 @@ class ShadersScreenTest {
             compose.waitFor("it isn't saved") { Shaders.own(app, "lcd") == "$bundled\n// mine" }
             assertTrue("lcd" in Shaders.userNames)
             assertEquals("$bundled\n// mine", Shaders.source(app, "lcd"))
-            compose.waitForText("Saved lcd.agsl", substring = true)
+            // The window closed: the log says so, as the page under the editor did when it was part of home.
+            compose.waitFor("the log says so") {
+                com.mtwabpin.kolahal.data.LogRepository.get(app).recent(20).any { it.text.startsWith("Saved lcd.agsl") }
+            }
         } finally {
             Shaders.remove(app, "lcd")
         }

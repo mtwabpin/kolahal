@@ -614,7 +614,7 @@ class ScriptSheetTest {
         }
     }
 
-    /** Export hands the script to the file picker, and Edit opens it in the editor. */
+    /** Export hands the script to the file picker, and Edit opens it in the editor's window. */
     @Test
     fun exportAndEditHandTheScriptOn() {
         val s = create("local x = 1")
@@ -622,7 +622,7 @@ class ScriptSheetTest {
         action("Export").performClick()
         compose.waitFor("the script handed to the export") { sent.all.any { it is UiEvent.ExportScript && it.script.id == s.id } }
         action("Edit").performClick()
-        compose.runOnIdle { assertEquals(s.id, vm.editing.value?.id) }
+        compose.waitFor("the script handed to the editor") { sent.all.any { it is UiEvent.OpenScriptEditor && it.id == s.id } }
         compose.onNodeWithText("Runs every").assertDoesNotExist()
     }
 
@@ -689,7 +689,7 @@ class ScriptSheetTest {
         assertEquals(ScriptLang.JS, made.lang)
         assertTrue(made.code, ScriptMeta.isCommand(made.code))
         // Opened in the editor once it's made, a moment after.
-        compose.waitFor("open in the editor") { vm.editing.value?.id == made.id }
+        compose.waitFor("open in the editor") { sent.all.any { it is UiEvent.OpenScriptEditor && it.id == made.id } }
     }
 
     private companion object {

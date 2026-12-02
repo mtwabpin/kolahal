@@ -28,6 +28,7 @@ import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -60,14 +61,14 @@ class ScriptEditorTest {
                     jumpToLine = null,
                     lastRun = lastRun,
                     lastStatus = "ok in 12ms",
-                    onSave = { _, done -> done(null, changed) },
-                    onRun = { _, args, event, done ->
+                    onSave = { CodeSave.Done(changed) },
+                    onRun = { _, args, event ->
                         ran = args to event
                         if (saveFails != null) {
-                            done(saveFails, null)
+                            CodeSave.Failed(saveFails.message!!)
                         } else {
-                            done(null, null)
                             lastRun = System.currentTimeMillis() + 1_000
+                            CodeSave.Done()
                         }
                     },
                     runLines = {

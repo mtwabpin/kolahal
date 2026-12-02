@@ -375,6 +375,15 @@ internal fun CodeEditor(
         focusEditor()
     }
 
+    // A line asked for while the editor is open ([EditorState.goTo]), once the text is laid out.
+    val goTo = state.goTo
+    LaunchedEffect(goTo) {
+        if (goTo == null) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { layout != null }.first { it }
+        state.goTo = null
+        gotoLine(goTo)
+    }
+
     BackHandler(enabled = state.findOpen) { closeFind() }
     LaunchedEffect(state) { if (focusOnOpen) runCatching { state.focus.requestFocus() } }
     LaunchedEffect(state.flashLine) {
