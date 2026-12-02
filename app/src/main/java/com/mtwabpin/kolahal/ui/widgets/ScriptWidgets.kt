@@ -3,6 +3,7 @@
  */
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -93,6 +94,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetSpecs
+import com.mtwabpin.kolahal.widgets.WidgetState
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.Dispatchers
@@ -158,6 +160,15 @@ internal enum class CardNote {
     /** The script showed nothing, or cleared its widget. */
     NOTHING,
 
+    /**
+     * Nothing is stored, and no run ended within [LOADING_MS]: the first run hasn't come. Not
+     * [NOTHING], which says the script cleared its widget.
+     */
+    NOT_LOADED,
+
+    /** As [NOT_LOADED], while the phone is offline and the script goes online: its run waits for a network. */
+    NO_NETWORK,
+
     /** The last run failed and nothing is stored. The card shows the error's first line. */
     FAILED,
 
@@ -188,6 +199,45 @@ internal fun scriptNote(read: Boolean, script: WidgetScript?): CardNote? = when 
     !script.enabled -> CardNote.OFF
     script.widget == null -> CardNote.NO_WIDGET
     else -> null
+}
+
+/**
+ * The note of a script's card, or null when it shows [state]'s content.
+ * - [missing] ([scriptNote]) comes first; with no [state] read yet the card waits a moment.
+ * - Nothing stored and no run ended ([fresh]): the loading shape, until [gaveUp] after
+ *   [LOADING_MS]. Then "Not loaded yet", or "Waiting for network" when [offline] (the script goes
+ *   online and the phone has no network): its run waits for one. "Nothing to show" is only for a
+ *   script that showed nothing or cleared its widget.
+ */
+internal fun contentNote(
+    missing: CardNote?,
+    state: WidgetState?,
+    failure: String?,
+    fresh: Boolean,
+    gaveUp: Boolean,
+    offline: Boolean,
+): CardNote? = when {
+    missing != null -> missing
+    state == null -> CardNote.WAITING
+    state.spec != null -> null
+    // Something is stored, and it can't be read.
+    state.hasContent -> CardNote.UNAVAILABLE
+    failure != null -> CardNote.FAILED
+    fresh && !gaveUp -> CardNote.LOADING
+    fresh && offline -> CardNote.NO_NETWORK
+    fresh -> CardNote.NOT_LOADED
+    else -> CardNote.NOTHING
+}
+
+/**
+ * Whether the phone has no network a run that goes online could use: none, or one without internet
+ * ("wifi?", [DeviceStatus]). WorkManager holds such a run until there is one.
+ */
+@Composable
+private fun offlineNow(context: Context): Boolean {
+    val status = remember(context) { DeviceStatus.get(context).status }
+    val network = status.collectAsStateWithLifecycle().value.network
+    return network == "offline" || network.endsWith("?")
 }
 
 /**
@@ -909,6 +959,8 @@ private fun CardBody(
 
         CardNote.FAILED -> NoteLine(failure ?: WidgetWords.NOTHING, small)
         CardNote.NOTHING -> NoteLine(WidgetWords.NOTHING, small)
+        CardNote.NOT_LOADED -> NoteLine(WidgetWords.NOT_LOADED, small)
+        CardNote.NO_NETWORK -> NoteLine(WidgetWords.NO_NETWORK, small)
         CardNote.UNAVAILABLE -> NoteLine(WidgetWords.UNAVAILABLE, small)
         CardNote.REMOVED -> NoteLine(WidgetWords.REMOVED, small)
         CardNote.OFF -> NoteLine(WidgetWords.OFF, small)
@@ -967,7 +1019,10 @@ private fun noteTap(note: CardNote, actions: WidgetCardActions): () -> Unit =
 private fun noteTapLabel(note: CardNote): String =
     if (note == CardNote.REMOVED) "arrange widgets" else "open scripts"
 
-/** How long a card with nothing stored shows the loading shape. After that it says "Nothing to show": no spinner turns for ever. */
+/**
+ * How long a card with nothing stored shows the loading shape. After that it says "Not loaded yet",
+ * or "Waiting for network" ([contentNote]): no spinner turns for ever.
+ */
 private const val LOADING_MS = 20_000L
 
 /** How often a card in view looks whether its content has grown old. */
@@ -1199,16 +1254,9 @@ private fun ScriptWidget(
     // stop the same way. A tap that would run the script opens the Scripts screen, where the switch
     // is. A tap never turns the switch on itself. A link of the card's own still opens.
     val toScripts = s?.switchOff == true && spec?.base?.tap?.url == null
-    val note = when {
-        missing != null -> missing
-        s == null -> CardNote.WAITING
-        spec != null -> null
-        // Something is stored, and it can't be read.
-        s.hasContent -> CardNote.UNAVAILABLE
-        failure != null -> CardNote.FAILED
-        fresh && !gaveUp -> CardNote.LOADING
-        else -> CardNote.NOTHING
-    }
+    // The phone's network, read only once the first run is late: the card then says why it waits.
+    val offline = if (fresh && gaveUp && known.script?.online == true) offlineNow(context) else false
+    val note = contentNote(missing, s, failure, fresh, gaveUp, offline)
     val title = spec?.base?.title ?: ref.titled(known.script?.title ?: ref.script)
     // The minute's tick, from the header's clock: content grows old, and a countdown's words change.
     val (minute, zoneChanges) = rememberNow()
@@ -1245,6 +1293,8 @@ private fun ScriptWidget(
             note == CardNote.LOADING -> "$title: loading"
             note == CardNote.FAILED -> "$title: $failure"
             note == CardNote.NOTHING -> "$title: ${WidgetWords.NOTHING}"
+            note == CardNote.NOT_LOADED -> "$title: ${WidgetWords.NOT_LOADED}"
+            note == CardNote.NO_NETWORK -> "$title: ${WidgetWords.NO_NETWORK}"
             note == CardNote.UNAVAILABLE -> "$title: ${WidgetWords.UNAVAILABLE}"
             note == CardNote.REMOVED -> "$title: ${WidgetWords.REMOVED}"
             note == CardNote.OFF -> "$title: ${WidgetWords.OFF}"

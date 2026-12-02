@@ -47,7 +47,7 @@ The card's settings page also has its color (the script's or a role), its shape,
 
 - A `"widget"` run comes only while the widgets page shows the card: when it has no content yet, or content older than `staleAfter` (checked each minute). After a failed run the next try waits `staleAfter` too. `refresh` runs it again every so many seconds while the card shows.
 - A card never runs twice at once; a run asked for meanwhile is dropped.
-- A card with no content yet shows a loading shape, then "Nothing to show" after 20 s.
+- A card with no content yet shows a loading shape, then "Not loaded yet" after 20 s ("Waiting for network" offline).
 - A failed run with no content yet shows the error's first line and line number; an older failure reads "Failed 2 d ago". A timer run's failure doesn't mark the card; its error is logged once, until a run works.
 - The age ("Updated 3 min ago") shows on a large card once the content is older than `staleAfter`. With **Last updated** on, it always shows, also on a wide card with room for it; never at 1x1, nor in Bold, Split, Shape or Poster. The last line is the `note`, the `footer` (cut first), then the age; the footer shows where the age may.
 

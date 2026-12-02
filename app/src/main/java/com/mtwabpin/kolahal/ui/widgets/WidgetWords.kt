@@ -27,6 +27,12 @@ internal object WidgetWords {
     const val NOTHING = "Nothing to show"
     const val UNAVAILABLE = "Widget unavailable"
 
+    /** What a card says when its first run hasn't come within the loading time: not [NOTHING], which says the script cleared its widget. */
+    const val NOT_LOADED = "Not loaded yet"
+
+    /** As [NOT_LOADED], while the phone is offline and the script's run waits for a network. */
+    const val NO_NETWORK = "Waiting for network"
+
     /** What a card says when no script has its name any more. */
     const val REMOVED = "Script removed"
 

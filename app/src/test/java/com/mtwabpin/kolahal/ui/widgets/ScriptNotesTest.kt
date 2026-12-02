@@ -4,6 +4,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
+import com.mtwabpin.kolahal.widgets.WidgetState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -48,5 +49,40 @@ class ScriptNotesTest {
         assertNull(scriptNote(read = false, script = null))
         assertNull(scriptNote(read = false, script = weather.copy(enabled = false)))
         assertNull(scriptNote(read = false, script = weather.copy(widget = null)))
+    }
+
+    /**
+     * A card whose first run hasn't come within the loading time says so, not "Nothing to show",
+     * which is for a script that cleared its widget. Offline, a script that goes online waits for a
+     * network, and the card says that.
+     */
+    @Test
+    fun aLateFirstRunIsNotNothingToShow() {
+        val fresh = WidgetState(spec = null, hasContent = false)
+        assertEquals(CardNote.LOADING, contentNote(null, fresh, null, fresh = true, gaveUp = false, offline = true))
+        assertEquals(CardNote.NOT_LOADED, contentNote(null, fresh, null, fresh = true, gaveUp = true, offline = false))
+        assertEquals(CardNote.NO_NETWORK, contentNote(null, fresh, null, fresh = true, gaveUp = true, offline = true))
+        // A run ended and showed nothing: the script's own empty card.
+        val cleared = fresh.copy(triedAt = 1)
+        assertEquals(CardNote.NOTHING, contentNote(null, cleared, null, fresh = false, gaveUp = true, offline = true))
+        assertEquals(CardNote.FAILED, contentNote(null, cleared, "boom", fresh = false, gaveUp = true, offline = true))
+        assertEquals(CardNote.OFF, contentNote(CardNote.OFF, fresh, null, fresh = true, gaveUp = true, offline = true))
+    }
+
+    /** The cards know which scripts go online: their runs wait for a network. */
+    @Test
+    fun theReaderKnowsAScriptThatGoesOnline() {
+        fun script(name: String, code: String) = com.mtwabpin.kolahal.data.Script(
+            1, name, com.mtwabpin.kolahal.data.ScriptLang.LUA, code, 0,
+            enabled = true, notify = false, lastRun = null, lastStatus = null
+        )
+        val read = com.mtwabpin.kolahal.terminal.WidgetScriptReader().read(
+            listOf(
+                script("weather", "-- @widget stat\nlocal r = http.get(\"https://example.com\")"),
+                script("battery", "-- @widget stat\nwidget.show{ value = 1 }"),
+            )
+        )
+        assertEquals(true, read.getValue("weather").online)
+        assertEquals(false, read.getValue("battery").online)
     }
 }

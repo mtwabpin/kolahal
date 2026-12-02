@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
  * - [enabled]: the script is on.
  * - [widget]: its `@widget` line, or null when it has none.
  * - [hasOptions]: its code has an `@option` line. Then each of its widgets has options to set.
+ * - [online]: its code goes online ([ScriptMeta.goesOnline]), so its runs wait for a network. A card
+ *   whose first run is late says so while the phone is offline.
  */
 data class WidgetScript(
     val name: String,
@@ -34,6 +36,7 @@ data class WidgetScript(
     val enabled: Boolean,
     val widget: ScriptMeta.Widget?,
     val hasOptions: Boolean = false,
+    val online: Boolean = false,
 )
 
 /**
@@ -48,7 +51,10 @@ internal class WidgetScriptReader {
     fun read(scripts: List<Script>): Map<String, WidgetScript> = scripts.associate { s ->
         val p = ScriptMeta.parse(s.code)
         val fresh =
-            WidgetScript(s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty())
+            WidgetScript(
+                s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty(),
+                online = ScriptMeta.goesOnline(s.code),
+            )
         s.name to (known[s.name]?.takeIf { it == fresh } ?: fresh)
     }.also { known = it }
 }
