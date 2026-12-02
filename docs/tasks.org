@@ -33,7 +33,7 @@ ships (the release notes then say what changed).
 - Fix: Refresh in the Arrange widgets toolbar, beside Options, and as a TalkBack action. Small.
 - Remark:
 
-** TODO [#B] An offline first run says "Nothing to show"  :scripts:
+** DONE [#B] An offline first run says "Nothing to show"  :scripts:
 - =ui/widgets/ScriptWidgets.kt= (=LOADING_MS=; =ScriptWidget='s =gaveUp= and =note=).
 - Place Weather while offline: the loading shape turns for 20 s, then "Nothing to show", the words
   for a script that cleared its widget. The run waits for a network and taps are dropped meanwhile.
@@ -41,6 +41,9 @@ ships (the release notes then say what changed).
   yet". Small.
 - To decide: what the card says after 20 s without a first run, for example "Waiting for
   network" when the phone is offline and the script goes online.
+- Done on 2 December 2026: after the 20 s the card says "Not loaded yet", or "Waiting for network"
+  while the phone is offline and the script goes online (=ScriptWidgets.kt=, =contentNote=). "Nothing to
+  show" is left for a script that showed nothing or cleared its widget.
 - Remark:
 
 ** TODO [#B] =allowed("widget")= says yes while this run's widget isn't placed /(checked)/  :scripts:
@@ -51,26 +54,33 @@ ships (the release notes then say what changed).
 - Fix: answer it as =widget.show= does. Small.
 - Remark:
 
-** TODO [#B] A tap's args over 200 characters are cut, so the run gets other args  :scripts:
+** DONE [#B] A tap's args over 200 characters are cut, so the run gets other args  :scripts:
 - =widgets/WidgetParser.kt= (=tap=, =MAX_ARGS=).
 - =tap = { args = "open " .. url }= with a long link reaches the run with "…" in the middle of it.
 - Fix: refuse longer args with a message saying to keep the long part in =store=. Small.
+- Done on 2 December 2026: args over 200 characters are an error that says to keep the long part in
+  =store= (=WidgetParser.tap=); they are never cut.
 - Remark:
 
-** TODO [#B] A further widget's option dialog shows the wrong default  :scripts:
+** DONE [#B] A further widget's option dialog shows the wrong default  :scripts:
 - =ui/widgets/WidgetSettingsScreen.kt= (=ScriptOptions='s call of =OptionDialog=), =ui/scripts/ScriptDialogs.kt=
   (=OptionDialog=).
 - On the settings page of widget 2 of weather, the city dialog says "Default: London" (the
   declared default), but Reset gives the script's own value, Tokyo. The dialog's title uses the
   file name.
 - Fix: show "Script's value: Tokyo" for a further widget, titled with the widget's name. Small.
+- Done on 2 December 2026: a further widget's dialog says "Script's value: Tokyo", and its placeholder is
+  that value (=WidgetOptionWords.fallback=); the dialogs on a widget's page are titled with its name.
 - Remark:
 
-** TODO [#B] The picker has no preview of Kolahal's own widgets  :arrange:
+** DONE [#B] The picker has no preview of Kolahal's own widgets  :arrange:
 - =ui/widgets/WidgetPickerScreen.kt= (=KolahalWidgetCard=).
 - App widgets show a picture; Battery, Todos, Agenda and every script widget show only a name.
 - Fix: draw a small card at its starting size, from the user's data or the reference's sample.
   Medium.
+- Done in 0.5.28 for the built-in widgets (=BuiltinPreview=, with sample data; Agenda and Now playing once
+  their permission is given). A script's widget stays a plain row by design: it would have to run to be
+  drawn (=KolahalWidgetCard=). Checked 2 December 2026.
 - Remark:
 
 ** TODO [#B] App widgets are built on the main thread in home's first frame  :perf:
@@ -213,6 +223,11 @@ ships (the release notes then say what changed).
 - Checked 23 November 2026, two traps: =WidgetCodec.fromElsewhere= throws away the old ids that
   the mapping needs, and =WidgetHost.prune= deletes every host id that no placed widget uses, so
   ids that Android restored are deleted before anything could map them.
+- Checked 2 December 2026: not an Android limitation. Kolahal's settings go by Android's backup and
+  phone-to-phone transfer (=allowBackup=), and Android then restores the host's widget ids and sends
+  =ACTION_APPWIDGET_HOST_RESTORED= with the old and new ids. Left for after the release: a receiver, a
+  codec that keeps the old ids, and =prune= held off until the mapping is done; it can only be tested with a
+  real restore (=bmgr restore=).
 - Remark:
 
 ** TODO [#C] Smaller bugs  :cards:
@@ -220,6 +235,7 @@ ships (the release notes then say what changed).
   small tap target to 48 dp, and there the widened area reaches up over the title
   (=ui/widgets/WidgetListLooks.kt=, =BoldRows=). Measured on 26 November 2026 by tapping every 1 dp
   down the card. Fix: give the row its 44 dp inside its own bounds, so nothing is widened.
+  Done on 2 December 2026: the first row is at least 44 dp tall in its own bounds (=BoldRows=).
 - The older bars of Bold's and Shape's charts are the role color at 40 %, as Plain's
   (the maintainer's choice, 26 November 2026): about 1.6:1 on the card in a light theme and 2.6:1
   in a dark one, under the 3:1 wanted for graphics. Left so by choice; =olderBars= in
@@ -698,9 +714,13 @@ was seen to go wrong on a device.
   with a shader's word plays nothing over the app in front: the shader waits until home has
   been opened once.
 - Fix: install the window when the process starts (=LauncherApp=), in a build that has it.
+- Checked 2 December 2026, left for after the release: the window's code is in =ui/shaders=, and
+  =LayersTest= keeps the app's root files other than =MainActivity= off =ui/=, so =LauncherApp= can't install
+  it. It needs a hook of its own at process start (an App Startup initializer in =ui/shaders=, say), more
+  than a small change.
 - Remark:
 
-** TODO [#C] On a low-memory phone, "other apps" still shows in two places  :shaders:screens:
+** DONE [#C] On a low-memory phone, "other apps" still shows in two places  :shaders:screens:
 - Android Go and other low-memory phones can't give Display over other apps, so the option, the
   line in =allow= and the setup checklist leave it out (=Accesses.offered=). Two places don't:
 - Typing =allow ov= still suggests =overlay= (=terminal/Completer.kt=, the =allow= case, reads
@@ -708,6 +728,7 @@ was seen to go wrong on a device.
 - A shader's details still show its rating for other apps (=ui/shaders/ShaderSheet.kt=,
   =SuitsRow=, which looks only at the build).
 - Fix: both ask =ShaderOverApps.phoneGives= with =ShaderPhone.lowRam=. Small.
+- Done on 2 December 2026: =allow= suggests from =Accesses.typed=, and =SuitsRow= asks the same rule.
 - Remark:
 
 ** TODO [#C] The guide's pictures that show what changed on 25 November 2026  :docs:
