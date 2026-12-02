@@ -5,6 +5,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TerminalUiStub
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.productivity.NoteStore
@@ -18,12 +20,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** `gui <name>` opens a screen only it opens, `gui` alone lists them, and `notes`, `todo` and `usage` still write in the log. */
+/**
+ * `gui <name>` opens a screen only it opens, or does what the plain word does (`gui scripts` as `scripts`); `gui` alone
+ * lists them, and `notes`, `todo` and `usage` still write in the log.
+ */
 @RunWith(AndroidJUnit4::class)
 class GuiCommandTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val notes = NoteStore.get(context)
     private val todos = TodoStore.get(context)
+    private val config = Config.get(context)
 
     @get:Rule
     val logLines = LogLinesSince()
@@ -36,6 +42,7 @@ class GuiCommandTest {
 
     @After
     fun tearDown() {
+        config.set(Keys.COMMANDS_OFF, "")
         notes.all().filter { "guitest" in it.text }.forEach { notes.remove(it.id) }
         todos.all().filter { "guitest" in it.text }.forEach { todos.remove(it.id) }
     }
@@ -60,6 +67,41 @@ class GuiCommandTest {
         assertEquals(listOf(Screen.USAGE), opened)
     }
 
+    /** `gui scripts` and `gui settings` open the same screen as `scripts` and `settings`, and print nothing either way. */
+    @Test
+    fun guiScriptsAndGuiSettingsDoWhatThePlainWordsDo() {
+        assertEquals(emptyList<String>(), commands.run("scripts"))
+        assertEquals(emptyList<String>(), commands.run("gui scripts"))
+        assertEquals(listOf(Screen.SCRIPTS, Screen.SCRIPTS), opened)
+        opened.clear()
+        assertEquals(emptyList<String>(), commands.run("settings"))
+        assertEquals(emptyList<String>(), commands.run("gui Settings"))
+        assertEquals(listOf(Screen.SETTINGS, Screen.SETTINGS), opened)
+    }
+
+    /** Each of the plain words opens, under `gui`, the screen the word alone opens. */
+    @Test
+    fun eachPlainWordOpensItsScreenUnderGui() {
+        val words = listOf("shaders", "feeds", "widgets", "setup", "tour")
+        for (word in words) {
+            commands.run(word)
+            commands.run("gui $word")
+        }
+        val each = listOf(Screen.SHADERS, Screen.FEEDS, Screen.WIDGETS, Screen.SETUP, Screen.ONBOARDING)
+        assertEquals(each.flatMap { listOf(it, it) }, opened)
+    }
+
+    /** A plain word turned off (commands.off) isn't listed under `gui`, and `gui` doesn't open its screen. */
+    @Test
+    fun aWordTurnedOffIsNeitherListedNorOpened() {
+        config.set(Keys.COMMANDS_OFF, "scripts")
+        assertTrue(commands.lines("gui").none { it.text == "scripts" })
+        val lines = commands.lines("gui scripts")
+        assertEquals(LogKind.ERROR, lines.single().kind)
+        assertTrue(lines.single().text, lines.single().text.startsWith("No GUI screen called scripts"))
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
     /** `usage` writes in the log as before, with or without usage access; the screen opens only by `gui usage`. */
     @Test
     fun usageStillWritesInTheLog() {
@@ -70,8 +112,9 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        assertEquals(listOf("notes", "todo", "usage"), lines.map { it.text })
-        assertEquals(listOf("gui notes", "gui todo", "gui usage"), lines.map { it.ctx.values[LogContext.RUN] })
+        val names = listOf("notes", "todo", "usage", "settings", "scripts", "shaders", "feeds", "widgets", "setup", "tour")
+        assertEquals(names, lines.map { it.text })
+        assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
         assertEquals(emptyList<Screen>(), opened)
     }
@@ -79,7 +122,7 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, settings, scripts, shaders, feeds, widgets, setup, tour"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
     }
