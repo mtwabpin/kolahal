@@ -153,6 +153,12 @@ object Accesses {
     val OFFERED: List<Access> = ALL.filter { inBuild(it) }
 
     /**
+     * What typing `allow ` suggests: [OFFERED], less Display over other apps on a low-memory phone ([lowRam]),
+     * which can't give it ([ShaderOverApps.phoneGives]), as the `allow` list and the setup checklist leave it out.
+     */
+    fun typed(lowRam: Boolean): List<Access> = OFFERED.filter { it.word != OVERLAY || ShaderOverApps.phoneGives(lowRam) }
+
+    /**
      * The accesses in a build that has the features [has] says yes to, which Android version [sdk]
      * asks for and the phone can give: what `allow` lists and the setup checklist shows. A low-memory phone
      * ([lowRam]) can't give Display over other apps ([ShaderOverApps.phoneGives]).

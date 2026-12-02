@@ -77,7 +77,9 @@ import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
+import com.mtwabpin.kolahal.shader.ShaderOverApps
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
@@ -447,8 +449,13 @@ private fun ShaderWordsField(name: String, actions: ShaderActions, onAskNotifica
 @Composable
 private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) shows no rating for them.
-    val all = ShaderSurface.entries.filter { it in suits && (it != ShaderSurface.APPS || BuildConfig.SHADER_OVER_APPS) }
+    // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) shows no rating for them, nor does a
+    // low-memory phone, which can't give the access (ShaderOverApps.phoneGives).
+    val context = LocalContext.current
+    val overApps = remember(context) {
+        BuildConfig.SHADER_OVER_APPS && ShaderOverApps.phoneGives(ShaderPhone.lowRam(context))
+    }
+    val all = ShaderSurface.entries.filter { it in suits && (it != ShaderSurface.APPS || overApps) }
     // Four don't fit side by side with their words on a phone: two rows of two then.
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
     for (rated in if (all.size > 3) all.chunked(2) else listOf(all)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {

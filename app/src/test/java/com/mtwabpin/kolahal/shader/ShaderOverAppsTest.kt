@@ -263,6 +263,19 @@ class ShaderOverAppsTest {
         val allow = sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/AllowCommands.kt").readText()
         assertTrue("!ShaderOverApps.phoneGives(ShaderPhone.lowRam(context))" in allow)
         assertTrue("return error(NO_OVERLAY)" in allow)
+
+        // Typing `allow ov` suggests it only where the phone can give it, and a shader's details rate it
+        // for other apps only there.
+        assertEquals(Accesses.OFFERED, Accesses.typed(lowRam = false))
+        assertEquals(Accesses.OFFERED.filter { it.word != "overlay" }, Accesses.typed(lowRam = true))
+        assertTrue(
+            "it.typed(com.mtwabpin.kolahal.shader.ShaderPhone.lowRam(context))" in
+                sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/Completer.kt").readText()
+        )
+        assertTrue(
+            "BuildConfig.SHADER_OVER_APPS && ShaderOverApps.phoneGives(ShaderPhone.lowRam(context))" in
+                sourceFile("src/main/java/com/mtwabpin/kolahal/ui/shaders/ShaderSheet.kt").readText()
+        )
     }
 
     /**
