@@ -162,7 +162,7 @@ class WidgetSettingsScreenTest {
 
         // It follows the script's value until one is set for it.
         compose.onNode(city("London")).performClick()
-        compose.onNodeWithText("city for ${s.name} 2").assertExists()
+        compose.onNodeWithText("city for $title 2").assertExists()
         inDialog("Reset").assertDoesNotExist()
         compose.onNodeWithTag("option-value").performTextReplacement("Tokyo")
         inDialog("Save").performClick()
@@ -188,6 +188,31 @@ class WidgetSettingsScreenTest {
         waitUntil("the second widget wasn't filled again with the script's value", 30_000) {
             value(second) == "London"
         }
+    }
+
+    /**
+     * A further widget's dialog names what Reset gives it: the script's own value (Tokyo), not the
+     * declared default (London), which the first widget's dialog names.
+     */
+    @Test
+    fun aFurtherWidgetsDialogNamesTheScriptsValue() {
+        val s = t.place(t.create("-weather", code))
+        t.placeAnother(s)
+        options.set(s.name, "city", "Tokyo")
+        val vm = show(s)
+
+        open(vm, "$title 2")
+        compose.waitForNode(city("Tokyo"))
+        compose.onNode(city("Tokyo")).performClick()
+        compose.waitForNode(hasText("${WidgetOptionWords.SCRIPTS_VALUE}: Tokyo") and hasAnyAncestor(isDialog()))
+        inDialog("Default: London").assertDoesNotExist()
+        inDialog("Cancel").performClick()
+        back()
+
+        open(vm, title)
+        compose.waitForNode(city("Tokyo"))
+        compose.onNode(city("Tokyo")).performClick()
+        inDialog("Default: London").assertExists()
     }
 
     /**
@@ -222,7 +247,7 @@ class WidgetSettingsScreenTest {
         open(vm, title)
         compose.waitForText(WidgetOptionWords.SCRIPT)
         compose.onNode(city("London")).performClick()
-        compose.onNodeWithText("city for ${s.name}").assertExists()
+        compose.onNodeWithText("city for $title").assertExists()
         compose.onNodeWithTag("option-value").performTextReplacement("Paris")
         inDialog("Save").performClick()
         compose.waitFor("the script's value isn't stored") {

@@ -120,6 +120,19 @@ internal object WidgetOptionWords {
         ref.first -> SCRIPT
         else -> WIDGET
     }
+
+    /** What an option's dialog names the value Reset gives a further widget. */
+    const val SCRIPTS_VALUE = "Script's value"
+
+    /**
+     * The value Reset gives [option] on the widget [ref], and its name in the dialog. The first
+     * widget's value is the script's, which falls back to the declared default. A further widget's
+     * falls back to the script's own value ([scripts], the script's values), so the dialog says that
+     * one: "Script's value: Tokyo", not the default London.
+     */
+    fun fallback(ref: WidgetRef, option: ScriptMeta.Option, scripts: Map<String, String>): Pair<String, String> =
+        if (ref.first) "Default" to option.default
+        else SCRIPTS_VALUE to (scripts[option.name] ?: option.default)
 }
 
 /** The words of the page that tests read. */
@@ -274,7 +287,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     ) {
                         if (!pinned) preview()
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            ThisCard(vm, w, ref) { shortcutsEditor = true }
+                            ThisCard(vm, w, ref, title) { shortcutsEditor = true }
                             if (builtin == WidgetSource.AGENDA) DaysGroup(vm)
                             ColorGroup(widgets, w, spec, battery = builtin == WidgetSource.BATTERY)
                             if (look == WidgetLook.SHAPE) {
@@ -348,7 +361,8 @@ private fun CardPreview(w: PlacedWidget, pageDp: Int, vm: TerminalViewModel) {
  * This card: what the card itself holds.
  * - A script's widget: what its options are ([WidgetOptionWords]) and a row for each, as the
  *   Scripts screen has them. A tap opens the option's dialog; a value saved runs the widget again.
- *   The first widget edits the script's own options; a further one has values of its own.
+ *   The first widget edits the script's own options; a further one has values of its own. Its
+ *   dialogs are titled with [title], the widget's name.
  * - The Shortcuts card: its commands, in their editor ([onShortcuts]).
  * Nothing for the other built-in cards.
  */
@@ -357,9 +371,10 @@ private fun ThisCard(
     vm: TerminalViewModel,
     w: PlacedWidget,
     ref: WidgetRef?,
+    title: String,
     onShortcuts: () -> Unit
 ) {
-    if (ref != null) ScriptOptions(vm, ref)
+    if (ref != null) ScriptOptions(vm, ref, title)
     else if (w.source == WidgetSource.builtin(WidgetSource.SHORTCUTS)) {
         GroupHeader("This card")
         SegmentedListItem(
@@ -372,9 +387,9 @@ private fun ThisCard(
     }
 }
 
-/** The options of the script widget [ref], as [ThisCard] says. */
+/** The options of the script widget [ref], named [title], as [ThisCard] says. */
 @Composable
-private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef) {
+private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef, title: String) {
     val scripts by vm.scriptList.collectAsStateWithLifecycle()
     val script = scripts.firstOrNull { it.name == ref.script }
     val options = remember(script?.code) { script?.let { ScriptMeta.options(it.code) }.orEmpty() }
@@ -388,6 +403,12 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef) {
         value = script?.let { s ->
             withContext(Dispatchers.IO) { vm.scriptActions.optionValues(s, ref.id) }
         } ?: (emptyMap<String, String>() to emptySet())
+    }
+    // What Reset gives a further widget: the script's own values, which need not be the declared defaults.
+    val scriptValues by produceState(emptyMap<String, String>(), script?.code, ref, version) {
+        value = script?.takeIf { !ref.first }?.let { s ->
+            withContext(Dispatchers.IO) { vm.scriptActions.optionValues(s).first }
+        }.orEmpty()
     }
     var editing by remember(ref) { mutableStateOf<ScriptMeta.Option?>(null) }
 
@@ -427,13 +448,18 @@ private fun ScriptOptions(vm: TerminalViewModel, ref: WidgetRef) {
     }
 
     editing?.let { o ->
-        // The dialog the script's own sheet uses. For a further widget, Reset takes its own value away.
+        // The dialog the script's own sheet uses, titled with the widget's name. For a further widget,
+        // Reset takes its own value away, so it falls back to the script's value, and says that one.
+        val fallback = WidgetOptionWords.fallback(ref, o, scriptValues)
         OptionDialog(
-            ref.titled(ref.script),
+            title,
             o,
             values.first[o.name] ?: o.default,
             changed = o.name in values.second,
-            onDismiss = { editing = null }) { value ->
+            onDismiss = { editing = null },
+            fallback = fallback.second,
+            fallbackName = fallback.first,
+        ) { value ->
             editing = null
             vm.scriptActions.setWidgetOption(ref, o.name, value)
         }

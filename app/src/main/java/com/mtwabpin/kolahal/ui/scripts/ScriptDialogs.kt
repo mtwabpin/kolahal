@@ -413,7 +413,11 @@ internal fun SecretDialog(
 
 /**
  * Changes one of a script's options: the user picks one of its choices, or edits the value in a box.
- * Default restores the default value.
+ * Reset restores the value it falls back to.
+ * - [script] names what the option is for in the title: the script, or a widget ("Weather 2").
+ * - [fallback] is the value Reset gives, and [fallbackName] what it is called: the declared default
+ *   for the script itself. A further widget falls back to the script's own value, which may not be
+ *   the default, so its page passes that ([com.mtwabpin.kolahal.ui.widgets.WidgetOptionWords.SCRIPTS_VALUE]).
  */
 @Composable
 internal fun OptionDialog(
@@ -422,6 +426,8 @@ internal fun OptionDialog(
     current: String,
     changed: Boolean,
     onDismiss: () -> Unit,
+    fallback: String = option.default,
+    fallbackName: String = "Default",
     onSave: (String?) -> Unit
 ) {
     var value by remember { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
@@ -453,7 +459,7 @@ internal fun OptionDialog(
                         value = value,
                         onValueChange = { value = it },
                         singleLine = true,
-                        placeholder = { if (option.default.isNotEmpty()) Text(option.default) },
+                        placeholder = { if (fallback.isNotEmpty()) Text(fallback) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("option-value"),
@@ -464,7 +470,7 @@ internal fun OptionDialog(
                     }
                 }
                 Text(
-                    "Default: " + option.default.ifEmpty { "empty" },
+                    "$fallbackName: " + fallback.ifEmpty { "empty" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

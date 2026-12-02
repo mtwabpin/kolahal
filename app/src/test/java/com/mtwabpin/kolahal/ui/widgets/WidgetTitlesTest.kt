@@ -75,6 +75,23 @@ class WidgetTitlesTest {
     }
 
     /**
+     * Reset on a further widget gives it the script's own value, so its dialog names that one, not
+     * the declared default: the script is set to Tokyo, London is only declared.
+     */
+    @Test
+    fun aFurtherWidgetFallsBackToTheScriptsValue() {
+        val city = com.mtwabpin.kolahal.script.ScriptMeta
+            .options("-- @option city London The city to show").single()
+        val first = com.mtwabpin.kolahal.widgets.WidgetRef("weather")
+        val second = com.mtwabpin.kolahal.widgets.WidgetRef("weather", "2")
+        val set = mapOf("city" to "Tokyo")
+        assertEquals("Default" to "London", WidgetOptionWords.fallback(first, city, set))
+        assertEquals(WidgetOptionWords.SCRIPTS_VALUE to "Tokyo", WidgetOptionWords.fallback(second, city, set))
+        // Before the script's values are read, the default stands in.
+        assertEquals(WidgetOptionWords.SCRIPTS_VALUE to "London", WidgetOptionWords.fallback(second, city, emptyMap()))
+    }
+
+    /**
      * What a picker row says of what is placed. A built-in widget is placed once. A script's
      * widget can be placed again, up to six times.
      */
