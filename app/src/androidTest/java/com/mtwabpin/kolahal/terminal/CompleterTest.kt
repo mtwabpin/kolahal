@@ -151,6 +151,19 @@ class CompleterTest {
         assertEquals(asked, completer.loaded.value)
     }
 
+    /**
+     * `shader play ` offers the one-off shaders, such as hearts, and not one without `@once`, such as lcd, which it
+     * would refuse; `shader use ` offers both. Which are one-offs is read off the main thread, so it comes a moment later.
+     */
+    @Test
+    fun shaderPlayOffersOnlyOneOffs() {
+        assertTrue(eventually(5_000) { "shader play hearts" in lines("shader play ") })
+        val play = lines("shader play ")
+        assertFalse(play.toString(), "shader play lcd" in play)
+        val use = lines("shader use ")
+        assertTrue(use.toString(), "shader use hearts" in use && "shader use lcd" in use)
+    }
+
     /** Two apps of one name (one renamed to the other's): each completes to its package, and that names it. */
     @Test
     fun twoAppsOfOneNameCompleteApart() {

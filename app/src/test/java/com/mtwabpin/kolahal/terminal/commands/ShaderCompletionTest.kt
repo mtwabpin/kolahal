@@ -54,6 +54,16 @@ class ShaderCompletionTest {
         assertEquals(listOf("battery", "off"), follow)
     }
 
+    /** `play` offers only the one-off shaders it is given, as it plays no other; `use` still offers every shader. */
+    @Test
+    fun playOffersOnlyTheOneOffs() {
+        fun of(vararg words: String) = ShaderCommands.completions(listOf("shader") + words, once = { listOf("hearts", "comet") })
+        assertEquals(listOf("hearts", "comet"), of("play", ""))
+        assertTrue(ShaderCommands.completions(listOf("shader", "play", "")).isEmpty())
+        assertTrue(of("use", "").containsAll(ShaderCatalog.BUNDLED))
+        assertTrue("play" in of(""))
+    }
+
     /** `edit` takes a shader's name: it completes the shaders there are, and not the templates. */
     @Test
     fun editCompletesTheShaders() {
