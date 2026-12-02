@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -159,9 +160,13 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             }
             if (first != null) {
                 val firstColor = first.color?.let { k -> colorOf(k) } ?: role
+                // At least a line's height inside its own bounds: Compose widens a tap target under 48 dp
+                // by half the rest on each side, and from a short row at 2×1 that reached over the title,
+                // so a tap on "Todos" ticked the first todo. The room is the Spacer's below, so nothing moves.
                 val press = Modifier
                     .fillMaxWidth()
                     .padding(top = if (large) 8.dp else 2.dp)
+                    .heightIn(min = BOLD_LINE)
                     .then(rowPress(first, onTap))
                 // With its picture, the row's checkbox comes before the picture, not before its title.
                 val words: @Composable (Modifier) -> Unit = { modifier -> Column(modifier) {
