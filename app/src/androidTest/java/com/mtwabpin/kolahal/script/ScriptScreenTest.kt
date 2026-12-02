@@ -337,13 +337,13 @@ class ScriptScreenTest {
         ScriptLang.JS to "tty.screen({ start(g) {} });",
     )
 
-    /** A script without its `@uses screen` line is told to add it, and opens nothing. */
+    /** A script without its `@uses tty` line is told to add it, and opens nothing. */
     @Test
     fun itNeedsItsUsesLine() {
         for ((lang, code) in opens) {
             val host = host(grants = ScriptAccess.Grants(emptySet(), emptyMap()))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
-            assertTrue("$lang: $error", error != null && "needs `@uses screen`" in error.toString())
+            assertTrue("$lang: $error", error != null && "needs `@uses tty`" in error.toString())
             assertFalse(host.hasScreen)
         }
     }
@@ -352,16 +352,16 @@ class ScriptScreenTest {
     @Test
     fun itIsOffUntilAllowed() {
         for ((lang, code) in opens) {
-            val undecided = host(grants = ScriptAccess.Grants(setOf("screen"), emptyMap()))
+            val undecided = host(grants = ScriptAccess.Grants(setOf("tty"), emptyMap()))
             run(lang, "$code\nlog('went on')", undecided)
-            assertEquals("$lang", setOf("screen"), undecided.undecided.toSet())
+            assertEquals("$lang", setOf("tty"), undecided.undecided.toSet())
             assertEquals("$lang", listOf("went on"), lines())
             assertFalse("$lang", undecided.hasScreen)
 
-            val off = host(grants = ScriptAccess.Grants(setOf("screen"), mapOf("screen" to false)))
+            val off = host(grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to false)))
             val error = runCatching { run(lang, code, off) }.exceptionOrNull()
             assertTrue("$lang: $error", error != null && "full screen is off" in error.toString())
-            assertEquals("$lang", RunStop.Denied("screen", "tty.screen: full screen is off for this script"), off.stoppedBy)
+            assertEquals("$lang", RunStop.Denied("tty", "tty.screen: full screen is off for this script"), off.stoppedBy)
         }
     }
 
@@ -369,7 +369,7 @@ class ScriptScreenTest {
     @Test
     fun aTimerOrAnEventOpensNoScreen() {
         for ((lang, code) in opens) {
-            val host = host(interactive = false, grants = ScriptAccess.Grants(setOf("screen"), mapOf("screen" to true)))
+            val host = host(interactive = false, grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to true)))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
             assertTrue("$lang: $error", error != null && "only opens when you start the script" in error.toString())
             assertTrue("$lang", frames.isEmpty())
@@ -391,7 +391,7 @@ class ScriptScreenTest {
     @Test
     fun anotherScriptOpensNoScreen() {
         for ((lang, code) in opens) {
-            val host = host(byScript = true, grants = ScriptAccess.Grants(setOf("screen"), mapOf("screen" to true)))
+            val host = host(byScript = true, grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to true)))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
             assertTrue("$lang: $error", error != null && "Not when another script starts it" in error.toString())
             assertFalse("$lang", host.hasScreen)

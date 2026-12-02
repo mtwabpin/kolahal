@@ -68,7 +68,7 @@ class Completer(private val context: Context, private val data: Data) {
         /** Names of enabled `@command` scripts. */
         val commandNames: List<String>
 
-        /** The ones of [commandNames] that draw a full-screen screen (`@uses screen`): the gui style doesn't offer them ([TtyCommands.offeredScripts]). */
+        /** The ones of [commandNames] that draw a full-screen screen (`@uses tty`): the gui style doesn't offer them ([TtyCommands.offeredScripts]). */
         val screenScripts: Set<String> get() = emptySet()
 
         /** Usage lines of the command scripts that declare one. */

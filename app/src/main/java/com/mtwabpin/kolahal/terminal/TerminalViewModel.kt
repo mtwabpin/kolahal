@@ -252,7 +252,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private val _screenScripts = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * The ones of [commandNames] that draw a full-screen screen (`@uses screen`, [ScriptMeta.isScreen]):
+     * The ones of [commandNames] that draw a full-screen screen (`@uses tty`, [ScriptMeta.isScreen]):
      * TTY things, which the gui style doesn't offer ([TtyCommands.offeredScripts]). Set together with [commandNames].
      */
     val screenScripts: StateFlow<Set<String>> = _screenScripts.asStateFlow()

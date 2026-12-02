@@ -110,7 +110,7 @@ class ScriptScreenHomeTest {
         val s = script(
             "tap", ScriptLang.LUA,
             """
-                -- @uses screen
+                -- @uses tty
                 tty.screen{
                   title = "Test screen",
                   start = function(g) log("ss started " .. (g.cols > 5 and g.rows > 5 and "big" or "small")) end,
@@ -137,7 +137,7 @@ class ScriptScreenHomeTest {
         val s = script(
             "own", ScriptLang.JS,
             """
-                // @uses screen
+                // @uses tty
                 let taps = 0;
                 tty.screen({
                   title: "Test screen",
@@ -167,7 +167,7 @@ class ScriptScreenHomeTest {
         val s = script(
             "back", ScriptLang.JS,
             """
-                // @uses screen
+                // @uses tty
                 tty.screen({
                   title: "Test screen",
                   start(g) {},
@@ -192,7 +192,7 @@ class ScriptScreenHomeTest {
         val s = script(
             "bad", ScriptLang.LUA,
             """
-                -- @uses screen
+                -- @uses tty
                 tty.screen{
                   title = "Test screen",
                   start = function(g) end,
@@ -227,7 +227,7 @@ class ScriptScreenHomeTest {
     }
 
     private val life = """
-        -- @uses screen
+        -- @uses tty
         tty.screen{ title = "Test screen", start = function(g) end }
     """.trimIndent()
 
@@ -269,7 +269,7 @@ class ScriptScreenHomeTest {
     fun withoutItsLineItIsAnError() {
         val vm = show()
         val s = script("bare", ScriptLang.LUA, "tty.screen{ start = function(g) end }")
-        refuses(vm, "needs `@uses screen`") { ScriptScheduler.runNow(app, s) }
+        refuses(vm, "needs `@uses tty`") { ScriptScheduler.runNow(app, s) }
     }
 
     /** You may: by its name (it is a command without saying so), with a tap on a button, and with typed code. */

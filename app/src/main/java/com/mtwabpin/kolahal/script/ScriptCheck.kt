@@ -77,7 +77,7 @@ object ScriptCheck {
         "calendar" to Regex("""(?<![.\w])calendar\s*\.\s*events\b"""),
         "feeds" to Regex("""(?<![.\w])feeds\s*\.\s*unread\b"""),
         "usage" to Regex("""(?<![.\w])usage\s*\.\s*(today|days|data|summary|unused)\b"""),
-        "screen" to Regex("""(?<![.\w])tty\s*\.\s*screen\b"""),
+        "tty" to Regex("""(?<![.\w])tty\s*\.\s*screen\b"""),
         "effects" to Regex("""(?<![.\w])shader\s*\.\s*play\b"""),
     )
 
@@ -139,7 +139,7 @@ object ScriptCheck {
             val off = name == "every" && CommandParsing.parseInterval(rest.trim()) == 0
             if (name in SCREEN_REFUSES && !off) out += Issue(
                 i + 1,
-                "@$name doesn't work with @uses screen: a script that draws a full screen runs only when you start it"
+                "@$name doesn't work with @uses tty: a script that draws a full screen runs only when you start it"
             )
         }
 

@@ -1,12 +1,12 @@
 -- @title Steam locomotive
 -- @desc A steam locomotive crosses the whole screen, and it closes by itself, as sl draws it, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen
+-- @uses tty
 -- @tags screen, sl, train
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `sl`, written as a script, to read as an example of a screen. Run `tty-sl`: a steam
 -- locomotive crosses the screen once, right to left, with smoke from its funnel, and the screen

@@ -23,7 +23,7 @@ class LibraryGroupsTest {
     fun aScreenScriptSaysItIsForTheTtyStyle() {
         fun row(code: String) =
             LibRow(ScriptLibrary.Entry.of("tty-matrix.lua", ScriptLang.LUA, code), ScriptLibrary.State.NOT_INSTALLED)
-        val screen = row("-- @uses screen\ntty.screen{ frame = function() end }")
+        val screen = row("-- @uses tty\ntty.screen{ frame = function() end }")
         val plain = row("-- @command\nlog(\"hi\")")
         assertTrue(screen.entry.screen)
         assertFalse(plain.entry.screen)

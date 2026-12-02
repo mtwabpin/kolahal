@@ -1,12 +1,12 @@
 -- @title Pipes
 -- @desc Pipes grow across the whole screen and turn at random, as pipes draws them, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen
+-- @uses tty
 -- @tags screen, pipes
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `pipes`, written as a script, to read as an example of a screen. Run `tty-pipes`; a
 -- tap, a key or Back closes it.

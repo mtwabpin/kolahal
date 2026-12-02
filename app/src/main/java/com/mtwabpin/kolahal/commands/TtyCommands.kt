@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  * The commands that belong to the tty home style (`home.style tty`). The full-screen screens draw a
  * character grid, so the style that draws home on one offers them, and the gui style doesn't.
  * - In the tty style, the screens' commands ([SCREENS]) and `tty` are offered as any other, and
- *   so is a script that draws a screen of its own (`@uses screen`, [ScriptMeta.isScreen]).
+ *   so is a script that draws a screen of its own (`@uses tty`, [ScriptMeta.isScreen]).
  * - In the gui style none of them is offered: not suggested, not in `help`, Settings → Commands or
  *   any list to pick a command from, not run by instant launch. The [SCREENS] names are not commands
  *   there at all: `clock` opens what it matches, an alias, a script or an app. `tty <name>` and a

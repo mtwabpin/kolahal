@@ -120,10 +120,10 @@ class TtyCommandsTest {
         assertTrue("weather" in tty && "bigclock" in tty)
     }
 
-    /** A script that draws a screen (`@uses screen`) is a tty thing: the gui style doesn't offer it. */
+    /** A script that draws a screen (`@uses tty`) is a tty thing: the gui style doesn't offer it. */
     @Test
     fun screenScriptsAreOfferedOnlyInTheTtyStyle() {
-        val screen = "-- @command\n-- @uses screen\ntty.screen{}\n"
+        val screen = "-- @command\n-- @uses tty\ntty.screen{}\n"
         val plain = "-- @command\nprint('hi')\n"
         assertTrue(TtyCommands.offersScript(screen, tty = true))
         assertFalse(TtyCommands.offersScript(screen, tty = false))

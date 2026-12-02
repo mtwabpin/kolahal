@@ -39,7 +39,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 
 - `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Users set it in the script's sheet or with `script set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
 - `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. The user sets it in the script's sheet or with `script secret <name> <NAME>`.
-- A script with `@uses screen` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
+- A script with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
 
 ### Runs
 
@@ -173,7 +173,7 @@ The usage calls return nil without usage access. With an `@uses` switch off, the
 | `shader.play(name, seconds?)` | Plays a one-off shader (such as `hearts`) over home once, 1 to 10 s. `@uses effects`. |
 | `widget.show{ kind, title, … }` | Fills this script's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
-| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full-screen screen of its own (JS: `tty.screen({ … })`). `@uses screen`. See "Screens". |
+| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full-screen screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
 | `args` | The words after the command's name: a table in Lua, an array in JS. Empty in timer runs. |
 | `argline` | The same words joined by spaces. |
 | `event` | What started the run: see "Runs". |

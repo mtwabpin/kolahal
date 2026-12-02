@@ -1,12 +1,12 @@
 -- @title Startup sequence
 -- @desc A startup sequence typed out over the whole screen with facts from your phone, as boot shows it, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage
--- @uses screen, apps
+-- @uses tty, apps
 -- @tags screen, boot
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `boot`, written as a script, to read as an example of a screen. Run `tty-boot`: a
 -- startup sequence in the style of a Linux boot log is typed out line by line, each character

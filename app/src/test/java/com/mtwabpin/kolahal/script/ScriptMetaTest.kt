@@ -69,7 +69,7 @@ class ScriptMetaTest {
         )
         assertNull(ScriptMeta.notificationApps("-- @on notification com.example.chat\n-- @on unlock, notification"))
         // A script with a screen of its own runs on no event.
-        assertNull(ScriptMeta.notificationApps("-- @uses screen\n-- @on notification com.example.chat"))
+        assertNull(ScriptMeta.notificationApps("-- @uses tty\n-- @on notification com.example.chat"))
     }
 
     /** A word after `notification` that isn't a package is reported, and matches no app: the script doesn't run for every app. */

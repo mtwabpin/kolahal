@@ -219,7 +219,7 @@ class LibraryScreensTest {
     @Test
     fun boot() = drawsOnTheGrid("tty-boot.lua")
 
-    /** Every screen in the library is tested here: each script with `@uses screen`. */
+    /** Every screen in the library is tested here: each script with `@uses tty`. */
     @Test
     fun theyAreAllHere() {
         assertEquals(

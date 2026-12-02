@@ -1,12 +1,12 @@
 -- @title Decode
 -- @desc Text that scrambles and settles in waves over the whole screen, as decode does, written as a script
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage [<text>]
--- @uses screen
+-- @uses tty
 -- @tags screen, decode, text
--- @requires 0.5.17
+-- @requires 0.5.29
 --
 -- Kolahal's `decode`, written as a script, to read as an example of a screen. Run `tty-decode`, or
 -- `tty-decode` and some words of your own; a tap, a key or Back closes it.
