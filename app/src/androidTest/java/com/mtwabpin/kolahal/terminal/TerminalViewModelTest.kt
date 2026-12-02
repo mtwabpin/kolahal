@@ -404,6 +404,33 @@ class TerminalViewModelTest {
         waitUntil("history run") { added().any { it.kind == LogKind.COMMAND && it.text == "history" } }
     }
 
+    /**
+     * In `launch.instant all`, a whole `gui <page>` runs without Enter, though `gui` is sensitive: not
+     * while the page is still being typed, and not for a page turned off (commands.off).
+     */
+    @Test
+    fun aWholeGuiPageRunsWithoutEnter() {
+        config.set(Keys.LAUNCH_INSTANT, InstantRun.ALL)
+        val vm = home()
+        try {
+            for (n in 1..<"gui todo".length) {
+                vm.typed("gui todo".take(n))
+                assertEquals("gui todo".take(n), vm.input.text)
+            }
+            vm.typed("gui todo")
+            assertEquals("", vm.input.text)
+            waitUntil("gui todo run") { added().any { it.kind == LogKind.COMMAND && it.text == "gui todo" } }
+            waitUntil("the todo screen") { vm.screen.value == Screen.TODO }
+            main { vm.openScreen(Screen.TERMINAL) }
+            assertTrue(config.set(Keys.COMMANDS_OFF, "scripts"))
+            vm.typed("gui scripts")
+            assertEquals("gui scripts", vm.input.text)
+        } finally {
+            config.set(Keys.COMMANDS_OFF, "")
+            main { vm.openScreen(Screen.TERMINAL) }
+        }
+    }
+
     /** `log only` suggests where the log's lines came from. */
     @Test
     fun logOnlySuggestsTheLogsSources() {

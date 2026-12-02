@@ -383,6 +383,37 @@ class InstantRunTest {
         assertNull(target("cmaera"))
     }
 
+    /**
+     * `gui` stays sensitive, but a whole `gui <page>` runs without Enter: only on a page `gui` offers,
+     * spelled out, that no other page starts with. Scripts still can't send it.
+     */
+    @Test
+    fun aWholeGuiPageRunsWithoutEnter() {
+        val usages = commands + mapOf("gui" to "gui [<name>]", "scripts" to "scripts", "torch" to "torch [on|off]")
+        val pages = listOf("notes", "todo", "usage", "settings", "scripts", "shaders", "feeds", "widgets", "setup", "tour")
+        fun target(text: String, offered: List<String> = pages, commands: Map<String, String> = usages) =
+            InstantRun.target(text, InstantRun.ALL, 2, ::ranked, { it }, commands, emptyMap(), emptyList(), guiPages = offered)
+        assertEquals(Target.Command("gui settings"), target("gui settings"))
+        assertEquals(Target.Command("gui notes"), target("gui notes"))
+        assertEquals(Target.Command("gui settings"), target("GUI Settings"))
+        assertTrue("a tapped line runs too", InstantRun.wholeLine("gui todo", usages, emptyMap(), pages))
+        for (line in listOf("gui", "gu", "gui ", "gui s", "gui setti", "gui se", "gui settings x", "gui matrix")) {
+            assertNull(line, target(line))
+        }
+        assertNull("a page that another page starts with waits", target("gui set", pages + "set"))
+        assertNull("a page turned off (commands.off) isn't offered", target("gui scripts", pages - "scripts", usages - "scripts"))
+        assertNull("gui turned off", target("gui settings", commands = usages - "gui"))
+        assertNull("without the offered pages, it waits", InstantRun.target("gui settings", InstantRun.ALL, 2, ::ranked, { it }, usages, emptyMap(), emptyList()))
+        assertNull("a chain waits", target("gui settings && clear"))
+        assertNull(target("gui settings && torch on"))
+        assertFalse(InstantRun.wholeLine("gui settings && torch on", usages, emptyMap(), pages))
+        assertNull("an alias waits", InstantRun.target("gui settings", InstantRun.ALL, 2, ::ranked, { it }, usages, mapOf("gui" to "torch"), emptyList(), guiPages = pages))
+        assertFalse("not by the history rule", InstantRun.canRun("gui settings", usages, emptyMap(), emptyList()))
+        assertTrue("a script still can't send it", InstantRun.isSensitive("gui settings"))
+        assertTrue(InstantRun.isSensitive("gui settings", tty = false))
+        assertTrue(InstantRun.isSensitive("gui"))
+    }
+
     /** A line with `&&` always waits for Enter: typing a chain never launches or runs part of it. */
     @Test
     fun aChainNeverRunsWithoutEnter() {

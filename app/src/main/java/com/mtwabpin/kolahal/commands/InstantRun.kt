@@ -12,7 +12,8 @@ import com.mtwabpin.kolahal.commands.InstantRun.WHOLE_LINE_OK
  * - `all`: also commands, aliases, and whole lines whose arguments leave nothing to choose (`torch on`).
  *
  * Sensitive commands (calls, messages, uninstall, profile switches, clearing, …) never run this way.
- * One exception: device and media state commands do run as such a whole line ([wholeLine]).
+ * Two exceptions run as such a whole line ([wholeLine]): device and media state commands, and
+ * `gui <page>`.
  */
 object InstantRun {
     const val OFF = "off"
@@ -87,6 +88,7 @@ object InstantRun {
      *   (`settings` opens Kolahal's settings, not an app called Settings).
      * - [isOn] says whether the app's profile is on. Personal always is. A paused work profile
      *   or private space is not.
+     * - [guiPages] are the pages `gui` offers now ([wholeLine]).
      */
     fun <A> target(
         text: String,
@@ -98,6 +100,7 @@ object InstantRun {
         aliases: Map<String, String>,
         scriptCommands: Collection<String>,
         isOn: (A) -> Boolean = { false },
+        guiPages: Collection<String> = emptyList(),
     ): Target<A>? {
         if (mode == OFF) return null
         // A line of several commands (`wifi on && spot…`) always waits for Enter.
@@ -107,7 +110,8 @@ object InstantRun {
         if (q.any { it.isWhitespace() }) return if (mode == ALL && wholeLine(
                 q,
                 commands,
-                aliases
+                aliases,
+                guiPages
             )
         ) Target.Command(q.trim()) else null
         if (q.length < minLength) return null
@@ -161,11 +165,15 @@ object InstantRun {
      */
     private val TAP_OK = setOf("call")
 
-    /** True when [line] has arguments and fills its command's usage line completely ([UsageLine.complete]). */
+    /**
+     * True when [line] has arguments and fills its command's usage line completely ([UsageLine.complete]).
+     * Or when it is `gui` and one of [guiPages] ([guiPage]).
+     */
     fun wholeLine(
         line: String,
         commands: Map<String, String>,
-        aliases: Map<String, String>
+        aliases: Map<String, String>,
+        guiPages: Collection<String> = emptyList(),
     ): Boolean {
         // Several commands (`torch on && dnd on`) wait for Enter.
         if (Chains.AND in line) return false
@@ -173,12 +181,29 @@ object InstantRun {
         // An alias may stand for anything, so it waits for Enter.
         if (word in aliases) return false
         val head = canonical(word)
+        if (head == GUI) return head in commands && guiPage(line, guiPages)
         return (head !in CommandCatalog.SENSITIVE || head in WHOLE_LINE_OK) && commands[head]?.let {
             UsageLine.complete(
                 line,
                 it
             )
         } == true
+    }
+
+    private const val GUI = "gui"
+
+    /**
+     * `gui` is sensitive: a script may not open a screen, and `gui` alone (the list) waits for Enter.
+     * Its usage line (`gui [<name>]`) takes a value, so [UsageLine.complete] never accepts it. A
+     * whole `gui <page>` line opens nothing but that screen, so it runs once the page is one of
+     * [pages] (those `gui` offers now: not a word in commands.off) and no other page starts with it.
+     * Then `gui s` doesn't open a page while `gui settings` is still being typed.
+     */
+    private fun guiPage(line: String, pages: Collection<String>): Boolean {
+        val words = line.trim().lowercase().split(Regex("\\s+"))
+        if (words.size != 2) return false
+        val page = words[1]
+        return page in pages && pages.none { it != page && it.startsWith(page) }
     }
 
     /**
