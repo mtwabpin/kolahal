@@ -1321,6 +1321,47 @@ class ScriptWidgetCardTest {
     }
 
     /**
+     * Bold's list at 2×1: a tap on the title is the card's, not the first row's. The row is short
+     * there, and Compose widens a tap target under 48 dp; it reached over the title, so a tap on
+     * "Todos" ticked the first todo.
+     */
+    @Test
+    fun aTapOnBoldsTitleIsNotTheFirstRows() {
+        val asked = Asked()
+        val todos = kept(
+            "bold-title",
+            WidgetSpec.Rows(
+                WidgetBase(title = "Todos"),
+                listOf(
+                    WidgetSpec.Row("Buy milk", tap = WidgetTap(args = "tick 1"), done = false),
+                    WidgetSpec.Row("Call Lisbon", tap = WidgetTap(args = "tick 2"), done = false),
+                ),
+            ),
+        )
+        val known = scriptsOf(WidgetSource.script(todos))
+        compose.setContent {
+            KolahalTheme {
+                // 2×1 on a phone: two cells wide, one tall.
+                Box(Modifier.width(260.dp)) {
+                    SourceWidget(
+                        PlacedWidget(null, WidgetSource.script(todos), 0L, 100, 0, look = WidgetLook.BOLD),
+                        100.dp, asked, known
+                    )
+                }
+            }
+        }
+        draws(todos, "Todos", "Buy milk")
+        compose.onAllNodes(inCard(todos) and hasText("Todos"), useUnmergedTree = true)[0]
+            .performTouchInput { click(center) }
+        compose.runOnIdle {
+            assertFalse("a tap on the title ticked the first todo: ${asked.all}", "tap $todos tick 1" in asked.all)
+        }
+        compose.onAllNodes(inCard(todos) and hasText("Buy milk"), useUnmergedTree = true)[0]
+            .performTouchInput { click(center) }
+        compose.runOnIdle { assertTrue("the row's own tap is lost: ${asked.all}", "tap $todos tick 1" in asked.all) }
+    }
+
+    /**
      * Last updated on: a versus card at 4×1 says when its content was set in each of its looks, inside
      * the card, with the score and both names still there, and a screen reader hears it last. A
      * current card with it off has no line. At 1×1 the line is left out, and still said.
