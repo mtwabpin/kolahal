@@ -920,8 +920,10 @@ class Completer(private val context: Context, private val data: Data) {
             }
 
             "call", "sms", "contacts" -> contactSuggestions(cmd, head, parts)
-            // `allow <what>`: each access this build has, with what it is for.
-            "allow" -> if (parts.size == 2) com.mtwabpin.kolahal.commands.Accesses.let { it.matching(last, it.OFFERED) }
+            // `allow <what>`: each access this build has and the phone can give, with what it is for.
+            "allow" -> if (parts.size == 2) com.mtwabpin.kolahal.commands.Accesses.let {
+                it.matching(last, it.typed(com.mtwabpin.kolahal.shader.ShaderPhone.lowRam(context)))
+            }
                 .map { Suggestion.Completion(it.word, "$head ${it.word}", help = "${it.title}: ${it.short}") } else emptyList()
             "edit" -> editSuggestions(head, arg)
             in CommandCatalog.PRODUCTIVITY -> productivitySuggestions(cmd, head, parts)
