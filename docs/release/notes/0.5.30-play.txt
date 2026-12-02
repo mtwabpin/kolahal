@@ -1,0 +1,7 @@
+What's new:
+• Notes, Todo and Usage open in windows of their own, with a card in Recents and split screen.
+• Each script and shader opens in its own editor window; Back saves and closes it.
+• gui <page> runs without Enter with instant launch.
+• shader play suggests only one-off shaders.
+• A widget tap's args over 200 characters is an error.
+• A widget that never loaded says Not loaded yet, not Nothing to show.
