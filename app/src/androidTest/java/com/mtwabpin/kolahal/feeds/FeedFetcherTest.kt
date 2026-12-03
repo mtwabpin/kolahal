@@ -3,6 +3,7 @@ package com.mtwabpin.kolahal.feeds
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.script.Net
+import com.mtwabpin.kolahal.script.RssParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -225,24 +226,52 @@ class FeedFetcherTest {
         assertEquals(0, repo.itemCount(feed.id))
     }
 
-    /** Over 3 MB is refused, whether the server says so up front or only sends that much. */
+    /** A large feed is read as it arrives: one of several megabytes is stored whole. */
     @Test
-    fun aFeedOverThreeMegabytesIsRefused() {
-        server.answer = {
-            it.getOutputStream()
-                .write("HTTP/1.1 200 OK\r\n$RSS_TYPE\r\nContent-Length: ${FeedFetcher.MAX_BODY_BYTES + 1}\r\nConnection: close\r\n\r\n".toByteArray())
-        }
-        assertEquals("feed too large", fetchOne().error)
+    fun aLargeFeedIsRead() {
+        // 20 items of 200 KB each: 4 MB.
+        val text = "x".repeat(200 * 1024)
+        val items = (20 downTo 1).map { "<item><title>Big $it</title><link>/$it</link><guid>b$it</guid><description>$text</description></item>" }
+        serve("200 OK", rss("Cptest", *items.toTypedArray()), RSS_TYPE)
+        val result = fetchOne()
+        assertNull(result.error)
+        assertEquals(20, result.newItems.size)
+        assertEquals("Big 20", result.newItems.first().title)
+    }
 
-        // No length: it reads until the cap.
+    /**
+     * Reading stops after the 300th item: a feed that goes on far past the most bytes read is
+     * still stored, as its end is never downloaded.
+     */
+    @Test
+    fun readingStopsAfterTheLastItemKept() {
         server.answer = {
             val out = it.getOutputStream()
             out.write("HTTP/1.1 200 OK\r\n$RSS_TYPE\r\nConnection: close\r\n\r\n".toByteArray())
-            val chunk = ByteArray(64 * 1024) { ' '.code.toByte() }
-            repeat(FeedFetcher.MAX_BODY_BYTES / chunk.size + 2) { out.write(chunk) }
+            out.write("<rss version=\"2.0\"><channel><title>Cptest</title>".toByteArray())
+            out.write((400 downTo 1).joinToString("") { n -> item("s$n", "Item $n", "/$n") }.toByteArray())
+            val pad = "<pad/>\n".repeat(8 * 1024).toByteArray()
+            repeat(FeedFetcher.MAX_BODY_BYTES / pad.size + 2) { out.write(pad) }
+            out.write("</channel></rss>".toByteArray())
         }
-        assertEquals("feed too large (> 3 MB)", fetchOne().error)
-        assertEquals("error: feed too large (> 3 MB)", status())
+        val result = fetchOne()
+        assertNull(result.error)
+        assertEquals(RssParser.MAX_ITEMS, result.newItems.size)
+        assertEquals("Item 400", result.newItems.first().title)
+    }
+
+    /** A feed whose items go on past 30 MB is refused, whatever length the server says. */
+    @Test
+    fun aFeedOverThirtyMegabytesIsRefused() {
+        server.answer = {
+            val out = it.getOutputStream()
+            out.write("HTTP/1.1 200 OK\r\n$RSS_TYPE\r\nConnection: close\r\n\r\n".toByteArray())
+            out.write("<rss version=\"2.0\"><channel><title>Cptest</title><item><title>Endless</title>".toByteArray())
+            val pad = "<pad/>\n".repeat(8 * 1024).toByteArray()
+            repeat(FeedFetcher.MAX_BODY_BYTES / pad.size + 2) { out.write(pad) }
+        }
+        assertEquals("feed too large (> 30 MB)", fetchOne().error)
+        assertEquals("error: feed too large (> 30 MB)", status())
         assertEquals(0, repo.itemCount(feed.id))
     }
 
