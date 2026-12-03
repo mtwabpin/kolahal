@@ -75,6 +75,9 @@ class AssistantPageTest {
     private val keys = AssistantKeys(app)
     private val store = ConversationStore(KvShelf(app))
     private var settingsOpened = 0
+
+    /** The reports' drafts the page opened: subject and text. */
+    private val mailed = mutableListOf<Pair<String, String>>()
     private lateinit var focusManager: androidx.compose.ui.focus.FocusManager
 
     @Before
@@ -98,7 +101,10 @@ class AssistantPageTest {
             focusManager = androidx.compose.ui.platform.LocalFocusManager.current
             KolahalTheme {
                 Box(Modifier.size(360.dp, 720.dp).consumeWindowInsets(WindowInsets.ime)) {
-                    if (visible()) AssistantPage(config, onSettings = { settingsOpened++ }, asker = asker)
+                    if (visible()) AssistantPage(config, onSettings = { settingsOpened++ }, asker = asker, mail = { subject, body ->
+                        mailed += subject to body
+                        true
+                    })
                 }
             }
         }
@@ -206,6 +212,38 @@ class AssistantPageTest {
         compose.waitForNode(hasTestTag("assistant-text"), ms = 10_000)
         compose.onNodeWithContentDescription("Copy").performClick()
         compose.waitFor("the answer isn't copied") { clipboard() == "Here are **two** ideas:\n- a walk\n- a book" }
+    }
+
+    /**
+     * Report under an answer: a reason, a note, and the line that says what is sent. Report opens a
+     * draft with them, the question and the answer, and the answer says Reported. Cancel sends nothing.
+     */
+    @Test
+    fun reportOpensADraftWithTheAnswer() {
+        val asker = FakeAsker({ Answers.COMPARISON })
+        show(asker)
+        ask("Train or car?")
+        waitIdle(asker, 1)
+        compose.waitForText("Train or car to the coast")
+        compose.onNodeWithContentDescription("Report").performClick()
+        compose.waitForText("Report this answer")
+        compose.onNodeWithText(AnswerReport.SENT).assertExists()
+        compose.onNodeWithText("Wrong or misleading").performClick()
+        compose.onNodeWithTag("report-note").performTextInput("The prices are old")
+        compose.onNodeWithText("Report").performClick()
+        compose.waitFor("no draft") { mailed.size == 1 }
+        val (subject, body) = mailed.single()
+        assertEquals(AnswerReport.SUBJECT, subject)
+        assertTrue(body, body.startsWith("Reason: Wrong or misleading\nNote: The prices are old\nService: Claude\nModel: Sonnet (${Anthropic.default})"))
+        assertTrue(body, "Question:\nTrain or car?\n\nAnswer:\nTrain or car to the coast\n" in body)
+        assertFalse("test-key-anthropic" in body)
+        compose.waitForText("Reported")
+
+        compose.onNodeWithContentDescription("Report").performClick()
+        compose.waitForText("Report this answer")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitFor("the dialog stays") { compose.onAllNodesWithText("Report this answer").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, mailed.size)
     }
 
     /** An answer that isn't A2UI, and one the renderer rejects: each is said, with the answer as it came, and the page goes on. */

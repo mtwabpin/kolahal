@@ -30,6 +30,7 @@ import com.mtwabpin.kolahal.assistant.OpenConversation
 import com.mtwabpin.kolahal.assistant.Problem
 import com.mtwabpin.kolahal.assistant.Prompts
 import com.mtwabpin.kolahal.assistant.Service
+import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.assistant.SurfaceShapes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -79,9 +80,17 @@ internal sealed interface Item {
 
     /**
      * The actions under an answer that came: [text] is the answer as it came, a [Kind.PLAIN] or
-     * [Kind.RICH] one.
+     * [Kind.RICH] one, to [question] (or a tap's words), from [service]'s [model]. [reported]: it was
+     * reported in this session.
      */
-    data class Answer(val kind: Kind, val text: String) : Item {
+    data class Answer(
+        val kind: Kind,
+        val text: String,
+        val question: String,
+        val service: Service,
+        val model: String,
+        val reported: Boolean = false,
+    ) : Item {
         /** What Copy gives: a plain answer's Markdown, a rich answer's words ([AnswerTexts]). */
         val copied: String get() = if (kind == Kind.RICH) AnswerTexts.of(text).ifEmpty { text } else text
     }
@@ -187,14 +196,18 @@ internal class AssistantSession(
     fun open(c: Conversation): Boolean {
         if (!talk.open(c)) return false
         cleared()
+        val service = Services.byId(c.service)
+        var question = ""
         for (e in c.entries) when (e.kind) {
-            Kind.QUESTION -> items += Item.Asked(e.text)
-            Kind.ACTION -> items += Item.Tapped(eventName(e.text))
+            Kind.QUESTION, Kind.ACTION -> {
+                question = questionOf(e)
+                items += if (e.kind == Kind.QUESTION) Item.Asked(e.text) else Item.Tapped(eventName(e.text))
+            }
             Kind.PLAIN -> {
                 items += Item.Written(e.text)
-                items += Item.Answer(Kind.PLAIN, e.text)
+                items += Item.Answer(Kind.PLAIN, e.text, question, service, c.model)
             }
-            Kind.RICH -> if (draw(e.text, replay = true)) items += Item.Answer(Kind.RICH, e.text)
+            Kind.RICH -> if (draw(e.text, replay = true)) items += Item.Answer(Kind.RICH, e.text, question, service, c.model)
         }
         return true
     }
@@ -251,6 +264,11 @@ internal class AssistantSession(
         send(with, Entry(Kind.ACTION, actionJson(event), talk.takeNotes()), null)
     }
 
+    /** The answer at [index] was reported: it says so for the rest of the session. */
+    fun reported(index: Int) {
+        (items.getOrNull(index) as? Item.Answer)?.let { items[index] = it.copy(reported = true) }
+    }
+
     /**
      * Whether the card at [index] has Try again: it has something to send again, no question waits, and
      * nothing was asked after it.
@@ -286,9 +304,9 @@ internal class AssistantSession(
                 if (!talk.answered(ticket, Entry(if (with.rich) Kind.RICH else Kind.PLAIN, answer))) return@launch
                 if (!with.rich) {
                     items += Item.Written(answer.trim())
-                    items += Item.Answer(Kind.PLAIN, answer.trim())
+                    items += Item.Answer(Kind.PLAIN, answer.trim(), questionOf(entry), with.service, with.model)
                 } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
-                    items += Item.Answer(Kind.RICH, answer)
+                    items += Item.Answer(Kind.RICH, answer, questionOf(entry), with.service, with.model)
                 }
                 if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
@@ -392,6 +410,9 @@ internal class AssistantSession(
             e.clientDataModel?.let { json.put("metadata", JSONObject(it.toPayloadMap())) }
             return json.toString()
         }
+
+        /** What [e], a question or a tap, asked, in the thread's words: what a report says the answer was to. */
+        fun questionOf(e: Entry): String = if (e.kind == Kind.ACTION) "You tapped ${eventName(e.text)}" else e.text
 
         /** The event's name in an action's JSON. */
         fun eventName(json: String): String =

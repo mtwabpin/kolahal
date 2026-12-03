@@ -67,6 +67,13 @@ What an answer can do is limited:
 - Pictures, video and sound in an answer are never loaded: they show as a line of text.
 - A link shows as text.
 
+## Reporting an answer
+
+If an answer is offensive, harmful or wrong, tap **Report** (the flag) under it. Pick a reason, add a note if you
+like, and tap **Report**. Your mail app opens a draft to the developer with the reason and note, the question, the
+answer, the service and model, and the app version. Your API key and other conversations are never included. You
+read the draft and send it yourself. The answer then says **Reported**.
+
 ## History
 
 Conversations are kept on the phone, the newest 50. Tap **Earlier conversations** to open one: it continues
