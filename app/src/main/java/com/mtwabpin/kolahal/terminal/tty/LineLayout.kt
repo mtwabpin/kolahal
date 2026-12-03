@@ -221,8 +221,9 @@ object LineLayout {
                 rest = first + CellWidth.total(prefix) + if (b.bullet && i == 0) 2 else 0
             } else if (b.bullet && i == 0) rest = maxOf(rest, textLeft + 2)
             for (piece in p.pieces) addPiece(segs, piece, base, links[k++])
-            // The source goes at the end of the title, muted: `… machine. · wikipedia`.
-            if (i == lastTitle) model.source?.let { segs += Seg(" · ${it.name}", DIM) }
+            // The source goes at the end of the title, muted: `… machine. · wikipedia`. A feed's site is on
+            // its grey line instead, as text: the grid shows no icon.
+            if (i == lastTitle) model.source?.takeIf { it !is LineModel.Source.Site }?.let { segs += Seg(" · ${it.name}", DIM) }
             row = w.wrap(segs, row, first, rest, right, marks)
         }
         if (bar != null && row > top) {

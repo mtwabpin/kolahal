@@ -20,7 +20,7 @@ class LineModelTest {
         line: LogCorpus.Line,
         o: LineOptions = options,
         hasIcon: (String) -> Boolean = { false }
-    ) = lineModel(row(line), o, hasIcon)
+    ) = lineModel(row(line), o, hasIcon = hasIcon)
 
     private fun words(line: LogCorpus.Line, unread: Boolean = false) =
         lineModel(row(line, unread = unread), options).body as LineModel.Body.Words
@@ -222,6 +222,32 @@ class LineModelTest {
         )
         assertEquals(LineModel.Source.Name("Chat"), model(LogCorpus.notification).source)
         assertNull(model(LogCorpus.command).source)
+    }
+
+    /**
+     * A feed item's line has its site (with its icon) on every line, and a grey line under its
+     * title with the site, its age when it is drawn and its comment count. The site is read once.
+     */
+    @Test
+    fun aFeedItemsLineHasItsSiteAndAGreyLine() {
+        val published = LogCorpus.AT - 2 * 3_600_000L
+        val now = published + 2 * 3_600_000L + 60_000
+        fun feed(at: Long, showSource: Boolean = true) =
+            lineModel(row(LogCorpus.feedItem, showSource = showSource), options, at)
+        val m = feed(now)
+        assertEquals(LineModel.Source.Site("https://kolahal.example/icon.png", "The Verge"), m.source)
+        assertEquals(m.source, feed(now, showSource = false).source)
+        val w = m.body as LineModel.Body.Words
+        assertEquals(listOf("EU agrees on rules for phone batteries"), w.texts(Para.Role.TITLE))
+        assertEquals(listOf("The Verge · 2 h · 214 comments"), w.texts(Para.Role.DETAIL))
+        // Its age is worked out when it is drawn.
+        assertEquals(listOf("The Verge · 3 d · 214 comments"), (feed(now + 3 * 86_400_000L).body as LineModel.Body.Words).texts(Para.Role.DETAIL))
+        assertEquals("2 h", lineAge(LogCorpus.feedItem.entry, now))
+        assertNull(lineAge(LogCorpus.item.entry, now))
+        assertEquals(1, Regex("The Verge").findAll(m.spoken(null)).count())
+        // A line logged before, without the feed's fields, is as it was.
+        assertEquals(LineModel.Source.Name("hn"), model(LogCorpus.item).source)
+        assertTrue(words(LogCorpus.item).texts(Para.Role.DETAIL).isEmpty())
     }
 
     /** Tables, bars, big numbers and charts follow the words, in order, with the text between them. */

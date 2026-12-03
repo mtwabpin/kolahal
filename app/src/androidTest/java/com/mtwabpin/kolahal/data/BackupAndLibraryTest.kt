@@ -291,6 +291,10 @@ class BackupAndLibraryTest {
             contact,
             FullBackup.safeCtx(LogContext.of(LogContext.CONTACT to contact)).values[LogContext.CONTACT]
         )
+        // A feed line's icon is fetched when the line shows: only over https.
+        val icon = "https://example.com/favicon.ico"
+        assertEquals(icon, FullBackup.safeCtx(LogContext.of(LogContext.SITE_ICON to icon)).values[LogContext.SITE_ICON])
+        assertNull(FullBackup.safeCtx(LogContext.of(LogContext.SITE_ICON to "http://example.com/favicon.ico")).values[LogContext.SITE_ICON])
     }
 
     @Test

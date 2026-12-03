@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.terminal.LineModel
 import com.mtwabpin.kolahal.terminal.LineOptions
 import com.mtwabpin.kolahal.terminal.LogRow
 import com.mtwabpin.kolahal.terminal.TimeMode
+import com.mtwabpin.kolahal.terminal.lineAge
 import com.mtwabpin.kolahal.terminal.tty.BlockCache
 import com.mtwabpin.kolahal.terminal.tty.CellBlock
 import com.mtwabpin.kolahal.terminal.tty.LineLayout
@@ -168,8 +169,9 @@ private class ShownLogReport(
                 val marks = search.orEmpty()
                 val open = folds?.isOpen(row.entry.id) == true
                 val appsGrid = LogContext.APPS in row.entry.ctx.values
-                val key = LineKey(row, look, options, open, marks, Same(timeFormat), if (appsGrid) Same(installed()) else null)
-                val line = lines.get(key) { layoutLine(row, options, look, open, marks, timeFormat, apps, search != null) }
+                val now = System.currentTimeMillis()
+                val key = LineKey(row, look, options, open, marks, Same(timeFormat), if (appsGrid) Same(installed()) else null, lineAge(row.entry, now))
+                val line = lines.get(key) { layoutLine(row, options, look, open, marks, timeFormat, apps, search != null, now = now) }
                 line.block to gapOf(line.model.gapAbove, cellH)
             }
         }

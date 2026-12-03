@@ -77,6 +77,22 @@ internal fun notifIconContent(key: String) = mapOf(
     ) { NotifIcon(key) },
 )
 
+private const val SITE_ICON = "site-icon"
+
+/** How wide a feed's icon is before its line's title, in em of the line's text. */
+private const val SITE_ICON_EM = 1.15f
+
+/** A feed's icon before its line's title ([LineModel.Source.Site]). A screen reader reads the site on the grey line instead. */
+internal fun siteIconContent(site: LineModel.Source.Site) = mapOf(
+    SITE_ICON to InlineTextContent(
+        Placeholder(
+            SITE_ICON_EM.em,
+            SITE_ICON_EM.em,
+            PlaceholderVerticalAlign.TextCenter
+        )
+    ) { SiteIcon(site.icon, site.name) },
+)
+
 /**
  * Sizes of a log line:
  * - [TEXT_LINE]: text height in em (the line height of [Term.text]).
@@ -100,9 +116,12 @@ internal fun LogEntry.style() = lineTextStyle(ctx.values.containsKey(LogContext.
 /** The terminal text style, or with [mono] ([LineModel.mono]) the terminal font always. */
 internal fun lineTextStyle(mono: Boolean) = if (mono) Term.code else Term.text
 
-/** Indents for wrapped and detail lines: the width of `$ ` in the log's font and in the code font, and the width of `• `. */
+/**
+ * Indents for wrapped and detail lines: the width of `$ ` in the log's font and in the code font,
+ * the width of `• `, and the width of a feed's icon and the space after it ([site]).
+ */
 @androidx.compose.runtime.Immutable
-data class LineIndents(val text: TextUnit, val code: TextUnit, val bullet: TextUnit)
+data class LineIndents(val text: TextUnit, val code: TextUnit, val bullet: TextUnit, val site: TextUnit = 0.sp)
 
 /**
  * The [LineIndents] of the log's font, as the log measures them: wrapped and detail lines are
@@ -123,7 +142,8 @@ internal fun rememberLineIndents(): LineIndents {
         LineIndents(
             text = width("$ ", Term.text),
             code = width("$ ", Term.code),
-            bullet = width("• ", Term.text)
+            bullet = width("• ", Term.text),
+            site = (Term.fontSize * SITE_ICON_EM + width(" ", Term.text).value).sp,
         )
     }
 }
@@ -132,7 +152,8 @@ internal fun rememberLineIndents(): LineIndents {
  * Styles a log line's [words]. Wrapped lines are indented past the prefix (`$ `, `• `), so each
  * item reads as one block. The widths are measured ([LineIndents]), so this works in any font.
  * - The title is one paragraph: an unread script line's bullet, the title, and the [source] at
- *   its end: `· app`, or a notification's icon.
+ *   its end: `· app`, or a notification's icon. A feed's line has its site's icon before the
+ *   title instead, and its wrapped lines and its grey line start past the icon.
  * - Details (an output's lines after the first) and a script line's body are muted paragraphs
  *   under it. Tables and bars, and what follows them, are drawn under the text ([RichBody]).
  */
@@ -147,18 +168,25 @@ internal fun renderLine(
         LineModel.Indent.PROMPT -> indents.text
         LineModel.Indent.CODE -> indents.code
     }
+    val site = source is LineModel.Source.Site
+    // Past a feed's icon: where its title's wrapped lines and its grey line start.
+    val past = if (site) (indent.value + indents.site.value).sp else indent
     // A heading is already bold, so its bold parts stand out in the text color instead.
     val base = SpanStyle(
         color = inkColor(words.ink),
         fontWeight = if (words.heading) FontWeight.Bold else null
     )
-    withStyle(ParagraphStyle(textIndent = TextIndent(restLine = indent))) {
+    withStyle(ParagraphStyle(textIndent = TextIndent(restLine = past))) {
         if (words.bullet) withStyle(
             SpanStyle(
                 color = Term.prompt,
                 fontWeight = FontWeight.Bold
             )
         ) { append("• ") }
+        if (site) {
+            appendInlineContent(SITE_ICON, " ")
+            append(" ")
+        }
         appendLines(words.paras.filter { it.role == Para.Role.TITLE }, base)
         // The source goes at the end, muted, like other indicators (`… machine. · wikipedia`).
         // This way wrapped lines use the full width. A no-break space keeps the dot with the name.
@@ -173,6 +201,8 @@ internal fun renderLine(
                     }
 
                     is LineModel.Source.Name -> append(" · ${src.name}")
+                    // Before the title, and named on the grey line.
+                    is LineModel.Source.Site -> Unit
                 }
             }
         }
@@ -181,7 +211,7 @@ internal fun renderLine(
     // with the text after the prefix. Padding with spaces would only line up in a monospace font.
     val details = words.paras.filter { it.role == Para.Role.DETAIL }
     if (details.isNotEmpty()) {
-        withStyle(ParagraphStyle(textIndent = TextIndent(firstLine = indent, restLine = indent))) {
+        withStyle(ParagraphStyle(textIndent = TextIndent(firstLine = past, restLine = past))) {
             appendLines(details, SpanStyle(color = Term.dim))
         }
     }

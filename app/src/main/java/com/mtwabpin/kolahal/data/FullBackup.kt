@@ -394,7 +394,8 @@ object FullBackup {
      * - no command that runs, no app shortcut, and no app screen ([LogContext.ACTIVITY]),
      * - no number to dial ([LogContext.PHONE]): lines with numbers aren't exported, so only an edited file has one,
      * - links only to the web, maps or the store,
-     * - a contact only from the contacts app.
+     * - a contact only from the contacts app,
+     * - a feed line's icon only over https.
      */
     internal fun safeCtx(ctx: LogContext): LogContext = LogContext(ctx.values.filter { (k, v) ->
         when (k) {
@@ -404,6 +405,8 @@ object FullBackup {
             )
 
             LogContext.IMAGE -> com.mtwabpin.kolahal.script.Net.webUrl(v) != null
+            // A feed line's icon is fetched when the line shows: https only, as the feed gave it.
+            LogContext.SITE_ICON -> isHttpsPicture(v)
             LogContext.CONTACT -> v.startsWith("content://com.android.contacts/")
             else -> true
         }
