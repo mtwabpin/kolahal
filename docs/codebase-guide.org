@@ -604,7 +604,7 @@ the Feeds tab, in home, keeps the subscriptions and their settings.
 - *Opened from home.* =gui notes= asks through =TerminalUi.openWindow=; the ViewModel emits
   =UiEvent.OpenWindow=, and =MainActivity= hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
   same with the note's id, after home checks the note is still there. The Feeds tab opens the Feeds
-  window itself, on a feed (=GuiWindows.EXTRA_FEED=); the window's Settings starts home with
+  window itself: Open feeds on every feed, a feed's Show items on that one (=GuiWindows.EXTRA_FEED=); the window's Settings starts home with
   =GuiWindows.ACTION_FEED_SETTINGS=, and =MainActivity= opens the Feeds tab.
 - *Shared.* [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]] applies the theme, the font and the bars as home does, while the window
   shows; Back on a window's first page closes it (=close()=: the task and its card).

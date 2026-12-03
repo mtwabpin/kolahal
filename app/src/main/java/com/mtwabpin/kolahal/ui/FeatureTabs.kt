@@ -18,11 +18,7 @@ import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -32,12 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The screens behind the gear, in tab order. */
 internal val FEATURE_TABS = listOf(Screen.SETTINGS, Screen.SCRIPTS, Screen.SHADERS, Screen.FEEDS)
@@ -48,22 +40,11 @@ internal val FEATURE_TABS = listOf(Screen.SETTINGS, Screen.SCRIPTS, Screen.SHADE
  *   accent and fully round; the others are in the rows' color.
  * - Each button is a tab to a screen reader: "Selected" on the open one, "1 of 4" and so on.
  * - Switching tabs replaces the screen ([TerminalViewModel.switchTab]), so one Back leaves all four.
- * - The Feeds tab shows the unread count.
  * - At a large font size, a word that doesn't fit shrinks to fit its button, down to the usual font
  *   size's 10 sp, then ends in "…".
  */
 @Composable
 internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val feeds = remember { FeedRepository.get(context) }
-    val feedVersion by feeds.version.collectAsStateWithLifecycle()
-    val unread by produceState(0, feedVersion) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                feeds.all().filter { it.enabled }.sumOf { it.unread }
-            }.getOrDefault(0)
-        }
-    }
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.labelLarge
     // The smallest size is 10 sp at the usual font size, at every font size: four words fit a narrow phone at 2×.
@@ -80,7 +61,7 @@ internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modif
         FEATURE_TABS.forEachIndexed { i, screen ->
             val on = screen == current
             val label = when (screen) {
-                Screen.FEEDS -> if (unread > 0) "Feeds · $unread" else "Feeds"
+                Screen.FEEDS -> "Feeds"
                 Screen.SCRIPTS -> "Scripts"
                 Screen.SHADERS -> "Shaders"
                 else -> "Settings"

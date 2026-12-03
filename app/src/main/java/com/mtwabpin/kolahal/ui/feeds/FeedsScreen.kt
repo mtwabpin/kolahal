@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -30,8 +29,14 @@ import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -51,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,10 +117,11 @@ private val FEED_INTERVALS = listOf(
 )
 
 /**
- * The feed manager (Material 3 Expressive), the Feeds tab. It shows:
- * - subscriptions with unread counts; a tap on one opens the Feeds window on its items ([openFeeds]);
- * - per-feed settings in a bottom sheet;
- * - OPML import and export.
+ * The feed manager (Material 3 Expressive), the Feeds tab: subscriptions and settings. Reading is the
+ * Feeds window's ([FeedReaderScreen]), which "Open feeds" opens ([openFeeds]). It shows:
+ * - each subscription with its schedule and a switch that turns it on or off; a tap on one opens its
+ *   settings in a bottom sheet, whose Show items opens the Feeds window on that feed;
+ * - OPML import and export, and the feeds settings.
  * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
  * Reads and writes go to [FeedRepository] on [Dispatchers.IO]. Lists query again whenever
@@ -230,8 +235,9 @@ fun FeedsScreen(
             onRefreshAll = { io("refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
             onImport = { importOpml.launch(arrayOf("*/*")) },
             onExport = { exportOpml.launch("kolahal-feeds.opml") },
-            onOpenFeed = { showFeeds(it.id) },
-            onFeedMenu = { sheetFeedId = it.id },
+            onOpenFeeds = { showFeeds(null) },
+            onFeed = { sheetFeedId = it.id },
+            onEnabled = { f, on -> io("update") { subscriptions.setEnabled(f.id, on); null } },
         )
 
         val sheetFeed = sheetFeedId?.let { id -> feeds?.firstOrNull { it.id == id } }
@@ -263,6 +269,7 @@ fun FeedsScreen(
                     }
                 },
                 onMarkAllRead = { markFeedRead(sheetFeed) },
+                onShowItems = { sheetFeedId = null; showFeeds(sheetFeed.id) },
                 onEditAddress = { editingFeedId = sheetFeed.id },
                 onRemove = {
                     sheetFeedId = null
@@ -319,10 +326,10 @@ private fun FeedListPage(
     onRefreshAll: () -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
-    onOpenFeed: (FeedInfo) -> Unit,
-    onFeedMenu: (FeedInfo) -> Unit,
+    onOpenFeeds: () -> Unit,
+    onFeed: (FeedInfo) -> Unit,
+    onEnabled: (FeedInfo, Boolean) -> Unit,
 ) {
-    val unread = feeds?.filter { it.enabled }?.sumOf { it.unread } ?: 0
     // "Reset …" with Undo, after a feed setting is reset to its default.
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
     GuiListPage(
@@ -331,7 +338,7 @@ private fun FeedListPage(
             Text(
                 when {
                     feeds.isNullOrEmpty() -> "RSS · Atom"
-                    else -> "${feeds.size} feed${if (feeds.size == 1) "" else "s"} · $unread unread"
+                    else -> "${feeds.size} feed${if (feeds.size == 1) "" else "s"}"
                 }
             )
         },
@@ -389,17 +396,27 @@ private fun FeedListPage(
             }
 
             else -> {
-                item(key = "h:subs") { GroupHeader("Subscriptions") }
+                item(key = "h:subs") {
+                    // The reading is in the Feeds window; its link sits at the end of the heading.
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Box(Modifier.weight(1f)) { GroupHeader("Subscriptions") }
+                        TextButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = onOpenFeeds,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        ) { Text("Open feeds") }
+                    }
+                }
                 itemsIndexed(feeds, key = { _, f -> f.id }) { i, f ->
                     FeedRow(
                         f,
                         i,
                         feeds.size,
-                        onClick = { onOpenFeed(f) },
-                        onMenu = { onFeedMenu(f) })
+                        onClick = { onFeed(f) },
+                        onEnabled = { onEnabled(f, it) })
                 }
                 item(key = "hint") {
-                    PageHint("Tap a feed to read it. Terminal: feed add <url> · feed read · feed fetch")
+                    PageHint("Tap a feed for its settings. Terminal: feed add <url> · feed read · feed fetch")
                 }
             }
         }
@@ -409,67 +426,42 @@ private fun FeedListPage(
     }
 }
 
+/**
+ * A subscription: its icon and name, how often it is fetched ("every 1 h · notifications on"), and
+ * a switch that turns it on or off. A tap on the row opens its settings. A feed whose last fetch
+ * failed says so in the error color; its sheet says why.
+ */
 @Composable
-private fun FeedRow(f: FeedInfo, index: Int, count: Int, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun FeedRow(f: FeedInfo, index: Int, count: Int, onClick: () -> Unit, onEnabled: (Boolean) -> Unit) {
     val failed = f.lastStatus?.startsWith("error") == true
-    val status = buildList {
+    val schedule = buildList {
         add("every ${CommandParsing.formatInterval(f.intervalMin)}")
-        if (f.notify) add("notify")
-        if (!f.enabled) add("off")
-        f.lastFetch?.let { add(relative(it)) } ?: add("never fetched")
-        f.lastStatus?.let { add(it) }
+        if (f.notify) add("notifications on")
     }.joinToString(" · ")
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
         leadingContent = { FeedIcon(f.icon, f.displayTitle(), 32.dp, f.enabled) },
-        overlineContent = {
-            Text(
-                hostOf(f.url),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             Text(
-                status,
-                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                buildAnnotatedString {
+                    append(schedule)
+                    if (failed) withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) { append(" · last fetch failed") }
+                },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                UnreadBadge(f.unread, f.total)
-                LabeledIconButton(R.drawable.ic_more_vert, "Feed options", onClick = onMenu)
-            }
+            Switch(
+                checked = f.enabled,
+                onCheckedChange = onEnabled,
+                modifier = Modifier.semantics { contentDescription = f.displayTitle() },
+            )
         },
     ) {
-        Text(
-            f.displayTitle(),
-            fontWeight = if (f.unread > 0) FontWeight.SemiBold else null,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** An "unread / total" pill. It is filled when any item is unread. */
-@Composable
-private fun UnreadBadge(unread: Int, total: Int) {
-    val active = unread > 0
-    Surface(
-        shape = CircleShape,
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Text(
-            "$unread / $total",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+        Text(f.displayTitle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -484,6 +476,7 @@ private fun FeedSheet(
     onEnabled: (Boolean) -> Unit,
     onInterval: (Int) -> Unit,
     onMarkAllRead: () -> Unit,
+    onShowItems: () -> Unit,
     onEditAddress: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -527,6 +520,10 @@ private fun FeedSheet(
                 enabled = feed.unread > 0
             ) {
                 IconLabel(R.drawable.ic_done_all, "Mark all read")
+            }
+            // Its items, in the Feeds window with its chip picked.
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onShowItems) {
+                IconLabel(R.drawable.ic_rss, "Show items")
             }
         }
 

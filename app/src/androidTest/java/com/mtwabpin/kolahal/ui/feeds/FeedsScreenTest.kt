@@ -9,6 +9,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -47,8 +52,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Feeds tab: the subscriptions with their unread counts, a feed's sheet, adding a feed, and
- * the Feeds window opened on a feed. Feeds here point at this phone itself (127.0.0.1, a port nothing listens on), and
+ * The Feeds tab: the subscriptions with their schedules and on/off switches, a feed's sheet,
+ * adding a feed, and "Open feeds", which opens the Feeds window. Feeds here point at this phone itself (127.0.0.1, a port nothing listens on), and
  * their items are stored directly, so nothing is fetched from the internet.
  */
 @RunWith(AndroidJUnit4::class)
@@ -145,16 +150,17 @@ class FeedsScreenTest {
     /** The subscriptions line under the title, as the screen counts them. */
     private fun subtitle(): String {
         val all = repo.all()
-        return "${all.size} feed${if (all.size == 1) "" else "s"} · ${
-            all.filter { it.enabled }.sumOf { it.unread }
-        } unread"
+        return "${all.size} feed${if (all.size == 1) "" else "s"}"
     }
 
-    /** Opens the sheet of the feed titled [title]. */
+    /** The on/off switch of the feed titled [title], at its row's end: a screen reader hears its name. */
+    private fun switchOf(title: String) =
+        compose.onNode(hasContentDescription(title) and isToggleable())
+
+    /** Opens the sheet of the feed titled [title]: a tap on its row. */
     private fun openSheet(title: String) {
         compose.waitForText(title)
-        compose.onNode(hasContentDescription("Feed options") and hasAnyAncestor(hasText(title)))
-            .performClick()
+        compose.onNodeWithText(title).performClick()
         compose.waitForText("Remove feed")
     }
 
@@ -187,17 +193,60 @@ class FeedsScreenTest {
         compose.onNodeWithText("Feed URL").assertExists()
     }
 
-    /** A feed shows its unread and stored counts, and the title line and the Feeds tab add up what is unread. */
+    /**
+     * A feed's row says how often it is fetched, and whether its notifications are on; the title
+     * line counts the feeds, and the tab is just "Feeds": the reading, and what is unread, are the
+     * Feeds window's.
+     */
     @Test
-    fun aFeedShowsWhatIsUnread() {
-        feed("KT Alpha", unread = 2, read = 1)
+    fun aFeedShowsItsSchedule() {
+        val f = feed("KT Alpha", unread = 2, read = 1)
+        val n = feed("KT Bravo")
+        repo.setNotify(n.id, true)
         show()
         compose.waitForText("KT Alpha")
-        compose.onNodeWithText("2 / 3").assertExists()
+        compose.waitForText(every(f))
+        compose.waitForText("${every(n)} · notifications on")
+        compose.onAllNodesWithText("2 / 3").assertCountEquals(0)
         compose.waitForText(subtitle())
-        val unread = repo.all().filter { it.enabled }.sumOf { it.unread }
-        compose.waitForText("Feeds · $unread")
+        compose.onAllNodesWithText("Feeds · ", substring = true).assertCountEquals(0)
         compose.onNodeWithContentDescription("Refresh all").assertIsEnabled()
+    }
+
+    /** The switch at a row's end turns the feed off and on again at once, with no sheet. */
+    @Test
+    fun aRowsSwitchTurnsTheFeedOffAndOn() {
+        val f = feed("KT Alpha", unread = 2)
+        show()
+        compose.waitForText("KT Alpha")
+        switchOf("KT Alpha").assertIsOn().performClick()
+        compose.waitFor("switched off") { !repo.byId(f.id)!!.enabled }
+        switchOf("KT Alpha").assertIsOff()
+        compose.onNodeWithText("Remove feed").assertDoesNotExist()
+        switchOf("KT Alpha").performClick()
+        compose.waitFor("on again") { repo.byId(f.id)!!.enabled }
+        assertEquals(emptyList<Long?>(), opened)
+    }
+
+    /** Show items, on a feed's sheet, opens the Feeds window with that feed's chip picked. */
+    @Test
+    fun showItemsOpensTheFeedsWindowOnTheFeed() {
+        val f = feed("KT Alpha", unread = 1)
+        show()
+        openSheet("KT Alpha")
+        compose.onNodeWithText("Show items").performClick()
+        compose.waitFor("the window asked for, on KT Alpha") { opened == listOf<Long?>(f.id) }
+        compose.waitFor("the sheet closed") { compose.onAllNodesWithText("Remove feed").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** "Open feeds", at the end of the Subscriptions heading, opens the Feeds window on every feed. */
+    @Test
+    fun openFeedsOpensTheFeedsWindow() {
+        feed("KT Alpha", unread = 1)
+        show()
+        compose.waitForText("Subscriptions")
+        compose.onNode(hasText("Open feeds") and hasClickAction()).performClick()
+        compose.waitFor("the window asked for, on every feed") { opened == listOf<Long?>(null) }
     }
 
     /** The sheet says what the feed is, and Mark all read clears its count. */
@@ -226,13 +275,13 @@ class FeedsScreenTest {
         compose.waitFor("the permission asked for once") { notificationsAsked() == 1 }
         // The second tap switches from what the sheet shows: wait for it to show on, as the row
         // under it does (the sheet's switch has no state to read).
-        compose.waitForText("${every(f)} · notify", substring = true)
+        compose.waitForText("${every(f)} · notifications on", substring = true)
         compose.onNodeWithText("Notifications").performClick()
         compose.waitFor("notify off") { !repo.byId(f.id)!!.notify }
         compose.runOnIdle { assertEquals(1, notificationsAsked()) }
     }
 
-    /** A feed switched off says so in its row, and its unread items leave the count. */
+    /** A feed switched off on its sheet shows so in its row's switch. */
     @Test
     fun aFeedSwitchedOffLeavesTheCount() {
         val f = feed("KT Alpha", unread = 2)
@@ -240,9 +289,7 @@ class FeedsScreenTest {
         openSheet("KT Alpha")
         compose.onNodeWithText("Enabled").performClick()
         compose.waitFor("switched off") { !repo.byId(f.id)!!.enabled }
-        compose.waitForText("${every(f)} · off", substring = true)
-        // Its two unread items no longer count.
-        compose.waitForText(subtitle())
+        switchOf("KT Alpha").assertIsOff()
     }
 
     /** Refresh every sets how often the feed is fetched, and its row says so. */
@@ -324,7 +371,7 @@ class FeedsScreenTest {
         assertEquals(360, added!!.intervalMin)
         compose.onNodeWithText("Feed URL").assertDoesNotExist()
         // Its row: no title yet, so its address's host.
-        val row = hasContentDescription("Feed options") and hasAnyAncestor(hasText("127.0.0.1"))
+        val row = hasContentDescription("127.0.0.1") and isToggleable()
         compose.waitUntil(5_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         // The fetch it started fails at once (nothing listens there): over before the test is, its
         // last line, the failure, logged.
@@ -373,25 +420,6 @@ class FeedsScreenTest {
             ).fetchSemanticsNodes().isNotEmpty()
         }
         stays("added once") { repo.all().count { it.url == f.url } == 1 }
-    }
-
-    /** A tap on a feed opens the Feeds window with that feed's chip picked. */
-    @Test
-    fun aFeedOpensTheFeedsWindowOnIt() {
-        val f = feed("KT Alpha", unread = 2)
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitFor("the window asked for, on KT Alpha") { opened == listOf<Long?>(f.id) }
-    }
-
-    /** A feed never fetched says so in its row. */
-    @Test
-    fun aFeedNeverFetchedSaysSo() {
-        val f = feed("KT Alpha", fetched = false)
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("${every(f)} · never fetched", substring = true).assertExists()
     }
 
     /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
