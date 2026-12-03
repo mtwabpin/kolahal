@@ -147,6 +147,13 @@ internal class AssistantSession(
     var waitingFor by mutableStateOf("")
         private set
 
+    /**
+     * What a screen reader announces: "Answer from Claude" once an answer arrives, empty again when the
+     * next question goes. An answer replayed (a conversation opened) isn't announced.
+     */
+    var arrived by mutableStateOf("")
+        private set
+
     /** Set by [stop]: the question that ends now was stopped, so the thread says so. */
     private var stopping = false
 
@@ -188,6 +195,7 @@ internal class AssistantSession(
 
     private fun cleared() {
         shown++
+        arrived = ""
         items.clear()
         freshRenderer()
     }
@@ -264,6 +272,16 @@ internal class AssistantSession(
         send(with, Entry(Kind.ACTION, actionJson(event), talk.takeNotes()), null)
     }
 
+    /** The service of the answer the item at [index] is part of: the answer's own, up to the next question. */
+    fun answerFrom(index: Int): Service? {
+        for (i in index + 1 until items.size) when (val item = items[i]) {
+            is Item.Answer -> return item.service
+            is Item.Asked, is Item.Tapped -> return null
+            else -> Unit
+        }
+        return null
+    }
+
     /** The place in the thread of the last question or tap, or -1. */
     fun lastTurn(): Int = items.indexOfLast { it is Item.Asked || it is Item.Tapped }
 
@@ -298,6 +316,7 @@ internal class AssistantSession(
         val ticket = talk.ask(entry) ?: return
         busy = true
         waitingFor = with.service.name
+        arrived = ""
         val system = Prompts.system(with.rich, catalogId, if (with.rich) schema else "", with.instructions)
         val turns = talk.turns()
         job = scope.launch {
@@ -311,6 +330,7 @@ internal class AssistantSession(
                 } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
                     items += Item.Answer(Kind.RICH, answer, questionOf(entry), with.service, with.model)
                 }
+                if (items.lastOrNull() is Item.Answer) arrived = "Answer from ${with.service.name}"
                 if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
                 if (talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
