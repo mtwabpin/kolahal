@@ -230,7 +230,10 @@ private fun NextRow(
                 overflow = TextOverflow.Ellipsis
             )
             val then = if (ring) OwnDesigns.thenWords(t, rest) else null
-            if (then != null || t.undo != null) {
+            // Without a ring the foot holds Undo and "+3 more" together.
+            if (!ring) {
+                NextFoot(t.undo, more = t.left - 1, role, onTap)
+            } else if (then != null || t.undo != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     t.undo?.let { UndoText(it, role, onTap, Modifier.padding(end = 12.dp)) }
                     if (then != null) Text(
@@ -244,8 +247,6 @@ private fun NextRow(
                             .opensList()
                     )
                 }
-            } else if (!ring) {
-                NextFoot(t.undo, more = t.left - 1, role, onTap)
             }
         }
         if (ring) Box(Modifier.padding(start = 12.dp)) { RingCount(t, role, min(side, 48.dp)) }

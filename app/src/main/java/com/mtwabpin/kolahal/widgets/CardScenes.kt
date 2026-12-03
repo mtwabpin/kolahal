@@ -85,6 +85,12 @@ object CardScenes {
      */
     fun choices(script: String?): List<String?> = (if (script != null) listOf(null, NONE) else listOf(null)) + names
 
+    /**
+     * Which of [choices] is checked for the stored [chosen]: [NONE] is the card's own (null) once its
+     * script names no scene ([script]), as None is then the only "no scene" offered.
+     */
+    fun checked(chosen: String?, script: String?): String? = if (chosen == NONE && script == null) null else chosen
+
     /** A choice of [choices] as the page says it. */
     fun choiceLabel(choice: String?, script: String?): String = when {
         choice == null && script != null -> SCRIPT_LABEL

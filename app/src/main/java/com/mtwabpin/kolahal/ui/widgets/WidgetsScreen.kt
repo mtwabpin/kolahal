@@ -362,11 +362,12 @@ fun WidgetsScreen(
     }
 
     // A widget held at the screen's edge ([ArrangedPage]): it moves to the page [step] from this one,
-    // and the screen shows that page while the drag goes on.
-    fun toEdge(key: String, step: Int) {
-        val to = pages.getOrNull(WidgetPages.indexOf(pages, arranging).coerceAtLeast(0) + step)?.location ?: return
+    // and the screen shows that page while the drag goes on. False when there is no page that way.
+    fun toEdge(key: String, step: Int): Boolean {
+        val to = pages.getOrNull(WidgetPages.indexOf(pages, arranging).coerceAtLeast(0) + step)?.location ?: return false
         widgets.moveToPage(key, to)
         arranging = to
+        return true
     }
 
     // Arranges the page at [i]: from the top, with nothing chosen.
@@ -485,8 +486,9 @@ fun WidgetsScreen(
                         pageNames = pages.indices.map { WidgetPages.title(pages, it) },
                         page = pageIndex,
                         // The widget moves, and the screen goes with it to that page, still chosen.
+                        // Its own page: nothing changes, and Undo stays.
                         onPage = { i ->
-                            pages.getOrNull(i)?.location?.let { to ->
+                            pages.getOrNull(i)?.location?.takeIf { it != chosen.location }?.let { to ->
                                 widgets.moveToPage(chosen.key, to)
                                 noUndo()
                                 arranging = to

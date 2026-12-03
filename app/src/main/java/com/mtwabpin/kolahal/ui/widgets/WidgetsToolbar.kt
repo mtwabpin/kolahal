@@ -368,7 +368,12 @@ private fun ChoiceRow(
                             checked = choice == selected,
                             onCheckedChange = { onPick(i) },
                             shapes = when (i) {
-                                row.first() -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                // Alone in its row (the last of a wrapped choice): round at both ends.
+                                row.singleOrNull() -> ButtonGroupDefaults.connectedLeadingButtonShapes(
+                                    shape = ButtonGroupDefaults.connectedButtonCheckedShape,
+                                    pressedShape = ButtonGroupDefaults.connectedMiddleButtonPressShape,
+                                )
+                                row.first() ->ButtonGroupDefaults.connectedLeadingButtonShapes()
                                 row.last() -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },

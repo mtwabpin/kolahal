@@ -623,10 +623,7 @@ private fun PillChart(
                 val round = CornerRadius(p / 2)
                 points.forEachIndexed { i, v ->
                     // A value at the bottom of the scale is still a round dot.
-                    val h = (size.height * WidgetWords.fraction(v - low, high - low)).coerceIn(
-                        p,
-                        size.height
-                    )
+                    val h = PillPlot.pillHeight(size.height, WidgetWords.fraction(v - low, high - low), p)
                     drawRoundRect(
                         if (i == points.lastIndex) accent else rest,
                         Offset(i * (p + s), size.height - h),
@@ -635,12 +632,15 @@ private fun PillChart(
                     )
                 }
                 goal?.let {
-                    val y = size.height * (1f - WidgetWords.fraction(it - low, high - low))
-                    val half = 0.75.dp.toPx()
+                    val y = PillPlot.goalY(
+                        size.height * (1f - WidgetWords.fraction(it - low, high - low)),
+                        size.height,
+                        0.75.dp.toPx()
+                    )
                     drawLine(
                         quiet,
-                        Offset(0f, y.coerceIn(half, size.height - half)),
-                        Offset(size.width, y.coerceIn(half, size.height - half)),
+                        Offset(0f, y),
+                        Offset(size.width, y),
                         strokeWidth = 1.5.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                     )
@@ -673,3 +673,17 @@ private fun PillChart(
     }
 }
 
+
+/**
+ * Where a pill chart's marks go on a plot [plot] pixels high. The plot can be lower than one pill
+ * when the text above takes nearly the whole card (a large font size): the marks then fit the plot.
+ */
+internal object PillPlot {
+    /** A pill's height for a value at [fraction] of the scale: at least one [pill] wide, so a low value is a round dot. */
+    fun pillHeight(plot: Float, fraction: Float, pill: Float): Float =
+        (plot * fraction).coerceIn(minOf(pill, plot), plot)
+
+    /** The goal line's [y], kept [half] its width inside the plot. */
+    fun goalY(y: Float, plot: Float, half: Float): Float =
+        y.coerceIn(half, (plot - half).coerceAtLeast(half))
+}

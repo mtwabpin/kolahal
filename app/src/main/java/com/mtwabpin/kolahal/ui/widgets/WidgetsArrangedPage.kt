@@ -94,9 +94,17 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * A widget held after a long-press, and moved by the finger. Positions are in pixels on the page,
- * from its top left; [window] is the finger in the window.
+ * from its top left; [window] is the finger in the window. [column] and [topDp] are its place on the
+ * grid when it was lifted, [from] in pixels.
  */
-internal class Dragged(val key: String, val from: Offset, val start: Offset, scroll: Int) {
+internal class Dragged(
+    val key: String,
+    val from: Offset,
+    val start: Offset,
+    scroll: Int,
+    val column: Int,
+    val topDp: Int,
+) {
     /** Where the finger was at the last touch event. */
     var finger by mutableStateOf(start)
 
@@ -107,6 +115,15 @@ internal class Dragged(val key: String, val from: Offset, val start: Offset, scr
     /** How far the widget has moved from where it was lifted, with the page scrolled to [scroll]. */
     fun moved(scroll: Int): Offset = finger - start + Offset(0f, (scroll - scrollAt).toFloat())
 }
+
+/**
+ * Where card [w] is laid out on the grid, as column and top: [top] is its top as the page shows it.
+ * A held one stays where it was lifted ([Dragged.column], [Dragged.topDp]) and [Modifier.lifted]
+ * moves it by the finger: held at the screen's edge, it may go to another page and a new place
+ * there, and the card would jump away from the finger.
+ */
+internal fun cardPlace(w: PlacedWidget, d: Dragged?, top: Int): Pair<Int, Int> =
+    if (d != null && d.key == w.key) d.column to d.topDp else w.column to top
 
 /** Where a dragged widget [w] lands if it is dropped now. */
 private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
@@ -130,7 +147,8 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  *   were before, for Undo ([ArrangeUndo]).
  * - With [onEdge] (more than one page), a widget held at the screen's start or end edge asks for the
  *   page before or after, one each [EDGE_HOLD_MS] while it stays there. [onEdge] moves it there and
- *   shows that page; the drag goes on, and the widget lands where it is let go.
+ *   shows that page; the drag goes on, and the widget lands where it is let go. It returns false when
+ *   there is no page that way, and then nothing ticks.
  */
 @Composable
 internal fun ArrangedPage(
@@ -154,7 +172,7 @@ internal fun ArrangedPage(
     bottomRoom: Dp,
     onRemove: (PlacedWidget) -> Unit,
     editOf: (PlacedWidget) -> ToolbarEdit?,
-    onEdge: ((key: String, step: Int) -> Unit)? = null,
+    onEdge: ((key: String, step: Int) -> Boolean)? = null,
     onBrought: suspend () -> Unit = {},
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
 ) {
@@ -262,8 +280,7 @@ internal fun ArrangedPage(
             if (step == 0) return@collectLatest
             while (true) {
                 delay(EDGE_HOLD_MS)
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                latestEdge?.invoke(d.key, step)
+                if (latestEdge?.invoke(d.key, step) == true) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             }
         }
     }
@@ -363,7 +380,9 @@ internal fun ArrangedPage(
                         w.key,
                         Offset(g.leftPx(w.column, w.span).toFloat(), g.px(w.topDp)),
                         down.position,
-                        page.value
+                        page.value,
+                        w.column,
+                        w.topDp,
                     )
                     d.window = coords?.localToWindow(down.position) ?: Offset.Zero
                     // The page as it was, for Undo: the drag may have taken the widget to another page too.
@@ -452,9 +471,10 @@ internal fun ArrangedPage(
                     }
                     val minHeight = remember(w.key, providersVersion) { widgets.minHeightOf(w) }
                     val minSpan = remember(w.key, providersVersion) { widgets.minSpanOf(w) }
+                    val (column, cardTop) = cardPlace(w, dragged, top)
                     ArrangedCard(
                         modifier = Modifier
-                            .gridPlace(w.column, w.span, top)
+                            .gridPlace(column, w.span, cardTop)
                             .zIndex(if (lifted) 1f else 0f)
                             .then(
                                 if (lifted && dragged != null) Modifier.lifted(
@@ -553,7 +573,7 @@ internal fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp): Modifie
 /**
  * What a screen reader can do with [w]: move it a row up or down, a column left or right, make it a
  * column wider or narrower (not under [minSpan]), a step (8 dp) taller or shorter (not under
- * [minHeight]), what it holds ([edit]: the toolbar's Options, Edit shortcuts or Widget settings),
+ * [minHeight]), what it holds ([edit]: the toolbar's Settings, or Widget settings for an app's widget),
  * and remove it ([onRemove], which asks first). Only what can happen is offered.
  */
 private fun screenReaderActions(

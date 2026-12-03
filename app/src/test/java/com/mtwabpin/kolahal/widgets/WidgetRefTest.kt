@@ -146,6 +146,19 @@ class WidgetRefTest {
 
     private fun placed(source: String) = PlacedWidget(null, source, 0L, 96, 0)
 
+    /** A deleted script's ids are forgotten, so the Habit installed again has "Habit 2"; not while one of its widgets is still placed. */
+    @Test
+    fun aDeletedScriptsIdsAreForgotten() {
+        val given = mapOf("habit" to 3, "football" to 2)
+        assertEquals(mapOf("football" to 2), GivenIds.deleted(given, "habit", listOf(placed("script:football#2"))))
+        assertEquals(given, GivenIds.deleted(given, "habit", listOf(placed("script:habit#3"))))
+        assertEquals(given, GivenIds.deleted(given, "habit", listOf(placed("script:habit"))))
+        assertEquals(given, GivenIds.deleted(given, "sun", emptyList()))
+        // Installed again: its next widget is #2.
+        val after = GivenIds.deleted(given, "habit", emptyList())
+        assertEquals("2", WidgetRef.nextId(emptyList(), after["habit"] ?: 0))
+    }
+
     /** The ids by script name, from the placed list. Only a script's own widgets count. */
     @Test
     fun thePlacedListSaysWhichWidgetsAScriptHas() {

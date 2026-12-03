@@ -96,6 +96,16 @@ internal fun List<Profile>.kindOf(serial: Long, lockedPrivate: (Long) -> Boolean
     firstOrNull { it.serial == serial }?.kind ?: ProfileKind.PRIVATE.takeIf { lockedPrivate(serial) }
 
 /**
+ * [kindOf] and [pausedKind] together, for a placeholder: Android ([lockedPrivate]) is asked at most
+ * once, and only for a profile the list misses.
+ */
+internal fun List<Profile>.kindAndPaused(serial: Long, lockedPrivate: (Long) -> Boolean): Pair<ProfileKind?, ProfileKind?> {
+    val locked by lazy { lockedPrivate(serial) }
+    val asked = { _: Long -> locked }
+    return kindOf(serial, asked) to pausedKind(serial, asked)
+}
+
+/**
  * Whether what stands for an app's widget names the app (its package, class or label), by its
  * profile's [kind] ([kindOf]): not in a private space, whether listed or hidden while it is locked.
  * A profile that can't be found (null), such as a work profile not on this phone, keeps the name.
@@ -418,9 +428,10 @@ private fun WidgetPanelContent(
                                     vm.widgetFeed
                                 )
                                 else {
-                                    // Android is asked only for a profile the list misses.
-                                    val kind = remember(profiles, w.profileSerial) { profiles.kindOf(w.profileSerial, widgets::isLockedPrivate) }
-                                    val paused = remember(profiles, w.profileSerial) { profiles.pausedKind(w.profileSerial, widgets::isLockedPrivate) }
+                                    // Android is asked once, and only for a profile the list misses.
+                                    val (kind, paused) = remember(profiles, w.profileSerial) {
+                                        profiles.kindAndPaused(w.profileSerial, widgets::isLockedPrivate)
+                                    }
                                     val haptics = LocalHapticFeedback.current
                                     HostedWidget(
                                         w = w,

@@ -941,6 +941,8 @@ class LibraryWidgetsTest {
         assertTrue(code.contains("\"media:thumbnail\": a.url,"))
         assertTrue(code.contains("if (src && src.length <= 2000 && /^https:\\/\\/\\S+\$/i.test(src)) return src;"))
         assertTrue(code.contains("if (pictures[i]) row.image = pictures[i];"))
+        // An "<item>" quoted in CDATA or a comment starts no item: they go before the items are split, as rss.parse reads none there.
+        assertTrue(code.contains("const pictures = xml.replace(/<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<!--[\\s\\S]*?-->/g, \"\").split("))
         // <item><title>A story</title><media:thumbnail url="https://img.example/a.jpg"/></item>
         // <item><title>Plain</title></item>
         val spec = parse(

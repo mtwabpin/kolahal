@@ -110,7 +110,7 @@ Built, and not in the design:
   its real size; one taller than 40% of the room scrolls away with the page. Then This card (a
   script's options, a value saved running the card again; Shortcuts' editor), Color, Shape (in the
   Shape look, for a card with a choice), What shows (Name and Icon, where the card has them, and
-  Last updated on a script's card: =WidgetParts.offered=) and Reset to the card's own (color, shape, what shows; not the options,
+  Last updated on a script's card: =WidgetParts.offered=) and Reset to default (color, shape, what shows; not the options,
   the look or the size), with Undo in a snackbar. Back returns to Arrange widgets with the card
   still chosen. An app's widget has no page. The button that opens it shows a dot in the card's color and, in the Shape look, a
   small copy of its shape.

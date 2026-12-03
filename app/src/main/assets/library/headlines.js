@@ -2,7 +2,7 @@
 // @title Feed headlines
 // @desc The newest items of one feed, set by its url option: a widget
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @widget list 4x2
 // @every 1h
 // @tags news, feed, rss, atom
@@ -84,8 +84,9 @@ const picture = (item) => {
   return null;
 };
 
-// The items' pictures, in the feed's order, as rss.parse reads its items.
-const pictures = xml.split(/<(?:item|entry)[\s>]/i).slice(1).map((it) => picture(it.split(/<\/(?:item|entry)>/i)[0]));
+// The items' pictures, in the feed's order, as rss.parse reads its items. Text in CDATA sections
+// and comments is no item to rss.parse ("<item>" quoted in a description), so it goes first.
+const pictures = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "").split(/<(?:item|entry)[\s>]/i).slice(1).map((it) => picture(it.split(/<\/(?:item|entry)>/i)[0]));
 
 // The newest 12 items: a list keeps that many, and shows as many as fit its size.
 const items = (feed.items || []).slice(0, 12).map((it, i) => {

@@ -1,5 +1,6 @@
 package com.mtwabpin.kolahal.ui.widgets
 
+import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,5 +56,17 @@ class PrivateWidgetNamesTest {
         assertEquals("Clock", pendingTitle("Clock", ProfileKind.WORK))
         assertEquals("Private space widget", pendingTitle("Clock", ProfileKind.PRIVATE))
         assertEquals("Clock", pendingTitle("Clock", null))
+    }
+
+    /** A profile the list misses: Android is asked once for both the kind and the placeholder. */
+    @Test
+    fun androidIsAskedOnce() {
+        var asked = 0
+        val hidden = emptyList<Profile>().kindAndPaused(11L) { asked++; true }
+        assertEquals(ProfileKind.PRIVATE to ProfileKind.PRIVATE, hidden)
+        assertEquals(1, asked)
+        val gone = emptyList<Profile>().kindAndPaused(12L) { asked++; false }
+        assertEquals(null to null, gone)
+        assertEquals(2, asked)
     }
 }
