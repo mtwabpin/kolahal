@@ -5,8 +5,10 @@ package com.mtwabpin.kolahal.script
 
 import android.text.Html
 import android.util.Xml
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.RssParser.MAX_TEXT
 import org.xmlpull.v1.XmlPullParser
+import java.io.Reader
 import java.io.StringReader
 
 /**
@@ -56,7 +58,7 @@ object RssParser {
     /** The most items read from one feed. The rest of a huge feed is not parsed, because feeds list the newest items first. */
     const val MAX_ITEMS = 300
 
-    /** The most characters kept from one element's text. Feeds are at most 3 MB, but a script can pass more. */
+    /** The most characters kept from one element's text: a feed's whole text is far longer than any item's. */
     private const val MAX_TEXT = 256 * 1024
 
     /** Namespace addresses, as [ns] gives them: lowercase, without a slash at the end. */
@@ -133,33 +135,41 @@ object RssParser {
         var hnComments: Int? = null
 
         fun item(): Item {
-            val t = title?.let(::stripHtml)?.trim().orEmpty()
+            val l = plain(link)
+            val s = plain(summary)
+            val d = plain(date)
+            val t = plain(title?.let(::stripHtml))?.trim().orEmpty()
             return Item(
                 // Without a title (a Mastodon post): its text's start, else its link.
-                title = t.ifEmpty { FeedFields.titleFrom(summary) ?: link ?: "(untitled)" },
-                link = link,
-                id = id?.takeIf { it.isNotBlank() } ?: link ?: t,
-                date = date,
-                summary = summary,
+                title = t.ifEmpty { FeedFields.titleFrom(s) ?: l ?: "(untitled)" },
+                link = l,
+                id = plain(id)?.takeIf { it.isNotBlank() } ?: l ?: t,
+                date = d,
+                summary = s,
                 image = FeedFields.picture(thumbnails, contents, enclosures, itunesImage, htmlImage),
                 author = sequenceOf(dcCreator, atomAuthor, itunesAuthor, rssAuthor)
-                    .firstNotNullOfOrNull { a -> a?.let { FeedFields.author(stripHtml(it)) } },
+                    .firstNotNullOfOrNull { a -> a?.let { FeedFields.author(plain(stripHtml(it))) } },
                 duration = FeedFields.duration(itunesDuration) ?: FeedFields.duration(mediaDuration),
                 comments = FeedFields.count(slashComments) ?: FeedFields.count(threadTotal) ?: hnComments,
-                published = FeedFields.date(date),
+                published = FeedFields.date(d),
             )
         }
     }
 
-    fun parse(xml: String): Feed {
+    fun parse(xml: String): Feed = parse(StringReader(xml))
+
+    /**
+     * Parses a feed as it is read from [input], a download's text: it stops after [MAX_ITEMS]
+     * items, so the rest of a huge feed is never read.
+     */
+    fun parse(input: Reader): Feed {
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
             // Android's parser expands a feed's own <!ENTITY> declarations, with no limit: a few nested
             // ones grow a small feed to gigabytes ("billion laughs"). Without DOCTYPE processing, they
             // aren't stored, so a reference to one fails or reads as nothing.
             setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
-            // A feed's text must not be able to style a log line.
-            setInput(StringReader(com.mtwabpin.kolahal.data.StyledText.strip(xml)))
+            setInput(input)
         }
         val prefixes = Prefixes()
         var feedTitle: String? = null
@@ -264,13 +274,17 @@ object RssParser {
             }
             event = parser.next()
         }
+        val link = plain(feedLink)
         return Feed(
-            feedTitle?.trim(),
-            feedLink,
+            plain(feedTitle)?.trim(),
+            link,
             items,
-            FeedFields.icon(atomIcon, rssImage, channelItunesImage, feedLink),
+            FeedFields.icon(atomIcon, rssImage, channelItunesImage, link),
         )
     }
+
+    /** A feed's text must not be able to style a log line: [s] without Kolahal's markers. */
+    private fun plain(s: String?): String? = s?.let(StyledText::strip)
 
     private fun isPictureType(type: String?) = type?.trim()?.lowercase()?.startsWith("image/") == true
 

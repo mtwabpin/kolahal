@@ -15,8 +15,13 @@ import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
-import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.PushbackReader
+import java.io.Reader
 import java.nio.charset.Charset
 import kotlin.coroutines.resumeWithException
 
@@ -86,9 +91,8 @@ class FeedFetcher(context: Context) {
             repo.recordFetch(feed.id, "not modified")
             return emptyList()
         }
-        val (body, etag, lastModified) = download
+        val (parsed, etag, lastModified) = download
 
-        val parsed = RssParser.parse(body)
         if (parsed.items.isEmpty() && parsed.title == null) throw IOException("not a feed")
         val fresh = repo.insertItems(feed.id, parsed.items.map {
             FeedRepository.NewItem(
@@ -117,11 +121,11 @@ class FeedFetcher(context: Context) {
     }
 
     /**
-     * Runs [call] asynchronously and reads the body, up to a size limit, on OkHttp's thread.
-     * Returns (body, ETag, Last-Modified), or null on 304. Canceling the coroutine cancels the call,
+     * Runs [call] asynchronously and parses the feed as its body arrives, on OkHttp's thread.
+     * Returns (feed, ETag, Last-Modified), or null on 304. Canceling the coroutine cancels the call,
      * which also stops a body read in progress.
      */
-    private suspend fun download(call: Call): Triple<String, String?, String?>? =
+    private suspend fun download(call: Call): Triple<RssParser.Feed, String?, String?>? =
         suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
@@ -137,7 +141,7 @@ class FeedFetcher(context: Context) {
                                 resp.code == 304 -> null
                                 !resp.isSuccessful -> throw IOException("HTTP ${resp.code}")
                                 else -> Triple(
-                                    readCapped(resp),
+                                    RssParser.parse(reader(resp)),
                                     resp.header("ETag"),
                                     resp.header("Last-Modified")
                                 )
@@ -149,27 +153,62 @@ class FeedFetcher(context: Context) {
             })
         }
 
-    /** Reads at most [MAX_BODY_BYTES] and fails if the body is larger. Decodes it with the declared charset. */
-    private fun readCapped(resp: Response): String {
+    /**
+     * The body as text, read as it arrives. The parser stops after its last item, so a long feed's
+     * end is never downloaded; reading more than [MAX_BODY_BYTES] fails. The charset is the one the
+     * server names, else the one a byte-order mark names, else the XML prolog's, else UTF-8.
+     */
+    private fun reader(resp: Response): Reader {
         val body = resp.body
-        if (body.contentLength() > MAX_BODY_BYTES) throw IOException("feed too large")
-        val out = ByteArrayOutputStream()
-        if (!body.byteStream().use {
-                com.mtwabpin.kolahal.script.Files.copyLimited(
-                    it,
-                    out,
-                    MAX_BODY_BYTES.toLong()
-                )
-            }) throw IOException("feed too large (> 3 MB)")
-        val bytes = out.toByteArray()
-        val charset =
-            body.contentType()?.charset() ?: bomCharset(bytes) ?: xmlDeclaredCharset(bytes)
-            ?: Charsets.UTF_8
-        return String(bytes, charset).removePrefix("\uFEFF")
+        val stream = BufferedInputStream(Capped(body.byteStream(), MAX_BODY_BYTES.toLong()))
+        stream.mark(HEAD_BYTES)
+        // readNBytes needs Android 13.
+        val buffer = ByteArray(HEAD_BYTES)
+        var got = 0
+        while (got < HEAD_BYTES) {
+            val n = stream.read(buffer, got, HEAD_BYTES - got)
+            if (n < 0) break
+            got += n
+        }
+        val head = buffer.copyOf(got)
+        stream.reset()
+        val charset = body.contentType()?.charset() ?: bomCharset(head) ?: xmlDeclaredCharset(head)
+        ?: Charsets.UTF_8
+        // The parser takes no byte-order mark.
+        val text = PushbackReader(InputStreamReader(stream, charset), 1)
+        val first = text.read()
+        if (first >= 0 && first != '\uFEFF'.code) text.unread(first)
+        return text
+    }
+
+    /** [source], failing once more than [max] bytes have been read from it. */
+    private class Capped(source: InputStream, private val max: Long) : FilterInputStream(source) {
+        private var count = 0L
+
+        private fun counted(n: Int): Int {
+            if (n > 0) count += n
+            if (count > max) throw IOException("feed too large (> ${max / (1024 * 1024)} MB)")
+            return n
+        }
+
+        override fun read(): Int = super.read().also { if (it >= 0) counted(1) }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = counted(super.read(b, off, len))
+
+        override fun skip(n: Long): Long = super.skip(n).also { counted(it.toInt()) }
+
+        override fun markSupported(): Boolean = false
     }
 
     companion object {
-        const val MAX_BODY_BYTES = 3 * 1024 * 1024
+        /**
+         * The most bytes read of one feed. A feed is parsed as it is read, and the parser stops at
+         * [RssParser.MAX_ITEMS] items, so only a feed whose items take more than this fails.
+         */
+        const val MAX_BODY_BYTES = 30 * 1024 * 1024
+
+        /** The bytes read ahead for a byte-order mark and the XML prolog. */
+        private const val HEAD_BYTES = 256
 
         private val ENCODING = Regex("^<\\?xml[^>]*encoding\\s*=\\s*[\"']([A-Za-z0-9._-]+)[\"']")
 

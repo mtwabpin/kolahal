@@ -164,7 +164,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         /** Fetching stops after this time, well before the system stops the worker. */
         private const val FETCH_DEADLINE_MS = 8 * 60_000L
 
-        /** Feeds fetched at the same time. OkHttp allows five per host, and each body can use up to 3 MB of memory. */
+        /** Feeds fetched at the same time. OkHttp allows five per host, and each fetch holds the items it parsed. */
         private const val PARALLEL_FETCHES = 4
         const val KEY_FROM = "from"
 
