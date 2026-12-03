@@ -246,6 +246,22 @@ class AssistantPageTest {
         assertEquals(1, mailed.size)
     }
 
+    /** In a plain answer, a fenced block shows as code with its own Copy, and a table's columns line up. */
+    @Test
+    fun codeBlocksAndTablesInAPlainAnswer() {
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val asker = FakeAsker({ "Use:\n\n```bash\ngit reset --soft HEAD~1\n```\n\n| Command | Keeps |\n|---|---|\n| --soft | yes |" })
+        show(asker)
+        ask("Undo a commit?")
+        waitIdle(asker, 1)
+        compose.waitForNode(hasTestTag("assistant-code"), ms = 10_000)
+        compose.onNodeWithText("git reset --soft HEAD~1").assertExists()
+        compose.onNodeWithText("```", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Copy code").performClick()
+        compose.waitFor("the code isn't copied") { clipboard() == "git reset --soft HEAD~1" }
+        compose.onNodeWithTag("assistant-table").assertTextEquals("Command  Keeps\n──────────────\n--soft   yes")
+    }
+
     /** An answer that isn't A2UI, and one the renderer rejects: each is said, with the answer as it came, and the page goes on. */
     @Test
     fun aRejectedAnswerIsShownNotACrash() {
