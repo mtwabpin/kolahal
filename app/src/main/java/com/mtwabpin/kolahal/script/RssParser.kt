@@ -135,7 +135,8 @@ object RssParser {
         fun item(): Item {
             val t = title?.let(::stripHtml)?.trim().orEmpty()
             return Item(
-                title = t.ifEmpty { link ?: "(untitled)" },
+                // Without a title (a Mastodon post): its text's start, else its link.
+                title = t.ifEmpty { FeedFields.titleFrom(summary) ?: link ?: "(untitled)" },
                 link = link,
                 id = id?.takeIf { it.isNotBlank() } ?: link ?: t,
                 date = date,

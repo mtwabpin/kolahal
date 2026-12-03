@@ -143,6 +143,27 @@ object FeedFields {
         return if (s.length > MAX_AUTHOR) s.takeWhole(MAX_AUTHOR - 1).trimEnd() + "…" else s
     }
 
+    /** The longest title made from a summary. */
+    private const val MAX_TITLE = 80
+
+    /** Where a sentence ends: its mark, then a space. */
+    private val SENTENCE_END = Regex("""[.!?…](?=\s)""")
+
+    /**
+     * A title for an item that has none (a Mastodon post, a micro.blog note), from its [summary]
+     * (plain text): its first sentence, or its first 80 characters cut at a word. Null when the
+     * summary is blank.
+     */
+    fun titleFrom(summary: String?): String? {
+        val s = summary?.replace(SPACES, " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val first = SENTENCE_END.find(s)?.let { s.substring(0, it.range.last + 1) } ?: s
+        if (first.length <= MAX_TITLE) return first
+        val cut = first.takeWhole(MAX_TITLE - 1)
+        // At the last space, unless that leaves too little (one very long word, an address).
+        val space = cut.lastIndexOf(' ')
+        return (if (space >= MAX_TITLE / 2) cut.substring(0, space) else cut).trimEnd() + "…"
+    }
+
     /** The longest duration kept: anything longer is a mistake in the feed. */
     private const val MAX_DURATION_S = 1000L * 3600
 

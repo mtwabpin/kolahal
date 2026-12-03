@@ -167,6 +167,20 @@ class FeedSamplesTest {
         assertEquals(4, undeclared.comments)
     }
 
+    /** A Mastodon post has no title: its text's first sentence stands in, not its link. With no text either, the link. */
+    @Test
+    fun anItemWithoutATitleTakesItsTextsStart() {
+        val items = RssParser.parse(
+            """<rss version="2.0"><channel><title>Example</title>
+               <item><guid isPermaLink="true">https://social.example/@news/1</guid><link>https://social.example/@news/1</link>
+               <description>&lt;p&gt;Version 4.3 is out! Read the notes at the link.&lt;/p&gt;</description></item>
+               <item><link>https://social.example/@news/2</link></item></channel></rss>""",
+        ).items
+        assertEquals("Version 4.3 is out!", items[0].title)
+        assertEquals("https://social.example/@news/1", items[0].id)
+        assertEquals("https://social.example/@news/2", items[1].title)
+    }
+
     /** Pictures over plain http are not kept; an item without anything extra reads as before. */
     @Test
     fun plainHttpPicturesAreDropped() {

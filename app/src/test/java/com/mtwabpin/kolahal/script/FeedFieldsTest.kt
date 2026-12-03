@@ -134,6 +134,24 @@ class FeedFieldsTest {
         assertNull(FeedFields.firstImage("<p>No picture</p><img alt=\"none\">"))
     }
 
+    /** An item without a title (a Mastodon post) takes its text's first sentence, or its first 80 characters cut at a word. */
+    @Test
+    fun aTitleFromTheSummary() {
+        assertEquals("Version 4.3 is out!", FeedFields.titleFrom("Version 4.3 is out! Read the notes at the link."))
+        assertEquals("Version 4.3 is out.", FeedFields.titleFrom("  Version 4.3   is out. More soon"))
+        assertEquals("Just a short note", FeedFields.titleFrom("Just a short note"))
+        // A dot inside a number or an address ends no sentence.
+        assertEquals("See example.com/v4.3 for more", FeedFields.titleFrom("See example.com/v4.3 for more"))
+        val long = "We spent the whole week moving the servers to a new building and the coffee machine came along with them"
+        val title = FeedFields.titleFrom(long)!!
+        assertEquals("We spent the whole week moving the servers to a new building and the coffee…", title)
+        assertTrue(title.length <= 80)
+        val word = "a".repeat(120)
+        assertEquals("a".repeat(79) + "…", FeedFields.titleFrom(word))
+        assertNull(FeedFields.titleFrom("   "))
+        assertNull(FeedFields.titleFrom(null))
+    }
+
     @Test
     fun picturesByTheirFileName() {
         assertTrue(FeedFields.looksLikePicture("https://i.example/master/5000.jpg?width=140&s=1"))
