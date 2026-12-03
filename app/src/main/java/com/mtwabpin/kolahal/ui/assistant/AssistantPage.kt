@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -91,11 +92,15 @@ import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.settings.ChipChoices
+import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
+import com.mtwabpin.kolahal.ui.settings.emailDeveloper
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -115,12 +120,14 @@ internal fun choiceLabel(service: Service, model: String) = "${service.name} · 
 /**
  * The Assistant's page (`assistant.page`, full build only): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
- * written as text. One control under the title shows the service and model, and opens the picker. [asker] sends the questions: tests give a fake one. [onSettings] opens Settings →
- * Assistant.
+ * written as text. One control under the title shows the service and model, and opens the picker.
+ * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. [mail]
+ * opens a report's draft (subject, text) and says whether it could: by default in the mail app
+ * ([emailDeveloper]); tests keep it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // LoadingIndicator
 @Composable
-fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) {
+fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, mail: ((String, String) -> Boolean)? = null) {
     val app = LocalContext.current.applicationContext
     // On the main thread: what a launch does after its IO call (an answer, a saved key, a conversation opened)
     // changes the thread. A test's effects run unconfined, and went on on the IO thread, where a change made
@@ -145,6 +152,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
     val hasKey by produceIo<Boolean?>(null, service, keyReads, what = "Reading the API key") { keys.has(service) }
     var enterKey by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
+    // The place in the thread of the answer being reported.
+    var reporting by remember { mutableStateOf<Int?>(null) }
 
     val processor = session.processor
     LaunchedEffect(processor) {
@@ -219,7 +228,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                         }
                         itemsIndexed(session.items, key = { i, _ -> "item$i" }) { i, item ->
                             val retry = if (session.canRetry(i)) { { session.retry(askWith(), i) } } else null
-                            ThreadItem(item, surfaces, most, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry)
+                            ThreadItem(item, surfaces, most, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry, onReport = { reporting = i })
                         }
                         // Under the thread, just above the Ask field: where the next question needs it.
                         item(key = "key") {
@@ -248,6 +257,17 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                     }
                 }
                 AskBar(busy = session.busy, onStop = session::stop) { session.ask(askWith(), it) }
+            }
+        }
+        reporting?.let { i ->
+            // Gone with a new conversation: nothing to report.
+            val answer = session.items.getOrNull(i) as? Item.Answer
+            if (answer != null) ReportDialog(onDismiss = { reporting = null }) { reason, note ->
+                reporting = null
+                val body = AnswerReport.body(reason, note, answer.service, answer.model, answer.question, answer.kind, answer.text, VERSION_TEXT)
+                val opened = mail?.invoke(AnswerReport.SUBJECT, body) ?: emailDeveloper(app, AnswerReport.SUBJECT, body)
+                if (opened) session.reported(i)
+                else Toast.makeText(app, "No app on this phone can send email", Toast.LENGTH_SHORT).show()
             }
         }
         if (history) HistorySheet(
@@ -321,6 +341,7 @@ private fun ThreadItem(
     onKey: () -> Unit,
     onSettings: () -> Unit,
     onRetry: (() -> Unit)?,
+    onReport: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -398,8 +419,10 @@ private fun ThreadItem(
 
         is Item.Failed -> Failure(item.message, item.raw, item.problem, onKey, onSettings, onRetry)
 
-        is Item.Answer -> Row(Modifier.fillMaxWidth()) {
+        is Item.Answer -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LabeledIconButton(R.drawable.ic_content_copy, "Copy", { copyText(context, "Answer", item.copied) })
+            LabeledIconButton(R.drawable.wi_flag, "Report", onReport)
+            if (item.reported) Text("Reported", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
 
         Item.Dropped -> Unit
@@ -432,6 +455,40 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
             if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
         }
     }
+}
+
+/**
+ * Report this answer: a reason (one tap), an optional note, and what is sent ([AnswerReport.SENT]).
+ * Report hands them to [onReport], which opens the draft.
+ */
+@Composable
+private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note: String) -> Unit) {
+    var reason by remember { mutableStateOf(AnswerReport.REASONS.first()) }
+    var note by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            DialogBars()
+            Text("Report this answer")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChipChoices(AnswerReport.REASONS, reason) { reason = it }
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Note (optional)") },
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth().testTag("report-note"),
+                )
+                Text(AnswerReport.SENT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { onReport(reason, note.trim()) }) { Text("Report") } },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** Puts [text] on the clipboard. Android 13 and later show their own "copied" confirmation. */
