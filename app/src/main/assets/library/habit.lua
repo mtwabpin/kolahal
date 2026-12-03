@@ -3,8 +3,9 @@
 -- @desc A daily habit's streak, over a dot for each day, a row for each week: a widget. habit [done|undo]
 -- @usage [done|undo]
 -- @title Habit streak
+-- @icon fire
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @widget chart 2x2
 -- @at 00:01
 -- @option name Exercise What you count

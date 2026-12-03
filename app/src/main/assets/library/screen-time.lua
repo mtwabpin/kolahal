@@ -1,8 +1,9 @@
 -- screen-time.lua — your screen time today, over a bar for each of the last 7 days. No network.
 -- @title Screen time
+-- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @widget chart 2x2
 -- @uses usage
 -- @tags screen time, usage, chart

@@ -1,7 +1,8 @@
 // @title Air quality
+// @icon air
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @command
 // @usage [<city>]
 // @widget progress 2x1

@@ -1,8 +1,9 @@
 -- world-clocks.lua — the time in the places you list, on a widget. No network.
 -- @title World clocks
+-- @icon clock
 -- @desc The time in up to 4 places you list: a widget
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @widget clock 2x2
 -- @tags clock, time, zones
 -- @requires 0.5.8

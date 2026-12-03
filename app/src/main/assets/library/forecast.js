@@ -3,8 +3,9 @@
 // @desc 3-day forecast: forecast [city] (default: its city option)
 // @usage [<city>]
 // @title 3-day forecast
+// @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.1
+// @version 1.2
 // @requires 0.5.16
 // @widget list 2x2
 // @at 07:00

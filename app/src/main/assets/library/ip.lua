@@ -3,8 +3,9 @@
 -- @desc Public IP address; long-press the line to copy it
 -- @usage
 -- @title Public IP
+-- @icon globe
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @requires 0.5.0
 -- @every 30m
 -- @notify

@@ -3,8 +3,9 @@
 -- @desc Current weather: weather [city] (default: its city option, or your location)
 -- @usage [<city>]
 -- @title Weather
+-- @icon cloud
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 0.5.17
 -- @widget stat 2x1
 -- @gives rain, snow

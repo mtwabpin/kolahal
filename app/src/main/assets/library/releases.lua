@@ -3,8 +3,9 @@
 -- @desc GitHub release watcher: releases [add|rm owner/repo | list]
 -- @usage [add <owner/repo>|rm <owner/repo>|list]
 -- @title GitHub releases
+-- @icon new_releases
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @requires 0.5.28
 -- @widget list 4x2
 -- @every 3h

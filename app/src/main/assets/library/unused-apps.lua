@@ -1,8 +1,9 @@
 -- unused-apps.lua — the apps you haven't opened for 30 days or more, the longest unused first. No network.
 -- @title Unused apps
+-- @icon apps
 -- @desc The apps you haven't opened for a month, to tidy up: a widget
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget list 4x2
 -- @uses usage
 -- @option days 30 How long an app is not opened to count, in days (7 to 365)

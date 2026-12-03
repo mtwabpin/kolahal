@@ -1,8 +1,9 @@
 -- unlock-chart.lua — how often you unlocked the phone: today's count, over a bar for each of the last 7 days. No network.
 -- @title Unlocks
+-- @icon unlock
 -- @desc Today's unlocks, over a bar for each of the last 7 days: a widget
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget chart 2x2
 -- @on unlock
 -- @tags unlocks, screen time, chart

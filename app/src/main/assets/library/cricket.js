@@ -1,7 +1,8 @@
 // @title Live cricket
+// @icon cricket
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all
 // @author Kolahal
-// @version 2.0
+// @version 2.1
 // @command
 // @usage [live|<team>]
 // @widget versus 4x1

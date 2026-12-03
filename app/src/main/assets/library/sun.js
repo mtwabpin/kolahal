@@ -3,8 +3,9 @@
 // @desc Sunrise and sunset: sun | sun <city> | sun <lat> <lng> (city/coords are saved)
 // @usage [<city>|<lat> <lng>]
 // @title Sunrise and sunset
+// @icon sun
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.17
 // @widget sky 2x2
 // @at 05:00
