@@ -208,6 +208,25 @@ ships (the release notes then say what changed).
   interface), as =ScriptActions= and =LogLineActions= already do with their =Host=.
 - Remark:
 
+** TODO [#B] A Notes window writes its draft over a note that a restore brought back  :screens:backup:
+- =terminal/NoteActions.kt=, =write=: it calls =store.edit(id, text, now)= with the id the draft
+  opened with, and checks nothing else. A restore (=data/FullBackup.kt=, =importRaw=) puts the
+  backup's =notes= rows back with their ids, doesn't restart the process, and tells the open Notes
+  window nothing.
+- What you'd see: a note restored from a backup is replaced, without a word, by the text of another
+  note that was open in the Notes window.
+- Example: note 5, "Groceries", is open in the Notes window, which stays in Recents. At home you
+  restore an older backup where note 5 is "Gift ideas". Back in the Notes window it still shows
+  "Groceries". Type one letter: the save writes "Groceries" over "Gift ideas", which is gone.
+- The script and shader editors check what they opened against what is stored before they save
+  (=SaveRequest.base=); Notes has no such check. Found by the review of 3 December 2026. It needs a
+  restore while a Notes window is open, which is rare, but a note is lost.
+- Options: (1) the draft keeps the text it last read or wrote, and before =edit= compares it with
+  the stored note; when they differ, the draft is saved as a new note (or Notes asks). (2) A restore
+  closes the Notes editor and tells the window that notes changed.
+- To decide: (1) or (2); and with (1), a new note or a question.
+- Remark:
+
 ** TODO [#C] Restored app widgets need Add again, one by one  :appwidgets:backup:
 - =widgets/WidgetHost.kt=, the list read at start (=_widgets=, with =WidgetCodec.fromElsewhere= for a
   list from another phone). Nothing handles =ACTION_APPWIDGET_HOST_RESTORED=.
@@ -265,6 +284,22 @@ ships (the release notes then say what changed).
   too little room. =linesDp= (=ui/widgets/WidgetClock.kt=) has it right since 23 November 2026.
 - Remark:
 
+** TODO [#C] The Shape look's badge code can never run  :cards:arch:
+- =ui/widgets/ScriptWidgets.kt=, =WidgetCard=: in the Shape look it drops the card's badge
+  (=drawn= copies the base with =badge = null=). Three Shape bodies still take a badge and place it:
+  =ShapeClock= (=ui/widgets/WidgetClock.kt=), =ShapeBesideGauge= (=ui/widgets/WidgetGauge.kt=) and
+  =ShapedImage= (=ui/widgets/WidgetImageShape.kt=). For every kind but versus, =cardBadge= is the
+  base's badge, so these always get null.
+- What you'd see: nothing on a card. A clock, gauge or picture script with =badge = "LIVE"= shows no
+  badge in Shape, as =WidgetCard= means. But their KDocs say the badge sits beside the dial, the
+  title or the picture, while the chart, stat and countdown Shape bodies say "Shape has no badge".
+  Someone may fix the wrong side.
+- Options: (1) drop the badge parameters and KDoc lines from the three Shape bodies. (2) If a wide
+  Shape card should keep a badge beside its shape, drop it in =WidgetCard= only for a card that is
+  one shape.
+- To decide: (1) or (2).
+- Remark:
+
 ** TODO [#C] Smaller ease-of-use items  :arrange:
 - Undo in Arrange widgets (since 0.5.20, after Close gaps, a move and a resize) isn't offered after a
   move or a resize made through a screen reader's actions, nor after removing a widget or moving
@@ -281,6 +316,34 @@ ships (the release notes then say what changed).
   show); show a loading indicator there.
 - A row of an app's widget is 90 dp and a row of Kolahal's own about 96 dp, so a 2×2 of each never
   line up (=widgets/WidgetModel.kt=, =WidgetLayout=; =WidgetSizes.heightDp=).
+- Remark:
+
+** TODO [#C] A drag that changed page and then ends without a drop has no Undo  :arrange:
+- =ui/widgets/WidgetsArrangedPage.kt=, =ArrangedPage=, the drag's =finally=: the step is recorded
+  for Undo (=latestArranged(MOVE, …)=) only on a drop that isn't over Remove. A hold at the screen's
+  edge has already moved the widget to the next page (=WidgetsScreen.toEdge=, =moveToPage=), and
+  that move is never recorded.
+- What you'd see: the widget stays on the other page, in its first free place, and no Undo is
+  offered.
+- Example: two pages. Drag a widget on page 1 to the right edge and hold: it goes to page 2. Drag it
+  on over Remove, let go, and choose Cancel in "Remove …?". It is on page 2, with no Undo. The same
+  when the gesture is cancelled.
+- Options: (1) record the step in the Remove and cancel paths too, so Undo puts it back on page 1
+  (=arranged= does nothing when nothing changed). (2) Put the widget back on the page it came
+  from at once when the drag ends without a move.
+- To decide: (1) or (2).
+- Remark:
+
+** TODO [#C] A page can be named as another page's default title  :arrange:
+- =widgets/WidgetPages.kt=, =nameError=: it compares a name only with the titles there are now.
+  A new page later gets "Page N" (=added=, =title=), which can be a name already taken.
+- What you'd see: two tabs with the same name. On a widget on either page, the toolbar's Page row
+  shows both buttons checked (=ui/widgets/WidgetsToolbar.kt=, =ChoiceRow= compares by label), and
+  =widget page "Page 5"= goes to the first of them.
+- Example: three pages. Name page 2 "Page 5", then add pages 4 and 5. Two tabs say "Page 5".
+- Options: (1) refuse a name of the form "Page N" (it needs a message, such as "Page and a number
+  is kept for unnamed pages"). (2) Let =ChoiceRow= check by index, and accept two pages of one name.
+- To decide: (1) or (2), and with (1), the message.
 - Remark:
 
 ** TODO [#C] A one-row list or text card never says which card it is  :home:
@@ -335,6 +398,19 @@ ships (the release notes then say what changed).
   that removing a widget calls.
 - Remark:
 
+** TODO [#C] The Run swipe and Run again run lines meant only for the prompt  :home:
+- =terminal/LineSwipes.kt=, =LineSwipe.commandOf= (which =doesOn(RUN)= and =TerminalViewModel.swipe=
+  use), and =terminal/LogLineActions.kt=, =actionsFor= ("Run again"). A line whose command ends in a
+  space is one to fill in, not to run. A tap respects that (=TerminalViewModel.runsOnTap= checks
+  =endsWith(' ')=); the swipe and the menu don't.
+- What you'd see: with a line swipe set to =run=, a swipe on "Command not found: cler / Did you mean
+  'clear'?" runs =clear= at once. A swipe on the "A shader as your live wallpaper" row of =wallpaper=
+  runs =wallpaper shader= with nothing after it and prints its usage error.
+- Options: (1) no Run swipe and no Run again for such a line. (2) For such a line, both fill the
+  prompt, as a tap does.
+- To decide: (1) or (2).
+- Remark:
+
 ** TODO [#C] Run with's events are plain text with drawn circles  :screens:
 - =ui/editor/EditorBars.kt= (=RunWithDialog=): rows 40 dp tall reading "● at 08:00". TalkBack reads the circle
   character, "white circle unlock", and never says "selected".
@@ -378,6 +454,60 @@ ships (the release notes then say what changed).
   words are "30 s" since, which is no wider than "60".
 - Fix: give the value a width of its own, the widest the setting can show, so the slider never
   moves. Then the words can be whole again.
+- Remark:
+
+** TODO [#C] The screensaver delay's typed-value box says "0" where the row says "30 s"  :screens:
+- =ui/settings/SettingItem.kt=, the =ConfigKey.Num= row: the box to type a value shows the stored
+  number (=TypeValueDialog=, =value= and =TypedNumber.range=), while the row shows its words
+  (=ui/settings/ChoiceLabels.kt=, =NUMBERS=: the screensaver's 0 is "30 s").
+- What you'd see: Settings, Look & feel, the screensaver's delay at its least. The row says "30 s".
+  Hold its title: the box holds "0", with "0 to 60" under it, and nothing says that 0 is half a
+  minute. The two daily limits (0 is Off) show "0" the same way, which surprises less.
+- Options: (1) the line under the box names the special value, such as "0 to 60 (0 is 30 s)", for
+  the three settings in =NUMBERS=. (2) Leave it as it is.
+- To decide: (1) or (2).
+- Remark:
+
+** TODO [#C] A window's theme can replace home's live Settings preview  :screens:
+- =ui/WindowActivity.kt=, =onCreate= (it collects =config.version= while started) and =applyTheme=
+  (=applyTermSettings= with the stored settings only). Home's =MainActivity.applyTheme= applies its
+  preview (=vm.previewed=). Both write the one process-wide theme, and whichever runs last wins.
+- What you'd see: in split screen or a free window, with home in Settings previewing a theme, font
+  or size, and Notes, Todo, Usage or the text editor beside it, home can jump back to the kept
+  look until the preview changes again.
+- Example: split screen with home on Look & feel and =gui notes=. Drag the font size slider (a
+  preview), then change any setting. If the window's collector runs after home's, the preview is
+  gone. =MainActivity.onStart= covers the usual case (home stopped while a window shows), not both
+  started at once.
+- Unsure: found by reading in the review of 3 December 2026, not seen on a device. It needs
+  several windows at once.
+- Options: (1) a window leaves the theme alone while home has a preview (a flag for the process).
+  (2) The preview is kept where both read it. (3) Leave it: it needs split screen or a free window.
+- To decide: (1), (2) or (3).
+- Remark:
+
+** TODO [#C] An answer that stopped the renderer may be drawn again at each return  :screens:
+- =ui/assistant/AssistantSession.kt=, =reattach= (called by =AssistantSessions.get= each time the
+  Assistant page comes back): it replays every rich answer of the conversation. When an answer
+  stops the renderer, =restart= draws all but the newest again and adds a failed card; =reattach=
+  doesn't leave that answer out.
+- What you'd see: each time you swipe back to the Assistant page, one more "The answer couldn't be
+  drawn" card under the thread. After the redraw limit nothing more is drawn, but the cards keep
+  piling up.
+- Unsure: the review of 3 December 2026 traced it, but it holds only if the renderer fails the same
+  way on the replay.
+- Fix: =reattach= replays what the last redraw kept (remember how many it dropped), not every rich
+  answer. First see whether a failing answer fails again on replay.
+- Remark:
+
+** TODO [#C] The Day chart's bars are narrower than a 48 dp target  :screens:
+- =ui/usage/UsageCharts.kt=, =BarChart=: each bar is a =selectable= column of =weight(1f)=.
+- What you'd see: in Usage, Day, with about 10 days of Android's buckets on a phone 360 dp wide,
+  each bar is about 29 dp wide, so a tap can pick the day beside it. The bars are 160 dp tall.
+- Unsure: it depends on how many days the phone keeps. TalkBack users get each bar as a tab of
+  its own.
+- Options: (1) the chart scrolls sideways, with a slot of at least 48 dp a bar. (2) Leave it.
+- To decide: (1) or (2).
 - Remark:
 
 ** TODO [#C] Smaller items left by the shader round of 23 November 2026  :screens:
@@ -713,6 +843,14 @@ was seen to go wrong on a device.
   =LayersTest= keeps the app's root files other than =MainActivity= off =ui/=, so =LauncherApp= can't install
   it. It needs a hook of its own at process start (an App Startup initializer in =ui/shaders=, say), more
   than a small change.
+- Found by the review of 3 December 2026, a side effect: the crash mark for a one-off over apps can
+  be cleared, not acted on. =ShaderOverApps.recover= runs only from =install= and =load=, so only in a
+  process with home. Example: a one-off crashes Kolahal while it plays over an app. Android starts
+  the process again for the notification listener, and that process ends for an ordinary reason
+  (low memory). When home opens in the next one, =recover= reads the newest exit
+  (=ShaderSafety.lastExit=), the ordinary one, and =overRecover= drops the mark without barring the
+  shader. It can then crash Kolahal once more over an app. The fix above fixes this too. A smaller
+  one: call =recover= at process start; it is in =shader/=, so =LayersTest= doesn't stop it.
 - Remark:
 
 ** DONE [#C] On a low-memory phone, "other apps" still shows in two places  :shaders:screens:
