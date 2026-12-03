@@ -505,6 +505,8 @@ class FeedsScreenTest {
                     FeedRepository.NewItem("d3", "KT unreachable", null, null, null, image = "https://127.0.0.1:9/none.png"),
                 )
             )
+            // Read, so neither leads the page as the larger card.
+            repo.markRead(repo.items(feedId = f.id).filter { it.guid != "d1" }.map { it.id })
             show()
             compose.waitForText("KT Alpha")
             compose.onNodeWithText("KT Alpha").performClick()
@@ -522,6 +524,52 @@ class FeedsScreenTest {
             compose.onNodeWithText("KT unreachable").assertExists()
         } finally {
             file.delete()
+        }
+    }
+
+    /**
+     * The newest unread item with a picture leads the page as a larger card, above newer items
+     * without one; the next item with a picture keeps its thumbnail. Read, it is a row again.
+     */
+    @Test
+    fun theNewestUnreadPictureLeads() {
+        val f = feed("KT Alpha")
+        val urls = (1..2).map { "https://example.com/kt-lead-$it-${System.nanoTime()}.png" }
+        val files = urls.map(::pictureFile)
+        files.forEach { file ->
+            file.outputStream().use {
+                android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888)
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        fun count(tag: String) = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true)
+            .fetchSemanticsNodes().size
+        try {
+            repo.insertItems(
+                f.id, listOf(
+                    FeedRepository.NewItem("e1", "KT plain", null, null, null),
+                    FeedRepository.NewItem("e2", "KT leading", null, null, null, image = urls[0], durationS = 768),
+                    FeedRepository.NewItem("e3", "KT thumbnail", null, null, null, image = urls[1]),
+                )
+            )
+            show()
+            compose.waitForText("KT Alpha")
+            compose.onNodeWithText("KT Alpha").performClick()
+            compose.waitForText("KT leading")
+            compose.waitUntil(5_000) { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
+            compose.onNodeWithText("12:48", useUnmergedTree = true).assertExists()
+            val lead = compose.onNodeWithText("KT leading").fetchSemanticsNode().boundsInRoot.top
+            val plain = compose.onNodeWithText("KT plain").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("the larger card first: $lead, $plain", lead < plain)
+
+            repo.markRead(repo.items(feedId = f.id).filter { it.guid == "e2" }.map { it.id })
+            // The next unread item with a picture leads instead.
+            compose.waitUntil(5_000) { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
+            val next = compose.onNodeWithText("KT thumbnail").fetchSemanticsNode().boundsInRoot.top
+            val nowPlain = compose.onNodeWithText("KT plain").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("the next one leads: $next, $nowPlain", next < nowPlain)
+        } finally {
+            files.forEach { it.delete() }
         }
     }
 

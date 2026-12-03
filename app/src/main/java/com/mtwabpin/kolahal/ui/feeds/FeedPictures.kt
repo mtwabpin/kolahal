@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -72,6 +74,36 @@ internal fun ItemThumbnail(image: ImageBitmap?, duration: Long?) {
                     .testTag("feed-thumbnail"),
             )
             if (duration != null) DurationBadge(duration, Modifier.padding(3.dp))
+        }
+    }
+}
+
+/** The height of the larger card's picture. */
+internal val HERO = 180.dp
+
+/**
+ * The larger card's picture: [image] across the row, [HERO] high, cropped and rounded, with
+ * [duration] (seconds) as a clock at its corner. With no [image] yet the place stays empty.
+ */
+@Composable
+internal fun LeadPicture(image: ImageBitmap?, duration: Long?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .height(HERO)
+    ) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(MaterialTheme.shapes.large)
+                    .testTag("feed-lead-picture"),
+            )
+            if (duration != null) DurationBadge(duration, Modifier.padding(8.dp))
         }
     }
 }
