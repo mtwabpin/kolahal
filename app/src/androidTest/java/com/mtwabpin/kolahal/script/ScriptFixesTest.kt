@@ -202,7 +202,7 @@ class ScriptFixesTest {
                 )
             }
             waitUntil("says so") {
-                logs.recent(50).any { it.id > start && it.text == "Saved $name.lua\nRuns every 1h · daily at 07:00" }
+                logs.recent(50).any { it.id > start && it.text == "Saved $name.lua\nRuns every 1h\nDaily at 07:00" }
             }
             close("log(3)")
             waitUntil("timers off") { scripts.byId(s.id)!!.intervalMin == 0 && scripts.byId(s.id)!!.atTimes.isEmpty() }

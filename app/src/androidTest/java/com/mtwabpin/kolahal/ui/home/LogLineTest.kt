@@ -560,7 +560,8 @@ class LogLineTest {
     @Test
     fun anAppsLineIsAChipPerApp() {
         val clock = app("Clock")
-        val maps = app("Maps", ProfileKind.WORK)
+        // Settings is installed, so this icon loads; the others aren't, so theirs don't.
+        val maps = app("Maps", ProfileKind.WORK).copy(component = ComponentName("com.android.settings", "com.android.settings.Settings"))
         val mail = app("Mail", ProfileKind.WORK, quiet = true)
         val e = entry("apps", ctx = mapOf(LogContext.APPS to "[]"))
         val icons = Term.appIcons
@@ -569,9 +570,10 @@ class LogLineTest {
             show { Line(row(e), apps = listOf(clock, maps, mail)) }
             fun shown(label: String) =
                 chip(label).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            // An icon that doesn't load has no badge, so the tag marks the profile, as in the app selector.
+            compose.waitUntil(5_000) { shown("Mail") == listOf("W⏸", "Mail") }
             assertEquals(listOf("Clock"), shown("Clock"))
             assertEquals(listOf("Maps"), shown("Maps"))
-            assertEquals(listOf("Mail"), shown("Mail"))
             chip("Maps").assert(hasContentDescription("Maps, work"))
             chip("Mail").assert(hasContentDescription("Mail, work, paused"))
 
