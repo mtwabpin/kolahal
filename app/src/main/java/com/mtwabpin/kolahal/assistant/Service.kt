@@ -56,7 +56,7 @@ abstract class Service(
     /** The answer's text, from the reply's HTTP [code] and [body]. Throws an [AssistantException]. */
     abstract fun answer(code: Int, body: String, model: String): String
 
-    /** [keyPage]'s host, as the key card shows it: "console.anthropic.com". */
+    /** [keyPage]'s host, as the key card shows it: "platform.claude.com". */
     val keyPageHost: String get() = keyPage.removePrefix("https://").substringBefore('/')
 
     /** [id]'s name as the page shows it: an offered model's name, or the id typed. */

@@ -365,7 +365,7 @@ class AssistantPageTest {
         show(FakeAsker())
         compose.waitForNode(hasTestTag("assistant-key"))
         compose.onNodeWithText("Anthropic API key").assertExists()
-        compose.onNodeWithTag("assistant-key-page").assertTextEquals("Get a key at console.anthropic.com")
+        compose.onNodeWithTag("assistant-key-page").assertTextEquals("Get a key at platform.claude.com")
         compose.onNodeWithTag("assistant-ask").performTextInput("Hello")
         compose.onNodeWithTag("assistant-send").assertIsNotEnabled()
         compose.onNodeWithTag("assistant-key").performTextInput("sk-test-0000")
