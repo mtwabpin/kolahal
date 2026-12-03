@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -69,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -137,7 +141,7 @@ internal fun choiceLabel(service: Service, model: String) = "${service.name} · 
  * opens a report's draft (subject, text) and says whether it could: by default in the mail app
  * ([emailDeveloper]); tests keep it.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class) // LoadingIndicator
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class) // LoadingIndicator, isImeVisible
 @Composable
 fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, mail: ((String, String) -> Boolean)? = null) {
     val app = LocalContext.current.applicationContext
@@ -166,6 +170,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
     var history by remember { mutableStateOf(false) }
     // The place in the thread of the answer being reported.
     var reporting by remember { mutableStateOf<Int?>(null) }
+    // Whether the Ask field has the focus: with the keyboard up too, the title row makes room for the thread.
+    var typing by remember { mutableStateOf(false) }
 
     val processor = session.processor
     LaunchedEffect(processor) {
@@ -200,7 +206,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed. The
+                // picker under it stays, as it says who will answer.
+                if (!(typing && WindowInsets.isImeVisible)) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Assistant", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     // Not while a question waits: its answer belongs to the conversation shown.
                     if (keep) LabeledIconButton(R.drawable.ic_schedule, "Earlier conversations", { history = true }, enabled = !session.busy)
@@ -286,7 +294,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     )
                 }
                 // Without a key, the key card is the next step: Ask waits for it.
-                AskBar(busy = session.busy, keyed = hasKey != false, onStop = session::stop) { session.ask(askWith(), it) }
+                AskBar(busy = session.busy, keyed = hasKey != false, onStop = session::stop, onFocus = { typing = it }) { session.ask(askWith(), it) }
             }
         }
         reporting?.let { i ->
@@ -624,10 +632,10 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
 
 /**
  * The Ask field and its button. Ask needs words in the field and a key for the service ([keyed]); while a
- * question waits ([busy]), the button is Stop.
+ * question waits ([busy]), the button is Stop. [onFocus] says whether the field has the focus.
  */
 @Composable
-private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onAsk: (String) -> Unit) {
+private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (Boolean) -> Unit, onAsk: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val ready = !busy && keyed && text.isNotBlank()
     fun ask() {
@@ -646,7 +654,7 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onAsk: (St
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { ask() }),
             maxLines = 4,
-            modifier = Modifier.weight(1f).testTag("assistant-ask"),
+            modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
         )
         if (busy) Button(shapes = ButtonDefaults.shapes(), onClick = onStop, modifier = Modifier.testTag("assistant-stop")) { Text("Stop") }
         else Button(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = { ask() }, modifier = Modifier.testTag("assistant-send")) { Text("Ask") }

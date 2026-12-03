@@ -47,6 +47,9 @@ At the top of the page:
 - **Earlier conversations** (the clock) lists the conversations kept on the phone.
 - **Assistant settings** (the gear) opens Settings → Assistant.
 
+While you type a question, the row with the title and these three buttons is hidden, so the thread has more room.
+It comes back when the keyboard goes down. The service and model button stays.
+
 ## Rich answers and plain text
 
 With **Rich answers** on (the default), the model answers with A2UI, a format that describes a screen, and the page
