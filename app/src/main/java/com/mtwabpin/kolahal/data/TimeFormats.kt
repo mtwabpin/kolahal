@@ -90,6 +90,32 @@ object TimeFormats {
     }
 
     /**
+     * How long ago [at] was, seen from [now], as a feed's item says it: `now`, `12 min`, `2 h`,
+     * `3 d`, then the day (`3 Dec`), with the year when it isn't [now]'s year (`3 Dec 2025`). A time
+     * after [now] (a clock ahead) is `now`. The Feeds screen and the log's feed lines both say it so;
+     * a log line works it out when it is drawn, so its age stays true for days.
+     */
+    fun age(
+        at: Long,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val minutes = (now - at) / 60_000
+        return when {
+            minutes < 1 -> "now"
+            minutes < 60 -> "$minutes min"
+            minutes < 24 * 60 -> "${minutes / 60} h"
+            minutes < 7 * 24 * 60 -> "${minutes / (24 * 60)} d"
+            else -> {
+                val day = Instant.ofEpochMilli(at).atZone(zone)
+                val year = Instant.ofEpochMilli(now).atZone(zone).year
+                day.format(DateTimeFormatter.ofPattern(if (day.year == year) "d MMM" else "d MMM yyyy", locale))
+            }
+        }
+    }
+
+    /**
      * A time span as people say it: `4h 12m`, `3h` for a whole hour, or `38m`. Under a minute is `0m`.
      * The one form the terminal writes a span of screen time in: `usage`, `top` and the daily limit.
      */
