@@ -516,6 +516,28 @@ class AssistantPageTest {
         compose.waitForText("No conversations kept yet")
     }
 
+    /** Undo after a delete keeps the conversation as it was, in its place; the one open opens again. */
+    @Test
+    fun undoBringsBackADeletedConversation() {
+        val asker = FakeAsker({ Answers.COMPARISON })
+        show(asker)
+        ask("Train or car?")
+        waitIdle(asker, 1)
+        compose.waitFor("not kept") { store.list().size == 1 }
+        val kept = store.load(store.list().single().id)!!
+
+        compose.onNodeWithContentDescription("Earlier conversations").performClick()
+        compose.waitForNode(hasTestTag("delete ${kept.id}"))
+        compose.onNodeWithTag("delete ${kept.id}").performClick()
+        compose.waitFor("not deleted") { store.list().isEmpty() }
+        compose.waitForText("Conversation deleted")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("not back") { store.list().size == 1 }
+        assertEquals(kept.toJson(), store.load(kept.id)?.toJson())
+        compose.waitForNode(hasTestTag("conversation ${kept.id}"))
+        compose.onNodeWithText("open now", substring = true).assertExists()
+    }
+
     /** Leaving the page and coming back finds the conversation as it was, its answer drawn again. */
     @Test
     fun theConversationOutlivesThePage() {

@@ -54,6 +54,10 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -314,6 +318,13 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
             onDismiss = { history = false },
             // The one open, deleted: the page starts a new one, so it isn't kept again.
             onDeleted = { session.deleted(it) },
+            // Undone: the one that was open opens again, unless something was asked since.
+            onRestored = { c, wasOpen ->
+                if (wasOpen && session.conversationId == null && session.items.isEmpty() && session.open(c)) {
+                    config.set(Keys.ASSISTANT_SERVICE, c.service)
+                    config.set(Keys.ASSISTANT_MODEL, c.model)
+                }
+            },
         ) { c ->
             history = false
             if (session.open(c)) {
@@ -668,16 +679,40 @@ private fun HistorySheet(
     current: String?,
     onDismiss: () -> Unit,
     onDeleted: (String) -> Unit,
+    onRestored: (com.mtwabpin.kolahal.assistant.Conversation, Boolean) -> Unit,
     onOpen: (com.mtwabpin.kolahal.assistant.Conversation) -> Unit,
 ) {
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate } // As the page's: on the main thread.
     var reads by remember { mutableIntStateOf(0) }
     val list by produceIo<List<Summary>?>(null, reads, what = "Reading the conversations") { store.list() }
-    GuiSheet(onDismiss = onDismiss, scroll = true) {
+    // In the sheet, as the page is behind it: "Conversation deleted" with Undo.
+    val snackbar = remember { SnackbarHostState() }
+
+    // Deletes [id], and keeps it while Undo shows: Undo saves it back as it was, in its place.
+    fun delete(id: String) {
+        scope.launch {
+            val c = withContext(Dispatchers.IO) { store.load(id).also { store.delete(id) } }
+            onDeleted(id)
+            reads++
+            if (c == null) return@launch
+            snackbar.currentSnackbarData?.dismiss()
+            val undo = snackbar.showSnackbar("Conversation deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (undo == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { store.save(c) }
+                onRestored(c, id == current)
+                reads++
+            }
+        }
+    }
+    GuiSheet(onDismiss = onDismiss) {
         Text("Earlier conversations", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
         val rows = list ?: return@GuiSheet
         if (rows.isEmpty()) EmptyNote("No conversations kept yet")
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        // The list scrolls; the snackbar under it stays in view.
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
             rows.forEachIndexed { i, s ->
                 val title = s.title.ifEmpty { "(no question)" }
                 SegmentedListItem(
@@ -692,18 +727,13 @@ private fun HistorySheet(
                         Text("${dateOf(s.updated)} · ${Services.byId(s.service).name}${if (s.id == current) " · open now" else ""}")
                     },
                     trailingContent = {
-                        LabeledIconButton(R.drawable.ic_delete, "Delete $title", {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { store.delete(s.id) }
-                                onDeleted(s.id)
-                                reads++
-                            }
-                        }, modifier = Modifier.testTag("delete ${s.id}"))
+                        LabeledIconButton(R.drawable.ic_delete, "Delete $title", { delete(s.id) }, modifier = Modifier.testTag("delete ${s.id}"))
                     },
                     modifier = Modifier.testTag("conversation ${s.id}"),
                 ) { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
+        SnackbarHost(snackbar)
     }
 }
 

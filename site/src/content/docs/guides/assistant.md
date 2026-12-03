@@ -85,7 +85,7 @@ read the draft and send it yourself. The answer then says **Reported**.
 ## History
 
 Conversations are kept on the phone, the newest 50. Tap **Earlier conversations** to open one: it continues
-with the service and model it used. Tap the bin beside one to delete it.
+with the service and model it used. Tap the bin beside one to delete it, and **Undo** to bring it back.
 
 To keep nothing, turn off **Keep history** in Settings → Assistant. New conversations aren't kept then, and the
 list is hidden. **Delete all conversations** removes the ones already kept.
