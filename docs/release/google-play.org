@@ -202,7 +202,7 @@ of Play Console, and put the row back in the table above.
    | Privacy policy  | https://mtwabpin.github.io/kolahal/reference/privacy/ (it says what the Play build leaves out)                                                                      |
    | App access      | All functionality is available without special access (no login; a reviewer needs Kolahal as the home app to see it)                                                |
    | Ads             | No                                                                                                                                                                  |
-   | Content rating  | All other app types; No to every content question; no user interaction; no unrestricted internet access (feeds open links in the browser)                           |
+   | Content rating  | All other app types; Yes to online content and to web browser or search engine (scripts and feeds show any address), 3 Dec 2026; No to the rest                     |
    | Target audience | 18 and over                                                                                                                                                         |
    | Data safety     | No data collected or shared: nothing is sent to the developer; feeds and searches go to the sites people chose; crash reports leave only as an email the user sends |
    | Category        | Personalization                                                                                                                                                     |
