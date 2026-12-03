@@ -284,7 +284,7 @@ object LogCorpus {
         "notes",
         (1..40).joinToString("\n") { "line $it" })
 
-    /** A feed item's line: its site's icon before the title, and a grey line with the site, the age and the comment count. */
+    /** A feed item's line: its title, and a grey line under it with the site, the age and the comment count. */
     val feedItem = line(
         "a feed item",
         LogKind.SCRIPT,
@@ -292,7 +292,6 @@ object LogCorpus {
         "The Verge",
         mapOf(
             LogContext.URL to "https://kolahal.example/battery",
-            LogContext.SITE_ICON to "https://kolahal.example/icon.png",
             LogContext.AUTHOR to "Jane Doe",
             LogContext.COMMENTS to "214",
             LogContext.PUBLISHED to (AT - 2 * 3_600_000L).toString(),

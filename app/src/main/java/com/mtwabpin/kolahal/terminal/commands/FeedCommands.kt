@@ -143,18 +143,17 @@ class FeedCommands(
                 val unreadOnly = args[0] == "read"
                 val items = repo.items(feedId = id, unreadOnly = unreadOnly, limit = 40)
                 if (items.isEmpty()) return info(if (unreadOnly) "Nothing unread" else "No items")
-                val feeds = repo.feeds().associateBy { it.id }
+                val names = repo.feeds().associate { it.id to it.shortName }
                 items.forEach {
-                    val feed = feeds[it.feedId]
                     logs.add(
                         LogKind.SCRIPT,
                         it.title,
-                        feed?.shortName ?: "feed",
+                        names[it.feedId] ?: "feed",
                         LogContext.of(
                             LogContext.URL to it.link,
                             LogContext.COPY to it.title,
                             com.mtwabpin.kolahal.feeds.FeedWorker.CTX_ITEM to it.id.toString()
-                        ) + com.mtwabpin.kolahal.feeds.FeedWords.lineContext(it, feed?.icon) + LogContext.ITEM
+                        ) + com.mtwabpin.kolahal.feeds.FeedWords.lineContext(it) + LogContext.ITEM
                     )
                 }
                 // Mark only the shown items as read. Older unread items beyond the limit stay unread.

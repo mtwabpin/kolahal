@@ -103,15 +103,14 @@ data class LineModel(
 
     /**
      * A script line's source. [Icon] is a notification's saved icon ([key]); [name] is what it
-     * stands for. [Site] is a feed item's site: the GUI shows its [icon] (an https address; its
-     * first letter without one) before the title, and its [name] starts the grey line under it.
+     * stands for. [Site] is a feed item's site: its [name] starts the grey line under the title.
      */
     sealed interface Source {
         val name: String
 
         data class Name(override val name: String) : Source
         data class Icon(val key: String, override val name: String) : Source
-        data class Site(val icon: String?, override val name: String) : Source
+        data class Site(override val name: String) : Source
     }
 
     /** A person's picture: their name (or number), their contact photo, and whether it is the big one (a call with details). */
@@ -234,7 +233,7 @@ fun lineModel(
     // On a notification line, the saved status-bar icon replaces the app name at the end. A feed
     // item's line has its site on every line: its name is on the grey line.
     val site = feedLine(e)
-    val source = if (site && words && e.source != null) LineModel.Source.Site(ctx[LogContext.SITE_ICON], e.source)
+    val source = if (site && words && e.source != null) LineModel.Source.Site(e.source)
     else e.source?.takeIf { words && row.showSource && e.kind == LogKind.SCRIPT }
         ?.let { name ->
             ctx[LogContext.ICON]?.takeIf(hasIcon)?.let { LineModel.Source.Icon(it, name) }

@@ -26,11 +26,10 @@ object FeedWords {
     }
 
     /**
-     * What a log line of [item] keeps for its grey line: its feed's [icon], its author, its comment
-     * count, and when it was published (or fetched). The age is worked out when the line is drawn.
+     * What a log line of [item] keeps for its grey line: its author, its comment count, and when
+     * it was published (or fetched). The age is worked out when the line is drawn.
      */
-    fun lineContext(item: FeedItem, icon: String?): Map<String, String> = buildMap {
-        icon?.let { put(LogContext.SITE_ICON, it) }
+    fun lineContext(item: FeedItem): Map<String, String> = buildMap {
         item.author?.let { put(LogContext.AUTHOR, it) }
         item.comments?.let { put(LogContext.COMMENTS, it.toString()) }
         put(LogContext.PUBLISHED, (item.published ?: item.fetchedAt).toString())

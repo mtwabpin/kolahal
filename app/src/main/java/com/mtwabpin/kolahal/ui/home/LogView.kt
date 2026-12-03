@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -312,13 +311,9 @@ fun LogLine(
     val haptics = LocalHapticFeedback.current
     val gutterColor = gutterColor(model.gutter)
     val context = LocalContext.current
-    // On a notification line, the saved status-bar icon replaces the app name at the end. A feed
-    // item's line starts with its site's icon.
+    // On a notification line, the saved status-bar icon replaces the app name at the end.
     val iconKey = (model.source as? LineModel.Source.Icon)?.key
-    val site = model.source as? LineModel.Source.Site
-    val inline = remember(iconKey, site) {
-        iconKey?.let(::notifIconContent) ?: site?.let(::siteIconContent) ?: emptyMap()
-    }
+    val inline = remember(iconKey) { iconKey?.let(::notifIconContent) ?: emptyMap() }
 
     // log.line-height also sets the padding above and below a line:
     // - up to 3dp on each side;
@@ -1043,64 +1038,6 @@ internal fun NotifIcon(key: String) {
             colorFilter = ColorFilter.tint(Term.dim),
             modifier = Modifier.fillMaxSize()
         )
-    }
-}
-
-/**
- * A feed's icon before its line's title: the picture at [url] (https only, at most
- * [LogImages.SMALL_BYTES]), else, while it loads or when it can't be loaded, the first letter of
- * [name] on a muted square. While home is scrambled, a plain block.
- */
-@Composable
-internal fun SiteIcon(url: String?, name: String) {
-    if (url != null && Scramble.isPicture(url)) {
-        androidx.compose.foundation.layout.Box(
-            Modifier
-                .fillMaxSize()
-                .background(Term.dim, RoundedCornerShape(2.dp))
-                .testTag("scrambled-icon")
-        )
-        return
-    }
-    val px = with(LocalDensity.current) { (Term.fontSize * 1.15f).sp.roundToPx() }.coerceAtLeast(1)
-    val image = url?.let {
-        rememberWebImage(
-            it,
-            widthPx = 2 * px,
-            maxPixels = 4f * px * px,
-            enabled = true,
-            httpsOnly = true,
-            maxBytes = LogImages.SMALL_BYTES,
-        )
-    }?.getOrNull()
-    if (image != null) {
-        Image(
-            image,
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(3.dp))
-                .testTag("site-icon"),
-        )
-    } else {
-        androidx.compose.foundation.layout.Box(
-            Modifier
-                .fillMaxSize()
-                .background(Term.dim.copy(alpha = 0.3f), RoundedCornerShape(3.dp))
-                .testTag("site-letter"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                (name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar() ?: '#').toString(),
-                style = Term.text.copy(
-                    color = Term.fg,
-                    fontSize = (Term.fontSize * 0.75f).sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
-        }
     }
 }
 

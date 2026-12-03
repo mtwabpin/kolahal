@@ -177,13 +177,11 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val PHOTO = "photo"
 
         /**
-         * A feed item's line: its feed's icon (an https address), its author, its comment count,
-         * and when it was published, in milliseconds (when it was fetched, if the feed gave no
-         * time). With [PUBLISHED], the GUI shows the icon before the title, and both styles show a
-         * grey line under it with the site, the age and the comment count. Only Kolahal's own lines
-         * have them.
+         * A feed item's line: its author, its comment count, and when it was published, in
+         * milliseconds (when it was fetched, if the feed gave no time). With [PUBLISHED], both
+         * styles show a grey line under the title with the site, the age and the comment count.
+         * Only Kolahal's own lines have them.
          */
-        const val SITE_ICON = "site-icon"
         const val AUTHOR = "author"
         const val COMMENTS = "comments"
         const val PUBLISHED = "published"

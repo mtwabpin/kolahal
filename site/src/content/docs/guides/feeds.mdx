@@ -46,9 +46,9 @@ Tap an item line to open its link. Long-press it to share or copy.
 When a fetch finds new items, they appear in the log:
 
 - Each feed's items are in their own group.
-- A line starts with the feed's icon (its first letter when it has none). Under the title, a grey
-  line says where it is from, how long ago it was published and its comment count, where the feed
-  gives one: "The Verge · 2 h · 214 comments". In the TTY style the same two lines are text only.
+- A line is text only: the title, and under it a grey line that says where it is from, how long
+  ago it was published and its comment count, where the feed gives one: "The Verge · 2 h · 214
+  comments".
 - Each feed shows at most `feeds.log-lines` items (default 10).
 - If there are more, a "+N more" line appears. Tap it to put `feed read <id>` in the prompt.
 
@@ -124,7 +124,8 @@ feed rm 2                # unsubscribe and delete its items
 
 - Items' pictures and feeds' icons come from the addresses the feed names, or from the site's
   `/favicon.ico` for a feed that names no icon.
-- They download only over https, up to 1 MB each, and only while their row or line is on the screen.
+- They show on the Feeds screen, not in the log.
+- They download only over https, up to 1 MB each, and only while their row is on the screen.
 - The background job that fetches feeds downloads no pictures.
 
 ## Feeds or a script?
