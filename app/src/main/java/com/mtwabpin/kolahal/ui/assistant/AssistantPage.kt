@@ -7,7 +7,6 @@ import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -45,7 +43,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -75,7 +72,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -137,13 +133,13 @@ import org.json.JSONObject
 internal fun sentLine(service: Service) =
     "Your questions and the conversation go to ${service.name} with your own API key. Nothing else from the phone is sent."
 
-/** What the page's picker shows for [service]'s [model]: "Claude · Sonnet". */
+/** The service and model of an answer, as its caption says them: "Claude · Sonnet". */
 internal fun choiceLabel(service: Service, model: String) = "${service.name} · ${service.modelName(model)}"
 
 /**
  * The Assistant's page (`assistant.page`, full build only): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
- * written as text. One control under the title shows the service and model, and opens the picker.
+ * written as text. An icon in the title row opens the picker of the service and model.
  * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. [mail]
  * opens a report's draft (subject, text) and says whether it could: by default in the mail app
  * ([emailDeveloper]); tests keep it.
@@ -213,18 +209,18 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed. The
-                // picker under it stays, as it says who will answer.
+                // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed, the
+                // picker too. "Waiting for" says who will answer.
                 if (!(typing && WindowInsets.isImeVisible)) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Assistant", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     // Not while a question waits: its answer belongs to the conversation shown.
                     if (keep) LabeledIconButton(R.drawable.ic_schedule, "Earlier conversations", { history = true }, enabled = !session.busy)
                     LabeledIconButton(R.drawable.ic_add, "New conversation", { session.newConversation() }, enabled = !session.busy)
+                    ServicePicker(service, model) { s, m ->
+                        config.set(Keys.ASSISTANT_SERVICE, s.id)
+                        config.set(Keys.ASSISTANT_MODEL, m)
+                    }
                     LabeledIconButton(R.drawable.ic_settings, "Assistant settings", onSettings)
-                }
-                ServicePicker(service, model) { s, m ->
-                    config.set(Keys.ASSISTANT_SERVICE, s.id)
-                    config.set(Keys.ASSISTANT_MODEL, m)
                 }
 
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -348,21 +344,16 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
 }
 
 /**
- * The service and model a question goes to ([choiceLabel]), as a button that opens the picker: one
- * group for each service, with its models. A model of another service switches both. A service with no
- * key is listed too: the page asks for its key once it is chosen. A model typed in Settings shows as one
- * more choice of its service.
+ * An icon button, "Service and model", that opens the picker of the service and model a question goes
+ * to: one group for each service, with its models, the one in use checked. A model of another service
+ * switches both. A service with no key is listed too: the page asks for its key once it is chosen. A
+ * model typed in Settings shows as one more choice of its service.
  */
 @Composable
 private fun ServicePicker(service: Service, model: String, onPick: (Service, String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     Box {
-        FilledTonalToggleButton(checked = open, onCheckedChange = { open = it }, modifier = Modifier.testTag("assistant-picker")) {
-            Text(choiceLabel(service, model), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize).rotate(turn))
-        }
+        LabeledIconButton(R.drawable.ic_auto_awesome, "Service and model", { open = !open })
         // Three services of up to five models are taller than a small screen at a large font: it scrolls.
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.verticalScroll(rememberScrollState())) {
             // The theme's accent, as in IntervalSelector.
