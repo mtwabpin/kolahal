@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -473,6 +477,27 @@ class AssistantPageTest {
         compose.waitFor("the title row isn't back", ms = 10_000) {
             compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /**
+     * A screen reader hears which is which: "You asked: ..." for a question, "Answer from Claude" for an
+     * answer, and "Answer from Claude" announced when it arrives.
+     */
+    @Test
+    fun aScreenReaderHearsWhoSaidWhat() {
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val asker = FakeAsker({ "Hello there" })
+        show(asker)
+        val arrived = compose.onNodeWithTag("assistant-arrived")
+        arrived.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        arrived.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        ask("Hi")
+        waitIdle(asker, 1)
+        compose.waitForText("Hello there", ms = 10_000)
+        compose.onNodeWithContentDescription("You asked: Hi").assertExists()
+        arrived.assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Answer from Claude")))
+        // The answer's text, and the announcement.
+        compose.onAllNodesWithContentDescription("Answer from Claude").assertCountEquals(2)
     }
 
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */

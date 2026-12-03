@@ -37,6 +37,9 @@ If a question gets no answer, for example without a connection or when the servi
 why and the question says **Not sent**: it isn't part of the conversation. Tap **Try again** to send it again, with
 the service and model chosen now.
 
+With TalkBack, a question reads as "You asked" and an answer as "Answer from" the service, and a new answer is
+announced when it arrives.
+
 At the top of the page:
 
 - The button under the title shows the service and model that answer, for example **Claude · Sonnet**. Tap it

@@ -82,6 +82,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -262,7 +265,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         }
                         itemsIndexed(session.items, key = { i, _ -> "item$i" }) { i, item ->
                             val retry = if (session.canRetry(i)) { { session.retry(askWith(), i) } } else null
-                            ThreadItem(item, surfaces, most, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry, onReport = { reporting = i })
+                            // An answer's text or surface says, to a screen reader, whose answer it is.
+                            val from = if (item is Item.Written || item is Item.Drawn) session.answerFrom(i)?.name else null
+                            ThreadItem(item, surfaces, most, from, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry, onReport = { reporting = i })
                         }
                         // Under the thread, just above the Ask field: where the next question needs it.
                         item(key = "key") {
@@ -289,6 +294,13 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                             }
                         }
                     }
+                    // Announced by a screen reader when an answer arrives: the wait is over.
+                    Box(
+                        Modifier.size(1.dp).testTag("assistant-arrived").semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            if (session.arrived.isNotEmpty()) contentDescription = session.arrived
+                        },
+                    )
                     val more by remember(list) { derivedStateOf { list.canScrollForward } }
                     if (more) SmallExtendedFloatingActionButton(
                         onClick = { scope.launch { toEnd() } },
@@ -387,6 +399,7 @@ private fun ThreadItem(
     item: Item,
     surfaces: List<androidx.a2ui.model.processor.A2uiSurfaceModel>,
     most: androidx.compose.ui.unit.Dp,
+    from: String?,
     onKey: () -> Unit,
     onSettings: () -> Unit,
     onRetry: (() -> Unit)?,
@@ -405,7 +418,9 @@ private fun ThreadItem(
                     modifier = Modifier
                         .widthIn(max = 300.dp)
                         .pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
-                        .semantics {
+                        // One node for a screen reader, which says it is a question.
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "You asked: ${item.text}"
                             onLongClick("Copy") {
                                 menu = true
                                 true
@@ -446,7 +461,10 @@ private fun ThreadItem(
 
         // Its prose as text, a fenced code block and a table each on its own (answerParts).
         is Item.Written -> SelectionContainer {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.fillMaxWidth().semantics { if (from != null) contentDescription = "Answer from $from" },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 val parts = remember(item.text) { answerParts(item.text) }
                 for (part in parts) when (part) {
                     is Part.Prose -> Text(
@@ -463,7 +481,11 @@ private fun ThreadItem(
         is Item.Drawn -> surfaces.firstOrNull { it.id == item.surfaceId }?.let { surface ->
             A2uiSurface(
                 surface,
-                Modifier.fillMaxWidth().heightIn(max = most).testTag("surface ${item.surfaceId}"),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = most)
+                    .semantics { if (from != null) contentDescription = "Answer from $from" }
+                    .testTag("surface ${item.surfaceId}"),
                 errorContent = { e -> Failure("The answer couldn't be drawn\n${e.message.orEmpty()}", null, null, onKey, onSettings, null) },
             )
         }
