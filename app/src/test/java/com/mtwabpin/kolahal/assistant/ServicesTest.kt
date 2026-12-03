@@ -39,7 +39,7 @@ class ServicesTest {
     @Test
     fun eachKeyPageIsItsConsole() {
         assertEquals(
-            listOf("console.anthropic.com", "aistudio.google.com", "platform.openai.com"),
+            listOf("platform.claude.com", "aistudio.google.com", "platform.openai.com"),
             listOf(Anthropic, Google, OpenAi).map { it.keyPageHost },
         )
     }
