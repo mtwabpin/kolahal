@@ -25,6 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +51,20 @@ import com.mtwabpin.kolahal.ui.theme.Term
 
 /** Matches a profile tag at the end of a completion's label (`Maps [W]`), the same tag app rows show. */
 private val LABEL_TAG = Regex(" \\[([PWSC])]$")
+
+/** Whether a suggestion's icon shows its badge ([shown]); [onLoaded] goes to its [AppIcon]. */
+private class IconBadge(val shown: Boolean, val onLoaded: (Boolean) -> Unit)
+
+/**
+ * With icons on ([icons]), the icon's badge marks a work or private app, and the tag is left out. An
+ * icon that didn't load has no badge either: the tag shows then, as in the app selector.
+ */
+@Composable
+private fun rememberIconBadge(s: Suggestion, icons: Boolean): IconBadge {
+    val app = (s as? Suggestion.App)?.app ?: (s as? Suggestion.Completion)?.app
+    var missing by remember(app?.key) { mutableStateOf(false) }
+    return IconBadge(icons && !missing) { missing = !it }
+}
 
 /**
  * Returns [label] with its trailing profile tag drawn small, bold and in the profile's color, like app
@@ -143,6 +161,7 @@ private fun SuggestionRow(
         is Suggestion.App -> Term.profileColor(s.app.profile.kind)
         is Suggestion.Completion -> Term.prompt
     }
+    val badged = rememberIconBadge(s, icons)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -167,7 +186,7 @@ private fun SuggestionRow(
             is Suggestion.App -> {
                 // suggestions.icons: the app's icon comes first. Its badge marks work / private apps.
                 if (icons) {
-                    AppIcon(s.app, iconSize)
+                    AppIcon(s.app, iconSize, onLoaded = badged.onLoaded)
                     Spacer(Modifier.width(8.dp))
                 }
                 val kind = s.app.profile.kind
@@ -175,10 +194,10 @@ private fun SuggestionRow(
                 val fontSize = Term.fontSize
                 Text(
                     // With the icon, its badge marks the profile, and the tag is left out (as in the selector).
-                    androidx.compose.runtime.remember(s.label, kind, color, fontSize, icons) {
+                    androidx.compose.runtime.remember(s.label, kind, color, fontSize, badged.shown) {
                         androidx.compose.ui.text.buildAnnotatedString {
                             append(s.label)
-                            if (kind != ProfileKind.PERSONAL && !icons) {
+                            if (kind != ProfileKind.PERSONAL && !badged.shown) {
                                 withStyle(
                                     androidx.compose.ui.text.SpanStyle(
                                         color = color,
@@ -209,7 +228,7 @@ private fun SuggestionRow(
                 // With icons on, a terminal icon replaces the `$`, so labels line up with app labels.
                 if (icons) {
                     when {
-                        s.app != null -> AppIcon(s.app, iconSize)
+                        s.app != null -> AppIcon(s.app, iconSize, onLoaded = badged.onLoaded)
                         s.icon != null -> KindIcon(s.icon, iconSize)
                         else -> CommandIcon(iconSize)
                     }
@@ -237,7 +256,7 @@ private fun SuggestionRow(
                     )
                 } else {
                     Text(
-                        taggedLabel(s.label, badged = icons && s.app != null),
+                        taggedLabel(s.label, badged = badged.shown && s.app != null),
                         style = Term.text.copy(
                             color = Term.fg,
                             fontWeight = if (first) FontWeight.Bold else FontWeight.Normal
@@ -340,6 +359,7 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
             is Suggestion.App -> Term.profileColor(s.app.profile.kind) to s.app.profile.kind.tag
             is Suggestion.Completion -> Term.dim to null
         }
+        val badged = rememberIconBadge(s, icons)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -364,7 +384,7 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
                 val app = (s as? Suggestion.App)?.app ?: (s as? Suggestion.Completion)?.app
                 val kind = (s as? Suggestion.Completion)?.icon
                 when {
-                    app != null -> AppIcon(app, iconSize)
+                    app != null -> AppIcon(app, iconSize, onLoaded = badged.onLoaded)
                     kind != null -> KindIcon(kind, iconSize)
                     else -> CommandIcon(iconSize)
                 }
@@ -379,11 +399,11 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
                 )
             }
             Text(
-                taggedLabel(s.label, badged = icons && (s as? Suggestion.Completion)?.app != null),
+                taggedLabel(s.label, badged = badged.shown && (s as? Suggestion.Completion)?.app != null),
                 style = Term.text.copy(color = if (s is Suggestion.App) Term.fg else Term.dim)
             )
             // The profile tag goes after the name, as in the log.
-            if (tag != null && tag != ProfileKind.PERSONAL.tag && !icons) {
+            if (tag != null && tag != ProfileKind.PERSONAL.tag && !badged.shown) {
                 Spacer(Modifier.width(6.dp))
                 Text(
                     tag,

@@ -130,6 +130,12 @@ internal object HeaderModuleWords {
         else -> (SettingTitles[key.key] ?: key.key).substringAfter(": ").replaceFirstChar(Char::uppercase)
     }
 
+    /** The line under an on/off option's row, with no full stop: its own words, else the first line of its help. */
+    fun switchLine(key: ConfigKey.Bool): String = when (key) {
+        Keys.HEADER_TIME_SECONDS -> "Show seconds"
+        else -> key.help.lineSequence().first().removeSuffix(".")
+    }
+
     /** Whether [key] is a label that only the TTY style shows, so its field is on the page only in that style. */
     fun ttyOnly(key: ConfigKey<*>): Boolean = key == Keys.HEADER_MEMORY_LABEL || key == Keys.HEADER_STORAGE_LABEL
 
@@ -349,7 +355,7 @@ private fun OptionRow(
                 onCheckedChange = { vm.setConfig(key, if (it) "on" else "off") },
                 colors = segColors(),
                 shapes = shapes,
-                supportingContent = { Text("Show seconds") },
+                supportingContent = { Text(HeaderModuleWords.switchLine(key)) },
                 trailingContent = { Switch(checked = on, onCheckedChange = null) },
                 modifier = Modifier.testTag("option ${key.key}"),
             ) { Text(title) }

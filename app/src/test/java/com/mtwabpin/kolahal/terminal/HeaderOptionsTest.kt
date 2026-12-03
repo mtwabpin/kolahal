@@ -261,6 +261,9 @@ class HeaderOptionsTest {
         assertEquals("Used/total", HeaderModuleWords.choiceLabel(Keys.HEADER_MEMORY_SHOWS, "used", false))
         assertTrue(HeaderModuleWords.ttyOnly(Keys.HEADER_STORAGE_LABEL))
         assertFalse(HeaderModuleWords.ttyOnly(Keys.HEADER_STORAGE_SHOWS))
+        // An on/off row's line is its own key's, not the seconds' for every one.
+        assertEquals("Show seconds", HeaderModuleWords.switchLine(Keys.HEADER_TIME_SECONDS))
+        assertEquals("Shows the battery", HeaderModuleWords.switchLine(ConfigKey.Bool("header.x", false, "Shows the battery.\nMore")))
     }
 
     /** Every choice on a module's page has a short label of its own, and a line under its group with no full stop. */

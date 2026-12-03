@@ -873,9 +873,11 @@ private fun AppGrid(
     id: Long,
 ) {
     if (apps.isEmpty()) {
-        val context = LocalContext.current
-        // Why: uninstalled, or a private space that is locked or hidden from Kolahal.
-        val gone = com.mtwabpin.kolahal.apps.AppRepository.get(context).gridGone(grid.apps.map { it.user })
+        val repo = com.mtwabpin.kolahal.apps.AppRepository.get(LocalContext.current)
+        val profiles by repo.profiles.collectAsStateWithLifecycle()
+        // Why: uninstalled, or a private space that is locked or hidden from Kolahal. Worked out once
+        // for the grid and the profiles, not at each recomposition: whether it's hidden asks RoleManager.
+        val gone = remember(grid, profiles) { repo.gridGone(grid.apps.map { it.user }) }
         LogText(gone, style = Term.text.copy(color = Term.dim))
         return
     }
@@ -924,9 +926,10 @@ private fun AppGrid(
 private val APP_CELL_MIN = 120.dp
 
 /**
- * One app's chip: its icon, or without [icons] the profile's [tag] for an app not in the personal
- * profile, then its [label] on one line. A paused profile's app is faint. A screen reader hears
- * the profile and whether it is paused after the name ("Maps, work, paused").
+ * One app's chip: its icon; the profile's [tag] for an app not in the personal profile, without
+ * [icons] or when the icon didn't load; then its [label] on one line. A paused profile's app is
+ * faint. A screen reader hears the profile and whether it is paused after the name ("Maps, work,
+ * paused").
  */
 @Composable
 private fun AppChip(
@@ -941,6 +944,8 @@ private fun AppChip(
     val haptics = LocalHapticFeedback.current
     val kind = app.profile.kind
     val quiet = app.profile.quiet
+    // An icon that didn't load has no badge: the tag marks the profile then, as in the app selector.
+    var iconMissing by remember(app.key) { mutableStateOf(false) }
     val color = Term.profileColor(kind)
     val spoken = if (kind == ProfileKind.PERSONAL) null
     else listOfNotNull(
@@ -966,9 +971,10 @@ private fun AppChip(
     ) {
         if (icons) {
             // As on the suggestions' chips: the system's badge on the icon marks a work or private app.
-            AppIcon(app, minOf(Term.fontSize + 6, Term.chipHeight - 4).dp)
+            AppIcon(app, minOf(Term.fontSize + 6, Term.chipHeight - 4).dp, onLoaded = { iconMissing = !it })
             Spacer(Modifier.width(6.dp))
-        } else if (kind != ProfileKind.PERSONAL) {
+        }
+        if ((!icons || iconMissing) && kind != ProfileKind.PERSONAL) {
             LogText(
                 tag + if (quiet) "⏸" else "",
                 style = Term.text.copy(
