@@ -127,7 +127,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Notes, Todo and Usage (`gui notes`, `gui todo`, `gui usage`): each in a window of its own,
+        <!-- Notes, Todo, Usage and Feeds (`gui notes`, `gui todo`, `gui usage`, `gui feeds`): each in a window of its own,
              as a separate app's would be, not a page of the launcher's task, which is cleared on Home
              and kept out of Recents (ui/WindowActivity.kt).
              - taskAffinity: a task of its own, with its own card in Recents, named by the label.
@@ -155,6 +155,14 @@
             android:exported="false"
             android:label="@string/usage_window"
             android:taskAffinity="${applicationId}.usage"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity
+            android:name=".ui.feeds.FeedReaderActivity"
+            android:exported="false"
+            android:label="@string/feeds_window"
+            android:taskAffinity="${applicationId}.feeds"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />

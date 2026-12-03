@@ -19,7 +19,7 @@ feed add xkcd.com/atom.xml 6h        # refresh every 6 hours
 When you add a feed, Kolahal fetches it right away.
 
 You choose how often a feed refreshes when you add it: `feed add <url> [interval]` (`30m`, `2h`, `1d`: at least 15 minutes),
-or **Refresh every** in the Feeds screen's **Add feed** dialog. Without a choice it is every hour, and so are feeds
+or **Refresh every** in the Feeds tab's **Add feed** dialog. Without a choice it is every hour, and so are feeds
 imported from OPML. Change it later in the feed's settings or with `feed every`.
 
 - Kolahal cleans up the address. If you add the same feed twice, you get the existing subscription.
@@ -56,11 +56,11 @@ When a fetch finds new items, they appear in the log:
 
 Every item is **unread** when Kolahal first fetches it. It becomes **read** when you:
 
-- open it: tap its line in the log, use "Open link" in the long-press menu, or tap it on the
-  Feeds screen
+- open it: tap its line in the log, use "Open link" in the long-press menu, or tap it in the
+  Feeds window
 - list it with `feed read` (only the items that were shown count; items beyond the first 40 stay unread)
 - open it with `feed open`
-- use "Mark all read" on the Feeds screen
+- use "Mark all read" in the Feeds window, or in a feed's sheet on the Feeds tab
 
 An item does not become read just because you saw it in the log. To change this, turn on
 `feeds.read-shown`. `feed all` lists items without changing their state.
@@ -71,7 +71,30 @@ When you subscribe, all items already in the feed are unread too. A busy feed ca
 20 or more unread items. Turn on `feeds.backlog-read` to mark those as read. Then only new posts
 are unread.
 
-### Feeds screen
+### Feeds window
+
+Run `gui feeds`, or tap **Feeds** in quick actions, to read every feed in one place. It opens in a
+window of its own, with its own card in Recents, so going home doesn't close it.
+
+- The items of every feed that is on are listed together, newest first.
+- An item shows its picture on the right, and under its title its feed's icon and name, its author,
+  its age and its comment count. A podcast episode or a video shows its length on the picture.
+- The newest unread item with a picture leads the list, with a larger picture.
+- Tap an item to open it and mark it read. Swipe it either way to mark it read, or unread again if
+  it's already read.
+- Pull down to refresh.
+
+The controls are at the bottom, within reach of your thumb:
+
+- The chips choose what the list shows: **All**, with the number of unread items, or one feed.
+  Scroll them sideways to see every feed.
+- **Refresh** fetches what is shown: every feed, or the one chosen.
+- **Mark all read** marks what is shown as read. Tap **Undo** to make them unread again.
+- **Settings** opens the Feeds tab.
+
+Touch and hold a button to see its name.
+
+### Feeds tab
 
 Run `feeds`, or open the **Feeds** tab in Settings. This screen lets you manage subscriptions without typing ids:
 
@@ -79,11 +102,7 @@ Run `feeds`, or open the **Feeds** tab in Settings. This screen lets you manage 
 - Tap a feed's ⋮ to open its sheet. Use **Edit address** to fix a typo or follow a feed that moved.
   The feed's items and settings stay.
 - Each feed shows its icon, or its first letter when it has none.
-- Tap a feed to see its items. Tap an item to open it and mark it read.
-  An item shows its picture on the right, and its author, its age and its comment count under its
-  title. A podcast episode or a video shows its length on the picture.
-  The newest unread item with a picture leads the list, with a larger picture.
-  Swipe an item either way to mark it read, or unread again if it's already read.
+- Tap a feed to read it in the Feeds window, with its chip chosen.
 - Use the top bar to refresh all feeds, and to import or export **OPML**. OPML lets you move subscriptions
   from or to another feed reader.
 
@@ -124,7 +143,7 @@ feed rm 2                # unsubscribe and delete its items
 
 - Items' pictures and feeds' icons come from the addresses the feed names, or from the site's
   `/favicon.ico` for a feed that names no icon.
-- They show on the Feeds screen, not in the log.
+- They show in the Feeds window and on the Feeds tab, not in the log.
 - They download only over https, up to 1 MB each, and only while their row is on the screen.
 - The background job that fetches feeds downloads no pictures.
 

@@ -21,7 +21,9 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.NotesViewModel
+import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -39,7 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Notes, Todo and Usage open in windows of their own ([GuiWindows]): `gui notes` from home starts a
+ * Notes, Todo, Usage and Feeds open in windows of their own ([GuiWindows]): `gui notes` from home starts a
  * task that isn't home's, opening it again brings back the same window and task, Back on its list
  * closes it and home is in front again, a `note` line's tap opens the note there, and a theme change
  * shows in the open window. Notes of the test hold [MARK].
@@ -168,6 +170,24 @@ class GuiWindowsTest {
             instrumentation.runOnMainSync { vm.onTap(line) }
             waitUntil("Note not found") { logs.recent(50).any { it.id > logStart && it.text.startsWith("Note not found") } }
             assertEquals(1, tasksOf(NotesActivity::class.java).size)
+        }
+    }
+
+    /**
+     * `gui feeds` opens the Feeds window in a task of its own; its Settings brings home to the front
+     * on the Feeds tab, and the window stays in Recents.
+     */
+    @Test
+    fun guiFeedsOpensItsWindowAndItsSettingsTheFeedsTab() {
+        home { scenario, vm, homeTask ->
+            vm.runCommand("gui feeds")
+            val window = resumed(FeedReaderActivity::class.java)
+            assertNotEquals("not home's task", homeTask, window.taskId)
+            instrumentation.runOnMainSync { GuiWindows.openFeedSettings(window) }
+            waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
+            waitUntil("on the Feeds tab") { vm.screen.value == Screen.FEEDS }
+            waitUntil("the window is hidden, not closed") { !window.isFinishing && !window.isDestroyed }
+            assertEquals(1, tasksOf(FeedReaderActivity::class.java).size)
         }
     }
 

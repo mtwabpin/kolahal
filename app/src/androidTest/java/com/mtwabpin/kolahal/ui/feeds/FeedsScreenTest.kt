@@ -1,12 +1,7 @@
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -24,9 +19,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -55,8 +47,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Feeds tab: the subscriptions with their unread counts, a feed's sheet, adding a feed, and a
- * feed's items. Feeds here point at this phone itself (127.0.0.1, a port nothing listens on), and
+ * The Feeds tab: the subscriptions with their unread counts, a feed's sheet, adding a feed, and
+ * the Feeds window opened on a feed. Feeds here point at this phone itself (127.0.0.1, a port nothing listens on), and
  * their items are stored directly, so nothing is fetched from the internet.
  */
 @RunWith(AndroidJUnit4::class)
@@ -123,11 +115,14 @@ class FeedsScreenTest {
         return f
     }
 
+    /** The feeds the Feeds window was asked to open on, in order; null for every feed. */
+    private val opened = mutableListOf<Long?>()
+
     private fun show() {
         vm = vms.terminal(app)
         compose.setContent {
             sent.Collect(vm)
-            FeedsScreen(vm)
+            FeedsScreen(vm, openFeeds = { opened += it })
         }
     }
 
@@ -380,99 +375,23 @@ class FeedsScreenTest {
         stays("added once") { repo.all().count { it.url == f.url } == 1 }
     }
 
-    /** A feed opens on its items, newest first; Mark all read clears them, and Back returns to the list. */
+    /** A tap on a feed opens the Feeds window with that feed's chip picked. */
     @Test
-    fun aFeedOpensOnItsItems() {
+    fun aFeedOpensTheFeedsWindowOnIt() {
         val f = feed("KT Alpha", unread = 2)
         show()
         compose.waitForText("KT Alpha")
         compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("KT Alpha 1")
-        val first = compose.onNodeWithText("KT Alpha 1").fetchSemanticsNode().boundsInRoot.top
-        val second = compose.onNodeWithText("KT Alpha 2").fetchSemanticsNode().boundsInRoot.top
-        assertTrue("the newest first: $first, $second", first < second)
-        compose.onNodeWithText("2 unread · 127.0.0.1").assertExists()
-        compose.onNodeWithContentDescription("Mark all read").performClick()
-        compose.waitForText("0 unread · 127.0.0.1")
-        assertEquals(0, repo.unreadCount(f.id))
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForText("Subscriptions")
-        compose.onNodeWithText("KT Alpha 1").assertDoesNotExist()
+        compose.waitFor("the window asked for, on KT Alpha") { opened == listOf<Long?>(f.id) }
     }
 
-    /** Mark all read on a feed's page says how many, and Undo makes just those unread again. */
+    /** A feed never fetched says so in its row. */
     @Test
-    fun markAllReadOffersUndo() {
-        val f = feed("KT Alpha", unread = 2, read = 1)
+    fun aFeedNeverFetchedSaysSo() {
+        val f = feed("KT Alpha", fetched = false)
         show()
         compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("2 unread · 127.0.0.1")
-        compose.onNodeWithContentDescription("Mark all read").performClick()
-        compose.waitForText("Marked 2 read")
-        assertEquals(0, repo.unreadCount(f.id))
-        compose.onNodeWithText("Undo").performClick()
-        compose.waitForText("2 unread · 127.0.0.1")
-        assertEquals(2, repo.unreadCount(f.id))
-        // The item that was read before stays read.
-        assertTrue(repo.items(feedId = f.id).single { it.title == "KT Alpha 3" }.read)
-    }
-
-    /** A swipe either way marks an item read, and a read one unread again; a screen reader has the same. */
-    @Test
-    fun aSwipeMarksAnItemReadOrUnread() {
-        val f = feed("KT Alpha", unread = 2)
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("KT Alpha 1")
-        val newest = repo.items(feedId = f.id).first { it.title == "KT Alpha 1" }
-        compose.onNodeWithText("KT Alpha 1").performTouchInput { swipeRight() }
-        compose.waitFor("read") { repo.items(feedId = f.id).first { it.id == newest.id }.read }
-        compose.waitForText("1 unread · 127.0.0.1")
-        compose.onNodeWithText("KT Alpha 1").performTouchInput { swipeLeft() }
-        compose.waitFor("unread again") {
-            !repo.items(feedId = f.id).first { it.id == newest.id }.read
-        }
-        compose.waitForText("2 unread · 127.0.0.1")
-        // The row is back where it was, and the hint says how.
-        compose.onNodeWithText("KT Alpha 1").assertIsDisplayed()
-        compose.onNodeWithText("Tap an item to open it · swipe it to mark it read or unread")
-            .assertExists()
-        val unread = compose.onAllNodes(SemanticsMatcher("can be marked read") { node ->
-            node.config.getOrNull(SemanticsActions.CustomActions)
-                ?.any { it.label == "Mark read" } == true
-        }).fetchSemanticsNodes()
-        compose.runOnIdle {
-            unread.first().config[SemanticsActions.CustomActions].first { it.label == "Mark read" }
-                .action()
-        }
-        compose.waitFor("read by its action") { repo.unreadCount(f.id) == 1 }
-    }
-
-    /**
-     * An item shows its age ("2 h"), not the feed's date text; the text when the feed's date can't be
-     * read; and when it was fetched when the feed gave none.
-     */
-    @Test
-    fun anItemShowsItsAge() {
-        val f = feed("KT Alpha")
-        val now = System.currentTimeMillis()
-        repo.insertItems(
-            f.id, listOf(
-                FeedRepository.NewItem("a1", "KT aged", null, "Wed, 02 Dec 2026 15:56:39 GMT", null, published = now - 2 * 3_600_000L - 60_000),
-                FeedRepository.NewItem("a2", "KT odd date", null, "sometime last week", null),
-                FeedRepository.NewItem("a3", "KT undated", null, null, null),
-            )
-        )
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("KT aged")
-        compose.onNodeWithText("2 h", substring = true).assertExists()
-        compose.onNodeWithText("Wed, 02 Dec 2026 15:56:39 GMT", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("sometime last week", substring = true).assertExists()
-        compose.onNodeWithText("now", substring = true).assertExists()
+        compose.onNodeWithText("${every(f)} · never fetched", substring = true).assertExists()
     }
 
     /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
@@ -480,51 +399,6 @@ class FeedsScreenTest {
         val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
             .joinToString("") { "%02x".format(it) }
         return java.io.File(java.io.File(app.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
-
-    /**
-     * An item shows its author and comment count on its grey line, and its picture as a thumbnail
-     * with the length of the episode on it. With no picture to show, the length is on the line, and
-     * the row has no thumbnail.
-     */
-    @Test
-    fun anItemShowsItsDetailsAndItsPicture() {
-        val f = feed("KT Alpha")
-        val shown = "https://example.com/kt-thumb-${System.nanoTime()}.png"
-        val file = pictureFile(shown)
-        file.outputStream().use {
-            android.graphics.Bitmap.createBitmap(120, 90, android.graphics.Bitmap.Config.ARGB_8888)
-                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-        }
-        try {
-            repo.insertItems(
-                f.id, listOf(
-                    FeedRepository.NewItem("d1", "KT talked", null, null, null, author = "Jane Doe", comments = 214, durationS = 3860),
-                    FeedRepository.NewItem("d2", "KT pictured", null, null, null, image = shown, durationS = 1478),
-                    // A picture that can't be fetched: no thumbnail, and the row is there all the same.
-                    FeedRepository.NewItem("d3", "KT unreachable", null, null, null, image = "https://127.0.0.1:9/none.png"),
-                )
-            )
-            // Read, so neither leads the page as the larger card.
-            repo.markRead(repo.items(feedId = f.id).filter { it.guid != "d1" }.map { it.id })
-            show()
-            compose.waitForText("KT Alpha")
-            compose.onNodeWithText("KT Alpha").performClick()
-            compose.waitForText("KT talked")
-            compose.onNodeWithText("Jane Doe", useUnmergedTree = true).assertExists()
-            compose.onNodeWithText("214 comments", substring = true, useUnmergedTree = true).assertExists()
-            compose.onNodeWithText("now · 1:04:20", substring = true, useUnmergedTree = true).assertExists()
-            compose.waitUntil(5_000) {
-                compose.onAllNodes(androidx.compose.ui.test.hasTestTag("feed-thumbnail"), useUnmergedTree = true)
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("feed-thumbnail"), useUnmergedTree = true)
-                .assertCountEquals(1)
-            compose.onNodeWithText("24:38", useUnmergedTree = true).assertExists()
-            compose.onNodeWithText("KT unreachable").assertExists()
-        } finally {
-            file.delete()
-        }
     }
 
     /** A feed with an icon shows it before its title; one without shows its first letter. */
@@ -551,89 +425,6 @@ class FeedsScreenTest {
         } finally {
             file.delete()
         }
-    }
-
-    /**
-     * The newest unread item with a picture leads the page as a larger card, above newer items
-     * without one; the next item with a picture keeps its thumbnail. Read, it is a row again.
-     */
-    @Test
-    fun theNewestUnreadPictureLeads() {
-        val f = feed("KT Alpha")
-        val urls = (1..2).map { "https://example.com/kt-lead-$it-${System.nanoTime()}.png" }
-        val files = urls.map(::pictureFile)
-        files.forEach { file ->
-            file.outputStream().use {
-                android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888)
-                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-            }
-        }
-        fun count(tag: String) = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true)
-            .fetchSemanticsNodes().size
-        try {
-            repo.insertItems(
-                f.id, listOf(
-                    FeedRepository.NewItem("e1", "KT plain", null, null, null),
-                    FeedRepository.NewItem("e2", "KT leading", null, null, null, image = urls[0], durationS = 768),
-                    FeedRepository.NewItem("e3", "KT thumbnail", null, null, null, image = urls[1]),
-                )
-            )
-            show()
-            compose.waitForText("KT Alpha")
-            compose.onNodeWithText("KT Alpha").performClick()
-            compose.waitForText("KT leading")
-            compose.waitUntil(5_000) { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
-            compose.onNodeWithText("12:48", useUnmergedTree = true).assertExists()
-            val lead = compose.onNodeWithText("KT leading").fetchSemanticsNode().boundsInRoot.top
-            val plain = compose.onNodeWithText("KT plain").fetchSemanticsNode().boundsInRoot.top
-            assertTrue("the larger card first: $lead, $plain", lead < plain)
-
-            repo.markRead(repo.items(feedId = f.id).filter { it.guid == "e2" }.map { it.id })
-            // The next unread item with a picture leads instead.
-            compose.waitUntil(5_000) { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
-            val next = compose.onNodeWithText("KT thumbnail").fetchSemanticsNode().boundsInRoot.top
-            val nowPlain = compose.onNodeWithText("KT plain").fetchSemanticsNode().boundsInRoot.top
-            assertTrue("the next one leads: $next, $nowPlain", next < nowPlain)
-        } finally {
-            files.forEach { it.delete() }
-        }
-    }
-
-    /** An item without a link says so, and counts as read. */
-    @Test
-    fun anItemWithoutALinkSaysSo() {
-        val f = feed("KT Alpha", unread = 1)
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("KT Alpha 1")
-        compose.onNodeWithText("KT Alpha 1").performClick()
-        compose.waitForText("This item has no link")
-        compose.waitFor("read") { repo.unreadCount(f.id) == 0 }
-    }
-
-    /** An item whose link no app opens says so, and stays unread. */
-    @Test
-    fun anItemNoAppOpensStaysUnread() {
-        val f = feed("KT Alpha", unread = 1) { "kolahal-test-nothing:item-$it" }
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("KT Alpha 1")
-        compose.onNodeWithText("KT Alpha 1").performClick()
-        compose.waitForText("No app can open kolahal-test-nothing:item-1")
-        stays("still unread") { repo.unreadCount(f.id) == 1 }
-    }
-
-    /** A feed never fetched opens on what to do, not an empty page. */
-    @Test
-    fun aFeedNeverFetchedSaysToRefresh() {
-        val f = feed("KT Alpha", fetched = false)
-        show()
-        compose.waitForText("KT Alpha")
-        compose.onNodeWithText("${every(f)} · never fetched", substring = true).assertExists()
-        compose.onNodeWithText("KT Alpha").performClick()
-        compose.waitForText("Not fetched yet. Tap refresh.")
     }
 
     /** The feeds settings sit under the subscriptions, and a switch there changes the setting. */

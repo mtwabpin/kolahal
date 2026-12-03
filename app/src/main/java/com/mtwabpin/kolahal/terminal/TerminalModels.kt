@@ -48,7 +48,7 @@ sealed interface UiEvent {
     data class OpenTextFile(val uri: String) : UiEvent
 
     /**
-     * `gui notes`, `gui todo`, `gui usage`: opens [window], a window of its own ([GuiWindow]). With
+     * `gui notes`, `gui todo`, `gui usage`, `gui feeds`: opens [window], a window of its own ([GuiWindow]). With
      * [note], the Notes window opens that note in its editor: a tap on a `note` line.
      */
     data class OpenWindow(val window: GuiWindow, val note: Long? = null) : UiEvent

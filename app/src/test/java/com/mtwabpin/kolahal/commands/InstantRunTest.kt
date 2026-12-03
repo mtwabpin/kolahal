@@ -423,7 +423,7 @@ class InstantRunTest {
     @Test
     fun aWholeGuiPageRunsWithoutEnter() {
         val usages = commands + mapOf("gui" to "gui [<name>]", "scripts" to "scripts", "torch" to "torch [on|off]")
-        val pages = listOf("notes", "todo", "usage", "settings", "scripts", "shaders", "feeds", "widgets", "setup", "tour")
+        val pages = listOf("notes", "todo", "usage", "feeds", "settings", "scripts", "shaders", "widgets", "setup", "tour")
         fun target(text: String, offered: List<String> = pages, commands: Map<String, String> = usages) =
             InstantRun.target(text, InstantRun.ALL, 2, ::ranked, { it }, commands, emptyMap(), emptyList(), guiPages = offered)
         assertEquals(Target.Command("gui settings"), target("gui settings"))

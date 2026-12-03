@@ -552,8 +552,8 @@ widget needs an Activity.
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
 | Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | shown over home, so a shader can be seen on it                           |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
-| Notes, Todo, Usage        | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=); see below |
-| Feeds, Widgets, setup, …  | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
+| Notes, Todo, Usage, Feeds | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=, =gui feeds=); see below |
+| Feeds tab, Widgets, setup, … | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=); the Agenda's days (=widgets.agenda-days=) |
 | Widget corners            | =widgets/CardCorners.kt=, =ui/widgets/WidgetsPagePreview.kt= | =widgets.corners=, one setting for every card ([[src:ui/widgets/ScriptWidgets.kt::internal fun rememberCardCorners][rememberCardCorners]]), Split's tiles too (=SplitCorners=, through =LocalCardCorners=); a card that is one shape in Shape keeps it (=CardCorners.ONE_SHAPE=); Settings → Widgets shows widgets page 1 under it |
 | Assistant                 | [[src:ui/assistant/AssistantPage.kt::fun AssistantPage(][ui/assistant/AssistantPage.kt]] | beside home, placed by =home.pages= (=HomePager=), full build only; see [[*The Assistant][The Assistant]] |
@@ -590,24 +590,28 @@ lost when you leave. So the text editor is a second activity, with its own three
   =terminal/= never reads =ui/=. It asks through =TerminalUi=, the ViewModel emits a =UiEvent=, and
   =MainActivity= opens the picker or the editor.
 
-*** Notes, Todo and Usage: windows of their own
+*** Notes, Todo, Usage and Feeds: windows of their own
 
 The screens only =gui= opens work as separate apps would: each is a task of its own with its own
 card in Recents, so going home closes nothing, and Recents, the quick switch and split screen go
-between them and home. Settings, Scripts, Shaders, Feeds and Widgets stay pages of home, as they
-change home (Settings shows home through itself).
+between them and home. Settings, Scripts, Shaders, the Feeds tab and Widgets stay pages of home, as
+they change home (Settings shows home through itself). The Feeds window shows every feed's items;
+the Feeds tab, in home, keeps the subscriptions and their settings.
 
 - *One window each.* In the manifest each activity has its own =taskAffinity= and
   =launchMode="singleTask"=: opening one again finds its task and brings it back as it was, with
   the new intent in =onNewIntent=. =GuiWindowsManifestTest= keeps the attributes in place.
 - *Opened from home.* =gui notes= asks through =TerminalUi.openWindow=; the ViewModel emits
   =UiEvent.OpenWindow=, and =MainActivity= hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
-  same with the note's id, after home checks the note is still there.
+  same with the note's id, after home checks the note is still there. The Feeds tab opens the Feeds
+  window itself, on a feed (=GuiWindows.EXTRA_FEED=); the window's Settings starts home with
+  =GuiWindows.ACTION_FEED_SETTINGS=, and =MainActivity= opens the Feeds tab.
 - *Shared.* [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]] applies the theme, the font and the bars as home does, while the window
   shows; Back on a window's first page closes it (=close()=: the task and its card).
 - *One copy of the data.* =NotesViewModel= and =TodoViewModel= (in =terminal/=) work on the same
   stores as the commands and the widgets (=NoteStore=, =TodoStore=), and their messages
-  ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows.
+  ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows. The Feeds window reads
+  =FeedRepository= itself, as the Feeds tab does, and says what it did in a snackbar.
 
 *** The script and shader editors: a window per file
 
@@ -1111,7 +1115,7 @@ All app code is under =app/src/main/java/com/mtwabpin/kolahal/=.
 | =ui/editor/=                  | =CodeEditor= and what the editors share, =ScriptEditor=, =ShaderEditor= and their windows, =TextEditorScreen=, =TextEditorViewModel=                                                                                    | [[src:ui/editor/CodeEditor.kt::internal fun CodeEditor][CodeEditor.kt]]                   |
 | =ui/reference/=               | the in-app reference and its examples                                                                                                                                                    |                                 |
 | =ui/settings/=                | Settings, its pages, the theme builder, setup, About                                                                                                                                     | [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][SettingsCatalog.kt]]              |
-| =ui/onboarding/=, =ui/feeds/= | the tour; the Feeds screen                                                                                                                                                               |                                 |
+| =ui/onboarding/=, =ui/feeds/= | the tour; the Feeds tab and window                                                                                                                                                           |                                 |
 | =ui/wallpaper/=               | the live wallpaper service (=:wallpaper= process) and the state home hands it                                                                                                            | [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper.kt]]              |
 | =data/=                       | the database, the log, settings, scripts table, key/value store, stores, backups, singletons                                                                                             | [[src:data/LogRepository.kt::class LogRepository][LogRepository.kt]]                |
 | =apps/=                       | installed apps across profiles, search ranking, per-app prefs, install events                                                                                                            | [[src:apps/AppRepository.kt::class AppRepository][AppRepository.kt]]                |
@@ -1160,7 +1164,7 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
    editors, Notes, Todo): each is another activity, and shares nothing with home but the settings
    and the stores.
 
-2. *Some screens reach the Model directly.* [[src:ui/feeds/FeedsScreen.kt::val repo = remember { FeedRepository.get(context) }][FeedsScreen]] uses =FeedRepository= itself, loads
+2. *Some screens reach the Model directly.* [[src:ui/feeds/FeedsScreen.kt::val repo = remember { FeedRepository.get(context) }][FeedsScreen]] and =FeedReaderScreen= use =FeedRepository= themselves, load
    its lists with =produceState= and marks items read; the Widgets screen and the picker place,
    resize, restyle and remove widgets on =WidgetHost=; the shader layer (=TtyShader=) reads shader
    files and arms =ShaderSafety=; a widget card reads its state from =WidgetStates=; =TerminalScreen=

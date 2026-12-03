@@ -25,7 +25,7 @@ interface TerminalUi {
     fun openScreen(screen: Screen)
 
     /**
-     * For `gui notes`, `gui todo` and `gui usage`: opens that screen in its window of its own, or
+     * For `gui notes`, `gui todo`, `gui usage` and `gui feeds`: opens that screen in its window of its own, or
      * brings the window to the front as it was left ([GuiWindow]).
      */
     fun openWindow(window: GuiWindow)
