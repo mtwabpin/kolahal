@@ -3,5 +3,6 @@
 	"branch": "0.5.29",
 	"commit": "1eb58c826ebd0d043e479b7be5277d934df385df",
 	"file": "tools/rules.mjs",
-	"sha256": "83fa197f829171f0e7364e055f46ebe75d5c1327dc55c7e5299a7e1803583a9d"
+	"sha256": "e12134982f8d827e87adfc7af23aaea1699c8cb53b858cd54aeb905c8db18701",
+	"uncommitted": true
 }

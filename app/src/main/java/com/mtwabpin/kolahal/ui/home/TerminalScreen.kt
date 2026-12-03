@@ -474,7 +474,9 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         else KeyBar(specs, rowHeight, onKey = onKey, onText = calls.onInsert)
     }
     // The header says while home is scrambled, and the parts that show more than the rows read it.
-    CompositionLocalProvider(LocalScramble provides scramble) {
+    // The GUI style's log lines end with a script's `@icon`; the TTY style stays text only.
+    val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons) {
         if (tty) TtyHome(
             state = state,
             calls = calls,

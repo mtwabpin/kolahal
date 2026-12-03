@@ -77,6 +77,19 @@ internal fun notifIconContent(key: String) = mapOf(
     ) { NotifIcon(key) },
 )
 
+private const val SCRIPT_ICON = "script-icon"
+
+/** The icon at the end of a script's line that names one with `@icon` ([LineModel.Source.Symbol]): in the place and size of [notifIconContent]'s. */
+internal fun scriptIconContent(symbol: String) = mapOf(
+    SCRIPT_ICON to InlineTextContent(
+        Placeholder(
+            1.15.em,
+            1.15.em,
+            PlaceholderVerticalAlign.TextCenter
+        )
+    ) { ScriptIcon(symbol) },
+)
+
 /**
  * Sizes of a log line:
  * - [TEXT_LINE]: text height in em (the line height of [Term.text]).
@@ -135,7 +148,7 @@ internal fun rememberLineIndents(): LineIndents {
  * Styles a log line's [words]. Wrapped lines are indented past the prefix (`$ `, `• `), so each
  * item reads as one block. The widths are measured ([LineIndents]), so this works in any font.
  * - The title is one paragraph: an unread script line's bullet, the title, and the [source] at
- *   its end: `· app`, or a notification's icon. A feed's line names its site on the grey line
+ *   its end: `· app`, a notification's icon, or the script's `@icon`. A feed's line names its site on the grey line
  *   under the title instead.
  * - Details (an output's lines after the first) and a script line's body are muted paragraphs
  *   under it. Tables and bars, and what follows them, are drawn under the text ([RichBody]).
@@ -174,6 +187,12 @@ internal fun renderLine(
                     is LineModel.Source.Icon -> {
                         append(" ")
                         appendInlineContent(NOTIF_ICON, src.name)
+                    }
+
+                    // Screen readers read the script's icon as its name, as a notification's.
+                    is LineModel.Source.Symbol -> {
+                        append(" ")
+                        appendInlineContent(SCRIPT_ICON, src.name)
                     }
 
                     is LineModel.Source.Name -> append(" · ${src.name}")

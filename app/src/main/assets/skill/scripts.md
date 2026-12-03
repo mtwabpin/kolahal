@@ -32,9 +32,8 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
 | `@notify` | Suggests turning its notifications on. |
 | `@title <text>` | Its name for people, in Scripts. |
-| `@author <name>` | Who wrote it. |
-| `@version <x.y>` | Its version. |
-| `@tags <word>, …` | Search words. |
+| `@icon <name>` | A widget icon name: the GUI log ends its lines with it, not its name. |
+| `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it works with. |
 
 - `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Users set it in the script's sheet or with `script set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
@@ -72,8 +71,7 @@ In a run for the script's second or later widget, `event.instance` is its number
 | --- | --- |
 | `log(title, body?, ctx?)` | Adds a line: the title, and the body muted under it. `log(title, ctx)` works too. Returns the line; `line.set(title, body?, ctx?)` changes it in place while the run lasts. |
 | `logs(titles)` | One title line per item of a list, or per argument: `logs("a", "b")`. |
-| `print(...)` | Lua only: logs the values joined by tabs. |
-| `console.log(...values)` | JavaScript only: logs the values joined by spaces. |
+| `print(...)`, `console.log(...values)` | Logs the values, joined by tabs (Lua) or spaces (JavaScript). |
 | `console.error(...values)` | JavaScript only: logs them as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
 | `md.escape(text)` | → string: text with Markdown marks escaped, to put web text in `md.log`. |
@@ -91,10 +89,7 @@ Each returns text with styles, to join with other text in a title or body. Roles
 
 | Call | What it makes |
 | --- | --- |
-| `fmt.bold(text)` | bold |
-| `fmt.italic(text)` | italic |
-| `fmt.underline(text)` | underlined |
-| `fmt.strike(text)` | struck through |
+| `fmt.bold(text)`, `fmt.italic(text)`, `fmt.underline(text)`, `fmt.strike(text)` | bold, italic, underlined, struck through |
 | `fmt.code(text)` | a shaded chip in the terminal font |
 | `fmt.color(role, text)` | text in a role's color |
 | `fmt.tag(role?, text)` | a short label on a shaded chip (`LIVE`, `v1.2`); accent without a role |
@@ -120,8 +115,7 @@ Each returns text with styles, to join with other text in a title or body. Roles
 | `store.get(key)` | → string or nil/null. This script's own store, kept between runs. |
 | `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a script. |
 | `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills in the value only in https requests to that line's site. |
-| `json.encode(value)` | Lua only (JavaScript has its own `JSON`): a table to JSON text. |
-| `json.decode(text)` | Lua only: JSON to tables (arrays start at 1); an error on bad JSON, so use `pcall` for web text. |
+| `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
 A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. A request can go to any address, `http://` too. A JavaScript run makes 4 requests at a time.

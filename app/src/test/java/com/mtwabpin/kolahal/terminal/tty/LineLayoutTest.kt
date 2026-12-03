@@ -413,7 +413,7 @@ class LineLayoutTest {
         val call = layout(LogCorpus.call)
         assertTrue(call.row(0), call.row(0).startsWith("│ AL Ada Lovelace"))
         assertTrue(call.grid.styleAt(2, 0).has(CellStyle.INVERSE))
-        val notification = LineLayout.layout(lineModel(row(LogCorpus.notification), options) { true }, LogLook(60))
+        val notification = LineLayout.layout(lineModel(row(LogCorpus.notification), options, hasIcon = { true }), LogLook(60))
         assertTrue(notification.row(0), notification.row(0).contains("New message from Ada · Chat"))
     }
 
@@ -535,6 +535,15 @@ class LineLayoutTest {
         val at = block.row(r).indexOf("charging")
         for (c in at until at + 8) assertEquals(MARK, block.grid.styleAt(c, r))
         assertFalse(block.grid.styleAt(at + 9, r) == MARK)
+    }
+
+    /** The TTY style is text only: a script's line keeps its name where the GUI style draws its `@icon`. */
+    @Test
+    fun aScriptsIconIsItsNameInTheTty() {
+        val m = lineModel(row(LogCorpus.scriptLine), options, scriptIcon = { "sun" })
+        assertEquals(LineModel.Source.Symbol("sun", "weather"), m.source)
+        val block = LineLayout.layout(m, LogLook(40))
+        assertTrue(block.row(0), block.row(0).startsWith("│ 12°C, clear · weather"))
     }
 
     /** An unread script line starts with a bullet; an item's gap is rows above it that the gutter runs through. */

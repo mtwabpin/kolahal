@@ -39,8 +39,9 @@ class LogLineTextTest {
             if (icon) entry.copy(ctx = entry.ctx + mapOf(LogContext.ICON to "chat")) else entry
         val model = lineModel(
             LogRow.Entry(shown, false, Gutter.COMMAND, unread = unread, showSource = source),
-            LineOptions(TimeMode.OFF, 0)
-        ) { icon }
+            LineOptions(TimeMode.OFF, 0),
+            hasIcon = { icon },
+        )
         return renderLine(model.body as LineModel.Body.Words, indents, model.source)
     }
 
@@ -154,6 +155,19 @@ class LogLineTextTest {
         val text = render(logEntry(LogKind.SCRIPT, "Message", source = "Chat"), icon = true)
         assertEquals("Message\u00A0Chat", text.text)
         assertTrue(text.getStringAnnotations(0, text.length).any { it.item == "notif-icon" })
+    }
+
+    /** A script with `@icon` ends its line with that icon, read out as the script's name. */
+    @Test
+    fun aScriptsIconEndsItsLine() {
+        val model = lineModel(
+            LogRow.Entry(logEntry(LogKind.SCRIPT, "12°C", source = "weather"), false, Gutter.COMMAND),
+            LineOptions(TimeMode.OFF, 0),
+            scriptIcon = { if (it == "weather") "sun" else null },
+        )
+        val text = renderLine(model.body as LineModel.Body.Words, indents, model.source)
+        assertEquals("12°C weather", text.text)
+        assertTrue(text.getStringAnnotations(0, text.length).any { it.item == "script-icon" })
     }
 
     /**
