@@ -527,6 +527,32 @@ class FeedsScreenTest {
         }
     }
 
+    /** A feed with an icon shows it before its title; one without shows its first letter. */
+    @Test
+    fun aFeedShowsItsIconOrItsLetter() {
+        val icon = "https://example.com/kt-icon-${System.nanoTime()}.png"
+        val file = pictureFile(icon)
+        file.outputStream().use {
+            android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        fun count(tag: String) = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true)
+            .fetchSemanticsNodes().size
+        try {
+            val iconed = feed("KT Iconed")
+            repo.recordFetch(iconed.id, "ok", icon = icon)
+            assumeTrue("no feeds of the phone's own", repo.all().size == 1)
+            feed("KT Lettered")
+            show()
+            compose.waitForText("KT Lettered")
+            compose.waitForText("KT Iconed")
+            compose.waitUntil(5_000) { count("feed-icon") == 1 }
+            assertEquals(1, count("feed-letter"))
+        } finally {
+            file.delete()
+        }
+    }
+
     /**
      * The newest unread item with a picture leads the page as a larger card, above newer items
      * without one; the next item with a picture keeps its thumbnail. Read, it is a row again.

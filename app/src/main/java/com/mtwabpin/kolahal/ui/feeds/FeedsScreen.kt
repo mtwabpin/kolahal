@@ -515,13 +515,7 @@ private fun FeedRow(f: FeedInfo, index: Int, count: Int, onClick: () -> Unit, on
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
-        leadingContent = {
-            Icon(
-                painterResource(R.drawable.ic_rss),
-                null,
-                tint = if (f.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            )
-        },
+        leadingContent = { FeedIcon(f.icon, f.displayTitle(), 32.dp, f.enabled) },
         overlineContent = {
             Text(
                 hostOf(f.url),
@@ -841,6 +835,7 @@ private fun FeedItemsPage(
  * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
  * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
  *   the picture loads its place stays empty; when it can't be loaded, the card has none.
+ * - [feed]: its line starts with that feed's icon and name, for a list of several feeds' items.
  * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
@@ -856,6 +851,7 @@ private fun ItemRow(
     count: Int,
     now: Long,
     large: Boolean = false,
+    feed: FeedInfo? = null,
     onClick: () -> Unit,
     onToggleRead: () -> Unit
 ) {
@@ -934,6 +930,7 @@ private fun ItemRow(
             } else null,
             supportingContent = {
                 ItemDetails(
+                    feed,
                     item.author,
                     listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
                     item.comments,
@@ -956,16 +953,22 @@ private fun ItemRow(
 }
 
 /**
- * An item's grey line: `Jane Doe · 2 h · 214 comments`. A long author is cut, never the time; the
- * comment count is in color while the item is unread.
+ * An item's grey line: `Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
+ * it: `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
+ * is in color while the item is unread.
  */
 @Composable
-private fun ItemDetails(author: String?, time: String, comments: Int?, read: Boolean) {
+private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean) {
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
+    val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (author != null) Text(
-            author,
+        if (feed != null) {
+            FeedIcon(feed.icon, feed.displayTitle(), 16.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (who != null) Text(
+            who,
             style = style,
             color = grey,
             maxLines = 1,
@@ -973,7 +976,7 @@ private fun ItemDetails(author: String?, time: String, comments: Int?, read: Boo
             modifier = Modifier.weight(1f, fill = false),
         )
         Text(
-            if (author != null) " · $time" else time,
+            if (who != null) " · $time" else time,
             style = style,
             color = grey,
             maxLines = 1,
