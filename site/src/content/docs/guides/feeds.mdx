@@ -26,7 +26,7 @@ imported from OPML. Change it later in the feed's settings or with `feed every`.
 - `feed://` links open as `https://`.
 - A feed can be on your own network, for example a home server. On Android 17 and newer, Android blocks this,
   and the fetch fails after a timeout.
-- Kolahal loads the newest 300 items of a feed.
+- Kolahal loads the newest 300 items of a feed, and reads at most 30 MB of it.
 
 ## Read
 
@@ -46,6 +46,9 @@ Tap an item line to open its link. Long-press it to share or copy.
 When a fetch finds new items, they appear in the log:
 
 - Each feed's items are in their own group.
+- A line starts with the feed's icon (its first letter when it has none). Under the title, a grey
+  line says where it is from, how long ago it was published and its comment count, where the feed
+  gives one: "The Verge · 2 h · 214 comments". In the TTY style the same two lines are text only.
 - Each feed shows at most `feeds.log-lines` items (default 10).
 - If there are more, a "+N more" line appears. Tap it to put `feed read <id>` in the prompt.
 
@@ -75,7 +78,11 @@ Run `feeds`, or open the **Feeds** tab in Settings. This screen lets you manage 
 - Add, remove, and turn feeds on or off. Change their intervals and notifications.
 - Tap a feed's ⋮ to open its sheet. Use **Edit address** to fix a typo or follow a feed that moved.
   The feed's items and settings stay.
+- Each feed shows its icon, or its first letter when it has none.
 - Tap a feed to see its items. Tap an item to open it and mark it read.
+  An item shows its picture on the right, and its author, its age and its comment count under its
+  title. A podcast episode or a video shows its length on the picture.
+  The newest unread item with a picture leads the list, with a larger picture.
   Swipe an item either way to mark it read, or unread again if it's already read.
 - Use the top bar to refresh all feeds, and to import or export **OPML**. OPML lets you move subscriptions
   from or to another feed reader.
@@ -112,6 +119,13 @@ feed rm 2                # unsubscribe and delete its items
   If a manual fetch (`feed fetch`) fails, Kolahal also logs the error.
 - Feeds run in the launcher process, not in the script sandbox.
 - To look at a feed once without subscribing, use `rss <url>`. It prints up to 15 items in the log.
+
+### Pictures
+
+- Items' pictures and feeds' icons come from the addresses the feed names, or from the site's
+  `/favicon.ico` for a feed that names no icon.
+- They download only over https, up to 1 MB each, and only while their row or line is on the screen.
+- The background job that fetches feeds downloads no pictures.
 
 ## Feeds or a script?
 

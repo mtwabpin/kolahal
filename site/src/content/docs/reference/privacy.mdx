@@ -34,6 +34,10 @@ Kolahal itself makes network requests in exactly six cases:
    - A script has internet access only if its code makes requests, puts links on its lines or runs commands. You can switch
      it off ([switching access off](/scripting/overview/#switching-access-off)).
 2. **Feeds** you subscribe to: one request for each feed when it is due.
+   - The feed screen and the log show the pictures and icons a feed names: an item's thumbnail and
+     the feed's icon, or else its site's `/favicon.ico`. They download only over https, from the
+     addresses in the feed, and only while their row or line is on the screen. The background check
+     for new items downloads no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
    currency. The result is cached for six hours.
 4. **Getting scripts and shaders**: when you open Get more scripts or Get more shaders, refresh it, or run `script get`
@@ -126,8 +130,8 @@ While it is on:
   a button stays where it is, with its words scrambled. The replacements are new each time you turn it on, and
   don't come from your text.
   In the gui style, the lines scramble and settle as in `decode` when the log scrolls and when a line comes.
-- pictures in the log, a notification's icon and a contact's photo show as plain blocks or initials of a
-  scrambled name, and nothing is downloaded for them.
+- pictures in the log, a notification's icon, a feed's icon and a contact's photo show as plain blocks or
+  initials of a scrambled name, and nothing is downloaded for them.
 - the times and dates of lines, a search's results, the bar of `log only`, the pinned lines, what is playing (also
   in the preview of the header in Settings), and the sheet a long press opens are scrambled too. A suggestion for
   an app, a contact, a todo, a note, a file, a reminder, a feed or a source of the log (`/@`, `log only`) is
