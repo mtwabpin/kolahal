@@ -32,6 +32,33 @@ class AnswerTextsTest {
         assertEquals("Train or car\n€38\nShow **more**", AnswerTexts.of("Here it is:\n```json\n$answer\n```"))
     }
 
+    /** A tap is called by its button's label, without Markdown's marks, as the latest answer left it. */
+    @Test
+    fun aButtonsLabel() {
+        assertEquals("Show more", AnswerTexts.label(listOf(answer), "s1", "go"))
+        // Relabelled by a later answer; an icon and words inside a row.
+        val relabel = """[{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[
+{"id":"go","component":"Button","child":"go_r","action":{"event":{"name":"more"}}},
+{"id":"go_r","component":"Row","children":["go_i","go_w"]},
+{"id":"go_i","component":"Icon","name":"add"},
+{"id":"go_w","component":"Text","text":"Show three more"}
+]}}]"""
+        assertEquals("Show three more", AnswerTexts.label(listOf(answer, relabel), "s1", "go"))
+    }
+
+    /** No label to read: another surface, no such button, or a label bound to the data model. */
+    @Test
+    fun noLabelWithoutWords() {
+        assertEquals(null, AnswerTexts.label(listOf(answer), "s2", "go"))
+        assertEquals(null, AnswerTexts.label(listOf(answer), "s1", "stop"))
+        val bound = """[{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[
+{"id":"go","component":"Button","child":"go_t","action":{"event":{"name":"more"}}},
+{"id":"go_t","component":"Text","text":{"path":"/label"}}
+]}}]"""
+        assertEquals(null, AnswerTexts.label(listOf(bound), "s1", "go"))
+        assertEquals(null, AnswerTexts.label(listOf("[not json"), "s1", "go"))
+    }
+
     @Test
     fun nothingToCopyFromAnswersWithoutTexts() {
         assertEquals("", AnswerTexts.of("Sorry, I can only answer in words."))
