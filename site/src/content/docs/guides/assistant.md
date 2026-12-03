@@ -56,7 +56,8 @@ If you tap a button in an answer, the tap goes back to the model, and its reply 
 A follow-up that changes an earlier answer changes it there too.
 
 With **Rich answers** off, the model writes an ordinary answer. It shows as text you can select and copy, with
-**bold**, *italics*, lists and headings.
+**bold**, *italics*, lists and headings. A block of code shows in a box of its own in a monospace font, with
+**Copy code** beside it, and a table shows as lined-up columns. Both scroll sideways when they are wide.
 
 Under each answer, **Copy** copies it: a plain answer as its text, Markdown and all, and a rich answer as the words
 in it, one line each. To copy a question, long-press it and tap **Copy**.

@@ -8,6 +8,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -414,12 +416,20 @@ private fun ThreadItem(
             modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
         )
 
+        // Its prose as text, a fenced code block and a table each on its own (answerParts).
         is Item.Written -> SelectionContainer {
-            Text(
-                remember(item.text, colors.primary) { answerText(item.text, block = true, code = colors.primary) },
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().testTag("assistant-text"),
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val parts = remember(item.text) { answerParts(item.text) }
+                for (part in parts) when (part) {
+                    is Part.Prose -> Text(
+                        remember(part.text, colors.primary) { answerText(part.text, block = true, code = colors.primary) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth().testTag("assistant-text"),
+                    )
+                    is Part.Code -> CodeBlock(part.code) { copyText(context, "Code", part.code) }
+                    is Part.Table -> TableBlock(part.rows, colors.primary)
+                }
+            }
         }
 
         is Item.Drawn -> surfaces.firstOrNull { it.id == item.surfaceId }?.let { surface ->
@@ -507,6 +517,39 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note:
         },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { onReport(reason, note.trim()) }) { Text("Report") } },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A fenced code block of a plain answer: monospace, on its own background, scrolling sideways, with its own Copy. */
+@Composable
+private fun CodeBlock(code: String, onCopy: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().testTag("assistant-code"),
+    ) {
+        Row {
+            Text(
+                code,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                softWrap = false,
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(12.dp),
+            )
+            LabeledIconButton(R.drawable.ic_content_copy, "Copy code", onCopy)
+        }
+    }
+}
+
+/** A table of a plain answer: aligned monospace columns ([tableText]), scrolling sideways when wide. */
+@Composable
+private fun TableBlock(rows: List<List<String>>, code: Color) {
+    Text(
+        remember(rows, code) { tableText(rows) { answerText(it, block = false, code = code) } },
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall,
+        softWrap = false,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("assistant-table"),
     )
 }
 
