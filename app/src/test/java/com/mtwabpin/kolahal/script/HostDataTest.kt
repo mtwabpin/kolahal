@@ -431,7 +431,12 @@ class HostDataTest {
                 "feed",
                 "link",
                 "date",
-                "summary"
+                "summary",
+                "image",
+                "author",
+                "duration",
+                "comments",
+                "time"
             ),
             fields,
         )
