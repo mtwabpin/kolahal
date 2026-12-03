@@ -61,8 +61,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -224,13 +222,22 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                             }
                         }
                         item(key = "end") {
-                            if (session.busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                LoadingIndicator(Modifier.testTag("assistant-busy").semantics { contentDescription = "Waiting for the answer" })
+                            if (session.busy) Column(
+                                Modifier.fillMaxWidth().testTag("assistant-busy"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                LoadingIndicator()
+                                Text(
+                                    "Waiting for ${session.waitingFor}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
                 }
-                AskBar(enabled = !session.busy) { session.ask(askWith(), it) }
+                AskBar(busy = session.busy, onStop = session::stop) { session.ask(askWith(), it) }
             }
         }
         if (history) HistorySheet(
@@ -420,11 +427,13 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
     }
 }
 
+/** The Ask field and its button. Ask needs words in the field; while a question waits ([busy]), the button is Stop. */
 @Composable
-private fun AskBar(enabled: Boolean, onAsk: (String) -> Unit) {
+private fun AskBar(busy: Boolean, onStop: () -> Unit, onAsk: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
+    val ready = !busy && text.isNotBlank()
     fun ask() {
-        if (enabled && text.isNotBlank()) {
+        if (ready) {
             onAsk(text.trim())
             text = ""
         }
@@ -441,7 +450,8 @@ private fun AskBar(enabled: Boolean, onAsk: (String) -> Unit) {
             maxLines = 4,
             modifier = Modifier.weight(1f).testTag("assistant-ask"),
         )
-        Button(shapes = ButtonDefaults.shapes(), enabled = enabled, onClick = { ask() }) { Text("Ask") }
+        if (busy) Button(shapes = ButtonDefaults.shapes(), onClick = onStop, modifier = Modifier.testTag("assistant-stop")) { Text("Stop") }
+        else Button(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = { ask() }, modifier = Modifier.testTag("assistant-send")) { Text("Ask") }
     }
 }
 

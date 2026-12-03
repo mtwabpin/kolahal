@@ -124,6 +124,13 @@ internal class AssistantSession(
     var busy by mutableStateOf(false)
         private set
 
+    /** The service a waiting question went to, by name: the page says it waits for it. */
+    var waitingFor by mutableStateOf("")
+        private set
+
+    /** Set by [stop]: the question that ends now was stopped, so the thread says so. */
+    private var stopping = false
+
     // Only events go on (to the model); a local function call from an action is dropped.
     private fun newProcessor() =
         A2uiMessageProcessor(listOf(catalog), listOf(A2uiActionInterceptor { it as? A2uiEventAction }))
@@ -213,6 +220,17 @@ internal class AssistantSession(
         send(with, Entry(Kind.QUESTION, text, talk.takeNotes()), items.lastIndex)
     }
 
+    /**
+     * Stops the question that waits: it is treated as one that failed, with a "Stopped" card and Try
+     * again. Its call is cancelled where the asker can ([Asker.send]).
+     */
+    fun stop() {
+        val waiting = job ?: return
+        if (!busy) return
+        stopping = true
+        waiting.cancel()
+    }
+
     /** A tap on an answer's button: its action goes to the model as the next turn. */
     fun tapped(with: AskWith, event: A2uiClientEventMessage) {
         if (busy) return
@@ -245,6 +263,7 @@ internal class AssistantSession(
     private fun send(with: AskWith, entry: Entry, asked: Int?) {
         val ticket = talk.ask(entry) ?: return
         busy = true
+        waitingFor = with.service.name
         val system = Prompts.system(with.rich, catalogId, if (with.rich) schema else "", with.instructions)
         val turns = talk.turns()
         job = scope.launch {
@@ -255,13 +274,14 @@ internal class AssistantSession(
                 if (with.rich) draw(answer, replay = false, retry = Retry(entry, asked, answer)) else items += Item.Written(answer.trim())
                 if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
-                talk.failed(ticket)
+                if (talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
                 throw e
             } catch (e: AssistantException) {
                 if (talk.failed(ticket)) failed(e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
             } catch (e: Exception) {
                 if (talk.failed(ticket)) failed(e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
             } finally {
+                stopping = false
                 talk.finished(ticket)
                 busy = talk.busy
             }
