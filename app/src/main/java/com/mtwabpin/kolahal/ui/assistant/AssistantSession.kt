@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.assistant.AnswerTexts
 import com.mtwabpin.kolahal.assistant.AssistantException
 import com.mtwabpin.kolahal.assistant.Asker
 import com.mtwabpin.kolahal.assistant.AssistantKeys
@@ -75,6 +76,15 @@ internal sealed interface Item {
      * [retry]: what Try again sends, where it can.
      */
     data class Failed(val message: String, val raw: String?, val problem: Problem?, val retry: Retry? = null) : Item
+
+    /**
+     * The actions under an answer that came: [text] is the answer as it came, a [Kind.PLAIN] or
+     * [Kind.RICH] one.
+     */
+    data class Answer(val kind: Kind, val text: String) : Item {
+        /** What Copy gives: a plain answer's Markdown, a rich answer's words ([AnswerTexts]). */
+        val copied: String get() = if (kind == Kind.RICH) AnswerTexts.of(text).ifEmpty { text } else text
+    }
 
     /**
      * A card Try again took away. It draws nothing: the thread's items are replaced, never removed, as a
@@ -180,8 +190,11 @@ internal class AssistantSession(
         for (e in c.entries) when (e.kind) {
             Kind.QUESTION -> items += Item.Asked(e.text)
             Kind.ACTION -> items += Item.Tapped(eventName(e.text))
-            Kind.PLAIN -> items += Item.Written(e.text)
-            Kind.RICH -> draw(e.text, replay = true)
+            Kind.PLAIN -> {
+                items += Item.Written(e.text)
+                items += Item.Answer(Kind.PLAIN, e.text)
+            }
+            Kind.RICH -> if (draw(e.text, replay = true)) items += Item.Answer(Kind.RICH, e.text)
         }
         return true
     }
@@ -271,7 +284,12 @@ internal class AssistantSession(
                 val answer = asker.send(with.service, with.model, system, turns, with.rich)
                 // Deleted while it waited: the answer goes nowhere.
                 if (!talk.answered(ticket, Entry(if (with.rich) Kind.RICH else Kind.PLAIN, answer))) return@launch
-                if (with.rich) draw(answer, replay = false, retry = Retry(entry, asked, answer)) else items += Item.Written(answer.trim())
+                if (!with.rich) {
+                    items += Item.Written(answer.trim())
+                    items += Item.Answer(Kind.PLAIN, answer.trim())
+                } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
+                    items += Item.Answer(Kind.RICH, answer)
+                }
                 if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
                 if (talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
@@ -313,18 +331,18 @@ internal class AssistantSession(
      * as it came, and (for a new answer) goes to the model with the next turn. Components that hold
      * each other in a circle, or nest too deep, are refused before the renderer sees them
      * ([SurfaceShapes]). [inThread] false: only the renderer gets it, for answers already in the thread.
-     * [retry]: what Try again sends when the answer can't be drawn.
+     * [retry]: what Try again sends when the answer can't be drawn. True when it was drawn.
      */
-    private fun draw(answer: String, replay: Boolean, inThread: Boolean = true, retry: Retry? = null) {
+    private fun draw(answer: String, replay: Boolean, inThread: Boolean = true, retry: Retry? = null): Boolean {
         val messages: List<A2uiServerToClientMessage> = try {
             val texts = Prompts.messages(answer)
             texts.map { parser.parse(it) }.also { shapes.take(texts) }
         } catch (e: Exception) {
             refused(answer, replay, inThread, e.message.orEmpty(), retry)
-            return
+            return false
         } catch (e: StackOverflowError) {
             refused(answer, replay, inThread, "The components are nested too deep", retry)
-            return
+            return false
         }
         val shown = items.filterIsInstance<Item.Drawn>().map { it.surfaceId }.toSet()
         var added = false
@@ -342,10 +360,11 @@ internal class AssistantSession(
             }
         } catch (e: Exception) {
             if (inThread) items += Item.Failed("The answer isn't one the app can draw\n${e.message.orEmpty()}", answer, null, retry)
-            return
+            return false
         }
         // A question answered by changing what is above says so; a tap's change shows where it is.
         if (inThread && !added && messages.isNotEmpty() && items.lastOrNull() is Item.Asked) items += Item.Changed
+        return true
     }
 
     private fun refused(answer: String, replay: Boolean, inThread: Boolean, message: String, retry: Retry?) {
