@@ -237,7 +237,7 @@ Settings → Assistant or on the page, and `config` neither shows nor changes th
 | --- | --- | --- | --- |
 | `assistant.page` | bool | `off` | show the Assistant's page on home, to chat with Claude, Gemini or ChatGPT. Home's page order places it (`home.pages`; empty: outermost, past the widgets pages). Needs your own API key for the service |
 | `assistant.service` | choice: `anthropic` `google` `openai` | `anthropic` | the service the Assistant asks: Claude, Gemini or ChatGPT. Each needs its own API key |
-| `assistant.model` | text | empty | the model the Assistant asks: one the service offers, or another of its models by name (letters, digits, `.` `_` `:` `-`). Empty: the service's default. Changing the service in Settings or on the page empties it |
+| `assistant.model` | text | empty | the model the Assistant asks: one the service offers, or another of its models by name (letters, digits, `.` `_` `:` `-`). Empty: the service's default. Changing the service in Settings empties it; the page's picker sets the service and the model together |
 | `assistant.rich` | bool | `on` | answers drawn as cards, lists and rows (A2UI). Off: answers in plain text |
 | `assistant.instructions` | text | empty | your own instructions, added to every conversation, up to 2000 characters. For example: answer in Spanish |
 | `assistant.history` | bool | `on` | keep conversations on this phone, the newest 50, to open them again. Off: new ones aren't kept and the list is hidden. They're never in a backup |

@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -34,6 +36,7 @@ import com.mtwabpin.kolahal.assistant.AssistantKeys
 import com.mtwabpin.kolahal.assistant.ConversationStore
 import com.mtwabpin.kolahal.assistant.Google
 import com.mtwabpin.kolahal.assistant.KvShelf
+import com.mtwabpin.kolahal.assistant.OpenAi
 import com.mtwabpin.kolahal.assistant.Problem
 import com.mtwabpin.kolahal.assistant.Role
 import com.mtwabpin.kolahal.assistant.Services
@@ -214,23 +217,56 @@ class AssistantPageTest {
         assertEquals(listOf(Anthropic.host), keys.saved(Anthropic)?.hosts)
     }
 
-    /** One tap switches the service: its own models show, and the next question goes to its default. */
+    /**
+     * One control shows the service and model; it opens the picker, where a model of another service
+     * switches both, and the next question goes to it.
+     */
     @Test
-    fun oneTapSwitchesTheService() {
+    fun thePickerSwitchesServiceAndModel() {
         keys.set(Google, "test-key-google")
         val asker = FakeAsker({ Answers.DASHBOARD })
         config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
         show(asker)
-        compose.onNodeWithTag("service google").performClick()
+        compose.onNodeWithTag("assistant-picker").assertTextEquals("Claude · Opus")
+        compose.onNodeWithTag("assistant-picker").performClick()
+        // Every service's models are listed, the one in use selected.
+        for (s in Services.ALL) for (m in s.models) compose.waitForNode(hasTestTag("model ${s.id} ${m.id}"))
+        compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsSelected()
+        val flash = Google.models[1]
+        compose.onNodeWithTag("model google ${flash.id}").performClick()
         compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "google" }
-        assertEquals("", config[Keys.ASSISTANT_MODEL])
-        compose.waitForText(Google.models.first().name)
+        assertEquals(flash.id, config[Keys.ASSISTANT_MODEL])
+        compose.waitForNode(hasTestTag("assistant-picker") and hasText("Gemini · ${flash.name}"))
+        compose.waitFor("the picker stays open") { compose.onAllNodesWithTag("model google ${flash.id}").fetchSemanticsNodes().isEmpty() }
         ask("Hi")
         waitIdle(asker, 1)
         assertEquals(Google, asker.asked[0].service)
-        assertEquals(Google.default, asker.asked[0].model)
+        assertEquals(flash.id, asker.asked[0].model)
         compose.onNodeWithContentDescription("Assistant settings").performClick()
         assertEquals(1, settingsOpened)
+    }
+
+    /** A service with no key is in the picker too: picking it asks for its key, as its chip did. */
+    @Test
+    fun aServiceWithoutAKeyIsPickedAndAsksForOne() {
+        show(FakeAsker())
+        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.waitForNode(hasTestTag("model openai ${OpenAi.default}"))
+        compose.onNodeWithTag("model openai ${OpenAi.default}").performClick()
+        compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "openai" }
+        compose.waitForNode(hasTestTag("assistant-key"))
+        compose.onNodeWithText("OpenAI API key").assertExists()
+    }
+
+    /** A model typed in Settings shows as it is, and as one more choice of its service. */
+    @Test
+    fun aTypedModelIsOneMoreChoice() {
+        config.set(Keys.ASSISTANT_MODEL, "claude-newer-9")
+        show(FakeAsker())
+        compose.onNodeWithTag("assistant-picker").assertTextEquals("Claude · claude-newer-9")
+        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.waitForNode(hasTestTag("model anthropic claude-newer-9"))
+        compose.onNodeWithTag("model anthropic claude-newer-9").assertIsSelected()
     }
 
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */
