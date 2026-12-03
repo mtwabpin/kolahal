@@ -1,0 +1,445 @@
+package com.mtwabpin.kolahal.ui.feeds
+
+import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkManager
+import com.mtwabpin.kolahal.feeds.Feed
+import com.mtwabpin.kolahal.feeds.FeedRepository
+import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
+import com.mtwabpin.kolahal.waitForText
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Feeds window (`gui feeds`): every feed's items together, the feed chips, Mark all read with
+ * Undo, the controls at the bottom, and the rows a feed's page had. Feeds here point at this phone
+ * itself (127.0.0.1, a port nothing listens on), and their items are stored directly, so nothing is
+ * fetched from the internet. Mark all read and Refresh are tried on a test feed's chip only, so the
+ * phone's own feeds are left as they are.
+ */
+@RunWith(AndroidJUnit4::class)
+class FeedReaderScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+    private val app =
+        InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+    private val repo = FeedRepository.get(app)
+    private var settings = 0
+
+    @After
+    fun tearDown() {
+        val wm = WorkManager.getInstance(app)
+        val mine = repo.all().filter { MARK in it.url }.map { it.id }
+        // A fetch a pull started and still to run doesn't run after the test.
+        mine.forEach { wm.cancelUniqueWork("feeds-now-$it").result.get() }
+        mine.forEach(repo::remove)
+        FeedScheduler.sync(app)
+    }
+
+    /** A feed of the test's: fetched just now, with [unread] unread and [read] read items, item 1 the newest. */
+    private fun feed(
+        title: String,
+        unread: Int = 0,
+        read: Int = 0,
+        fetched: Boolean = true,
+        link: (Int) -> String? = { null }
+    ): Feed {
+        val f = repo.add("http://127.0.0.1:9/$MARK/${System.nanoTime()}.xml", title)
+        val total = unread + read
+        if (total > 0) {
+            val stored = repo.insertItems(
+                f.id,
+                (1..total).map { FeedRepository.NewItem("g$it", "$title $it", link(it), null, null) }
+            )
+            repo.markRead(stored.takeLast(read).map { it.id })
+        }
+        if (fetched) repo.recordFetch(f.id, "ok")
+        return f
+    }
+
+    private fun show(asked: FeedPick? = null) {
+        compose.setContent { FeedReaderScreen(asked, onClose = {}, onSettings = { settings++ }) }
+    }
+
+    /** The chip that says [text], in the row of chips at the bottom. */
+    private fun chip(text: String, substring: Boolean = false) =
+        compose.onNode(hasText(text, substring = substring) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips")))
+
+    /** The item row titled [title], in the list. */
+    private fun row(title: String) =
+        compose.onNode(hasText(title) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-items")))
+
+    private fun top(title: String) = row(title).fetchSemanticsNode().boundsInRoot.top
+
+    /** Every feed's items show together, newest first, each led by its feed's name. */
+    @Test
+    fun everyFeedsItemsShowTogetherNewestFirst() {
+        feed("KR Alpha", unread = 2)
+        feed("KR Bravo", unread = 1)
+        show()
+        compose.waitForText("KR Bravo 1")
+        compose.waitForText("KR Alpha 1")
+        // Bravo's item was stored last: it is the newest.
+        assertTrue("the newest first", top("KR Bravo 1") < top("KR Alpha 1"))
+        assertTrue("then the feed's own order", top("KR Alpha 1") < top("KR Alpha 2"))
+        // The row reads its title, its feed and its age.
+        val texts = row("KR Alpha 1").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertTrue(texts.toString(), "KR Alpha 1" in texts && "KR Alpha" in texts && texts.any { "now" in it })
+    }
+
+    /** A chip shows its feed's items alone; All shows every feed's again. One chip is picked at a time. */
+    @Test
+    fun aChipShowsOneFeedAlone() {
+        feed("KR Alpha", unread = 2)
+        feed("KR Bravo", unread = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        chip("All", substring = true).assertIsSelected()
+        chip("KR Bravo").performClick()
+        compose.waitFor("Alpha's items gone") {
+            compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
+        }
+        row("KR Bravo 1").assertIsDisplayed()
+        chip("KR Bravo").assertIsSelected()
+        chip("All", substring = true).assertIsNotSelected()
+        chip("KR Alpha").assertIsNotSelected()
+        chip("All", substring = true).performClick()
+        compose.waitForText("KR Alpha 1")
+        row("KR Bravo 1").assertIsDisplayed()
+    }
+
+    /** All says how many items are unread in every feed that is on. */
+    @Test
+    fun allSaysWhatIsUnread() {
+        feed("KR Alpha", unread = 2, read = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        val unread = repo.all().filter { it.enabled }.sumOf { it.unread }
+        chip("All · $unread").assertIsDisplayed()
+    }
+
+    /** Opened on a feed (a feed's row on the Feeds tab), its chip is picked and only its items show. */
+    @Test
+    fun aFeedAskedForIsPicked() {
+        feed("KR Alpha", unread = 1)
+        val b = feed("KR Bravo", unread = 1)
+        show(FeedPick(b.id))
+        compose.waitForText("KR Bravo 1")
+        chip("KR Bravo").assertIsSelected()
+        compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
+    }
+
+    /** A feed turned off isn't shown: no chip, no items. */
+    @Test
+    fun aFeedTurnedOffIsNotShown() {
+        feed("KR Alpha", unread = 1)
+        val b = feed("KR Bravo", unread = 1)
+        repo.setEnabled(b.id, false)
+        show()
+        compose.waitForText("KR Alpha 1")
+        compose.onAllNodes(hasText("KR Bravo 1")).assertCountEquals(0)
+        compose.onAllNodes(hasText("KR Bravo") and hasAnyAncestor(hasTestTag("feed-chips"))).assertCountEquals(0)
+    }
+
+    /** Mark all read marks what is shown at once and says how many; Undo makes just those unread again. */
+    @Test
+    fun markAllReadMarksWhatIsShownWithUndo() {
+        val a = feed("KR Alpha", unread = 2, read = 1)
+        val b = feed("KR Bravo", unread = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        chip("KR Alpha").performClick()
+        compose.waitFor("Alpha alone") { compose.onAllNodes(hasText("KR Bravo 1")).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Mark all read").assertIsEnabled().performClick()
+        compose.waitForText("Marked 2 read")
+        assertEquals(0, repo.unreadCount(a.id))
+        // Another feed's items are left as they were.
+        assertEquals(1, repo.unreadCount(b.id))
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("unread again") { repo.unreadCount(a.id) == 2 }
+        // The item that was read before stays read.
+        assertTrue(repo.items(feedId = a.id).single { it.title == "KR Alpha 3" }.read)
+    }
+
+    /** With only the test's feeds, Mark all read on All marks every feed's items, with Undo. */
+    @Test
+    fun markAllReadOnAllMarksEveryFeed() {
+        assumeTrue("no feeds of the phone's own", repo.all().isEmpty())
+        val a = feed("KR Alpha", unread = 2)
+        val b = feed("KR Bravo", unread = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        compose.onNodeWithContentDescription("Mark all read").performClick()
+        compose.waitForText("Marked 3 read")
+        assertEquals(0, repo.unreadCount(a.id) + repo.unreadCount(b.id))
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("unread again") { repo.unreadCount(a.id) + repo.unreadCount(b.id) == 3 }
+    }
+
+    /**
+     * The controls are at the bottom, none at the top: the chips over Refresh, Mark all read and
+     * Settings, 100 dp at most together. The list's last row scrolls clear of them.
+     */
+    @Test
+    fun theControlsAreAtTheBottom() {
+        feed("KR Alpha", unread = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        val height = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
+        val chips = compose.onNode(hasTestTag("feed-chips")).fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("Refresh", "Mark all read", "Settings").map {
+            compose.onNode(hasContentDescription(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        }
+        for (b in buttons) assertTrue("$b under the chips $chips", b.top >= chips.bottom)
+        assertTrue("the chips in the lower part: $chips of $height", chips.top > height / 2)
+        val most = with(compose.density) { 100.dp.toPx() }
+        assertTrue("${buttons.maxOf { it.bottom } - chips.top} px of $most", buttons.maxOf { it.bottom } - chips.top <= most + 1)
+        // At the top, only Back.
+        val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        assertTrue(back.top < height / 4)
+        // The list ends above the controls once it is scrolled to its end.
+        val list = compose.onNode(hasTestTag("feed-items"))
+        list.performTouchInput { swipeUp() }
+        compose.waitForText("Tap an item to open it · swipe it to mark it read or unread")
+        val hint = compose.onNodeWithText("Tap an item to open it · swipe it to mark it read or unread")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("$hint clear of $chips", hint.bottom <= chips.top)
+    }
+
+    /** Settings opens the Feeds tab ([FeedReaderScreen]'s onSettings), at once. */
+    @Test
+    fun settingsOpensTheFeedsTab() {
+        feed("KR Alpha", unread = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        compose.onNode(hasContentDescription("Settings") and hasClickAction()).performClick()
+        compose.waitFor("Settings asked for") { settings == 1 }
+    }
+
+    /** Pulling the list down refreshes what is shown: here, the picked feed. */
+    @Test
+    fun pullingDownRefreshesThePickedFeed() {
+        val a = feed("KR Alpha", unread = 1)
+        show(FeedPick(a.id))
+        compose.waitForText("KR Alpha 1")
+        compose.onNode(hasTestTag("feed-items")).performTouchInput { swipeDown() }
+        compose.waitFor("a fetch of KR Alpha", ms = 10_000) {
+            WorkManager.getInstance(app).getWorkInfosForUniqueWork("feeds-now-${a.id}").get().isNotEmpty()
+        }
+        compose.waitFor("the fetch done", ms = 30_000) {
+            WorkManager.getInstance(app).getWorkInfosForUniqueWork("feeds-now-${a.id}").get().all { it.state.isFinished }
+        }
+    }
+
+    /** A swipe either way marks an item read, and a read one unread again; a screen reader has the same. */
+    @Test
+    fun aSwipeMarksAnItemReadOrUnread() {
+        val f = feed("KR Alpha", unread = 2)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 1")
+        val newest = repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }
+        row("KR Alpha 1").performTouchInput { swipeRight() }
+        compose.waitFor("read") { repo.items(feedId = f.id).first { it.id == newest.id }.read }
+        row("KR Alpha 1").performTouchInput { swipeLeft() }
+        compose.waitFor("unread again") { !repo.items(feedId = f.id).first { it.id == newest.id }.read }
+        // The row is back where it was, and the hint says how.
+        row("KR Alpha 1").assertIsDisplayed()
+        compose.onNodeWithText("Tap an item to open it · swipe it to mark it read or unread").assertExists()
+        val unread = compose.onAllNodes(SemanticsMatcher("can be marked read") { node ->
+            node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Mark read" } == true
+        }).fetchSemanticsNodes()
+        compose.runOnIdle {
+            unread.first().config[SemanticsActions.CustomActions].first { it.label == "Mark read" }.action()
+        }
+        compose.waitFor("read by its action") { repo.unreadCount(f.id) == 1 }
+    }
+
+    /**
+     * An item shows its age ("2 h"), not the feed's date text; the text when the feed's date can't be
+     * read; and when it was fetched when the feed gave none.
+     */
+    @Test
+    fun anItemShowsItsAge() {
+        val f = feed("KR Alpha")
+        val now = System.currentTimeMillis()
+        repo.insertItems(
+            f.id, listOf(
+                FeedRepository.NewItem("a1", "KR aged", null, "Wed, 02 Dec 2026 15:56:39 GMT", null, published = now - 2 * 3_600_000L - 60_000),
+                FeedRepository.NewItem("a2", "KR odd date", null, "sometime last week", null),
+                FeedRepository.NewItem("a3", "KR undated", null, null, null),
+            )
+        )
+        show(FeedPick(f.id))
+        compose.waitForText("KR aged")
+        compose.onNodeWithText("2 h", substring = true).assertExists()
+        compose.onNodeWithText("Wed, 02 Dec 2026 15:56:39 GMT", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("sometime last week", substring = true).assertExists()
+    }
+
+    /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
+    private fun pictureFile(url: String): java.io.File {
+        val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return java.io.File(java.io.File(app.cacheDir, "log-images").apply { mkdirs() }, name)
+    }
+
+    private fun picture(url: String, width: Int, height: Int) = pictureFile(url).also { file ->
+        file.outputStream().use {
+            android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun count(tag: String) =
+        compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * An item shows its author and comment count on its grey line, and its picture as a thumbnail
+     * with the length of the episode on it. With no picture to show, the length is on the line.
+     */
+    @Test
+    fun anItemShowsItsDetailsAndItsPicture() {
+        val f = feed("KR Alpha")
+        val shown = "https://example.com/kr-thumb-${System.nanoTime()}.png"
+        val file = picture(shown, 120, 90)
+        try {
+            repo.insertItems(
+                f.id, listOf(
+                    FeedRepository.NewItem("d1", "KR talked", null, null, null, author = "Jane Doe", comments = 214, durationS = 3860),
+                    FeedRepository.NewItem("d2", "KR pictured", null, null, null, image = shown, durationS = 1478),
+                    FeedRepository.NewItem("d3", "KR unreachable", null, null, null, image = "https://127.0.0.1:9/none.png"),
+                )
+            )
+            // Read, so neither leads the page as the larger card.
+            repo.markRead(repo.items(feedId = f.id).filter { it.guid != "d1" }.map { it.id })
+            show(FeedPick(f.id))
+            compose.waitForText("KR talked")
+            compose.onNodeWithText("KR Alpha · Jane Doe", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("214 comments", substring = true, useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("now · 1:04:20", substring = true, useUnmergedTree = true).assertExists()
+            compose.waitFor("a thumbnail") { count("feed-thumbnail") == 1 }
+            compose.onNodeWithText("24:38", useUnmergedTree = true).assertExists()
+            row("KR unreachable").assertExists()
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** The newest unread item with a picture, of what is shown, leads as a larger card. */
+    @Test
+    fun theNewestUnreadPictureLeads() {
+        val f = feed("KR Alpha")
+        val urls = (1..2).map { "https://example.com/kr-lead-$it-${System.nanoTime()}.png" }
+        val files = urls.map { picture(it, 160, 90) }
+        try {
+            repo.insertItems(
+                f.id, listOf(
+                    FeedRepository.NewItem("e1", "KR plain", null, null, null),
+                    FeedRepository.NewItem("e2", "KR leading", null, null, null, image = urls[0], durationS = 768),
+                    FeedRepository.NewItem("e3", "KR thumbnail", null, null, null, image = urls[1]),
+                )
+            )
+            show(FeedPick(f.id))
+            compose.waitForText("KR leading")
+            compose.waitFor("a lead and a thumbnail") { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
+            compose.onNodeWithText("12:48", useUnmergedTree = true).assertExists()
+            assertTrue("the larger card first", top("KR leading") < top("KR plain"))
+            repo.markRead(repo.items(feedId = f.id).filter { it.guid == "e2" }.map { it.id })
+            compose.waitFor("the next one leads") { top("KR thumbnail") < top("KR plain") }
+        } finally {
+            files.forEach { it.delete() }
+        }
+    }
+
+    /** An item without a link says so, and counts as read. */
+    @Test
+    fun anItemWithoutALinkSaysSo() {
+        val f = feed("KR Alpha", unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 1")
+        row("KR Alpha 1").performClick()
+        compose.waitForText("This item has no link")
+        compose.waitFor("read") { repo.unreadCount(f.id) == 0 }
+    }
+
+    /** An item whose link no app opens says so, and stays unread. */
+    @Test
+    fun anItemNoAppOpensStaysUnread() {
+        val f = feed("KR Alpha", unread = 1) { "kolahal-test-nothing:item-$it" }
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 1")
+        row("KR Alpha 1").performClick()
+        compose.waitForText("No app can open kolahal-test-nothing:item-1")
+        Thread.sleep(1_000)
+        assertEquals(1, repo.unreadCount(f.id))
+    }
+
+    /** A feed never fetched says to pull down, not an empty page. */
+    @Test
+    fun aFeedNeverFetchedSaysToRefresh() {
+        val f = feed("KR Alpha", fetched = false)
+        show(FeedPick(f.id))
+        compose.waitForText("Not fetched yet. Pull down to refresh.")
+    }
+
+    /** With no feeds, the page says so, and Add a feed opens the Feeds tab. */
+    @Test
+    fun withNoFeedsItSaysHowToStart() {
+        assumeTrue("no feeds of the phone's own", repo.all().isEmpty())
+        show()
+        compose.waitForText("No feeds yet")
+        compose.onNodeWithText("Add a feed").performClick()
+        compose.waitFor("Settings asked for") { settings == 1 }
+    }
+
+    /** With every feed turned off, the page says so, and Manage feeds opens the Feeds tab. */
+    @Test
+    fun withEveryFeedOffItSaysSo() {
+        assumeTrue("no feeds of the phone's own", repo.all().isEmpty())
+        val f = feed("KR Alpha", unread = 1)
+        repo.setEnabled(f.id, false)
+        show()
+        compose.waitForText("Your feeds are all turned off")
+        compose.waitForNode(hasText("Manage feeds") and hasClickAction())
+        compose.onNodeWithText("Manage feeds").performClick()
+        compose.waitFor("Settings asked for") { settings == 1 }
+    }
+
+    private companion object {
+        /** In every test feed's address, so the clean-up finds them. */
+        const val MARK = "kolahal-feed-reader-test"
+    }
+}

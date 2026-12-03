@@ -34,6 +34,9 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
         fun tryStartActivity(intent: Intent): Boolean
         fun openScreen(screen: Screen)
 
+        /** Opens [window], a window of its own beside home. */
+        fun openWindow(window: GuiWindow)
+
         /** Runs [cmd] as if typed, without alias expansion. */
         fun runCommand(cmd: String)
 
@@ -157,7 +160,8 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
                 "Widgets page",
                 icon = icon(R.drawable.ic_widgets)
             ) { host.showWidgetsPage() })
-        add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openScreen(Screen.FEEDS) })
+        // Every feed's items, as `gui feeds` shows them; the subscriptions are in its Settings.
+        add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openWindow(GuiWindow.FEEDS) })
         add(
             LogAction(
                 "Scripts",

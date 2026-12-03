@@ -20,7 +20,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "settings", "scripts", "shaders", "feeds", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "usage", "feeds", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -49,6 +49,13 @@ class GuiScreensTest {
         }
     }
 
+    /** `feeds` alone still opens the Feeds tab; `gui feeds` opens the Feeds window instead. */
+    @Test
+    fun feedsAloneOpensTheTab() {
+        assertTrue(processor.lines().any { "\"feeds\" -> if (args.isEmpty()) ui.openScreen(Screen.FEEDS)" in it })
+        assertEquals(GuiWindow.FEEDS, GuiScreens.named("feeds")?.window)
+    }
+
     /** `gui settings` runs `settings` through CommandProcessor itself, so the two take the same path. */
     @Test
     fun aPlainWordRunsAsTyped() {
@@ -70,7 +77,7 @@ class GuiScreensTest {
         assertEquals(GuiScreens.names, GuiScreens.offered(emptySet()).map { it.name })
         val offered = GuiScreens.offered(setOf("scripts", "tour")).map { it.name }
         assertEquals(GuiScreens.names - setOf("scripts", "tour"), offered)
-        assertTrue(GuiScreens.offered(setOf("notes", "todo", "usage")).map { it.name }.containsAll(listOf("notes", "todo", "usage")))
+        assertTrue(GuiScreens.offered(setOf("notes", "todo", "usage", "feeds")).map { it.name }.containsAll(listOf("notes", "todo", "usage", "feeds")))
     }
 
     /** Each page runs without Enter as a whole `gui <page>` line: no page's name starts another's. */
@@ -89,6 +96,8 @@ class GuiScreensTest {
         assertEquals(GuiWindow.TODO, GuiScreens.named("TODO")?.window)
         assertEquals(GuiWindow.USAGE, GuiScreens.named("usage")?.window)
         assertEquals(GuiWindow.USAGE, GuiScreens.named("Usage")?.window)
+        assertEquals(GuiWindow.FEEDS, GuiScreens.named("feeds")?.window)
+        assertEquals(GuiWindow.FEEDS, GuiScreens.named("Feeds")?.window)
         assertEquals("scripts", GuiScreens.named("Scripts")?.name)
         assertNull(GuiScreens.named("scripts")?.window)
         assertNull(GuiScreens.named("matrix"))

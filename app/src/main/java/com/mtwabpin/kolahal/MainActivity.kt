@@ -282,6 +282,12 @@ class MainActivity : ComponentActivity(), HidesBars {
         followTheme()
         handleEvents()
         setHomeContent()
+        if (savedInstanceState == null) openAsked(intent)
+    }
+
+    /** The Feeds window's Settings starts home to open its Feeds tab ([GuiWindows.openFeedSettings]). */
+    private fun openAsked(intent: Intent) {
+        if (intent.action == GuiWindows.ACTION_FEED_SETTINGS) vm.openScreen(Screen.FEEDS)
     }
 
     /**
@@ -528,6 +534,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         val alreadyHome = hasWindowFocus() &&
                 (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT
         if (intent.hasCategory(Intent.CATEGORY_HOME) && alreadyHome) vm.onHomePressed()
+        openAsked(intent)
     }
 
     /** Applies `screen.hide-bars`: none, status (the status bar only) or both (the status and navigation bars). */

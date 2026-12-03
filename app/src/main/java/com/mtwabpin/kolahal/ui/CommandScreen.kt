@@ -28,7 +28,9 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  * - [large]: a large title that shrinks as [content] scrolls, as on Settings' pages: for a list.
  *   Without it, a small bar that stays: for a page of its own, such as an editor.
  * - Back, the bar's or the phone's, calls [onBack].
- * - The page makes room for the keyboard. [content] gets the bars' padding.
+ * - [bottomBar]: controls at the bottom, within reach of a thumb, as the Feeds window has. A
+ *   snackbar shows above them.
+ * - The page makes room for the keyboard. [content] gets the bars' padding, the bottom bar's too.
  */
 @Composable
 internal fun CommandScreen(
@@ -39,6 +41,7 @@ internal fun CommandScreen(
     snackbar: SnackbarHostState? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -72,6 +75,7 @@ internal fun CommandScreen(
                     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
             },
+            bottomBar = bottomBar,
             floatingActionButton = floatingActionButton,
             content = content,
         )

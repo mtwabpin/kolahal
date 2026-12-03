@@ -3,24 +3,18 @@
  */
 package com.mtwabpin.kolahal.ui.feeds
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,36 +31,25 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,21 +57,18 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedInfo
-import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedUrl
-import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.feeds.exportOpml
 import com.mtwabpin.kolahal.script.Files
+import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
@@ -101,6 +81,7 @@ import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -116,12 +97,9 @@ import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URI
 
 /** Refresh interval presets for a feed, in minutes. */
 private val FEED_INTERVALS = listOf(
@@ -134,27 +112,24 @@ private val FEED_INTERVALS = listOf(
     1440 to "24 hours"
 )
 
-/** Number of items shown per feed. The database keeps at most [com.mtwabpin.kolahal.feeds.FeedDb.MAX_ITEMS_PER_FEED]. */
-private const val ITEM_LIMIT = 300
-
-private fun hostOf(url: String): String =
-    runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
-
-private fun FeedInfo.displayTitle(): String = title?.takeIf { it.isNotBlank() } ?: hostOf(url)
-
 /**
- * The feed manager (Material 3 Expressive). It shows:
- * - subscriptions with unread counts;
+ * The feed manager (Material 3 Expressive), the Feeds tab. It shows:
+ * - subscriptions with unread counts; a tap on one opens the Feeds window on its items ([openFeeds]);
  * - per-feed settings in a bottom sheet;
- * - an item list per feed;
  * - OPML import and export.
- * Mark all read, on a feed's page or its sheet, says what it marked, with Undo.
+ * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
  * Reads and writes go to [FeedRepository] on [Dispatchers.IO]. Lists query again whenever
  * [FeedRepository.version] changes. The fetch worker runs in this process, so new items show up live.
+ *
+ * [openFeeds] opens the Feeds window ([FeedReaderScreen]), on one feed's items or on all of them
+ * (null); a test passes its own.
  */
 @Composable
-fun FeedsScreen(vm: TerminalViewModel) {
+fun FeedsScreen(
+    vm: TerminalViewModel,
+    openFeeds: ((feed: Long?) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val repo = remember { FeedRepository.get(context) }
     // Subscribing, removing and scheduling go through FeedSubscriptions, as the `feed` command's do.
@@ -180,12 +155,12 @@ fun FeedsScreen(vm: TerminalViewModel) {
         }
         }
     }
-    var openFeedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val showFeeds = openFeeds ?: { feed -> GuiWindows.open(context, GuiWindow.FEEDS, feed = feed) }
     var sheetFeedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var editingFeedId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    BackHandler { if (openFeedId != null) openFeedId = null else vm.closeScreen() }
+    BackHandler { vm.closeScreen() }
 
     /** Runs [block] off the main thread and shows its result, or its failure, in a snackbar. */
     fun io(label: String, block: suspend () -> String?) {
@@ -198,11 +173,10 @@ fun FeedsScreen(vm: TerminalViewModel) {
     }
 
     /**
-     * Marks [feed]'s unread items read and says so, "Marked 12 read" from the feed's page ([sheet]
-     * false) or "Marked <feed> read" from its sheet, with Undo, which marks those same items unread
-     * again, also any of them opened since.
+     * Marks [feed]'s unread items read and says so, "Marked <feed> read", with Undo, which marks
+     * those same items unread again, also any of them opened since.
      */
-    fun markFeedRead(feed: FeedInfo, sheet: Boolean) {
+    fun markFeedRead(feed: FeedInfo) {
         scope.launch {
             val ids =
                 withContext(Dispatchers.IO) { runCatching { repo.markFeedRead(feed.id) } }.getOrElse {
@@ -213,10 +187,11 @@ fun FeedsScreen(vm: TerminalViewModel) {
             if (ids.isEmpty()) {
                 snackbar.showSnackbar("No unread items"); return@launch
             }
-            val text =
-                if (sheet) "Marked ${feed.displayTitle()} read" else "Marked ${ids.size} read"
-            val r =
-                snackbar.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val r = snackbar.showSnackbar(
+                "Marked ${feed.displayTitle()} read",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long
+            )
             if (r == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) {
                 runCatching {
                     repo.markUnread(
@@ -244,56 +219,20 @@ fun FeedsScreen(vm: TerminalViewModel) {
         }
 
     GuiTheme {
-        val open = openFeedId?.let { id -> feeds?.firstOrNull { it.id == id } }
-        if (open != null) {
-            FeedItemsPage(
-                feed = open,
-                repo = repo,
-                version = repoVersion,
-                snackbar = snackbar,
-                onBack = { openFeedId = null },
-                onRefresh = {
-                    io("refresh") {
-                        FeedScheduler.fetchNow(
-                            context,
-                            open.id
-                        ); "Fetching ${open.displayTitle()}…"
-                    }
-                },
-                onMarkAllRead = { markFeedRead(open, sheet = false) },
-                onOpenItem = { item ->
-                    if (openItem(
-                            context,
-                            scope,
-                            item,
-                            snackbar
-                        ) && !item.read
-                    ) io("mark read") { repo.markRead(item.id); null }
-                },
-                onToggleRead = { item ->
-                    io("mark read") {
-                        if (item.read) repo.markUnread(item.id) else repo.markRead(
-                            item.id
-                        ); null
-                    }
-                },
-            )
-        } else {
-            FeedListPage(
-                vm = vm,
-                configVersion = configVersion,
-                applicable = applicable,
-                feeds = feeds,
-                snackbar = snackbar,
-                onBack = vm::closeScreen,
-                onAdd = { adding = true },
-                onRefreshAll = { io("refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
-                onImport = { importOpml.launch(arrayOf("*/*")) },
-                onExport = { exportOpml.launch("kolahal-feeds.opml") },
-                onOpenFeed = { openFeedId = it.id },
-                onFeedMenu = { sheetFeedId = it.id },
-            )
-        }
+        FeedListPage(
+            vm = vm,
+            configVersion = configVersion,
+            applicable = applicable,
+            feeds = feeds,
+            snackbar = snackbar,
+            onBack = vm::closeScreen,
+            onAdd = { adding = true },
+            onRefreshAll = { io("refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
+            onImport = { importOpml.launch(arrayOf("*/*")) },
+            onExport = { exportOpml.launch("kolahal-feeds.opml") },
+            onOpenFeed = { showFeeds(it.id) },
+            onFeedMenu = { sheetFeedId = it.id },
+        )
 
         val sheetFeed = sheetFeedId?.let { id -> feeds?.firstOrNull { it.id == id } }
         if (sheetFeed != null) {
@@ -323,11 +262,10 @@ fun FeedsScreen(vm: TerminalViewModel) {
                         ); null
                     }
                 },
-                onMarkAllRead = { markFeedRead(sheetFeed, sheet = true) },
+                onMarkAllRead = { markFeedRead(sheetFeed) },
                 onEditAddress = { editingFeedId = sheetFeed.id },
                 onRemove = {
                     sheetFeedId = null
-                    if (openFeedId == sheetFeed.id) openFeedId = null
                     io("remove") { subscriptions.remove(sheetFeed.id); "Removed ${sheetFeed.displayTitle()}" }
                 },
             )
@@ -365,36 +303,6 @@ fun FeedsScreen(vm: TerminalViewModel) {
             scope.launch { snackbar.showSnackbar(message) }
         }
     }
-}
-
-/**
- * Opens [item] in the browser. True if it is to be marked read: it was opened, or it has no link.
- * False if no app could open its link.
- */
-private fun openItem(
-    context: Context,
-    scope: CoroutineScope,
-    item: FeedItem,
-    snackbar: SnackbarHostState
-): Boolean {
-    val link = item.link
-    if (link.isNullOrBlank()) {
-        scope.launch { snackbar.showSnackbar("This item has no link") }
-    } else {
-        try {
-            context.startActivity(
-                Intent(
-                    Intent.ACTION_VIEW,
-                    link.toUri()
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Exception) {
-            // No app can handle it, the link is malformed, or the target activity threw a SecurityException.
-            scope.launch { snackbar.showSnackbar("No app can open $link") }
-            return false
-        }
-    }
-    return true
 }
 
 // ---- feed list ----------------------------------------------------------------------------------
@@ -753,239 +661,4 @@ private fun FeedAddressDialog(
             ) { Text("Cancel") }
         },
     )
-}
-
-// ---- items of one feed --------------------------------------------------------------------------
-
-@Composable
-private fun FeedItemsPage(
-    feed: FeedInfo,
-    repo: FeedRepository,
-    version: Int,
-    snackbar: SnackbarHostState,
-    onBack: () -> Unit,
-    onRefresh: () -> Unit,
-    onMarkAllRead: () -> Unit,
-    onOpenItem: (FeedItem) -> Unit,
-    onToggleRead: (FeedItem) -> Unit,
-) {
-    val items by produceIo(
-        null,
-        feed.id,
-        version,
-        what = "Reading a feed's items"
-    ) {
-        repo.items(feedId = feed.id, limit = ITEM_LIMIT)
-    }
-    // The items' ages ("12 min") move on while the page is open.
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(60_000)
-            value = System.currentTimeMillis()
-        }
-    }
-    val list = items
-    GuiListPage(
-        title = { Text(feed.displayTitle(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        subtitle = {
-            Text(
-                "${feed.unread} unread · ${hostOf(feed.url)}",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        onBack = onBack,
-        snackbar = snackbar,
-        actions = {
-            LabeledIconButton(R.drawable.ic_refresh, "Refresh feed", onClick = onRefresh)
-            LabeledIconButton(
-                R.drawable.ic_done_all,
-                "Mark all read",
-                onClick = onMarkAllRead,
-                enabled = feed.unread > 0
-            )
-        },
-    ) {
-        if (list != null && list.isEmpty()) {
-            item(key = "empty") {
-                EmptyNote(if (feed.lastFetch == null) "Not fetched yet. Tap refresh." else "No items in this feed.")
-            }
-        }
-        // The newest unread item with a picture leads, as a larger card.
-        val lead = list?.firstOrNull { !it.read && it.image != null }
-        val rows = if (lead == null) list else listOf(lead) + list.filter { it.id != lead.id }
-        if (rows != null) itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
-            ItemRow(
-                item,
-                i,
-                rows.size,
-                now,
-                large = item.id == lead?.id,
-                onClick = { onOpenItem(item) },
-                onToggleRead = { onToggleRead(item) })
-        }
-        if (!list.isNullOrEmpty()) item(key = "hint") {
-            PageHint("Tap an item to open it · swipe it to mark it read or unread")
-        }
-    }
-}
-
-/**
- * One feed item: its unread dot, its title, and a line with its author, its age and its comment
- * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
- * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
- *   the picture loads its place stays empty; when it can't be loaded, the card has none.
- * - [feed]: its line starts with that feed's icon and name, for a list of several feeds' items.
- * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
- *   date text when it can't be read, or else from when it was fetched.
- * - With no picture to show, the length is on the line instead.
- * - A tap opens it.
- * - A swipe in either direction marks it read, or unread if it is already read. The row moves
- *   back when released.
- * - Screen readers get the same toggle as an action.
- */
-@Composable
-private fun ItemRow(
-    item: FeedItem,
-    index: Int,
-    count: Int,
-    now: Long,
-    large: Boolean = false,
-    feed: FeedInfo? = null,
-    onClick: () -> Unit,
-    onToggleRead: () -> Unit
-) {
-    val date = item.published?.let { TimeFormats.age(it, now) }
-        ?: item.publishedText?.takeIf { it.isNotBlank() }
-        ?: TimeFormats.age(item.fetchedAt, now)
-    val across = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val picture = item.image?.let {
-        if (large) rememberFeedPicture(it, across, HERO) else rememberFeedPicture(it, THUMBNAIL)
-    }
-    val lengthOnLine = item.durationS?.takeIf { item.image == null || picture?.isFailure == true }
-    val shapes = segShapes(index, count)
-    val swipe = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    val label = if (item.read) "Mark unread" else "Mark read"
-    // Keep one callback for the whole life of the row. The box runs the callback again each time it
-    // changes while the row is still swiped out, and each run would toggle the item again.
-    val toggle by rememberUpdatedState(onToggleRead)
-    val dismissed = remember(swipe, scope) {
-        { _: SwipeToDismissBoxValue ->
-            toggle()
-            scope.launch { swipe.reset() }
-            Unit
-        }
-    }
-    SwipeToDismissBox(
-        state = swipe,
-        backgroundContent = {
-            // Shows what releasing the row does, on the side it was pulled from.
-            Row(
-                horizontalArrangement = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Arrangement.End else Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shapes.shape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 24.dp),
-            ) {
-                val color = MaterialTheme.colorScheme.onSecondaryContainer
-                Icon(
-                    painterResource(if (item.read) R.drawable.ic_mail else R.drawable.ic_done_all),
-                    null,
-                    tint = color
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = color)
-            }
-        },
-        onDismiss = dismissed,
-        modifier = Modifier.semantics {
-            customActions = listOf(CustomAccessibilityAction(label) { onToggleRead(); true })
-        },
-    ) {
-        SegmentedListItem(
-            onClick = onClick,
-            shapes = shapes,
-            colors = segColors(),
-            // The larger card is always unread, and its picture spans the row: it has no dot.
-            leadingContent = if (large) null else {
-                {
-                    // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .then(
-                                if (!item.read) Modifier.background(
-                                    MaterialTheme.colorScheme.primary,
-                                    CircleShape
-                                ) else Modifier
-                            )
-                    )
-                }
-            },
-            overlineContent = if (large && picture?.isFailure != true) {
-                { LeadPicture(picture?.getOrNull(), item.durationS) }
-            } else null,
-            supportingContent = {
-                ItemDetails(
-                    feed,
-                    item.author,
-                    listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
-                    item.comments,
-                    item.read,
-                )
-            },
-            trailingContent = if (item.image == null || large) null else {
-                { ItemThumbnail(picture?.getOrNull(), item.durationS) }
-            },
-        ) {
-            Text(
-                item.title,
-                fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (item.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/**
- * An item's grey line: `Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
- * it: `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
- * is in color while the item is unread.
- */
-@Composable
-private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean) {
-    val style = MaterialTheme.typography.bodySmall
-    val grey = MaterialTheme.colorScheme.outline
-    val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (feed != null) {
-            FeedIcon(feed.icon, feed.displayTitle(), 16.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        if (who != null) Text(
-            who,
-            style = style,
-            color = grey,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Text(
-            if (who != null) " · $time" else time,
-            style = style,
-            color = grey,
-            maxLines = 1,
-        )
-        if (comments != null) Text(
-            " · " + FeedWords.comments(comments),
-            style = style,
-            color = if (read) grey else MaterialTheme.colorScheme.tertiary,
-            maxLines = 1,
-        )
-    }
 }

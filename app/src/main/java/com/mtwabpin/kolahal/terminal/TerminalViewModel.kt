@@ -1176,6 +1176,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun tryStartActivity(intent: Intent): Boolean =
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
+        override fun openWindow(window: GuiWindow) = this@TerminalViewModel.openWindow(window)
         override fun runCommand(cmd: String) = this@TerminalViewModel.runCommand(cmd)
         override fun runTyped(cmd: String) {
             this@TerminalViewModel.runTyped(cmd)
@@ -1511,7 +1512,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun openScreen(screen: Screen) = navigation.openScreen(screen)
 
-    /** `gui notes`, `gui todo`, `gui usage`: MainActivity opens the window ([UiEvent.OpenWindow]). */
+    /** `gui notes`, `gui todo`, `gui usage`, `gui feeds`: MainActivity opens the window ([UiEvent.OpenWindow]). */
     override fun openWindow(window: GuiWindow) {
         _events.tryEmit(UiEvent.OpenWindow(window))
     }

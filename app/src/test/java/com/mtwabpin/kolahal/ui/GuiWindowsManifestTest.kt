@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What the manifest must say for Notes, Todo and Usage to be windows of their own ([GuiWindows]): a
+ * What the manifest must say for Notes, Todo, Usage and Feeds to be windows of their own ([GuiWindows]): a
  * task each, with a card in Recents named after it, one window each, and resizable. Home's task is
  * cleared on Home and kept out of Recents, so they must not be part of it.
  */

@@ -1376,7 +1376,7 @@ class Completer(private val context: Context, private val data: Data) {
             "date" to "clock",
             "theme" to "colors colors dark light",
             "tty" to "screen matrix clock pipes decode sl top boot screensaver memory",
-            "gui" to "screen page notes",
+            "gui" to "screen page notes reader",
             "shader" to "effect agsl glsl crt rain paper glow",
             "matrix" to "screen rain",
             "pipes" to "screen",

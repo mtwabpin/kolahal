@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -65,9 +66,9 @@ object FeedScheduler {
      * Fetches [feedId], or every enabled feed, right away and ignores intervals. If a fetch is already
      * running or waiting for a network, it keeps its place and this one runs after it. So a second
      * `feed fetch` or a changed address is fetched too. Unchanged feeds answer the second time with
-     * "not modified".
+     * "not modified". Returns the fetch's id in WorkManager, by which a page can tell when it is over.
      */
-    fun fetchNow(context: Context, feedId: Long? = null) {
+    fun fetchNow(context: Context, feedId: Long? = null): UUID {
         val request = OneTimeWorkRequestBuilder<FeedWorker>()
             .setConstraints(network)
             .setInputData(
@@ -85,6 +86,7 @@ object FeedScheduler {
             .enqueueUniqueWork(name, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         // A command of a `&&` line that asked for the fetch waits for it.
         com.mtwabpin.kolahal.data.WorkWatch.now?.workQueued(request.id)
+        return request.id
     }
 
     /** True when a scheduled run at [now] should fetch [feed]. */

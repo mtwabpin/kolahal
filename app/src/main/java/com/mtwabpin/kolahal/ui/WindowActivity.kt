@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * A window of Kolahal's own beside home, as a separate app's would be: the text editor
  * ([TextEditorActivity]), the script and shader editors ([com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity],
  * [com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity]) and the screens `gui` opens in a window
- * ([GuiWindows]: Notes, Todo, Usage).
+ * ([GuiWindows]: Notes, Todo, Usage, Feeds).
  *
  * Why windows of their own. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that is cleared
  * when you press Home and is kept out of Recents, so a page inside it is lost when you leave, and only

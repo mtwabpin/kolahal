@@ -237,6 +237,10 @@ class TerminalViewModelTest {
             }
         }
         val seen = events(vm)
+        // Feeds opens the Feeds window, every feed's items, beside home.
+        tap("Feeds")
+        waitUntil("the Feeds window") { UiEvent.OpenWindow(GuiWindow.FEEDS) in seen }
+        assertEquals(Screen.TERMINAL, vm.screen.value)
         tap("Widgets page")
         turned.get(5, TimeUnit.SECONDS)
         waitUntil("the keyboard hidden") { UiEvent.HideKeyboard in seen }

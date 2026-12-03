@@ -65,6 +65,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `feed [add <url>\|ls\|rm\|fetch\|read\|all\|open\|notify\|every\|on\|off] [<id>]` | `feeds` | RSS/Atom subscriptions with unread counts |
+| `gui feeds` | | open the [Feeds window](/guides/feeds/#feeds-window): every feed's items together, newest first, with a chip for each feed at the bottom |
 | `rss <url>` | | fetch a feed into the log once |
 | `notifs [all\|mute <app>\|unmute <app>\|muted\|log [on\|off]\|clear]` | `notifications` | your notifications in the terminal (needs notification access: `allow read-notifications`) |
 
@@ -84,7 +85,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed every <id> <30m\|2h\|…>` | set how often to check (at least 15m) |
 | `feed on\|off <id>` | turn a feed on, or pause it |
 
-`feeds` with no arguments opens the [Feeds screen](/guides/feeds/#feeds-screen).
+`feeds` with no arguments opens the [Feeds tab](/guides/feeds/#feeds-tab) in Settings.
 
 `notifs` subcommands:
 
@@ -249,7 +250,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen); these three open only this way, each in a window of its own with its own card in Recents. `gui settings`, `gui scripts`, `gui shaders`, `gui feeds`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these four open only this way, each in a window of its own with its own card in Recents. `gui settings`, `gui scripts`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |

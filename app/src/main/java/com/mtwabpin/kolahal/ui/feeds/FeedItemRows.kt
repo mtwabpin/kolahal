@@ -1,0 +1,259 @@
+/**
+ * Manual Review - Pending
+ */
+package com.mtwabpin.kolahal.ui.feeds
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.feeds.FeedInfo
+import com.mtwabpin.kolahal.feeds.FeedItem
+import com.mtwabpin.kolahal.feeds.FeedWords
+import com.mtwabpin.kolahal.ui.theme.segColors
+import com.mtwabpin.kolahal.ui.theme.segShapes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.net.URI
+
+/*
+ * What the Feeds tab and the Feeds window share: a feed's name, and an item's row (design A) with
+ * what a tap on it does.
+ */
+
+/** The host of [url], without `www.`: a feed's name before its first fetch. */
+internal fun hostOf(url: String): String =
+    runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
+
+/** The feed's title, or its address's host while it has none. */
+internal fun FeedInfo.displayTitle(): String = title?.takeIf { it.isNotBlank() } ?: hostOf(url)
+
+/** The item that leads [items] as the larger card: the newest unread one with a picture, or null. */
+internal fun leadOf(items: List<FeedItem>): FeedItem? = items.firstOrNull { !it.read && it.image != null }
+
+/**
+ * Opens [item] in the browser. True if it is to be marked read: it was opened, or it has no link.
+ * False if no app could open its link.
+ */
+internal fun openItem(
+    context: Context,
+    scope: CoroutineScope,
+    item: FeedItem,
+    snackbar: SnackbarHostState
+): Boolean {
+    val link = item.link
+    if (link.isNullOrBlank()) {
+        scope.launch { snackbar.showSnackbar("This item has no link") }
+    } else {
+        try {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    link.toUri()
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            // No app can handle it, the link is malformed, or the target activity threw a SecurityException.
+            scope.launch { snackbar.showSnackbar("No app can open $link") }
+            return false
+        }
+    }
+    return true
+}
+
+/**
+ * One feed item: its unread dot, its title, and a line with its author, its age and its comment
+ * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
+ * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
+ *   the picture loads its place stays empty; when it can't be loaded, the card has none.
+ * - [feed]: its line starts with that feed's icon and name, for a list of several feeds' items. A
+ *   screen reader then reads the title, the feed and the age.
+ * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
+ *   date text when it can't be read, or else from when it was fetched.
+ * - With no picture to show, the length is on the line instead.
+ * - A tap opens it.
+ * - A swipe in either direction marks it read, or unread if it is already read. The row moves
+ *   back when released.
+ * - Screen readers get the same toggle as an action.
+ */
+@Composable
+internal fun ItemRow(
+    item: FeedItem,
+    index: Int,
+    count: Int,
+    now: Long,
+    large: Boolean = false,
+    feed: FeedInfo? = null,
+    onClick: () -> Unit,
+    onToggleRead: () -> Unit
+) {
+    val date = item.published?.let { TimeFormats.age(it, now) }
+        ?: item.publishedText?.takeIf { it.isNotBlank() }
+        ?: TimeFormats.age(item.fetchedAt, now)
+    val across = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val picture = item.image?.let {
+        if (large) rememberFeedPicture(it, across, HERO) else rememberFeedPicture(it, THUMBNAIL)
+    }
+    val lengthOnLine = item.durationS?.takeIf { item.image == null || picture?.isFailure == true }
+    val shapes = segShapes(index, count)
+    val swipe = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    val label = if (item.read) "Mark unread" else "Mark read"
+    // Keep one callback for the whole life of the row. The box runs the callback again each time it
+    // changes while the row is still swiped out, and each run would toggle the item again.
+    val toggle by rememberUpdatedState(onToggleRead)
+    val dismissed = remember(swipe, scope) {
+        { _: SwipeToDismissBoxValue ->
+            toggle()
+            scope.launch { swipe.reset() }
+            Unit
+        }
+    }
+    SwipeToDismissBox(
+        state = swipe,
+        backgroundContent = {
+            // Shows what releasing the row does, on the side it was pulled from.
+            Row(
+                horizontalArrangement = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(shapes.shape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 24.dp),
+            ) {
+                val color = MaterialTheme.colorScheme.onSecondaryContainer
+                Icon(
+                    painterResource(if (item.read) R.drawable.ic_mail else R.drawable.ic_done_all),
+                    null,
+                    tint = color
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge, color = color)
+            }
+        },
+        onDismiss = dismissed,
+        modifier = Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction(label) { onToggleRead(); true })
+        },
+    ) {
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            colors = segColors(),
+            // The larger card is always unread, and its picture spans the row: it has no dot.
+            leadingContent = if (large) null else {
+                {
+                    // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .then(
+                                if (!item.read) Modifier.background(
+                                    MaterialTheme.colorScheme.primary,
+                                    CircleShape
+                                ) else Modifier
+                            )
+                    )
+                }
+            },
+            overlineContent = if (large && picture?.isFailure != true) {
+                { LeadPicture(picture?.getOrNull(), item.durationS) }
+            } else null,
+            supportingContent = {
+                ItemDetails(
+                    feed,
+                    item.author,
+                    listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
+                    item.comments,
+                    item.read,
+                )
+            },
+            trailingContent = if (item.image == null || large) null else {
+                { ItemThumbnail(picture?.getOrNull(), item.durationS) }
+            },
+        ) {
+            Text(
+                item.title,
+                fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (item.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * An item's grey line: `Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
+ * it: `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
+ * is in color while the item is unread.
+ */
+@Composable
+private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean) {
+    val style = MaterialTheme.typography.bodySmall
+    val grey = MaterialTheme.colorScheme.outline
+    val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (feed != null) {
+            FeedIcon(feed.icon, feed.displayTitle(), 16.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (who != null) Text(
+            who,
+            style = style,
+            color = grey,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            if (who != null) " · $time" else time,
+            style = style,
+            color = grey,
+            maxLines = 1,
+        )
+        if (comments != null) Text(
+            " · " + FeedWords.comments(comments),
+            style = style,
+            color = if (read) grey else MaterialTheme.colorScheme.tertiary,
+            maxLines = 1,
+        )
+    }
+}

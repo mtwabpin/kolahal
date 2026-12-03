@@ -34,9 +34,9 @@ Kolahal itself makes network requests in exactly six cases:
    - A script has internet access only if its code makes requests, puts links on its lines or runs commands. You can switch
      it off ([switching access off](/scripting/overview/#switching-access-off)).
 2. **Feeds** you subscribe to: one request for each feed when it is due.
-   - The feed screen shows the pictures and icons a feed names: an item's thumbnail and the feed's
-     icon, or else its site's `/favicon.ico`. They download only over https, from the addresses in
-     the feed, and only while their row is on the screen. Feed lines in the log and the background check
+   - The Feeds window (`gui feeds`) and the Feeds tab show the pictures and icons a feed names: an
+     item's picture and the feed's icon, or else its site's `/favicon.ico`. They download only over
+     https, from the addresses in the feed, and only while they are on the screen. Feed lines in the log and the background check
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
    currency. The result is cached for six hours.

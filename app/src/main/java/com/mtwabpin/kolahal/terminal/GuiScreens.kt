@@ -4,7 +4,8 @@
 package com.mtwabpin.kolahal.terminal
 
 /**
- * The screens that open in a window of their own, as a separate app would: Notes, Todo and Usage.
+ * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage and
+ * Feeds (every feed's items on one page).
  * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
  *   nothing: Recents, the quick switch and split screen go between home and these windows.
  * - Opening one again brings its window to the front as it was left. There is one window for each.
@@ -16,17 +17,18 @@ package com.mtwabpin.kolahal.terminal
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
-enum class GuiWindow { NOTES, TODO, USAGE }
+enum class GuiWindow { NOTES, TODO, USAGE, FEEDS }
 
 /**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
- * - `notes`, `todo` and `usage` open only this way: their plain words write in the log instead. They
- *   have no tab beside Settings and no row in it. Each opens in a window of its own ([GuiWindow]),
- *   drawn with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and
- *   the title, and no tab bar.
- * - `settings`, `scripts`, `shaders`, `feeds`, `widgets`, `setup` and `tour` have a plain word that
- *   opens them too. `gui <name>` runs that word with no arguments, so both do the same thing; when
- *   the word is turned off (commands.off), `gui` doesn't offer or open it either.
+ * - `notes`, `todo`, `usage` and `feeds` each open in a window of their own ([GuiWindow]), drawn
+ *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
+ *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
+ *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
+ *   Feeds tab, with the subscriptions and their settings.
+ * - `settings`, `scripts`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
+ *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
+ *   word is turned off (commands.off), `gui` doesn't offer or open it either.
  *
  * A new screen of the first kind is an entry with its [GuiWindow] in [ALL], a value in [GuiWindow],
  * and its activity, which `ui/GuiWindows.kt` and the manifest name (docs/developing.org says how).
@@ -44,16 +46,16 @@ object GuiScreens {
         Entry("notes", "Your notes, to read, search and edit", GuiWindow.NOTES),
         Entry("todo", "Your todo list, to tick, add and edit", GuiWindow.TODO),
         Entry("usage", "Android's usage buckets, as Android keeps them", GuiWindow.USAGE),
+        Entry("feeds", "Every feed's items, newest first", GuiWindow.FEEDS),
         Entry("settings", "Kolahal settings"),
         Entry("scripts", "Script manager: import files, timers"),
         Entry("shaders", "Shaders: use one, add your own, get more"),
-        Entry("feeds", "Feed manager: add, intervals, notifications, OPML"),
         Entry("widgets", "Arrange widgets: add, resize and arrange them"),
         Entry("setup", "Setup checklist"),
         Entry("tour", "How Kolahal works, a page at a time"),
     )
 
-    /** The names, in order: `notes`, `todo`, `usage`, then the screens that have a plain word. */
+    /** The names, in order: the four windows, then the screens that have a plain word. */
     val names: List<String> get() = ALL.map { it.name }
 
     /** The screen called [name], whatever its case, or null. */

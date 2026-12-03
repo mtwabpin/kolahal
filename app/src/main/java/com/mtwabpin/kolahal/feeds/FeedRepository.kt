@@ -197,14 +197,23 @@ class FeedRepository private constructor(private val context: Context) {
     fun setEnabled(id: Long, enabled: Boolean) =
         updateFeed(id) { put("enabled", if (enabled) 1 else 0) }
 
-    /** Returns items, newest first. It can limit them to one feed, to unread items, or both. */
-    fun items(feedId: Long? = null, unreadOnly: Boolean = false, limit: Int = 100): List<FeedItem> {
+    /**
+     * Returns items, newest first. It can limit them to one feed, to unread items, or both, and to
+     * the feeds that are on ([enabledOnly]).
+     */
+    fun items(
+        feedId: Long? = null,
+        unreadOnly: Boolean = false,
+        limit: Int = 100,
+        enabledOnly: Boolean = false,
+    ): List<FeedItem> {
         val where = ArrayList<String>()
         val args = ArrayList<String>()
         if (feedId != null) {
             where += "feed_id = ?"; args += feedId.toString()
         }
         if (unreadOnly) where += "read = 0"
+        if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1)"
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
         args += limit.toString()
         val out = ArrayList<FeedItem>()
@@ -282,28 +291,29 @@ class FeedRepository private constructor(private val context: Context) {
      * Marks the unread items of [feedId] read, as [markAllRead] does, and returns their ids, so
      * [markUnread] with them can undo it.
      */
-    fun markFeedRead(feedId: Long): List<Long> {
+    fun markFeedRead(feedId: Long): List<Long> = markFeedsRead(listOf(feedId))
+
+    /**
+     * Marks the unread items of every feed in [feedIds] read, in one transaction, and returns their
+     * ids, so [markUnread] with them can undo it.
+     */
+    fun markFeedsRead(feedIds: Collection<Long>): List<Long> {
+        if (feedIds.isEmpty()) return emptyList()
         val w = db.writableDatabase
         val ids = ArrayList<Long>()
+        val within = "feed_id IN (${feedIds.joinToString(",") { "?" }}) AND read = 0"
+        val args = feedIds.map { it.toString() }.toTypedArray()
         w.transaction {
-            w.rawQuery(
-                "SELECT id FROM items WHERE feed_id = ? AND read = 0",
-                arrayOf(feedId.toString())
-            ).use { c ->
+            w.rawQuery("SELECT id FROM items WHERE $within", args).use { c ->
                 while (c.moveToNext()) ids += c.getLong(0)
             }
-            if (ids.isNotEmpty()) w.update(
-                "items",
-                ContentValues().apply { put("read", 1) },
-                "feed_id = ? AND read = 0",
-                arrayOf(feedId.toString())
-            )
+            if (ids.isNotEmpty()) w.update("items", ContentValues().apply { put("read", 1) }, within, args)
         }
         if (ids.isNotEmpty()) changed()
         return ids
     }
 
-    /** Marks exactly [itemIds] unread again, in one transaction: the Undo of [markFeedRead]. */
+    /** Marks exactly [itemIds] unread again, in one transaction: the Undo of [markFeedsRead]. */
     fun markUnread(itemIds: List<Long>) {
         if (itemIds.isEmpty()) return
         val values = ContentValues().apply { put("read", 0) }

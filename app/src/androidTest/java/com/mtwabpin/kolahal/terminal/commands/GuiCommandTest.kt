@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * `gui <name>` opens a window only it opens (Notes, Todo, Usage), or does what the plain word does
+ * `gui <name>` opens a window only it opens (Notes, Todo, Usage, Feeds), or does what the plain word does
  * (`gui scripts` as `scripts`); `gui` alone lists them, and `notes`, `todo` and `usage` still write
  * in the log.
  */
@@ -75,6 +75,21 @@ class GuiCommandTest {
         assertEquals(listOf(GuiWindow.USAGE), windows)
     }
 
+    /** `gui feeds` opens the Feeds window, every feed's items; `feeds` alone still opens the Feeds tab. */
+    @Test
+    fun guiFeedsOpensTheFeedsWindowAndFeedsTheTab() {
+        assertEquals(emptyList<String>(), commands.run("gui feeds"))
+        assertEquals(listOf(GuiWindow.FEEDS), windows)
+        assertEquals(emptyList<Screen>(), opened)
+        assertEquals(emptyList<String>(), commands.run("feeds"))
+        assertEquals(listOf(Screen.FEEDS), opened)
+        assertEquals(listOf(GuiWindow.FEEDS), windows)
+        // With `feeds` turned off, the window still opens: only `gui` opens it.
+        config.set(Keys.COMMANDS_OFF, "feeds")
+        commands.run("gui feeds")
+        assertEquals(listOf(GuiWindow.FEEDS, GuiWindow.FEEDS), windows)
+    }
+
     /** `gui scripts` and `gui settings` open the same screen as `scripts` and `settings`, and print nothing either way. */
     @Test
     fun guiScriptsAndGuiSettingsDoWhatThePlainWordsDo() {
@@ -90,12 +105,12 @@ class GuiCommandTest {
     /** Each of the plain words opens, under `gui`, the screen the word alone opens. */
     @Test
     fun eachPlainWordOpensItsScreenUnderGui() {
-        val words = listOf("shaders", "feeds", "widgets", "setup", "tour")
+        val words = listOf("shaders", "widgets", "setup", "tour")
         for (word in words) {
             commands.run(word)
             commands.run("gui $word")
         }
-        val each = listOf(Screen.SHADERS, Screen.FEEDS, Screen.WIDGETS, Screen.SETUP, Screen.ONBOARDING)
+        val each = listOf(Screen.SHADERS, Screen.WIDGETS, Screen.SETUP, Screen.ONBOARDING)
         assertEquals(each.flatMap { listOf(it, it) }, opened)
     }
 
@@ -122,7 +137,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        val names = listOf("notes", "todo", "usage", "settings", "scripts", "shaders", "feeds", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "usage", "feeds", "settings", "scripts", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
@@ -133,7 +148,7 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, settings, scripts, shaders, feeds, widgets, setup, tour"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, settings, scripts, shaders, widgets, setup, tour"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
         assertEquals(emptyList<GuiWindow>(), windows)
