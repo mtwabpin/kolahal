@@ -16,6 +16,7 @@ object Google : Service(
     company = "Google",
     host = "generativelanguage.googleapis.com",
     secretName = "google",
+    keyPage = "https://aistudio.google.com/apikey",
     models = listOf(
         Model("Flash-Lite", "gemini-3.5-flash-lite"),
         Model("Flash", "gemini-3.8-flash"),

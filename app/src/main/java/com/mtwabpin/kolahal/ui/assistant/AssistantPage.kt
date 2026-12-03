@@ -76,12 +76,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -105,6 +112,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
 import com.mtwabpin.kolahal.ui.settings.emailDeveloper
+import com.mtwabpin.kolahal.ui.settings.openLink
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -277,7 +285,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     )
                 }
-                AskBar(busy = session.busy, onStop = session::stop) { session.ask(askWith(), it) }
+                // Without a key, the key card is the next step: Ask waits for it.
+                AskBar(busy = session.busy, keyed = hasKey != false, onStop = session::stop) { session.ask(askWith(), it) }
             }
         }
         reporting?.let { i ->
@@ -573,6 +582,25 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // The app's own link to the service's key page: answers never open anything.
+            val context = LocalContext.current
+            val link = MaterialTheme.colorScheme.primary
+            Text(
+                remember(service, link) {
+                    buildAnnotatedString {
+                        append("Get a key at ")
+                        val style = TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))
+                        withLink(LinkAnnotation.Clickable("key-page", style, LinkInteractionListener {
+                            if (!openLink(context, service.keyPage)) {
+                                Toast.makeText(context, "No browser to open ${service.keyPage}", Toast.LENGTH_SHORT).show()
+                            }
+                        })) { append(service.keyPageHost) }
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("assistant-key-page"),
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
@@ -594,11 +622,14 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
     }
 }
 
-/** The Ask field and its button. Ask needs words in the field; while a question waits ([busy]), the button is Stop. */
+/**
+ * The Ask field and its button. Ask needs words in the field and a key for the service ([keyed]); while a
+ * question waits ([busy]), the button is Stop.
+ */
 @Composable
-private fun AskBar(busy: Boolean, onStop: () -> Unit, onAsk: (String) -> Unit) {
+private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onAsk: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
-    val ready = !busy && text.isNotBlank()
+    val ready = !busy && keyed && text.isNotBlank()
     fun ask() {
         if (ready) {
             onAsk(text.trim())

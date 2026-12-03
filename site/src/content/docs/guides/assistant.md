@@ -11,7 +11,8 @@ It uses your own API key from the service you choose, and it's in the full build
 1. Open **Settings → Assistant** and turn on **Show the Assistant page**, or run `config set assistant.page on`.
 2. Swipe sideways on the home screen to the Assistant. By default it is the outermost page, past the widgets pages.
    To put it elsewhere, use [Page order](/guides/widgets/#page-order).
-3. Enter an API key for the service you want. The page asks for one when the service has none.
+3. Enter an API key for the service you want. The page asks for one when the service has none, with a link to the
+   page where the service makes keys, and **Ask** waits until a key is saved.
 
 You get an API key from the service's own developer console:
 
