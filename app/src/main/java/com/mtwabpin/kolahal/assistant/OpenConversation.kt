@@ -104,6 +104,23 @@ class OpenConversation {
         return true
     }
 
+    /**
+     * Takes back the last entry, when it is [answer], and the question or tap before it, so that one can
+     * go again (Try again on an answer that couldn't be drawn). What the renderer said about the answer
+     * goes too. False, and nothing changes, while a question waits or when the conversation doesn't end so.
+     */
+    fun takeBack(answer: String): Boolean {
+        if (busy || list.size < 2) return false
+        val last = list[list.lastIndex]
+        val before = list[list.lastIndex - 1]
+        if (last.kind.role != Role.ASSISTANT || last.text != answer || before.kind.role != Role.USER) return false
+        list.removeAt(list.lastIndex)
+        list.removeAt(list.lastIndex)
+        notes.clear()
+        redraws = 0
+        return true
+    }
+
     /** [t] is done, answered or not: another question may go. */
     fun finished(t: Ticket) {
         if (isCurrent(t)) waiting = null

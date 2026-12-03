@@ -26,6 +26,10 @@ Each service bills its own account for what you ask. Kolahal doesn't charge or c
 Type in the **Ask** field and tap **Ask**. Your question and the answer appear one under the other, as a thread.
 Ask a follow-up and the whole conversation goes with it, so you can say "make it shorter" or "and for Saturday?".
 
+If a question gets no answer, for example without a connection or when the service is busy, the card under it says
+why and the question says **Not sent**: it isn't part of the conversation. Tap **Try again** to send it again, with
+the service and model chosen now.
+
 At the top of the page:
 
 - The button under the title shows the service and model that answer, for example **Claude · Sonnet**. Tap it
@@ -48,8 +52,8 @@ A follow-up that changes an earlier answer changes it there too.
 With **Rich answers** off, the model writes an ordinary answer. It shows as text you can select and copy, with
 **bold**, *italics*, lists and headings.
 
-If an answer can't be drawn, the page says so and shows the answer as it came. With the next question, the model
-is told what went wrong.
+If an answer can't be drawn, the page says so and shows the answer as it came. **Try again** asks the question
+again in its place. If you ask something else instead, the model is told what went wrong.
 
 What an answer can do is limited:
 

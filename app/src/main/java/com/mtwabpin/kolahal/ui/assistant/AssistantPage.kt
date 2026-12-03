@@ -209,8 +209,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
-                        itemsIndexed(session.items, key = { i, _ -> "item$i" }) { _, item ->
-                            ThreadItem(item, surfaces, most, onKey = { enterKey = true }, onSettings = onSettings)
+                        itemsIndexed(session.items, key = { i, _ -> "item$i" }) { i, item ->
+                            val retry = if (session.canRetry(i)) { { session.retry(askWith(), i) } } else null
+                            ThreadItem(item, surfaces, most, onKey = { enterKey = true }, onSettings = onSettings, onRetry = retry)
                         }
                         // Under the thread, just above the Ask field: where the next question needs it.
                         item(key = "key") {
@@ -302,15 +303,23 @@ private fun ThreadItem(
     most: androidx.compose.ui.unit.Dp,
     onKey: () -> Unit,
     onSettings: () -> Unit,
+    onRetry: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     when (item) {
-        is Item.Asked -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        is Item.Asked -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Surface(color = colors.primaryContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.widthIn(max = 300.dp)) {
                 SelectionContainer {
                     Text(item.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            // It failed: it isn't part of the conversation, so the model didn't get it.
+            if (item.notSent) Text(
+                "Not sent",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, end = 8.dp),
+            )
         }
 
         is Item.Tapped -> Text(
@@ -332,7 +341,7 @@ private fun ThreadItem(
             A2uiSurface(
                 surface,
                 Modifier.fillMaxWidth().heightIn(max = most).testTag("surface ${item.surfaceId}"),
-                errorContent = { e -> Failure("The answer couldn't be drawn\n${e.message.orEmpty()}", null, null, onKey, onSettings) },
+                errorContent = { e -> Failure("The answer couldn't be drawn\n${e.message.orEmpty()}", null, null, onKey, onSettings, null) },
             )
         }
 
@@ -342,13 +351,18 @@ private fun ThreadItem(
             color = colors.onSurfaceVariant,
         )
 
-        is Item.Failed -> Failure(item.message, item.raw, item.problem, onKey, onSettings)
+        is Item.Failed -> Failure(item.message, item.raw, item.problem, onKey, onSettings, onRetry)
+
+        Item.Dropped -> Unit
     }
 }
 
-/** A question with no answer, or an answer that can't be drawn: what happened, and the answer as it came. */
+/**
+ * A question with no answer, or an answer that can't be drawn: what happened, and the answer as it came.
+ * [onRetry], where the question can go again: a Try again button.
+ */
 @Composable
-private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () -> Unit, onSettings: () -> Unit) {
+private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () -> Unit, onSettings: () -> Unit, onRetry: (() -> Unit)?) {
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("assistant-error")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val lines = message.lines()
@@ -366,6 +380,7 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
                     TextButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text("Open settings") }
                 else -> Unit
             }
+            if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
         }
     }
 }

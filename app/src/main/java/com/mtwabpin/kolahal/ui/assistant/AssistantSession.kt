@@ -49,9 +49,16 @@ internal class AskWith(
     val keep: Boolean,
 )
 
+/**
+ * What Try again sends: [entry] again. [asked]: its question's place in the thread, or null for a tap.
+ * [answer]: an answer that couldn't be drawn, taken back from the conversation first.
+ */
+internal class Retry(val entry: Entry, val asked: Int?, val answer: String? = null)
+
 /** One thing in the thread, in the order it came. */
 internal sealed interface Item {
-    data class Asked(val text: String) : Item
+    /** A question. [notSent]: it got no answer, so it isn't part of the conversation. */
+    data class Asked(val text: String, val notSent: Boolean = false) : Item
 
     /** A tap on an answer's button: [name] is its event's. */
     data class Tapped(val name: String) : Item
@@ -63,8 +70,17 @@ internal sealed interface Item {
     /** An answer that only changed surfaces shown above. */
     data object Changed : Item
 
-    /** A question with no answer, or an answer that can't be drawn: [raw] is the answer as it came. */
-    data class Failed(val message: String, val raw: String?, val problem: Problem?) : Item
+    /**
+     * A question with no answer, or an answer that can't be drawn: [raw] is the answer as it came.
+     * [retry]: what Try again sends, where it can.
+     */
+    data class Failed(val message: String, val raw: String?, val problem: Problem?, val retry: Retry? = null) : Item
+
+    /**
+     * A card Try again took away. It draws nothing: the thread's items are replaced, never removed, as a
+     * list that lost an item while it was scrolled measured one past its end.
+     */
+    data object Dropped : Item
 }
 
 /**
@@ -194,17 +210,39 @@ internal class AssistantSession(
             return
         }
         items += Item.Asked(text)
-        send(with, Entry(Kind.QUESTION, text, talk.takeNotes()))
+        send(with, Entry(Kind.QUESTION, text, talk.takeNotes()), items.lastIndex)
     }
 
     /** A tap on an answer's button: its action goes to the model as the next turn. */
     fun tapped(with: AskWith, event: A2uiClientEventMessage) {
         if (busy) return
         items += Item.Tapped(event.type)
-        send(with, Entry(Kind.ACTION, actionJson(event), talk.takeNotes()))
+        send(with, Entry(Kind.ACTION, actionJson(event), talk.takeNotes()), null)
     }
 
-    private fun send(with: AskWith, entry: Entry) {
+    /**
+     * Whether the card at [index] has Try again: it has something to send again, no question waits, and
+     * nothing was asked after it.
+     */
+    fun canRetry(index: Int): Boolean =
+        !busy && (items.getOrNull(index) as? Item.Failed)?.retry != null &&
+            (index + 1 until items.size).none { items[it] is Item.Asked || items[it] is Item.Tapped }
+
+    /**
+     * Try again on the card at [index]: its question goes again, with the service and model chosen now,
+     * and the card makes way for what comes. An answer that couldn't be drawn is taken back first.
+     */
+    fun retry(with: AskWith, index: Int) {
+        if (!canRetry(index)) return
+        val r = (items[index] as Item.Failed).retry ?: return
+        if (r.answer != null && !talk.takeBack(r.answer)) return
+        items[index] = Item.Dropped
+        r.asked?.let { i -> (items.getOrNull(i) as? Item.Asked)?.let { items[i] = it.copy(notSent = false) } }
+        send(with, r.entry, r.asked)
+    }
+
+    /** [entry] goes, a question at [asked] in the thread or a tap (null). */
+    private fun send(with: AskWith, entry: Entry, asked: Int?) {
         val ticket = talk.ask(entry) ?: return
         busy = true
         val system = Prompts.system(with.rich, catalogId, if (with.rich) schema else "", with.instructions)
@@ -214,20 +252,26 @@ internal class AssistantSession(
                 val answer = asker.send(with.service, with.model, system, turns, with.rich)
                 // Deleted while it waited: the answer goes nowhere.
                 if (!talk.answered(ticket, Entry(if (with.rich) Kind.RICH else Kind.PLAIN, answer))) return@launch
-                if (with.rich) draw(answer, replay = false) else items += Item.Written(answer.trim())
+                if (with.rich) draw(answer, replay = false, retry = Retry(entry, asked, answer)) else items += Item.Written(answer.trim())
                 if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
                 talk.failed(ticket)
                 throw e
             } catch (e: AssistantException) {
-                if (talk.failed(ticket)) items += Item.Failed(e.message.orEmpty(), null, e.problem)
+                if (talk.failed(ticket)) failed(e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
             } catch (e: Exception) {
-                if (talk.failed(ticket)) items += Item.Failed(e.message ?: e.javaClass.simpleName, null, Problem.OTHER)
+                if (talk.failed(ticket)) failed(e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
             } finally {
                 talk.finished(ticket)
                 busy = talk.busy
             }
         }
+    }
+
+    /** A question that got no answer: its bubble says "Not sent", and the card says why. */
+    private fun failed(message: String, problem: Problem?, retry: Retry?, asked: Int?) {
+        asked?.let { i -> (items.getOrNull(i) as? Item.Asked)?.let { items[i] = it.copy(notSent = true) } }
+        items += Item.Failed(message, null, problem, retry)
     }
 
     private suspend fun keep(with: AskWith, ticket: OpenConversation.Ticket) {
@@ -249,16 +293,17 @@ internal class AssistantSession(
      * as it came, and (for a new answer) goes to the model with the next turn. Components that hold
      * each other in a circle, or nest too deep, are refused before the renderer sees them
      * ([SurfaceShapes]). [inThread] false: only the renderer gets it, for answers already in the thread.
+     * [retry]: what Try again sends when the answer can't be drawn.
      */
-    private fun draw(answer: String, replay: Boolean, inThread: Boolean = true) {
+    private fun draw(answer: String, replay: Boolean, inThread: Boolean = true, retry: Retry? = null) {
         val messages: List<A2uiServerToClientMessage> = try {
             val texts = Prompts.messages(answer)
             texts.map { parser.parse(it) }.also { shapes.take(texts) }
         } catch (e: Exception) {
-            refused(answer, replay, inThread, e.message.orEmpty())
+            refused(answer, replay, inThread, e.message.orEmpty(), retry)
             return
         } catch (e: StackOverflowError) {
-            refused(answer, replay, inThread, "The components are nested too deep")
+            refused(answer, replay, inThread, "The components are nested too deep", retry)
             return
         }
         val shown = items.filterIsInstance<Item.Drawn>().map { it.surfaceId }.toSet()
@@ -276,20 +321,23 @@ internal class AssistantSession(
                 processor.processMessage(m)
             }
         } catch (e: Exception) {
-            if (inThread) items += Item.Failed("The answer isn't one the app can draw\n${e.message.orEmpty()}", answer, null)
+            if (inThread) items += Item.Failed("The answer isn't one the app can draw\n${e.message.orEmpty()}", answer, null, retry)
             return
         }
         // A question answered by changing what is above says so; a tap's change shows where it is.
         if (inThread && !added && messages.isNotEmpty() && items.lastOrNull() is Item.Asked) items += Item.Changed
     }
 
-    private fun refused(answer: String, replay: Boolean, inThread: Boolean, message: String) {
+    private fun refused(answer: String, replay: Boolean, inThread: Boolean, message: String, retry: Retry?) {
         if (!replay) talk.note(JSONObject().put("error", JSONObject().put("message", message)).toString())
-        if (inThread) items += Item.Failed("The answer isn't one the app can draw\n$message", answer, null)
+        if (inThread) items += Item.Failed("The answer isn't one the app can draw\n$message", answer, null, retry)
     }
 
     companion object {
         val catalogId: String get() = androidx.a2ui.compose.ui.catalog.A2uiBasicCatalogV1.CatalogId
+
+        /** The problems that may pass when the question goes again: Try again shows for these. */
+        val RETRIED = setOf(Problem.RATE_LIMIT, Problem.BUSY, Problem.OFFLINE, Problem.EMPTY, Problem.CUT_OFF, Problem.OTHER)
 
         /** The protocol's client-to-server `action` message, with the data model as its metadata. */
         fun actionJson(e: A2uiClientEventMessage): String {
