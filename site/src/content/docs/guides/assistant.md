@@ -26,6 +26,9 @@ Each service bills its own account for what you ask. Kolahal doesn't charge or c
 Type in the **Ask** field and tap **Ask**. Your question and the answer appear one under the other, as a thread.
 Ask a follow-up and the whole conversation goes with it, so you can say "make it shorter" or "and for Saturday?".
 
+While an answer is on its way, the page says **Waiting for Claude** (or the service you chose), and **Ask** becomes
+**Stop**. Tap **Stop** to stop waiting: the question is then treated as one that got no answer.
+
 If a question gets no answer, for example without a connection or when the service is busy, the card under it says
 why and the question says **Not sent**: it isn't part of the conversation. Tap **Try again** to send it again, with
 the service and model chosen now.

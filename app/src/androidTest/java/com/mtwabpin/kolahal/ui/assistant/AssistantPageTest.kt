@@ -15,7 +15,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -394,16 +393,50 @@ class AssistantPageTest {
 
         ask("And by bus?")
         compose.waitFor("not asked") { asker.asked.size == 2 }
-        compose.waitForNode(hasContentDescription("Waiting for the answer"), ms = 10_000)
+        compose.waitForText("Waiting for Claude", ms = 10_000)
         compose.onNodeWithContentDescription("Earlier conversations").assertIsNotEnabled()
         compose.onNodeWithContentDescription("New conversation").assertIsNotEnabled()
 
         gate.countDown()
         waitIdle(asker, 2)
-        compose.waitFor("still waiting") { compose.onAllNodes(hasContentDescription("Waiting for the answer")).fetchSemanticsNodes().isEmpty() }
+        compose.waitFor("still waiting") { compose.onAllNodesWithText("Waiting for Claude").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Earlier conversations").assertIsEnabled()
         // Kept as one conversation: both questions and both answers, under the first one's id.
         compose.waitFor("not saved with the answer") { store.list().singleOrNull()?.let { store.load(it.id)?.entries?.size } == 4 }
+    }
+
+    /**
+     * Ask needs words in the field. While a question waits, the button is Stop: it ends the wait, the
+     * card says Stopped and the question Not sent, and Try again sends it.
+     */
+    @Test
+    fun stopEndsAWaitingQuestion() {
+        val gate = CountDownLatch(1)
+        val asker = FakeAsker({
+            gate.await(20, TimeUnit.SECONDS)
+            Answers.COMPARISON
+        }, { Answers.DASHBOARD })
+        show(asker)
+        compose.onNodeWithTag("assistant-send").assertIsNotEnabled()
+        compose.onNodeWithTag("assistant-ask").performTextInput("   ")
+        compose.onNodeWithTag("assistant-send").assertIsNotEnabled()
+        compose.onNodeWithTag("assistant-ask").performTextInput("Train or car?")
+        compose.onNodeWithTag("assistant-send").assertIsEnabled().performClick()
+        compose.runOnUiThread { focusManager.clearFocus() }
+        compose.waitFor("not asked") { asker.asked.size == 1 }
+        compose.waitForText("Waiting for Claude")
+        compose.onNodeWithTag("assistant-stop").performClick()
+        // The fake can't be interrupted: it returns, and its answer goes nowhere.
+        gate.countDown()
+        compose.waitForText("Stopped", ms = 10_000)
+        compose.waitFor("not answered") { asker.answered == 1 }
+        compose.onNodeWithText("Not sent").assertExists()
+        assertTrue(compose.onAllNodesWithText("Train or car to the coast").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("assistant-send").assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        waitIdle(asker, 2)
+        compose.waitForText("Home energy this week")
+        assertEquals(1, asker.asked[1].turns.size)
     }
 
     /** With history off, nothing is kept and the list is hidden. */
