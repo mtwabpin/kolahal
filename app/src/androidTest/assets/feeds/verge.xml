@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><feed
+	xmlns="http://www.w3.org/2005/Atom"
+	xmlns:thr="http://purl.org/syndication/thread/1.0"
+	xml:lang="en-US"
+	>
+	<title type="text">The Verge</title>
+	<subtitle type="text">The Verge is about technology and how it makes us feel.</subtitle>
+
+	<updated>2026-12-03T16:51:59+00:00</updated>
+
+	<link rel="alternate" type="text/html" href="https://www.theverge.com" />
+	<id>https://www.theverge.com/rss/index.xml</id>
+	<link rel="self" type="application/atom+xml" href="https://www.theverge.com/rss/index.xml" />
+
+	<icon>https://platform.theverge.com/wp-content/uploads/sites/2/2025/01/verge-rss-large_80b47e.png?w=150&amp;h=150&amp;crop=1</icon>
+		<entry>
+
+			<author>
+				<name>Riley Moss</name>
+			</author>
+
+			<title type="html"><![CDATA[A new studio will build the next big space shooter]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/news/1000001/new-studio-space-shooter" />
+			<id>https://www.theverge.com/?p=1000001</id>
+			<updated>2026-12-03T11:51:59-05:00</updated>
+			<published>2026-12-03T12:05:00-05:00</published>
+			<category scheme="https://www.theverge.com" term="Gaming" />
+							<summary type="html"><![CDATA[A publisher is revealing the new studio that will make its next flagship game. [&#8230;]]]></summary>
+
+							<content type="html">
+											<![CDATA[
+
+<figure>
+
+<img alt="A screenshot of a game." data-caption="A screenshot. | Image: Example" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/example-shot.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+	A screenshot. | Image: Example	</figcaption>
+</figure>
+<p>A publisher is revealing the new studio.</p>
+						]]>
+									</content>
+
+			<link rel="replies" type="text/html" href="https://www.theverge.com/news/1000001/new-studio-space-shooter#comments" thr:count="12" />
+			<thr:total>12</thr:total>
+		</entry>
+</feed>

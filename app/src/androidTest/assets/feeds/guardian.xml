@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>World news | The Guardian</title>
+    <link>https://www.theguardian.com/world</link>
+    <description>Latest World news news, comment and analysis from the Guardian</description>
+    <language>en-gb</language>
+    <pubDate>Thu, 03 Dec 2026 17:14:33 GMT</pubDate>
+    <dc:date>2026-12-03T17:14:33Z</dc:date>
+    <image>
+      <title>The Guardian</title>
+      <url>https://assets.guim.co.uk/images/guardian-logo-rss.c45beb1bafa34b347ac333af2e6fe23f.png</url>
+      <link>https://www.theguardian.com</link>
+    </image>
+    <item>
+      <title>Two reporters held under a new online speech law</title>
+      <link>https://www.theguardian.com/world/2026/dec/03/two-reporters-held-online-speech-law</link>
+      <description>&lt;p&gt;The two reporters, who investigated public spending, were remanded in custody.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/03/two-reporters-held-online-speech-law"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Thu, 03 Dec 2026 16:13:15 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/03/two-reporters-held-online-speech-law</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/0000example/0_0_5000_4000/master/5000.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=aaaa">
+        <media:credit scheme="urn:ebu">Composite: Example Agency</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/0000example/0_0_5000_4000/master/5000.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=bbbb">
+        <media:credit scheme="urn:ebu">Composite: Example Agency</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/0000example/0_0_5000_4000/master/5000.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=cccc">
+        <media:credit scheme="urn:ebu">Composite: Example Agency</media:credit>
+      </media:content>
+      <dc:creator>Ada Okafor in Lagos</dc:creator>
+      <dc:date>2026-12-03T16:13:15Z</dc:date>
+    </item>
+  </channel>
+</rss>

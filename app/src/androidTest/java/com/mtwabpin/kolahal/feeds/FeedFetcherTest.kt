@@ -338,6 +338,30 @@ class FeedFetcherTest {
         assertEquals("ok · 1 item", status())
     }
 
+    /** A fetch stores what the parser read of each item (picture, author, comments, time) and the feed's icon. */
+    @Test
+    fun theItemsFieldsAndTheFeedsIconAreStored() {
+        serve(
+            "200 OK",
+            """<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/">
+               <channel><title>Cptest</title><link>https://example.com/</link>
+               <item><title>Pictured</title><link>/p</link><guid>f1</guid><pubDate>Wed, 02 Dec 2026 15:56:39 GMT</pubDate>
+               <dc:creator>Jane Doe</dc:creator><slash:comments>7</slash:comments>
+               <media:thumbnail url="https://p.example/t.jpg" width="300"/></item></channel></rss>""",
+            RSS_TYPE,
+        )
+        val fresh = fetchOne().newItems.single()
+        assertEquals("https://p.example/t.jpg", fresh.image)
+        for (item in listOf(fresh, repo.items(feed.id).single())) {
+            assertEquals("https://p.example/t.jpg", item.image)
+            assertEquals("Jane Doe", item.author)
+            assertEquals(7, item.comments)
+            assertEquals(1796226999000L, item.published)
+            assertEquals("Wed, 02 Dec 2026 15:56:39 GMT", item.publishedText)
+        }
+        assertEquals("https://example.com/favicon.ico", stored().icon)
+    }
+
     /** Canceled while it waits for the server (the worker stopped): the download is dropped, and the feed's status isn't set to an error. */
     @Test
     fun aCanceledFetchIsntRecordedAsAFailure() {

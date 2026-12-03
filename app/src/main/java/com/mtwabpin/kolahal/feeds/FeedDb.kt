@@ -45,7 +45,8 @@ class FeedDb private constructor(context: Context) :
                 last_modified TEXT,
                 notify INTEGER NOT NULL DEFAULT 0,
                 interval_min INTEGER NOT NULL DEFAULT 60,
-                enabled INTEGER NOT NULL DEFAULT 1
+                enabled INTEGER NOT NULL DEFAULT 1,
+                icon TEXT
             )
             """.trimIndent()
         )
@@ -61,6 +62,11 @@ class FeedDb private constructor(context: Context) :
                 summary TEXT,
                 fetched_at INTEGER NOT NULL,
                 read INTEGER NOT NULL DEFAULT 0,
+                image TEXT,
+                author TEXT,
+                duration_s INTEGER,
+                comments INTEGER,
+                published INTEGER,
                 UNIQUE (feed_id, guid)
             )
             """.trimIndent()
@@ -68,14 +74,47 @@ class FeedDb private constructor(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS items_feed_read ON items(feed_id, read)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        upgrade(db, oldVersion)
 
-    /** A database from a newer Kolahal is kept as it is, as [com.mtwabpin.kolahal.data.Db] does. Android's default would throw at every open. */
+    /**
+     * A database from a newer Kolahal is kept as it is, as [com.mtwabpin.kolahal.data.Db] does. Android's
+     * default would throw at every open. Its number goes down to this one's, so the next update runs [upgrade] again.
+     */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
         private const val NAME = "feeds.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
+
+        /**
+         * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
+         * Both processes may open the database right after an update, and a database kept through a
+         * downgrade ([onDowngrade]) runs the steps again later. So each step is safe to run twice.
+         */
+        internal fun upgrade(db: SQLiteDatabase, oldVersion: Int) {
+            // Version 2: an item's picture, author, duration, comment count and time, and a feed's icon.
+            if (oldVersion < 2) {
+                for ((column, type) in ITEM_COLUMNS_2) {
+                    if (!hasColumn(db, "items", column)) db.execSQL("ALTER TABLE items ADD COLUMN $column $type")
+                }
+                if (!hasColumn(db, "feeds", "icon")) db.execSQL("ALTER TABLE feeds ADD COLUMN icon TEXT")
+            }
+        }
+
+        /** The columns version 2 adds to `items`. */
+        private val ITEM_COLUMNS_2 = listOf(
+            "image" to "TEXT",
+            "author" to "TEXT",
+            "duration_s" to "INTEGER",
+            "comments" to "INTEGER",
+            "published" to "INTEGER",
+        )
+
+        private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+            db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+                generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
+            }
 
         /** Items kept per feed. The oldest read items are deleted first. */
         const val MAX_ITEMS_PER_FEED = 300

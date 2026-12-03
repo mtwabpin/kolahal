@@ -1,0 +1,11 @@
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Hacker News: Front Page</title><link>https://news.ycombinator.com/</link><description>Hacker News RSS</description><docs>https://hnrss.org/</docs><generator>hnrss v2.1.1</generator><lastBuildDate>Thu, 03 Dec 2026 17:15:26 +0000</lastBuildDate><atom:link href="https://hnrss.org/frontpage" rel="self" type="application/rss+xml"></atom:link><item><title><![CDATA[A web framework for COBOL]]></title><description><![CDATA[
+<p>Article URL: <a href="https://example.com/cobol-framework">https://example.com/cobol-framework</a></p>
+<p>Comments URL: <a href="https://news.ycombinator.com/item?id=50748433">https://news.ycombinator.com/item?id=50748433</a></p>
+<p>Points: 63</p>
+<p># Comments: 17</p>
+]]></description><pubDate>Thu, 03 Dec 2026 16:37:44 +0000</pubDate><link>https://example.com/cobol-framework</link><dc:creator>quietkettle</dc:creator><comments>https://news.ycombinator.com/item?id=50748433</comments><guid isPermaLink="false">https://news.ycombinator.com/item?id=50748433</guid></item><item><title><![CDATA[Show HN: A small text editor]]></title><description><![CDATA[
+<p>Article URL: <a href="https://example.com/editor">https://example.com/editor</a></p>
+<p>Comments URL: <a href="https://news.ycombinator.com/item?id=50748168">https://news.ycombinator.com/item?id=50748168</a></p>
+<p>Points: 46</p>
+<p># Comments: 0</p>
+]]></description><pubDate>Thu, 03 Dec 2026 16:22:57 +0000</pubDate><link>https://example.com/editor</link><dc:creator>bluefinch</dc:creator><comments>https://news.ycombinator.com/item?id=50748168</comments><guid isPermaLink="false">https://news.ycombinator.com/item?id=50748168</guid></item></channel></rss>

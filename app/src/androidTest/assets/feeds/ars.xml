@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/" xmlns:media="http://search.yahoo.com/mrss/" >
+    <channel>
+        <title>Ars Technica</title>
+        <atom:link href="https://arstechnica.com/feed/" rel="self" type="application/rss+xml" />
+        <link>https://arstechnica.com</link>
+        <description>Serving the Technologist since 1998. News, reviews, and analysis.</description>
+        <lastBuildDate>Thu, 03 Dec 2026 17:12:30 +0000</lastBuildDate>
+        <language>en-US</language>
+        <sy:updatePeriod>
+            hourly        </sy:updatePeriod>
+
+<image>
+	<url>https://cdn.arstechnica.net/wp-content/uploads/2016/10/cropped-ars-logo-512_480-60x60.png</url>
+	<title>Ars Technica</title>
+	<link>https://arstechnica.com</link>
+	<width>32</width>
+	<height>32</height>
+</image>
+            <item>
+                <title>Carmaker recalls compact SUVs over exhaust leaks</title>
+                <link>https://arstechnica.com/cars/2026/12/carmaker-recalls-compact-suvs/</link>
+                                    <comments>https://arstechnica.com/cars/2026/12/carmaker-recalls-compact-suvs/#comments</comments>
+
+                <dc:creator>
+                    <![CDATA[Jordan Q. Lee]]>
+                </dc:creator>
+                <pubDate>Thu, 03 Dec 2026 15:00:02 +0000</pubDate>
+                		<category><![CDATA[Cars]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/cars/2026/12/carmaker-recalls-compact-suvs/</guid>
+
+                                    <description>
+                        <![CDATA[Cracks in a part can let exhaust gases into the cabin.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>The carmaker has issued its 90th recall of the year.</p>
+<p><a href="https://arstechnica.com/cars/2026/12/carmaker-recalls-compact-suvs/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+
+                                    <slash:comments>68</slash:comments>
+
+
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/example-1024x648.jpg" type="image/jpeg" medium="image" width="1024" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/example-500x500.jpg" width="500" height="500" />
+<media:credit>Example Photo Agency</media:credit><media:text>Compact SUVs at a dealership.</media:text></media:content>
+            </item>
+    </channel>
+</rss>

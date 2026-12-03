@@ -98,6 +98,11 @@ class FeedFetcher(context: Context) {
                 link = safeLink(it.link, feed.url),
                 publishedText = it.date,
                 summary = it.summary,
+                image = it.image,
+                author = it.author,
+                durationS = it.duration,
+                comments = it.comments,
+                published = it.published,
             )
         })
         // If every stored item arrived just now, this is the first successful fetch. (Pruning may
@@ -107,7 +112,7 @@ class FeedFetcher(context: Context) {
         val n = parsed.items.size
         val status =
             if (first) "ok · $n ${if (n == 1) "item" else "items"}" else "ok · ${fresh.size} new"
-        repo.recordFetch(feed.id, status, etag, lastModified, newTitle)
+        repo.recordFetch(feed.id, status, etag, lastModified, newTitle, parsed.icon)
         return fresh
     }
 
