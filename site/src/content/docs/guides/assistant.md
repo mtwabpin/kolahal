@@ -42,17 +42,17 @@ announced when it arrives.
 
 At the top of the page:
 
-- The button under the title shows the service and model that answer, for example **Claude · Sonnet**. Tap it
-  to pick another: the list has each service's models, and picking a model of another service switches both. A
-  conversation can go on with another service: an answer from another service or model than the one before
-  it says which above it, for example **Gemini · Flash**. Each service's first model is its default: fast and
-  inexpensive. A service without a key is listed too, and the page asks for its key once you pick it.
-- **New conversation** (+) starts an empty thread.
 - **Earlier conversations** (the clock) lists the conversations kept on the phone.
+- **New conversation** (+) starts an empty thread.
+- **Service and model** (the sparkles) lists each service's models, the one that answers checked. Picking a
+  model of another service switches both. A conversation can go on with another service: an answer from another
+  service or model than the one before it says which above it, for example **Gemini · Flash**. Each service's
+  first model is its default: fast and inexpensive. A service without a key is listed too, and the page asks for
+  its key once you pick it.
 - **Assistant settings** (the gear) opens Settings → Assistant.
 
-While you type a question, the row with the title and these three buttons is hidden, so the thread has more room.
-It comes back when the keyboard goes down. The service and model button stays.
+While you type a question, the row with the title and these buttons is hidden, so the thread has more room. It
+comes back when the keyboard goes down.
 
 ## Rich answers and plain text
 

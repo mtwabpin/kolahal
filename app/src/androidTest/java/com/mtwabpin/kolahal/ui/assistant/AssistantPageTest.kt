@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
@@ -380,8 +381,8 @@ class AssistantPageTest {
     }
 
     /**
-     * One control shows the service and model; it opens the picker, where a model of another service
-     * switches both, and the next question goes to it.
+     * The title row's Service and model icon opens the picker, the one in use checked; a model of
+     * another service switches both, and the next question goes to it.
      */
     @Test
     fun thePickerSwitchesServiceAndModel() {
@@ -389,8 +390,7 @@ class AssistantPageTest {
         val asker = FakeAsker({ Answers.DASHBOARD })
         config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
         show(asker)
-        compose.onNodeWithTag("assistant-picker").assertTextEquals("Claude · Opus")
-        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.onNodeWithContentDescription("Service and model").performClick()
         // Every service's models are listed, the one in use selected.
         for (s in Services.ALL) for (m in s.models) compose.waitForNode(hasTestTag("model ${s.id} ${m.id}"))
         compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsSelected()
@@ -398,7 +398,12 @@ class AssistantPageTest {
         compose.onNodeWithTag("model google ${flash.id}").performClick()
         compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "google" }
         assertEquals(flash.id, config[Keys.ASSISTANT_MODEL])
-        compose.waitForNode(hasTestTag("assistant-picker") and hasText("Gemini · ${flash.name}"))
+        compose.waitFor("the picker stays open") { compose.onAllNodesWithTag("model google ${flash.id}").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Service and model").performClick()
+        compose.waitForNode(hasTestTag("model google ${flash.id}"))
+        compose.onNodeWithTag("model google ${flash.id}").assertIsSelected()
+        compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsNotSelected()
+        compose.onNodeWithTag("model google ${flash.id}").performClick()
         compose.waitFor("the picker stays open") { compose.onAllNodesWithTag("model google ${flash.id}").fetchSemanticsNodes().isEmpty() }
         ask("Hi")
         waitIdle(asker, 1)
@@ -423,7 +428,7 @@ class AssistantPageTest {
         compose.waitForText("One", ms = 10_000)
         compose.onNodeWithTag("assistant-by").assertDoesNotExist()
 
-        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.onNodeWithContentDescription("Service and model").performClick()
         val flash = Google.models[1]
         compose.waitForNode(hasTestTag("model google ${flash.id}"))
         compose.onNodeWithTag("model google ${flash.id}").performClick()
@@ -456,7 +461,7 @@ class AssistantPageTest {
     @Test
     fun aServiceWithoutAKeyIsPickedAndAsksForOne() {
         show(FakeAsker())
-        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.onNodeWithContentDescription("Service and model").performClick()
         compose.waitForNode(hasTestTag("model openai ${OpenAi.default}"))
         compose.onNodeWithTag("model openai ${OpenAi.default}").performClick()
         compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "openai" }
@@ -464,13 +469,12 @@ class AssistantPageTest {
         compose.onNodeWithText("OpenAI API key").assertExists()
     }
 
-    /** A model typed in Settings shows as it is, and as one more choice of its service. */
+    /** A model typed in Settings is one more choice of its service, checked. */
     @Test
     fun aTypedModelIsOneMoreChoice() {
         config.set(Keys.ASSISTANT_MODEL, "claude-newer-9")
         show(FakeAsker())
-        compose.onNodeWithTag("assistant-picker").assertTextEquals("Claude · claude-newer-9")
-        compose.onNodeWithTag("assistant-picker").performClick()
+        compose.onNodeWithContentDescription("Service and model").performClick()
         compose.waitForNode(hasTestTag("model anthropic claude-newer-9"))
         compose.onNodeWithTag("model anthropic claude-newer-9").assertIsSelected()
     }
@@ -507,8 +511,8 @@ class AssistantPageTest {
     }
 
     /**
-     * While a question is typed, with the keyboard up, the title row makes room for the thread; the
-     * service and model stay. It comes back when the field lets go of the keyboard.
+     * While a question is typed, with the keyboard up, the title row makes room for the thread, the
+     * service and model icon with it. It comes back when the field lets go of the keyboard.
      */
     @Test
     fun theTitleRowMakesRoomWhileTyping() {
@@ -518,7 +522,7 @@ class AssistantPageTest {
         compose.waitFor("the title row stays", ms = 10_000) {
             compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithTag("assistant-picker").assertExists()
+        compose.onNodeWithContentDescription("Service and model").assertDoesNotExist()
         compose.runOnUiThread { focusManager.clearFocus() }
         compose.waitFor("the title row isn't back", ms = 10_000) {
             compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()
