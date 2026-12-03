@@ -2,32 +2,45 @@ package com.mtwabpin.kolahal.ui.assistant
 
 import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,8 +57,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -68,13 +83,11 @@ import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
-import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -88,10 +101,13 @@ import org.json.JSONObject
 internal fun sentLine(service: Service) =
     "Your questions and the conversation go to ${service.name} with your own API key. Nothing else from the phone is sent."
 
+/** What the page's picker shows for [service]'s [model]: "Claude · Sonnet". */
+internal fun choiceLabel(service: Service, model: String) = "${service.name} · ${service.modelName(model)}"
+
 /**
  * The Assistant's page (`assistant.page`, full build only): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
- * written as text. [asker] sends the questions: tests give a fake one. [onSettings] opens Settings →
+ * written as text. One control under the title shows the service and model, and opens the picker. [asker] sends the questions: tests give a fake one. [onSettings] opens Settings →
  * Assistant.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // LoadingIndicator
@@ -162,12 +178,10 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                     LabeledIconButton(R.drawable.ic_add, "New conversation", { session.newConversation() }, enabled = !session.busy)
                     LabeledIconButton(R.drawable.ic_settings, "Assistant settings", onSettings)
                 }
-                ConnectedChoices(Services.ALL.map { it.id }, service.id, tagPrefix = "service ", label = { Services.byId(it).name }) {
-                    // Another service: its default model, as the one chosen was the other's.
-                    config.set(Keys.ASSISTANT_SERVICE, it)
-                    config.set(Keys.ASSISTANT_MODEL, "")
+                ServicePicker(service, model) { s, m ->
+                    config.set(Keys.ASSISTANT_SERVICE, s.id)
+                    config.set(Keys.ASSISTANT_MODEL, m)
                 }
-                ModelChoice(service, model) { config.set(Keys.ASSISTANT_MODEL, it) }
 
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // A surface never measures without a limit: four screens is more than an answer needs.
@@ -234,11 +248,51 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
     }
 }
 
-/** The service's models, one tap each. A model typed in Settings shows as one more choice. */
+/**
+ * The service and model a question goes to ([choiceLabel]), as a button that opens the picker: one
+ * group for each service, with its models. A model of another service switches both. A service with no
+ * key is listed too: the page asks for its key once it is chosen. A model typed in Settings shows as one
+ * more choice of its service.
+ */
 @Composable
-private fun ModelChoice(service: Service, model: String, onModel: (String) -> Unit) {
-    val ids = service.models.map { it.id }.let { if (model in it) it else it + model }
-    ChipChoices(ids, model, label = service::modelName, onPick = onModel)
+private fun ServicePicker(service: Service, model: String, onPick: (Service, String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
+    Box {
+        FilledTonalToggleButton(checked = open, onCheckedChange = { open = it }, modifier = Modifier.testTag("assistant-picker")) {
+            Text(choiceLabel(service, model), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize).rotate(turn))
+        }
+        // Three services of up to five models are taller than a small screen at a large font: it scrolls.
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.verticalScroll(rememberScrollState())) {
+            // The theme's accent, as in IntervalSelector.
+            val colors = MenuDefaults.selectableItemColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+            )
+            Services.ALL.forEachIndexed { g, s ->
+                if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(g, Services.ALL.size)) {
+                    MenuDefaults.DropdownMenuGroupLabel { Text(s.name) }
+                    val ids = s.models.map { it.id }.let { if (s === service && model !in it) it + model else it }
+                    ids.forEachIndexed { i, id ->
+                        SelectableDropdownMenuItem(
+                            selected = s === service && id == model,
+                            onClick = {
+                                open = false
+                                onPick(s, id)
+                            },
+                            text = { Text(s.modelName(id)) },
+                            shapes = MenuDefaults.itemShape(i, ids.size),
+                            colors = colors,
+                            modifier = Modifier.testTag("model ${s.id} $id"),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
