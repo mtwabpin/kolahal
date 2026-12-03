@@ -137,7 +137,7 @@ class TtyCommandsTest {
     /** The usage lines instant launch reads in the gui style: the view model leaves out the tty commands. */
     private val guiCommands = CommandCatalog.COMMAND_USAGES - TtyCommands.ONLY
 
-    private fun target(typed: String, apps: List<String>, commands: Map<String, String>, aliases: Map<String, String> = emptyMap()) =
+    private fun target(typed: String, apps: List<String>, commands: Map<String, String>, aliases: Map<String, String> = emptyMap(), tty: Boolean = true) =
         InstantRun.target<String>(
             typed, InstantRun.ALL, 2,
             rankedApps = { q -> apps.filter { it.lowercase().startsWith(q) }.map { it to if (it.lowercase() == q) 0 else 1 } },
@@ -145,6 +145,7 @@ class TtyCommandsTest {
             commands = commands,
             aliases = aliases,
             scriptCommands = emptyList(),
+            tty = tty,
         )
 
     /**
@@ -161,10 +162,10 @@ class TtyCommandsTest {
         // The tty style: `clock` is the command, which waits for Enter, so nothing opens by itself.
         assertNull(target("clock", listOf("Clock"), CommandCatalog.COMMAND_USAGES))
         // The gui style: no command is called clock, so the app opens as soon as it is the only match.
-        assertEquals(Target.App("Clock"), target("clock", listOf("Clock"), guiCommands))
-        assertEquals(Target.App("Topaz"), target("top", listOf("Topaz"), guiCommands))
+        assertEquals(Target.App("Clock"), target("clock", listOf("Clock"), guiCommands, tty = false))
+        assertEquals(Target.App("Topaz"), target("top", listOf("Topaz"), guiCommands, tty = false))
         // An alias named after a screen is the user's own word there.
-        assertEquals(Target.Command("boot"), target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch")))
+        assertEquals(Target.Command("boot"), target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch"), tty = false))
         // `tty` is offered to nobody in the gui style: no prefix of it stands in an app's way.
         assertFalse("tty" in guiCommands)
     }

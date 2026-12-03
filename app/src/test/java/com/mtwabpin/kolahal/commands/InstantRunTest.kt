@@ -106,6 +106,39 @@ class InstantRunTest {
         )
     }
 
+    /** An alias that stands for a chain (`morning = echo hi && clear`) waits for Enter, typed or tapped. */
+    @Test
+    fun anAliasOfAChainWaitsForEnter() {
+        val usages = commands + mapOf("echo" to "echo <text>", "clear" to "clear [all]")
+        val aliases = mapOf("morning" to "echo hi && clear", "m2" to "morning", "greet" to "setup wifi", "s" to "settings")
+        fun target(text: String) =
+            InstantRun.target(text, InstantRun.ALL, 2, ::ranked, { it }, usages, aliases, emptyList())
+        assertNull("a prefix", target("morn"))
+        assertNull(target("morning"))
+        assertFalse(InstantRun.canRun("morning", usages, aliases, emptyList()))
+        assertFalse("tapped", InstantRun.canRun("morning", usages, aliases, emptyList(), tapped = true))
+        assertFalse("through another alias", InstantRun.canRun("m2", usages, aliases, emptyList(), tapped = true))
+        assertFalse(
+            "a sensitive command after a harmless one",
+            InstantRun.canRun("m", usages, mapOf("m" to "echo hi&&clear all"), emptyList(), tapped = true)
+        )
+        // Quoted, `&&` is text: one command.
+        assertTrue(InstantRun.canRun("quoted", usages, mapOf("quoted" to "setup \"a && b\""), emptyList()))
+        // The aliases of one command still run.
+        assertEquals(Target.Command("greet"), target("gree"))
+        assertTrue(InstantRun.canRun("greet", usages, aliases, emptyList(), tapped = true))
+        assertTrue(InstantRun.canRun("s", usages, aliases, emptyList()))
+    }
+
+    /** In the tty style a screen's name is never an alias (the dispatcher runs the screen), so the screen decides. */
+    @Test
+    fun aScreenNameIsNoAliasInTheTtyStyle() {
+        val aliases = mapOf("clock" to "settings")
+        assertTrue("clock" in TtyCommands.SCREENS && "clock" in CommandCatalog.SENSITIVE)
+        assertFalse(InstantRun.canRun("clock", commands, aliases, emptyList(), tty = true))
+        assertTrue("in the gui style the alias stands", InstantRun.canRun("clock", commands, aliases, emptyList(), tty = false))
+    }
+
     @Test
     fun historyLines() {
         assertTrue(InstantRun.canRun("settings", commands, emptyMap(), emptyList()))
