@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -200,6 +201,56 @@ class AssistantPageTest {
         ask("Again")
         waitIdle(asker, 2)
         assertEquals(1, asker.asked[1].turns.size)
+    }
+
+    /**
+     * A failed question says "Not sent", and Try again sends it again: a second failure takes the first
+     * card's place, and the answer takes the last one's. The question goes alone each time.
+     */
+    @Test
+    fun tryAgainSendsTheQuestionAgain() {
+        val asker = FakeAsker({ throw Anthropic.fail(Problem.OFFLINE) }, { throw Anthropic.fail(Problem.OFFLINE) }, { Answers.DASHBOARD })
+        show(asker)
+        ask("How much energy did we use?")
+        waitIdle(asker, 1)
+        compose.waitForText("Couldn't reach Claude")
+        compose.onNodeWithText("Not sent").assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        waitIdle(asker, 2)
+        compose.waitForText("Couldn't reach Claude")
+        assertEquals(1, compose.onAllNodesWithText("Couldn't reach Claude").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Try again").performClick()
+        waitIdle(asker, 3)
+        compose.waitForText("Home energy this week")
+        assertTrue(compose.onAllNodesWithText("Couldn't reach Claude").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Not sent").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, compose.onAllNodesWithText("How much energy did we use?").fetchSemanticsNodes().size)
+        assertEquals(listOf(1, 1, 1), asker.asked.map { it.turns.size })
+    }
+
+    /** An answer that can't be drawn has Try again too: it is taken back, and its question goes again alone. */
+    @Test
+    fun tryAgainAsksAgainForAnAnswerThatCantBeDrawn() {
+        val asker = FakeAsker({ "Sorry, I can only answer in words." }, { Answers.DASHBOARD })
+        show(asker)
+        ask("How much energy did we use?")
+        waitIdle(asker, 1)
+        compose.waitForText("The answer isn't one the app can draw")
+        compose.onNodeWithText("Try again").performClick()
+        waitIdle(asker, 2)
+        compose.waitForText("Home energy this week")
+        assertEquals(listOf(Role.USER), asker.asked[1].turns.map { it.role })
+        assertTrue(compose.onAllNodesWithText("The answer isn't one the app can draw").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** A wrong key isn't something Try again fixes: the card has no such button. */
+    @Test
+    fun noTryAgainForAWrongKey() {
+        show(FakeAsker({ throw Anthropic.fail(Problem.BAD_KEY) }))
+        ask("Hello")
+        compose.waitForText("Anthropic didn't accept the API key")
+        compose.onNodeWithText("Not sent").assertExists()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
     }
 
     /** Without a key, the page asks for one, and saving it is all it takes. */

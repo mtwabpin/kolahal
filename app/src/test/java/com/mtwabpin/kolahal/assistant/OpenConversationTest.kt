@@ -134,4 +134,25 @@ class OpenConversationTest {
         while (talk.redraw().isNotEmpty()) times++
         assertTrue(times <= OpenConversation.MAX_REDRAWS)
     }
+
+    /** Try again on an answer that couldn't be drawn: it and its question are taken back, with what the renderer said; nothing else is. */
+    @Test
+    fun anAnswerIsTakenBackWithItsQuestion() {
+        val talk = OpenConversation()
+        assertTrue(talk.open(earlier()))
+        val q = question("Draw it")
+        val t = talk.ask(q)!!
+        assertFalse("not while it waits", talk.takeBack("bad"))
+        talk.answered(t, Entry(Kind.RICH, "bad"))
+        talk.finished(t)
+        talk.note("{\"error\":{}}")
+        assertFalse("another answer", talk.takeBack("other"))
+        assertTrue(talk.takeBack("bad"))
+        assertEquals(listOf("Earlier question", "Earlier answer"), talk.entries.map { it.text })
+        assertNull(talk.takeNotes())
+        // The question goes again as it was.
+        assertTrue(talk.ask(q) != null)
+        assertEquals(listOf("Earlier question", "Earlier answer", "Draw it"), talk.entries.map { it.text })
+        assertFalse("a question waits", talk.takeBack("Draw it"))
+    }
 }
