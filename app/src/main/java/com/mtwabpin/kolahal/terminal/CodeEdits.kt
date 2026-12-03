@@ -149,13 +149,20 @@ class ScriptEdits(context: Context) {
         if (pair.any { it !in had }) {
             notes += "it " + ScriptAccess.canRead(pair)
         }
-        return notes.joinToString(" · ").ifEmpty { null }
+        return notes.joinToString(PARTS).ifEmpty { null }
     }
 
     companion object {
-        /** What the log says when the editor closed with changes it saved: "Saved clock.lua", and what changed. */
+        /** Between the parts of what a save changed ([saveCode]): the editor's message line shows them on one line. */
+        private const val PARTS = " · "
+
+        /**
+         * What the log says when the editor closed with changes it saved: "Saved clock.lua", then each
+         * thing that changed on a line of its own ("Runs every 1h", "Daily at 08:00").
+         */
         fun savedLine(script: Script, changed: String?): String =
-            listOfNotNull("Saved ${script.name}.${script.lang.ext}", changed?.replaceFirstChar(Char::uppercase))
+            (listOf("Saved ${script.name}.${script.lang.ext}") +
+                    changed?.split(PARTS).orEmpty().map { it.replaceFirstChar(Char::uppercase) })
                 .joinToString("\n")
     }
 }

@@ -91,8 +91,14 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
         val name = name ?: return
         if (!saved) return
         val problem = check?.problem ?: check?.warnings?.firstOrNull()
-        val line = listOfNotNull("Saved $name.${ShaderCatalog.EXT}", problem).joinToString(" · ")
+        val line = savedLine(name, problem)
         // Not on the view model's scope: the window is closing.
         CoroutineScope(Dispatchers.IO).launch { logs.add(if (problem != null) LogKind.ERROR else LogKind.INFO, line) }
+    }
+
+    companion object {
+        /** The log line for a shader saved as the window closed: "Saved rain.agsl", and the check's [problem] on a line of its own. */
+        fun savedLine(name: String, problem: String?): String =
+            listOfNotNull("Saved $name.${ShaderCatalog.EXT}", problem?.replaceFirstChar(Char::uppercase)).joinToString("\n")
     }
 }
