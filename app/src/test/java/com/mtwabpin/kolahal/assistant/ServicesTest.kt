@@ -22,6 +22,7 @@ class ServicesTest {
             assertTrue("${s.id}: its default ${s.default} isn't one of its models", s.models.any { it.id == s.default })
             assertTrue("${s.id} has no host", s.host.isNotBlank() && '/' !in s.host)
             assertTrue("${s.id} has no secret name", s.secretName.isNotBlank())
+            assertTrue("${s.id}: its key page ${s.keyPage}", s.keyPage.startsWith("https://${s.keyPageHost}/") && '.' in s.keyPageHost)
             assertTrue("${s.id} has no name", s.name.isNotBlank() && s.company.isNotBlank())
             assertEquals("${s.id} offers a model twice", s.models.size, s.models.map { it.id }.toSet().size)
         }
@@ -32,6 +33,15 @@ class ServicesTest {
         // No model is offered by two services: the model says which service it is.
         val models = Services.ALL.flatMap { s -> s.models.map { it.id } }
         assertEquals(models.size, models.toSet().size)
+    }
+
+    /** The key card names where a key is made: the host of each service's key page. */
+    @Test
+    fun eachKeyPageIsItsConsole() {
+        assertEquals(
+            listOf("console.anthropic.com", "aistudio.google.com", "platform.openai.com"),
+            listOf(Anthropic, Google, OpenAi).map { it.keyPageHost },
+        )
     }
 
     /** The setting's choices are the list's ids, the first is its default, and its notes name every service. */
@@ -112,5 +122,7 @@ class ServicesTest {
         }
         assertEquals("Anthropic didn't accept the API key\nReplace it in Settings → Assistant", Anthropic.fail(Problem.BAD_KEY).message)
         assertEquals("Gemini has no model called x-1\nChoose another in Settings → Assistant", Google.fail(Problem.NO_MODEL, "x-1").message)
+        // The key card is under the card that says so.
+        assertEquals("No Anthropic API key saved\nAdd one below", Anthropic.fail(Problem.NO_KEY).message)
     }
 }

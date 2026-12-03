@@ -350,19 +350,26 @@ class AssistantPageTest {
         compose.onNodeWithText("Try again").assertDoesNotExist()
     }
 
-    /** Without a key, the page asks for one, and saving it is all it takes. */
+    /**
+     * Without a key, the page asks for one, says where to get it, and Ask waits for it: saving it is all
+     * it takes.
+     */
     @Test
     fun withoutAKeyThePageAsksForOne() {
         keys.set(Anthropic, null)
         show(FakeAsker())
         compose.waitForNode(hasTestTag("assistant-key"))
         compose.onNodeWithText("Anthropic API key").assertExists()
+        compose.onNodeWithTag("assistant-key-page").assertTextEquals("Get a key at console.anthropic.com")
+        compose.onNodeWithTag("assistant-ask").performTextInput("Hello")
+        compose.onNodeWithTag("assistant-send").assertIsNotEnabled()
         compose.onNodeWithTag("assistant-key").performTextInput("sk-test-0000")
         compose.onNodeWithText("Save").performClick()
         compose.waitFor("the key isn't saved", ms = 10_000) { keys.has(Anthropic) }
         compose.waitFor("the key field stays", ms = 10_000) { compose.onAllNodesWithTag("assistant-key").fetchSemanticsNodes().isEmpty() }
         assertTrue(keys.has(Anthropic))
         assertEquals(listOf(Anthropic.host), keys.saved(Anthropic)?.hosts)
+        compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
     }
 
     /**

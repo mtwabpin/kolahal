@@ -18,6 +18,7 @@ object Anthropic : Service(
     company = "Anthropic",
     host = "api.anthropic.com",
     secretName = "anthropic",
+    keyPage = "https://console.anthropic.com/settings/keys",
     models = listOf(
         Model("Sonnet", "claude-sonnet-5-5", fallback = true),
         Model("Opus", "claude-opus-5-5", fallback = true),

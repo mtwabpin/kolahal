@@ -17,6 +17,7 @@ object OpenAi : Service(
     company = "OpenAI",
     host = "api.openai.com",
     secretName = "openai",
+    keyPage = "https://platform.openai.com/api-keys",
     models = listOf(
         Model("Luna", "gpt-6-luna"),
         Model("Terra", "gpt-6.1-terra"),

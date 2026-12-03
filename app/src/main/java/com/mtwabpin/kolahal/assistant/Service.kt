@@ -35,6 +35,7 @@ class AssistantException(val problem: Problem, message: String) : java.io.IOExce
  * - [id]: the value of `assistant.service`. [name]: the service as the page shows it ("Claude").
  *   [company]: whose key it is ("Anthropic").
  * - [host]: the one host its requests and its key go to. [secretName]: its key's name in the key store.
+ *   [keyPage]: the page of the service's console where a key is made; the page's key card links to it.
  * - [models]: the models offered, in the page's order; [default] is one of their ids. Any other id
  *   typed in Settings works too.
  * - [call] makes the request; [answer] reads the reply, or throws an [AssistantException].
@@ -45,6 +46,7 @@ abstract class Service(
     val company: String,
     val host: String,
     val secretName: String,
+    val keyPage: String,
     val models: List<Model>,
     val default: String,
 ) {
@@ -53,6 +55,9 @@ abstract class Service(
 
     /** The answer's text, from the reply's HTTP [code] and [body]. Throws an [AssistantException]. */
     abstract fun answer(code: Int, body: String, model: String): String
+
+    /** [keyPage]'s host, as the key card shows it: "console.anthropic.com". */
+    val keyPageHost: String get() = keyPage.removePrefix("https://").substringBefore('/')
 
     /** [id]'s name as the page shows it: an offered model's name, or the id typed. */
     fun modelName(id: String): String = models.firstOrNull { it.id == id }?.name ?: id
@@ -76,7 +81,7 @@ abstract class Service(
         AssistantException(Problem.BAD_KEY, "The saved $company API key has a character a key can't have\nReplace it in Settings → Assistant")
 
     private fun words(problem: Problem, model: String, code: Int, detail: String): String = when (problem) {
-        Problem.NO_KEY -> "No $company API key saved\nAdd one in Settings → Assistant"
+        Problem.NO_KEY -> "No $company API key saved\nAdd one below"
         Problem.BAD_KEY -> "$company didn't accept the API key\nReplace it in Settings → Assistant"
         Problem.NO_CREDIT -> "The $company account has no credit or quota left\nAdd some in $company's console, then try again"
         Problem.RATE_LIMIT -> "Too many questions to $name for now\nTry again in a moment"
