@@ -401,6 +401,37 @@ class AssistantPageTest {
         compose.onNodeWithTag("model anthropic claude-newer-9").assertIsSelected()
     }
 
+    /**
+     * A long answer shows from its start, its question at the top, with Scroll to the end, which goes
+     * there. Opened again from the list, the conversation starts at its last question.
+     */
+    @Test
+    fun aLongAnswerShowsFromItsStart() {
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val long = (1..120).joinToString("\n") { "Line $it of the answer" }
+        val asker = FakeAsker({ long })
+        show(asker)
+        ask("Tell me everything")
+        waitIdle(asker, 1)
+        compose.waitForText("Scroll to the end", ms = 10_000)
+        compose.waitFor("the question isn't in view") {
+            runCatching { compose.onNodeWithText("Tell me everything").assertIsDisplayed() }.isSuccess
+        }
+        compose.onNodeWithText("Scroll to the end").performClick()
+        compose.waitFor("not at the end") { compose.onAllNodesWithText("Scroll to the end").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Copy").assertIsDisplayed()
+
+        compose.waitFor("not kept") { store.list().size == 1 }
+        val id = store.list().single().id
+        compose.onNodeWithContentDescription("New conversation").performClick()
+        compose.onNodeWithContentDescription("Earlier conversations").performClick()
+        compose.waitForNode(hasTestTag("conversation $id"))
+        compose.onNodeWithTag("conversation $id").performClick()
+        compose.waitFor("the list stays") { compose.onAllNodesWithTag("conversation $id").fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("Scroll to the end", ms = 10_000)
+        compose.onNodeWithText("Tell me everything").assertIsDisplayed()
+    }
+
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */
     @Test
     fun historyKeepsOpensAndDeletes() {

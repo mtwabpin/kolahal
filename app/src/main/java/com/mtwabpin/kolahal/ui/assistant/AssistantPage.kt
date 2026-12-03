@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +58,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.a2ui.A2uiSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -205,10 +207,20 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     val most = maxHeight * 4
                     // A list of its own for each conversation: the last one's place in a longer list made it
                     // measure an item that no longer was (IndexOutOfBounds after New or an earlier one opened).
-                    val list = remember(session.shown) { androidx.compose.foundation.lazy.LazyListState() }
+                    // A conversation opens at its last question (the list's item 0 is the line at the start).
+                    val list = remember(session.shown) { androidx.compose.foundation.lazy.LazyListState(session.lastTurn() + 1) }
                     val showKey = hasKey == false || enterKey
-                    LaunchedEffect(session.items.size, session.busy, showKey) {
-                        if (session.items.isNotEmpty()) list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                    suspend fun toEnd() = list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                    // A question that waits: the end, where the spinner is. An answer that came: its question at the
+                    // top, so a long answer reads from its start. A short one looks the same either way.
+                    LaunchedEffect(session.items.size, session.busy) {
+                        if (session.items.isEmpty()) return@LaunchedEffect
+                        val turn = session.lastTurn()
+                        if (!session.busy && turn in 0 until session.items.lastIndex) list.animateScrollToItem(turn + 1) else toEnd()
+                    }
+                    // The key card, asked for: it is at the end.
+                    LaunchedEffect(showKey) {
+                        if (showKey && session.items.isNotEmpty()) toEnd()
                     }
                     LazyColumn(
                         Modifier.fillMaxSize().testTag("assistant-thread"),
@@ -255,6 +267,13 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                             }
                         }
                     }
+                    val more by remember(list) { derivedStateOf { list.canScrollForward } }
+                    if (more) SmallExtendedFloatingActionButton(
+                        onClick = { scope.launch { toEnd() } },
+                        text = { Text("Scroll to the end") },
+                        icon = { Icon(painterResource(R.drawable.ic_arrow_down), null) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    )
                 }
                 AskBar(busy = session.busy, onStop = session::stop) { session.ask(askWith(), it) }
             }
