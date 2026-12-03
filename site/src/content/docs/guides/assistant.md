@@ -44,8 +44,9 @@ At the top of the page:
 
 - The button under the title shows the service and model that answer, for example **Claude · Sonnet**. Tap it
   to pick another: the list has each service's models, and picking a model of another service switches both. A
-  conversation can go on with another service. Each service's first model is its default: fast and inexpensive.
-  A service without a key is listed too, and the page asks for its key once you pick it.
+  conversation can go on with another service: an answer from another service or model than the one before
+  it says which above it, for example **Gemini · Flash**. Each service's first model is its default: fast and
+  inexpensive. A service without a key is listed too, and the page asks for its key once you pick it.
 - **New conversation** (+) starts an empty thread.
 - **Earlier conversations** (the clock) lists the conversations kept on the phone.
 - **Assistant settings** (the gear) opens Settings → Assistant.

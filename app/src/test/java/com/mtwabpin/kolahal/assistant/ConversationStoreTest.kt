@@ -71,6 +71,30 @@ class ConversationStoreTest {
         assertEquals(listOf(Summary("7", "Plan a trip", 7, 7, "anthropic", "claude-sonnet-5-5")), store.list())
     }
 
+    /** An answer keeps the service and model that wrote it; one kept without them reads as none. */
+    @Test
+    fun anAnswerKeepsWhoWroteIt() {
+        val store = ConversationStore(MapShelf())
+        val entries = listOf(
+            Entry(Kind.QUESTION, "Hi"),
+            Entry(Kind.PLAIN, "Hello", service = "anthropic", model = "claude-sonnet-5-5"),
+            Entry(Kind.QUESTION, "And you?"),
+            Entry(Kind.PLAIN, "Fine", service = "google", model = "gemini-3.5-flash-lite"),
+        )
+        store.save(Conversation("9", 1, 2, "google", "gemini-3.5-flash-lite", entries))
+        val back = store.load("9")!!.entries
+        assertEquals(
+            listOf(null to null, "anthropic" to "claude-sonnet-5-5", null to null, "google" to "gemini-3.5-flash-lite"),
+            back.map { it.service to it.model },
+        )
+        assertFalse(Entry(Kind.QUESTION, "Hi").toJson().has("service"))
+        val old = Entry.fromJson(JSONObject().put("kind", "PLAIN").put("text", "Kept before"))!!
+        assertEquals(null to null, old.service to old.model)
+        // An answer too large to keep is still the one that wrote it.
+        val note = ConversationStore.tooLarge(entries[1], 2 * KvStore.MAX_VALUE)
+        assertEquals("anthropic" to "claude-sonnet-5-5", note.service to note.model)
+    }
+
     /** Each entry a value: two hundred entries with large drawn answers, together far over a value's limit, come back whole. */
     @Test
     fun aLongConversationIsKeptWhole() {
