@@ -123,6 +123,16 @@ internal object Answers {
 """
     )
 
+    /** A title and a button: a tap on it goes to the model as the next turn. */
+    val MORE = surface(
+        "s4", """
+{"id":"root","component":"Column","children":["title","more"]},
+{"id":"title","component":"Text","text":"Three dinners","variant":"h2"},
+{"id":"more","component":"Button","child":"more_t","action":{"event":{"name":"more_dinners"}}},
+{"id":"more_t","component":"Text","text":"Show three more"}
+"""
+    )
+
     /** A change to the dashboard's title only. */
     val DASHBOARD_TITLE = """
 [{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[{"id":"title","component":"Text","text":"Home energy, updated","variant":"h2"}]}}]

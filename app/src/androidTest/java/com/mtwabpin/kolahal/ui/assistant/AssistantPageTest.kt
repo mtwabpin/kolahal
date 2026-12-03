@@ -544,6 +544,20 @@ class AssistantPageTest {
         compose.onAllNodesWithContentDescription("Answer from Claude").assertCountEquals(2)
     }
 
+    /** A tap on an answer's button says the button's label in the thread, not its event's name. */
+    @Test
+    fun aTapSaysTheButtonsLabel() {
+        val asker = FakeAsker({ Answers.MORE }, { Answers.DASHBOARD })
+        show(asker)
+        ask("Dinner ideas?")
+        waitIdle(asker, 1)
+        compose.waitForText("Show three more", ms = 10_000)
+        compose.onNodeWithText("Show three more").performClick()
+        waitIdle(asker, 2)
+        compose.waitForText("You tapped Show three more", ms = 10_000)
+        compose.onNodeWithText("You tapped more_dinners").assertDoesNotExist()
+    }
+
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */
     @Test
     fun historyKeepsOpensAndDeletes() {

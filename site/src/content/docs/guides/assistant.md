@@ -60,7 +60,8 @@ With **Rich answers** on (the default), the model answers with A2UI, a format th
 draws it: titles, cards, rows of figures, lists, icons. For example, ask "compare the train and the car for a day at
 the coast" and the answer can come back as two cards side by side.
 
-If you tap a button in an answer, the tap goes back to the model, and its reply changes that answer where it is.
+If you tap a button in an answer, the thread says so with the button's label, for example **You tapped Show three
+more**. The tap goes back to the model, and its reply changes that answer where it is.
 A follow-up that changes an earlier answer changes it there too.
 
 With **Rich answers** off, the model writes an ordinary answer. It shows as text you can select and copy, with
