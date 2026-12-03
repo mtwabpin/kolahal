@@ -1,0 +1,94 @@
+# The stored form of a widget as Kolahal 0.5.30 wrote it (WidgetStoredFormGoldenTest).
+# Each line: a name, a tab, and the JSON, its keys in the order they are written. Never rewrite a line.
+stat/least	{"v":1,"kind":"stat","value":"7"}
+stat/full	{"v":1,"kind":"stat","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","value":"27°","label":"Sunny 􏬀day􏬁","unit":"C","delta":"+2","trend":"up","more":[{"value":"62%","label":"humidity"},{"value":"9 km/h"}],"progress":1.4,"moving":true,"points":[1,2.5,3],"scene":"pond","target":"8,000"}
+stat/points-cut	{"v":1,"kind":"stat","value":"1","progress":1,"points":[11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70]}
+stat/url-tap	{"v":1,"kind":"stat","tap":{"url":"https://example.com/a"},"value":"2.5"}
+stat/hand	{"v":1,"kind":"stat","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"3","footer":"Source","value":"","label":"","unit":"","delta":"","trend":"flat","more":[{"value":"","label":""},{"value":"1"}],"progress":0,"points":[0,0,1.0E-7,3.4E38,0.68],"scene":"rain","target":""}
+stat/not-finite	{"v":1,"kind":"stat","value":"x","points":[1,null,null]}
+text/least	{"v":1,"kind":"text","text":"hello"}
+text/full	{"v":1,"kind":"text","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","text":"Carry\nan 􏬀umbrella􏬁.","caption":"Today"}
+text/hand	{"v":1,"kind":"text","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"3","footer":"Source","text":"First\n\t\"quoted\" \\ \u2014 日本語 👨\u200d👩\u200d👧","caption":""}
+text/empty	{"v":1,"kind":"text","title":"","icon":"","note":"","footer":"","text":""}
+text/color-accent	{"v":1,"kind":"text","color":"accent","text":"c"}
+text/color-link	{"v":1,"kind":"text","color":"link","text":"c"}
+text/color-info	{"v":1,"kind":"text","color":"info","text":"c"}
+text/color-muted	{"v":1,"kind":"text","color":"muted","text":"c"}
+text/color-text	{"v":1,"kind":"text","color":"text","text":"c"}
+text/color-good	{"v":1,"kind":"text","color":"good","text":"c"}
+text/color-warn	{"v":1,"kind":"text","color":"warn","text":"c"}
+text/color-bad	{"v":1,"kind":"text","color":"bad","text":"c"}
+text/shape-cookie9	{"v":1,"kind":"text","shape":"cookie9","text":"s"}
+text/shape-cookie12	{"v":1,"kind":"text","shape":"cookie12","text":"s"}
+text/shape-clover4	{"v":1,"kind":"text","shape":"clover4","text":"s"}
+text/shape-clover8	{"v":1,"kind":"text","shape":"clover8","text":"s"}
+text/shape-sun	{"v":1,"kind":"text","shape":"sun","text":"s"}
+text/shape-burst	{"v":1,"kind":"text","shape":"burst","text":"s"}
+text/shape-circle	{"v":1,"kind":"text","shape":"circle","text":"s"}
+text/shape-cookie4	{"v":1,"kind":"text","shape":"cookie4","text":"s"}
+text/shape-cookie6	{"v":1,"kind":"text","shape":"cookie6","text":"s"}
+text/shape-gem	{"v":1,"kind":"text","shape":"gem","text":"s"}
+text/shape-pixel	{"v":1,"kind":"text","shape":"pixel","text":"s"}
+text/shape-slanted	{"v":1,"kind":"text","shape":"slanted","text":"s"}
+text/shape-arch	{"v":1,"kind":"text","shape":"arch","text":"s"}
+text/shape-ghost	{"v":1,"kind":"text","shape":"ghost","text":"s"}
+text/shape-pill	{"v":1,"kind":"text","shape":"pill","text":"s"}
+text/tap-url-http	{"v":1,"kind":"text","tap":{"url":"http://example.com","label":"Site"},"text":"t"}
+text/tap-empty-args	{"v":1,"kind":"text","tap":{"args":""},"text":"t"}
+text/tap-url-to-log	{"v":1,"kind":"text","tap":{"url":"https://e.example","page":"log"},"text":"t"}
+text/tap-both	{"v":1,"kind":"text","tap":{"args":"a","url":"https://e.example"},"text":"t"}
+text/tap-none	{"v":1,"kind":"text","tap":{},"text":"t"}
+text/limits	{"v":1,"kind":"text","staleAfter":60,"refresh":10,"text":"t"}
+text/limits-top	{"v":1,"kind":"text","staleAfter":604800,"refresh":3600,"text":"t"}
+list/least	{"v":1,"kind":"list","items":[]}
+list/full	{"v":1,"kind":"list","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","items":[{"title":"􏬀Story􏬁","detail":"By pg","trailing":"􏬥412􏬯","icon":"Y","color":"good","tap":{"url":"https://example.com/1"},"done":true,"image":"https://example.com/story.png"},{"title":"Buy milk","tap":{"args":"done 1","label":"Tick"},"done":false},{"title":"Sat","range":{"low":22,"high":31}},{"title":"BTC","range":{"low":94100.5,"high":97900,"value":97900}}],"empty":"Nothing new","lead":{"value":"42","unit":"min","label":"Next"},"avatars":true}
+list/many	{"v":1,"kind":"list","items":[{"title":"Row 1"},{"title":"Row 2"},{"title":"Row 3"},{"title":"Row 4"},{"title":"Row 5"},{"title":"Row 6"},{"title":"Row 7"},{"title":"Row 8"},{"title":"Row 9"},{"title":"Row 10"},{"title":"Row 11"},{"title":"Row 12"}]}
+list/hand	{"v":1,"kind":"list","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"3","footer":"Source","items":[{"title":"","detail":"","trailing":"","icon":"","done":false,"range":{"low":0,"high":0}},{"title":"A","color":"muted","tap":{"args":"x"},"range":{"low":1,"high":2}}],"empty":"","lead":{"value":"","unit":"","label":""}}
+progress/least	{"v":1,"kind":"progress","value":0.5,"max":1}
+progress/full-rings	{"v":1,"kind":"progress","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","value":72,"max":100,"text":"72%","label":"Goal","style":"rings","items":[{"label":"Water","value":4,"max":8,"text":"4 of 8","color":"info","unit":"glasses","moving":true},{"label":"Steps","value":100,"max":100}],"moving":true}
+progress/bars-scale	{"v":1,"kind":"progress","value":1,"max":1,"style":"bar","items":[{"value":41,"max":64},{"value":4.1,"max":41},{"value":0,"max":41}]}
+progress/gauge	{"v":1,"kind":"progress","value":80,"max":80,"style":"gauge","min":10,"unit":"°C","zones":[{"from":10,"color":"good"},{"from":60,"color":"bad"},{"from":80,"color":"warn"}]}
+progress/stages	{"v":1,"kind":"progress","value":0.5,"max":1,"stages":["Ordered","Shipped","Delivered"],"stage":2,"details":["Mon 09:12","Tue 18:40","Wed"]}
+progress/stages-least	{"v":1,"kind":"progress","value":0,"max":1,"stages":["A","B"],"stage":1}
+progress/hand	{"v":1,"kind":"progress","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"3","footer":"Source","text":"","label":"","style":"ring","items":[{"value":0,"max":1},{"label":"Thu","value":10000000000,"max":3.4E38,"text":"","color":"bad","unit":"","moving":true}],"unit":""}
+progress/min	{"v":1,"kind":"progress","value":1,"max":1,"min":0.25,"stages":["A","B"],"stage":0}
+chart/least	{"v":1,"kind":"chart","points":[1,2],"style":"line"}
+chart/full	{"v":1,"kind":"chart","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","points":[41,58,37.5],"style":"bars","min":0,"max":80,"value":"46","label":"Unlocks today","labels":["2 days ago","Today"],"summary":"Unlocks","marks":[{"at":2,"label":"Release"},{"at":3}],"goal":{"value":50,"label":"Budget"}}
+chart/series	{"v":1,"kind":"chart","style":"line","marks":[{"at":1}],"series":[{"points":[6,7,5],"label":"This week","color":"info"},{"points":[5,8],"label":"Last week"},{"points":[11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70],"label":"Long"}]}
+chart/marks-past-the-cut	{"v":1,"kind":"chart","points":[11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70],"style":"line","marks":[{"at":55,"label":"Late"}]}
+chart/dots	{"v":1,"kind":"chart","points":[1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1],"style":"dots","value":"5"}
+chart/empty	{"v":1,"kind":"chart","points":[],"style":"line"}
+chart/hand	{"v":1,"kind":"chart","points":[1,null],"style":"dots","max":0,"value":"","label":"","labels":["","b","c"],"summary":"","marks":[{"at":9}],"goal":{}}
+chart/series-and-points	{"v":1,"kind":"chart","style":"line","series":[{"points":[],"label":""},{"points":[0],"label":"B","color":"link"}]}
+countdown/least	{"v":1,"kind":"countdown","to":1797000000}
+countdown/full	{"v":1,"kind":"countdown","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","to":1797000000,"from":1790000000,"label":"Goa trip","style":"days","reached":"Today!"}
+countdown/dots	{"v":1,"kind":"countdown","to":1797000000,"from":-2,"style":"dots"}
+countdown/page	{"v":1,"kind":"countdown","to":253402300799,"style":"page"}
+countdown/hand	{"v":1,"kind":"countdown","to":-253402300799,"from":5,"label":"","style":"clock","reached":""}
+buttons/least	{"v":1,"kind":"buttons","items":[{"label":"Go","tap":{"args":""}}]}
+buttons/full	{"v":1,"kind":"buttons","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","footer":"City sensors","items":[{"label":"On","icon":"☀","color":"good","tap":{"args":"on","label":"Switch on"},"value":"21°"},{"label":"Report","tap":{"args":"report","page":"log"}},{"label":"Docs","tap":{"url":"https://example.com/docs"}}]}
+buttons/hand-badge	{"v":1,"kind":"buttons","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"3","footer":"Source","items":[{"label":"","icon":"","tap":{"args":"go"},"value":""}]}
+buttons/hand-none	{"v":1,"kind":"buttons","items":[]}
+toggles/least	{"v":1,"kind":"toggles","staleAfter":60,"items":[{"label":"Mute","on":false,"tap":{"args":"mute"}}]}
+toggles/full	{"v":1,"kind":"toggles","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","footer":"City sensors","items":[{"label":"Do not disturb","icon":"🌙","on":true,"tap":{"args":"dnd off","label":"Turn off"},"value":"40%"},{"label":"Work","on":false,"tap":{"args":"work on","page":"log"}}]}
+toggles/hand	{"v":1,"kind":"toggles","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"refresh":60,"note":"Done","badge":"3","footer":"Source","items":[{"label":"","icon":"","on":false,"tap":{"args":"go"},"value":""}]}
+clock/least	{"v":1,"kind":"clock","zones":[{"zone":"UTC"}]}
+clock/full	{"v":1,"kind":"clock","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","zones":[{"zone":"Asia/Tokyo","label":"Tokyo"},{"zone":"America/New_York"},{"zone":"+05:45"},{"zone":"Europe/Lisbon","label":"lisbon"}],"seconds":true}
+clock/hand	{"v":1,"kind":"clock","zones":[{"zone":"UTC","label":""}]}
+agenda/least	{"v":1,"kind":"agenda","events":[],"days":3}
+agenda/full	{"v":1,"kind":"agenda","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","events":[{"title":"Final","starts":1800000000,"ends":1800007200,"allDay":true,"where":"Tokyo","color":"good","tap":{"args":"open"}},{"title":"Long ago","starts":-300000001,"tap":{"url":"https://example.com/final"}}],"days":7,"empty":"Nothing planned"}
+agenda/many	{"v":1,"kind":"agenda","events":[{"title":"E1","starts":1},{"title":"E2","starts":2},{"title":"E3","starts":3},{"title":"E4","starts":4},{"title":"E5","starts":5},{"title":"E6","starts":6},{"title":"E7","starts":7},{"title":"E8","starts":8},{"title":"E9","starts":9},{"title":"E10","starts":10},{"title":"E11","starts":11},{"title":"E12","starts":12},{"title":"E13","starts":13},{"title":"E14","starts":14},{"title":"E15","starts":15},{"title":"E16","starts":16},{"title":"E17","starts":17},{"title":"E18","starts":18},{"title":"E19","starts":19},{"title":"E20","starts":20}],"days":1}
+agenda/hand	{"v":1,"kind":"agenda","events":[{"title":"","starts":0,"ends":-1,"where":""}],"days":99,"empty":""}
+image/least	{"v":1,"kind":"image","image":"https://example.com/a.png","alt":"A picture"}
+image/full	{"v":1,"kind":"image","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","image":"HTTPS://example.com/comics/a%20b.png?size=2x&v=3#top","alt":"A \"graph\" \u2014 日本語","caption":"Monday 􏬥late􏬯","fit":"fit"}
+image/hand	{"v":1,"kind":"image","image":"https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","alt":" ","caption":"","fit":"crop"}
+versus/least	{"v":1,"kind":"versus","sides":[{"name":"Lisbon"},{"name":"Paris"}],"score":"0\u20130"}
+versus/full	{"v":1,"kind":"versus","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","footer":"City sensors","sides":[{"name":"Nilsen","mark":"NI","color":"accent","value":72,"text":"1:12","detail":"3rd · 41 pts","score":"1","clock":252,"lines":["Moss 23","Kahn"]},{"name":"Carter","mark":"👨\u200d👩\u200d👧x","value":0}],"score":"1\u20130","turn":2,"moving":true,"caption":"17. 􏬀b3􏬁","badge":"live"}
+versus/own-scores	{"v":1,"kind":"versus","sides":[{"name":"Iris","clock":0},{"name":"Tomas","score":"½"}],"turn":1}
+versus/hand	{"v":1,"kind":"versus","title":"Weather","icon":"☀","color":"warn","shape":"gem","tap":{"args":"full report","label":"Open the report","page":"log"},"staleAfter":7200,"refresh":60,"note":"Done","badge":"own","footer":"Source","sides":[{"name":"","mark":"","text":"","detail":"","score":"","clock":0,"lines":[""]},{"name":"B","value":0,"clock":359999}],"score":"","turn":3,"caption":""}
+versus/hand-own-badge	{"v":1,"kind":"versus","sides":[],"badge":"LIVE"}
+versus/hand-base-badge	{"v":1,"kind":"versus","badge":"base","sides":[],"caption":"last"}
+sky/least	{"v":1,"kind":"sky","rises":1800000000,"sets":1800036000}
+sky/full	{"v":1,"kind":"sky","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","rises":1800000000,"sets":1800089000,"phase":1,"waxing":true,"phases":[{"phase":1,"waxing":true,"at":1800300000},{"phase":0,"at":1800900000},{"phase":0.25,"at":1},{"phase":0.5,"at":2}]}
+sky/hand	{"v":1,"kind":"sky","rises":10,"sets":5,"waxing":true,"phases":[{"phase":0,"at":-1}]}
+media/never	

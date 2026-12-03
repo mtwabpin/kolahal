@@ -6,10 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The fields of each kind are declared once ([WidgetFields]). Here the stored form ([WidgetJson]) is
- * held to that declaration: descriptions that between them give every declared field of a kind, at
- * every level, are stored with each field and read back as the parser made them. A field the stored
- * form misses fails here, not on a phone as a card that lost it.
+ * The fields of each kind are declared once ([WidgetFields]). The stored form ([WidgetJson]) writes
+ * each with the value its entry takes from the spec ([WidgetField.stored]), and reads it back with
+ * the parser's own line. Here it is held to that declaration: descriptions that between them give
+ * every declared field of a kind, at every level, are stored with each field and read back as the
+ * parser made them. A field whose entry takes no value, or that the parser doesn't read, fails here,
+ * not on a phone as a card that lost it.
  */
 class WidgetFieldsTest {
     private fun parse(kind: WidgetKind, raw: Map<String, Any?>) = WidgetParser.parse(raw, kind, { it }, { it })
@@ -203,5 +205,16 @@ class WidgetFieldsTest {
                 assertTrue("${kind.id}: $path: not stored: $missing", missing.isEmpty())
             }
         }
+    }
+
+    /** Every field's entry takes its stored value from the spec, but `kind` (the stored form writes it) and an event's `id`. */
+    @Test
+    fun everyFieldButKindAndAnEventsIdIsStored() {
+        val all = WidgetFields.COMMON + WidgetFields.TAP + WidgetKind.forScripts.flatMap {
+            WidgetFields.ownOf(it) + WidgetFields.innerOf(WidgetFields.ownOf(it))
+        }
+        val unstored = all.filter { it.stored == null }
+        assertEquals(listOf("kind", "id"), unstored.map { it.name })
+        assertTrue(WidgetFields.EVENT.last() === unstored.last())
     }
 }

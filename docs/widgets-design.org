@@ -38,7 +38,9 @@ As designed:
 - *The description and its checks*: typed, closed, bounded, colors by role only, secrets masked,
   links checked ([[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]). The stored
   form is JSON with a format number, and the main process checks it again when it reads it
-  ([[src:widgets/WidgetSpec.kt::object WidgetJson][WidgetJson]]).
+  ([[src:widgets/WidgetSpec.kt::object WidgetJson][WidgetJson]]): with the parser's own lines, in
+  the stored form's way. Each field is written with the value its entry in
+  [[src:widgets/WidgetFields.kt::object WidgetFields][WidgetFields]] takes from the spec.
 - *The script API*: =@widget <kind> [<size>]=, =widget.show=, =widget.clear=,
   =allowed("widget")=, =event.name= ="widget"= and ="action"=, =event.widget=, and
   =device.unlocks(days)=.
@@ -1030,6 +1032,9 @@ names. What is there:
   field names: none is a Lua keyword, =status= or =notify=.
 - =WidgetSpecJsonTest= and =WidgetRoundTripTest=: the stored form. What the parser made comes
   back the same for every kind, and rubbish reads as null, not a crash.
+  =WidgetStoredFormGoldenTest= pins the stored form of 0.5.30 (test resources
+  =widgets/stored-form/=): the JSON written for each spec, key for key, and what each stored text
+  reads back as, refused ones too. =WidgetFieldsTest=: every declared field is stored and read back.
 - =WidgetSizesTest=: size to height, and which layout a box gets.
 - =WidgetModelTest=: script, built-in and further-widget lines, old lines, the backup form, what an
   older version does with a new line. =WidgetPlacementTest=, =WidgetDragTest=, =WidgetRefTest=,
