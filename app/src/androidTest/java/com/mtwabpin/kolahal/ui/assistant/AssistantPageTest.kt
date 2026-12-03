@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -453,6 +454,25 @@ class AssistantPageTest {
         compose.waitFor("the list stays") { compose.onAllNodesWithTag("conversation $id").fetchSemanticsNodes().isEmpty() }
         compose.waitForText("Scroll to the end", ms = 10_000)
         compose.onNodeWithText("Tell me everything").assertIsDisplayed()
+    }
+
+    /**
+     * While a question is typed, with the keyboard up, the title row makes room for the thread; the
+     * service and model stay. It comes back when the field lets go of the keyboard.
+     */
+    @Test
+    fun theTitleRowMakesRoomWhileTyping() {
+        show(FakeAsker())
+        compose.onNodeWithContentDescription("New conversation").assertExists()
+        compose.onNodeWithTag("assistant-ask").performClick()
+        compose.waitFor("the title row stays", ms = 10_000) {
+            compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("assistant-picker").assertExists()
+        compose.runOnUiThread { focusManager.clearFocus() }
+        compose.waitFor("the title row isn't back", ms = 10_000) {
+            compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     /** Conversations are kept: a new one starts empty, an earlier one opens where it was, and one can be deleted. */
