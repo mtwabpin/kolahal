@@ -500,11 +500,13 @@ internal fun eventRow(e: ShownEvent): Map<String, Any?> =
 
 /**
  * An unread feed item as `feeds.unread()` gives it, with the fields of an item of `rss.fetch`:
- * - `id` is the item's guid, and `date` is the date as the feed wrote it. A feed's dates have many
- *   forms, so Kolahal keeps no number for it.
+ * - `id` is the item's guid, and `date` is the date as the feed wrote it; `time` is that date in
+ *   seconds, nil when it can't be read.
  * - `feed` is the name of its feed ([feedName]).
- * - `link`, `date` and `summary` are nil when the feed gave none.
- * Kolahal's own row number and the item's read flag are left out.
+ * - `image` (an https address), `author`, `duration` (seconds) and `comments` are what the feed
+ *   gave of them.
+ * - Each of them is nil when the feed gave none.
+ * Kolahal's own row number, the fetch time and the item's read flag are left out.
  */
 internal fun feedRow(item: FeedItem, feed: String): Map<String, Any?> = mapOf(
     "id" to rowText(item.guid),
@@ -513,6 +515,11 @@ internal fun feedRow(item: FeedItem, feed: String): Map<String, Any?> = mapOf(
     "link" to item.link?.let(::rowText),
     "date" to item.publishedText?.let(::rowText),
     "summary" to item.summary?.let(::rowText),
+    "image" to item.image?.let(::rowText),
+    "author" to item.author?.let(::rowText),
+    "duration" to item.durationS,
+    "comments" to item.comments,
+    "time" to item.published?.let { it / 1000 },
 )
 
 /**

@@ -114,7 +114,7 @@ Each returns text with styles, to join with other text in a title or body. Roles
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
 | `http.cached(url, seconds?)` | A GET that reuses this script's stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
 | `http.request{ url, method, body, contentType, headers }` | Any method (JS: `http.request({ … })`). A string body is sent as text, a table / object as JSON. |
-| `rss.fetch(url)` | → `{ title, link, items }`, each item `{ title, link, id, date, summary }`. |
+| `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
 | `rss.fresh(url)` | Like `rss.fetch`, only items this script hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
 | `store.get(key)` | → string or nil/null. This script's own store, kept between runs. |
@@ -156,7 +156,7 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No
 | `notes.list(n?)` | → `[{ id, text, created }]`, newest first, 10 (up to 50). `@uses notes`. |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. `@uses reminders`. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. `@uses calendar`. |
-| `feeds.unread(n?)` | → `[{ id, feed, title, link, date, summary }]`, the user's unread feed items, 10 (up to 50); no request is made. `@uses feeds`. |
+| `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. `@uses feeds`. |
 | `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. `@uses usage`. |
 | `usage.days(n?)` | → `[minutes]` for the last `n` days (7, up to 30), oldest first; only days Android has. `@uses usage`. |
 | `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"` gives the data plan's month, adding `since`, `plan`, `pace`, `daysLeft`. `@uses usage`. |

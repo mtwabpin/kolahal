@@ -86,7 +86,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`http.get(url, headers?)`](#httpgeturl-headers) | `{ status, ok, body, headers }` |
 | [`http.request(opts)`](#httprequestopts) | same as `http.get` |
 | [`http.cached(url, seconds?)`](#httpcachedurl-seconds) | same, plus `cached` |
-| [`rss.fetch(url)`](#rssfetchurl) / [`rss.parse(xml)`](#rssparsexml) | `{ title, link, items }` |
+| [`rss.fetch(url)`](#rssfetchurl) / [`rss.parse(xml)`](#rssparsexml) | `{ title, link, icon, items }` |
 | [`rss.fresh(url)`](#rssfreshurl) | same, only unseen items |
 | [`store.get(key)` / `store.set(key, value)`](#storegetkey--storesetkey-value) | string or nil |
 | [`secrets.get(name)`](#secretsgetname) | string or nil |
@@ -104,7 +104,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`notes.list(n?)`](#noteslistn) | `[{ id, text, created }]` |
 | [`reminders.list()`](#reminderslist) | `[{ id, text, at, repeats }]` |
 | [`calendar.events(days?)`](#calendareventsdays) | `[{ id, title, starts, ends, allDay }]` |
-| [`feeds.unread(n?)`](#feedsunreadn) | `[{ id, feed, title, link, date, summary }]` |
+| [`feeds.unread(n?)`](#feedsunreadn) | `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]` |
 | [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, minutes }] }` |
 | [`usage.days(n?)`](#usagedaysn) | `[minutes]` |
 | [`usage.data(since?)`](#usagedatasince) | `{ mobile, wifi }` |
@@ -3886,7 +3886,20 @@ const r = await http.cached("https://open.er-api.com/v6/latest/USD", 6 * 3600);
 
 ## RSS and Atom
 
-A feed is returned as `{ title, link, items }`. Each item is `{ title, link, id, date, summary }`.
+A feed is returned as `{ title, link, icon, items }`. Each item is
+`{ title, link, id, date, summary, image, author, duration, comments, time }`.
+
+- `icon` is the feed's icon: its own, a small square image it names, its podcast art, or else its
+  site's `/favicon.ico`. An https address.
+- `date` is the date as the feed wrote it; `time` is that date in seconds, nil (null in JavaScript)
+  when it can't be read.
+- `image` is the item's picture, an https address: its thumbnail, a picture it attaches, its podcast
+  art, or the first picture in its text. Tiny pictures (an avatar, a tracking pixel) are left out.
+- `author` is a name, never an email address. `duration` is a podcast episode's or a video's length
+  in seconds. `comments` is the comment count, where the feed gives one.
+- An item without a title takes the start of its text (a Mastodon post).
+- Each of them is nil (null in JavaScript) when the feed gave none.
+
 `rss.fetch` and `rss.fresh` raise an error when the HTTP request fails. To show a friendly message,
 wrap them in `pcall` / `try`.
 
@@ -4359,13 +4372,13 @@ An `agenda` widget keeps the first 20 events and shows 14 days at most
 ### feeds.unread(n?)
 
 Needs `@uses feeds`. Returns the newest unread items of the [feeds](/guides/feeds/) you follow,
-the newest first: `[{ id, feed, title, link, date, summary }]`.
+the newest first: `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]`.
 
 - It reads the items Kolahal has fetched already. It makes no request and marks nothing as read.
 - `feed` is the name of the item's feed: its title, or else its site.
-- `id`, `title`, `link`, `date` and `summary` are as in an item of [`rss.fetch`](#rssfetchurl).
-  `id` is the item's guid. `date` is text, as the feed wrote it, so it is not a time in seconds.
-- `link`, `date` and `summary` are nil (null in JavaScript) when the feed gave none.
+- The other fields are as in an item of [`rss.fetch`](#rssfetchurl). `id` is the item's guid.
+  `date` is text, as the feed wrote it; `time` is that date in seconds.
+- Each field but `id`, `feed` and `title` is nil (null in JavaScript) when the feed gave none.
 - `n` is how many: 10 without it, 50 at most.
 - A row's `tap` with a `url`, like any link, needs the script's internet access.
 

@@ -380,6 +380,25 @@ class ScriptEngineTest {
         assertEquals("T:2:https://a/2:v", out)
     }
 
+    /** An item's picture, author, length, comment count and date in seconds, and the feed's icon. */
+    @Test
+    fun luaRssParseGivesPicturesAuthorsAndTimes() {
+        val out = lua(
+            """
+            local feed = rss.parse([[<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:slash="http://purl.org/rss/1.0/modules/slash/">
+              <channel><title>T</title><link>https://example.com/</link>
+              <item><title>One</title><link>https://example.com/1</link><author>show@example.com (Jane Doe)</author>
+                <pubDate>Wed, 02 Dec 2026 15:56:39 GMT</pubDate><itunes:duration>1:00</itunes:duration>
+                <slash:comments>3</slash:comments><media:thumbnail url="https://example.com/1.jpg" width="300"/></item>
+            </channel></rss>]])
+            local i = feed.items[1]
+            return string.format("%s|%s|%s|%d|%d|%d", feed.icon, i.image, i.author, i.duration, i.comments, i.time)
+            """.trimIndent(),
+            repl = false,
+        )
+        assertEquals("https://example.com/favicon.ico|https://example.com/1.jpg|Jane Doe|60|3|1796226999", out)
+    }
+
     @Test
     fun luaLogWritesContext() {
         val logs = LogRepository.get(context)
