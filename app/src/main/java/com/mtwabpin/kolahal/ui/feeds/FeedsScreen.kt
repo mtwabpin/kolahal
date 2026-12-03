@@ -447,7 +447,7 @@ private fun FeedListPage(
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
                 onClick = onAdd,
-                icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                icon = { Icon(painterResource(R.drawable.ic_add), "Add feed") },
                 text = { Text("Add feed") },
             )
         },

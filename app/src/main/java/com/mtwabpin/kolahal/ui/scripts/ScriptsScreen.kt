@@ -386,7 +386,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             floatingActionButton = {
                 SmallExtendedFloatingActionButton(
                     onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add script") },
                     text = { Text("Add script") },
                 )
             },

@@ -51,4 +51,24 @@ class LabeledIconButtonsTest {
         )
         assertEquals(unlabeled, bare)
     }
+
+    /**
+     * An extended floating button with an icon and text hides its text from screen readers: Material
+     * reads the icon's description as the button's name. So the icon says what the text says, or
+     * TalkBack says only "Button".
+     */
+    @Test
+    fun everyExtendedButtonsIconSaysItsLabel() {
+        val call = Regex("""ExtendedFloatingActionButton\(""")
+        val silent = ArrayList<String>()
+        root.walkTopDown().filter { it.extension == "kt" }.forEach { f ->
+            val lines = f.readLines()
+            lines.forEachIndexed { i, line ->
+                if (!call.containsMatchIn(line.substringBefore("//"))) return@forEachIndexed
+                val icon = lines.drop(i).take(8).firstOrNull { "icon = " in it } ?: return@forEachIndexed
+                if (", null)" in icon) silent += "${f.name}:${i + 1}"
+            }
+        }
+        assertEquals("extended buttons whose icon has no description", emptyList<String>(), silent)
+    }
 }
