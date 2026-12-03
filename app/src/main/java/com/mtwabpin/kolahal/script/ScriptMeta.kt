@@ -5,6 +5,7 @@ package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.script.ScriptMeta.value
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.widgets.WidgetIcons
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
 
@@ -24,6 +25,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * Directives that describe the script, so a script file is complete on its own (the library reads these too):
  *
  *   -- @title <text>       — its name for people: Hacker News
+ *   -- @icon <name>        — an icon name, as a widget's ([WidgetIcons]): its log lines end with it in place of its name ([icon])
  *   -- @author <name>, @version <x.y>, @tags <word>[, ...]
  *   -- @every <15m|1h|1d>, @at <HH:mm>[, ...], @notify — the timers and notifications it suggests,
  *                            set when it is added from a file or the library
@@ -39,6 +41,7 @@ object ScriptMeta {
      */
     class Parsed(private val code: String) {
         val title by lazy { title(code) }
+        val icon by lazy { icon(code) }
         val description by lazy { description(code) }
         val author by lazy { author(code) }
         val version by lazy { version(code) }
@@ -325,6 +328,14 @@ object ScriptMeta {
             .filter(ShaderValues.NAME::matches).distinct().take(ShaderValues.MAX).toList()
 
     fun title(code: String): String? = value(code, "title")
+
+    /**
+     * `@icon battery_charging_full`: the icon its log lines end with in the GUI style, in place of its
+     * name. Kolahal's own names or Material Symbols names, with `.fill` for the filled form
+     * ([WidgetIcons.isName]). Null when there is no line, or its word is no icon name: the editor's
+     * check names it ([ScriptCheck]).
+     */
+    fun icon(code: String): String? = value(code, "icon")?.takeIf(WidgetIcons::isName)
 
     fun author(code: String): String? = value(code, "author")
 

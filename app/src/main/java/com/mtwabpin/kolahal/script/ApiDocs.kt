@@ -600,6 +600,7 @@ object ApiDocs {
         Directive("at", "<HH:mm>, …", "The daily times it suggests"),
         Directive("notify", "", "Suggests allowing notifications"),
         Directive("title", "<text>", "Display name, shown in Scripts"),
+        Directive("icon", "<name>", "An icon name, as a widget's icon: its log lines end with the icon in place of its name"),
         Directive("author", "<name>", "Who wrote it"),
         Directive("version", "<x.y>", "Raise it when sharing an update"),
         Directive("tags", "<word>, …", "Search keywords"),

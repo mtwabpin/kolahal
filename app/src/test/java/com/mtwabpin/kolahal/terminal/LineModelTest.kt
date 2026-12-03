@@ -225,6 +225,23 @@ class LineModelTest {
     }
 
     /**
+     * A script with `@icon` ends its lines with the icon, its name kept for a screen reader. A
+     * notification's saved icon comes first, and without the source setting neither shows.
+     */
+    @Test
+    fun aScriptsIconTakesThePlaceOfItsName() {
+        val icons = mapOf("weather" to "sun", "Chat" to "chat")
+        fun icon(line: LogCorpus.Line, showSource: Boolean = true, saved: Boolean = false) =
+            lineModel(row(line, showSource = showSource), options, hasIcon = { saved }, scriptIcon = { icons[it] }).source
+        assertEquals(LineModel.Source.Symbol("sun", "weather"), icon(LogCorpus.scriptLine))
+        assertNull(icon(LogCorpus.scriptLine, showSource = false))
+        assertEquals(LineModel.Source.Icon("chat-icon", "Chat"), icon(LogCorpus.notification, saved = true))
+        assertEquals(LineModel.Source.Symbol("chat", "Chat"), icon(LogCorpus.notification))
+        assertNull(icon(LogCorpus.command))
+        assertTrue(lineModel(row(LogCorpus.scriptLine), options, scriptIcon = { icons[it] }).spoken(null).contains("weather"))
+    }
+
+    /**
      * A feed item's line has its site on every line, and a grey line under its
      * title with the site, its age when it is drawn and its comment count. The site is read once.
      */

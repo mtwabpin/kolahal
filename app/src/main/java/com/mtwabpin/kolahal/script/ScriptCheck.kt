@@ -6,6 +6,7 @@ package com.mtwabpin.kolahal.script
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.widgets.WidgetIcons
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
 
@@ -14,7 +15,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - a name the API doesn't have (`http.gte`),
  * - a call that needs a `@uses` line the script lacks,
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
- *   `@on notification com.example/chat`, `@widget graph`).
+ *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`).
  * These are hints, not errors. The script is saved either way.
  */
 object ScriptCheck {
@@ -24,7 +25,7 @@ object ScriptCheck {
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "gives",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "gives", "icon",
     )
 
     /** What is wrong with a `@widget <kind> [<size>]` line, whose text after `@widget` is [rest]. Null when it reads well. */
@@ -127,6 +128,11 @@ object ScriptCheck {
                     }
 
                 "widget" -> widgetIssue(rest)?.let { out += Issue(i + 1, it) }
+                "icon" -> when (val icon = rest.trim()) {
+                    "" -> out += Issue(i + 1, "@icon needs a name: Icons in the reference lists them")
+                    else -> if (!WidgetIcons.isName(icon)) out += Issue(i + 1, "@icon $icon isn't an icon name: Icons in the reference lists them")
+                }
+
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }
                     ?.let { out += Issue(i + 1, "@gives $it isn't a name: small letters, digits, - and _, at most 20") }
             }

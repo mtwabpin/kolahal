@@ -103,13 +103,15 @@ data class LineModel(
 
     /**
      * A script line's source. [Icon] is a notification's saved icon ([key]); [name] is what it
-     * stands for. [Site] is a feed item's site: its [name] starts the grey line under the title.
+     * stands for. [Symbol] is the icon a script names with `@icon` ([symbol], a widget's icon name).
+     * [Site] is a feed item's site: its [name] starts the grey line under the title.
      */
     sealed interface Source {
         val name: String
 
         data class Name(override val name: String) : Source
         data class Icon(val key: String, override val name: String) : Source
+        data class Symbol(val symbol: String, override val name: String) : Source
         data class Site(override val name: String) : Source
     }
 
@@ -197,7 +199,8 @@ data class LineOptions(val timeMode: TimeMode, val foldLines: Int)
 
 /**
  * What [row] shows and what can be tapped on it. [hasIcon] says whether a notification's icon was
- * saved under a key; without it, the line ends with its app's name. A feed item's line has a grey
+ * saved under a key; without it, the line ends with its app's name. [scriptIcon] gives the `@icon`
+ * of a script by its name, or null: a script's line ends with that icon in place of its name. A feed item's line has a grey
  * line under its title with its site, its age at [now] and its comment count ([lineAge]).
  */
 fun lineModel(
@@ -205,6 +208,7 @@ fun lineModel(
     o: LineOptions,
     now: Long = System.currentTimeMillis(),
     hasIcon: (String) -> Boolean = { false },
+    scriptIcon: (String) -> String? = { null },
 ): LineModel {
     val e = row.entry
     val ctx = e.ctx.values
@@ -237,6 +241,7 @@ fun lineModel(
     else e.source?.takeIf { words && row.showSource && e.kind == LogKind.SCRIPT }
         ?.let { name ->
             ctx[LogContext.ICON]?.takeIf(hasIcon)?.let { LineModel.Source.Icon(it, name) }
+                ?: scriptIcon(name)?.let { LineModel.Source.Symbol(it, name) }
                 ?: LineModel.Source.Name(name)
         }
     return LineModel(

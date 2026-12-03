@@ -367,6 +367,17 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
+     * The `@icon` of each script, by the script's name ([ScriptMeta.icon]): home's log ends a
+     * script's lines with it, those already there too. It follows [scriptList], off the main thread,
+     * and changes only when a script's icon or name does.
+     */
+    val scriptIcons: StateFlow<Map<String, String>> = scriptList
+        .map { list -> list.mapNotNull { s -> ScriptMeta.parse(s.code).icon?.let { s.name to it } }.toMap() }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /**
      * Kolahal's own data for the built-in widgets: todos, notes, reminders, shortcuts, what plays
      * and the calendar ([OwnData]). It reads on IO threads, and only what a card collects.
      */

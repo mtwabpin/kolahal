@@ -381,6 +381,7 @@ them, and the [library](/scripting/library/) scripts have them too.
 
 ```lua
 -- @title Hacker News
+-- @icon news
 -- @desc New front-page stories since the last run
 -- @author Your Name
 -- @version 1.2
@@ -392,6 +393,7 @@ them, and the [library](/scripting/library/) scripts have them too.
 | Line | What it does |
 | --- | --- |
 | `@title <text>` | The display name, shown above the file name. |
+| `@icon <name>` | An [icon](/scripting/api/#icons) at the end of the script's lines in the log, in place of its name: Kolahal's own names or Material Symbols Rounded names, as a widget's `icon` takes. It is drawn in the line's dim color, and a screen reader reads the script's name. The TTY style shows the name. |
 | `@desc <text>` | A one-line description, shown in `help`, suggestions and the script manager. |
 | `@author <name>`, `@version <x.y>` | Shown in the script's sheet in the script manager. |
 | `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the script from a file, a folder or the library. |

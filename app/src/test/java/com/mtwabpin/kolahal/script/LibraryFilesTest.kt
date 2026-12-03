@@ -4,6 +4,7 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -69,14 +70,32 @@ class LibraryFilesTest {
         assertEquals(BuildConfig.VERSION_NAME, emptyList<String>(), newer)
     }
 
+    /** The icon names of the font in the assets, as the app reads them, for an `@icon` line. */
+    private fun <T> withSymbols(block: () -> T): T {
+        val names = sourceFile("src/main/assets/${MaterialSymbols.NAMES_FILE}").readText()
+        MaterialSymbols.install { names }
+        return try {
+            block()
+        } finally {
+            MaterialSymbols.install { null }
+        }
+    }
+
     /** Nothing the editor would point out on saving one. */
     @Test
-    fun nothingToPointOut() {
+    fun nothingToPointOut() = withSymbols {
         for ((f, lang) in files) assertEquals(
             f.name,
             emptyList<ScriptCheck.Issue>(),
             ScriptCheck.check(f.readText(), lang)
         )
+    }
+
+    /** charge-reminder's log lines end with a charging battery in place of its name. */
+    @Test
+    fun chargeReminderHasAnIcon() = withSymbols {
+        val code = files.single { it.first.name == "charge-reminder.lua" }.first.readText()
+        assertEquals("battery_charging_full", ScriptMeta.icon(code))
     }
 
     /** Each `@option` is read, and each `options.<name>` read is declared: a typo would be nil. */

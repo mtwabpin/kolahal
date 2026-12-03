@@ -1,5 +1,6 @@
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import org.junit.Assert.assertEquals
@@ -10,6 +11,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScriptMetaTest {
+    /**
+     * `@icon` takes a widget's icon names: Kolahal's own, or the font's with or without `.fill`.
+     * Any other word is no icon, so the line ends with the script's name; the editor's check names it.
+     */
+    @Test
+    fun anIconLineTakesIconNames() {
+        MaterialSymbols.install { "battery_charging_full e1a3\nrocket_launch eb9b\n" }
+        try {
+            assertEquals("battery", ScriptMeta.icon("-- @icon battery\nlog(1)"))
+            assertEquals("battery_charging_full", ScriptMeta.icon("-- @title Charge\n-- @icon battery_charging_full"))
+            assertEquals("rocket_launch.fill", ScriptMeta.icon("// @icon rocket_launch.fill\nlog(1);"))
+            assertEquals("battery", ScriptMeta.parse("-- @icon battery  \n").icon)
+            assertNull(ScriptMeta.icon("-- @icon sunn"))
+            assertNull(ScriptMeta.icon("-- @icon 🔋"))
+            assertNull(ScriptMeta.icon("-- @icon"))
+            assertNull(ScriptMeta.icon("log(1)"))
+            assertEquals(
+                "@icon sunn isn't an icon name: Icons in the reference lists them",
+                ScriptCheck.check("-- @icon sunn\nlog(1)", com.mtwabpin.kolahal.data.ScriptLang.LUA).single().text,
+            )
+            assertEquals(
+                "@icon needs a name: Icons in the reference lists them",
+                ScriptCheck.check("-- @icon\nlog(1)", com.mtwabpin.kolahal.data.ScriptLang.LUA).single().text,
+            )
+            assertTrue(ScriptCheck.check("-- @icon rocket_launch.fill\n-- @icon bolt\nlog(1)", com.mtwabpin.kolahal.data.ScriptLang.LUA).isEmpty())
+        } finally {
+            MaterialSymbols.install { null }
+        }
+    }
+
     @Test
     fun luaSingleEvent() =
         assertEquals(listOf("unlock"), ScriptMeta.events("-- @on unlock\nlog('hi')"))

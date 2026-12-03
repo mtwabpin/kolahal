@@ -95,6 +95,7 @@ import com.mtwabpin.kolahal.terminal.lineAge
 import com.mtwabpin.kolahal.terminal.lineModel
 import com.mtwabpin.kolahal.terminal.plainOf
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import kotlinx.coroutines.Dispatchers
@@ -245,8 +246,16 @@ internal suspend fun PointerInputScope.detectLineSwipe(
 }
 
 /**
+ * The `@icon` of each script, by the script's name ([com.mtwabpin.kolahal.script.ScriptMeta.icon]).
+ * Home provides it from the scripts already read, so a line's icon costs no file read; without it,
+ * script lines end with their names.
+ */
+internal val LocalScriptIcons = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
+
+/**
  * [row]'s [LineModel], kept while the row and [options] stay the same. Whether a notification's
- * icon was saved is read on each composition: it may be saved after its line shows.
+ * icon was saved is read on each composition: it may be saved after its line shows. A script's
+ * `@icon` ([LocalScriptIcons]) applies to its lines already in the log too.
  */
 @Composable
 internal fun rememberLineModel(row: LogRow.Entry, options: LineOptions): LineModel {
@@ -256,7 +265,10 @@ internal fun rememberLineModel(row: LogRow.Entry, options: LineOptions): LineMod
     // A feed item's line says its age: it is made again when that changes. Only such a line reads
     // the clock, so the others aren't drawn again each minute.
     val now = if (LogContext.PUBLISHED in row.entry.ctx.values) HomeClock.now.time else 0L
-    return remember(row, options, iconSaved, lineAge(row.entry, now)) { lineModel(row, options, now) { iconSaved } }
+    val scriptIcon = row.entry.source?.let { LocalScriptIcons.current[it] }
+    return remember(row, options, iconSaved, scriptIcon, lineAge(row.entry, now)) {
+        lineModel(row, options, now, hasIcon = { iconSaved }, scriptIcon = { scriptIcon })
+    }
 }
 
 /**
@@ -311,9 +323,15 @@ fun LogLine(
     val haptics = LocalHapticFeedback.current
     val gutterColor = gutterColor(model.gutter)
     val context = LocalContext.current
-    // On a notification line, the saved status-bar icon replaces the app name at the end.
-    val iconKey = (model.source as? LineModel.Source.Icon)?.key
-    val inline = remember(iconKey) { iconKey?.let(::notifIconContent) ?: emptyMap() }
+    // On a notification line, the saved status-bar icon replaces the app name at the end; on a
+    // script's line, its `@icon` does.
+    val inline = remember(model.source) {
+        when (val src = model.source) {
+            is LineModel.Source.Icon -> notifIconContent(src.key)
+            is LineModel.Source.Symbol -> scriptIconContent(src.symbol)
+            else -> emptyMap()
+        }
+    }
 
     // log.line-height also sets the padding above and below a line:
     // - up to 3dp on each side;
@@ -1039,6 +1057,15 @@ internal fun NotifIcon(key: String) {
             modifier = Modifier.fillMaxSize()
         )
     }
+}
+
+/**
+ * A script's `@icon` at the end of its line ([LineModel.Source.Symbol]): the widget icon of that
+ * name, in the dim color as a notification's icon is ([NotifIcon]), filling its place in the text.
+ */
+@Composable
+internal fun ScriptIcon(symbol: String) {
+    WidgetIconText(symbol, Term.text, Term.dim, modifier = Modifier.fillMaxSize())
 }
 
 /**
