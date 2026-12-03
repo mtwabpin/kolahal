@@ -225,7 +225,7 @@ class LineModelTest {
     }
 
     /**
-     * A feed item's line has its site (with its icon) on every line, and a grey line under its
+     * A feed item's line has its site on every line, and a grey line under its
      * title with the site, its age when it is drawn and its comment count. The site is read once.
      */
     @Test
@@ -235,7 +235,7 @@ class LineModelTest {
         fun feed(at: Long, showSource: Boolean = true) =
             lineModel(row(LogCorpus.feedItem, showSource = showSource), options, at)
         val m = feed(now)
-        assertEquals(LineModel.Source.Site("https://kolahal.example/icon.png", "The Verge"), m.source)
+        assertEquals(LineModel.Source.Site("The Verge"), m.source)
         assertEquals(m.source, feed(now, showSource = false).source)
         val w = m.body as LineModel.Body.Words
         assertEquals(listOf("EU agrees on rules for phone batteries"), w.texts(Para.Role.TITLE))

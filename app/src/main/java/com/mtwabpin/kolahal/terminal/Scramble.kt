@@ -112,7 +112,7 @@ data class Scramble(val seed: Long) {
             when (key) {
                 in KEPT -> out[key] = value
                 LogContext.PHOTO -> Unit
-                LogContext.ICON, LogContext.SITE_ICON -> out[key] = PICTURE
+                LogContext.ICON -> out[key] = PICTURE
                 LogContext.IMAGE -> out[key] = PICTURE + text(value, salt)
                 LogContext.ACTIONS -> out[key] = actions(value, salt)
                 else -> out[key] = text(value, salt)

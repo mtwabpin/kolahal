@@ -123,12 +123,12 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         item.title,
                         source,
                         // An item each: a long title wraps, and the gap keeps the items apart. Its
-                        // site's icon, its age and its comment count show with it.
+                        // site, its age and its comment count show with it.
                         LogContext.of(
                             LogContext.URL to item.link,
                             LogContext.COPY to item.title,
                             CTX_ITEM to item.id.toString()
-                        ) + FeedWords.lineContext(item, feed.icon) + feedCtx + LogContext.ITEM,
+                        ) + FeedWords.lineContext(item) + feedCtx + LogContext.ITEM,
                         ts,
                     )
                 }
