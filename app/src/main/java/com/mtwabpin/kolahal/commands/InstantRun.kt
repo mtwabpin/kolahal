@@ -89,6 +89,7 @@ object InstantRun {
      * - [isOn] says whether the app's profile is on. Personal always is. A paused work profile
      *   or private space is not.
      * - [guiPages] are the pages `gui` offers now ([wholeLine]).
+     * - [tty]: home is in the tty style, where an alias never stands for a screen's name ([canRun]).
      */
     fun <A> target(
         text: String,
@@ -101,6 +102,7 @@ object InstantRun {
         scriptCommands: Collection<String>,
         isOn: (A) -> Boolean = { false },
         guiPages: Collection<String> = emptyList(),
+        tty: Boolean = true,
     ): Target<A>? {
         if (mode == OFF) return null
         // A line of several commands (`wifi on && spot…`) always waits for Enter.
@@ -135,7 +137,7 @@ object InstantRun {
             nameMatches.isEmpty() -> otherApps.singleOrNull()?.let { Target.App(it) }
             nameMatches.size == 1 && otherApps.isEmpty() -> {
                 val name = nameMatches[0]
-                if (canRun(name, commands, aliases, scriptCommands)) Target.Command(name) else null
+                if (canRun(name, commands, aliases, scriptCommands, tty = tty)) Target.Command(name) else null
             }
 
             else -> null
@@ -208,7 +210,10 @@ object InstantRun {
 
     /**
      * Returns whether a whole command line (for example, one tapped in the history) may run without Enter.
-     * - Aliases are expanded the way the dispatcher does: chained, and safe against cycles.
+     * - Aliases are expanded the way the dispatcher does: chained, safe against cycles, and never a
+     *   built-in name of the style ([tty], [TtyCommands.reserved]). An alias that stands for several
+     *   commands (`morning = wifi on && clear`) waits for Enter, and so does one that ends in a
+     *   sensitive command.
      * - A word that is not a command runs only if [isApp] says it names an app.
      */
     fun canRun(
@@ -217,21 +222,25 @@ object InstantRun {
         aliases: Map<String, String>,
         scriptCommands: Collection<String>,
         tapped: Boolean = false,
+        tty: Boolean = true,
         isApp: (String) -> Boolean = { false },
     ): Boolean {
         // Several commands (a tapped `wifi on && feed read`) wait for Enter.
         if (Chains.AND in line) return false
+        val reserved = TtyCommands.reserved(tty)
         var current = line.trim()
         val seen = HashSet<String>()
         while (true) {
             val head = current.substringBefore(' ').lowercase()
+            if (head in reserved) break
             val expansion = aliases[head] ?: break
             if (!seen.add(head) || seen.size > 5) return false
             current = (expansion + " " + current.substringAfter(' ', "")).trim()
+            if (Chains.separators(current).isNotEmpty()) return false
         }
         val parts = current.split(Regex("\\s+"))
         val head = canonical(parts.firstOrNull() ?: return false)
-        if (head.isEmpty() || (head in CommandCatalog.SENSITIVE && !(tapped && head in TAP_OK))) return false
+        if (head.isEmpty() || (sensitiveCommand(CommandParsing.spaces(current), tty) && !(tapped && head in TAP_OK))) return false
         // Script commands are in [commands] only when their usage is known (ScriptMeta.usage).
         val usage = commands[head] ?: return head !in scriptCommands && isApp(current)
         // A bare command runs only if it takes no arguments at all. `contacts` must still accept `contacts bob`.

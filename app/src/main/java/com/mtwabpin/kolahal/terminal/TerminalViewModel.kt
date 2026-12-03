@@ -900,7 +900,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             text, config[Keys.LAUNCH_INSTANT], config[Keys.LAUNCH_INSTANT_MIN],
             rankedApps = { appsRepo.searchRanked(it) }, appLabel = { it.label },
             commands = usages(), aliases = appPrefs.aliases(), scriptCommands = offeredScripts(),
-            isOn = { !it.profile.quiet }, guiPages = guiPages(),
+            isOn = { !it.profile.quiet }, guiPages = guiPages(), tty = HomeStyles.ttyNow(config),
         )
 
         override fun runsOnTap(line: String) = this@TerminalViewModel.runsOnTap(line)
@@ -932,7 +932,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 usages(),
                 appPrefs.aliases(),
                 offeredScripts(),
-                tapped = true
+                tapped = true,
+                tty = HomeStyles.ttyNow(config),
             ) { name ->
                 appsRepo.searchRanked(name).firstOrNull()?.second == 0
             } || InstantRun.wholeLine(line, usages(), appPrefs.aliases(), guiPages()))
