@@ -29,6 +29,28 @@ class TimeFormatsTest {
         assertEquals("9:05 AM", TimeFormats.clockFormat(clock24 = false, Locale.US).format(morning))
     }
 
+    /** A feed item's age: now, minutes, hours, days, then the day, with the year only in another year. */
+    @Test
+    fun anAgeStepsFromMinutesToTheDay() {
+        val utc = java.time.ZoneId.of("UTC")
+        val now = LocalDateTime.of(2026, 12, 10, 12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        fun ago(minutes: Long) = TimeFormats.age(now - minutes * 60_000, now, utc, Locale.UK)
+        assertEquals("now", ago(0))
+        assertEquals("now", TimeFormats.age(now + 5 * 60_000, now, utc, Locale.UK))
+        assertEquals("1 min", ago(1))
+        assertEquals("12 min", ago(12))
+        assertEquals("59 min", ago(59))
+        assertEquals("1 h", ago(60))
+        assertEquals("2 h", ago(150))
+        assertEquals("23 h", ago(24 * 60 - 1))
+        assertEquals("1 d", ago(24 * 60))
+        assertEquals("3 d", ago(3 * 24 * 60 + 5))
+        assertEquals("6 d", ago(7 * 24 * 60 - 1))
+        assertEquals("3 Dec", ago(7 * 24 * 60))
+        val lastYear = LocalDateTime.of(2025, 12, 3, 9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        assertEquals("3 Dec 2025", TimeFormats.age(lastYear, now, utc, Locale.UK))
+    }
+
     @Test
     fun theDayIsShort() {
         assertEquals("Tue 20 Oct", TimeFormats.dayFormat(Locale.UK).format(today))

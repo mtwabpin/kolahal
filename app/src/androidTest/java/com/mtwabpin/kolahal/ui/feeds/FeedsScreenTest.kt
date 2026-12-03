@@ -449,6 +449,31 @@ class FeedsScreenTest {
         compose.waitFor("read by its action") { repo.unreadCount(f.id) == 1 }
     }
 
+    /**
+     * An item shows its age ("2 h"), not the feed's date text; the text when the feed's date can't be
+     * read; and when it was fetched when the feed gave none.
+     */
+    @Test
+    fun anItemShowsItsAge() {
+        val f = feed("KT Alpha")
+        val now = System.currentTimeMillis()
+        repo.insertItems(
+            f.id, listOf(
+                FeedRepository.NewItem("a1", "KT aged", null, "Wed, 02 Dec 2026 15:56:39 GMT", null, published = now - 2 * 3_600_000L - 60_000),
+                FeedRepository.NewItem("a2", "KT odd date", null, "sometime last week", null),
+                FeedRepository.NewItem("a3", "KT undated", null, null, null),
+            )
+        )
+        show()
+        compose.waitForText("KT Alpha")
+        compose.onNodeWithText("KT Alpha").performClick()
+        compose.waitForText("KT aged")
+        compose.onNodeWithText("2 h", substring = true).assertExists()
+        compose.onNodeWithText("Wed, 02 Dec 2026 15:56:39 GMT", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("sometime last week", substring = true).assertExists()
+        compose.onNodeWithText("now", substring = true).assertExists()
+    }
+
     /** An item without a link says so, and counts as read. */
     @Test
     fun anItemWithoutALinkSaysSo() {

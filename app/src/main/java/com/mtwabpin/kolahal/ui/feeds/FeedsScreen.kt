@@ -50,6 +50,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,6 +78,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
@@ -113,6 +115,7 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -777,6 +780,13 @@ private fun FeedItemsPage(
     ) {
         repo.items(feedId = feed.id, limit = ITEM_LIMIT)
     }
+    // The items' ages ("12 min") move on while the page is open.
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000)
+            value = System.currentTimeMillis()
+        }
+    }
     val list = items
     GuiListPage(
         title = { Text(feed.displayTitle(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -809,6 +819,7 @@ private fun FeedItemsPage(
                 item,
                 i,
                 list.size,
+                now,
                 onClick = { onOpenItem(item) },
                 onToggleRead = { onToggleRead(item) })
         }
@@ -819,7 +830,8 @@ private fun FeedItemsPage(
 }
 
 /**
- * One feed item.
+ * One feed item. Its time is its age at [now] ([TimeFormats.age]): when it was published, or else
+ * the feed's own date text when it can't be read, or else when it was fetched.
  * - A tap opens it.
  * - A swipe in either direction marks it read, or unread if it is already read. The row moves
  *   back when released.
@@ -830,10 +842,13 @@ private fun ItemRow(
     item: FeedItem,
     index: Int,
     count: Int,
+    now: Long,
     onClick: () -> Unit,
     onToggleRead: () -> Unit
 ) {
-    val date = item.publishedText?.takeIf { it.isNotBlank() } ?: relative(item.fetchedAt)
+    val date = item.published?.let { TimeFormats.age(it, now) }
+        ?: item.publishedText?.takeIf { it.isNotBlank() }
+        ?: TimeFormats.age(item.fetchedAt, now)
     val shapes = segShapes(index, count)
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
