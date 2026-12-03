@@ -17,12 +17,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.feeds.FeedWords
@@ -74,6 +78,50 @@ internal fun ItemThumbnail(image: ImageBitmap?, duration: Long?) {
                     .testTag("feed-thumbnail"),
             )
             if (duration != null) DurationBadge(duration, Modifier.padding(3.dp))
+        }
+    }
+}
+
+/**
+ * A feed's icon ([url], a feed's own icon or its site's favicon), [size] square and rounded. With
+ * no icon, or while it loads, or when it can't be loaded: the first letter of [name] on a container
+ * color. [enabled] false (a feed switched off) shows it faded. A screen reader skips it: the
+ * feed's name is next to it.
+ */
+@Composable
+internal fun FeedIcon(url: String?, name: String, size: Dp, enabled: Boolean = true) {
+    val image = url?.let { rememberFeedPicture(it, size) }?.getOrNull()
+    val shape = if (size < 24.dp) MaterialTheme.shapes.extraSmall else MaterialTheme.shapes.small
+    Box(
+        Modifier
+            .size(size)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(shape)
+            .background(
+                if (image != null) MaterialTheme.colorScheme.surfaceContainerHighest
+                else MaterialTheme.colorScheme.primaryContainer
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(size)
+                    .testTag("feed-icon"),
+            )
+        } else {
+            val letter = name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar() ?: '#'
+            Text(
+                letter.toString(),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
+                fontSize = with(LocalDensity.current) { (size * 0.55f).toSp() },
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics { testTag = "feed-letter" },
+            )
         }
     }
 }
