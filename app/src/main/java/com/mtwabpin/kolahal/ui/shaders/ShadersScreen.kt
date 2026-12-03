@@ -217,7 +217,7 @@ fun ShadersScreen(
                 SmallExtendedFloatingActionButton(
                     modifier = Modifier.graphicsLayer { alpha = shown.value },
                     onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add shader") },
                     text = { Text("Add shader") },
                 )
             },

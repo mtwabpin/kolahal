@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -486,12 +487,12 @@ class AssistantPageTest {
         show(asker)
         ask("Tell me everything")
         waitIdle(asker, 1)
-        compose.waitForText("Scroll to the end", ms = 10_000)
+        compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
         compose.waitFor("the question isn't in view") {
             runCatching { compose.onNodeWithText("Tell me everything").assertIsDisplayed() }.isSuccess
         }
-        compose.onNodeWithText("Scroll to the end").performClick()
-        compose.waitFor("not at the end") { compose.onAllNodesWithText("Scroll to the end").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Scroll to the end").performClick()
+        compose.waitFor("not at the end") { compose.onAllNodesWithContentDescription("Scroll to the end").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Copy").assertIsDisplayed()
 
         compose.waitFor("not kept") { store.list().size == 1 }
@@ -501,7 +502,7 @@ class AssistantPageTest {
         compose.waitForNode(hasTestTag("conversation $id"))
         compose.onNodeWithTag("conversation $id").performClick()
         compose.waitFor("the list stays") { compose.onAllNodesWithTag("conversation $id").fetchSemanticsNodes().isEmpty() }
-        compose.waitForText("Scroll to the end", ms = 10_000)
+        compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
         compose.onNodeWithText("Tell me everything").assertIsDisplayed()
     }
 

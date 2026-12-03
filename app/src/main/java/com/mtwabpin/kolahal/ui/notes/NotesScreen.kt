@@ -110,7 +110,7 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
                 onClick = actions::openNew,
-                icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                icon = { Icon(painterResource(R.drawable.ic_add), "New note") },
                 text = { Text("New note") },
             )
         },

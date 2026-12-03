@@ -77,7 +77,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
             floatingActionButton = {
                 SmallExtendedFloatingActionButton(
                     onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add source") },
                     text = { Text("Add source") },
                 )
             },

@@ -305,7 +305,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     if (more) SmallExtendedFloatingActionButton(
                         onClick = { scope.launch { toEnd() } },
                         text = { Text("Scroll to the end") },
-                        icon = { Icon(painterResource(R.drawable.ic_arrow_down), null) },
+                        icon = { Icon(painterResource(R.drawable.ic_arrow_down), "Scroll to the end") },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     )
                 }
