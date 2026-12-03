@@ -5,9 +5,13 @@ package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -25,12 +29,16 @@ class Notices(private val logs: LogRepository) {
     private val _current = MutableStateFlow<Notice?>(null)
     private val seq = AtomicLong()
 
+    // The log is a database: written off the main thread, one line at a time so they keep their order.
+    // Not the view model's scope: a notice shown as the window closes (onCleared) is still written.
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
     /** The last message, for the page's snackbar. */
     val current: StateFlow<Notice?> = _current.asStateFlow()
 
     /** Shows [text], with Undo when [undo] is given, and writes it in the log. */
     fun show(text: String, undo: (() -> Unit)? = null) {
         _current.value = Notice(text, seq.incrementAndGet(), undo)
-        logs.add(LogKind.INFO, text)
+        writes.launch { logs.add(LogKind.INFO, text) }
     }
 }

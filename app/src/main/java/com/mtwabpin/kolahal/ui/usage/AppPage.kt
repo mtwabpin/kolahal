@@ -59,7 +59,8 @@ private class Extras(
  *   doesn't tell);
  * - its storage now, and whether Android marks it inactive now.
  *
- * The data, storage and state are read here, off the main thread. Back returns to the list.
+ * The data, storage and state are read here, off the main thread, and again when [starts] changes
+ * (the window came back). Back returns to the list.
  */
 @Composable
 internal fun AppPage(
@@ -70,9 +71,10 @@ internal fun AppPage(
     level: Level,
     words: AndroidBuckets.Words,
     use: BucketEvents.Use?,
+    starts: Int,
     onBack: () -> Unit,
 ) {
-    val read by produceIo<Extras?>(null, source, app.pkg, bucket.start, bucket.end, what = "Usage app page") {
+    val read by produceIo<Extras?>(null, source, app.pkg, bucket.start, bucket.end, starts, what = "Usage app page") {
         Extras(
             app.pkg,
             bucket.start,

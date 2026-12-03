@@ -22,6 +22,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.R
@@ -111,6 +114,9 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     // Asked again when the screen comes back, as from Android's page where usage access is allowed.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val granted = remember(lifecycle, source) { source.granted() }
+    // Counts the window's starts: it stays in Recents, so each return (from Recents, or `gui usage`) reads again.
+    var starts by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { starts++ }
     var level by rememberSaveable { mutableStateOf(Level.DAYS) }
     // The picked bucket, by its start; null: the newest.
     var picked by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -122,14 +128,14 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     val listState = rememberLazyListState()
 
     // One read of the interval: every bucket's numbers come from it.
-    val read by produceIo<Shown?>(null, source, level, granted, what = "Usage buckets") {
+    val read by produceIo<Shown?>(null, source, level, granted, starts, what = "Usage buckets") {
         if (!granted) null
         else {
             val now = System.currentTimeMillis()
             Shown(level, AndroidBuckets.buckets(source.read(level), source::name), now)
         }
     }
-    val oldest by produceIo<Oldest?>(null, source, granted, what = "Usage event log") {
+    val oldest by produceIo<Oldest?>(null, source, granted, starts, what = "Usage event log") {
         if (!granted) null else Oldest(source.oldestEvent())
     }
     // The last read stays while the next one runs: one of another interval isn't shown as this one.
@@ -137,7 +143,7 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     val bucket = shown?.buckets?.let { list -> list.firstOrNull { it.start == picked } ?: list.firstOrNull() }
     val covered = bucket != null && oldest != null && BucketEvents.covers(oldest?.at, bucket)
     // The events of the picked bucket alone, and only where the log covers it.
-    val use by produceIo<BucketEvents.Use?>(null, source, bucket, covered, what = "Usage events") {
+    val use by produceIo<BucketEvents.Use?>(null, source, bucket, covered, starts, what = "Usage events") {
         if (bucket == null || !covered) null
         else BucketEvents.use(source.events(BucketEvents.readFrom(bucket), bucket.end), bucket)
     }
@@ -157,6 +163,7 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
         level = level,
         words = words,
         use = bucketUse,
+        starts = starts,
         onBack = { page = null },
     )
     else UsageList(
