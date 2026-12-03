@@ -3,8 +3,9 @@
 // @desc Wikipedia summary: wikipedia <topic> (no topic: a random article)
 // @usage [<topic>]
 // @title Wikipedia
+// @icon book
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @requires 0.5.0
 // @option lang en The language edition: en, de, hi, simple…
 //

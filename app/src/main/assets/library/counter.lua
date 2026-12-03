@@ -3,8 +3,9 @@
 -- @desc A count for each day, such as glasses of water, toward a target if you set one: a widget. counter [add|undo]
 -- @usage [add|undo]
 -- @title Daily counter
+-- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @widget buttons 2x1
 -- @option name Water What you count
 -- @option unit glasses What you count it in, such as glasses or cups; empty for none

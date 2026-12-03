@@ -3,8 +3,9 @@
 // @desc Top posts today: reddit [subreddit] (default: its subreddit option, android)
 // @usage [<subreddit>]
 // @title Reddit top posts
+// @icon forum
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @requires 0.5.0
 // @option subreddit android Default subreddit
 // @option posts 5 How many posts it shows, up to 25

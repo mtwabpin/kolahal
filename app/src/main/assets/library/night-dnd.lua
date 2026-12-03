@@ -1,8 +1,9 @@
 -- night-dnd.lua — Do Not Disturb for the night: on at 11 PM, off at 7 AM. No network.
 -- @desc Do Not Disturb on at 11 PM and off at 7 AM; if you turned it on yourself, it does nothing
 -- @title Night Do Not Disturb
+-- @icon dnd
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @requires 0.5.0
 -- @at 23:00, 07:00
 -- @uses dnd

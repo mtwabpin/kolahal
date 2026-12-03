@@ -1,7 +1,8 @@
 -- @title Template: logs
+-- @icon terminal
 -- @desc Every kind of line a script can log, each with the code that makes it: copy what you need
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @tags template
 -- @requires 0.5.0

@@ -1,8 +1,9 @@
 -- data-month.lua — your mobile data this month, against your plan. No network.
 -- @title Data this month
+-- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget progress 2x1
 -- @uses usage
 -- @tags data, usage, progress

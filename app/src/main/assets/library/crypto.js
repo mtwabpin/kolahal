@@ -3,8 +3,9 @@
 // @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options)
 // @usage [<ids…>] [--vs <currency>]
 // @title Crypto prices
+// @icon currency_bitcoin
 // @author Kolahal
-// @version 1.1
+// @version 1.2
 // @requires 0.5.9
 // @widget list 2x2
 // @every 30m

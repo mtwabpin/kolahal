@@ -3,8 +3,9 @@
 // @desc A random quote; long-press to copy it
 // @usage
 // @title Quote of the day
+// @icon quote
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @requires 0.5.9
 // @widget text 2x2
 // @at 08:00

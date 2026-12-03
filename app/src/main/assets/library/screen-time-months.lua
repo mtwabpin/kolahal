@@ -1,8 +1,9 @@
 -- screen-time-months.lua — your screen time a day, a bar for each of Android's months. No network.
 -- @title Screen time by month
+-- @icon hourglass_bottom
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget chart 2x2
 -- @uses usage
 -- @tags screen time, usage, chart
