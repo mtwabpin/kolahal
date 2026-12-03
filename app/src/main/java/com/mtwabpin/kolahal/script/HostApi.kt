@@ -40,7 +40,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   notify(title, body, ctx)    -> post a notification (if enabled for the script)
  *   http.get(url, headers)      -> { status, ok, body, headers }
  *   http.request(opts)          -> same, opts = { url, method, body, headers, contentType }
- *   rss.fetch(url) / rss.parse(xml) -> { title, link, items = [{ title, link, id, date, summary }] }
+ *   rss.fetch(url) / rss.parse(xml) -> { title, link, icon, items = [{ title, link, id, date, summary,
+ *                                    image, author, duration, comments, time }] }
  *   rss.fresh(url)              -> like fetch, but only items that no earlier call returned
  *   store.get(key) / store.set(key, value) -> persistent strings, per script
  *   device.dnd() / device.setDnd(mode), device.work() / device.setWork(on) -> Do Not Disturb, the work profile

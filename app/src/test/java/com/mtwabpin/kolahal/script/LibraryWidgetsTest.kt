@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -932,17 +933,16 @@ class LibraryWidgetsTest {
 
     /**
      * A feed item's own picture (here an RSS `media:thumbnail`) is its row's `image`; an item with
-     * none has no picture. Only an https one counts. `image` needs Kolahal 0.5.28, so it asks for it.
+     * none has no picture. rss.parse gives it as `image`, an https address, from Kolahal 0.5.31, so
+     * the script asks for that version.
      */
     @Test
     fun headlinesPictures() {
         val code = sourceFile("src/main/assets/library/headlines.js").readText()
-        assertEquals("0.5.28", ScriptMeta.requires(code))
-        assertTrue(code.contains("\"media:thumbnail\": a.url,"))
-        assertTrue(code.contains("if (src && src.length <= 2000 && /^https:\\/\\/\\S+\$/i.test(src)) return src;"))
-        assertTrue(code.contains("if (pictures[i]) row.image = pictures[i];"))
-        // An "<item>" quoted in CDATA or a comment starts no item: they go before the items are split, as rss.parse reads none there.
-        assertTrue(code.contains("const pictures = xml.replace(/<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<!--[\\s\\S]*?-->/g, \"\").split("))
+        assertEquals("0.5.31", ScriptMeta.requires(code))
+        assertTrue(code.contains("if (it.image && it.image.length <= 2000) row.image = it.image;"))
+        // It reads no XML of its own.
+        assertFalse(code.contains("matchAll"))
         // <item><title>A story</title><media:thumbnail url="https://img.example/a.jpg"/></item>
         // <item><title>Plain</title></item>
         val spec = parse(

@@ -36,8 +36,11 @@ object RssParser {
         /** [date] in milliseconds since 1970 ([FeedFields.date]), or null when it can't be read. */
         val published: Long? = null,
     ) {
+        /** The item for a script: [published] as `time`, in seconds, as the other times scripts get. */
         fun toMap(): Map<String, Any?> = mapOf(
             "title" to title, "link" to link, "id" to id, "date" to date, "summary" to summary,
+            "image" to image, "author" to author, "duration" to duration, "comments" to comments,
+            "time" to published?.let { it / 1000 },
         )
     }
 
@@ -49,7 +52,7 @@ object RssParser {
         val icon: String? = null,
     ) {
         fun toMap(): Map<String, Any?> = mapOf(
-            "title" to title, "link" to link, "items" to items.map { it.toMap() },
+            "title" to title, "link" to link, "icon" to icon, "items" to items.map { it.toMap() },
         )
     }
 

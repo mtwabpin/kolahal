@@ -113,7 +113,12 @@ class ScriptListsTest {
                     "New $mark",
                     "https://example.com/new",
                     "Sat, 14 Nov 2026 10:00:00 GMT",
-                    "A summary"
+                    "A summary",
+                    image = "https://example.com/new.jpg",
+                    author = "Jane Doe",
+                    durationS = 1478,
+                    comments = 12,
+                    published = 1_794_650_400_000,
                 ),
                 FeedRepository.NewItem("old-$mark", "Old $mark", null, null, null),
             ),
@@ -450,6 +455,11 @@ class ScriptListsTest {
         assertEquals(
             "true",
             lua("local i = feeds.unread(1)[1]; return i ~= nil and i.feed ~= nil and i.id ~= nil")
+        )
+        // Its picture, author, length, comment count and date in seconds.
+        assertEquals(
+            "https://example.com/new.jpg|Jane Doe|1478|12|1794650400",
+            js("feeds.unread(50).filter(i => i.feed === 'Feed $mark').map(i => [i.image, i.author, i.duration, i.comments, i.time].join('|')).join(';')")
         )
         assertEquals(1, feeds.unreadCount(feed.id))
         // The feed's address is in no field.

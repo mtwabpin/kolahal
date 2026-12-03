@@ -278,32 +278,32 @@ object ApiDocs {
         ApiDoc("rss", "rss", "Feeds: fetch, fresh, parse", kind = NS),
         ApiDoc(
             "rss.fetch",
-            "rss.fetch(url) -> { title, link, items }",
+            "rss.fetch(url) -> { title, link, icon, items }",
             "Download and parse an RSS/Atom feed",
             LUA
         ),
         ApiDoc(
             "rss.fetch",
-            "await rss.fetch(url) -> { title, link, items }",
+            "await rss.fetch(url) -> { title, link, icon, items }",
             "Download and parse an RSS/Atom feed",
             JS
         ),
         ApiDoc(
             "rss.fresh",
-            "rss.fresh(url) -> { title, link, items }",
+            "rss.fresh(url) -> { title, link, icon, items }",
             "Only items not returned before; marked seen if the run succeeds",
             LUA
         ),
         ApiDoc(
             "rss.fresh",
-            "await rss.fresh(url) -> { title, link, items }",
+            "await rss.fresh(url) -> { title, link, icon, items }",
             "Only items not returned before; marked seen if the run succeeds",
             JS
         ),
         ApiDoc(
             "rss.parse",
-            "rss.parse(xml) -> { title, link, items = [{ title, link, id, date, summary }] }",
-            "Parse feed XML"
+            "rss.parse(xml) -> { title, link, icon, items = [{ title, link, id, date, summary, image, author, duration, comments, time }] }",
+            "Parse feed XML. image and icon are https addresses; duration and time are seconds; date is the feed's own text"
         ),
 
         ApiDoc("store", "store", "Persistent per-script strings: get, set", kind = NS),
@@ -421,7 +421,7 @@ object ApiDocs {
         ApiDoc("feeds", "feeds", "The feeds you follow: unread", kind = NS),
         ApiDoc(
             "feeds.unread",
-            "feeds.unread(n?=10) -> [{ id, feed, title, link, date, summary }]",
+            "feeds.unread(n?=10) -> [{ id, feed, title, link, date, summary, image, author, duration, comments, time }]",
             "The unread items of your feeds, newest first, up to 50, as Kolahal fetched them: no request is made, and nothing is marked read (needs @uses feeds)"
         ),
 

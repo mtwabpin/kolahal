@@ -258,9 +258,19 @@ class HostDataTest {
         false
     )
 
-    /** A feed item has the fields of an item of `rss.fetch`, and the name of its feed. What the feed left out is nil. */
+    /**
+     * A feed item has the fields of an item of `rss.fetch`, and the name of its feed: its picture,
+     * author, length and comment count, and its date in seconds. What the feed left out is nil.
+     */
     @Test
     fun aFeedItemsRow() {
+        val full = item.copy(
+            image = "https://example.com/a.jpg",
+            author = "Jane Doe",
+            durationS = 1478,
+            comments = 12,
+            published = 1_794_650_400_000,
+        )
         assertEquals(
             mapOf(
                 "id" to "https://example.com/a?id=1",
@@ -269,16 +279,40 @@ class HostDataTest {
                 "link" to "https://example.com/a",
                 "date" to "Sat, 14 Nov 2026 10:00:00 GMT",
                 "summary" to "A summary",
+                "image" to "https://example.com/a.jpg",
+                "author" to "Jane Doe",
+                "duration" to 1478L,
+                "comments" to 12,
+                "time" to 1_794_650_400L,
             ),
-            feedRow(item, "Example"),
+            feedRow(full, "Example"),
         )
         val bare = feedRow(item.copy(link = null, publishedText = null, summary = null), "")
-        assertEquals(listOf("id", "feed", "title", "link", "date", "summary"), bare.keys.toList())
-        assertEquals(listOf(null, null, null), listOf(bare["link"], bare["date"], bare["summary"]))
+        assertEquals(
+            listOf("id", "feed", "title", "link", "date", "summary", "image", "author", "duration", "comments", "time"),
+            bare.keys.toList()
+        )
+        assertEquals(
+            List(8) { null },
+            listOf("link", "date", "summary", "image", "author", "duration", "comments", "time").map { bare[it] })
         // The same names as an item of rss.fetch, and `feed`.
         assertEquals(RssParser.Item("t", "l", "i", "d", "s").toMap().keys + "feed", bare.keys)
         // Kolahal's own row number, the feed's number, the fetch time and the read flag are not for a script.
-        assertEquals(emptyList<Any?>(), feedRow(item, "Example").values.filter { it !is String })
+        val values = feedRow(full, "Example").values
+        for (own in listOf<Any>(90L, 2L, 1_800_000_000_000L, false)) assertFalse("$own", own in values)
+    }
+
+    /** An item of `rss.parse` has the same new fields, its date in seconds; the feed has its icon. */
+    @Test
+    fun anRssItemsFields() {
+        val parsed = RssParser.Item(
+            "t", "l", "i", "d", "s",
+            image = "https://example.com/a.jpg", author = "Jane Doe", duration = 60, comments = 3, published = 5_000,
+        ).toMap()
+        assertEquals(
+            listOf("https://example.com/a.jpg", "Jane Doe", 60L, 3, 5L),
+            listOf("image", "author", "duration", "comments", "time").map { parsed[it] })
+        assertEquals("https://example.com/favicon.ico", RssParser.Feed("T", null, emptyList(), "https://example.com/favicon.ico").toMap()["icon"])
     }
 
     /** A feed's name is its title, or its host. Never its address, which can hold a name and a password. */
