@@ -42,6 +42,8 @@ import com.mtwabpin.kolahal.ui.theme.darkTheme
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperState
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
 import java.time.LocalTime
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * The window that plays a one-off shader over the app in front ([ShaderOverApps.Stage]). A build without it
@@ -61,13 +63,13 @@ import java.time.LocalTime
 internal object ShaderOverlay : ShaderOverApps.Stage, Application.ActivityLifecycleCallbacks {
     private var installed = false
 
-    /** How many of Kolahal's own screens are started: home, the editor. Main thread. */
-    private var started = 0
+    /** Kolahal's own screens that are started: home, the editor. Main thread. */
+    private val started = StartedScreens()
 
     /** The window that is up, if one is. Main thread. */
     private var window: OverlayWindow? = null
 
-    override val inFront: Boolean get() = started > 0
+    override val inFront: Boolean get() = started.any
 
     /**
      * Home is being made in this process ([com.mtwabpin.kolahal.MainActivity]), before it starts: from now on
@@ -99,14 +101,13 @@ internal object ShaderOverlay : ShaderOverApps.Stage, Application.ActivityLifecy
     }
 
     override fun onActivityStarted(activity: Activity) {
-        started++
+        started.start(activity)
         // Kolahal itself is in front: nothing plays over it.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) window?.remove()
     }
 
     override fun onActivityStopped(activity: Activity) {
-        // One that started before the count began stops without having been counted.
-        started = (started - 1).coerceAtLeast(0)
+        started.stop(activity)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -114,6 +115,26 @@ internal object ShaderOverlay : ShaderOverApps.Stage, Application.ActivityLifecy
     override fun onActivityPaused(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
+}
+
+/**
+ * Kolahal's own screens that are started, each by itself, so that a screen's stop takes away only its own start.
+ * One that started before the count began (a screen that came before home in this process) stops after home
+ * starts, as Android orders them, and changes nothing. Main thread.
+ */
+internal class StartedScreens {
+    private val screens = Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
+
+    /** At least one of them is started: Kolahal is in front. */
+    val any: Boolean get() = screens.isNotEmpty()
+
+    fun start(screen: Any) {
+        screens.add(screen)
+    }
+
+    fun stop(screen: Any) {
+        screens.remove(screen)
+    }
 }
 
 /**
@@ -167,11 +188,24 @@ private class OverlayWindow(
         main.postDelayed(limit, ShaderOverApps.LIMIT_MS)
     }
 
-    /** Takes the window away, once, and says so ([onGone]). Also from the view while it is drawn. */
+    /** Takes the window away, once, and says so ([onGone]). Not from the view's own draw: [removeAfterDraw]. */
     fun remove() {
         if (gone) return
         drop()
         onGone(drawn)
+    }
+
+    /**
+     * [remove] from the view's own draw: no frame draws after it, and the window goes once the draw is over, as
+     * Android doesn't take a window away while it is drawn.
+     */
+    fun removeAfterDraw() {
+        if (gone) return
+        gone = true
+        main.post {
+            drop()
+            onGone(drawn)
+        }
     }
 
     /** Takes away what [add] put up, without a word: for one that [add] couldn't finish. */
@@ -216,20 +250,20 @@ private class OverlayWindow(
                 drawFrame(canvas)
             } catch (_: RuntimeException) {
                 // A uniform that Android refuses, or a canvas that can't draw a shader: nothing stays.
-                remove()
+                removeAfterDraw()
             }
         }
 
         private fun drawFrame(canvas: Canvas) {
             val insets = rootWindowInsets ?: return invalidate()
             // A full-screen app is in front when the status bar doesn't show: nothing plays over it.
-            if (!ShaderOverApps.plays(now.copy(statusBar = insets.isVisible(WindowInsets.Type.statusBars())))) return remove()
+            if (!ShaderOverApps.plays(now.copy(statusBar = insets.isVisible(WindowInsets.Type.statusBars())))) return removeAfterDraw()
             val set = uniforms ?: prepare()
             val at = SystemClock.uptimeMillis()
             // A long gap (a pause) counts as one frame, as on home.
             if (last >= 0) frame.seconds += (at - last).coerceIn(0L, 100L) / 1000f
             last = at
-            if (frame.seconds >= ready.seconds) return remove()
+            if (frame.seconds >= ready.seconds) return removeAfterDraw()
             frame.width = width.toFloat()
             frame.height = height.toFloat()
             if (!measured) readScreen(insets)

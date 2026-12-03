@@ -455,7 +455,9 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
     val overApps = remember(context) {
         BuildConfig.SHADER_OVER_APPS && ShaderOverApps.phoneGives(ShaderPhone.lowRam(context))
     }
-    val all = ShaderSurface.entries.filter { it in suits && (it != ShaderSurface.APPS || overApps) }
+    val all = ratedSurfaces(suits, overApps)
+    // Rated only for other apps, where they aren't shown: no block at all.
+    if (all.isEmpty()) return
     // Four don't fit side by side with their words on a phone: two rows of two then.
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
     for (rated in if (all.size > 3) all.chunked(2) else listOf(all)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -596,3 +598,7 @@ private fun share(context: Context, row: ShaderRow) {
         .putExtra(Intent.EXTRA_TEXT, row.code)
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
+
+/** The surfaces a shader is rated for that its details show, in order: other apps only where [overApps]. */
+internal fun ratedSurfaces(suits: Map<ShaderSurface, ShaderFit>, overApps: Boolean): List<ShaderSurface> =
+    ShaderSurface.entries.filter { it in suits && (it != ShaderSurface.APPS || overApps) }

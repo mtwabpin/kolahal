@@ -156,7 +156,7 @@ class ShaderOverAppsTest {
         assertTrue("Intent.ACTION_SCREEN_OFF" in overlay)
         assertTrue("override fun onActivityStarted" in overlay)
         // What throws while it is drawn takes the window away, too.
-        assertTrue(Regex("""catch \(_: RuntimeException\) \{[^}]*remove\(\)""").containsMatchIn(overlay))
+        assertTrue(Regex("""catch \(_: RuntimeException\) \{[^}]*remove(AfterDraw)?\(\)""").containsMatchIn(overlay))
         // No activity, no service and no notification of its own.
         for (word in listOf("startActivity", "startService", "startForeground", "NotificationManager")) assertFalse(word, word in overlay)
     }
