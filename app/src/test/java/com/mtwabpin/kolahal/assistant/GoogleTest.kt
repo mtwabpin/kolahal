@@ -39,14 +39,19 @@ class GoogleTest {
         assertFalse(JSONObject(Google.call("k-123456", "gemini-2.5-flash", "s", turns, false).body).getJSONObject("generationConfig").has("thinkingConfig"))
     }
 
-    /** The model's name is in the address: one that could change the path is refused before anything is sent. */
+    /**
+     * The model's name is in the address: one that could change the path is refused before anything is
+     * sent, as a model Gemini doesn't have (a colon too, which Settings takes for other services).
+     */
     @Test
     fun aModelNameCantChangeTheAddress() {
-        for (bad in listOf("../files", "a/b", "m?key=x", "m#x")) {
+        for (bad in listOf("../files", "a/b", "m?key=x", "m#x", "gemini-x:latest")) {
             try {
                 Google.call("k-123456", bad, "s", turns, false)
                 fail(bad)
-            } catch (_: IllegalArgumentException) {
+            } catch (e: AssistantException) {
+                assertEquals(bad, Problem.NO_MODEL, e.problem)
+                assertEquals("Gemini has no model called $bad", e.message?.lines()?.first())
             }
         }
     }
