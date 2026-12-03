@@ -676,6 +676,11 @@ class WidgetHost private constructor(context: Context) {
         if (moved || placedOf(to).isNotEmpty()) follow(to)
     }
 
+    /** The script [name] was deleted: its widgets' ids may be given again, unless one is still placed ([GivenIds.deleted]). */
+    fun scriptDeleted(name: String) {
+        synchronized(this) { setGiven(GivenIds.deleted(given, name, _widgets.value)) }
+    }
+
     /** Moves the widget [key] to [column] and [topDp] on the page. Widgets in the way move down ([WidgetPlacement.moveTo]). */
     fun moveTo(key: String, column: Int, topDp: Int) =
         update { WidgetPlacement.moveTo(it, key, column, topDp) }

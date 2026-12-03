@@ -41,6 +41,16 @@ class CardScenesTest {
         assertEquals("None", CardScenes.summary(null, null))
     }
 
+    /** None stored over a script's scene: once the script names no scene, None (the card's own) is the checked choice. */
+    @Test
+    fun noneIsCheckedOnceTheScriptNamesNoScene() {
+        assertNull(CardScenes.checked(CardScenes.NONE, null))
+        assertTrue(CardScenes.checked(CardScenes.NONE, null) in CardScenes.choices(null))
+        assertEquals(CardScenes.NONE, CardScenes.checked(CardScenes.NONE, "rain"))
+        assertEquals("pond", CardScenes.checked("pond", null))
+        assertNull(CardScenes.checked(null, "rain"))
+    }
+
     /** The user's choice wins over the script's, None too; with none chosen the script's shows. */
     @Test
     fun theUsersChoiceOverridesTheScripts() {

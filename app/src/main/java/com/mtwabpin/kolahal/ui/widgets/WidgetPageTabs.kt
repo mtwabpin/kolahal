@@ -122,6 +122,8 @@ internal fun PageTabs(
                     colors = colors,
                     onClick = { onPick(i) },
                     onLongPress = { onLongPress(i) },
+                    // Page 1 can't be removed.
+                    action = if (i == 0) "Rename" else "Rename or remove",
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -148,7 +150,8 @@ internal fun PageTabs(
 
 /**
  * One page's tab, called [label]. A tap picks it ([onClick]). Held past the long-press time, it
- * calls [onLongPress], and the release that ends the hold picks nothing.
+ * calls [onLongPress], and the release that ends the hold picks nothing. A screen reader names that
+ * action [action].
  */
 @Composable
 private fun PageTab(
@@ -158,6 +161,7 @@ private fun PageTab(
     colors: ToggleButtonColors,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
+    action: String,
     modifier: Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -197,7 +201,7 @@ private fun PageTab(
             .semantics {
                 role = Role.Tab
                 selected = on
-                onLongClick(label = "Rename or remove") { held(); true }
+                onLongClick(label = action) { held(); true }
             }
             .testTag("page-tab $label"),
     ) {

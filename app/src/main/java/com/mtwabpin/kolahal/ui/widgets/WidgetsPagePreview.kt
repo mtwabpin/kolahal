@@ -30,9 +30,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLocation
+import com.mtwabpin.kolahal.widgets.WidgetOrder
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 
 /** What the preview says when page 1 has no widgets. */
@@ -56,9 +58,7 @@ internal fun WidgetsPagePreview(vm: TerminalViewModel) {
     val context = LocalContext.current
     val widgets = remember { WidgetHost.get(context) }
     val all by widgets.widgets.collectAsStateWithLifecycle()
-    val panel = remember(all) {
-        WidgetPlacement.readingOrder(all.filter { it.location == WidgetLocation.PANEL })
-    }
+    val panel = remember(all) { previewedWidgets(all) }
     if (panel.isEmpty()) {
         Text(
             NO_WIDGETS_YET,
@@ -127,3 +127,10 @@ private const val MAX_DP = 520
 
 /** The room around the page in the preview. */
 private const val PAD_DP = 8
+
+/**
+ * The widgets the preview draws, in reading order: page 1's, as home shows them. Not the app widgets
+ * restored from a backup that wait for Add again ([PlacedWidget.pending]): they aren't on the page.
+ */
+internal fun previewedWidgets(all: List<PlacedWidget>): List<PlacedWidget> =
+    WidgetPlacement.readingOrder(WidgetOrder.inLocation(all, WidgetLocation.PANEL))

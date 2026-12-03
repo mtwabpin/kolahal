@@ -140,6 +140,14 @@ object GivenIds {
     fun merged(a: Map<String, Int>, b: Map<String, Int>): Map<String, Int> =
         b.entries.fold(a) { out, (name, n) -> if ((out[name] ?: 0) >= n) out else out + (name to n) }
 
+    /**
+     * [given] after the script [name] was deleted: what it stored for its widgets went with it, so
+     * their ids may be given again. Kept while any of its widgets is still in [all]: they stay on the
+     * page and say the script was removed, and a script that takes the name again takes them over.
+     */
+    fun deleted(given: Map<String, Int>, name: String, all: List<PlacedWidget>): Map<String, Int> =
+        if (all.any { WidgetSource.scriptRef(it.source)?.script == name }) given else given - name
+
     /** [given] after the script [from] was renamed to [to]: its widgets, and what it stored, go with it. */
     fun renamed(given: Map<String, Int>, from: String, to: String): Map<String, Int> {
         val n = given[from] ?: return given

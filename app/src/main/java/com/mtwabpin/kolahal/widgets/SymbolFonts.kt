@@ -5,6 +5,7 @@ package com.mtwabpin.kolahal.widgets
 
 import android.content.Context
 import android.graphics.Typeface
+import java.util.concurrent.atomic.AtomicReferenceArray
 
 /**
  * The Material Symbols fonts ([MaterialSymbols]): the names from the app's assets, and each style's
@@ -21,22 +22,23 @@ object SymbolFonts {
         }
     }
 
-    private val faces = arrayOfNulls<Typeface>(2)
+    // Read without the lock: [loaded] runs on the main thread, and [load] holds the lock while a font is read.
+    private val faces = AtomicReferenceArray<Typeface?>(2)
     private val tried = BooleanArray(2)
 
-    /** The typeface of the [filled] or outline style once [load] has read it, or null. */
-    fun loaded(filled: Boolean): Typeface? = synchronized(faces) { faces[if (filled) 1 else 0] }
+    /** The typeface of the [filled] or outline style once [load] has read it, or null. Never waits for [load]. */
+    fun loaded(filled: Boolean): Typeface? = faces.get(if (filled) 1 else 0)
 
     /** Reads the [filled] or outline style's typeface, once: it is about 2 MB, so not on the main thread. Null if it can't be read. */
-    fun load(context: Context, filled: Boolean): Typeface? = synchronized(faces) {
+    fun load(context: Context, filled: Boolean): Typeface? = synchronized(tried) {
         val i = if (filled) 1 else 0
         if (!tried[i]) {
             tried[i] = true
-            faces[i] = runCatching {
+            faces.set(i, runCatching {
                 val file = if (filled) MaterialSymbols.FILLED_FILE else MaterialSymbols.OUTLINE_FILE
                 Typeface.createFromAsset(context.applicationContext.assets, file)
-            }.getOrNull()
+            }.getOrNull())
         }
-        faces[i]
+        faces.get(i)
     }
 }

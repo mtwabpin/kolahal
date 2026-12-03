@@ -264,7 +264,7 @@ class WidgetSettingsScreenTest {
 
     /**
      * A tap on a color, on a shape (in the Shape look) and on a part's switch keeps it for that card
-     * at once; Reset to the card's own takes them all away and leaves the look. Undo, in the snackbar
+     * at once; Reset to default takes them all away and leaves the look. Undo, in the snackbar
      * that follows, puts them all back.
      */
     @Test
@@ -281,7 +281,7 @@ class WidgetSettingsScreenTest {
         open(vm, "Wopts Air")
         compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
 
-        // Its own color is chosen until another is.
+        // Default (its own color) is chosen until another is.
         compose.onNodeWithTag("color own").performScrollTo().assertIsSelected()
         compose.onNodeWithTag("color link").performScrollTo().performClick()
         compose.waitFor("the color isn't kept") { t.entry(s.name)?.color == ColorRole.LINK }

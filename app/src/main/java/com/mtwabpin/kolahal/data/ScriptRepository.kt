@@ -601,6 +601,8 @@ class ScriptRepository private constructor(private val context: Context) {
             // until you remove them or a script takes the name again. So the name's `widget.placed`
             // row stays too: it belongs to the placed list.
             WidgetStates.forgetScript(context, it.name)
+            // The ids it gave its widgets go too, unless one of them is still placed.
+            runCatching { widgetsPage?.scriptDeleted(it.name) }
             forgetOrigin(it.name)
         }
         db.writableDatabase.delete("scripts", "id = ?", arrayOf(id.toString()))

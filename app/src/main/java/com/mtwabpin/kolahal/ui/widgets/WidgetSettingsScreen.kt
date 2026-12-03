@@ -138,7 +138,7 @@ internal object WidgetOptionWords {
 /** The words of the page that tests read. */
 internal object WidgetSettingsWords {
     const val PREVIEW = "As on the widgets page"
-    const val RESET = "Reset to the card's own"
+    const val RESET = "Reset to default"
 
     /** What the snackbar says after Reset, with Undo: as Settings says it of a setting. */
     fun resetDone(title: String): String = "Reset “$title”"
@@ -210,7 +210,7 @@ private const val PINNED_SHARE = 0.4f
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
  *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
- * - Reset to the card's own: color, shape and what shows. A script's options keep their values.
+ * - Reset to default: color, shape and what shows. A script's options keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
  * An app's widget has no page: its button opens the app's own setup.
  */
@@ -248,7 +248,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
     val hasOptions = ref != null && scripts?.get(ref.script)?.hasOptions == true
     var shortcutsEditor by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    // "Reset …" with Undo, after Reset to the card's own.
+    // "Reset …" with Undo, after Reset to default.
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
 
     GuiTheme {
@@ -545,9 +545,9 @@ private fun GridCell(
 }
 
 /**
- * Color: "Its own" first, a ring in the card's own color (its script's, else the accent), then a
+ * Color: "Default" first, a ring in the card's own color (its script's, else the accent), then a
  * dot for each role the theme draws apart from those before it ([WidgetColors.offered]). A tap gives
- * the card that color at once; "Its own" gives it its own again. The battery keeps its warning
+ * the card that color at once; "Default" gives it its own again. The battery keeps its warning
  * colors ([battery]).
  */
 @Composable
@@ -561,8 +561,8 @@ private fun ColorGroup(widgets: WidgetHost, w: PlacedWidget, spec: WidgetSpec?, 
         val selected = w.color == role
         val ground = if (selected) scheme.primaryContainer else gridGround()
         GridCell(
-            name = role?.let(WidgetColors::label) ?: "Its own",
-            description = role?.let(WidgetColors::label) ?: "Its own: ${WidgetColors.label(own)}",
+            name = role?.let(WidgetColors::label) ?: "Default",
+            description = role?.let(WidgetColors::label) ?: "Default: ${WidgetColors.label(own)}",
             selected = selected,
             tag = "color " + (role?.role ?: "own"),
             modifier = modifier,
@@ -586,7 +586,7 @@ private fun ColorGroup(widgets: WidgetHost, w: PlacedWidget, spec: WidgetSpec?, 
 }
 
 /**
- * Shape: "Its own" first, the card's own shape, then the others it may take ([ShapeChoices]). A tap
+ * Shape: "Default" first, the card's own shape, then the others it may take ([ShapeChoices]). A tap
  * gives the card that shape at once, settling as on the widgets page.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -599,8 +599,8 @@ private fun ShapeGroup(widgets: WidgetHost, w: PlacedWidget, choices: ShapeChoic
         val shape: WidgetShape = shapes[i]
         val selected = if (i == 0) choices.shown == choices.own else choices.chosen == shape
         GridCell(
-            name = if (i == 0) "Its own" else shape.short,
-            description = if (i == 0) "Its own: ${shape.label}" else shape.label,
+            name = if (i == 0) "Default" else shape.short,
+            description = if (i == 0) "Default: ${shape.label}" else shape.label,
             selected = selected,
             tag = "shape " + (if (i == 0) "own" else shape.id),
             modifier = modifier,
@@ -718,6 +718,7 @@ internal const val SCENE_ROW_TAG = "scene"
 @Composable
 private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val choices = remember(script) { CardScenes.choices(script) }
+    val checked = CardScenes.checked(chosen, script)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { DialogBars(); Text(CardScenes.LABEL) },
@@ -728,7 +729,7 @@ private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit,
                     .testTag("scene-choices")
             ) {
                 items(choices) { choice ->
-                    val selected = choice == chosen
+                    val selected = choice == checked
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -792,7 +793,7 @@ private fun DaysGroup(vm: TerminalViewModel) {
 }
 
 /**
- * Reset to the card's own: its color, its shape and what shows, album art (None) and the scene too. Only
+ * Reset to default: its color, its shape and what shows, album art (None) and the scene too. Only
  * when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
  * they were.
  */
