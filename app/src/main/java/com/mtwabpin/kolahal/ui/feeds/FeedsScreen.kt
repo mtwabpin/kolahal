@@ -61,6 +61,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -815,12 +817,16 @@ private fun FeedItemsPage(
                 EmptyNote(if (feed.lastFetch == null) "Not fetched yet. Tap refresh." else "No items in this feed.")
             }
         }
-        if (list != null) itemsIndexed(list, key = { _, it -> it.id }) { i, item ->
+        // The newest unread item with a picture leads, as a larger card.
+        val lead = list?.firstOrNull { !it.read && it.image != null }
+        val rows = if (lead == null) list else listOf(lead) + list.filter { it.id != lead.id }
+        if (rows != null) itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
             ItemRow(
                 item,
                 i,
-                list.size,
+                rows.size,
                 now,
+                large = item.id == lead?.id,
                 onClick = { onOpenItem(item) },
                 onToggleRead = { onToggleRead(item) })
         }
@@ -833,6 +839,8 @@ private fun FeedItemsPage(
 /**
  * One feed item: its unread dot, its title, and a line with its author, its age and its comment
  * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
+ * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
+ *   the picture loads its place stays empty; when it can't be loaded, the card has none.
  * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
@@ -847,13 +855,17 @@ private fun ItemRow(
     index: Int,
     count: Int,
     now: Long,
+    large: Boolean = false,
     onClick: () -> Unit,
     onToggleRead: () -> Unit
 ) {
     val date = item.published?.let { TimeFormats.age(it, now) }
         ?: item.publishedText?.takeIf { it.isNotBlank() }
         ?: TimeFormats.age(item.fetchedAt, now)
-    val picture = item.image?.let { rememberFeedPicture(it, THUMBNAIL) }
+    val across = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val picture = item.image?.let {
+        if (large) rememberFeedPicture(it, across, HERO) else rememberFeedPicture(it, THUMBNAIL)
+    }
     val lengthOnLine = item.durationS?.takeIf { item.image == null || picture?.isFailure == true }
     val shapes = segShapes(index, count)
     val swipe = rememberSwipeToDismissBoxState()
@@ -901,19 +913,25 @@ private fun ItemRow(
             onClick = onClick,
             shapes = shapes,
             colors = segColors(),
-            leadingContent = {
-                // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .then(
-                            if (!item.read) Modifier.background(
-                                MaterialTheme.colorScheme.primary,
-                                CircleShape
-                            ) else Modifier
-                        )
-                )
+            // The larger card is always unread, and its picture spans the row: it has no dot.
+            leadingContent = if (large) null else {
+                {
+                    // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .then(
+                                if (!item.read) Modifier.background(
+                                    MaterialTheme.colorScheme.primary,
+                                    CircleShape
+                                ) else Modifier
+                            )
+                    )
+                }
             },
+            overlineContent = if (large && picture?.isFailure != true) {
+                { LeadPicture(picture?.getOrNull(), item.durationS) }
+            } else null,
             supportingContent = {
                 ItemDetails(
                     item.author,
@@ -922,7 +940,7 @@ private fun ItemRow(
                     item.read,
                 )
             },
-            trailingContent = if (item.image == null) null else {
+            trailingContent = if (item.image == null || large) null else {
                 { ItemThumbnail(picture?.getOrNull(), item.durationS) }
             },
         ) {
