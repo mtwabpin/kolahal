@@ -202,7 +202,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null) 
                         item(key = "key") {
                             if (showKey) KeyEntry(service) { key ->
                                 scope.launch {
-                                    withContext(Dispatchers.IO) { keys.set(service, key) }
+                                    keys.write(service, key)?.let { session.items += Item.Failed(it, null, null) }
                                     enterKey = false
                                     keyReads++
                                 }
@@ -304,8 +304,10 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
                 Text(raw, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 30, overflow = TextOverflow.Ellipsis)
             }
             when (problem) {
-                Problem.BAD_KEY, Problem.NO_KEY ->
+                Problem.BAD_KEY ->
                     TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey) { Text("Enter another key") }
+                Problem.NO_KEY ->
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = onKey) { Text("Add a key") }
                 Problem.NO_MODEL, Problem.NO_CREDIT ->
                     TextButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text("Open settings") }
                 else -> Unit

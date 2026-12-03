@@ -80,7 +80,7 @@ internal fun LazyListScope.assistantSettings(
     item(key = "assistant:top") { Spacer(Modifier.height(8.dp)) }
     item(key = Keys.ASSISTANT_PAGE.key) { SettingItem(vm, Keys.ASSISTANT_PAGE, version, 0, 1, undo) }
     item(key = "h:assistant:service") { GroupHeader("Service") }
-    item(key = Keys.ASSISTANT_SERVICE.key) { ServiceRows(vm, version) }
+    item(key = Keys.ASSISTANT_SERVICE.key) { ServiceRows(vm, version, say) }
     item(key = "h:assistant:keys") { GroupHeader("API keys") }
     item(key = "assistant:keys") { KeyRows(say) }
     item(key = "h:assistant:answers") { GroupHeader("Answers") }
@@ -95,17 +95,36 @@ internal fun LazyListScope.assistantSettings(
     }
 }
 
+/**
+ * Bumped when a key is saved or removed on this page: the Service row's line and the API keys rows
+ * both read the keys again, so neither shows a key as it was.
+ */
+private object KeyWrites {
+    val count = mutableIntStateOf(0)
+}
+
+/**
+ * Saves [key] for [service] off the main thread; null removes it. Null when it worked, else what went
+ * wrong ([keyNotWritten]): a Keystore that throws mustn't close home.
+ */
+internal suspend fun AssistantKeys.write(service: Service, key: String?): String? =
+    withContext(Dispatchers.IO) { runCatching { set(service, key) } }.exceptionOrNull()
+        ?.let { keyNotWritten(service, removing = key == null, it) }
+
+/** Why [service]'s key wasn't saved or removed ([removing]): the first line says which, the reason under it. */
+internal fun keyNotWritten(service: Service, removing: Boolean, e: Throwable): String =
+    "The ${service.company} API key couldn't be ${if (removing) "removed" else "saved"}\n${e.message ?: e.javaClass.simpleName}"
+
 /** The service (one tap), the line and button when it has no key, and its model: one offered, or typed. */
 @Composable
-private fun ServiceRows(vm: TerminalViewModel, version: State<Int>) {
+private fun ServiceRows(vm: TerminalViewModel, version: State<Int>, say: (String) -> Unit) {
     val config = vm.config
     val service = remember(version.value) { Services.byId(config[Keys.ASSISTANT_SERVICE]) }
     val stored = remember(version.value) { config[Keys.ASSISTANT_MODEL] }
     val model = service.modelFor(stored)
     val app = LocalContext.current.applicationContext
     val keys = remember { AssistantKeys(app) }
-    var keyReads by remember { mutableIntStateOf(0) }
-    val hasKey by produceIo<Boolean?>(null, service, keyReads, version.value, what = "Reading the API key") { keys.has(service) }
+    val hasKey by produceIo<Boolean?>(null, service, KeyWrites.count.intValue, version.value, what = "Reading the API key") { keys.has(service) }
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate } // What follows an IO call changes state: on the main thread.
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -153,8 +172,8 @@ private fun ServiceRows(vm: TerminalViewModel, version: State<Int>) {
     if (adding) KeyDialog(service, onDismiss = { adding = false }) { key ->
         adding = false
         scope.launch {
-            withContext(Dispatchers.IO) { keys.set(service, key) }
-            keyReads++
+            keys.write(service, key)?.let(say)
+            KeyWrites.count.intValue++
         }
     }
 }
@@ -193,8 +212,7 @@ private fun KeyRows(say: (String) -> Unit) {
     val app = LocalContext.current.applicationContext
     val keys = remember { AssistantKeys(app) }
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate } // What follows an IO call changes state: on the main thread.
-    var reads by remember { mutableIntStateOf(0) }
-    val saved by produceIo<Map<String, Boolean>?>(null, reads, what = "Reading the API keys") {
+    val saved by produceIo<Map<String, Boolean>?>(null, KeyWrites.count.intValue, what = "Reading the API keys") {
         Services.ALL.associate { it.id to keys.has(it) }
     }
     var editing by remember { mutableStateOf<Service?>(null) }
@@ -212,9 +230,9 @@ private fun KeyRows(say: (String) -> Unit) {
                     {
                         com.mtwabpin.kolahal.ui.LabeledIconButton(R.drawable.ic_delete, "Remove the ${service.company} key", {
                             scope.launch {
-                                withContext(Dispatchers.IO) { keys.set(service, null) }
-                                reads++
-                                say("Removed the ${service.company} API key")
+                                val failed = keys.write(service, null)
+                                KeyWrites.count.intValue++
+                                say(failed ?: "Removed the ${service.company} API key")
                             }
                         }, modifier = Modifier.testTag("remove-key ${service.id}"))
                     }
@@ -227,9 +245,9 @@ private fun KeyRows(say: (String) -> Unit) {
         KeyDialog(service, onDismiss = { editing = null }) { key ->
             editing = null
             scope.launch {
-                withContext(Dispatchers.IO) { keys.set(service, key) }
-                reads++
-                say("Saved the ${service.company} API key")
+                val failed = keys.write(service, key)
+                KeyWrites.count.intValue++
+                say(failed ?: "Saved the ${service.company} API key")
             }
         }
     }

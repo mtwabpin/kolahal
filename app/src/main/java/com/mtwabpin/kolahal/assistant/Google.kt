@@ -43,7 +43,8 @@ object Google : Service(
             })
             .put("generationConfig", config)
         // The model's name is in the address: only the characters a name has, so it can't change the path.
-        require(MODEL_ID.matches(model)) { "not a model name: $model" }
+        // Another one (`gemini-x:latest`, which Settings takes for other services) is no Gemini model.
+        if (!MODEL_ID.matches(model)) throw fail(Problem.NO_MODEL, model)
         return Call("https://$host/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to key), body.toString())
     }
 
