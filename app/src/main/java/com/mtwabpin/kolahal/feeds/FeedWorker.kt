@@ -117,17 +117,18 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             if (toLog) {
                 val shown = newItems.take(maxLines)
-                for ((id, _, _, title, link) in shown) {
+                for (item in shown) {
                     lines += LogRepository.Pending(
                         LogKind.SCRIPT,
-                        title,
+                        item.title,
                         source,
-                        // An item each: a long title wraps, and the gap keeps the items apart.
+                        // An item each: a long title wraps, and the gap keeps the items apart. Its
+                        // site's icon, its age and its comment count show with it.
                         LogContext.of(
-                            LogContext.URL to link,
-                            LogContext.COPY to title,
-                            CTX_ITEM to id.toString()
-                        ) + feedCtx + LogContext.ITEM,
+                            LogContext.URL to item.link,
+                            LogContext.COPY to item.title,
+                            CTX_ITEM to item.id.toString()
+                        ) + FeedWords.lineContext(item, feed.icon) + feedCtx + LogContext.ITEM,
                         ts,
                     )
                 }

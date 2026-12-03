@@ -112,7 +112,7 @@ data class Scramble(val seed: Long) {
             when (key) {
                 in KEPT -> out[key] = value
                 LogContext.PHOTO -> Unit
-                LogContext.ICON -> out[key] = PICTURE
+                LogContext.ICON, LogContext.SITE_ICON -> out[key] = PICTURE
                 LogContext.IMAGE -> out[key] = PICTURE + text(value, salt)
                 LogContext.ACTIONS -> out[key] = actions(value, salt)
                 else -> out[key] = text(value, salt)
@@ -287,6 +287,9 @@ data class Scramble(val seed: Long) {
             LogContext.FROM,
             LogContext.TODO_DONE,
             LogContext.USER,
+            // A feed line's time (shown only as an age, "2 h") and its comment count: a public site's numbers.
+            LogContext.PUBLISHED,
+            LogContext.COMMENTS,
             KEY,
         )
 

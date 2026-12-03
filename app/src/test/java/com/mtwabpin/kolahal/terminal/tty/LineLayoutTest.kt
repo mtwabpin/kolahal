@@ -417,6 +417,23 @@ class LineLayoutTest {
         assertTrue(notification.row(0), notification.row(0).contains("New message from Ada · Chat"))
     }
 
+    /**
+     * A feed item's line is text only on the grid: no icon, the title, and the grey line under it
+     * with the site, the age and the comment count, muted. The site doesn't end the title too.
+     */
+    @Test
+    fun aFeedItemsLineIsTextOnly() {
+        val now = LogCorpus.AT + 60_000
+        val m = lineModel(row(LogCorpus.feedItem), options, now)
+        val block = LineLayout.layout(m, LogLook(60), null)
+        assertEquals(block.dump(), 2, block.rows)
+        assertTrue(block.row(0), block.row(0).contains("EU agrees on rules for phone batteries"))
+        assertFalse(block.row(0), block.row(0).contains("The Verge"))
+        assertTrue(block.row(1), block.row(1).contains("The Verge · 2 h · 214 comments"))
+        val at = block.row(1).indexOf("The Verge")
+        assertEquals(Ink.DIM, block.grid.styleAt(at, 1).fg)
+    }
+
     /** Two columns and help's name column put the description beside the name. */
     @Test
     fun columnsSitSideBySide() {

@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.Target
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.TimeMode
+import com.mtwabpin.kolahal.terminal.lineAge
 import com.mtwabpin.kolahal.terminal.lineModel
 import com.mtwabpin.kolahal.terminal.spoken
 import com.mtwabpin.kolahal.terminal.tty.BlockCache
@@ -91,6 +92,7 @@ import com.mtwabpin.kolahal.terminal.tty.LineLayout
 import com.mtwabpin.kolahal.terminal.tty.LogLook
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
 import com.mtwabpin.kolahal.ui.home.FoldState
+import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LineMotion
@@ -341,9 +343,11 @@ private fun TtyList(
                         is LogRow.Entry -> {
                             val open = folds?.isOpen(row.entry.id) == true
                             val appsGrid = LogContext.APPS in row.entry.ctx.values
-                            val key = LineKey(row, look, options, open, marks, Same(timeFormat), if (appsGrid) Same(installed) else null)
+                            // A feed item's line says its age: only such a line reads the clock.
+                            val now = if (LogContext.PUBLISHED in row.entry.ctx.values) HomeClock.now.time else 0L
+                            val key = LineKey(row, look, options, open, marks, Same(timeFormat), if (appsGrid) Same(installed) else null, lineAge(row.entry, now))
                             val line = remember(key) {
-                                cache.get(key) { layoutLine(row, options, look, open, marks, timeFormat, apps, search != null, AppRepository.get(context)::gridGone) }
+                                cache.get(key) { layoutLine(row, options, look, open, marks, timeFormat, apps, search != null, AppRepository.get(context)::gridGone, now) }
                             }
                             val id = row.entry.id
                             TtyLineRow(
@@ -465,9 +469,11 @@ internal fun layoutLine(
     found: Boolean,
     /** What an apps grid says when none of its apps are found, from its chips' profiles ([AppRepository.gridGone]). */
     gone: (List<Long?>) -> String = { com.mtwabpin.kolahal.apps.PrivateSpace.GRID_GONE },
+    /** The time a feed item's line tells its age from ([lineAge]). */
+    now: Long = System.currentTimeMillis(),
 ): TtyLine {
-    // No icons on the grid: a notification's line ends with its app's name.
-    val model = lineModel(row, options)
+    // No icons on the grid: a notification's line ends with its app's name, a feed's line has its site as text.
+    val model = lineModel(row, options, now)
     // A scrambled line (`scramble`): its time and its apps' names are scrambled with it.
     val scramble = Scramble.of(row.entry)
     val id = row.entry.id
@@ -515,6 +521,8 @@ internal data class LineKey(
     val format: Same<SimpleDateFormat>,
     /** The installed apps, for an apps grid; null for other lines. */
     val installed: Same<List<AppEntry>>?,
+    /** A feed item's age as its line shows it ([lineAge]); null for other lines. */
+    val age: String? = null,
 )
 
 /**

@@ -265,6 +265,8 @@ class FeedCommandsTest {
             assertEquals(item.link, line.ctx.url)
             assertEquals(item.title, line.ctx.copy)
             assertEquals(item.id.toString(), line.ctx.values[FeedWorker.CTX_ITEM])
+            // Its grey line's time: when it was fetched, as the feed gave none.
+            assertEquals(item.fetchedAt.toString(), line.ctx.values[LogContext.PUBLISHED])
         }
         assertEquals(0, feeds.unreadCount(daily.id))
         assertEquals(listOf("Nothing unread"), run("feed read ${daily.id}"))

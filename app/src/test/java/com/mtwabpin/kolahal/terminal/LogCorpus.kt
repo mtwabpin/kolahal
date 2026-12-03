@@ -284,12 +284,27 @@ object LogCorpus {
         "notes",
         (1..40).joinToString("\n") { "line $it" })
 
+    /** A feed item's line: its site's icon before the title, and a grey line with the site, the age and the comment count. */
+    val feedItem = line(
+        "a feed item",
+        LogKind.SCRIPT,
+        "EU agrees on rules for phone batteries",
+        "The Verge",
+        mapOf(
+            LogContext.URL to "https://kolahal.example/battery",
+            LogContext.SITE_ICON to "https://kolahal.example/icon.png",
+            LogContext.AUTHOR to "Jane Doe",
+            LogContext.COMMENTS to "214",
+            LogContext.PUBLISHED to (AT - 2 * 3_600_000L).toString(),
+        ) + LogContext.ITEM
+    )
+
     /** Every line, in the order they were logged. */
     val all: List<Line> = listOf(
         command, output, details, styledOutput, aligned, linked, info, profileTag, error, builtInBar,
         statsAlone, outputTable, twoColumns, twoColumnsBar, nameColumns, apps, call, contact, runs,
         scriptLine, heading, listBody, styles, table, bars, ranges, bar, stats, chart, untitled,
-        picture, buttons, buttonDone, notification, item, long,
+        picture, buttons, buttonDone, notification, item, long, feedItem,
     )
 
     /** [line]'s row, as the log builds it on its own, or with the flags given. */

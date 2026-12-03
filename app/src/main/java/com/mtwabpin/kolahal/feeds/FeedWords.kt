@@ -3,6 +3,7 @@
  */
 package com.mtwabpin.kolahal.feeds
 
+import com.mtwabpin.kolahal.data.LogContext
 import java.util.Locale
 
 /** How a feed item's details are written, on the Feeds screen and in the log. */
@@ -22,6 +23,17 @@ object FeedWords {
     private fun short(x: Double): String {
         val tenths = (x * 10).toLong()
         return if (tenths % 10 == 0L) "${tenths / 10}" else String.format(Locale.ROOT, "%d.%d", tenths / 10, tenths % 10)
+    }
+
+    /**
+     * What a log line of [item] keeps for its grey line: its feed's [icon], its author, its comment
+     * count, and when it was published (or fetched). The age is worked out when the line is drawn.
+     */
+    fun lineContext(item: FeedItem, icon: String?): Map<String, String> = buildMap {
+        icon?.let { put(LogContext.SITE_ICON, it) }
+        item.author?.let { put(LogContext.AUTHOR, it) }
+        item.comments?.let { put(LogContext.COMMENTS, it.toString()) }
+        put(LogContext.PUBLISHED, (item.published ?: item.fetchedAt).toString())
     }
 
     /** A length as a clock shows it: `1:04:20`, `12:48`, `0:45`. */

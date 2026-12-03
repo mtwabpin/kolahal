@@ -156,6 +156,34 @@ class LogLineTextTest {
         assertTrue(text.getStringAnnotations(0, text.length).any { it.item == "notif-icon" })
     }
 
+    /**
+     * A feed item's line starts with its site's icon, and its grey line is a dimmed paragraph that
+     * starts past the icon. The site doesn't end the title too.
+     */
+    @Test
+    fun aFeedLineStartsWithItsSitesIcon() {
+        val published = System.currentTimeMillis() - 3 * 3_600_000L - 60_000
+        val entry = logEntry(
+            LogKind.SCRIPT,
+            "Battery rules",
+            source = "The Verge",
+            ctx = LogContext.of(
+                LogContext.URL to "https://example.com/a",
+                LogContext.SITE_ICON to "https://example.com/icon.png",
+                LogContext.COMMENTS to "1",
+                LogContext.PUBLISHED to published.toString(),
+            ),
+        )
+        val model = lineModel(LogRow.Entry(entry, false, Gutter.COMMAND), LineOptions(TimeMode.OFF, 0))
+        val text = renderLine(model.body as LineModel.Body.Words, indents.copy(site = 20.sp), model.source)
+        assertTrue(text.text, text.text.startsWith("  Battery rules"))
+        assertTrue(text.text, text.text.endsWith("The Verge · 3 h · 1 comment"))
+        assertEquals(1, Regex("The Verge").findAll(text.text).count())
+        assertTrue(text.getStringAnnotations(0, 1).any { it.item == "site-icon" })
+        assertEquals(Term.dim, text.at("The Verge · 3 h").color)
+        assertEquals(20.sp, text.paragraphStyles.last().item.textIndent?.firstLine)
+    }
+
     /** A script's styles: bold in the text color, italic, underline, code on a chip, and colors by role. */
     @Test
     fun stylesAndColors() {

@@ -9,6 +9,8 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.script.Json
 import kotlin.math.roundToInt
 
@@ -75,7 +77,7 @@ data class LineModel(
     val time: Long?,
     /** The line aligns columns with spaces, so it is drawn in the terminal font. */
     val mono: Boolean,
-    /** Where a script's line came from, after its words: a name, or a notification's icon. */
+    /** Where a script's line came from: a name or a notification's icon after its words, or a feed's site. */
     val source: Source?,
     /** A person's picture beside the line (a call, a contact). */
     val person: Person?,
@@ -99,12 +101,17 @@ data class LineModel(
     /** The space above the row: none, an item's gap inside a group (`log.item-spacing`), or a group's gap (`log.spacing`). */
     enum class Gap { NONE, ITEM, GROUP }
 
-    /** A script line's source. [Icon] is a notification's saved icon ([key]); [name] is what it stands for. */
+    /**
+     * A script line's source. [Icon] is a notification's saved icon ([key]); [name] is what it
+     * stands for. [Site] is a feed item's site: the GUI shows its [icon] (an https address; its
+     * first letter without one) before the title, and its [name] starts the grey line under it.
+     */
     sealed interface Source {
         val name: String
 
         data class Name(override val name: String) : Source
         data class Icon(val key: String, override val name: String) : Source
+        data class Site(val icon: String?, override val name: String) : Source
     }
 
     /** A person's picture: their name (or number), their contact photo, and whether it is the big one (a call with details). */
@@ -191,9 +198,15 @@ data class LineOptions(val timeMode: TimeMode, val foldLines: Int)
 
 /**
  * What [row] shows and what can be tapped on it. [hasIcon] says whether a notification's icon was
- * saved under a key; without it, the line ends with its app's name.
+ * saved under a key; without it, the line ends with its app's name. A feed item's line has a grey
+ * line under its title with its site, its age at [now] and its comment count ([lineAge]).
  */
-fun lineModel(row: LogRow.Entry, o: LineOptions, hasIcon: (String) -> Boolean = { false }): LineModel {
+fun lineModel(
+    row: LogRow.Entry,
+    o: LineOptions,
+    now: Long = System.currentTimeMillis(),
+    hasIcon: (String) -> Boolean = { false },
+): LineModel {
     val e = row.entry
     val ctx = e.ctx.values
     val desc = ctx[LogContext.DESC]
@@ -208,7 +221,7 @@ fun lineModel(row: LogRow.Entry, o: LineOptions, hasIcon: (String) -> Boolean = 
         )
 
         desc != null -> LineModel.Body.TwoColumns(e.text, desc)
-        else -> wordsOf(e, row.unread)
+        else -> wordsOf(e, row.unread, now)
     }
     val words = body is LineModel.Body.Words
     // A script's tables and bars, and what follows them. A built-in command's big numbers, tables
@@ -218,8 +231,11 @@ fun lineModel(row: LogRow.Entry, o: LineOptions, hasIcon: (String) -> Boolean = 
         LogKind.OUTPUT, LogKind.INFO -> StyledText.splitAtBlocks(e.text).second
         else -> null
     }
-    // On a notification line, the saved status-bar icon replaces the app name at the end.
-    val source = e.source?.takeIf { words && row.showSource && e.kind == LogKind.SCRIPT }
+    // On a notification line, the saved status-bar icon replaces the app name at the end. A feed
+    // item's line has its site on every line: its name is on the grey line.
+    val site = feedLine(e)
+    val source = if (site && words && e.source != null) LineModel.Source.Site(ctx[LogContext.SITE_ICON], e.source)
+    else e.source?.takeIf { words && row.showSource && e.kind == LogKind.SCRIPT }
         ?.let { name ->
             ctx[LogContext.ICON]?.takeIf(hasIcon)?.let { LineModel.Source.Icon(it, name) }
                 ?: LineModel.Source.Name(name)
@@ -283,7 +299,7 @@ private val ACTIONABLE_KEYS = setOf(
  * - a script line: its title (bold when it has a body), then the body, muted.
  * A built-in command's tables and bars, and a script body's, are not words: they are [LineModel.blocks].
  */
-private fun wordsOf(e: LogEntry, unread: Boolean): LineModel.Body.Words {
+private fun wordsOf(e: LogEntry, unread: Boolean, now: Long): LineModel.Body.Words {
     val text =
         if (e.kind == LogKind.OUTPUT || e.kind == LogKind.INFO) StyledText.splitAtBlocks(e.text).first else e.text
     val paras = ArrayList<Para>()
@@ -313,6 +329,8 @@ private fun wordsOf(e: LogEntry, unread: Boolean): LineModel.Body.Words {
     if ((e.kind == LogKind.INFO || e.kind == LogKind.OUTPUT) && '\n' in text) {
         paras += styledParas(text.substringAfter('\n'), Para.Role.DETAIL, Ink.FG)
     }
+    // A feed item's grey line: `The Verge · 2 h · 214 comments`.
+    feedDetail(e, now)?.let { paras += Para(Para.Role.DETAIL, listOf(Piece(it))) }
     val body = e.ctx.body?.let { StyledText.splitAtBlocks(it).first }
     if (e.kind == LogKind.SCRIPT && !body.isNullOrEmpty()) paras += styledParas(
         body,
@@ -569,7 +587,8 @@ fun LineModel.spoken(timeText: String?): String {
 
         is LineModel.Body.AppGrid -> parts += StyledText.plain(entry.text)
     }
-    source?.let { parts += it.name }
+    // A feed's site is read on its grey line, with the words.
+    source?.takeIf { it !is LineModel.Source.Site }?.let { parts += it.name }
     bar?.let { parts += spokenMeter(it) }
     for (block in blocks) parts += when (block) {
         is LineModel.Block.Text -> wordsText(block.paras)
@@ -662,4 +681,22 @@ fun markRanges(text: String, words: List<String>): List<IntRange> {
         }
     }
     return out
+}
+
+/** Whether [e] is a feed item's line, with its site, its age and its comment count ([LogContext.PUBLISHED]). */
+private fun feedLine(e: LogEntry): Boolean =
+    e.kind == LogKind.SCRIPT && e.ctx.values[LogContext.PUBLISHED]?.toLongOrNull() != null
+
+/**
+ * How old [e], a feed item's line, is at [now]: `2 h` ([TimeFormats.age]). Null for any other
+ * line. What a cached line is kept under, so it is drawn again when its age changes.
+ */
+fun lineAge(e: LogEntry, now: Long): String? =
+    if (!feedLine(e)) null else TimeFormats.age(e.ctx.values.getValue(LogContext.PUBLISHED).toLong(), now)
+
+/** A feed item's grey line at [now]: its site, its age and its comment count. Null for any other line. */
+private fun feedDetail(e: LogEntry, now: Long): String? {
+    val age = lineAge(e, now) ?: return null
+    val comments = e.ctx.values[LogContext.COMMENTS]?.toIntOrNull()?.let(FeedWords::comments)
+    return listOfNotNull(e.source, age, comments).joinToString(" · ")
 }
