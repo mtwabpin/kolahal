@@ -26,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -142,12 +143,11 @@ class FeatureTabsTest {
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
             val tabs = compose.onAllNodes(tab).fetchSemanticsNodes()
-            // Feeds may have its unread count after it.
-            assertEquals(labels, tabs.map { it.label().substringBefore(" ·") })
+            assertEquals(labels, tabs.map { it.label() })
             assertEquals(
                 listOf(label),
                 tabs.filter { it.config.getOrNull(SemanticsProperties.Selected) == true }
-                    .map { it.label().substringBefore(" ·") })
+                    .map { it.label() })
         }
     }
 
@@ -177,7 +177,7 @@ class FeatureTabsTest {
 
     /**
      * On a narrow phone (360 dp, less the page's margins), each tab's word is whole on one line at the usual font size and at
-     * 1.3 and 2 times it, Feeds with 102 unread too: a word too long shrinks.
+     * 1.3 and 2 times it: a word too long shrinks. Feeds is just "Feeds", with 102 unread too.
      */
     @Test
     fun theFourWordsFitAtLargeFontSizes() {
@@ -199,10 +199,12 @@ class FeatureTabsTest {
                 hasAnyAncestor(hasTestTag("feature-tabs"))
         for (s in listOf(1f, 1.3f, 2f)) {
             compose.runOnIdle { scale = s }
-            compose.waitFor("Feeds has no count") {
-                compose.onAllNodes(words and hasText("Feeds · ", substring = true), useUnmergedTree = true)
+            compose.waitFor("Feeds shown") {
+                compose.onAllNodes(words and hasText("Feeds"), useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
+            compose.onAllNodes(words and hasText("Feeds · ", substring = true), useUnmergedTree = true)
+                .assertCountEquals(0)
             val nodes = compose.onAllNodes(words, useUnmergedTree = true).fetchSemanticsNodes()
             assertEquals(4, nodes.size)
             for (node in nodes) {
