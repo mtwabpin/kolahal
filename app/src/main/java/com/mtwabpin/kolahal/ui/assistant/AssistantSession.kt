@@ -264,6 +264,9 @@ internal class AssistantSession(
         send(with, Entry(Kind.ACTION, actionJson(event), talk.takeNotes()), null)
     }
 
+    /** The place in the thread of the last question or tap, or -1. */
+    fun lastTurn(): Int = items.indexOfLast { it is Item.Asked || it is Item.Tapped }
+
     /** The answer at [index] was reported: it says so for the rest of the session. */
     fun reported(index: Int) {
         (items.getOrNull(index) as? Item.Answer)?.let { items[index] = it.copy(reported = true) }
