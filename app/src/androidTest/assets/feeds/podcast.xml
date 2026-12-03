@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:media="http://search.yahoo.com/mrss/" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <atom:link href="https://feeds.simplecast.com/example" rel="self" title="MP3 Audio" type="application/atom+xml"/>
+    <generator>https://simplecast.com</generator>
+    <title>Signal Path</title>
+    <description>A daily show about the news.</description>
+    <language>en</language>
+    <pubDate>Thu, 3 Dec 2026 10:45:00 +0000</pubDate>
+    <image>
+      <link>https://www.example.com/signal-path</link>
+      <title>Signal Path</title>
+      <url>https://image.simplecastcdn.com/images/example/3000x3000/signal-path-album-art.jpg?aid=rss_feed</url>
+    </image>
+    <link>https://www.example.com/signal-path</link>
+    <itunes:type>episodic</itunes:type>
+    <itunes:author>Example Media</itunes:author>
+    <itunes:image href="https://image.simplecastcdn.com/images/example/3000x3000/signal-path-album-art.jpg?aid=rss_feed"/>
+    <item>
+      <guid isPermaLink="false">0eb47553-cbc2-48e1-beb0-000000000001</guid>
+      <title>Episode 312: Why maintainers burn out</title>
+      <description><![CDATA[<p>Our reporter explains what we know.</p><p>Photo: Example Agency</p>]]></description>
+      <pubDate>Thu, 3 Dec 2026 10:45:00 +0000</pubDate>
+      <author>show@example.com (Example Media)</author>
+      <link>https://www.example.com/signal-path</link>
+      <media:thumbnail height="720" url="https://image.simplecastcdn.com/images/example/episode-312.jpg" width="1280"/>
+      <enclosure length="23650385" type="audio/mpeg" url="https://example.com/episodes/312/default.mp3?aid=rss_feed"/>
+      <itunes:title>Why maintainers burn out</itunes:title>
+      <itunes:author>Jordan Lee</itunes:author>
+      <itunes:image href="https://image.simplecastcdn.com/images/example/3000x3000/episode-312.jpg?aid=rss_feed"/>
+      <itunes:duration>00:24:38</itunes:duration>
+      <itunes:summary>Our reporter explains what we know.</itunes:summary>
+      <itunes:episodeType>full</itunes:episodeType>
+    </item>
+    <item>
+      <guid isPermaLink="false">0eb47553-cbc2-48e1-beb0-000000000002</guid>
+      <title>Episode 311: Repairable laptops</title>
+      <description><![CDATA[<p>A look at laptops you can fix.</p>]]></description>
+      <pubDate>Wed, 2 Dec 2026 10:45:00 +0000</pubDate>
+      <author>show@example.com (Example Media)</author>
+      <enclosure length="23650385" type="audio/mpeg" url="https://example.com/episodes/311/default.mp3"/>
+      <itunes:image href="https://image.simplecastcdn.com/images/example/3000x3000/episode-311.jpg?aid=rss_feed"/>
+      <itunes:duration>3367</itunes:duration>
+    </item>
+  </channel>
+</rss>

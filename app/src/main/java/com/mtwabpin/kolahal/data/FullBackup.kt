@@ -137,6 +137,7 @@ object FullBackup {
                         "logs" -> withSafeCtx(row)
                         "reminders" -> withReadableRepeat(row)
                         "items" -> withWebLink(row)
+                        "feeds" -> withHttpsIcon(row)
                         "notes" -> com.mtwabpin.kolahal.productivity.NoteText.withUpdated(row)
                         else -> row
                     }
@@ -354,13 +355,29 @@ object FullBackup {
     /**
      * A feed item opens its link as given (`feed open`, a tap in Feeds), so a restored one keeps only a
      * web link, as a fetched one does ([com.mtwabpin.kolahal.feeds.FeedFetcher.safeLink]). Any other
-     * (`tel:`, an app or payment link, `content:`) only an edited file has.
+     * (`tel:`, an app or payment link, `content:`) only an edited file has. Its picture is kept only
+     * when it is https.
      */
     private fun withWebLink(row: Map<*, *>): Map<*, *> {
-        val link = row["link"] as? String ?: return row
-        return if (com.mtwabpin.kolahal.script.Net.webUrl(link) != null) row else row.toMutableMap()
-            .apply { put("link", null) }
+        val link = row["link"] as? String
+        val image = row["image"] as? String
+        val badLink = link != null && com.mtwabpin.kolahal.script.Net.webUrl(link) == null
+        val badImage = image != null && !isHttpsPicture(image)
+        if (!badLink && !badImage) return row
+        return row.toMutableMap().apply {
+            if (badLink) put("link", null)
+            // An item's picture loads by itself when its row shows: only over https, as a fetched one is.
+            if (badImage) put("image", null)
+        }
     }
+
+    /** A feed's icon loads by itself when the feed shows: a restored one is kept only when it is https, as a fetched one is. */
+    private fun withHttpsIcon(row: Map<*, *>): Map<*, *> {
+        val icon = row["icon"] as? String ?: return row
+        return if (isHttpsPicture(icon)) row else row.toMutableMap().apply { put("icon", null) }
+    }
+
+    private fun isHttpsPicture(url: String) = com.mtwabpin.kolahal.script.FeedFields.usable(url) != null
 
     /**
      * A restored line must not do more on a tap than the line it claims to be: no commands that

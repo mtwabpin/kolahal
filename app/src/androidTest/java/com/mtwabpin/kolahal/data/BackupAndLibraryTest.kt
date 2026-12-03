@@ -370,6 +370,58 @@ class BackupAndLibraryTest {
         }
     }
 
+    /**
+     * A feed item's picture, author, duration, comment count and time, and a feed's icon, survive a
+     * full backup. A picture or an icon comes back only when it is https: it loads by itself when it shows.
+     */
+    @Test
+    fun feedPicturesAndIconsComeBackOverHttpsOnly() {
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        val kept = feeds.add("https://example.com/bk-feed-pictures.xml")
+        val plain = feeds.add("https://example.com/bk-feed-plain-icon.xml")
+        try {
+            feeds.recordFetch(kept.id, "ok", icon = "https://example.com/favicon.ico")
+            feeds.recordFetch(plain.id, "ok", icon = "https://example.com/plain.ico")
+            feeds.insertItems(
+                kept.id, listOf(
+                    com.mtwabpin.kolahal.feeds.FeedRepository.NewItem(
+                        "bk-pic", "Pictured", "https://example.com/a", "Wed, 02 Dec 2026 15:56:39 GMT", null,
+                        image = "https://p.example/a.jpg", author = "Jane Doe", durationS = 1478,
+                        comments = 12, published = 1796226999000L,
+                    ),
+                    com.mtwabpin.kolahal.feeds.FeedRepository.NewItem(
+                        "bk-plain", "Plain", "https://example.com/b", null, null,
+                        image = "https://p.example/b.jpg",
+                    ),
+                )
+            )
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables =
+                (data["tables"] as Map<String, Any?>).toMutableMap()
+            // An edited file: a picture and an icon over plain http, and one that is no web address.
+            @Suppress("UNCHECKED_CAST") val items = tables["items"] as List<Map<String, Any?>>
+            tables["items"] = items.map { if (it["guid"] == "bk-plain") it + ("image" to "http://p.example/b.jpg") else it }
+            @Suppress("UNCHECKED_CAST") val feedRows = tables["feeds"] as List<Map<String, Any?>>
+            tables["feeds"] = feedRows.map { if (it["url"] == plain.url) it + ("icon" to "javascript:alert(1)") else it }
+            data["tables"] = tables
+            FullBackup.importRaw(context, data)
+
+            val byGuid = feeds.items(kept.id).associateBy { it.guid }
+            with(byGuid.getValue("bk-pic")) {
+                assertEquals("https://p.example/a.jpg", image)
+                assertEquals("Jane Doe", author)
+                assertEquals(1478L, durationS)
+                assertEquals(12, comments)
+                assertEquals(1796226999000L, published)
+            }
+            assertNull(byGuid.getValue("bk-plain").image)
+            assertEquals("https://example.com/favicon.ico", feeds.byId(kept.id)!!.icon)
+            assertNull(feeds.byId(plain.id)!!.icon)
+        } finally {
+            feeds.all().filter { it.url.contains("bk-feed-p") }.forEach { feeds.remove(it.id) }
+        }
+    }
+
     /** "Backup everything": todos, notes, feeds, script stores and pins survive export → wipe → import. */
     @Test
     fun fullBackupRoundTrip() {

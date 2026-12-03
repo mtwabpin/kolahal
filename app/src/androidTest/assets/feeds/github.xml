@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/example/editor/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/example/editor/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/example/editor/releases.atom"/>
+  <title>Release notes from editor</title>
+  <updated>2026-12-03T05:12:59Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/16408992/nightly</id>
+    <updated>2026-12-03T05:28:39Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/example/editor/releases/tag/nightly"/>
+    <title>Editor development (prerelease) build</title>
+    <content type="html">&lt;h2&gt;Release notes&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Changelog (fixes + features)&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>example-bot</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+</feed>

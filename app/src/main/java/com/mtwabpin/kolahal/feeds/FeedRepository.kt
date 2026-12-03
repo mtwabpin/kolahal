@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteStatement
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.number
@@ -26,6 +27,8 @@ data class Feed(
     val notify: Boolean,
     val intervalMin: Int,
     val enabled: Boolean,
+    /** The feed's icon, an https address the feed named ([com.mtwabpin.kolahal.script.FeedFields.icon]). */
+    val icon: String? = null,
 ) {
     /** Label for log lines and notifications. */
     val shortName: String get() = FeedUrl.shortName(title, url)
@@ -43,8 +46,15 @@ data class FeedInfo(
     val notify: Boolean,
     val intervalMin: Int,
     val enabled: Boolean,
+    /** The feed's icon, as [Feed.icon]. */
+    val icon: String? = null,
 )
 
+/**
+ * An item of a feed. [publishedText] is the date as the feed wrote it; [published] is that date in
+ * milliseconds since 1970, null when it can't be read. [image] is an https picture the feed named,
+ * [durationS] a podcast episode's length in seconds, [comments] its comment count where the feed gives one.
+ */
 data class FeedItem(
     val id: Long,
     val feedId: Long,
@@ -55,6 +65,11 @@ data class FeedItem(
     val summary: String?,
     val fetchedAt: Long,
     val read: Boolean,
+    val image: String? = null,
+    val author: String? = null,
+    val durationS: Long? = null,
+    val comments: Int? = null,
+    val published: Long? = null,
 )
 
 /** Subscriptions and items. Every write increases [version], so screens can query again. */
@@ -142,7 +157,7 @@ class FeedRepository private constructor(private val context: Context) {
         db.readableDatabase.rawQuery(
             """
             SELECT f.id, f.url, f.title, f.last_fetch, f.last_status, f.notify, f.interval_min, f.enabled,
-                   COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id)
+                   COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon
             FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
             GROUP BY f.id ORDER BY f.id
             """.trimIndent(),
@@ -160,6 +175,7 @@ class FeedRepository private constructor(private val context: Context) {
                     enabled = c.getInt(7) != 0,
                     unread = c.getInt(8),
                     total = c.getInt(9),
+                    icon = c.getString(10),
                 )
             }
         }
@@ -315,40 +331,72 @@ class FeedRepository private constructor(private val context: Context) {
     /**
      * Inserts parsed items, skips known guids, then prunes. It inserts the oldest first, so newer
      * items get higher ids. Returns the newly inserted items, newest first.
+     *
+     * A known item keeps what it has, and gets what it lacks: a picture, an author, a duration and
+     * a time that an earlier fetch (or an older Kolahal) didn't store. Its comment count follows the feed.
      */
     internal fun insertItems(feedId: Long, items: List<NewItem>): List<FeedItem> {
         if (items.isEmpty()) return emptyList()
         val now = System.currentTimeMillis()
         val inserted = ArrayList<FeedItem>()
+        var filled = 0
         val w = db.writableDatabase
         w.transaction {
-            for ((guid, title, link, publishedText, summary) in items.asReversed()) {
+            val fill = w.compileStatement(FILL)
+            for (item in items.asReversed()) {
                 val rowId = w.insertWithOnConflict("items", null, ContentValues().apply {
                     put("feed_id", feedId)
-                    put("guid", guid)
-                    put("title", title)
-                    put("link", link)
-                    put("published_text", publishedText)
-                    put("summary", summary)
+                    put("guid", item.guid)
+                    put("title", item.title)
+                    put("link", item.link)
+                    put("published_text", item.publishedText)
+                    put("summary", item.summary)
                     put("fetched_at", now)
+                    put("image", item.image)
+                    put("author", item.author)
+                    put("duration_s", item.durationS)
+                    put("comments", item.comments)
+                    put("published", item.published)
                 }, SQLiteDatabase.CONFLICT_IGNORE)
                 if (rowId != -1L) {
                     inserted += FeedItem(
                         rowId,
                         feedId,
-                        guid,
-                        title,
-                        link,
-                        publishedText,
-                        summary,
+                        item.guid,
+                        item.title,
+                        item.link,
+                        item.publishedText,
+                        item.summary,
                         now,
-                        false
+                        false,
+                        image = item.image,
+                        author = item.author,
+                        durationS = item.durationS,
+                        comments = item.comments,
+                        published = item.published,
                     )
+                } else if (item.image != null || item.author != null || item.durationS != null ||
+                    item.comments != null || item.published != null
+                ) {
+                    fill.clearBindings()
+                    fill.bindText(1, item.image)
+                    fill.bindText(2, item.author)
+                    fill.bindNumber(3, item.durationS)
+                    fill.bindNumber(4, item.published)
+                    fill.bindNumber(5, item.comments?.toLong())
+                    fill.bindLong(6, feedId)
+                    fill.bindString(7, item.guid)
+                    filled += fill.executeUpdateDelete()
                 }
             }
+            fill.close()
             if (inserted.isNotEmpty()) prune(w, feedId, items.map { it.guid })
         }
-        if (inserted.isEmpty()) return emptyList()
+        if (inserted.isEmpty()) {
+            // Only filled in: no item is new, but a list showing them reads them again.
+            if (filled > 0) changed()
+            return emptyList()
+        }
         changed()
         // Only items that the prune kept count as new. A "N new" line must not count dropped items.
         val kept = w.rawQuery("SELECT id FROM items WHERE feed_id = ?", arrayOf(feedId.toString()))
@@ -364,21 +412,37 @@ class FeedRepository private constructor(private val context: Context) {
         val link: String?,
         val publishedText: String?,
         val summary: String?,
+        val image: String? = null,
+        val author: String? = null,
+        val durationS: Long? = null,
+        val comments: Int? = null,
+        val published: Long? = null,
     )
 
-    /** Records a fetch attempt. Validators are replaced only when [etag] or [lastModified] is given. */
+    private fun SQLiteStatement.bindText(index: Int, value: String?) =
+        if (value == null) bindNull(index) else bindString(index, value)
+
+    private fun SQLiteStatement.bindNumber(index: Int, value: Long?) =
+        if (value == null) bindNull(index) else bindLong(index, value)
+
+    /**
+     * Records a fetch attempt. Validators are replaced only when [etag] or [lastModified] is given,
+     * and the icon only when [icon] is.
+     */
     internal fun recordFetch(
         id: Long,
         status: String,
         etag: String? = null,
         lastModified: String? = null,
         title: String? = null,
+        icon: String? = null,
     ) = updateFeed(id) {
         put("last_fetch", System.currentTimeMillis())
         put("last_status", status)
         etag?.let { put("etag", it) }
         lastModified?.let { put("last_modified", it) }
         title?.let { put("title", it) }
+        icon?.let { put("icon", it) }
     }
 
     /**
@@ -417,7 +481,7 @@ class FeedRepository private constructor(private val context: Context) {
             "feeds",
             arrayOf(
                 "id", "url", "title", "last_fetch",
-                "etag", "last_modified", "notify", "interval_min", "enabled",
+                "etag", "last_modified", "notify", "interval_min", "enabled", "icon",
             ),
             where, args, null, null, "id",
         ).use { c ->
@@ -432,6 +496,7 @@ class FeedRepository private constructor(private val context: Context) {
                     notify = c.getInt(6) != 0,
                     intervalMin = c.getInt(7),
                     enabled = c.getInt(8) != 0,
+                    icon = c.getString(9),
                 )
             }
         }
@@ -448,6 +513,11 @@ class FeedRepository private constructor(private val context: Context) {
         summary = getString(6),
         fetchedAt = getLong(7),
         read = getInt(8) != 0,
+        image = getString(9),
+        author = getString(10),
+        durationS = if (isNull(11)) null else getLong(11),
+        comments = if (isNull(12)) null else getInt(12),
+        published = if (isNull(13)) null else getLong(13),
     )
 
     private fun Cursor.lastFetch(): Long? = if (isNull(3)) null else getLong(3)
@@ -456,6 +526,21 @@ class FeedRepository private constructor(private val context: Context) {
 
     companion object : Singleton<FeedRepository>(::FeedRepository) {
         private const val ITEM_COLUMNS =
-            "id, feed_id, guid, title, link, published_text, summary, fetched_at, read"
+            "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published"
+
+        /**
+         * What a fetch adds to an item already stored ([insertItems]): what it lacks, and the comment
+         * count. A row that would not change is not written.
+         */
+        private val FILL = """
+            UPDATE items SET image = COALESCE(image, ?1), author = COALESCE(author, ?2),
+                duration_s = COALESCE(duration_s, ?3), published = COALESCE(published, ?4),
+                comments = COALESCE(?5, comments)
+            WHERE feed_id = ?6 AND guid = ?7 AND (
+                (image IS NULL AND ?1 IS NOT NULL) OR (author IS NULL AND ?2 IS NOT NULL) OR
+                (duration_s IS NULL AND ?3 IS NOT NULL) OR (published IS NULL AND ?4 IS NOT NULL) OR
+                (?5 IS NOT NULL AND comments IS NOT ?5)
+            )
+        """.trimIndent()
     }
 }

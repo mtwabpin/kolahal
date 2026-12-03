@@ -1,0 +1,149 @@
+package com.mtwabpin.kolahal.feeds
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The feed database from version 1 to 2: its rows stay, and items and feeds get the columns for
+ * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
+ * lack at the next fetch.
+ */
+@RunWith(AndroidJUnit4::class)
+class FeedDbUpgradeTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun columns(db: SQLiteDatabase, table: String): List<String> =
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+        }
+
+    @Test
+    fun version1KeepsItsRowsAndGetsTheNewColumns() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            // The tables of version 1, as onCreate made them, with a feed and a read item.
+            db.execSQL(
+                "CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, title TEXT, added_at INTEGER NOT NULL, " +
+                        "last_fetch INTEGER, last_status TEXT, etag TEXT, last_modified TEXT, notify INTEGER NOT NULL DEFAULT 0, " +
+                        "interval_min INTEGER NOT NULL DEFAULT 60, enabled INTEGER NOT NULL DEFAULT 1)",
+            )
+            db.execSQL(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE, " +
+                        "guid TEXT NOT NULL, title TEXT NOT NULL, link TEXT, published_text TEXT, summary TEXT, fetched_at INTEGER NOT NULL, " +
+                        "read INTEGER NOT NULL DEFAULT 0, UNIQUE (feed_id, guid))",
+            )
+            db.execSQL("INSERT INTO feeds (id, url, title, added_at, etag) VALUES (1, 'https://example.com/feed', 'Example', 1000, '\"v1\"')")
+            db.execSQL(
+                "INSERT INTO items (feed_id, guid, title, link, published_text, summary, fetched_at, read) " +
+                        "VALUES (1, 'g1', 'One', 'https://example.com/1', 'Wed, 02 Dec 2026 15:56:39 GMT', 'A summary', 2000, 1)",
+            )
+            // Both processes may open the database after an update: the step runs once.
+            FeedDb.upgrade(db, 1)
+            FeedDb.upgrade(db, 1)
+            val itemColumns = columns(db, "items")
+            for (c in listOf("image", "author", "duration_s", "comments", "published")) assertTrue("$c in $itemColumns", c in itemColumns)
+            assertTrue("icon" in columns(db, "feeds"))
+            db.rawQuery(
+                "SELECT title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published FROM items WHERE guid = 'g1'",
+                null,
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("One", c.getString(0))
+                assertEquals("https://example.com/1", c.getString(1))
+                assertEquals("Wed, 02 Dec 2026 15:56:39 GMT", c.getString(2))
+                assertEquals("A summary", c.getString(3))
+                assertEquals(2000L, c.getLong(4))
+                assertEquals(1, c.getInt(5))
+                for (i in 6..10) assertTrue("column $i is empty", c.isNull(i))
+            }
+            db.rawQuery("SELECT title, etag, icon FROM feeds WHERE id = 1", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Example", c.getString(0))
+                assertEquals("\"v1\"", c.getString(1))
+                assertTrue(c.isNull(2))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * An item stored before (as an older Kolahal stored it) gets what it lacks at the next fetch,
+     * keeps what it has, and takes the feed's comment count each time. A fetch that changes nothing writes nothing.
+     */
+    @Test
+    fun aKnownItemGetsWhatItLacksAndItsCommentCount() {
+        val repo = FeedRepository.get(context)
+        val feed = repo.add("https://example.com/upgrade-fill-${System.nanoTime()}.xml")
+            .also { repo.setEnabled(it.id, false) }
+        try {
+            repo.insertItems(feed.id, listOf(FeedRepository.NewItem("u1", "One", null, null, null)))
+            with(repo.items(feed.id).single()) {
+                assertNull(image)
+                assertNull(published)
+            }
+            val before = repo.version.value
+            val again = repo.insertItems(
+                feed.id, listOf(
+                    FeedRepository.NewItem(
+                        "u1", "One", null, "Wed, 02 Dec 2026 15:56:39 GMT", null,
+                        image = "https://p.example/1.jpg", author = "Jane Doe", durationS = 60,
+                        comments = 3, published = 1796226999000L,
+                    )
+                )
+            )
+            assertTrue("nothing new", again.isEmpty())
+            assertTrue("the Feeds screen reads it again", repo.version.value > before)
+            with(repo.items(feed.id).single()) {
+                assertEquals("https://p.example/1.jpg", image)
+                assertEquals("Jane Doe", author)
+                assertEquals(60L, durationS)
+                assertEquals(3, comments)
+                assertEquals(1796226999000L, published)
+            }
+
+            repo.insertItems(
+                feed.id, listOf(
+                    FeedRepository.NewItem(
+                        "u1", "One", null, null, null,
+                        image = "https://p.example/other.jpg", author = "Someone Else", comments = 5,
+                    )
+                )
+            )
+            with(repo.items(feed.id).single()) {
+                assertEquals("https://p.example/1.jpg", image)
+                assertEquals("Jane Doe", author)
+                assertEquals(5, comments)
+            }
+
+            val unchanged = repo.version.value
+            repo.insertItems(feed.id, listOf(FeedRepository.NewItem("u1", "One", null, null, null, comments = 5)))
+            assertEquals(unchanged, repo.version.value)
+        } finally {
+            repo.remove(feed.id)
+        }
+    }
+
+    /** A fetch stores the feed's icon; one that names none keeps it. */
+    @Test
+    fun aFeedKeepsItsIcon() {
+        val repo = FeedRepository.get(context)
+        val feed = repo.add("https://example.com/upgrade-icon-${System.nanoTime()}.xml")
+            .also { repo.setEnabled(it.id, false) }
+        try {
+            assertNull(repo.byId(feed.id)!!.icon)
+            repo.recordFetch(feed.id, "ok", icon = "https://example.com/favicon.ico")
+            repo.recordFetch(feed.id, "not modified")
+            assertEquals("https://example.com/favicon.ico", repo.byId(feed.id)!!.icon)
+            assertEquals("https://example.com/favicon.ico", repo.all().single { it.id == feed.id }.icon)
+        } finally {
+            repo.remove(feed.id)
+        }
+    }
+}
