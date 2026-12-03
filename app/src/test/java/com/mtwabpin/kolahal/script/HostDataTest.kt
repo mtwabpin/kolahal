@@ -447,9 +447,11 @@ class HostDataTest {
                 "notify"
             )).toSet()
         )
-        // Reading the fields in a script switches on no access item.
-        val code = fields.joinToString("\n") { "log(row.$it)" }
+        // Reading the fields in a script switches on no access item, but for a picture's address:
+        // a script reads `image` to show the picture, a request to its site, as a line's image is.
+        val code = (fields - "image").joinToString("\n") { "log(row.$it)" }
         assertFalse(ScriptMeta.usesInternet(code))
+        assertTrue(ScriptMeta.usesInternet("log(row.image)"))
         assertFalse(ScriptMeta.setsStatus(code))
         assertFalse(ScriptMeta.postsNotifications(code))
     }
