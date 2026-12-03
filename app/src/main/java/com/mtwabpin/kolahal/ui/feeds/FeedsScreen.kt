@@ -84,6 +84,7 @@ import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedUrl
+import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.feeds.exportOpml
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.Screen
@@ -830,8 +831,11 @@ private fun FeedItemsPage(
 }
 
 /**
- * One feed item. Its time is its age at [now] ([TimeFormats.age]): when it was published, or else
- * the feed's own date text when it can't be read, or else when it was fetched.
+ * One feed item: its unread dot, its title, and a line with its author, its age and its comment
+ * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
+ * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
+ *   date text when it can't be read, or else from when it was fetched.
+ * - With no picture to show, the length is on the line instead.
  * - A tap opens it.
  * - A swipe in either direction marks it read, or unread if it is already read. The row moves
  *   back when released.
@@ -849,6 +853,8 @@ private fun ItemRow(
     val date = item.published?.let { TimeFormats.age(it, now) }
         ?: item.publishedText?.takeIf { it.isNotBlank() }
         ?: TimeFormats.age(item.fetchedAt, now)
+    val picture = item.image?.let { rememberFeedPicture(it, THUMBNAIL) }
+    val lengthOnLine = item.durationS?.takeIf { item.image == null || picture?.isFailure == true }
     val shapes = segShapes(index, count)
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
@@ -909,13 +915,15 @@ private fun ItemRow(
                 )
             },
             supportingContent = {
-                Text(
-                    date,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                ItemDetails(
+                    item.author,
+                    listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
+                    item.comments,
+                    item.read,
                 )
+            },
+            trailingContent = if (item.image == null) null else {
+                { ItemThumbnail(picture?.getOrNull(), item.durationS) }
             },
         ) {
             Text(
@@ -926,5 +934,37 @@ private fun ItemRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * An item's grey line: `Jane Doe · 2 h · 214 comments`. A long author is cut, never the time; the
+ * comment count is in color while the item is unread.
+ */
+@Composable
+private fun ItemDetails(author: String?, time: String, comments: Int?, read: Boolean) {
+    val style = MaterialTheme.typography.bodySmall
+    val grey = MaterialTheme.colorScheme.outline
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (author != null) Text(
+            author,
+            style = style,
+            color = grey,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            if (author != null) " · $time" else time,
+            style = style,
+            color = grey,
+            maxLines = 1,
+        )
+        if (comments != null) Text(
+            " · " + FeedWords.comments(comments),
+            style = style,
+            color = if (read) grey else MaterialTheme.colorScheme.tertiary,
+            maxLines = 1,
+        )
     }
 }

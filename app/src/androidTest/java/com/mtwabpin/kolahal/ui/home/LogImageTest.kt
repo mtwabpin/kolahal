@@ -114,6 +114,48 @@ class LogImageTest {
         assertNull(LogImages.load(context, url, 300))
     }
 
+    /**
+     * A small picture (a feed's thumbnail or icon) is downloaded up to a cap: a larger one gives
+     * nothing, whether the server says its length or not, and is not downloaded again at once.
+     */
+    @Test
+    fun aPictureOverItsCapIsNotKept() {
+        // Noise compresses badly: a PNG of some 40 KB.
+        val png = java.io.ByteArrayOutputStream().also { out ->
+            val random = java.util.Random(1)
+            Bitmap.createBitmap(IntArray(100 * 100) { random.nextInt() or 0xFF000000.toInt() }, 100, 100, Bitmap.Config.ARGB_8888)
+                .compress(Bitmap.CompressFormat.PNG, 100, out)
+        }.toByteArray()
+        val socket = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+        val served = java.util.concurrent.atomic.AtomicInteger()
+        kotlin.concurrent.thread(isDaemon = true) {
+            while (!socket.isClosed) {
+                val client = runCatching { socket.accept() }.getOrNull() ?: break
+                client.use { c ->
+                    val reader = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    val path = reader.readLine().orEmpty().split(" ").getOrElse(1) { "" }
+                    while (!reader.readLine().isNullOrEmpty()) Unit
+                    served.incrementAndGet()
+                    val length = if ("length" in path) "Content-Length: ${png.size}\r\n" else ""
+                    runCatching {
+                        c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n${length}Connection: close\r\n\r\n".toByteArray() + png)
+                    }
+                }
+            }
+        }
+        try {
+            val base = "http://127.0.0.1:${socket.localPort}/cap-${System.nanoTime()}"
+            assertNull(LogImages.load(context, "$base-length.png", 100, maxBytes = 1024))
+            assertNull(LogImages.load(context, "$base-stream.png", 100, maxBytes = 1024))
+            val asked = served.get()
+            assertNull(LogImages.load(context, "$base-stream.png", 100, maxBytes = 1024))
+            assertTrue("not downloaded again at once", served.get() == asked)
+            assertTrue(LogImages.load(context, "$base-fits.png", 100, maxBytes = LogImages.SMALL_BYTES) != null)
+        } finally {
+            socket.close()
+        }
+    }
+
     /** The phone turned, so the log is wider: the image is decoded again for it, not stretched. */
     @Test
     fun aWiderLogDecodesItAgain() {
