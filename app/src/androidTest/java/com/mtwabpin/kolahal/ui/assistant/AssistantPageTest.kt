@@ -406,6 +406,50 @@ class AssistantPageTest {
         assertEquals(1, settingsOpened)
     }
 
+    /**
+     * After a switch, the answer says which service and model wrote it, once: the next answer from the
+     * same one doesn't. Each answer is kept with its own, so the conversation opens the same way.
+     */
+    @Test
+    fun anAnswerSaysWhoWroteItWhenThatChanges() {
+        keys.set(Google, "test-key-google")
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val asker = FakeAsker({ "One" }, { "Two" }, { "Three" })
+        show(asker)
+        ask("First")
+        waitIdle(asker, 1)
+        compose.waitForText("One", ms = 10_000)
+        compose.onNodeWithTag("assistant-by").assertDoesNotExist()
+
+        compose.onNodeWithTag("assistant-picker").performClick()
+        val flash = Google.models[1]
+        compose.waitForNode(hasTestTag("model google ${flash.id}"))
+        compose.onNodeWithTag("model google ${flash.id}").performClick()
+        compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "google" }
+        ask("Second")
+        waitIdle(asker, 2)
+        compose.waitForText("Two", ms = 10_000)
+        compose.onNodeWithTag("assistant-by").assertTextEquals("Gemini · ${flash.name}")
+        ask("Third")
+        waitIdle(asker, 3)
+        compose.waitForText("Three", ms = 10_000)
+        compose.onAllNodesWithTag("assistant-by").assertCountEquals(1)
+
+        compose.waitFor("not kept") { store.list().singleOrNull()?.let { store.load(it.id)?.entries?.size } == 6 }
+        val kept = store.load(store.list().single().id)!!
+        assertEquals(
+            listOf(Anthropic.id, null, Google.id, null, Google.id),
+            kept.entries.drop(1).map { it.service },
+        )
+        compose.onNodeWithContentDescription("New conversation").performClick()
+        compose.onNodeWithContentDescription("Earlier conversations").performClick()
+        compose.waitForNode(hasTestTag("conversation ${kept.id}"))
+        compose.onNodeWithTag("conversation ${kept.id}").performClick()
+        compose.waitForText("Three", ms = 10_000)
+        thread.performScrollToIndex(0)
+        compose.onAllNodesWithTag("assistant-by").assertCountEquals(1)
+    }
+
     /** A service with no key is in the picker too: picking it asks for its key, as its chip did. */
     @Test
     fun aServiceWithoutAKeyIsPickedAndAsksForOne() {

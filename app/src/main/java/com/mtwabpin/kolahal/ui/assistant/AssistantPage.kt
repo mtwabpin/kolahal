@@ -496,6 +496,13 @@ private fun ThreadItem(
             color = colors.onSurfaceVariant,
         )
 
+        is Item.By -> Text(
+            item.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.testTag("assistant-by"),
+        )
+
         is Item.Failed -> Failure(item.message, item.raw, item.problem, onKey, onSettings, onRetry)
 
         is Item.Answer -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

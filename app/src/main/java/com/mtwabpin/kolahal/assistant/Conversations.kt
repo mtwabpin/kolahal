@@ -20,19 +20,31 @@ enum class Kind(val role: Role) {
 
 /**
  * One entry of a conversation. [notes] go to the model before [text] but the page doesn't show them:
- * what the renderer said about the last answer.
+ * what the renderer said about the last answer. An answer has the [service] (its id) and [model] that
+ * wrote it; null for a question, and for an answer kept before they were.
  */
-class Entry(val kind: Kind, val text: String, val notes: String? = null) {
+class Entry(
+    val kind: Kind,
+    val text: String,
+    val notes: String? = null,
+    val service: String? = null,
+    val model: String? = null,
+) {
     val turn: Turn get() = Turn(kind.role, listOfNotNull(notes, text).joinToString("\n"))
 
     /** The entry as it is kept: one value of its own. */
-    fun toJson(): JSONObject = JSONObject().put("kind", kind.name).put("text", text).apply { notes?.let { put("notes", it) } }
+    fun toJson(): JSONObject = JSONObject().put("kind", kind.name).put("text", text).apply {
+        notes?.let { put("notes", it) }
+        service?.let { put("service", it) }
+        model?.let { put("model", it) }
+    }
 
     companion object {
         /** An entry kept by [toJson], or null for one of a kind this version doesn't know. */
         fun fromJson(o: JSONObject): Entry? {
             val kind = runCatching { Kind.valueOf(o.getString("kind")) }.getOrNull() ?: return null
-            return Entry(kind, o.getString("text"), o.optString("notes").takeIf { it.isNotEmpty() })
+            fun optional(name: String) = o.optString(name).takeIf { it.isNotEmpty() }
+            return Entry(kind, o.getString("text"), optional("notes"), optional("service"), optional("model"))
         }
     }
 }
@@ -331,7 +343,7 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
             }
             val mb = "%.1f".format(java.util.Locale.ROOT, bytes / (1024.0 * 1024.0))
             val text = "$what was too large to keep ($mb MB, over the ${KvStore.MAX_VALUE / (1024 * 1024)} MB limit)"
-            return Entry(if (e.kind.role == Role.USER) Kind.QUESTION else Kind.PLAIN, text)
+            return Entry(if (e.kind.role == Role.USER) Kind.QUESTION else Kind.PLAIN, text, service = e.service, model = e.model)
         }
     }
 }

@@ -72,6 +72,9 @@ internal sealed interface Item {
     /** An answer that only changed surfaces shown above. */
     data object Changed : Item
 
+    /** Above an answer from another service or model than the answer before: its [label], "Gemini · Flash-Lite". */
+    data class By(val label: String) : Item
+
     /**
      * A question with no answer, or an answer that can't be drawn: [raw] is the answer as it came.
      * [retry]: what Try again sends, where it can.
@@ -204,18 +207,29 @@ internal class AssistantSession(
     fun open(c: Conversation): Boolean {
         if (!talk.open(c)) return false
         cleared()
-        val service = Services.byId(c.service)
         var question = ""
-        for (e in c.entries) when (e.kind) {
-            Kind.QUESTION, Kind.ACTION -> {
-                question = questionOf(e)
-                items += if (e.kind == Kind.QUESTION) Item.Asked(e.text) else Item.Tapped(eventName(e.text))
+        for (e in c.entries) {
+            // An answer kept before answers had their own: the conversation's.
+            val service = Services.byId(e.service ?: c.service)
+            val model = e.model ?: c.model
+            when (e.kind) {
+                Kind.QUESTION, Kind.ACTION -> {
+                    question = questionOf(e)
+                    items += if (e.kind == Kind.QUESTION) Item.Asked(e.text) else Item.Tapped(eventName(e.text))
+                }
+                Kind.PLAIN -> {
+                    byLine(items.size, service, model)
+                    items += Item.Written(e.text)
+                    items += Item.Answer(Kind.PLAIN, e.text, question, service, model)
+                }
+                Kind.RICH -> {
+                    val at = items.size
+                    if (draw(e.text, replay = true)) {
+                        byLine(at, service, model)
+                        items += Item.Answer(Kind.RICH, e.text, question, service, model)
+                    }
+                }
             }
-            Kind.PLAIN -> {
-                items += Item.Written(e.text)
-                items += Item.Answer(Kind.PLAIN, e.text, question, service, c.model)
-            }
-            Kind.RICH -> if (draw(e.text, replay = true)) items += Item.Answer(Kind.RICH, e.text, question, service, c.model)
         }
         return true
     }
@@ -323,11 +337,15 @@ internal class AssistantSession(
             try {
                 val answer = asker.send(with.service, with.model, system, turns, with.rich)
                 // Deleted while it waited: the answer goes nowhere.
-                if (!talk.answered(ticket, Entry(if (with.rich) Kind.RICH else Kind.PLAIN, answer))) return@launch
+                val kind = if (with.rich) Kind.RICH else Kind.PLAIN
+                if (!talk.answered(ticket, Entry(kind, answer, service = with.service.id, model = with.model))) return@launch
+                val at = items.size
                 if (!with.rich) {
+                    byLine(at, with.service, with.model)
                     items += Item.Written(answer.trim())
                     items += Item.Answer(Kind.PLAIN, answer.trim(), questionOf(entry), with.service, with.model)
                 } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
+                    byLine(at, with.service, with.model)
                     items += Item.Answer(Kind.RICH, answer, questionOf(entry), with.service, with.model)
                 }
                 if (items.lastOrNull() is Item.Answer) arrived = "Answer from ${with.service.name}"
@@ -345,6 +363,16 @@ internal class AssistantSession(
                 busy = talk.busy
             }
         }
+    }
+
+    /**
+     * Whose answer it is, at [at] (where the answer starts, above it), when the answer before came from
+     * another service or model. Put there before anything is drawn, so nothing shown moves; an answer
+     * that couldn't be drawn has none.
+     */
+    private fun byLine(at: Int, service: Service, model: String) {
+        val last = items.lastOrNull { it is Item.Answer } as? Item.Answer ?: return
+        if (last.service != service || last.model != model) items.add(at, Item.By(choiceLabel(service, model)))
     }
 
     /** A question that got no answer: its bubble says "Not sent", and the card says why. */
