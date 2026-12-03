@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -472,6 +473,56 @@ class FeedsScreenTest {
         compose.onNodeWithText("Wed, 02 Dec 2026 15:56:39 GMT", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sometime last week", substring = true).assertExists()
         compose.onNodeWithText("now", substring = true).assertExists()
+    }
+
+    /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
+    private fun pictureFile(url: String): java.io.File {
+        val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return java.io.File(java.io.File(app.cacheDir, "log-images").apply { mkdirs() }, name)
+    }
+
+    /**
+     * An item shows its author and comment count on its grey line, and its picture as a thumbnail
+     * with the length of the episode on it. With no picture to show, the length is on the line, and
+     * the row has no thumbnail.
+     */
+    @Test
+    fun anItemShowsItsDetailsAndItsPicture() {
+        val f = feed("KT Alpha")
+        val shown = "https://example.com/kt-thumb-${System.nanoTime()}.png"
+        val file = pictureFile(shown)
+        file.outputStream().use {
+            android.graphics.Bitmap.createBitmap(120, 90, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        try {
+            repo.insertItems(
+                f.id, listOf(
+                    FeedRepository.NewItem("d1", "KT talked", null, null, null, author = "Jane Doe", comments = 214, durationS = 3860),
+                    FeedRepository.NewItem("d2", "KT pictured", null, null, null, image = shown, durationS = 1478),
+                    // A picture that can't be fetched: no thumbnail, and the row is there all the same.
+                    FeedRepository.NewItem("d3", "KT unreachable", null, null, null, image = "https://127.0.0.1:9/none.png"),
+                )
+            )
+            show()
+            compose.waitForText("KT Alpha")
+            compose.onNodeWithText("KT Alpha").performClick()
+            compose.waitForText("KT talked")
+            compose.onNodeWithText("Jane Doe", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("214 comments", substring = true, useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("now · 1:04:20", substring = true, useUnmergedTree = true).assertExists()
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(androidx.compose.ui.test.hasTestTag("feed-thumbnail"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("feed-thumbnail"), useUnmergedTree = true)
+                .assertCountEquals(1)
+            compose.onNodeWithText("24:38", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("KT unreachable").assertExists()
+        } finally {
+            file.delete()
+        }
     }
 
     /** An item without a link says so, and counts as read. */

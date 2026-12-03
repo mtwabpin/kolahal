@@ -57,7 +57,11 @@ object LogImages {
         com.mtwabpin.kolahal.LauncherApp.keepsInMemory { trim() }
     }
 
-    private const val MAX_BYTES = 10L * 1024 * 1024
+    /** The most bytes downloaded for one picture. */
+    const val MAX_BYTES = 10L * 1024 * 1024
+
+    /** The most bytes downloaded for a small picture: a feed item's thumbnail, a feed's icon. */
+    const val SMALL_BYTES = 1L * 1024 * 1024
 
     /** The disk cache is trimmed to this size. The least recently shown images are deleted first. */
     private const val DISK_BYTES = 50L * 1024 * 1024
@@ -119,6 +123,8 @@ object LogImages {
      *   (never more than [MAX_PIXELS]) ([pictureScale]).
      * - With [httpsOnly] it is fetched over https only. A link that isn't https gives null, and so
      *   does a redirect to plain http. A widget's picture is fetched so.
+     * - A download of more than [maxBytes] gives null: by its Content-Length before it starts, else
+     *   when it gets there. Such a link is not downloaded again for a while.
      *
      * This blocks. Call it off the main thread, on [loader].
      */
@@ -128,7 +134,8 @@ object LogImages {
         widthPx: Int,
         maxPixels: Float = MAX_PIXELS,
         httpsOnly: Boolean = false,
-        maxHeightPx: Int = Int.MAX_VALUE
+        maxHeightPx: Int = Int.MAX_VALUE,
+        maxBytes: Long = MAX_BYTES,
     ): ImageBitmap? {
         cached(url, widthPx, maxPixels, maxHeightPx)?.let { return it }
         // A link that gave no picture a short while ago is not downloaded again yet.
@@ -144,7 +151,8 @@ object LogImages {
                     widthPx,
                     maxHeightPx,
                     maxPixels,
-                    httpsOnly
+                    httpsOnly,
+                    maxBytes,
                 )
             }
         } finally {
@@ -158,9 +166,10 @@ object LogImages {
         widthPx: Int,
         maxHeightPx: Int,
         maxPixels: Float,
-        httpsOnly: Boolean
+        httpsOnly: Boolean,
+        maxBytes: Long,
     ): ImageBitmap? {
-        val file = file(context, url, httpsOnly) ?: return null
+        val file = file(context, url, httpsOnly, maxBytes) ?: return null
         val bitmap = runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                 val w = info.size.width.toFloat()
@@ -198,8 +207,8 @@ object LogImages {
     private const val NOT_PICTURE_MS = 10 * 60_000L
 
     /**
-     * Links whose download was no picture, with the time. A link that could not be fetched (no
-     * network) is not here: it is tried again at once, when the network is back.
+     * Links whose download was no picture, or too large, with the time. A link that could not be
+     * fetched (no network) is not here: it is tried again at once, when the network is back.
      */
     private val notPictures = LruCache<String, Long>(64)
 
@@ -240,9 +249,10 @@ object LogImages {
 
     /**
      * The cached download of [url], fetching it first if needed. With [httpsOnly], a link that
-     * isn't https has no file, and the download stops at a hop that isn't https.
+     * isn't https has no file, and the download stops at a hop that isn't https. A download of more
+     * than [maxBytes] stops, and the link is noted in [notPictures].
      */
-    private fun file(context: Context, url: String, httpsOnly: Boolean): File? {
+    private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long): File? {
         val httpUrl = url.toHttpUrlOrNull()
         if (httpsOnly && httpUrl?.isHttps != true) return null
         val dir = File(context.cacheDir, "log-images").apply { mkdirs() }
@@ -254,24 +264,30 @@ object LogImages {
         }
         if (httpUrl == null) return null
         val tmp = File(dir, "$name.${System.nanoTime()}.part")
+        var tooLarge = false
         val ok = runCatching {
             val request =
                 okhttp3.Request.Builder().url(httpUrl).header("User-Agent", Net.USER_AGENT)
                     .apply { if (httpsOnly) tag(Net.HopCheck::class.java, httpsHops) }
                     .build()
             Net.client.newCall(request).execute().use { resp ->
-                resp.isSuccessful && resp.body.contentLength() <= MAX_BYTES &&
+                if (!resp.isSuccessful) return@use false
+                // The length the server gives is checked before anything is downloaded.
+                val fits = resp.body.contentLength() <= maxBytes &&
                         resp.body.byteStream().use { input ->
                             tmp.outputStream().use { out ->
                                 com.mtwabpin.kolahal.script.Files.copyLimited(
                                     input,
                                     out,
-                                    MAX_BYTES
+                                    maxBytes
                                 )
                             }
                         }
+                if (!fits) tooLarge = true
+                fits
             }
         }.getOrDefault(false)
+        if (tooLarge) notPictures.put(url, System.currentTimeMillis())
         if (!ok || !tmp.renameTo(file)) {
             tmp.delete()
             return file.takeIf { it.exists() }
@@ -321,7 +337,7 @@ internal fun pictureScale(w: Float, h: Float, widthPx: Int, maxHeightPx: Int, ma
  *   shows, at the size it has there. A card that is not in view asks so.
  * - When [enabled] goes back to false, what there is stays: a loaded picture is not dropped.
  * - On a new size, the picture for the old size stays until the new one is decoded. A new link starts over.
- * - [httpsOnly]: see [LogImages.load].
+ * - [httpsOnly] and [maxBytes]: see [LogImages.load].
  */
 @Composable
 internal fun rememberWebImage(
@@ -330,7 +346,8 @@ internal fun rememberWebImage(
     maxPixels: Float,
     enabled: Boolean,
     httpsOnly: Boolean = false,
-    maxHeightPx: Int = Int.MAX_VALUE
+    maxHeightPx: Int = Int.MAX_VALUE,
+    maxBytes: Long = LogImages.MAX_BYTES,
 ): Result<ImageBitmap>? {
     val context = LocalContext.current
     var state by remember(url) {
@@ -347,7 +364,8 @@ internal fun rememberWebImage(
                     widthPx,
                     maxPixels,
                     httpsOnly,
-                    maxHeightPx
+                    maxHeightPx,
+                    maxBytes,
                 )
             }
         state =
