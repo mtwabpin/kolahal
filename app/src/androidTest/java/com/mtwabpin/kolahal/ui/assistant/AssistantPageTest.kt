@@ -27,10 +27,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.assistant.AnswerTexts
 import com.mtwabpin.kolahal.assistant.Anthropic
 import com.mtwabpin.kolahal.assistant.AssistantKeys
 import com.mtwabpin.kolahal.assistant.ConversationStore
@@ -110,6 +113,15 @@ class AssistantPageTest {
         compose.runOnUiThread { focusManager.clearFocus() }
     }
 
+    /** What the clipboard holds, read on the main thread. */
+    private fun clipboard(): String? {
+        var copied: String? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            copied = app.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+        }
+        return copied
+    }
+
     private fun waitIdle(asker: FakeAsker, n: Int) {
         compose.waitFor("asked $n times") { asker.asked.size == n }
         compose.waitFor("not answered $n times", ms = 10_000) { asker.answered == n }
@@ -162,6 +174,38 @@ class AssistantPageTest {
         assertFalse(asker.asked[0].json)
         assertFalse("A2UI" in asker.asked[0].system)
         assertTrue(asker.asked[0].system.endsWith("Answer like a pirate"))
+    }
+
+    /** Copy under a rich answer gives its words; a long-press on a question gives Copy for the question. */
+    @Test
+    fun copyGivesARichAnswersWordsAndTheQuestion() {
+        val asker = FakeAsker({ Answers.COMPARISON })
+        show(asker)
+        ask("Train or car?")
+        waitIdle(asker, 1)
+        compose.waitForText("Train or car to the coast")
+        compose.onNodeWithContentDescription("Copy").performClick()
+        compose.waitFor("the answer isn't copied") { clipboard() == AnswerTexts.of(Answers.COMPARISON) }
+        assertTrue(clipboard().orEmpty().startsWith("Train or car to the coast\nTrain\n2 h 10 m"))
+
+        thread.performScrollToIndex(0)
+        compose.onNodeWithText("Train or car?").performTouchInput { longClick() }
+        compose.waitForText("Copy")
+        compose.onNodeWithText("Copy").performClick()
+        compose.waitFor("the question isn't copied") { clipboard() == "Train or car?" }
+    }
+
+    /** Copy under a plain answer gives its Markdown as it came. */
+    @Test
+    fun copyGivesAPlainAnswerAsItCame() {
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val asker = FakeAsker({ "Here are **two** ideas:\n- a walk\n- a book" })
+        show(asker)
+        ask("Ideas for Sunday?")
+        waitIdle(asker, 1)
+        compose.waitForNode(hasTestTag("assistant-text"), ms = 10_000)
+        compose.onNodeWithContentDescription("Copy").performClick()
+        compose.waitFor("the answer isn't copied") { clipboard() == "Here are **two** ideas:\n- a walk\n- a book" }
     }
 
     /** An answer that isn't A2UI, and one the renderer rejects: each is said, with the answer as it came, and the page goes on. */

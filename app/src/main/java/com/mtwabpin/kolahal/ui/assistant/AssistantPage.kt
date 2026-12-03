@@ -1,6 +1,11 @@
 package com.mtwabpin.kolahal.ui.assistant
 
 import androidx.a2ui.model.protocol.A2uiClientErrorMessage
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -31,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButton
@@ -58,9 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -313,11 +323,39 @@ private fun ThreadItem(
     onRetry: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
     when (item) {
         is Item.Asked -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-            Surface(color = colors.primaryContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.widthIn(max = 300.dp)) {
-                SelectionContainer {
+            // A long-press opens a menu with Copy, which copies the whole question.
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                Surface(
+                    color = colors.primaryContainer,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .widthIn(max = 300.dp)
+                        .pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
+                        .semantics {
+                            onLongClick("Copy") {
+                                menu = true
+                                true
+                            }
+                        },
+                ) {
                     Text(item.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+                DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            onClick = {
+                                menu = false
+                                copyText(context, "Question", item.text)
+                            },
+                            text = { Text("Copy") },
+                            shape = MenuDefaults.standaloneItemShape,
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), null) },
+                        )
+                    }
                 }
             }
             // It failed: it isn't part of the conversation, so the model didn't get it.
@@ -360,6 +398,10 @@ private fun ThreadItem(
 
         is Item.Failed -> Failure(item.message, item.raw, item.problem, onKey, onSettings, onRetry)
 
+        is Item.Answer -> Row(Modifier.fillMaxWidth()) {
+            LabeledIconButton(R.drawable.ic_content_copy, "Copy", { copyText(context, "Answer", item.copied) })
+        }
+
         Item.Dropped -> Unit
     }
 }
@@ -390,6 +432,12 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
             if (onRetry != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
         }
     }
+}
+
+/** Puts [text] on the clipboard. Android 13 and later show their own "copied" confirmation. */
+private fun copyText(context: Context, label: String, text: String) {
+    runCatching { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text)) }
+    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
 /** The field for [service]'s key, where it has none. The key is kept sealed on this phone. */

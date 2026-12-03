@@ -55,6 +55,9 @@ A follow-up that changes an earlier answer changes it there too.
 With **Rich answers** off, the model writes an ordinary answer. It shows as text you can select and copy, with
 **bold**, *italics*, lists and headings.
 
+Under each answer, **Copy** copies it: a plain answer as its text, Markdown and all, and a rich answer as the words
+in it, one line each. To copy a question, long-press it and tap **Copy**.
+
 If an answer can't be drawn, the page says so and shows the answer as it came. **Try again** asks the question
 again in its place. If you ask something else instead, the model is told what went wrong.
 
