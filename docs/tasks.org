@@ -154,23 +154,18 @@ ships (the release notes then say what changed).
   counted first. The second fix is a new rule for scripts.
 - Remark:
 
-** TODO [#C] A widget's stored form still reads and writes each field by hand  :arch:
-- Half done (27 November 2026): each kind's fields are declared once, in
-  =widgets/WidgetFields.kt=. The parser's known fields and its "has no field 'x'; use …", its
-  words for =style=, =trend= and =fit= (=WidgetParser.choicesOf=), the editor's reference
-  (=script/ApiDocs.kt=, =widgetFields=) and the tests that compare fields (ApiDocsTest,
-  SkillTextTest, ReferenceExamplesTest) all read that one list.
-- Left: =widgets/WidgetSpec.kt= (=WidgetJson.toMap=, =fromMap=) still writes and reads each field
-  by hand, and the site's API page (=site/src/content/docs/scripting/api.mdx=, "Kinds and their
-  fields") has a table row per field. A field missed in =toMap= or =fromMap= is no longer dropped
-  without a word: =WidgetFieldsTest= has descriptions that give every declared field and fails when
-  one isn't stored or read back. So a new field is: its entry in =WidgetFields=, the line that
-  parses it, a line in =toMap= and in =fromMap=, a sample in =WidgetFieldsTest=, its row on the API
-  page, and its drawing.
-- Fix: read the stored form with the parser's own readers in a strict mode, so =fromMap= goes;
-  =toMap= could then take each field's getter from its entry. Not small: the stored form refuses
-  what the parser cleans (a style marker in a plain field, a number for a text), and keeps what
-  older versions stored, so it needs its own mode in each reader.
+** TODO [#C] A widget field's row on the site's API page is written by hand  :arch:
+- What you'd see: a new widget field shows in the editor's reference (=script/ApiDocs.kt=, which
+  reads =widgets/WidgetFields.kt=) but not on the site's API page until someone adds its row by hand
+  (=site/src/content/docs/scripting/api.mdx=, "Kinds and their fields": a table per kind, a row per
+  field). No test compares that page's tables with =WidgetFields=, so a missing or stale row passes.
+- Example: drop the =target= row from the =stat= table; every test still passes.
+- Since 3 December 2026 the code side is one place: a field's entry in =WidgetFields= also gives
+  the value the stored form writes, and the stored form is read with the parser's own lines
+  (=WidgetParser.read=). A new field is its entry, the line that parses it, a sample in
+  =WidgetFieldsTest=, its row on the API page, and its drawing.
+- Fix: a test that reads the API page's tables and compares each kind's field names with
+  =WidgetFields.ownOf=, as =ApiDocsTest= does for the editor's reference.
 - Remark:
 
 ** TODO [#B] The model packages depend on each other in a circle  :arch:

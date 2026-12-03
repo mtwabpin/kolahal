@@ -509,6 +509,9 @@ sealed interface WidgetSpec {
 /**
  * The stored form of a [WidgetSpec]: JSON whose keys are the script's field names, plus `v`
  * ([FORMAT]) and `kind`. A tap is `{ args | url, label, page }`, where `page` is `"log"` or absent.
+ * - [encode] writes each field of [WidgetFields] with the value its entry takes from the spec
+ *   ([WidgetField.stored]), in the order they are declared.
+ * - [decode] reads each with the parser's own line, in the stored form's way ([WidgetParser.read]).
  *
  * [decode] never trusts the stored text. The main process reads what the :script process wrote, so
  * it checks every field again:
@@ -525,9 +528,11 @@ sealed interface WidgetSpec {
  * - A list longer than its limit is cut as `widget.show` cuts it, and a number outside its range
  *   is brought into it. The parser has done both already, so this changes nothing it wrote.
  * - Where `widget.show` refuses and does not cut, this refuses too: no buttons or more than
- *   [MAX_BUTTONS], no switches or more than [MAX_TOGGLES], a switch whose tap is not `{ args }`,
- *   no zones, a zone that `java.time.ZoneId.of` does not know, a row's range whose low is above
- *   its high.
+ *   [WidgetParser.MAX_BUTTONS], no switches or more than [WidgetParser.MAX_TOGGLES], a switch whose
+ *   tap is not `{ args }`, no zones, a zone that `java.time.ZoneId.of` does not know, a row's range
+ *   whose low is above its high.
+ * - A rule `widget.show` added later is not held again: a description an older version stored
+ *   reads back as it did.
  * - A kind only Kolahal fills (`media`) is never written and never read: [encode] gives "" for it,
  *   and [decode] gives null. So the :script process can't hand one to the main process.
  * - Unknown keys are skipped.
@@ -546,18 +551,6 @@ object WidgetJson {
 
     // The limits the parser keeps are its own ([WidgetParser]): a card it shows reads back the same.
     const val MAX_ROWS = WidgetParser.MAX_ITEMS
-    const val MAX_MORE = WidgetParser.MAX_MORE
-    const val MAX_BARS = WidgetParser.MAX_BARS
-    const val MAX_GAUGE_ZONES = WidgetParser.MAX_GAUGE_ZONES
-    const val MAX_STAGES = WidgetParser.MAX_STAGES
-    const val MAX_POINTS = WidgetParser.MAX_POINTS
-    const val MAX_LABELS = 2
-    const val MAX_MARKS = WidgetParser.MAX_MARKS
-    const val MIN_SERIES = WidgetParser.MIN_SERIES
-    const val MAX_SERIES = WidgetParser.MAX_SERIES
-    const val MAX_BUTTONS = WidgetParser.MAX_BUTTONS
-    const val MAX_TOGGLES = WidgetParser.MAX_TOGGLES
-    const val MAX_ZONES = WidgetParser.MAX_ZONES
     const val MAX_EVENTS = WidgetParser.MAX_EVENTS
 
     /**
@@ -565,21 +558,10 @@ object WidgetJson {
      * never cuts it: a cut link opens another page.
      */
     const val MAX_LINK = 2_000
-    const val MIN_DAYS = WidgetParser.MIN_DAYS
-    const val MAX_DAYS = WidgetParser.MAX_DAYS
-    const val DEFAULT_DAYS = WidgetParser.DEFAULT_DAYS
     const val MIN_STALE = WidgetParser.MIN_STALE
     const val MAX_STALE = WidgetParser.MAX_STALE
     const val MIN_REFRESH = WidgetParser.MIN_REFRESH
     const val MAX_REFRESH = WidgetParser.MAX_REFRESH
-
-    /** The furthest moment a countdown may name, in seconds each way from 1970: the end of the year 9999. */
-    const val MAX_TIME = WidgetParser.MAX_TIME
-
-    private const val LOG = "log"
-
-    /** The kinds whose base has no badge: buttons and switches take none, and a versus card keeps its own. */
-    private val NO_BASE_BADGE = setOf(WidgetKind.BUTTONS, WidgetKind.TOGGLES, WidgetKind.VERSUS)
 
     /**
      * The JSON for [spec]. Fields that are null, false or empty are left out. A true-or-false field
@@ -622,312 +604,59 @@ object WidgetJson {
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 
-    /** A map of the pairs whose value is not null, in the order given. */
-    private fun fields(vararg pairs: Pair<String, Any?>): Map<String, Any?> {
-        val out = LinkedHashMap<String, Any?>()
-        for ((key, value) in pairs) if (value != null) out[key] = value
-        return out
-    }
-
     /** A number as JSON holds it: 0.68, not the float's long form 0.6800000071525574. Null when it isn't finite. */
-    private fun number(f: Float?): Double? = f?.takeIf { it.isFinite() }?.toString()?.toDouble()
+    private fun number(f: Float): Double? = f.takeIf { it.isFinite() }?.toString()?.toDouble()
 
-    private fun flag(on: Boolean): Boolean? = if (on) true else null
-
-    private fun tapMap(tap: WidgetTap): Map<String, Any?> =
-        fields(
-            "args" to tap.args,
-            "url" to tap.url,
-            "label" to tap.label,
-            "page" to LOG.takeIf { tap.toLog })
-
-    private fun toMap(spec: WidgetSpec): Map<String, Any?> {
-        val base = spec.base
-        val common = fields(
-            "v" to FORMAT,
-            "kind" to kindOf(spec).id,
-            "title" to base.title,
-            "icon" to base.icon,
-            "color" to base.color?.role,
-            "shape" to base.shape?.id,
-            "tap" to base.tap?.let(::tapMap),
-            "staleAfter" to base.staleAfter,
-            "refresh" to base.refresh,
-            "note" to base.note,
-            "badge" to base.badge,
-            "footer" to base.footer,
-        )
+    /**
+     * What [encode] writes for [spec]: `v`, `kind`, the fields every kind has, then the kind's own,
+     * in the order [WidgetFields] declares them. Internal for a test: Android's JSON keeps the order
+     * of the keys and the JVM's does not, so the test reads the map.
+     */
+    internal fun toMap(spec: WidgetSpec): Map<String, Any?> {
+        val kind = kindOf(spec)
+        val common = linkedMapOf<String, Any?>("v" to FORMAT, "kind" to kind.id) + write(spec.base, WidgetFields.COMMON)
         val own = when (spec) {
-            is WidgetSpec.Stat -> fields(
-                "value" to spec.value,
-                "label" to spec.label,
-                "unit" to spec.unit,
-                "delta" to spec.delta,
-                "trend" to spec.trend,
-                "more" to spec.more.takeIf { it.isNotEmpty() }
-                    ?.map { fields("value" to it.value, "label" to it.label) },
-                "progress" to number(spec.progress),
-                "moving" to flag(spec.moving),
-                "points" to spec.points.takeIf { it.isNotEmpty() }?.map { number(it) },
-                "scene" to spec.scene,
-                "target" to spec.target,
-            )
-
-            is WidgetSpec.Text -> fields("text" to spec.text, "caption" to spec.caption)
-            is WidgetSpec.Rows -> fields(
-                "items" to spec.items.map {
-                    fields(
-                        "title" to it.title,
-                        "detail" to it.detail,
-                        "trailing" to it.trailing,
-                        "icon" to it.icon,
-                        "color" to it.color?.role,
-                        "tap" to it.tap?.let(::tapMap),
-                        "done" to it.done,
-                        "range" to it.range?.let { r ->
-                            fields(
-                                "low" to number(r.low),
-                                "high" to number(r.high),
-                                "value" to number(r.value)
-                            )
-                        },
-                        "image" to it.image,
-                    )
-                },
-                "empty" to spec.empty,
-                "lead" to spec.lead?.let {
-                    fields(
-                        "value" to it.value,
-                        "unit" to it.unit,
-                        "label" to it.label
-                    )
-                },
-                "avatars" to flag(spec.avatars),
-            )
-
-            is WidgetSpec.Progress -> fields(
-                "value" to number(spec.value),
-                "max" to number(spec.max),
-                "text" to spec.text,
-                "label" to spec.label,
-                "style" to spec.style,
-                "items" to spec.items.takeIf { it.isNotEmpty() }?.map {
-                    fields(
-                        "label" to it.label,
-                        "value" to number(it.value),
-                        "max" to number(it.max),
-                        "text" to it.text,
-                        "color" to it.color?.role,
-                        "unit" to it.unit,
-                        "moving" to flag(it.moving),
-                    )
-                },
-                "moving" to flag(spec.moving),
-                "min" to number(spec.min.takeIf { it != 0f }),
-                "unit" to spec.unit,
-                "zones" to spec.zones.takeIf { it.isNotEmpty() }
-                    ?.map { fields("from" to number(it.from), "color" to it.color.role) },
-                "stages" to spec.stages.takeIf { it.isNotEmpty() },
-                "stage" to spec.stage.takeIf { spec.stages.isNotEmpty() },
-                "details" to spec.details.takeIf { it.isNotEmpty() && spec.stages.isNotEmpty() },
-            )
-
-            is WidgetSpec.Chart -> fields(
-                // A point that isn't finite has no JSON form: it goes as null, and the whole description reads back as nothing.
-                // With series, the points are the first one's: they are stored once, in it.
-                "points" to spec.points.map { number(it) }.takeIf { spec.series.isEmpty() },
-                "style" to spec.style,
-                "min" to number(spec.min),
-                "max" to number(spec.max),
-                "value" to spec.value,
-                "label" to spec.label,
-                "labels" to spec.labels.takeIf { it.isNotEmpty() },
-                "summary" to spec.summary,
-                "marks" to spec.marks.takeIf { it.isNotEmpty() }
-                    ?.map { fields("at" to it.at, "label" to it.label) },
-                "goal" to spec.goal?.let { fields("value" to number(it.value), "label" to it.label) },
-                "series" to spec.series.takeIf { it.isNotEmpty() }?.map {
-                    fields("points" to it.points.map { p -> number(p) }, "label" to it.label, "color" to it.color?.role)
-                },
-            )
-
-            is WidgetSpec.Countdown -> fields(
-                "to" to spec.to,
-                "from" to spec.from,
-                "label" to spec.label,
-                "style" to spec.style,
-                "reached" to spec.reached
-            )
-
-            is WidgetSpec.Buttons -> fields(
-                "items" to spec.items.map {
-                    fields(
-                        "label" to it.label,
-                        "icon" to it.icon,
-                        "color" to it.color?.role,
-                        "tap" to tapMap(it.tap),
-                        "value" to it.value,
-                    )
-                },
-            )
-
-            is WidgetSpec.Toggles -> fields(
-                "items" to spec.items.map {
-                    fields(
-                        "label" to it.label,
-                        "icon" to it.icon,
-                        "on" to it.on,
-                        "tap" to tapMap(it.tap),
-                        "value" to it.value,
-                    )
-                },
-            )
-
-            is WidgetSpec.Clock -> fields(
-                "zones" to spec.zones.map { fields("zone" to it.zone, "label" to it.label) },
-                "seconds" to flag(spec.seconds),
-            )
-
-            is WidgetSpec.Agenda -> fields(
-                "events" to spec.events.map {
-                    fields(
-                        "title" to it.title,
-                        "starts" to it.starts,
-                        "ends" to it.ends,
-                        "allDay" to flag(it.allDay),
-                        "where" to it.where,
-                        "color" to it.color?.role,
-                        "tap" to it.tap?.let(::tapMap),
-                    )
-                },
-                "days" to spec.days,
-                "empty" to spec.empty,
-            )
-
-            is WidgetSpec.Image -> fields(
-                "image" to spec.image,
-                "alt" to spec.alt,
-                "caption" to spec.caption,
-                "fit" to spec.fit
-            )
-
-            is WidgetSpec.Versus -> fields(
-                "sides" to spec.sides.map {
-                    fields(
-                        "name" to it.name,
-                        "mark" to it.mark,
-                        "color" to it.color?.role,
-                        "value" to number(it.value),
-                        "text" to it.text,
-                        "detail" to it.detail,
-                        "score" to it.score,
-                        "clock" to it.clock,
-                        "lines" to it.lines.takeIf { l -> l.isNotEmpty() },
-                    )
-                },
-                "score" to spec.score,
-                "turn" to spec.turn,
-                "moving" to flag(spec.moving),
-                "caption" to spec.line,
-                "badge" to spec.badge,
-            )
-
-            is WidgetSpec.Sky -> fields(
-                "rises" to spec.rises,
-                "sets" to spec.sets,
-                "phase" to number(spec.phase),
-                "waxing" to flag(spec.waxing),
-                "phases" to spec.phases.takeIf { it.isNotEmpty() }?.map {
-                    fields("phase" to number(it.phase), "waxing" to flag(it.waxing), "at" to it.at)
-                },
-            )
             // Not reached: [encode] stops before it.
             is WidgetSpec.Media -> emptyMap()
+            // A versus card's badge is its own, after its fields. A base's badge, which only Kolahal's
+            // code can set, keeps its place among the common fields, with the card's value.
+            is WidgetSpec.Versus -> write(spec, WidgetFields.VERSUS) + listOfNotNull(spec.badge?.let { "badge" to it })
+            else -> write(spec, WidgetFields.ownOf(kind))
         }
         return common + own
     }
 
+    /**
+     * The fields of [table] (a spec, or a table in one) that [fields] keep, each with its value
+     * ([WidgetField.stored]) as JSON holds it. Null is left out, and so are false and empty but for
+     * a field that is [WidgetField.always] written.
+     */
+    private fun write(table: Any, fields: List<WidgetField>): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>()
+        for (field in fields) {
+            val value = json(field.stored?.invoke(table) ?: continue, field.inner) ?: continue
+            if (!field.always && (value == false || value is List<*> && value.isEmpty())) continue
+            out[field.name] = value
+        }
+        return out
+    }
+
+    /**
+     * [value] as JSON holds it: a number as it is written ([number]), a color by its role, a shape by
+     * its id, a tap or a table of [inner] fields as a map, a list item by item. A point that isn't
+     * finite has no JSON form: it goes as null, and the whole description reads back as nothing.
+     */
+    private fun json(value: Any?, inner: List<WidgetField>): Any? = when (value) {
+        null, is String, is Boolean, is Int, is Long -> value
+        is Float -> number(value)
+        is StyledText.ColorRole -> value.role
+        is WidgetShape -> value.id
+        is WidgetTap -> write(value, WidgetFields.TAP)
+        is List<*> -> value.map { json(it, inner) }
+        else -> if (inner.isNotEmpty()) write(value, inner) else error("no stored form for ${value::class.simpleName}")
+    }
+
     // ---- reading ----------------------------------------------------------------------------
-
-    /** Thrown inside [decode] for a field that isn't what it must be. It carries nothing, so it is cheap. */
-    private class Odd : RuntimeException(null, null, false, false)
-
-    private fun odd(): Nothing = throw Odd()
-
-    /**
-     * A plain text field. One with a style marker in it is refused: `widget.show` takes the styles
-     * out of every text but those of [WidgetParser.STYLED].
-     */
-    private fun Map<*, *>.text(key: String): String? = when (val v = this[key]) {
-        null -> null
-        is String -> if (v.length <= MAX_TEXT && !StyledText.hasMarker(v)) v else odd()
-        else -> odd()
-    }
-
-    private fun Map<*, *>.needText(key: String): String = text(key) ?: odd()
-
-    /**
-     * A text field that may have styles ([WidgetParser.STYLED]). It goes through [StyledText.inline]
-     * again, so only the styles a card draws come out: never a link, a tag or a table. What
-     * `widget.show` wrote is in that form already, so this changes nothing of it.
-     */
-    private fun Map<*, *>.styled(key: String): String? = when (val v = this[key]) {
-        null -> null
-        is String -> if (v.length <= MAX_TEXT) StyledText.inline(v) else odd()
-        else -> odd()
-    }
-
-    private fun Map<*, *>.needStyled(key: String): String = styled(key) ?: odd()
-
-    private fun finite(v: Any?): Float =
-        (v as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: odd()
-
-    private fun Map<*, *>.number(key: String): Float? = this[key]?.let(::finite)
-
-    private fun Map<*, *>.seconds(key: String): Long? = this[key]?.let { v ->
-        (v as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= -MAX_TIME && it <= MAX_TIME }
-            ?.toLong() ?: odd()
-    }
-
-    private fun Map<*, *>.flag(key: String): Boolean = when (val v = this[key]) {
-        null -> false
-        is Boolean -> v
-        else -> odd()
-    }
-
-    /** A true-or-false field that has no value when it is left out: a row's `done`. */
-    private fun Map<*, *>.flagOrNull(key: String): Boolean? = when (val v = this[key]) {
-        null -> null
-        is Boolean -> v
-        else -> odd()
-    }
-
-    /** A time zone name that `java.time.ZoneId.of` knows. */
-    private fun Map<*, *>.zone(key: String): String = needText(key).also { name ->
-        runCatching { java.time.ZoneId.of(name) }.getOrNull() ?: odd()
-    }
-
-    /** A list that must have 1 to [max] items. `widget.show` refuses any other, so nothing is cut here. */
-    private fun Map<*, *>.counted(key: String, max: Int): List<*> =
-        list(key)?.takeIf { it.size in 1..max } ?: odd()
-
-    private fun Map<*, *>.color(key: String): StyledText.ColorRole? = text(key)?.let { role ->
-        StyledText.ColorRole.entries.firstOrNull { it.role == role } ?: odd()
-    }
-
-    private fun Map<*, *>.oneOf(key: String, vararg words: String): String? =
-        text(key)?.also { if (it !in words) odd() }
-
-    private fun Map<*, *>.list(key: String): List<*>? = when (val v = this[key]) {
-        null -> null
-        is List<*> -> v
-        else -> odd()
-    }
-
-    private fun obj(v: Any?): Map<*, *> = v as? Map<*, *> ?: odd()
-
-    private fun isWebLink(url: String) =
-        isHttps(url) || url.startsWith("http://", ignoreCase = true)
 
     /**
      * True for a link that starts with `https://`. A picture's link must: home fetches it without
@@ -935,326 +664,10 @@ object WidgetJson {
      */
     fun isHttps(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
 
-    /** A picture's link: needed, https, and not longer than [MAX_LINK]. */
-    private fun Map<*, *>.picture(key: String): String =
-        needText(key).also { if (!isHttps(it) || it.length > MAX_LINK) odd() }
-
-    /** The same, where it may be left out: a list row's picture. */
-    private fun Map<*, *>.pictureOrNull(key: String): String? =
-        if (this[key] == null) null else picture(key)
-
-    private fun Map<*, *>.tap(key: String): WidgetTap? {
-        val m = obj(this[key] ?: return null)
-        val args = m.text("args")
-        val url = m.text("url")
-        if ((args == null) == (url == null)) odd()
-        if (url != null && (!isWebLink(url) || url.length > MAX_LINK)) odd()
-        return WidgetTap(args, url, m.text("label"), toLog = m.oneOf("page", LOG) != null)
-    }
-
     private fun fromMap(m: Map<*, *>): WidgetSpec? {
         if ((m["v"] as? Number)?.toDouble() != FORMAT.toDouble()) return null
         // Only a kind a script can fill is ever stored.
         val kind = WidgetKind.forScripts.firstOrNull { it.id == m["kind"] } ?: return null
-        val base = WidgetBase(
-            title = m.text("title"),
-            icon = m.text("icon"),
-            color = m.color("color"),
-            shape = m.text("shape")?.let { id -> WidgetShape.entries.firstOrNull { it.id == id } ?: odd() },
-            tap = m.tap("tap"),
-            staleAfter = m.number("staleAfter")?.toInt()?.coerceIn(MIN_STALE, MAX_STALE),
-            refresh = m.number("refresh")?.toInt()?.coerceIn(MIN_REFRESH, MAX_REFRESH),
-            note = m.text("note"),
-            // Buttons and switches take no badge, and a versus card keeps its own.
-            badge = m.text("badge").takeIf { kind !in NO_BASE_BADGE },
-            footer = m.text("footer")?.let(StyledText::capitalized),
-        )
-        return when (kind) {
-            WidgetKind.STAT -> WidgetSpec.Stat(
-                base,
-                value = m.needText("value"),
-                label = m.styled("label")?.let(StyledText::capitalized),
-                unit = m.text("unit"),
-                delta = m.text("delta"),
-                trend = m.oneOf("trend", "up", "down", "flat"),
-                more = m.list("more").orEmpty().take(MAX_MORE).map {
-                    obj(it).let { s ->
-                        WidgetSpec.Small(
-                            s.needText("value"),
-                            s.text("label")
-                        )
-                    }
-                },
-                // With a target, a stat's progress may go up to 2: past it.
-                progress = m.number("progress")?.coerceIn(0f, if (m["target"] != null) 2f else 1f),
-                moving = m.flag("moving"),
-                points = m.list("points").orEmpty().takeLast(MAX_POINTS).map(::finite),
-                scene = m.text("scene")?.also { if (StatScenes.problem(it) != null) odd() },
-                target = m.text("target"),
-            )
-
-            WidgetKind.TEXT -> WidgetSpec.Text(
-                base,
-                m.needStyled("text"),
-                m.styled("caption")?.let(StyledText::capitalized)
-            )
-
-            WidgetKind.LIST -> WidgetSpec.Rows(
-                base,
-                items = (m.list("items") ?: odd()).take(MAX_ROWS).map {
-                    val r = obj(it)
-                    WidgetSpec.Row(
-                        r.needStyled("title"),
-                        r.styled("detail")?.let(StyledText::capitalized),
-                        r.styled("trailing"),
-                        r.text("icon"),
-                        r.color("color"),
-                        r.tap("tap"),
-                        r.flagOrNull("done"),
-                        r["range"]?.let { raw -> range(obj(raw)) },
-                        r.pictureOrNull("image"),
-                    )
-                },
-                empty = m.text("empty")?.let(StyledText::capitalized),
-                lead = m["lead"]?.let(::obj)?.let {
-                    WidgetSpec.Lead(
-                        it.needText("value"),
-                        it.text("unit"),
-                        it.text("label")?.let(StyledText::capitalized)
-                    )
-                },
-                avatars = m.flag("avatars"),
-            )
-
-            WidgetKind.PROGRESS -> {
-                val max = scale(m.number("max") ?: 1f)
-                val min = (m.number("min") ?: 0f).also { if (it >= max) odd() }
-                val stages = m.list("stages").orEmpty().take(MAX_STAGES).map {
-                    (it as? String)?.takeIf { s -> s.length <= MAX_TEXT && !StyledText.hasMarker(s) }
-                        ?: odd()
-                }.also { if (it.size == 1) odd() }
-                WidgetSpec.Progress(
-                    base,
-                    value = m.number("value") ?: odd(),
-                    max = max,
-                    text = m.text("text"),
-                    label = m.text("label")?.let(StyledText::capitalized),
-                    style = m.oneOf("style", "ring", "bar", "gauge", "rings"),
-                    items = m.list("items").orEmpty().take(MAX_BARS).map {
-                        val b = obj(it)
-                        WidgetSpec.Bar(
-                            b.text("label")?.let(StyledText::capitalized),
-                            b.number("value") ?: odd(),
-                            scale(b.number("max") ?: 1f),
-                            b.text("text"),
-                            b.color("color"),
-                            b.text("unit"),
-                            b.flag("moving"),
-                        )
-                    },
-                    moving = m.flag("moving"),
-                    min = min,
-                    unit = m.text("unit"),
-                    zones = m.list("zones").orEmpty().take(MAX_GAUGE_ZONES).map {
-                        val z = obj(it)
-                        WidgetSpec.GaugeZone(z.number("from") ?: odd(), z.color("color") ?: odd())
-                    },
-                    stages = stages.map(StyledText::capitalized),
-                    // The stage it is at must be one of them.
-                    stage = if (stages.isEmpty()) 0 else
-                        m.number("stage")?.toInt()?.takeIf { it in 1..stages.size } ?: odd(),
-                    details = m.list("details").orEmpty().take(stages.size).map {
-                        (it as? String)?.takeIf { s -> s.length <= MAX_TEXT && !StyledText.hasMarker(s) }
-                            ?.let(StyledText::capitalized) ?: odd()
-                    },
-                )
-            }
-
-            WidgetKind.CHART -> {
-                val style = m.oneOf("style", "line", "bars", "dots") ?: "line"
-                // Series come in place of the points, 2 or 3 of them, never with dots.
-                val series = m.list("series")?.let { list ->
-                    if (list.size !in MIN_SERIES..MAX_SERIES || m["points"] != null || style == "dots") odd()
-                    list.map {
-                        val s = obj(it)
-                        WidgetSpec.ChartSeries(
-                            (s.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite),
-                            StyledText.capitalized(s.needText("label")),
-                            s.color("color"),
-                        )
-                    }
-                }.orEmpty()
-                val points = series.firstOrNull()?.points ?: (m.list("points") ?: odd()).takeLast(MAX_POINTS).map(::finite)
-                WidgetSpec.Chart(
-                    base,
-                    points = points,
-                    style = style,
-                    min = m.number("min"),
-                    max = m.number("max"),
-                    value = m.text("value"),
-                    label = m.text("label")?.let(StyledText::capitalized),
-                    labels = m.list("labels").orEmpty().take(MAX_LABELS).map {
-                        (it as? String)?.takeIf { s ->
-                            s.length <= MAX_TEXT && !StyledText.hasMarker(s)
-                        } ?: odd()
-                    }.map(StyledText::capitalized),
-                    summary = m.text("summary"),
-                    // A mark is on a point that is kept: the parser moved it past the cut.
-                    marks = m.list("marks").orEmpty().take(MAX_MARKS).map {
-                        val k = obj(it)
-                        val at = k.number("at")
-                            ?.takeIf { a -> a == kotlin.math.floor(a) && a >= 1f && a <= points.size }
-                            ?: odd()
-                        WidgetSpec.ChartMark(at.toInt(), k.text("label")?.let(StyledText::capitalized))
-                    },
-                    goal = m["goal"]?.let(::obj)?.let {
-                        WidgetSpec.ChartGoal(it.number("value") ?: odd(), it.text("label")?.let(StyledText::capitalized))
-                    },
-                    series = series,
-                )
-            }
-
-            WidgetKind.COUNTDOWN -> WidgetSpec.Countdown(
-                base,
-                to = m.seconds("to") ?: odd(),
-                from = m.seconds("from"),
-                label = m.text("label")?.let(StyledText::capitalized),
-                style = m.oneOf("style", "days", "clock", "dots", "page"),
-                reached = m.text("reached")?.let(StyledText::capitalized),
-            )
-
-            WidgetKind.BUTTONS -> WidgetSpec.Buttons(
-                base,
-                items = m.counted("items", MAX_BUTTONS).map {
-                    val b = obj(it)
-                    WidgetSpec.Button(
-                        StyledText.capitalized(b.needText("label")),
-                        b.tap("tap") ?: odd(),
-                        b.text("icon"),
-                        b.color("color"),
-                        b.text("value"),
-                    )
-                },
-            )
-
-            WidgetKind.TOGGLES -> WidgetSpec.Toggles(
-                base,
-                items = m.counted("items", MAX_TOGGLES).map {
-                    val t = obj(it)
-                    // A switch runs its script. It never opens a link.
-                    val tap = t.tap("tap")?.takeIf { tap -> tap.args != null } ?: odd()
-                    WidgetSpec.Toggle(
-                        StyledText.capitalized(t.needText("label")),
-                        t.flagOrNull("on") ?: odd(),
-                        tap,
-                        t.text("icon"),
-                        t.text("value"),
-                    )
-                },
-            )
-
-            WidgetKind.CLOCK -> WidgetSpec.Clock(
-                base,
-                zones = (m.list("zones") ?: odd()).take(MAX_ZONES)
-                    .map { obj(it).let { z -> WidgetSpec.Zone(z.zone("zone"), z.text("label")) } }
-                    .ifEmpty { odd() },
-                seconds = m.flag("seconds"),
-            )
-
-            WidgetKind.AGENDA -> WidgetSpec.Agenda(
-                base,
-                events = (m.list("events") ?: odd()).take(MAX_EVENTS).map {
-                    val e = obj(it)
-                    WidgetSpec.Event(
-                        title = e.needText("title"),
-                        starts = e.seconds("starts") ?: odd(),
-                        ends = e.seconds("ends"),
-                        allDay = e.flag("allDay"),
-                        where = e.text("where"),
-                        color = e.color("color"),
-                        tap = e.tap("tap"),
-                    )
-                },
-                days = m.number("days")?.toInt()?.coerceIn(MIN_DAYS, MAX_DAYS) ?: DEFAULT_DAYS,
-                empty = m.text("empty")?.let(StyledText::capitalized),
-            )
-
-            WidgetKind.IMAGE -> WidgetSpec.Image(
-                base,
-                image = m.picture("image"),
-                // The card shows this text when it has no picture, so a blank one is no text at all.
-                alt = m.needText("alt").also { if (it.isBlank()) odd() },
-                caption = m.styled("caption")?.let(StyledText::capitalized),
-                fit = m.oneOf("fit", "crop", "fit"),
-            )
-
-            WidgetKind.VERSUS -> {
-                // `widget.show` refuses any other number of sides, so none is cut here.
-                val sides = (m.list("sides") ?: odd()).takeIf { it.size == WidgetParser.SIDES }?.map {
-                    val s = obj(it)
-                    WidgetSpec.Side(
-                        name = s.needText("name"),
-                        mark = s.text("mark"),
-                        color = s.color("color"),
-                        value = s.number("value")?.coerceAtLeast(0f),
-                        text = s.text("text"),
-                        detail = s.text("detail")?.let(StyledText::capitalized),
-                        score = s.text("score"),
-                        clock = s.seconds("clock")?.coerceIn(0L, WidgetParser.MAX_CLOCK),
-                        lines = s.list("lines").orEmpty().take(WidgetParser.MAX_SIDE_LINES).map { l ->
-                            (l as? String)?.takeIf { t -> t.length <= MAX_TEXT && !StyledText.hasMarker(t) }
-                                ?.let(StyledText::capitalized) ?: odd()
-                        },
-                    )
-                } ?: odd()
-                val score = m.text("score")
-                // Without the card's score, every side has its own score or clock, as `widget.show` asks.
-                if (score == null && sides.any { it.score == null && it.clock == null }) odd()
-                WidgetSpec.Versus(
-                    base,
-                    sides = sides,
-                    score = score,
-                    turn = m.number("turn")?.toInt()?.also { if (it !in 1..WidgetParser.SIDES) odd() },
-                    moving = m.flag("moving"),
-                    line = m.styled("caption")?.let(StyledText::capitalized),
-                    badge = m.text("badge"),
-                )
-            }
-
-            WidgetKind.SKY -> {
-                val rises = m.seconds("rises") ?: odd()
-                val sets = m.seconds("sets") ?: odd()
-                val phase = m.number("phase")?.coerceIn(0f, 1f)
-                if (sets <= rises || sets - rises >= WidgetParser.dayOf(moon = phase != null)) odd()
-                WidgetSpec.Sky(
-                    base,
-                    rises = rises,
-                    sets = sets,
-                    phase = phase,
-                    waxing = m.flag("waxing"),
-                    phases = m.list("phases").orEmpty().take(WidgetParser.MAX_PHASES).map {
-                        val p = obj(it)
-                        WidgetSpec.Phase(
-                            (p.number("phase") ?: odd()).coerceIn(0f, 1f),
-                            p.flag("waxing"),
-                            p.seconds("at") ?: odd()
-                        )
-                    },
-                )
-            }
-            // Not reached: `media` is not among the kinds looked up above.
-            WidgetKind.MEDIA -> null
-        }
-    }
-
-    /** A bar's or a ring's full scale. It must be more than nothing, or the card would divide by zero. */
-    private fun scale(max: Float): Float = if (max > 0f) max else odd()
-
-    /** A row's range. A low above the high is refused, as `widget.show` refuses it. A value outside the range is brought into it. */
-    private fun range(m: Map<*, *>): WidgetSpec.Range {
-        val low = m.number("low") ?: odd()
-        val high = m.number("high") ?: odd()
-        if (low > high) odd()
-        return WidgetSpec.Range(low, high, m.number("value")?.coerceIn(low, high))
+        return WidgetParser.read(m, kind)
     }
 }

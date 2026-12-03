@@ -9,6 +9,11 @@ package com.mtwabpin.kolahal.widgets
  * - [choices] are the words it takes, for a field that takes one of a few ([WidgetParser.choicesOf]).
  * - [inner] are the fields of the table it holds: of each item when [many] (`items`, `sides`), else
  *   of the one table (`lead`, `range`, `tap`).
+ * - [stored] is its value in a spec, as the stored form writes it ([WidgetJson]): the spec's own
+ *   value, which the stored form turns into JSON. Null for a field that is taken and not kept
+ *   (`kind`, which the stored form writes itself; an event's `id`).
+ * - [always]: the stored form writes it when it is false or empty too: a switch's `on`, a row's
+ *   `done`, a list that is needed. Any other field is left out then.
  */
 class WidgetField(
     val name: String,
@@ -16,6 +21,8 @@ class WidgetField(
     val choices: List<String> = emptyList(),
     val inner: List<WidgetField> = emptyList(),
     val many: Boolean = true,
+    val stored: ((Any) -> Any?)? = null,
+    val always: Boolean = false,
 ) {
     /** The field as the editor's reference names it: "trend (up, down or flat)", "items (each { label, tap })". */
     val described: String
@@ -36,181 +43,270 @@ internal fun wordsOf(words: List<String>): String =
 
 /**
  * The fields of each kind of widget, declared once. The parser takes these and no others: its
- * "has no field 'x'; use …" lists them ([WidgetParser]). The editor's reference writes them out
- * ([com.mtwabpin.kolahal.script.ApiDocs]). The tests compare the stored form ([WidgetJson]), the
- * reference's examples and the guides for an assistant with them. A field a kind gains is one entry
- * here, the line that reads it, and its drawing.
+ * "has no field 'x'; use …" lists them ([WidgetParser]). The stored form ([WidgetJson]) writes each
+ * with the value its entry takes from the spec, and reads it with the parser's own line. The editor's
+ * reference writes them out ([com.mtwabpin.kolahal.script.ApiDocs]). The tests compare the stored
+ * form, the reference's examples and the guides for an assistant with them. A field a kind gains is
+ * one entry here, the line that reads it, and its drawing.
  */
 object WidgetFields {
-    private fun f(
-        name: String,
-        about: String = "",
-        choices: List<String> = emptyList(),
-        inner: List<WidgetField> = emptyList(),
-        many: Boolean = true,
-    ) = WidgetField(name, about, choices, inner, many)
+    /** The fields of a table that is a [T] in a spec: each entry takes its value from one ([WidgetField.stored]). */
+    private class Of<T : Any> {
+        fun f(
+            name: String,
+            about: String = "",
+            choices: List<String> = emptyList(),
+            inner: List<WidgetField> = emptyList(),
+            many: Boolean = true,
+            always: Boolean = false,
+            stored: ((T) -> Any?)? = null,
+        ) = WidgetField(
+            name, about, choices, inner, many,
+            stored?.let { get -> { v: Any -> @Suppress("UNCHECKED_CAST") get(v as T) } },
+            always,
+        )
+    }
 
-    private fun names(vararg names: String) = names.map { WidgetField(it) }
+    private fun <T : Any> of(fields: Of<T>.() -> List<WidgetField>): List<WidgetField> = Of<T>().fields()
 
     /** The fields of a `tap`, which every kind and some items take. */
-    val TAP: List<WidgetField> = names("args", "url", "label", "page")
+    val TAP: List<WidgetField> = of<WidgetTap> {
+        listOf(f("args") { it.args }, f("url") { it.url }, f("label") { it.label }, f("page") { t -> "log".takeIf { t.toLog } })
+    }
 
     /** The fields every kind takes. `kind` is first: the reference says it apart from the others. */
-    val COMMON: List<WidgetField> = listOf(
-        f("kind"),
-        f("title"),
-        f("icon"),
-        f("color"),
-        f("shape", "the Shape look's", choices = WidgetShape.ids),
-        f(
-            "tap",
-            "{ args } runs this script again, { url } opens a link; label is what a screen reader says, " +
-                    "page = \"log\" turns home to the log after the run",
-            inner = TAP, many = false
-        ),
-        f("staleAfter", "seconds"),
-        f("refresh", "seconds"),
-        f("note", "a few words on a large card's last line"),
-        f("badge", "up to ${WidgetParser.MAX_BADGE} characters in a pill at the top; not on buttons or toggles"),
-        f("footer", "a quiet line at the foot of a large card, such as a source"),
-    )
+    val COMMON: List<WidgetField> = of<WidgetBase> {
+        listOf(
+            f("kind"),
+            f("title") { it.title },
+            f("icon") { it.icon },
+            f("color") { it.color },
+            f("shape", "the Shape look's", choices = WidgetShape.ids) { it.shape },
+            f(
+                "tap",
+                "{ args } runs this script again, { url } opens a link; label is what a screen reader says, " +
+                        "page = \"log\" turns home to the log after the run",
+                inner = TAP, many = false
+            ) { it.tap },
+            f("staleAfter", "seconds") { it.staleAfter },
+            f("refresh", "seconds") { it.refresh },
+            f("note", "a few words on a large card's last line") { it.note },
+            f("badge", "up to ${WidgetParser.MAX_BADGE} characters in a pill at the top; not on buttons or toggles") { it.badge },
+            f("footer", "a quiet line at the foot of a large card, such as a source") { it.footer },
+        )
+    }
 
     /** A stat's smaller values (`more`). */
-    val SMALL: List<WidgetField> = names("value", "label")
+    val SMALL: List<WidgetField> = of<WidgetSpec.Small> { listOf(f("value") { it.value }, f("label") { it.label }) }
 
-    val STAT: List<WidgetField> = listOf(
-        f("value"), f("label"), f("unit"), f("delta"),
-        f("trend", choices = listOf("up", "down", "flat")),
-        f("more", "up to ${WidgetParser.MAX_MORE}", inner = SMALL),
-        f("progress"), f("moving"),
-        f("points", "numbers, a line behind the value"),
-        f("scene", "a shader for the ground, such as pond"),
-        f("target", "text such as 8,000, shown \"of 8,000\"; progress may then go up to 2"),
-    )
+    val STAT: List<WidgetField> = of<WidgetSpec.Stat> {
+        listOf(
+            f("value") { it.value }, f("label") { it.label }, f("unit") { it.unit }, f("delta") { it.delta },
+            f("trend", choices = listOf("up", "down", "flat")) { it.trend },
+            f("more", "up to ${WidgetParser.MAX_MORE}", inner = SMALL) { it.more },
+            f("progress") { it.progress }, f("moving") { it.moving },
+            f("points", "numbers, a line behind the value") { it.points },
+            f("scene", "a shader for the ground, such as pond") { it.scene },
+            f("target", "text such as 8,000, shown \"of 8,000\"; progress may then go up to 2") { it.target },
+        )
+    }
 
-    val TEXT: List<WidgetField> = names("text", "caption")
+    val TEXT: List<WidgetField> = of<WidgetSpec.Text> { listOf(f("text") { it.text }, f("caption") { it.caption }) }
 
     /** A row's range: a bar from its low to its high. */
-    val RANGE: List<WidgetField> = names("low", "high", "value")
+    val RANGE: List<WidgetField> = of<WidgetSpec.Range> {
+        listOf(f("low") { it.low }, f("high") { it.high }, f("value") { it.value })
+    }
 
     /** A list's row. */
-    val ROW: List<WidgetField> = listOf(
-        f("title"), f("detail"), f("trailing"), f("icon"), f("color"), f("tap"), f("done"),
-        f("range", "drawn as a bar", inner = RANGE, many = false),
-        f("image", "an https link to a small picture at the row's start, on a large card"),
-    )
+    val ROW: List<WidgetField> = of<WidgetSpec.Row> {
+        listOf(
+            f("title") { it.title }, f("detail") { it.detail }, f("trailing") { it.trailing }, f("icon") { it.icon },
+            f("color") { it.color }, f("tap") { it.tap },
+            // Ticked, not ticked, or no checkbox: false says something.
+            f("done", always = true) { it.done },
+            f("range", "drawn as a bar", inner = RANGE, many = false) { it.range },
+            f("image", "an https link to a small picture at the row's start, on a large card") { it.image },
+        )
+    }
 
     /** The big line over a list's rows. */
-    val LEAD: List<WidgetField> = names("value", "unit", "label")
+    val LEAD: List<WidgetField> = of<WidgetSpec.Lead> {
+        listOf(f("value") { it.value }, f("unit") { it.unit }, f("label") { it.label })
+    }
 
-    val LIST: List<WidgetField> = listOf(
-        f("items", inner = ROW),
-        f("empty"),
-        f("lead", "a big line over the rows", inner = LEAD, many = false),
-        f("avatars", "true: the rows' pictures are round"),
-    )
+    val LIST: List<WidgetField> = of<WidgetSpec.Rows> {
+        listOf(
+            f("items", inner = ROW, always = true) { it.items },
+            f("empty") { it.empty },
+            f("lead", "a big line over the rows", inner = LEAD, many = false) { it.lead },
+            f("avatars", "true: the rows' pictures are round") { it.avatars },
+        )
+    }
 
     /** A progress widget's bar or ring. */
-    val BAR: List<WidgetField> = names("label", "value", "max", "text", "color", "unit", "moving")
+    val BAR: List<WidgetField> = of<WidgetSpec.Bar> {
+        listOf(
+            f("label") { it.label }, f("value") { it.value }, f("max") { it.max }, f("text") { it.text },
+            f("color") { it.color }, f("unit") { it.unit }, f("moving") { it.moving },
+        )
+    }
 
     /** A gauge's zone. */
-    val GAUGE_ZONE: List<WidgetField> = names("from", "color")
+    val GAUGE_ZONE: List<WidgetField> = of<WidgetSpec.GaugeZone> { listOf(f("from") { it.from }, f("color") { it.color }) }
 
-    val PROGRESS: List<WidgetField> = listOf(
-        f("value"), f("max"), f("text"), f("label"),
-        f("style", choices = listOf("ring", "bar", "gauge", "rings")),
-        f("items", "bars or rings, up to ${WidgetParser.MAX_BARS}; unit and moving only with rings", inner = BAR),
-        f("moving"),
-        f("min", "only a gauge's"), f("unit", "only a gauge's"),
-        f("zones", "only a gauge's", inner = GAUGE_ZONE),
-        f("stages", "2 to ${WidgetParser.MAX_STAGES} names, in place of items"),
-        f("stage", "the one it is at, from 1"),
-        f("details", "a line under each stage's name"),
-    )
+    val PROGRESS: List<WidgetField> = of<WidgetSpec.Progress> {
+        listOf(
+            f("value") { it.value }, f("max") { it.max }, f("text") { it.text }, f("label") { it.label },
+            f("style", choices = listOf("ring", "bar", "gauge", "rings")) { it.style },
+            f("items", "bars or rings, up to ${WidgetParser.MAX_BARS}; unit and moving only with rings", inner = BAR) { it.items },
+            f("moving") { it.moving },
+            // 0 is no min: only a gauge has another.
+            f("min", "only a gauge's") { p -> p.min.takeIf { it != 0f } },
+            f("unit", "only a gauge's") { it.unit },
+            f("zones", "only a gauge's", inner = GAUGE_ZONE) { it.zones },
+            f("stages", "2 to ${WidgetParser.MAX_STAGES} names, in place of items") { it.stages },
+            // The stage and the details go with stages, and without them say nothing.
+            f("stage", "the one it is at, from 1") { p -> p.stage.takeIf { p.stages.isNotEmpty() } },
+            f("details", "a line under each stage's name") { p -> p.details.takeIf { p.stages.isNotEmpty() } },
+        )
+    }
 
     /** A chart's mark: a point called out. */
-    val MARK: List<WidgetField> = listOf(f("at", "the point's place in points, from 1"), f("label"))
+    val MARK: List<WidgetField> = of<WidgetSpec.ChartMark> {
+        listOf(f("at", "the point's place in points, from 1") { it.at }, f("label") { it.label })
+    }
 
     /** A chart's goal: a level drawn as a dashed line. */
-    val GOAL: List<WidgetField> = names("value", "label")
+    val GOAL: List<WidgetField> = of<WidgetSpec.ChartGoal> { listOf(f("value") { it.value }, f("label") { it.label }) }
 
     /** A chart's series: a line or a set of bars of its own, on the chart's one scale. */
-    val SERIES: List<WidgetField> = listOf(f("points"), f("label", "needed: the legend names it"), f("color"))
+    val SERIES: List<WidgetField> = of<WidgetSpec.ChartSeries> {
+        listOf(
+            f("points", always = true) { it.points },
+            f("label", "needed: the legend names it") { it.label },
+            f("color") { it.color },
+        )
+    }
 
-    val CHART: List<WidgetField> = listOf(
-        f("points"), f("style", choices = listOf("line", "bars", "dots")), f("min"), f("max"),
-        f("value"), f("label"), f("labels"), f("summary"),
-        f("marks", "up to ${WidgetParser.MAX_MARKS} points called out; dots draw none", inner = MARK),
-        f("goal", "a level the scale takes in, drawn dashed; dots draw none", inner = GOAL, many = false),
-        f(
-            "series",
-            "${WidgetParser.MIN_SERIES} or ${WidgetParser.MAX_SERIES} on one scale, in place of points; marks count the first one's; not with dots",
-            inner = SERIES,
-        ),
-    )
+    val CHART: List<WidgetField> = of<WidgetSpec.Chart> {
+        listOf(
+            // With series, the points are the first one's: they are stored once, in it.
+            f("points", always = true) { c -> c.points.takeIf { c.series.isEmpty() } },
+            f("style", choices = listOf("line", "bars", "dots")) { it.style }, f("min") { it.min }, f("max") { it.max },
+            f("value") { it.value }, f("label") { it.label }, f("labels") { it.labels }, f("summary") { it.summary },
+            f("marks", "up to ${WidgetParser.MAX_MARKS} points called out; dots draw none", inner = MARK) { it.marks },
+            f("goal", "a level the scale takes in, drawn dashed; dots draw none", inner = GOAL, many = false) { it.goal },
+            f(
+                "series",
+                "${WidgetParser.MIN_SERIES} or ${WidgetParser.MAX_SERIES} on one scale, in place of points; marks count the first one's; not with dots",
+                inner = SERIES,
+            ) { it.series },
+        )
+    }
 
-    val COUNTDOWN: List<WidgetField> = listOf(
-        f("to", "a time in seconds"), f("from", "a time in seconds"), f("label"),
-        f("style", "dots: a dot a day, page: a calendar page", choices = listOf("days", "clock", "dots", "page")),
-        f("reached"),
-    )
+    val COUNTDOWN: List<WidgetField> = of<WidgetSpec.Countdown> {
+        listOf(
+            f("to", "a time in seconds") { it.to }, f("from", "a time in seconds") { it.from }, f("label") { it.label },
+            f("style", "dots: a dot a day, page: a calendar page", choices = listOf("days", "clock", "dots", "page")) { it.style },
+            f("reached") { it.reached },
+        )
+    }
 
-    val BUTTON: List<WidgetField> = listOf(
-        f("label"), f("icon"), f("color"), f("tap"), f("value", "a short text under the label, such as 21°"),
-    )
+    val BUTTON: List<WidgetField> = of<WidgetSpec.Button> {
+        listOf(
+            f("label") { it.label }, f("icon") { it.icon }, f("color") { it.color }, f("tap") { it.tap },
+            f("value", "a short text under the label, such as 21°") { it.value },
+        )
+    }
 
-    val BUTTONS: List<WidgetField> = listOf(f("items", "1 to ${WidgetParser.MAX_BUTTONS}", inner = BUTTON))
+    val BUTTONS: List<WidgetField> = of<WidgetSpec.Buttons> {
+        listOf(f("items", "1 to ${WidgetParser.MAX_BUTTONS}", inner = BUTTON, always = true) { it.items })
+    }
 
-    val TOGGLE: List<WidgetField> = listOf(
-        f("label"), f("icon"), f("on"), f("tap"), f("value", "a short text in place of On or Off"),
-    )
+    val TOGGLE: List<WidgetField> = of<WidgetSpec.Toggle> {
+        listOf(
+            f("label") { it.label }, f("icon") { it.icon },
+            // A switch always has a state: off is stored too.
+            f("on", always = true) { it.on },
+            f("tap") { it.tap }, f("value", "a short text in place of On or Off") { it.value },
+        )
+    }
 
-    val TOGGLES: List<WidgetField> = listOf(
-        f("items", "1 to ${WidgetParser.MAX_TOGGLES}; the tap is { args }, and the run shows the new state", inner = TOGGLE)
-    )
+    val TOGGLES: List<WidgetField> = of<WidgetSpec.Toggles> {
+        listOf(
+            f(
+                "items",
+                "1 to ${WidgetParser.MAX_TOGGLES}; the tap is { args }, and the run shows the new state",
+                inner = TOGGLE,
+                always = true,
+            ) { it.items }
+        )
+    }
 
-    val ZONE: List<WidgetField> = listOf(f("zone", "a name such as Europe/Lisbon"), f("label"))
+    val ZONE: List<WidgetField> = of<WidgetSpec.Zone> {
+        listOf(f("zone", "a name such as Europe/Lisbon") { it.zone }, f("label") { it.label })
+    }
 
-    val CLOCK: List<WidgetField> = listOf(f("zones", inner = ZONE), f("seconds"))
+    val CLOCK: List<WidgetField> = of<WidgetSpec.Clock> {
+        listOf(f("zones", inner = ZONE, always = true) { it.zones }, f("seconds") { it.seconds })
+    }
 
     /**
      * An agenda's event. It may carry `id`, which is taken and not kept: `calendar.events()` gives
      * its rows one, and those rows go straight into `events`.
      */
-    val EVENT: List<WidgetField> = listOf(
-        f("title"), f("starts", "a time in seconds"), f("ends", "a time in seconds"), f("allDay"), f("where"),
-        f("color"), f("tap"), f("id", "ignored: calendar.events() rows have it"),
-    )
+    val EVENT: List<WidgetField> = of<WidgetSpec.Event> {
+        listOf(
+            f("title") { it.title }, f("starts", "a time in seconds") { it.starts },
+            f("ends", "a time in seconds") { it.ends }, f("allDay") { it.allDay }, f("where") { it.where },
+            f("color") { it.color }, f("tap") { it.tap }, f("id", "ignored: calendar.events() rows have it"),
+        )
+    }
 
-    val AGENDA: List<WidgetField> = listOf(f("events", inner = EVENT), f("days"), f("empty"))
+    val AGENDA: List<WidgetField> = of<WidgetSpec.Agenda> {
+        listOf(f("events", inner = EVENT, always = true) { it.events }, f("days") { it.days }, f("empty") { it.empty })
+    }
 
-    val IMAGE: List<WidgetField> = listOf(
-        f("image", "an https link to a picture"), f("alt", "what it shows, in words"), f("caption"),
-        f("fit", choices = listOf("crop", "fit")),
-    )
+    val IMAGE: List<WidgetField> = of<WidgetSpec.Image> {
+        listOf(
+            f("image", "an https link to a picture") { it.image }, f("alt", "what it shows, in words") { it.alt },
+            f("caption") { it.caption }, f("fit", choices = listOf("crop", "fit")) { it.fit },
+        )
+    }
 
     /** A versus card's side. */
-    val SIDE: List<WidgetField> = listOf(
-        f("name"), f("mark"), f("color"), f("value"), f("text"), f("detail", "a small line under the name"),
-        f("score", "its own score, such as 187/4"),
-        f("clock", "seconds left, drawn 4:12; the side to move's counts down while moving"),
-        f("lines", "up to ${WidgetParser.MAX_SIDE_LINES} short texts under the name on a large card"),
-    )
+    val SIDE: List<WidgetField> = of<WidgetSpec.Side> {
+        listOf(
+            f("name") { it.name }, f("mark") { it.mark }, f("color") { it.color }, f("value") { it.value },
+            f("text") { it.text }, f("detail", "a small line under the name") { it.detail },
+            f("score", "its own score, such as 187/4") { it.score },
+            f("clock", "seconds left, drawn 4:12; the side to move's counts down while moving") { it.clock },
+            f("lines", "up to ${WidgetParser.MAX_SIDE_LINES} short texts under the name on a large card") { it.lines },
+        )
+    }
 
-    val VERSUS: List<WidgetField> = listOf(
-        f("sides", "two; the values make a bar between the sides", inner = SIDE),
-        f("score", "such as 2–1, split between the sides; not needed when each side has its score or clock"),
-        f("turn", "1 or 2"), f("moving"), f("caption"),
-    )
+    /** A versus card's fields. Its `badge` is a common field, kept as the card's own ([WidgetSpec.Versus.badge]). */
+    val VERSUS: List<WidgetField> = of<WidgetSpec.Versus> {
+        listOf(
+            f("sides", "two; the values make a bar between the sides", inner = SIDE, always = true) { it.sides },
+            f("score", "such as 2–1, split between the sides; not needed when each side has its score or clock") { it.score },
+            f("turn", "1 or 2") { it.turn }, f("moving") { it.moving }, f("caption") { it.line },
+        )
+    }
 
     /** One of the moon's next phases. */
-    val PHASE: List<WidgetField> = names("phase", "waxing", "at")
+    val PHASE: List<WidgetField> = of<WidgetSpec.Phase> {
+        listOf(f("phase") { it.phase }, f("waxing") { it.waxing }, f("at") { it.at })
+    }
 
-    val SKY: List<WidgetField> = listOf(
-        f("rises", "a time in seconds"), f("sets", "a time in seconds"),
-        f("phase", "0 to 1: the moon, lit this much"), f("waxing"),
-        f("phases", "up to ${WidgetParser.MAX_PHASES}", inner = PHASE),
-    )
+    val SKY: List<WidgetField> = of<WidgetSpec.Sky> {
+        listOf(
+            f("rises", "a time in seconds") { it.rises }, f("sets", "a time in seconds") { it.sets },
+            f("phase", "0 to 1: the moon, lit this much") { it.phase }, f("waxing") { it.waxing },
+            f("phases", "up to ${WidgetParser.MAX_PHASES}", inner = PHASE) { it.phases },
+        )
+    }
 
     /** The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every cell is a tap. */
     fun commonOf(kind: WidgetKind): List<WidgetField> =

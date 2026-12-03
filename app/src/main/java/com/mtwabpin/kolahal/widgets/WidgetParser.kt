@@ -24,6 +24,10 @@ import com.mtwabpin.kolahal.script.Json
  * Every error is an IllegalArgumentException that starts with "widget: ". The script gets it as
  * its own error, with the line number.
  *
+ * The same lines read the stored form ([read], for [WidgetJson.decode]): each reader then takes a
+ * field as `widget.show` wrote it ([Table.stored]). A rule added to a field that older versions
+ * already stored fails with [Table.failOnShow], so what they stored still reads back.
+ *
  * This object is pure: it has no Android in it, so JVM tests cover it.
  */
 object WidgetParser {
@@ -282,7 +286,18 @@ object WidgetParser {
         } ?: default
         // "an image widget", "an agenda widget".
         val a = if (kind.id.first() in "aeiou") "an" else "a"
-        val t = Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link)
+        return spec(Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link), kind)
+    }
+
+    /**
+     * A description of [kind] as the stored form holds it ([WidgetJson]), read with the lines that
+     * read a script's, in the stored form's way ([Table.stored]). Throws for one that isn't.
+     */
+    internal fun read(stored: Map<*, *>, kind: WidgetKind): WidgetSpec =
+        spec(Table(stored, "", "", emptyList(), { it }, { it }, stored = true), kind)
+
+    /** The description [t] holds, of [kind]. */
+    private fun spec(t: Table, kind: WidgetKind): WidgetSpec {
         val base = WidgetBase(
             title = t.text("title", MAX_TITLE),
             icon = t.icon(),
@@ -292,7 +307,8 @@ object WidgetParser {
             staleAfter = t.seconds("staleAfter", MIN_STALE, MAX_STALE),
             refresh = t.seconds("refresh", MIN_REFRESH, MAX_REFRESH),
             note = t.text("note", MAX_NOTE),
-            badge = t.text("badge", MAX_BADGE),
+            // Buttons and switches take none. A script can't give one; one stored is read, and dropped.
+            badge = t.text("badge", MAX_BADGE).takeIf { kind != WidgetKind.BUTTONS && kind != WidgetKind.TOGGLES },
             footer = t.label("footer", MAX_FOOTER),
         )
         return when (kind) {
@@ -334,32 +350,35 @@ object WidgetParser {
         if (all.size != SIDES) t.fail("sides has ${all.size} ${if (all.size == 1) "side" else "sides"}: give $SIDES")
         val sides = t.items("sides", SIDES, shape, SIDE).map { s ->
             s.list("lines", "texts")?.let {
-                if (it.size > MAX_SIDE_LINES) s.fail("lines has ${it.size} texts: give $MAX_SIDE_LINES at most")
+                if (it.size > MAX_SIDE_LINES) s.failOnShow("lines has ${it.size} texts: give $MAX_SIDE_LINES at most")
             }
             WidgetSpec.Side(
-                name = s.need("name", MAX_SHORT, SIDE_NAME_IS).ifEmpty { s.fail("name is needed: $SIDE_NAME_IS") },
-                mark = s.text("mark", MAX_ICON_NAME)?.takeSeen(MAX_MARK, MAX_ICON_UNITS)?.ifEmpty { null },
+                name = s.need("name", MAX_SHORT, SIDE_NAME_IS).also { if (it.isEmpty()) s.failOnShow("name is needed: $SIDE_NAME_IS") },
+                mark = s.text("mark", MAX_ICON_NAME)?.let { if (s.stored) it else it.takeSeen(MAX_MARK, MAX_ICON_UNITS).ifEmpty { null } },
                 color = s.color(),
                 value = s.number("value", "a number, 0 or more")?.also {
-                    if (it < 0) s.fail("value must be 0 or more, not ${shown(it)}")
-                }?.let(::float),
+                    if (it < 0) s.failOnShow("value must be 0 or more, not ${shown(it)}")
+                }?.coerceAtLeast(0.0)?.let(::float),
                 text = s.text("text", MAX_UNIT),
                 detail = s.label("detail", MAX_SIDE_DETAIL),
                 score = s.text("score", MAX_SIDE_SCORE),
-                clock = s.number("clock", "a number of seconds left, 0 or more")?.also {
-                    if (it < 0) s.fail("clock must be 0 or more seconds left, not ${shown(it)}")
-                    if (it > MAX_CLOCK) s.fail("clock must be under 100 hours ($MAX_CLOCK seconds at most), not ${shown(it)}")
-                }?.let { kotlin.math.floor(it).toLong() },
+                // The stored form holds a clock as it holds a time, then brings it into its range.
+                clock = if (s.stored) s.time("clock")?.coerceIn(0L, MAX_CLOCK) else
+                    s.number("clock", "a number of seconds left, 0 or more")?.also {
+                        if (it < 0) s.fail("clock must be 0 or more seconds left, not ${shown(it)}")
+                        if (it > MAX_CLOCK) s.fail("clock must be under 100 hours ($MAX_CLOCK seconds at most), not ${shown(it)}")
+                    }?.let { kotlin.math.floor(it).toLong() },
                 // A blank line is no line: the others close up.
-                lines = s.texts("lines", MAX_SIDE_LINES, MAX_SIDE_LINE).filter { it.isNotBlank() }.map(StyledText::capitalized),
+                lines = s.texts("lines", MAX_SIDE_LINES, MAX_SIDE_LINE).filter { s.stored || it.isNotBlank() }
+                    .map(StyledText::capitalized),
             )
         }
         val turn = t.number("turn", "1 or 2, the side to move")?.also {
-            if (it != 1.0 && it != 2.0) t.fail("turn must be 1 or 2, the side to move, not ${shown(it)}")
-        }?.toInt()
+            if (it != 1.0 && it != 2.0) t.failOnShow("turn must be 1 or 2, the side to move, not ${shown(it)}")
+        }?.toInt()?.also { if (it !in 1..SIDES) t.fail("turn must be 1 or 2, the side to move") }
         val own = sides.all { it.score != null || it.clock != null }
         val score = if (own) t.text("score", MAX_SHORT) else
-            t.need("score", MAX_SHORT, SCORE_IS).ifEmpty { t.fail("score is needed: $SCORE_IS") }
+            t.need("score", MAX_SHORT, SCORE_IS).also { if (it.isEmpty()) t.failOnShow("score is needed: $SCORE_IS") }
         return WidgetSpec.Versus(
             base,
             sides = sides,
@@ -399,7 +418,7 @@ object WidgetParser {
                     ?: p.fail("at is needed: when the phase comes, as a time in seconds"),
             )
         }
-        if (phases.isNotEmpty() && phase == null) t.fail("phases go with phase: give the moon's phase now too")
+        if (phases.isNotEmpty() && phase == null) t.failOnShow("phases go with phase: give the moon's phase now too")
         return WidgetSpec.Sky(
             base,
             rises = rises,
@@ -423,7 +442,7 @@ object WidgetParser {
     private fun image(t: Table, base: WidgetBase) = WidgetSpec.Image(
         base,
         image = t.picture("image"),
-        alt = t.need("alt", MAX_ALT, ALT_IS).ifEmpty { t.fail("alt is needed: $ALT_IS") },
+        alt = t.need("alt", MAX_ALT, ALT_IS).ifBlank { t.fail("alt is needed: $ALT_IS") },
         caption = t.label("caption", MAX_CAPTION, styled = true),
         fit = t.choice("fit", FITS),
     )
@@ -455,7 +474,7 @@ object WidgetParser {
             ?.coerceIn(0.0, top)?.toFloat(),
         moving = t.flag("moving"),
         points = statPoints(t),
-        scene = t.text("scene", StatScenes.MAX_NAME)?.lowercase()?.also { name ->
+        scene = t.text("scene", StatScenes.MAX_NAME)?.let { if (t.stored) it else it.lowercase() }?.also { name ->
             StatScenes.problem(name)?.let { t.fail("scene $it") }
         },
         target = target,
@@ -467,10 +486,7 @@ object WidgetParser {
      */
     private fun statPoints(t: Table): List<Float> {
         val all = t.list("points", "numbers") ?: return emptyList()
-        return all.takeLast(MAX_POINTS).map { p ->
-            (p as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let(::float)
-                ?: t.fail("points must be a list of numbers; one of them is ${shown(p)}")
-        }
+        return all.takeLast(MAX_POINTS).map(t::point)
     }
 
     /**
@@ -562,7 +578,7 @@ object WidgetParser {
         val shape = "{ ${TOGGLE.joinToString()} }"
         count(t, "items", MAX_TOGGLES, "switches", shape)
         return WidgetSpec.Toggles(
-            base.copy(staleAfter = base.staleAfter ?: TOGGLES_STALE),
+            if (t.stored) base else base.copy(staleAfter = base.staleAfter ?: TOGGLES_STALE),
             items = t.items("items", MAX_TOGGLES, shape, TOGGLE).map { s ->
                 val label = StyledText.capitalized(s.need("label", MAX_SHORT, "the switch's text"))
                 val on = s.flagOrNull("on") ?: s.fail("on is needed: true or false, the state now")
@@ -593,7 +609,7 @@ object WidgetParser {
                 val starts = e.time("starts")
                     ?: e.fail("starts is needed: when it starts, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript)")
                 val ends = e.time("ends")
-                if (ends != null && ends < starts) e.fail("ends must not be before starts")
+                if (ends != null && ends < starts) e.failOnShow("ends must not be before starts")
                 WidgetSpec.Event(
                     title,
                     starts,
@@ -633,38 +649,43 @@ object WidgetParser {
                 b.above0("max")
             )
         }
-        t.list("stages", "texts")?.let { if (it.size > MAX_STAGES) t.fail("stages has ${it.size} names: give $MAX_STAGES at most") }
+        t.list("stages", "texts")?.let { if (it.size > MAX_STAGES) t.failOnShow("stages has ${it.size} names: give $MAX_STAGES at most") }
         val stages = t.texts("stages", MAX_STAGES, MAX_SHORT).map(StyledText::capitalized)
         val style = t.choice("style", PROGRESS_STYLES)
         val gauge = style == "gauge"
         if (t.has("stages")) {
-            if (stages.size < 2) t.fail("stages needs 2 names at least, the first stage first")
-            if (bars.isNotEmpty()) t.fail("give items or stages, not both")
-            if (style != null) t.fail("style goes with value or items, not with stages")
+            // The stored form takes an empty list as no stages.
+            if (stages.size == 1) t.fail(STAGES_NEED)
+            if (stages.isEmpty()) t.failOnShow(STAGES_NEED)
+            if (bars.isNotEmpty()) t.failOnShow("give items or stages, not both")
+            if (style != null) t.failOnShow("style goes with value or items, not with stages")
         }
-        if (!t.has("value") && bars.isEmpty() && stages.isEmpty()) t.fail("value, items or stages is needed: a value from 0 to max, up to $MAX_BARS bars or rings, or 2 to $MAX_STAGES stages with stage")
-        if (style == "rings" && bars.isEmpty()) t.fail("style 'rings' needs items: up to $MAX_BARS rings, each { ${BAR.joinToString()} }")
-        if (gauge && bars.isNotEmpty()) t.fail("style 'gauge' goes with value, not with items")
-        if (style == "ring" && bars.isNotEmpty()) t.fail("style 'ring' goes with value, not with items: 'rings' draws items as rings")
+        if (!t.has("value") && bars.isEmpty() && stages.isEmpty()) t.failOnShow("value, items or stages is needed: a value from 0 to max, up to $MAX_BARS bars or rings, or 2 to $MAX_STAGES stages with stage")
+        if (style == "rings" && bars.isEmpty()) t.failOnShow("style 'rings' needs items: up to $MAX_BARS rings, each { ${BAR.joinToString()} }")
+        if (gauge && bars.isNotEmpty()) t.failOnShow("style 'gauge' goes with value, not with items")
+        if (style == "ring" && bars.isNotEmpty()) t.failOnShow("style 'ring' goes with value, not with items: 'rings' draws items as rings")
         if (style != "rings") bars.forEach { (b) ->
-            if (b.has("unit")) b.fail("unit goes with style 'rings'")
-            if (b.has("moving")) b.fail("moving goes with style 'rings'")
+            if (b.has("unit")) b.failOnShow("unit goes with style 'rings'")
+            if (b.has("moving")) b.failOnShow("moving goes with style 'rings'")
         }
-        // Bars are on one scale: the widget's max, or else the largest value among them.
-        val scale = max ?: bars.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1.0
+        // Bars are on one scale: the widget's max, or else the largest value among them. A bar stored
+        // without its own max had 1.
+        val scale = if (t.stored) 1.0 else max ?: bars.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1.0
         val top = max ?: 1.0
         val low = t.number("min", "a number")?.also {
-            if (!gauge) t.fail("min goes with style 'gauge'")
+            if (!gauge) t.failOnShow("min goes with style 'gauge'")
             // As floats, as they are kept: two numbers that are one float would make a scale of no length.
             if (float(it) >= float(top)) t.fail("min must be below max")
         } ?: 0.0
-        if (t.has("unit") && !gauge) t.fail("unit goes with style 'gauge'")
-        if (t.has("details") && stages.isEmpty()) t.fail("details go with stages: a line under each stage's name")
+        if (t.has("unit") && !gauge) t.failOnShow("unit goes with style 'gauge'")
+        if (t.has("details") && stages.isEmpty()) t.failOnShow("details go with stages: a line under each stage's name")
         // A line under each stage's name, as many as the stages at most: the first ones are kept.
         val details = t.texts("details", stages.size, MAX_STAGE_DETAIL).map(StyledText::capitalized)
+        // The stored form needs the value. It keeps values as they were stored: `widget.show` held them to their scale.
+        val value = t.number("value", "a number") ?: if (t.stored) t.fail("value is needed") else 0.0
         return WidgetSpec.Progress(
             base,
-            value = float((t.number("value", "a number") ?: 0.0).coerceIn(low, top)),
+            value = float(if (t.stored) value else value.coerceIn(low, top)),
             max = float(top),
             text = t.text("text", MAX_SHORT),
             label = t.label("label", MAX_LABEL),
@@ -673,7 +694,7 @@ object WidgetParser {
                 val barTop = own ?: scale
                 WidgetSpec.Bar(
                     b.label("label", MAX_BAR_LABEL),
-                    float(value.coerceIn(0.0, barTop)),
+                    float(if (t.stored) value else value.coerceIn(0.0, barTop)),
                     float(barTop),
                     b.text("text", MAX_SHORT),
                     b.color(),
@@ -691,33 +712,40 @@ object WidgetParser {
         )
     }
 
+    private const val STAGES_NEED = "stages needs 2 names at least, the first stage first"
+
     /**
      * A gauge's zones, each `{ from, color }`, both needed. Each starts above the one before; a
      * start outside the scale is held at its nearer end. Only a gauge takes them.
      */
     private fun zones(t: Table, gauge: Boolean, low: Double, top: Double): List<WidgetSpec.GaugeZone> {
         if (!t.has("zones")) return emptyList()
-        if (!gauge) t.fail("zones go with style 'gauge'")
+        if (!gauge) t.failOnShow("zones go with style 'gauge'")
         var before: Double? = null
         return t.items("zones", MAX_GAUGE_ZONES, "{ ${GAUGE_ZONE.joinToString()} }", GAUGE_ZONE).map { z ->
             val from = z.number("from", "a number")
                 ?: z.fail("from is needed: the number where this zone starts")
-            before?.let { if (from <= it) z.fail("from must be above ${shown(it)}, where the zone before starts") }
+            before?.let { if (from <= it) z.failOnShow("from must be above ${shown(it)}, where the zone before starts") }
             before = from
             val color = z.color()
                 ?: z.fail("color is needed: the zone's role, such as good, warn or bad")
-            WidgetSpec.GaugeZone(float(from.coerceIn(low, top)), color)
+            WidgetSpec.GaugeZone(float(if (t.stored) from else from.coerceIn(low, top)), color)
         }
     }
 
-    /** The stage it is at, from 1 to [count]: needed with stages, and refused without them. */
+    /**
+     * The stage it is at, from 1 to [count]: needed with stages, and refused without them. The stored
+     * form reads it only with stages, and takes a fraction as the whole stage under it.
+     */
     private fun stage(t: Table, count: Int): Int {
+        if (t.stored && count == 0) return 0
         val given = t.number("stage", "a whole number")
         if (count == 0) {
             if (given != null) t.fail("stage goes with stages: the names of the stages")
             return 0
         }
         val at = given ?: t.fail("stage is needed: the one it is at, from 1 to $count")
+        if (t.stored) return at.toInt().takeIf { it in 1..count } ?: t.fail("stage must be from 1 to $count")
         if (at != kotlin.math.floor(at) || at < 1 || at > count) t.fail("stage must be a whole number from 1 to $count, not ${shown(at)}")
         return at.toInt()
     }
@@ -743,13 +771,15 @@ object WidgetParser {
         val points = series?.first()?.second?.points ?: chartPoints(t, all)
         val min = t.number("min", "a number")?.let(::float)
         val max = t.number("max", "a number")?.let(::float)
-        if (min != null && max != null && min >= max) t.fail("min must be below max")
-        val dropped = all.size - points.size
+        if (min != null && max != null && min >= max) t.failOnShow("min must be below max")
+        // A stored mark counts the points kept: `widget.show` moved it past the cut.
+        val given = if (t.stored) points.size else all.size
+        val dropped = given - points.size
         val marks = t.items("marks", MAX_MARKS, "{ ${MARK.joinToString()} }", MARK).mapNotNull { m ->
             val at = m.number("at", "a whole number")
                 ?: m.fail("at is needed: the point's place in points, from 1")
-            if (all.isEmpty()) m.fail("at has no point to mark: points is empty")
-            if (at != kotlin.math.floor(at) || at < 1 || at > all.size) m.fail("at must be a whole number from 1 to ${all.size}, not ${shown(at)}")
+            if (given == 0) m.fail("at has no point to mark: points is empty")
+            if (at != kotlin.math.floor(at) || at < 1 || at > given) m.fail("at must be a whole number from 1 to $given, not ${shown(at)}")
             val label = m.label("label", MAX_MARK_LABEL)
             (at.toInt() - dropped).takeIf { it >= 1 }?.let { WidgetSpec.ChartMark(it, label) }
         }
@@ -775,11 +805,7 @@ object WidgetParser {
     }
 
     /** The last [MAX_POINTS] of [all], a chart's or a series' `points` as given, each a finite number. */
-    private fun chartPoints(t: Table, all: List<Any?>): List<Float> =
-        all.takeLast(MAX_POINTS).map { p ->
-            (p as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let(::float)
-                ?: t.fail("points must be a list of numbers; one of them is ${shown(p)}")
-        }
+    private fun chartPoints(t: Table, all: List<Any?>): List<Float> = all.takeLast(MAX_POINTS).map(t::point)
 
     /**
      * A chart's `series`, each with its points as given (for the marks, which count the first one's)
@@ -806,7 +832,7 @@ object WidgetParser {
         val to = t.time("to")
             ?: t.fail("to is needed: the moment, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript)")
         val from = t.time("from")
-        if (from != null && from >= to) t.fail("from must be before to")
+        if (from != null && from >= to) t.failOnShow("from must be before to")
         return WidgetSpec.Countdown(
             base,
             to = to,
@@ -822,6 +848,12 @@ object WidgetParser {
      * - [at] says where it is, in front of an error: nothing for the description itself,
      *   "item 2 of items: " for a row.
      * - [known] are its field names. Any other name is an error.
+     * - [stored]: the table is the stored form's ([WidgetJson]), which `widget.show` wrote. Each reader
+     *   then takes a field as it was written and refuses what `widget.show` never writes: a text is
+     *   not cleaned, cut or trimmed but refused for a number, a style mark in a plain field, or
+     *   more than [WidgetJson.MAX_TEXT] units; a word must be one of its words as it is; a list must
+     *   be a list; a number must be finite as the card's float. Unknown names are skipped, for a
+     *   later version's. The rules `widget.show` added later are not held again ([failOnShow]).
      */
     private class Table(
         raw: Map<*, *>,
@@ -830,19 +862,32 @@ object WidgetParser {
         known: List<String>,
         private val clean: (String) -> String,
         private val link: (String) -> String,
+        val stored: Boolean = false,
     ) {
         private val values: Map<String, Any?> =
             raw.entries.associate { (k, v) -> k.toString() to v }
 
         init {
             // A name with no value is still checked: `color = nil` in JavaScript's form is a typo too.
-            val unknown = values.keys.filter { it !in known }
+            val unknown = if (stored) emptyList() else values.keys.filter { it !in known }
             if (unknown.isNotEmpty()) fail("$noField ${unknown.joinToString { "'${it.take(MAX_SHORT)}'" }}; use ${known.joinToString()}")
         }
 
         fun fail(message: String): Nothing = throw IllegalArgumentException("widget: $at$message")
 
+        /**
+         * Fails as [fail] does for a script's description. The stored form passes: what an older
+         * version stored, before the rule came, reads back as it did.
+         */
+        fun failOnShow(message: String) {
+            if (!stored) fail(message)
+        }
+
         fun has(key: String) = values[key] != null
+
+        /** The table [v] as a table of its own, [where] in this one, with the fields [known]. */
+        private fun nested(v: Map<*, *>, where: String, known: List<String>) =
+            Table(v, where, "no field", known, clean, link, stored)
 
         /**
          * A text field, or null when it is left out or empty. A number becomes text. Styles go
@@ -850,9 +895,10 @@ object WidgetParser {
          * - With [lines] the text keeps its line breaks; without, they become spaces.
          * - With [styled] the text keeps the styles a card draws ([STYLED], [styledClean]). The
          *   limit [max] then counts what shows, not the marks.
+         * In the stored form an empty text is kept.
          */
         fun text(key: String, max: Int, lines: Boolean = false, styled: Boolean = false): String? =
-            textOrEmpty(key, max, lines, styled)?.takeIf { it.isNotEmpty() }
+            textOrEmpty(key, max, lines, styled)?.takeIf { stored || it.isNotEmpty() }
 
         /**
          * A text that stands on its own on the card: a label, a caption, a row's second line. It starts
@@ -869,7 +915,7 @@ object WidgetParser {
          */
         fun icon(): String? {
             val given = text("icon", WidgetIcons.maxName(MAX_ICON_NAME)) ?: return null
-            if (WidgetIcons.isName(given)) return given
+            if (stored || WidgetIcons.isName(given)) return given
             if (WidgetIcons.looksLikeName(given)) fail("icon \"$given\" is no icon name: the scripting guide lists them, or give an emoji")
             return given.takeSeen(MAX_ICON, MAX_ICON_UNITS).ifEmpty { null }
         }
@@ -895,6 +941,7 @@ object WidgetParser {
             lines: Boolean = false,
             styled: Boolean = false
         ): String {
+            if (stored) return storedText(key, v, styled)
             val given = when (v) {
                 is String -> v
                 is Number -> numberText(v)
@@ -909,6 +956,20 @@ object WidgetParser {
             if (styled && StyledText.has(cleaned) && StyledText.plain(cleaned).isBlank()) return ""
             // For a plain text this is the cut it always was. For a styled one it also closes every style.
             return StyledText.take(cleaned, max)
+        }
+
+        /**
+         * [v] as a stored text of [key]: as it was written. A styled one passes through
+         * [StyledText.inline] again, so only the styles a card draws come out, never a link, a tag or
+         * a table; what `widget.show` wrote is in that form already. A plain one with a style mark
+         * was not written by `widget.show`, and is refused.
+         */
+        private fun storedText(key: String, v: Any?, styled: Boolean): String = when {
+            v !is String -> fail("$key must be text, not ${shown(v)}")
+            v.length > WidgetJson.MAX_TEXT -> fail("$key is over ${WidgetJson.MAX_TEXT} units")
+            styled -> StyledText.inline(v)
+            StyledText.hasMarker(v) -> fail("$key has a style mark")
+            else -> v
         }
 
         /**
@@ -927,20 +988,31 @@ object WidgetParser {
             return if (again == shown) masked else again
         }
 
+        /** [v] as a list, or null. A script's empty Lua table is an empty list; the stored form has only lists. */
+        private fun asList(v: Any): List<*>? = if (stored) v as? List<*> else Json.listOrNull(v)
+
         /** A list of plain values, whole. Null when it is left out. [what] names its items, in the error. */
         fun list(key: String, what: String): List<Any?>? {
             val v = values[key] ?: return null
-            return Json.listOrNull(v) ?: fail("$key must be a list of $what, not ${shown(v)}")
+            return asList(v) ?: fail("$key must be a list of $what, not ${shown(v)}")
         }
 
         /** A list of texts: its first [keep], each cut at [max]. An empty text stays, so the others keep their places. */
         fun texts(key: String, keep: Int, max: Int): List<String> =
             list(key, "texts").orEmpty().take(keep).map { textOf(key, it, max) }
 
+        /** A finite number. One stored must be finite as the float a card holds, and is read as that float. */
         fun number(key: String, what: String): Double? {
             val v = values[key] ?: return null
-            return (v as? Number)?.toDouble()?.takeIf { it.isFinite() }
-                ?: fail("$key must be $what, not ${shown(v)}")
+            return (v as? Number)?.let { n ->
+                if (stored) n.toFloat().takeIf { it.isFinite() }?.toDouble() else n.toDouble().takeIf { it.isFinite() }
+            } ?: fail("$key must be $what, not ${shown(v)}")
+        }
+
+        /** One of a chart's or a stat's `points`. */
+        fun point(p: Any?): Float {
+            val n = (p as? Number)?.let { if (stored) it.toFloat().takeIf { f -> f.isFinite() } else it.toDouble().takeIf { d -> d.isFinite() }?.let(::float) }
+            return n ?: fail("points must be a list of numbers; one of them is ${shown(p)}")
         }
 
         /** A number that must be above 0: the top of a scale. */
@@ -951,17 +1023,24 @@ object WidgetParser {
 
         /**
          * A moment, in seconds since 1970. A fraction is dropped: JavaScript's `Date.now() / 1000` has one.
-         * A number as large as milliseconds is an error that says to divide it.
+         * A number as large as milliseconds is an error that says to divide it. A stored one is cut
+         * toward 0, as it always was read.
          */
         fun time(key: String): Long? {
+            if (stored) {
+                val v = values[key] ?: return null
+                return (v as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= -MAX_TIME && it <= MAX_TIME }?.toLong()
+                    ?: fail("$key must be a time in seconds, not ${shown(v)}")
+            }
             val s = number(key, "a time in seconds") ?: return null
             if (s > MAX_TIME || s < -MAX_TIME) fail("$key must be a time in seconds, not in milliseconds: divide it by 1000")
             return kotlin.math.floor(s).toLong()
         }
 
-        /** A number of seconds, held between [min] and [max]. Zero or less counts as left out. */
+        /** A number of seconds, held between [min] and [max]. Zero or less counts as left out; stored, it is [min]. */
         fun seconds(key: String, min: Int, max: Int): Int? {
             val s = number(key, "a number of seconds") ?: return null
+            if (stored) return s.toInt().coerceIn(min, max)
             return if (s <= 0) null else s.coerceIn(min.toDouble(), max.toDouble()).toInt()
         }
 
@@ -983,17 +1062,18 @@ object WidgetParser {
          */
         fun zone(key: String): String {
             val v = values[key] ?: fail("$key is needed: a time zone name, such as Asia/Tokyo")
-            val name = (v as? String)?.let { clean(StyledText.plain(it)).trim() }
+            val name = if (stored) textOf(key, v, 0) else (v as? String)?.let { clean(StyledText.plain(it)).trim() }
                 ?: fail("$key must be a time zone name, such as Asia/Tokyo, not ${shown(v)}")
             runCatching { java.time.ZoneId.of(name) }.getOrNull()
                 ?: fail("no time zone ${shown(name)}; use a name such as Asia/Tokyo or UTC")
             return name
         }
 
-        /** A field that takes one of a few words. */
+        /** A field that takes one of a few words. A stored one is the word as it is. */
         fun choice(key: String, words: List<String>): String? {
             val v = values[key] ?: return null
-            return (v as? String)?.trim()?.lowercase()?.takeIf { it in words }
+            val word = if (stored) textOf(key, v, 0) else (v as? String)?.trim()?.lowercase()
+            return word?.takeIf { it in words }
                 ?: fail(
                     "$key must be ${
                         words.dropLast(1).joinToString()
@@ -1001,28 +1081,28 @@ object WidgetParser {
                 )
         }
 
-        /** `color`: a color by its role. A script never gives a color value. */
+        /** `color`: a color by its role. A script never gives a color value. A stored one is the role as it is. */
         fun color(): StyledText.ColorRole? {
             val v = values["color"] ?: return null
-            return (v as? String)?.let(StyledText.ColorRole::named)
-                ?: fail("no color ${shown(v)}; use ${StyledText.ColorRole.entries.joinToString { it.role }}")
+            val role = if (stored) textOf("color", v, 0).let { r -> StyledText.ColorRole.entries.firstOrNull { it.role == r } }
+            else (v as? String)?.let(StyledText.ColorRole::named)
+            return role ?: fail("no color ${shown(v)}; use ${StyledText.ColorRole.entries.joinToString { it.role }}")
         }
-
-        /**
-         * A list of tables: its first `keep` items, each with the fields `known`. `shape` shows one
-         * item, in an error. An empty Lua table is an empty list: it has no keys to tell.
-         */
 
         /** The object [key] as a table of its own, with the fields [known]. Null when it is not there. */
         fun table(key: String, shape: String, known: List<String>): Table? {
             val v = values[key] ?: return null
             val map = v as? Map<*, *> ?: fail("$key must be $shape, not ${shown(v)}")
-            return Table(map, "$at$key: ", "no field", known, clean, link)
+            return nested(map, "$at$key: ", known)
         }
 
+        /**
+         * A list of tables: its first [keep] items, each with the fields [known]. [shape] shows one
+         * item, in an error. An empty Lua table is an empty list: it has no keys to tell.
+         */
         fun items(key: String, keep: Int, shape: String, known: List<String>): List<Table> {
             val v = values[key] ?: return emptyList()
-            val all = Json.listOrNull(v) ?: fail("$key must be a list of $shape, not ${shown(v)}")
+            val all = asList(v) ?: fail("$key must be a list of $shape, not ${shown(v)}")
             // Only the items that are kept are checked.
             return all.take(keep).mapIndexed { i, item ->
                 val where = "${at}item ${i + 1} of $key: "
@@ -1033,7 +1113,7 @@ object WidgetParser {
                         )
                     }"
                 )
-                Table(map, where, "no field", known, clean, link)
+                nested(map, where, known)
             }
         }
 
@@ -1053,9 +1133,10 @@ object WidgetParser {
         fun pictureOrNull(key: String): String? = values[key]?.let { picture(key, it) }
 
         private fun picture(key: String, v: Any): String {
-            val given = (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: fail("$key must be $PICTURE_IS, not ${if (v is String) "an empty text" else shown(v)}")
-            val checked = link(given)
+            val checked = if (stored) textOf(key, v, 0) else link(
+                (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: fail("$key must be $PICTURE_IS, not ${if (v is String) "an empty text" else shown(v)}")
+            )
             if (!WidgetJson.isHttps(checked)) fail("$key must start with https://: a widget's picture is not fetched over plain http")
             if (checked.length > WidgetJson.MAX_LINK) fail("$key is over ${WidgetJson.MAX_LINK} characters")
             return checked
@@ -1072,7 +1153,8 @@ object WidgetParser {
         fun tap(): WidgetTap? {
             val v = values["tap"] ?: return null
             val map = v as? Map<*, *> ?: fail("tap must be { args } or { url }, not ${shown(v)}")
-            val t = Table(map, "${at}tap: ", "no field", TAP, clean, link)
+            val t = nested(map, "${at}tap: ", TAP)
+            if (stored) return t.storedTap()
             val label = t.text("label", MAX_TAP_LABEL)
             val toLog = t.values["page"]?.let { page ->
                 if (page == "log") true else t.fail(
@@ -1103,6 +1185,17 @@ object WidgetParser {
 
                 else -> t.fail("give args or url")
             }
+        }
+
+        /** A stored tap: exactly one of `args` and `url`, which must be a web link (https or http). */
+        private fun storedTap(): WidgetTap {
+            val args = text("args", 0)
+            val url = text("url", 0)
+            if ((args == null) == (url == null)) fail("give args or url")
+            if (url != null && (!WidgetJson.isHttps(url) && !url.startsWith("http://", ignoreCase = true) || url.length > WidgetJson.MAX_LINK)) {
+                fail("url must be a web link")
+            }
+            return WidgetTap(args, url, text("label", 0), toLog = choice("page", listOf("log")) != null)
         }
     }
 
