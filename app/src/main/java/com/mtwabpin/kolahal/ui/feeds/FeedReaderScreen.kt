@@ -83,14 +83,14 @@ private const val LOAD_AHEAD = 20
 /** How long the refresh indicator waits for a fetch, at most: a fetch waiting for a network waits on. */
 private const val REFRESH_WAIT_MS = 30_000L
 
-/** The chips before the feeds' own: Unread and All. */
-private const val FIXED_CHIPS = 2
+/** The chips before the feeds' own: Unread, All and Saved. */
+private const val FIXED_CHIPS = 3
 
 /** The height of the row of feed chips: a chip's touch target. */
 private val CHIPS_HEIGHT = 48.dp
 
 /** Which items the page shows, by the pair of chips at the head of the chip line. */
-internal enum class Show { UNREAD, ALL }
+internal enum class Show { UNREAD, ALL, SAVED }
 
 /** What was read for [pick] (null: every feed that is on) and [show]: its [items], newest first. */
 private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
@@ -100,11 +100,13 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * is on, newest first, in the rows of a feed's page ([ItemRow]), each line led by its feed's icon and
  * name. Back closes the window ([onClose]).
  * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown.
- * - A tap on an item opens it and marks it read; a swipe either way marks it read or unread.
+ * - A tap on an item opens it and marks it read. A swipe to the left marks it read or unread, one to
+ *   the right saves it for later or no longer, as a log line's swipes delete (left) and keep (right).
  * - Pull down refreshes what is shown: every feed, or the picked one.
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
  *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
- *   of either; tapped again, every feed shows again.
+ *   of either; tapped again, every feed shows again. Saved ("Saved · 3"), after All, shows the items
+ *   saved for later.
  * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
  *   pick or the filter changes or the window closes, so nothing moves under the thumb. The
  *   list ends with "All caught up" and how many read items it hides.
@@ -145,12 +147,13 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
 
     // Unread or All. Kept while the window is open, as the picked feed is; Unread at each open.
     var show by rememberSaveable { mutableStateOf(Show.UNREAD) }
-    // Items read on the page while Unread shows: they stay in the list until the pick or the filter changes.
+    // Items read (with Unread) or no longer saved (with Saved) on the page: they stay in the list
+    // until the pick or the filter changes.
     var kept by remember(show, pick) { mutableStateOf(emptySet<Long>()) }
 
-    /** Keeps [ids] in the list though they are read now. */
+    /** Keeps [ids] in the list though they may no longer match the filter. */
     fun keep(ids: Collection<Long>) {
-        if (show == Show.UNREAD) kept = kept + ids
+        if (show != Show.ALL) kept = kept + ids
     }
 
     var limit by rememberSaveable(pick, show) { mutableIntStateOf(PAGE) }
@@ -164,6 +167,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 limit = limit,
                 enabledOnly = pick == null,
                 keep = kept,
+                savedOnly = show == Show.SAVED,
             ),
         )
     }
@@ -229,7 +233,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         // What the list shows stays in it, read now.
         keep(items.orEmpty().map { it.id })
         scope.launch {
-            val marked = withContext(Dispatchers.IO) { runCatching { repo.markFeedsRead(ids) } }.getOrElse {
+            val marked = withContext(Dispatchers.IO) { runCatching { repo.markFeedsRead(ids, savedOnly = show == Show.SAVED) } }.getOrElse {
                 snackbar.showSnackbar("Mark all read failed: ${it.message ?: it.javaClass.simpleName}")
                 return@launch
             }
@@ -257,7 +261,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 R.drawable.ic_done_all,
                 "Mark all read",
                 onClick = { markShownRead() },
-                enabled = (feed?.unread ?: allUnread) > 0,
+                enabled = if (show == Show.SAVED) items.orEmpty().any { !it.read } else (feed?.unread ?: allUnread) > 0,
             )
             LabeledIconButton(R.drawable.ic_settings, "Settings", onClick = onSettings)
         },
@@ -267,6 +271,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 pick = pick,
                 show = show,
                 unread = feed?.unread ?: allUnread,
+                saved = feed?.saved ?: on.orEmpty().sumOf { it.saved },
                 onShow = {
                     show = it
                     scope.launch { listState.scrollToItem(0) }
@@ -322,6 +327,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     items.isEmpty() -> item(key = "empty") {
                         EmptyNote(
                             when {
+                                show == Show.SAVED -> "Nothing saved. Swipe an item to the right to save it."
                                 show == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
                                 feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
@@ -351,6 +357,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                     keep(listOf(item.id))
                                     io("Mark read") { if (item.read) repo.markUnread(item.id) else repo.markRead(item.id) }
                                 },
+                                onToggleSaved = {
+                                    keep(listOf(item.id))
+                                    io("Save") { repo.setSaved(item.id, !item.saved) }
+                                },
                             )
                         }
                         // At the end of the unread items: how many read ones the filter hides.
@@ -358,7 +368,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                             PageHint(caughtUp(total - items.size), Modifier.testTag("feed-caught-up"))
                         }
                         item(key = "hint") {
-                            PageHint("Tap an item to open it · swipe it to mark it read or unread")
+                            PageHint(HINT)
                         }
                     }
                 }
@@ -376,12 +386,16 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
     }
 }
 
+/** What the list's last line says a tap and the swipes do. */
+internal const val HINT = "Tap an item to open it · swipe it left to mark it read, right to save it"
+
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
 
 /**
  * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways.
- * - Unread, with the [unread] count of what is shown, and All: a pair, [show] picked.
+ * - Unread, with the [unread] count of what is shown, All, and Saved with the [saved] count: one of
+ *   them is picked, [show].
  * - Each of [feeds] with its icon and name, [pick] picked. A tap on the picked one shows every feed again.
  *
  * [CHIPS_HEIGHT] high.
@@ -392,6 +406,7 @@ private fun FeedChips(
     pick: Long?,
     show: Show,
     unread: Int,
+    saved: Int,
     onShow: (Show) -> Unit,
     onPick: (Long?) -> Unit,
 ) {
@@ -430,6 +445,15 @@ private fun FeedChips(
                         selected = show == Show.ALL,
                         onClick = { onShow(Show.ALL) },
                         label = { Text("All") },
+                        shapes = FilterChipDefaults.shapes(),
+                        colors = FilterChipDefaults.filterChipColors(),
+                    )
+                }
+                item(key = "saved") {
+                    FilterChip(
+                        selected = show == Show.SAVED,
+                        onClick = { onShow(Show.SAVED) },
+                        label = { Text(if (saved > 0) "Saved · $saved" else "Saved") },
                         shapes = FilterChipDefaults.shapes(),
                         colors = FilterChipDefaults.filterChipColors(),
                     )

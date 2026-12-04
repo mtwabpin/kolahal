@@ -65,7 +65,7 @@ Every item is **unread** when Kolahal first fetches it. It becomes **read** when
 An item does not become read just because you saw it in the log. To change this, turn on
 `feeds.read-shown`. `feed all` lists items without changing their state.
 
-The unread count is the number of stored items that are still unread. Kolahal keeps up to 300 items per feed, unread ones first.
+The unread count is the number of stored items that are still unread. Kolahal keeps up to 300 items per feed, unread ones first, and every saved item besides.
 
 When you subscribe, all items already in the feed are unread too. A busy feed can start with
 20 or more unread items. Turn on `feeds.backlog-read` to mark those as read. Then only new posts
@@ -80,8 +80,11 @@ window of its own, with its own card in Recents, so going home doesn't close it.
 - An item shows its picture on the right, and under its title its feed's icon and name, its author,
   its age and its comment count. A podcast episode or a video shows its length on the picture.
 - The newest unread item with a picture leads the list, with a larger picture.
-- Tap an item to open it and mark it read. Swipe it either way to mark it read, or unread again if
-  it's already read.
+- Tap an item to open it and mark it read.
+- Swipe an item left to mark it read, or unread again if it's already read. Swipe it right to save
+  it for later, or to unsave it. While the item moves, a coloured strip says what letting go does.
+  A saved item has a star.
+- Saved items are kept when the feed drops them, and don't count toward its 300 items.
 - Pull down to refresh.
 
 The chips at the bottom, within reach of your thumb, choose what the list shows:
@@ -89,11 +92,13 @@ The chips at the bottom, within reach of your thumb, choose what the list shows:
 - **Unread**, with the number of unread items, shows only unread items. It's on each time the
   window opens. At the end, the list says "All caught up" and how many read items it hides.
 - **All** shows read items too.
+- **Saved**, with the number of saved items, shows the items you saved.
 - A feed's chip shows that feed alone, with Unread or All. Tap it again to see every feed. Scroll
   the chips sideways to see every feed.
 
 With Unread on, an item you read stays where it is until you change the chips or close the window,
-so the list doesn't move under your thumb. That goes for **Mark all read** too.
+so the list doesn't move under your thumb. That goes for **Mark all read** too, and for an item you
+unsave with Saved on.
 
 The buttons are next to the title:
 
@@ -146,7 +151,8 @@ feed rm 2                # unsubscribe and delete its items
   It runs only as often as your most frequent feed needs, and at most every 15 minutes.
   It runs only when there is a network. With `feeds.wifi on`, it runs only on Wi-Fi.
 - Requests are conditional (ETag / Last-Modified). If a feed hasn't changed, the server returns a `304`, and Kolahal doesn't parse it.
-- Kolahal keeps up to 300 items per feed: unread items first, then the newest.
+- Kolahal keeps up to 300 items per feed: unread items first, then the newest. Saved items are
+  kept as well, and don't count.
 - If a scheduled fetch fails, Kolahal only records it in the feed's status (shown by `feed`).
   If a manual fetch (`feed fetch`) fails, Kolahal also logs the error.
 - Feeds run in the launcher process, not in the script sandbox.

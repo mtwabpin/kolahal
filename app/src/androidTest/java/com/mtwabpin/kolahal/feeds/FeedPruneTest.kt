@@ -47,4 +47,21 @@ class FeedPruneTest {
         // The next fetch of the same list finds nothing new.
         assertTrue(repo.insertItems(feed.id, listed + items(301..301)).isEmpty())
     }
+
+    /** A saved item is never dropped, read and old as it may be, and the limit counts only the others. */
+    @Test
+    fun aSavedItemIsNeverPrunedAndIsNotCounted() {
+        repo.insertItems(feed.id, items(1..300))
+        // The five oldest, read and saved: the first a prune would drop.
+        val oldest = repo.items(feed.id, limit = 400).filter { it.guid in (1..5).map { n -> "g$n" } }
+        repo.markRead(oldest.map { it.id })
+        oldest.forEach { repo.setSaved(it.id, true) }
+        // Fifty new posts, the feed listing only them.
+        repo.insertItems(feed.id, items(301..350))
+        val stored = repo.items(feed.id, limit = 1000)
+        assertTrue("the saved ones stay", (1..5).all { n -> stored.any { it.guid == "g$n" && it.saved } })
+        assertEquals("300 besides the saved", FeedDb.MAX_ITEMS_PER_FEED, stored.count { !it.saved })
+        assertEquals(5, repo.items(feed.id, limit = 1000, savedOnly = true).size)
+        assertEquals(5, repo.all().single { it.id == feed.id }.saved)
+    }
 }

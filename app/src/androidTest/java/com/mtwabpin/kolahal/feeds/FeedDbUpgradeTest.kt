@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 /**
  * The feed database from version 1 to 2: its rows stay, and items and feeds get the columns for
  * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
- * lack at the next fetch.
+ * lack at the next fetch. From 2 to 3, items get `saved`.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedDbUpgradeTest {
@@ -67,6 +67,47 @@ class FeedDbUpgradeTest {
                 assertEquals("Example", c.getString(0))
                 assertEquals("\"v1\"", c.getString(1))
                 assertTrue(c.isNull(2))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** From version 2 to 3: items keep their rows and get `saved`, off. */
+    @Test
+    fun version2GetsSavedOff() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            db.execSQL("CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL)")
+            // The items table of version 2, with a read item.
+            db.execSQL(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE, " +
+                        "guid TEXT NOT NULL, title TEXT NOT NULL, link TEXT, published_text TEXT, summary TEXT, fetched_at INTEGER NOT NULL, " +
+                        "read INTEGER NOT NULL DEFAULT 0, image TEXT, author TEXT, duration_s INTEGER, comments INTEGER, published INTEGER, " +
+                        "UNIQUE (feed_id, guid))",
+            )
+            db.execSQL("ALTER TABLE feeds ADD COLUMN icon TEXT")
+            db.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (1, 'https://example.com/feed', 1000)")
+            db.execSQL("INSERT INTO items (feed_id, guid, title, fetched_at, read, published) VALUES (1, 'g1', 'One', 2000, 1, 3000)")
+            FeedDb.upgrade(db, 2)
+            FeedDb.upgrade(db, 2)
+            assertTrue("saved" in columns(db, "items"))
+            db.rawQuery("SELECT title, read, published, saved FROM items WHERE guid = 'g1'", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("One", c.getString(0))
+                assertEquals(1, c.getInt(1))
+                assertEquals(3000L, c.getLong(2))
+                assertEquals(0, c.getInt(3))
+            }
+            // Version 1 gets it too, in the same steps.
+            val v1 = SQLiteDatabase.create(null)
+            try {
+                v1.execSQL("CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL)")
+                v1.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL, guid TEXT NOT NULL, title TEXT NOT NULL, fetched_at INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0)")
+                FeedDb.upgrade(v1, 1)
+                assertTrue("saved" in columns(v1, "items"))
+            } finally {
+                v1.close()
             }
         } finally {
             db.close()
