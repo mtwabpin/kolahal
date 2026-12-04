@@ -577,6 +577,14 @@ lost when you leave. So the text editor is a second activity, with its own three
 - *Shared editing.* [[src:ui/editor/CodeEditor.kt::internal fun CodeEditor][CodeEditor]] is the text field with line numbers, undo, find and replace, Go
   to line and the symbol bar, drawing an [[src:ui/editor/EditorState.kt::internal class EditorState][EditorState]]. =ScriptEditor= adds run, completion, docs and
   the save check. =TextEditorScreen= adds save, Save as, wrap and the questions about files.
+- *Buttons where the thumb is.* The title row keeps the name, Find and the screen's rarer buttons
+  (=buttons=). The main action is a floating button over the bottom end of the code
+  (=floatingAction=, an =EditorAction= drawn by =EditorFab= in =EditorBars.kt=): Run in the script
+  editor, with Run with… on a hold; Save in the shader and file editors. Find's bar opens at the
+  bottom, right above the completions and the symbol bar. The button sits in the code's box, so
+  whatever shows under the code (a run's lines, the message line, the find bar, the bars on the
+  keyboard) pushes it up. The code has room below its last line to scroll it clear, and
+  =CursorScrollRule.keepAbove= keeps the cursor above the button while typing.
 - *Never lose text.* The file's text is never in the saved instance state (it must stay under about
   1 MB). The ViewModel keeps it through a rotation; =Drafts= keeps unsaved text in
   =files/editor-drafts= while you type, when the window is hidden, and before a save touches the

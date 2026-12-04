@@ -30,7 +30,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * The editor for a shader's code (AGSL): shader [name], opened with [code]. The editing is
  * [CodeEditor]'s, as in the script editor; this adds what a shader needs:
- * - Save writes the user's file through [onSave], then shows what `shader check` finds
+ * - Save (the floating button at the bottom end of the code) writes the user's file through [onSave], then shows what `shader check` finds
  *   ([shaderSavedMessage]): the compiler's error at its line (a tap goes there), or what keeps the
  *   shader from being used. A shader that doesn't pass is saved all the same, as an imported file is.
  * - For one that comes with Kolahal ([bundled]), a note says that saving makes the user's own copy,
@@ -154,9 +154,9 @@ fun ShaderEditor(
         onTab = { false },
         onEscape = ::close,
         buttons = {
-            EditorIconButton(R.drawable.ic_save, "Save") { save() }
             EditorIconButton(R.drawable.ic_close, "Close") { close() }
         },
+        floatingAction = EditorAction(R.drawable.ic_save, "Save") { save() },
     )
 
     conflict?.let { overwrite ->

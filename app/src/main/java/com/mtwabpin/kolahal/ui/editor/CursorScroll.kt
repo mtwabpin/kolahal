@@ -39,6 +39,12 @@ internal class CursorScrollRule {
         private set
 
     /**
+     * How far above the bottom of the view, in pixels, a request keeps what it shows: the room the
+     * editor's floating button covers there. 0: no button.
+     */
+    var keepAbove = 0f
+
+    /**
      * After each new layout of the field, with its characters. Comparing them costs nothing when
      * the length changed (a key typed or deleted). The whole text is read only when the length is
      * the same: a change of colors, or a replace by text as long.
@@ -85,12 +91,13 @@ private class CursorScrollNode(var rule: CursorScrollRule) :
         boundsProvider: () -> Rect?,
     ) {
         if (!rule.allows || !isAttached || !placed) return
-        // Passes the request on, in this node's coordinates.
+        // Passes the request on, in this node's coordinates. It reaches [CursorScrollRule.keepAbove]
+        // further down, so the scroll shows the cursor above the floating button.
         bringIntoView bounds@{
             if (!isAttached || !childCoordinates.isAttached) return@bounds null
             val rect = boundsProvider() ?: return@bounds null
             val offset = requireLayoutCoordinates().localBoundingBoxOf(childCoordinates, clipBounds = false).topLeft
-            rect.translate(offset)
+            rect.translate(offset).let { it.copy(bottom = it.bottom + rule.keepAbove) }
         }
     }
 }

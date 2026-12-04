@@ -12,13 +12,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -142,6 +145,9 @@ private const val MAX_FIELD_PX = 250_000f
  */
 private const val LONG_LINE = 10_000
 
+/** The space the floating button and its margins take at the bottom of the code: 56 dp of button, 16 below it, 8 above. */
+private val FAB_ROOM = 80.dp
+
 /**
  * The editor that the script editor, the shader editor and the text editor share: a monospace text field with line
  * numbers, light syntax coloring, undo/redo, find/replace, Go to line and a symbol bar. It draws
@@ -150,7 +156,12 @@ private const val LONG_LINE = 10_000
  * What the screen around it adds:
  * - [title]: the name at the top. A `*` after it marks unsaved changes.
  * - [lang]: the language whose colors the text gets. Null: plain text.
- * - [buttons]: the buttons after Find, at the top right (save, close, …).
+ * - [buttons]: the buttons after Find, at the top right (the reference, close, …).
+ * - [floatingAction]: the floating button at the bottom end of the code (Run, or Save), where the
+ *   thumb is. It sits on the code, above whatever shows under it: a run's lines, the message line,
+ *   the find bar, and the bars on the keyboard. The code scrolls past it, so its last lines can
+ *   clear it, and the cursor is kept above it while typing. While the keyboard is up it shows its
+ *   icon alone.
  * - [belowCode]: what shows under the code, at most as tall as it is told (a run's lines).
  * - [hint]: one line above the symbol bar, shown while there is no message (inline docs).
  * - [aboveSymbols]: a row above the symbol bar (completions).
@@ -164,6 +175,9 @@ private const val LONG_LINE = 10_000
  *
  * When opened at [startLine], that line is scrolled into view.
  *
+ * Find (the title row's magnifier, or Ctrl+F) opens its bar at the bottom, right above the
+ * completions and the symbol bar, so its previous and next arrows are under the thumb.
+ *
  * Keys:
  * - Ctrl+Z / Ctrl+Shift+Z undo/redo.
  * - Ctrl+F finds; Ctrl+H replaces.
@@ -171,6 +185,7 @@ private const val LONG_LINE = 10_000
  * - Ctrl+G goes to a line.
  * - Esc and Back close the find bar.
  */
+@OptIn(ExperimentalLayoutApi::class) // isImeVisible
 @Composable
 internal fun CodeEditor(
     state: EditorState,
@@ -181,6 +196,7 @@ internal fun CodeEditor(
     onTab: (shift: Boolean) -> Boolean,
     onEscape: () -> Unit,
     buttons: @Composable RowScope.() -> Unit,
+    floatingAction: EditorAction? = null,
     belowCode: @Composable ColumnScope.(maxHeight: Dp) -> Unit = {},
     hint: @Composable ColumnScope.() -> Unit = {},
     aboveSymbols: @Composable ColumnScope.() -> Unit = {},
@@ -213,6 +229,9 @@ internal fun CodeEditor(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var viewportHeight by remember { mutableIntStateOf(0) }
     var viewportWidth by remember { mutableIntStateOf(0) }
+    // The bottom of the code the floating button covers: a line shown there is not in view.
+    val fabRoom = if (floatingAction != null) FAB_ROOM else 0.dp
+    val fabRoomPx = with(density) { fabRoom.roundToPx() }
 
     fun reveal(offset: Int) {
         val l = layout ?: return
@@ -221,7 +240,7 @@ internal fun CodeEditor(
         val line = l.getLineForOffset(o)
         val top = l.getLineTop(line).toInt() + padTop
         val bottom = l.getLineBottom(line).toInt() + padTop
-        if (top < vScroll.value || bottom > vScroll.value + viewportHeight) {
+        if (top < vScroll.value || bottom > vScroll.value + viewportHeight - fabRoomPx) {
             scope.launch { vScroll.animateScrollTo((top - viewportHeight / 3).coerceAtLeast(0)) }
         }
         // Wrapped lines are all in view sideways.
@@ -493,6 +512,8 @@ internal fun CodeEditor(
     val numbered = !wraps
     // The field shows its cursor after typing, not after a change of colors ([CursorScrollRule]).
     val cursorScroll = remember { CursorScrollRule() }
+    // The cursor the field scrolls into view stays above the floating button.
+    cursorScroll.keepAbove = fabRoomPx.toFloat()
 
     Column(
         Modifier
@@ -548,7 +569,8 @@ internal fun CodeEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Term.surface)
-                .padding(start = 12.dp),
+                .padding(start = 12.dp)
+                .testTag("editor-title"),
         ) {
             Text(
                 title + if (state.dirty) " *" else "",
@@ -566,99 +588,91 @@ internal fun CodeEditor(
             }
             buttons()
         }
-        if (state.findOpen) {
-            FindBar(
-                query = state.query,
-                onQuery = { state.query = it },
-                replacement = state.replacement,
-                onReplacement = { state.replacement = it },
-                replaceOpen = state.replaceOpen,
-                onToggleReplace = { state.replaceOpen = !state.replaceOpen },
-                ignoreCase = state.ignoreCase,
-                onToggleCase = { state.ignoreCase = !state.ignoreCase },
-                count = when {
-                    state.query.text.isEmpty() -> ""
-                    state.matches.size == 0 -> "0/0"
-                    else -> "${state.current + 1}/${state.matches.size}${if (state.matches.capped) "+" else ""}"
-                },
-                noMatch = state.query.text.isNotEmpty() && state.matches.size == 0 && lastSearch != null,
-                focusRequester = findFocus,
-                onNext = { gotoMatch(1) },
-                onPrev = { gotoMatch(-1) },
-                onReplace = ::replaceOne,
-                onReplaceAll = ::replaceAll,
-                onClose = ::closeFind,
-            )
-        }
+        // The code, with the floating button over its bottom end.
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .onSizeChanged { viewportHeight = it.height }
-                // Tapping empty space below the code focuses the editor.
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    state.value = state.value.copy(selection = TextRange(state.value.text.length))
-                    focusEditor()
-                }
-                .verticalScroll(vScroll)
-                .padding(vertical = 12.dp)
         ) {
-            Row {
-                // Line numbers share the field's style, so they stay aligned while scrolling.
-                if (numbered) LineNumbers({ layout }, vScroll) { viewportHeight }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .onSizeChanged { viewportWidth = it.width }
-                        .then(if (numbered) Modifier else Modifier.padding(start = 12.dp))
-                        .then(if (wrap) Modifier else Modifier.horizontalScroll(hScroll))
-                ) {
-                    BasicTextField(
-                        value = value,
-                        onValueChange = state::edit,
-                        textStyle = Term.code,
-                        // Hide the field's own caret: it is drawn with the text, so each blink redrew
-                        // the whole text. [EditorCaret] draws it over the text instead.
-                        cursorBrush = SolidColor(Color.Unspecified),
-                        visualTransformation = highlighter,
-                        onTextLayout = {
-                            layout = it
-                            cursorScroll.laidOut(it.layoutInput.text.text)
-                        },
-                        decorationBox = { field ->
-                            // The field keeps its minimum width, as it would without a box around it.
-                            Box(propagateMinConstraints = true) {
-                                EditorMarks(highlights, state.flashLine) { layout }
-                                field()
-                                EditorCaret(value, { layout }, state.focused, Term.prompt)
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            autoCorrectEnabled = false,
-                            capitalization = KeyboardCapitalization.None,
-                            // Plain text (not password), so non-Latin layouts and voice input work in code.
-                            keyboardType = KeyboardType.Text,
-                        ),
-                        modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth))
-                            .padding(end = 12.dp)
-                            .focusRequester(state.focus)
-                            .onFocusChanged {
-                                state.focused = it.isFocused
-                                cursorScroll.focusChanged(it.isFocused)
-                            }
-                            .cursorScroll(cursorScroll)
-                            .testTag("editor")
-                            .onPreviewKeyEvent { e ->
-                                if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) {
-                                    if (!onTab(e.isShiftPressed)) state.insert("  ")
-                                    true
-                                } else false
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { viewportHeight = it.height }
+                    // Tapping empty space below the code focuses the editor.
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        state.value = state.value.copy(selection = TextRange(state.value.text.length))
+                        focusEditor()
+                    }
+                    .verticalScroll(vScroll)
+                    // Below the text there is room to scroll its last lines clear of the floating button.
+                    .padding(top = 12.dp, bottom = maxOf(12.dp, fabRoom))
+            ) {
+                Row {
+                    // Line numbers share the field's style, so they stay aligned while scrolling.
+                    if (numbered) LineNumbers({ layout }, vScroll) { viewportHeight }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .onSizeChanged { viewportWidth = it.width }
+                            .then(if (numbered) Modifier else Modifier.padding(start = 12.dp))
+                            .then(if (wrap) Modifier else Modifier.horizontalScroll(hScroll))
+                    ) {
+                        BasicTextField(
+                            value = value,
+                            onValueChange = state::edit,
+                            textStyle = Term.code,
+                            // Hide the field's own caret: it is drawn with the text, so each blink redrew
+                            // the whole text. [EditorCaret] draws it over the text instead.
+                            cursorBrush = SolidColor(Color.Unspecified),
+                            visualTransformation = highlighter,
+                            onTextLayout = {
+                                layout = it
+                                cursorScroll.laidOut(it.layoutInput.text.text)
                             },
-                    )
+                            decorationBox = { field ->
+                                // The field keeps its minimum width, as it would without a box around it.
+                                Box(propagateMinConstraints = true) {
+                                    EditorMarks(highlights, state.flashLine) { layout }
+                                    field()
+                                    EditorCaret(value, { layout }, state.focused, Term.prompt)
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                autoCorrectEnabled = false,
+                                capitalization = KeyboardCapitalization.None,
+                                // Plain text (not password), so non-Latin layouts and voice input work in code.
+                                keyboardType = KeyboardType.Text,
+                            ),
+                            modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth))
+                                .padding(end = 12.dp)
+                                .focusRequester(state.focus)
+                                .onFocusChanged {
+                                    state.focused = it.isFocused
+                                    cursorScroll.focusChanged(it.isFocused)
+                                }
+                                .cursorScroll(cursorScroll)
+                                .testTag("editor")
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) {
+                                        if (!onTab(e.isShiftPressed)) state.insert("  ")
+                                        true
+                                    } else false
+                                },
+                        )
+                    }
                 }
+            }
+            floatingAction?.let { action ->
+                EditorFab(
+                    action,
+                    expanded = !WindowInsets.isImeVisible,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp),
+                )
             }
         }
         belowCode(with(density) { (viewportHeight * 0.4f).toDp() })
@@ -694,6 +708,31 @@ internal fun CodeEditor(
             )
         } else {
             hint()
+        }
+        // At the bottom, right above the completions and the symbol bar: the arrows are under the thumb.
+        if (state.findOpen) {
+            FindBar(
+                query = state.query,
+                onQuery = { state.query = it },
+                replacement = state.replacement,
+                onReplacement = { state.replacement = it },
+                replaceOpen = state.replaceOpen,
+                onToggleReplace = { state.replaceOpen = !state.replaceOpen },
+                ignoreCase = state.ignoreCase,
+                onToggleCase = { state.ignoreCase = !state.ignoreCase },
+                count = when {
+                    state.query.text.isEmpty() -> ""
+                    state.matches.size == 0 -> "0/0"
+                    else -> "${state.current + 1}/${state.matches.size}${if (state.matches.capped) "+" else ""}"
+                },
+                noMatch = state.query.text.isNotEmpty() && state.matches.size == 0 && lastSearch != null,
+                focusRequester = findFocus,
+                onNext = { gotoMatch(1) },
+                onPrev = { gotoMatch(-1) },
+                onReplace = ::replaceOne,
+                onReplaceAll = ::replaceAll,
+                onClose = ::closeFind,
+            )
         }
         aboveSymbols()
         // Read here, not inside the row's items, so a change updates the undo and redo buttons.

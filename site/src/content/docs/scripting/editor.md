@@ -13,7 +13,8 @@ The editor is a monospace text area with line numbers. It colors Lua and JavaScr
 in the terminal theme. [Parts of the app](/getting-started/parts/#script-editor) shows each part of
 it, numbered.
 
-A [shader's code](/scripting/shaders/#editing-one) opens in the same editor, with **Save** and **Close**.
+A [shader's code](/scripting/shaders/#editing-one) opens in the same editor, with **Save** as the
+floating button and **Close** at the top.
 
 Each script opens in a window of its own, with a card in Recents named after its file (`clock.lua`):
 
@@ -25,7 +26,11 @@ Each script opens in a window of its own, with a card in Recents named after its
 
 - The title shows `name.lua`, with `*` while there are unsaved changes.
 - Next to the title are icon buttons: **Find** (magnifier), **API reference** (question mark),
-  **Save**, **Run** (play) and **Close** (×). Run saves first. TalkBack reads each button's name.
+  **Save** and **Close** (×). TalkBack reads each button's name.
+- **Run** (play) is the floating button at the bottom right of the code. It saves first, then runs
+  the script. It stays above the run's output, the find bar and the symbol bar, and while the
+  keyboard is up it shows its icon only. The code scrolls past it, so the last lines can be read
+  and the line you type on stays above it.
 - A long press on **Run** (or `Ctrl+Shift+R`) opens **Run with**. Type words in **Arguments**: the
   script gets them in [`args`](/scripting/api/#args-and-argline), as when it runs as a command. If
   the script has [`@on`](/scripting/overview/#event-triggers) or `@at` lines, you can also pick an
@@ -78,7 +83,8 @@ undo  redo  ⇥  (  )  {  }  [  ]  "  '  =  .  ,  :  ;  #  -  ~  <  >  Ln
 
 ## Find and replace
 
-The magnifier at the top opens the find bar. Type to find; the matches are marked in the code.
+The magnifier at the top (or `Ctrl+F`) opens the find bar at the bottom, above the symbol bar. Type
+to find; the matches are marked in the code.
 
 - **Aa** matches upper and lower case, or not.
 - The up and down arrows go to the previous and next match.

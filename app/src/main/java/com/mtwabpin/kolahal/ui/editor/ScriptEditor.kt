@@ -68,7 +68,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * what only a script has.
  * - On save, it reports what changed beyond the code (for example, a timer set by an `@every`
  *   line) and what [com.mtwabpin.kolahal.script.ScriptCheck] finds.
- * - A run's lines show under the code ([runLines]). A long press on run runs the script with
+ * - Run is the floating button at the bottom end of the code; Save, the reference and Close are in
+ *   the title row.
+ * - A run's lines show under the code ([runLines]). A long press on Run runs the script with
  *   args or as an event ([RunWithDialog]). After a plain run of a script that takes them (a
  *   command, or `@on` / `@at`), the message line says so ([EditorLogic.RUN_WITH_HINT]).
  * - The reference ([ReferencePage]) reopens where it was after an insert: its search, tab, group
@@ -370,14 +372,15 @@ fun ScriptEditor(
                 buttons = {
                     EditorIconButton(R.drawable.ic_help, "API reference") { openReference() }
                     EditorIconButton(R.drawable.ic_save, "Save") { save() }
-                    EditorIconButton(
-                        R.drawable.ic_play,
-                        "Run",
-                        onLongClick = { runWithOpen = true },
-                        longClickLabel = "Run with…"
-                    ) { run() }
                     EditorIconButton(R.drawable.ic_close, "Close") { close() }
                 },
+                // Run is the floating button, under the thumb; a hold opens Run with….
+                floatingAction = EditorAction(
+                    R.drawable.ic_play,
+                    "Run",
+                    onLongClick = { runWithOpen = true },
+                    longClickLabel = "Run with…",
+                ) { run() },
                 belowCode = { maxHeight ->
                     output?.let { lines -> RunOutput(lines, maxHeight) { output = null } }
                 },
