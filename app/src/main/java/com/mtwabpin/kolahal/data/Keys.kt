@@ -651,6 +651,7 @@ object Keys {
             "fireflies" to "Small lights wander behind the text, or soft motes on a light theme",
             "meadow" to "Tall grass under low hills, with fireflies at dusk or seeds in the sun",
             "woods" to "Tall trunks in mist, with fireflies at night or motes in the sun",
+            "trails" to "Fireflies as a long exposure shows them: looping trails of dashes",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",
             "aura" to "Soft light around the edges of the screen",

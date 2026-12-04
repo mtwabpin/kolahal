@@ -1,0 +1,511 @@
+// @name Light trails
+// @description Fireflies over a dark hill and tall grass as a long exposure shows them: looping trails of soft dashes under a deep blue night sky, or seeds drifting over the land on a pale morning. The dashes travel slowly along their paths
+// @suits dark good, light good, wallpaper poor
+// @animated
+// @fps 20
+//
+// A long exposure of a summer night. A round hill with a line of trees on its top stands against a deep blue sky
+// with a few faint stars, a lower ridge behind it and mist along its foot. Tall grass fills the ground below it. A
+// firefly blinks as it flies, so in the photograph each one is a row of soft dashes along its path: eleven paths,
+// small tight curls, open rings and wide lazy arcs, two of them leaving the picture's sides, each with its own tint
+// between gold and yellow-green. The far ones are thin and dim, the near ones wide and bright, the nearest out of
+// focus, and some pass behind the near grass and light its blades. On a light theme it is a pale morning, and the
+// paths are faint warm-white dashes of seeds drifting over the land. The dashes travel slowly along their paths,
+// and each path's light breathes a little. Nothing else moves.
+//
+// How it is drawn: the scene is measured in screen heights from the middle, so a wide screen shows more of the hill
+// and the meadow. A path is two slow waves across and two down, so every bend is a curve. It is cut into pieces of
+// four segments, each with a box around it and the waves' phasors at its start, worked out beforehand: a pixel tests
+// a path's box, then the boxes of its pieces, and follows only those it is in, turning the phasors step by step
+// instead of working out a sine at each one. The nearest point is then found on the true curve. The grass is three
+// layers of blades, one to a cell, each pixel looking at the cells around its own. The lower part of the page is the
+// theme's own, where the newest lines are.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// A number from 0 to 1 that looks random for each n or p (Dave Hoskins' hashes without sine).
+float hash(float n) {
+    float p = fract(n * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two octaves of value noise, 0 to 1.
+float noise(float x, float salt) {
+    float sum = 0.0;
+    float size = 0.667;
+    for (int i = 0; i < 2; i++) {
+        float at = floor(x);
+        float f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        sum += size * mix(hash(at + salt), hash(at + 1.0 + salt), f);
+        x = x * 2.3 + 7.3;
+        size *= 0.5;
+    }
+    return sum;
+}
+
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
+// live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The hill's outline at u across: a broad dome a little right of the middle, a lower one far to the left that only a
+// wide screen shows, and a slow unevenness. Never higher than 0.360 nor lower than 0.454.
+float hillLine(float u) {
+    float d1 = (u - 0.03) / 0.17;
+    float d2 = (u + 0.47) / 0.13;
+    return 0.452 - 0.088 * exp(-d1 * d1) - 0.035 * exp(-d2 * d2) + 0.004 * (noise(u * 9.0 + 3.0, 11.0) - 0.5);
+}
+
+// The top of the trees on the hill, over its outline at hill: two rows of crowns, broad ones and small ones, uneven in
+// size and place, some standing taller than the rest, on the upper part of the dome and thinning down its slopes.
+// At most 0.024 over the outline.
+float treeLine(float u, float hill) {
+    float k = smoothstep(0.30, 0.85, (0.452 - hill) / 0.088);
+    if (k <= 0.0) return hill;
+    float crowns = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float n = float(i);
+        float w = 0.012 - 0.005 * n;
+        float at = u / w + 0.37 * n;
+        float id = floor(at);
+        for (int j = -1; j <= 1; j++) {
+            float c = id + float(j);
+            float r = w * (0.40 + 0.55 * hash(c + 3.1 + 17.0 * n));
+            float dx = (at - c - 0.5 - 0.6 * (hash(c * 1.7 + 5.0 + n) - 0.5)) * w;
+            float e = 1.0 - dx * dx / (r * r);
+            if (e > 0.0) crowns = max(crowns, (sqrt(e) * r + 0.9 * w * hash(c + 9.3 + 31.0 * n) * e) * (1.0 - 0.35 * n));
+        }
+    }
+    return hill - k * (0.002 + crowns * (0.45 + 0.75 * noise(u * 6.0, 41.0)));
+}
+
+// The far ridge behind the hill, low and uneven.
+float farLine(float u) {
+    return 0.434 - 0.012 * noise(u * 5.0 + 1.0, 23.0) - 0.005 * noise(u * 17.0, 29.0);
+}
+
+// The blades of one layer of grass at p: one in each cell w across, standing on a foot between b.x and b.y, h.x to h.y
+// tall, its tip leaning up to lean either way, thick at its foot and thinning to its tip. Some carry an oval seed head,
+// as many as heads of them. A pixel looks at its own cell and as many on each side as cells, which covers the farthest
+// a blade of the layer can lean, and only at those whose blade can reach it.
+// Returns how much of p they cover, the blade's tone (0 to 1), how far up it p is (0 at its foot, 1 at its tip), and
+// which side of the blade p is on (-1 or 1).
+float4 blades(float2 p, float w, float2 b, float2 h, float lean, float thick, float heads, float px, float salt, float cells) {
+    float id = floor(p.x / w);
+    float4 best = float4(0.0);
+    // How far from its cell's middle a blade can reach at p's height: low down only the foot of a blade is there,
+    // which hardly leans. A cell whose middle is farther than that from p is not looked at.
+    float tmax = clamp((b.y - p.y) / h.x, 0.0, 1.08);
+    float reach = 0.4 * w + lean * tmax * tmax + 0.525 * thick + px;
+    for (int j = -2; j <= 2; j++) {
+        if (abs(float(j)) > cells) continue;
+        float c = id + float(j);
+        if (abs(p.x - (c + 0.5) * w) > reach) continue;
+        float r1 = hash(c * 1.37 + salt);
+        float r2 = hash(c * 2.71 + salt + 7.0);
+        float t = (mix(b.x, b.y, r1) - p.y) / mix(h.x, h.y, r2);
+        float x = (c + 0.5 + 0.8 * (fract(r1 * 37.3 + r2 * 11.1) - 0.5)) * w + lean * (2.0 * fract(r1 * 53.7) - 1.0) * t * t;
+        float e = (t - 0.96) / 0.10;
+        float half1 = max(t < 1.0 ? 0.5 * thick * (1.0 - 0.8 * t) : 0.0,
+            fract(r2 * 91.3) < heads ? 0.5 * thick * 1.05 * sqrt(max(0.0, 1.0 - e * e)) : 0.0);
+        float k = t > 0.0 && t < 1.08 ? clamp((half1 - abs(p.x - x)) / px + 0.5, 0.0, 1.0) : 0.0;
+        best = k > best.x ? float4(k, r2, min(t, 1.0), p.x < x ? -1.0 : 1.0) : best;
+    }
+    return best;
+}
+
+// A blade of the near grass in layer n (0 the farther, 1 the nearer) laid over color, g as blades returns it. At night
+// it is nearly black, lit at its edges by the trails behind it, lit; by day the farther layer is paler, and the side
+// of a blade toward the sun, low on the left, catches its light.
+float3 nearBlade(float3 color, float4 g, float n, bool night, float3 lit) {
+    float3 c;
+    if (night) {
+        c = mix(float3(0.031, 0.029, 0.047), float3(0.054, 0.051, 0.078), g.y) * (1.25 - 0.25 * n) + lit * 0.40 * (0.3 + 0.7 * g.z);
+    } else {
+        c = g.y < 0.4 ? float3(0.380, 0.435, 0.318) : (g.y < 0.75 ? float3(0.525, 0.463, 0.302) : float3(0.345, 0.408, 0.322));
+        c = mix(c, float3(0.690, 0.675, 0.565), 0.25 * (1.0 - n));
+        c = mix(c, float3(0.965, 0.914, 0.780), g.w < 0.0 ? 0.30 * g.z : 0.0);
+    }
+    return mix(color, c, g.x);
+}
+
+// The light of a piece of a firefly's path at p. The path is c plus two waves across and two down: at time T it is
+// c + (dot(z1, X.xy) + dot(z2, X.zw), dot(z1, Y.xy) + dot(z2, Y.zw)), where z1 and z2 are the waves' phasors
+// (cos f T, sin f T). Z holds them at the piece's start, R turns them one segment on, F holds the two angles of a
+// segment and the two frequencies. run is the piece's number of segments and the path's length before it, look its
+// depth (0 far to 1 near; past 0.92 it is out of focus), its tint (0 gold to 1 yellow-green) and its own number.
+// The firefly blinks as it flies: the path is a row of dashes with rounded ends, which travel along it. Returns the
+// light the piece adds at p and how much of it is the dashes' cores.
+float4 piece(float2 p, float px, float4 box, float2 c, float4 X, float4 Y, float4 Z, float4 R, float4 F, float2 run, float3 look) {
+    if (abs(p.x - box.x) > box.z || abs(p.y - box.y) > box.w) return float4(0.0);
+    float depth = look.x;
+    float focus = smoothstep(0.92, 1.0, depth);
+    float2 z1 = Z.xy;
+    float2 z2 = Z.zw;
+    float2 a = c + float2(dot(z1, X.xy) + dot(z2, X.zw), dot(z1, Y.xy) + dot(z2, Y.zw));
+    float best = 1.0e9;
+    float bestH = 0.0;
+    float bestArc = 0.0;
+    float2 s1 = z1;
+    float2 s2 = z2;
+    float arc = 0.0;
+    // The nearest of the piece's segments.
+    for (int k = 0; k < 4; k++) {
+        if (float(k) >= run.x) break;
+        float2 n1 = float2(z1.x * R.x - z1.y * R.y, z1.y * R.x + z1.x * R.y);
+        float2 n2 = float2(z2.x * R.z - z2.y * R.w, z2.y * R.z + z2.x * R.w);
+        float2 b = c + float2(dot(n1, X.xy) + dot(n2, X.zw), dot(n1, Y.xy) + dot(n2, Y.zw));
+        float2 ba = b - a;
+        float2 pa = p - a;
+        float len2 = dot(ba, ba);
+        float h = clamp(dot(pa, ba) / len2, 0.0, 1.0);
+        float2 e = pa - ba * h;
+        float d2 = dot(e, e);
+        float len = sqrt(len2);
+        if (d2 < best) {
+            best = d2;
+            bestH = h;
+            bestArc = arc + h * len;
+            s1 = z1;
+            s2 = z2;
+        }
+        arc += len;
+        a = b;
+        z1 = n1;
+        z2 = n2;
+    }
+    float wide = 0.004 + 0.006 * depth;
+    float reach = 2.2 * wide + 0.012 * focus;
+    if (best > reach * reach) return float4(0.0);
+
+    // The point of the true curve there, and the way it goes: p's distance from the path is taken across that way.
+    float a1 = F.x * bestH;
+    float a2 = F.y * bestH;
+    float2 w1 = float2(s1.x * cos(a1) - s1.y * sin(a1), s1.y * cos(a1) + s1.x * sin(a1));
+    float2 w2 = float2(s2.x * cos(a2) - s2.y * sin(a2), s2.y * cos(a2) + s2.x * sin(a2));
+    float2 on = c + float2(dot(w1, X.xy) + dot(w2, X.zw), dot(w1, Y.xy) + dot(w2, Y.zw));
+    float2 way = F.z * float2(dot(float2(-w1.y, w1.x), X.xy), dot(float2(-w1.y, w1.x), Y.xy))
+        + F.w * float2(dot(float2(-w2.y, w2.x), X.zw), dot(float2(-w2.y, w2.x), Y.zw));
+    way /= max(length(way), 1.0e-6);
+    float2 v = p - on;
+    float along = bestArc + dot(v, way);
+    float side = abs(v.x * way.y - v.y * way.x);
+    float kept = clamp(along, 0.0, arc);
+    float beyond = abs(along - kept);
+
+    // The dashes: period long, a little over half of it lit, travelling along the path at the firefly's own pace.
+    float period = mix(0.0075, 0.016, depth);
+    float q = (fract((run.y + kept - time * period * (0.30 + 0.25 * look.z)) / period) - 0.5) * period;
+    // A core with a hot middle, a glow around each dash, and a wide halo along the whole path, as the dashes blur
+    // together in the photograph. Out of focus, a dash is a large soft blot with less light in it.
+    float rc = mix(mix(0.0005, 0.0011, depth), 0.0045, focus);
+    float dash = length(float2(max(abs(q) - max(0.275 * period - rc, 0.0), 0.0) + beyond, side));
+    float core = clamp((rc - dash) / max(px, 0.004 * focus) + 0.5, 0.0, 1.0);
+    float spread = max(2.4 * rc, 0.0012);
+    float glow = exp(-dash * dash / (spread * spread));
+    float hot = exp(-dash * dash / (0.36 * rc * rc)) * (1.0 - focus);
+    float dist2 = side * side + beyond * beyond;
+    float halo = exp(-dist2 / (wide * wide));
+    float bright = mix(0.45, 1.0, depth) * (0.84 + 0.16 * sin(time * (0.5 + 0.4 * look.z) + 6.2832 * look.z)) * mix(1.0, 0.5, focus);
+    float3 light;
+    if (dark > 0.5) {
+        float3 tint = mix(float3(0.965, 0.757, 0.467), float3(0.902, 0.941, 0.541), look.y);
+        light = tint * (core * 0.80 + glow * 0.45 + halo * 0.20) + float3(1.0, 1.0, 0.90) * (core * 0.30 + hot * 0.35);
+    } else {
+        light = float3(1.0, 0.976, 0.925) * (core * 0.80 + glow * 0.28 + halo * 0.10);
+    }
+    return float4(light * bright, core * bright);
+}
+
+half4 main(float2 xy) {
+    // The wallpaper shows less of the scene's height: from the sky down to the grass at the screen's foot.
+    float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.76, wallpaper));
+    float4 here = float4(content.eval(xy));
+    float y = xy.y / res.y;
+    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
+    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    // Over the log the page is the theme's own low down, and the scene sits a tenth higher, so the hill and the
+    // trails over it stand above the newest lines. As a wallpaper it fills the screen.
+    float under = ground(y) * (1.0 - wallpaper);
+    float3 color = float3(bg.rgb);
+    if (under < 1.0) {
+        bool night = dark > 0.5;
+        float px = 1.0 / res.y;
+        float2 p = float2((xy.x - 0.5 * resolution.x) / res.y, y + 0.10 * (1.0 - wallpaper));
+        float3 mist = night ? float3(0.176, 0.192, 0.282) : float3(0.945, 0.886, 0.855);
+
+        // The hill's outline and the trees on it, only where they can reach.
+        float hill = 1.0;
+        float top = 1.0;
+        if (p.y > 0.325 && p.y < 0.50) {
+            hill = hillLine(p.x);
+            top = treeLine(p.x, hill);
+        } else if (p.y >= 0.50) {
+            // Well below the hill, whose foot is never lower than 0.456.
+            hill = 0.46;
+            top = 0.46;
+        }
+        float land = clamp((p.y - top) / px + 0.5, 0.0, 1.0);
+
+        // The near grass, tall, from below the screen's foot, in two layers: found first, as where a blade covers
+        // the pixel wholly nothing behind it is seen but the trails, which light its edges.
+        float4 nearer = float4(0.0);
+        float4 farther = float4(0.0);
+        if (p.y > 0.448) {
+            nearer = blades(p, 0.0080, float2(0.78, 0.84), float2(0.17, 0.33), 0.012, 0.0036, 0.08, px, 41.0, 2.0);
+            if (nearer.x < 1.0) farther = blades(p, 0.0066, float2(0.74, 0.80), float2(0.13, 0.27), 0.005, 0.0028, 0.06, px, 59.0, 1.0);
+        }
+        bool hidden = nearer.x >= 1.0 || farther.x >= 1.0;
+
+        if (land < 1.0) {
+            // The sky: deep blue at night, lighter and more violet toward the hills, with a faint teal glow low over
+            // them; a pale warm morning by day, with the sun's glow low on the left.
+            float t = p.y / 0.44;
+            if (night) {
+                color = t < 0.55 ? mix(float3(0.094, 0.086, 0.137), float3(0.125, 0.137, 0.267), t / 0.55)
+                    : (t < 0.85 ? mix(float3(0.125, 0.137, 0.267), float3(0.180, 0.212, 0.380), (t - 0.55) / 0.30)
+                    : mix(float3(0.180, 0.212, 0.380), float3(0.255, 0.235, 0.408), clamp((t - 0.85) / 0.15, 0.0, 1.0)));
+                float2 g = float2(p.x / 0.35, (p.y - 0.43) / 0.07);
+                color += float3(0.192, 0.455, 0.561) * 0.07 * exp(-dot(g, g));
+                if (p.y < 0.34) {
+                    // A few faint stars, fewer toward the hills. A cell has one only if its number is 0.86 or more.
+                    float2 cellAt = p / 0.028;
+                    float2 id = floor(cellAt);
+                    float n = hash2(id + 17.0);
+                    if (n >= 0.86) {
+                        float2 star = (fract(cellAt) - (0.2 + 0.6 * float2(hash2(id + 7.1), hash2(id + 3.7)))) * 0.028;
+                        float spark = clamp(1.0 - length(star) / (1.3 * px), 0.0, 1.0);
+                        color += float3(0.878, 0.871, 0.957) * spark * (0.22 + 2.5 * (n - 0.86)) * (1.0 - smoothstep(0.15, 0.34, p.y));
+                    }
+                }
+            } else {
+                color = t < 0.55 ? mix(float3(0.976, 0.957, 0.929), float3(0.973, 0.925, 0.878), t / 0.55)
+                    : (t < 0.85 ? mix(float3(0.973, 0.925, 0.878), float3(0.965, 0.867, 0.808), (t - 0.55) / 0.30)
+                    : mix(float3(0.965, 0.867, 0.808), float3(0.949, 0.820, 0.773), clamp((t - 0.85) / 0.15, 0.0, 1.0)));
+                float2 g = float2((p.x + 0.15) / 0.30, (p.y - 0.42) / 0.16);
+                color = mix(color, float3(1.0, 0.957, 0.855), 0.55 * exp(-dot(g, g)));
+            }
+
+            // The far ridge, paling into mist toward its foot.
+            if (p.y > 0.405) {
+                float far = farLine(p.x);
+                float cover = clamp((p.y - far) / px + 0.5, 0.0, 1.0);
+                if (cover > 0.0) {
+                    float3 ridge = night ? float3(0.118, 0.114, 0.184) : float3(0.800, 0.729, 0.745);
+                    color = mix(color, mix(ridge, mist, 0.45 * smoothstep(0.0, 0.03, p.y - far)), cover);
+                }
+            }
+            // Mist rising along the hill's line.
+            if (top < 1.0) color = mix(color, mist, 0.42 * exp(-(top - p.y) / 0.016));
+        }
+
+        if (land > 0.0 && !hidden) {
+            // The hill, and the meadow below it, which darkens toward the foot of the screen. At night the hill is
+            // one dark shape with its trees, its edge faintly lit by the sky behind it. By day the trees are darker
+            // than the grassy dome, which is lit from the left and pales into the haze toward its foot.
+            float3 c;
+            if (night) {
+                c = float3(0.075, 0.071, 0.110) + float3(0.060, 0.064, 0.105) * exp(-max(p.y - top, 0.0) / 0.0035);
+            } else {
+                float shade = smoothstep(0.06, -0.10, p.x) * 0.5 + 0.5 * smoothstep(0.36, 0.45, p.y);
+                c = mix(float3(0.612, 0.525, 0.565), float3(0.733, 0.659, 0.678), shade);
+                c = mix(c, float3(0.522, 0.459, 0.490), smoothstep(hill + 0.004, hill - 0.003, p.y));
+            }
+            float3 meadowTop = night ? float3(0.086, 0.082, 0.125) : float3(0.690, 0.675, 0.565);
+            float3 meadowLow = night ? float3(0.039, 0.037, 0.059) : float3(0.475, 0.490, 0.380);
+            c = mix(c, meadowTop, smoothstep(0.455, 0.53, p.y));
+            c = mix(c, meadowLow, smoothstep(0.53, 0.78, p.y));
+            // Mist lying along the hill's foot.
+            float m = (p.y - 0.468) / 0.022;
+            c = mix(c, mist, 0.28 * exp(-m * m));
+            color = mix(color, c, land);
+        }
+
+        // The far grass along the meadow's top, then the grass in the middle.
+        if (p.y > 0.444 && p.y < 0.53 && !hidden) {
+            float4 g = blades(p, 0.0024, float2(0.468, 0.53), float2(0.007, 0.022), 0.0012, 0.0010, 0.0, px, 3.0, 1.0);
+            if (g.x > 0.0) {
+                float3 c = night ? mix(float3(0.118, 0.114, 0.176), float3(0.141, 0.133, 0.196), g.y)
+                    : mix(float3(0.737, 0.718, 0.604), float3(0.776, 0.725, 0.600), g.y);
+                color = mix(color, mix(c, mist, 0.35), g.x);
+            }
+        }
+        if (p.y > 0.466 && p.y < 0.64 && !hidden) {
+            float4 g = blades(p, 0.0036, float2(0.53, 0.64), float2(0.02, 0.06), 0.002, 0.0018, 0.05, px, 17.0, 1.0);
+            if (g.x > 0.0) {
+                float3 c = night ? mix(float3(0.072, 0.068, 0.106), float3(0.096, 0.092, 0.140), g.y)
+                    : mix(float3(0.584, 0.612, 0.463), float3(0.659, 0.600, 0.427), g.y);
+                color = mix(color, c, g.x);
+            }
+        }
+
+        // The trails. By day the seeds drift over the land only, not across the sky.
+        float4 back = float4(0.0);
+        float4 front = float4(0.0);
+        if (p.y > 0.29 && (night || land > 0.0)) {
+            if (abs(p.x - -0.06422) < 0.10251 && abs(p.y - 0.67381) < 0.03493) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.12916, 0.67309, 0.03756, 0.03162), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.0), float3(0.85, 0.3, 0.0)));
+                lt = max(lt, piece(p, px, float4(-0.11599, 0.66802, 0.02391, 0.02914), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(0.98642, 0.16425, -0.78593, 0.61831), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.04652), float3(0.85, 0.3, 0.0)));
+                lt = max(lt, piece(p, px, float4(-0.08447, 0.68276, 0.04915, 0.02563), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(0.94604, 0.32404, 0.23538, -0.9719), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.07266), float3(0.85, 0.3, 0.0)));
+                lt = max(lt, piece(p, px, float4(-0.05055, 0.67075, 0.02481, 0.02979), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(0.87997, 0.47503, 0.41594, 0.90939), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.1349), float3(0.85, 0.3, 0.0)));
+                lt = max(lt, piece(p, px, float4(-0.03775, 0.67553, 0.03563, 0.033), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(0.78999, 0.61312, -0.88919, -0.45754), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.16243), float3(0.85, 0.3, 0.0)));
+                lt = max(lt, piece(p, px, float4(-0.00194, 0.67678, 0.04023, 0.03196), float2(-0.07, 0.655), float4(-0.07671, 0.14041, 0.0, 0.017), float4(0.01567, 0.01243, 0.014, 0.0), float4(0.67856, 0.73455, 0.98174, -0.1902), float4(0.99915, 0.04124, 0.8146, 0.58002), float4(0.04125, 0.61875, 0.09, 1.35), float2(4.0, 0.20727), float3(0.85, 0.3, 0.0)));
+                front += lt;
+            }
+            if (abs(p.x - 0.03781) < 0.19027 && abs(p.y - 0.56317) < 0.06729) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.10642, 0.5961, 0.04604, 0.03436), float2(0.05, 0.56), float4(-0.18641, 0.07247, 0.0, 0.008), float4(0.04851, -0.03531, 0.00589, 0.00378), float4(1.0, 0.0, 1.0, 0.0), float4(0.9914, 0.13087, 0.67395, 0.73877), float4(0.13125, 0.83125, 0.3, 1.9), float2(4.0, 0.0), float3(0.55, 0.6, 0.61803)));
+                lt = max(lt, piece(p, px, float4(-0.02673, 0.56908, 0.06577, 0.02478), float2(0.05, 0.56), float4(-0.18641, 0.07247, 0.0, 0.008), float4(0.04851, -0.03531, 0.00589, 0.00378), float4(0.86532, 0.50121, -0.98323, -0.18238), float4(0.9914, 0.13087, 0.67395, 0.73877), float4(0.13125, 0.83125, 0.3, 1.9), float2(4.0, 0.07156), float3(0.55, 0.6, 0.61803)));
+                lt = max(lt, piece(p, px, float4(0.07103, 0.53893, 0.0641, 0.0375), float2(0.05, 0.56), float4(-0.18641, 0.07247, 0.0, 0.008), float4(0.04851, -0.03531, 0.00589, 0.00378), float4(0.49757, 0.86742, 0.93347, 0.35864), float4(0.9914, 0.13087, 0.67395, 0.73877), float4(0.13125, 0.83125, 0.3, 1.9), float2(4.0, 0.17319), float3(0.55, 0.6, 0.61803)));
+                lt = max(lt, piece(p, px, float4(0.16555, 0.51471, 0.06254, 0.01884), float2(0.05, 0.56), float4(-0.18641, 0.07247, 0.0, 0.008), float4(0.04851, -0.03531, 0.00589, 0.00378), float4(-0.0042, 0.99999, -0.85241, -0.52288), float4(0.9914, 0.13087, 0.67395, 0.73877), float4(0.13125, 0.83125, 0.3, 1.9), float2(4.0, 0.27891), float3(0.55, 0.6, 0.61803)));
+                back += lt;
+            }
+            if (abs(p.x - -0.1) < 0.04078 && abs(p.y - 0.43084) < 0.02654) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.085, 0.43824, 0.02578, 0.01913), float2(-0.1, 0.428), float4(0.0, 0.03, 0.0, 0.0), float4(0.01248, 0.00635, 0.0, 0.005), float4(1.0, 0.0, 1.0, 0.0), float4(0.90404, 0.42745, 0.63458, 0.77286), float4(0.44167, 0.88333, 1.0, 2.0), float2(4.0, 0.0), float3(0.15, 0.2, 0.23607)));
+                lt = max(lt, piece(p, px, float4(-0.09101, 0.42249, 0.03122, 0.01819), float2(-0.1, 0.428), float4(0.0, 0.03, 0.0, 0.0), float4(0.01248, 0.00635, 0.0, 0.005), float4(-0.19462, 0.98088, -0.92425, -0.3818), float4(0.90404, 0.42745, 0.63458, 0.77286), float4(0.44167, 0.88333, 1.0, 2.0), float2(4.0, 0.04249), float3(0.15, 0.2, 0.23607)));
+                lt = max(lt, piece(p, px, float4(-0.12073, 0.4213, 0.02005, 0.0145), float2(-0.1, 0.428), float4(0.0, 0.03, 0.0, 0.0), float4(0.01248, 0.00635, 0.0, 0.005), float4(-0.92425, -0.3818, 0.70846, 0.70575), float4(0.90404, 0.42745, 0.63458, 0.77286), float4(0.44167, 0.88333, 1.0, 2.0), float2(4.0, 0.08991), float3(0.15, 0.2, 0.23607)));
+                back += lt;
+            }
+            if (abs(p.x - 0.065) < 0.0288 && abs(p.y - 0.328) < 0.0178) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(0.075, 0.32909, 0.0188, 0.01671), float2(0.065, 0.328), float4(0.0, 0.02, 0.0, 0.0), float4(0.0, 0.0, 0.0, 0.009), float4(1.0, 0.0, 1.0, 0.0), float4(0.87758, 0.47943, 0.5403, 0.84147), float4(0.5, 1.0, 1.0, 2.0), float2(4.0, 0.0), float3(0.0, 0.5, 0.8541)));
+                lt = max(lt, piece(p, px, float4(0.06652, 0.328, 0.02546, 0.0178), float2(0.065, 0.328), float4(0.0, 0.02, 0.0, 0.0), float4(0.0, 0.0, 0.0, 0.009), float4(-0.41615, 0.9093, -0.65364, -0.7568), float4(0.87758, 0.47943, 0.5403, 0.84147), float4(0.5, 1.0, 1.0, 2.0), float2(4.0, 0.03534), float3(0.0, 0.5, 0.8541)));
+                lt = max(lt, piece(p, px, float4(0.04743, 0.33, 0.01123, 0.0157), float2(0.065, 0.328), float4(0.0, 0.02, 0.0, 0.0), float4(0.0, 0.0, 0.0, 0.009), float4(-0.65364, -0.7568, -0.1455, 0.98936), float4(0.87758, 0.47943, 0.5403, 0.84147), float4(0.5, 1.0, 1.0, 2.0), float2(2.0, 0.07443), float3(0.0, 0.5, 0.8541)));
+                back += lt;
+            }
+            if (abs(p.x - -0.12986) < 0.11784 && abs(p.y - 0.62895) < 0.0462) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.20015, 0.62704, 0.04755, 0.03123), float2(-0.13, 0.6), float4(-0.10098, 0.06484, 0.0, 0.03), float4(0.01678, 0.03072, 0.024, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.99333, 0.1153, 0.83768, 0.54616), float4(0.11556, 0.57778, 0.32, 1.6), float2(4.0, 0.0), float3(0.6, 0.75, 0.47214)));
+                lt = max(lt, piece(p, px, float4(-0.17291, 0.61995, 0.02069, 0.02924), float2(-0.13, 0.6), float4(-0.10098, 0.06484, 0.0, 0.03), float4(0.01678, 0.03072, 0.024, 0.0), float4(0.89506, 0.44594, -0.67452, 0.73826), float4(0.99333, 0.1153, 0.83768, 0.54616), float4(0.11556, 0.57778, 0.32, 1.6), float2(4.0, 0.07342), float3(0.6, 0.75, 0.47214)));
+                lt = max(lt, piece(p, px, float4(-0.11776, 0.64545, 0.06789, 0.0297), float2(-0.13, 0.6), float4(-0.10098, 0.06484, 0.0, 0.03), float4(0.01678, 0.03072, 0.024, 0.0), float4(0.60228, 0.79829, -0.09004, -0.99594), float4(0.99333, 0.1153, 0.83768, 0.54616), float4(0.11556, 0.57778, 0.32, 1.6), float2(4.0, 0.10816), float3(0.6, 0.75, 0.47214)));
+                lt = max(lt, piece(p, px, float4(-0.04766, 0.62685, 0.03565, 0.04225), float2(-0.13, 0.6), float4(-0.10098, 0.06484, 0.0, 0.03), float4(0.01678, 0.03072, 0.024, 0.0), float4(0.18309, 0.9831, 0.79599, 0.6053), float4(0.99333, 0.1153, 0.83768, 0.54616), float4(0.11556, 0.57778, 0.32, 1.6), float2(4.0, 0.21775), float3(0.6, 0.75, 0.47214)));
+                lt = max(lt, piece(p, px, float4(-0.04178, 0.60232, 0.02394, 0.01958), float2(-0.13, 0.6), float4(-0.10098, 0.06484, 0.0, 0.03), float4(0.01678, 0.03072, 0.024, 0.0), float4(-0.27452, 0.96158, -0.98378, 0.17936), float4(0.99333, 0.1153, 0.83768, 0.54616), float4(0.11556, 0.57778, 0.32, 1.6), float2(2.0, 0.28838), float3(0.6, 0.75, 0.47214)));
+                back += lt;
+            }
+            if (abs(p.x - 0.09612) < 0.06909 && abs(p.y - 0.672) < 0.04604) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(0.12598, 0.69568, 0.03923, 0.02236), float2(0.1, 0.672), float4(0.0, 0.048, 0.00479, 0.00878), float4(0.0261, 0.01015, 0.0, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.95696, 0.29021, 0.83156, 0.55544), float4(0.29444, 0.58889, 1.0, 2.0), float2(4.0, 0.0), float3(0.7, 0.1, 0.09017)));
+                lt = max(lt, piece(p, px, float4(0.13617, 0.67605, 0.02903, 0.03335), float2(0.1, 0.672), float4(0.0, 0.048, 0.00479, 0.00878), float4(0.0261, 0.01015, 0.0, 0.0), float4(0.38298, 0.92376, -0.70665, 0.70756), float4(0.95696, 0.29021, 0.83156, 0.55544), float4(0.29444, 0.58889, 1.0, 2.0), float2(4.0, 0.04617), float3(0.7, 0.1, 0.09017)));
+                lt = max(lt, piece(p, px, float4(0.10822, 0.65237, 0.035, 0.02641), float2(0.1, 0.672), float4(0.0, 0.048, 0.00479, 0.00878), float4(0.0261, 0.01015, 0.0, 0.0), float4(-0.70665, 0.70756, -0.00128, -1.0), float4(0.95696, 0.29021, 0.83156, 0.55544), float4(0.29444, 0.58889, 1.0, 2.0), float2(4.0, 0.08425), float3(0.7, 0.1, 0.09017)));
+                lt = max(lt, piece(p, px, float4(0.06925, 0.65291, 0.04006, 0.02695), float2(0.1, 0.672), float4(0.0, 0.048, 0.00479, 0.00878), float4(0.0261, 0.01015, 0.0, 0.0), float4(-0.92425, -0.3818, 0.70846, 0.70575), float4(0.95696, 0.29021, 0.83156, 0.55544), float4(0.29444, 0.58889, 1.0, 2.0), float2(4.0, 0.12339), float3(0.7, 0.1, 0.09017)));
+                lt = max(lt, piece(p, px, float4(0.04759, 0.66992, 0.02056, 0.02614), float2(0.1, 0.672), float4(0.0, 0.048, 0.00479, 0.00878), float4(0.0261, 0.01015, 0.0, 0.0), float4(-0.00128, -1.0, -1.0, 0.00256), float4(0.95696, 0.29021, 0.83156, 0.55544), float4(0.29444, 0.58889, 1.0, 2.0), float2(2.0, 0.17211), float3(0.7, 0.1, 0.09017)));
+                back += lt;
+            }
+            if (abs(p.x - 0.01094) < 0.03566 && abs(p.y - 0.51097) < 0.06114) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(0.01661, 0.54303, 0.02503, 0.02908), float2(0.005, 0.505), float4(0.0, 0.012, 0.0, 0.018), float4(0.03728, 0.01449, 0.016, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.98247, 0.1864, 0.77283, 0.63461), float4(0.1875, 0.6875, 0.6, 2.2), float2(4.0, 0.0), float3(0.35, 0.9, 0.7082)));
+                lt = max(lt, piece(p, px, float4(0.00927, 0.52841, 0.0242, 0.01844), float2(0.005, 0.505), float4(0.0, 0.012, 0.0, 0.018), float4(0.03728, 0.01449, 0.016, 0.0), float4(0.73169, 0.68164, -0.9243, 0.38166), float4(0.98247, 0.1864, 0.77283, 0.63461), float4(0.1875, 0.6875, 0.6, 2.2), float2(4.0, 0.04896), float3(0.35, 0.9, 0.7082)));
+                lt = max(lt, piece(p, px, float4(0.01872, 0.5101, 0.02787, 0.03683), float2(0.005, 0.505), float4(0.0, 0.012, 0.0, 0.018), float4(0.03728, 0.01449, 0.016, 0.0), float4(0.07074, 0.99749, 0.70867, -0.70554), float4(0.98247, 0.1864, 0.77283, 0.63461), float4(0.1875, 0.6875, 0.6, 2.2), float2(4.0, 0.08085), float3(0.35, 0.9, 0.7082)));
+                lt = max(lt, piece(p, px, float4(0.00982, 0.47497, 0.03455, 0.02514), float2(0.005, 0.505), float4(0.0, 0.012, 0.0, 0.018), float4(0.03728, 0.01449, 0.016, 0.0), float4(-0.62817, 0.77807, -0.38575, 0.9226), float4(0.98247, 0.1864, 0.77283, 0.63461), float4(0.1875, 0.6875, 0.6, 2.2), float2(4.0, 0.14271), float3(0.35, 0.9, 0.7082)));
+                back += lt;
+            }
+            if (abs(p.x - 0.13672) < 0.07574 && abs(p.y - 0.41344) < 0.02207) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(0.0979, 0.41742, 0.03692, 0.0155), float2(0.13, 0.395), float4(-0.0589, 0.03782, 0.0, 0.006), float4(0.01412, 0.02063, 0.006, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.96891, 0.2474, 0.2675, 0.96356), float4(0.25, 1.3, 0.5, 2.6), float2(4.0, 0.0), float3(0.1, 0.45, 0.32624)));
+                lt = max(lt, piece(p, px, float4(0.15432, 0.4149, 0.03974, 0.02061), float2(0.13, 0.395), float4(-0.0589, 0.03782, 0.0, 0.006), float4(0.01412, 0.02063, 0.006, 0.0), float4(0.5403, 0.84147, 0.46852, -0.88345), float4(0.96891, 0.2474, 0.2675, 0.96356), float4(0.25, 1.3, 0.5, 2.6), float2(4.0, 0.05628), float3(0.1, 0.45, 0.32624)));
+                lt = max(lt, piece(p, px, float4(0.19314, 0.40378, 0.01932, 0.01241), float2(0.13, 0.395), float4(-0.0589, 0.03782, 0.0, 0.006), float4(0.01412, 0.02063, 0.006, 0.0), float4(-0.41615, 0.9093, -0.56098, -0.82783), float4(0.96891, 0.2474, 0.2675, 0.96356), float4(0.25, 1.3, 0.5, 2.6), float2(2.0, 0.12177), float3(0.1, 0.45, 0.32624)));
+                back += lt;
+            }
+            if (abs(p.x - -0.01991) < 0.15379 && abs(p.y - 0.76495) < 0.06694) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.12047, 0.77864, 0.05323, 0.05107), float2(-0.02, 0.8), float4(-0.1197, 0.00849, 0.0, 0.0), float4(-0.00429, -0.05985, 0.0, 0.008), float4(1.0, 0.0, 1.0, 0.0), float4(0.98218, 0.18794, 0.83406, 0.55168), float4(0.18906, 0.58437, 0.55, 1.7), float2(4.0, 0.0), float3(1.0, 0.35, 0.94427)));
+                lt = max(lt, piece(p, px, float4(-0.05987, 0.74679, 0.07537, 0.04878), float2(-0.02, 0.8), float4(-0.1197, 0.00849, 0.0, 0.0), float4(-0.00429, -0.05985, 0.0, 0.008), float4(0.72741, 0.6862, -0.69376, 0.7202), float4(0.98218, 0.18794, 0.83406, 0.55168), float4(0.18906, 0.58437, 0.55, 1.7), float2(4.0, 0.05203), float3(1.0, 0.35, 0.94427)));
+                lt = max(lt, piece(p, px, float4(0.02246, 0.74712, 0.07496, 0.04911), float2(-0.02, 0.8), float4(-0.1197, 0.00849, 0.0, 0.0), float4(-0.00429, -0.05985, 0.0, 0.008), float4(0.05826, 0.9983, -0.03738, -0.9993), float4(0.98218, 0.18794, 0.83406, 0.55168), float4(0.18906, 0.58437, 0.55, 1.7), float2(4.0, 0.14108), float3(1.0, 0.35, 0.94427)));
+                lt = max(lt, piece(p, px, float4(0.08165, 0.78007, 0.05222, 0.05183), float2(-0.02, 0.8), float4(-0.1197, 0.00849, 0.0, 0.0), float4(-0.00429, -0.05985, 0.0, 0.008), float4(-0.64265, 0.76616, 0.74563, 0.66636), float4(0.98218, 0.18794, 0.83406, 0.55168), float4(0.18906, 0.58437, 0.55, 1.7), float2(4.0, 0.22973), float3(1.0, 0.35, 0.94427)));
+                front += lt;
+            }
+            if (abs(p.x - -0.28) < 0.05954 && abs(p.y - 0.49254) < 0.0416) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(-0.25727, 0.5015, 0.03681, 0.03264), float2(-0.28, 0.49), float4(0.0, 0.04, 0.0, 0.012), float4(0.024, 0.0, 0.00384, 0.00702), float4(1.0, 0.0, 1.0, 0.0), float4(0.9154, 0.40254, 0.67593, 0.73697), float4(0.41429, 0.82857, 1.0, 2.0), float2(4.0, 0.0), float3(0.4, 0.55, 0.56231)));
+                lt = max(lt, piece(p, px, float4(-0.26251, 0.47398, 0.03438, 0.02304), float2(-0.28, 0.49), float4(0.0, 0.04, 0.0, 0.012), float4(0.024, 0.0, 0.00384, 0.00702), float4(-0.08624, 0.99627, -0.98513, -0.17184), float4(0.9154, 0.40254, 0.67593, 0.73697), float4(0.41429, 0.82857, 1.0, 2.0), float2(4.0, 0.07494), float3(0.4, 0.55, 0.56231)));
+                lt = max(lt, piece(p, px, float4(-0.30371, 0.48084, 0.03498, 0.02258), float2(-0.28, 0.49), float4(0.0, 0.04, 0.0, 0.012), float4(0.024, 0.0, 0.00384, 0.00702), float4(-0.98513, -0.17184, 0.94094, 0.33856), float4(0.9154, 0.40254, 0.67593, 0.73697), float4(0.41429, 0.82857, 1.0, 2.0), float2(4.0, 0.12381), float3(0.4, 0.55, 0.56231)));
+                lt = max(lt, piece(p, px, float4(-0.31696, 0.4985, 0.02258, 0.02324), float2(-0.28, 0.49), float4(0.0, 0.04, 0.0, 0.012), float4(0.024, 0.0, 0.00384, 0.00702), float4(0.25615, -0.96664, -0.86877, -0.49521), float4(0.9154, 0.40254, 0.67593, 0.73697), float4(0.41429, 0.82857, 1.0, 2.0), float2(2.0, 0.1694), float3(0.4, 0.55, 0.56231)));
+                back += lt;
+            }
+            if (abs(p.x - 0.33345) < 0.09679 && abs(p.y - 0.55762) < 0.03304) {
+                float4 lt = float4(0.0);
+                lt = max(lt, piece(p, px, float4(0.28286, 0.56221, 0.0462, 0.02702), float2(0.3, 0.53), float4(-0.04794, 0.08776, 0.0, 0.026), float4(0.0235, 0.01865, 0.02, 0.0), float4(1.0, 0.0, 1.0, 0.0), float4(0.995, 0.09983, 0.87758, 0.47943), float4(0.1, 0.5, 0.2, 1.0), float2(4.0, 0.0), float3(0.5, 0.25, 0.18034)));
+                lt = max(lt, piece(p, px, float4(0.31267, 0.54528, 0.01832, 0.02071), float2(0.3, 0.53), float4(-0.04794, 0.08776, 0.0, 0.026), float4(0.0235, 0.01865, 0.02, 0.0), float4(0.92106, 0.38942, -0.41615, 0.9093), float4(0.995, 0.09983, 0.87758, 0.47943), float4(0.1, 0.5, 0.2, 1.0), float2(4.0, 0.0686), float3(0.5, 0.25, 0.18034)));
+                lt = max(lt, piece(p, px, float4(0.33352, 0.56089, 0.03904, 0.02961), float2(0.3, 0.53), float4(-0.04794, 0.08776, 0.0, 0.026), float4(0.0235, 0.01865, 0.02, 0.0), float4(0.69671, 0.71736, -0.65364, -0.7568), float4(0.995, 0.09983, 0.87758, 0.47943), float4(0.1, 0.5, 0.2, 1.0), float2(4.0, 0.08842), float3(0.5, 0.25, 0.18034)));
+                lt = max(lt, piece(p, px, float4(0.386, 0.56015, 0.04424, 0.03051), float2(0.3, 0.53), float4(-0.04794, 0.08776, 0.0, 0.026), float4(0.0235, 0.01865, 0.02, 0.0), float4(0.36236, 0.93204, 0.96017, -0.27942), float4(0.995, 0.09983, 0.87758, 0.47943), float4(0.1, 0.5, 0.2, 1.0), float2(4.0, 0.14683), float3(0.5, 0.25, 0.18034)));
+                back += lt;
+            }
+            if (!night) {
+                float over = smoothstep(top + 0.002, top + 0.012, p.y);
+                back *= over;
+                front *= over;
+            }
+        }
+        color = color + back.rgb * (1.0 - color);
+
+        // The near grass over them.
+        if (farther.x > 0.0) color = nearBlade(color, farther, 0.0, night, back.rgb);
+        if (nearer.x > 0.0) color = nearBlade(color, nearer, 1.0, night, back.rgb);
+        float nearCover = max(farther.x, nearer.x);
+        color = color + front.rgb * (1.0 - color);
+
+        // Over the log the scene stays something the theme's text reads on. In a dark theme what is brighter than
+        // that rises a third as fast, but the small cores of the dashes keep their brightness. In a light theme what
+        // is dark, as the hill and the grass, goes toward the page.
+        if (wallpaper < 0.5) {
+            float lum = dot(color, float3(0.299, 0.587, 0.114));
+            float cores = clamp(back.a * (1.0 - nearCover) + front.a, 0.0, 1.0);
+            if (night && lum > 0.30) color *= mix((0.30 + (lum - 0.30) * 0.35) / lum, 1.0, cores);
+            if (!night && lum < 0.68) {
+                float want = 0.58 + 0.10 * exp(-(0.68 - lum) / 0.10);
+                float lumPage = dot(float3(bg.rgb), float3(0.299, 0.587, 0.114));
+                color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
+            }
+        }
+        color = mix(color, float3(bg.rgb), under);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+
+    return half4(float4(mix(letters, color, amount), mix(here.a, 1.0, amount)));
+}
