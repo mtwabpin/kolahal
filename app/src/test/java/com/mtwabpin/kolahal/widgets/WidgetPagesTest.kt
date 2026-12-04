@@ -85,8 +85,8 @@ class WidgetPagesTest {
     }
 
     /**
-     * The pages there are: the stored ones, then a page only a widget names, at most five, each name
-     * once. A widget on a page past them goes to page 1, under what is there.
+     * The pages there are: the stored ones, then a page only a widget names, at most [WidgetPages.MAX],
+     * each name once. A widget on a page past them goes to page 1, under what is there.
      */
     @Test
     fun pagesComeFromTheStoreAndTheWidgets() {
@@ -95,11 +95,13 @@ class WidgetPagesTest {
         val pages = WidgetPages.of(stored, widgets)
         assertEquals(listOf(WidgetLocation.PANEL, two, three, WidgetPages.locationOf(9)), pages.map { it.location })
         assertEquals(listOf(null, "Work", null, null), pages.map { it.name })
-        val many = (2..8).map { WidgetPage(WidgetPages.locationOf(it)) }
+        // Page 1 and three more than there is room for.
+        val last = WidgetPages.MAX + 3
+        val many = (2..last).map { WidgetPage(WidgetPages.locationOf(it)) }
         assertEquals(WidgetPages.MAX, WidgetPages.of(many, emptyList()).size)
         val all = listOf(
             script("a", column = 0, top = 0, height = 100),
-            script("b", WidgetPages.locationOf(8), column = 0, top = 0),
+            script("b", WidgetPages.locationOf(last), column = 0, top = 0),
         )
         val fixed = WidgetPages.homeless(all, WidgetPages.of(many, all))
         assertEquals(WidgetLocation.PANEL, named(fixed, "b").location)
@@ -154,18 +156,39 @@ class WidgetPagesTest {
 
     // ---- added and removed ----------------------------------------------------------------
 
-    /** A new page gets an id one past the largest, so a removed page's id is never one a widget still names; five at most. */
+    /**
+     * A new page gets an id one past the largest, so a removed page's id is never one a widget still
+     * names; [WidgetPages.MAX] at most.
+     */
     @Test
-    fun pagesAreAddedUpToFiveAndRemovedButPageOne() {
+    fun pagesAreAddedUpToTheLimitAndRemovedButPageOne() {
         var pages = WidgetPages.ONE
-        repeat(4) { pages = WidgetPages.added(pages)!! }
-        assertEquals(listOf("panel", "panel:2", "panel:3", "panel:4", "panel:5"), pages.map { it.location })
+        repeat(WidgetPages.MAX - 1) { pages = WidgetPages.added(pages)!! }
+        assertEquals(listOf("panel") + (2..WidgetPages.MAX).map { "panel:$it" }, pages.map { it.location })
         assertNull(WidgetPages.added(pages))
         val fewer = WidgetPages.removed(pages, 1)
-        assertEquals(listOf("panel", "panel:3", "panel:4", "panel:5"), fewer.map { it.location })
-        assertEquals("panel:6", WidgetPages.added(fewer)!!.last().location)
+        assertEquals(listOf("panel") + (3..WidgetPages.MAX).map { "panel:$it" }, fewer.map { it.location })
+        assertEquals("panel:${WidgetPages.MAX + 1}", WidgetPages.added(fewer)!!.last().location)
         assertEquals(pages, WidgetPages.removed(pages, 0))
-        assertEquals(pages, WidgetPages.removed(pages, 9))
+        assertEquals(pages, WidgetPages.removed(pages, WidgetPages.MAX))
+    }
+
+    /** A sixth page and a tenth fit: "Page 6" and "Page 10" until they are named, found by their numbers. An eleventh doesn't. */
+    @Test
+    fun tenPagesFitAndAnEleventhDoesNot() {
+        var pages = WidgetPages.ONE
+        repeat(5) { pages = WidgetPages.added(pages)!! }
+        assertEquals("Page 6", WidgetPages.title(pages, 5))
+        repeat(4) { pages = WidgetPages.added(pages)!! }
+        assertEquals(10, pages.size)
+        assertEquals("Page 10", WidgetPages.title(pages, 9))
+        assertEquals(9, WidgetPages.find(pages, "10"))
+        assertEquals(9, WidgetPages.find(pages, "page 10"))
+        // "Page 1" is page 1's whole name, though "Page 10" starts so too.
+        assertEquals(0, WidgetPages.find(pages, "page 1"))
+        assertEquals(pages, WidgetPages.decode(WidgetPages.encode(pages)))
+        assertNull(WidgetPages.added(pages))
+        assertNull(WidgetPages.find(pages, "11"))
     }
 
     /** A removed page's widgets go to page 1, under what is there, as they sat among themselves. */
@@ -402,12 +425,19 @@ class WidgetPagesTest {
         assertEquals(WidgetLocation.PANEL, into[WidgetLocation.PANEL])
         assertEquals(two, into[three])
         assertEquals(three, into[WidgetPages.locationOf(7)])
-        // With five pages here, a backup's sixth has no room: its widgets go to page 1.
+        // With every page there may be here, a backup's page past them has no room: its widgets go to page 1.
         var full = WidgetPages.ONE
-        repeat(4) { full = WidgetPages.added(full)!! }
-        val (same, to) = WidgetPages.merge(full, full + WidgetPage(WidgetPages.locationOf(9)))
+        repeat(WidgetPages.MAX - 1) { full = WidgetPages.added(full)!! }
+        val past = WidgetPages.locationOf(WidgetPages.MAX + 4)
+        val (same, to) = WidgetPages.merge(full, full + WidgetPage(past))
         assertEquals(full, same)
-        assertNull(to[WidgetPages.locationOf(9)])
+        assertNull(to[past])
+        // With five pages here, a backup's sixth comes in as page 6.
+        var five = WidgetPages.ONE
+        repeat(4) { five = WidgetPages.added(five)!! }
+        val (six, sixth) = WidgetPages.merge(five, five + WidgetPage(WidgetPages.locationOf(9), "Travel"))
+        assertEquals(listOf("Page 5", "Travel"), listOf(4, 5).map { WidgetPages.title(six, it) })
+        assertEquals(WidgetPages.locationOf(6), sixth[WidgetPages.locationOf(9)])
     }
 
     /** `widget ls` takes the pages that have widgets, in their order, each with its widgets in page order. */

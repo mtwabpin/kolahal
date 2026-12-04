@@ -22,9 +22,13 @@ data class WidgetPage(val location: String, val name: String? = null)
  */
 object WidgetPages {
     /** The most pages there may be. */
-    const val MAX = 5
+    const val MAX = 10
 
-    /** The longest a page's name may be, in characters. A tab and the title row show it whole at this length. */
+    /**
+     * The longest a page's name may be, in characters. A tab shows it whole when the page tabs scroll
+     * sideways (`PageTabs`); while the tabs share the width, a name that doesn't fit its tab shrinks,
+     * then ends in "…".
+     */
     const val MAX_NAME = 16
 
     private const val PREFIX = WidgetLocation.PANEL + ":"

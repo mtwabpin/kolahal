@@ -16,6 +16,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -24,9 +25,13 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,8 +39,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -56,6 +63,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetOrder
+import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
@@ -884,6 +892,30 @@ class WidgetsScreenTest {
         card(label).assertExists()
         compose.onNodeWithTag("page-tab Page 1").performClick()
         card(label).assertDoesNotExist()
+    }
+
+    /**
+     * With nine pages + is still there; with ten it is gone, the tabs scroll sideways, the tenth
+     * shows "Page 10" whole once it is scrolled to, and a tap arranges it.
+     */
+    @Test
+    fun theTenthPagesTabScrollsIntoViewWhole() {
+        assumeTrue("there were pages before the test", widgets.pages.value.size == 1)
+        repeat(WidgetPages.MAX - 2) { assertNotNull(widgets.addPage()) }
+        show()
+        compose.onNodeWithTag("page-add").assertExists()
+        assertNotNull(widgets.addPage())
+        compose.waitFor("+ is still there at ten pages") {
+            compose.onAllNodesWithTag("page-add").fetchSemanticsNodes().isEmpty()
+        }
+        val tenth = compose.onNodeWithTag("page-tab Page 10").performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText("Page 10") and hasAnyAncestor(hasTestTag("page-tab Page 10")), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().isLineEllipsized(0))
+        tenth.performClick()
+        compose.onNodeWithTag("page-tab Page 10").assertIsSelected()
+        compose.onNodeWithTag("page-tab Page 1").assertIsNotSelected()
     }
 
     /** Back puts the toolbar away before it leaves the screen. */
