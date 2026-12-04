@@ -122,7 +122,7 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
                 query = query,
                 onQuery = { query = it },
                 placeholder = "Search notes",
-                clear = "Clear search",
+                clear = "Clear the search",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier
                     .weight(1f)
