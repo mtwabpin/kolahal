@@ -360,17 +360,17 @@ class FeedReaderScreenTest {
         }
     }
 
-    /** A swipe to the left marks an item read, and a read one unread again; a screen reader has the same. */
+    /** A swipe to the right marks an item read, and a read one unread again; a screen reader has the same. */
     @Test
-    fun aSwipeLeftMarksAnItemReadOrUnread() {
+    fun aSwipeRightMarksAnItemReadOrUnread() {
         val f = feed("KR Alpha", unread = 2)
         show(FeedPick(f.id))
         compose.waitForText("KR Alpha 1")
         val newest = repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }
-        row("KR Alpha 1").performTouchInput { swipeLeft() }
+        row("KR Alpha 1").performTouchInput { swipeRight() }
         compose.waitFor("read") { repo.items(feedId = f.id).first { it.id == newest.id }.read }
         // Read on the page, it stays in the unread list.
-        row("KR Alpha 1").performTouchInput { swipeLeft() }
+        row("KR Alpha 1").performTouchInput { swipeRight() }
         compose.waitFor("unread again") { !repo.items(feedId = f.id).first { it.id == newest.id }.read }
         assertTrue("not saved", !repo.items(feedId = f.id).first { it.id == newest.id }.saved)
         // The row is back where it was, and the hint says how.
@@ -381,11 +381,11 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * A swipe to the right saves an item: a strip says so while the row moves, the row gets its star,
-     * and Saved counts and lists it. Another swipe to the right, or the screen reader's action, unsaves it.
+     * A swipe to the left saves an item: a strip says so while the row moves, the row gets its star,
+     * and Saved counts and lists it. Another swipe to the left, or the screen reader's action, unsaves it.
      */
     @Test
-    fun aSwipeRightSavesAnItem() {
+    fun aSwipeLeftSavesAnItem() {
         val f = feed("KR Alpha", unread = 2)
         show(FeedPick(f.id))
         compose.waitForText("KR Alpha 2")
@@ -393,13 +393,13 @@ class FeedReaderScreenTest {
         assertEquals(0, count(SWIPE_STRIP_TAG))
         val width = row("KR Alpha 1").fetchSemanticsNode().boundsInRoot.width
         row("KR Alpha 1").performTouchInput {
-            down(centerLeft + androidx.compose.ui.geometry.Offset(20f, 0f))
-            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width / 30f, 0f)) }
+            down(centerRight - androidx.compose.ui.geometry.Offset(20f, 0f))
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-width / 30f, 0f)) }
         }
         // Mid-swipe, the strip under the row says what releasing it does.
         compose.onNode(hasText("Saved") and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true).assertExists()
         row("KR Alpha 1").performTouchInput {
-            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width / 30f, 0f)) }
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-width / 30f, 0f)) }
             up()
         }
         compose.waitFor("saved") { repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
@@ -412,12 +412,12 @@ class FeedReaderScreenTest {
         }
         row("KR Alpha 1").assertIsDisplayed()
         // Unsaved on the Saved list, it stays there until the filter changes.
-        row("KR Alpha 1").performTouchInput { swipeRight() }
+        row("KR Alpha 1").performTouchInput { swipeLeft() }
         compose.waitFor("unsaved") { !repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
         row("KR Alpha 1").assertIsDisplayed()
         chip("All").performClick()
         chip("Saved").performClick()
-        compose.waitForText("Nothing saved. Swipe an item to the right to save it.")
+        compose.waitForText("Nothing saved. Swipe an item to the left to save it.")
         chip("All").performClick()
         compose.waitForText("KR Alpha 2")
         action("KR Alpha 2", "Save")
@@ -545,24 +545,34 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * A short swipe is enough, each way: 48 dp, slowly, marks an item read and saves another. Both
-     * are taken back by the same swipe.
+     * A short swipe is enough, each way: 48 dp, slowly, marks an item read and saves another, at
+     * once, and the row is back in its place: it doesn't slide away first. Both are taken back by
+     * the same swipe.
      */
     @Test
     fun aShortSwipeIsEnough() {
         val f = feed("KR Hotel", unread = 2)
         show(FeedPick(f.id))
         compose.waitForText("KR Hotel 2")
+        val place = row("KR Hotel 1").fetchSemanticsNode().boundsInRoot.left
         row("KR Hotel 1").performTouchInput {
-            swipe(center, center.copy(x = center.x - 48.dp.toPx()), durationMillis = 900)
+            swipe(center, center.copy(x = center.x + 48.dp.toPx()), durationMillis = 900)
         }
         compose.waitFor("read by a short swipe") { repo.unreadCount(f.id) == 1 }
+        compose.waitFor("back in its place") { row("KR Hotel 1").fetchSemanticsNode().boundsInRoot.left == place }
+        assertEquals("no strip left under a row at rest", 0, count(SWIPE_STRIP_TAG))
         row("KR Hotel 2").performTouchInput {
-            swipe(center, center.copy(x = center.x + 48.dp.toPx()), durationMillis = 900)
+            swipe(center, center.copy(x = center.x - 48.dp.toPx()), durationMillis = 900)
         }
         compose.waitFor("saved by a short swipe") {
             repo.items(f.id, limit = 10, savedOnly = true).size == 1
         }
+        // Less than the short way does nothing.
+        row("KR Hotel 2").performTouchInput {
+            down(center); moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + 12.dp.toPx(), 0f)); up()
+        }
+        compose.waitForIdle()
+        assertEquals(1, repo.unreadCount(f.id))
     }
 
     /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */

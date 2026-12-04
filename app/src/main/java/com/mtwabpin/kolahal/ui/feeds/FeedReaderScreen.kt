@@ -105,8 +105,8 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  *   stays the lead, read or not, until the pick or the filter changes or the window closes, or it
  *   leaves the list (read elsewhere, with Unread); items a fetch brings come in under it.
  * - A tap on an item opens it and marks it read. A long press previews it in a sheet ([FeedItemSheet]),
- *   with Open, Share, Mark read and Save at its foot. A swipe to the left marks it read or unread, one to
- *   the right saves it for later or no longer, as a log line's swipes delete (left) and keep (right).
+ *   with Open, Share, Mark read and Save at its foot. A swipe to the right marks it read or unread, one to
+ *   the left saves it for later or no longer.
  * - Pull down refreshes what is shown: every feed, or the picked one.
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
  *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
@@ -388,7 +388,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     items.isEmpty() -> item(key = "empty") {
                         EmptyNote(
                             when {
-                                show == Show.SAVED -> "Nothing saved. Swipe an item to the right to save it."
+                                show == Show.SAVED -> "Nothing saved. Swipe an item to the left to save it."
                                 show == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
                                 feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
@@ -440,7 +440,7 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
 }
 
 /** What the list's last line says a tap and the swipes do. */
-internal const val HINT = "Tap an item to open it, long-press to preview it · swipe it left to mark it read, right to save it"
+internal const val HINT = "Tap an item to open it, long-press to preview it · swipe it right to mark it read, left to save it"
 
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
