@@ -26,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -87,9 +86,6 @@ private const val REFRESH_WAIT_MS = 30_000L
 /** The height of the row of feed chips: a chip's touch target. */
 private val CHIPS_HEIGHT = 48.dp
 
-/** The height of the bar of buttons under the chips. With [CHIPS_HEIGHT], 100 dp over the navigation bar. */
-private val BUTTONS_HEIGHT = 52.dp
-
 /** What was read for [pick] (null: every feed that is on): its [items], newest first. */
 private class Loaded(val pick: Long?, val items: List<FeedItem>)
 
@@ -100,9 +96,10 @@ private class Loaded(val pick: Long?, val items: List<FeedItem>)
  * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown.
  * - A tap on an item opens it and marks it read; a swipe either way marks it read or unread.
  * - Pull down refreshes what is shown: every feed, or the picked one.
- * - At the bottom, within reach of a thumb: the feed chips ("All · 12", then each feed that is on),
- *   one picked at a time, and Refresh, Mark all read (with Undo) and Settings ([onSettings]: the
- *   Feeds tab in home), docked in a [FlexibleBottomAppBar] with the chips above its buttons.
+ * - At the bottom, within reach of a thumb, the one line: the feed chips ("All · 12", then each feed
+ *   that is on), one picked at a time.
+ * - In the title row, after the title: Refresh, Mark all read (with Undo) and Settings ([onSettings]:
+ *   the Feeds tab in home), as the Settings tabs have their actions.
  * - [asked]: a feed to show alone, its chip picked (a feed's row on the Feeds tab). A feed turned off
  *   or removed since isn't shown: All is.
  * - Items are read [PAGE] at a time, and more as the list nears its end, so a long list of feeds
@@ -220,20 +217,25 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         onBack = onClose,
         large = false,
         snackbar = snackbar,
+        titleActions = {
+            LabeledIconButton(R.drawable.ic_refresh, "Refresh", onClick = { refresh() }, enabled = !on.isNullOrEmpty() && !refreshing)
+            LabeledIconButton(
+                R.drawable.ic_done_all,
+                "Mark all read",
+                onClick = { markShownRead() },
+                enabled = (feed?.unread ?: allUnread) > 0,
+            )
+            LabeledIconButton(R.drawable.ic_settings, "Settings", onClick = onSettings)
+        },
         bottomBar = {
-            FeedControls(
+            FeedChips(
                 feeds = on.orEmpty(),
                 pick = pick,
                 allUnread = allUnread,
-                canRefresh = !on.isNullOrEmpty() && !refreshing,
-                canMarkRead = (feed?.unread ?: allUnread) > 0,
                 onPick = {
                     picked = it
                     scope.launch { listState.scrollToItem(0) }
                 },
-                onRefresh = { refresh() },
-                onMarkAllRead = { markShownRead() },
-                onSettings = onSettings,
             )
         },
     ) { padding ->
@@ -259,7 +261,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     start = 16.dp,
                     end = 16.dp,
                     top = 8.dp,
-                    // The last row scrolls clear of the controls.
+                    // The last row scrolls clear of the chips.
                     bottom = padding.calculateBottomPadding() + 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -329,24 +331,16 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
 }
 
 /**
- * The controls at the bottom, docked: a row of chips that scrolls sideways, All with [allUnread]
- * and each of [feeds] with its icon and name, [pick] picked; under it, Refresh, Mark all read and
- * Settings, as icons with their labels on a long-press. [CHIPS_HEIGHT] and [BUTTONS_HEIGHT] high
- * together, over the navigation bar.
+ * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways,
+ * All with [allUnread] and each of [feeds] with its icon and name, [pick] picked. [CHIPS_HEIGHT] high.
  */
 @Composable
-private fun FeedControls(
+private fun FeedChips(
     feeds: List<FeedInfo>,
     pick: Long?,
     allUnread: Int,
-    canRefresh: Boolean,
-    canMarkRead: Boolean,
     onPick: (Long?) -> Unit,
-    onRefresh: () -> Unit,
-    onMarkAllRead: () -> Unit,
-    onSettings: () -> Unit,
 ) {
-    val container = BottomAppBarDefaults.containerColor
     val chips = rememberLazyListState()
     // A feed picked from elsewhere (its row on the Feeds tab) has its chip brought into view.
     LaunchedEffect(pick, feeds.size) {
@@ -354,7 +348,7 @@ private fun FeedControls(
         if (i >= 0) chips.animateScrollToItem(i + 1)
     }
     Column {
-        Surface(color = container) {
+        Surface(color = BottomAppBarDefaults.containerColor) {
             LazyRow(
                 state = chips,
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -362,8 +356,10 @@ private fun FeedControls(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    )
                     .height(CHIPS_HEIGHT)
-                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
                     .testTag("feed-chips"),
             ) {
                 item(key = "all") {
@@ -386,15 +382,6 @@ private fun FeedControls(
                     )
                 }
             }
-        }
-        FlexibleBottomAppBar(
-            containerColor = container,
-            horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
-            expandedHeight = BUTTONS_HEIGHT,
-        ) {
-            LabeledIconButton(R.drawable.ic_refresh, "Refresh", onClick = onRefresh, enabled = canRefresh)
-            LabeledIconButton(R.drawable.ic_done_all, "Mark all read", onClick = onMarkAllRead, enabled = canMarkRead)
-            LabeledIconButton(R.drawable.ic_settings, "Settings", onClick = onSettings)
         }
     }
 }

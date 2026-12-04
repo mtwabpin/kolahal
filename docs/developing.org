@@ -433,7 +433,8 @@ this phone.
   floating button at its end (=PageBar=); only an editor keeps them in the top bar (=titleActions=).
   A field the page is used through (Todo's add field, Notes' search) goes in its =field=, docked at
   the start of that bar like a chat box, with the actions after it.
-  Other controls a thumb reaches go in its =bottomBar=, as the Feeds window's do. =GuiListPage= does
+  Other controls a thumb reaches go in its =bottomBar=, as the Feeds window's chips do (its
+  Refresh, Mark all read and Settings are in the title row, so its bottom is one line). =GuiListPage= does
   the same with its =actions=: a page's filters, settings and frequent actions go at the bottom, and
   the top keeps the title. A single action with nothing else to share a bar takes no bar: it floats
   (Settings' eye). The four Settings tabs are the exception: their bottom is the navigation bar

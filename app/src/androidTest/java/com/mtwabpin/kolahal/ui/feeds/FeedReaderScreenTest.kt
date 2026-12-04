@@ -45,7 +45,7 @@ import org.junit.runner.RunWith
 
 /**
  * The Feeds window (`gui feeds`): every feed's items together, the feed chips, Mark all read with
- * Undo, the controls at the bottom, and the rows a feed's page had. Feeds here point at this phone
+ * Undo, the chips at the bottom and the actions in the title row, and the rows a feed's page had. Feeds here point at this phone
  * itself (127.0.0.1, a port nothing listens on), and their items are stored directly, so nothing is
  * fetched from the internet. Mark all read and Refresh are tried on a test feed's chip only, so the
  * phone's own feeds are left as they are.
@@ -210,26 +210,31 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * The controls are at the bottom, none at the top: the chips over Refresh, Mark all read and
-     * Settings, 100 dp at most together. The list's last row scrolls clear of them.
+     * The bottom is one line, the chips; Refresh, Mark all read and Settings are in the title row,
+     * after the title, in that order. The list's last row scrolls clear of the chips.
      */
     @Test
-    fun theControlsAreAtTheBottom() {
+    fun theChipsAreTheOneLineAtTheBottom() {
         feed("KR Alpha", unread = 1)
         show()
         compose.waitForText("KR Alpha 1")
         val height = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val chips = compose.onNode(hasTestTag("feed-chips")).fetchSemanticsNode().boundsInRoot
+        assertTrue("the chips in the lower part: $chips of $height", chips.top > height / 2)
+        // Nothing under the chips but the navigation bar: at most 48 dp of it.
+        val navigation = with(compose.density) { 48.dp.toPx() }
+        assertTrue("$chips at the bottom of $height", height - chips.bottom <= navigation)
+        val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        assertTrue(back.top < height / 4)
         val buttons = listOf("Refresh", "Mark all read", "Settings").map {
             compose.onNode(hasContentDescription(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot
         }
-        for (b in buttons) assertTrue("$b under the chips $chips", b.top >= chips.bottom)
-        assertTrue("the chips in the lower part: $chips of $height", chips.top > height / 2)
-        val most = with(compose.density) { 100.dp.toPx() }
-        assertTrue("${buttons.maxOf { it.bottom } - chips.top} px of $most", buttons.maxOf { it.bottom } - chips.top <= most + 1)
-        // At the top, only Back.
-        val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
-        assertTrue(back.top < height / 4)
+        for (b in buttons) {
+            assertTrue("$b in the title row with $back", b.top < back.bottom && b.bottom > back.top)
+            // After the title, at the row's end.
+            assertTrue("$b at the end of the row", b.left > back.right + with(compose.density) { 96.dp.toPx() })
+        }
+        assertTrue("in order: $buttons", buttons.zipWithNext().all { (a, b) -> a.right <= b.left })
         // The list ends above the controls once it is scrolled to its end.
         val list = compose.onNode(hasTestTag("feed-items"))
         list.performTouchInput { swipeUp() }
