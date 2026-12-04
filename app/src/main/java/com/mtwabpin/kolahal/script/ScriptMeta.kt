@@ -96,7 +96,7 @@ object ScriptMeta {
      * - `calendar`: calendar.events (the phone's calendar; Kolahal also needs Android's calendar permission)
      * - `feeds`: feeds.unread (the unread items of the feeds you follow)
      * - `usage`: usage.* (your screen time, data use and unused apps)
-     * - `screen`: tty.screen (a full-screen screen of its own over home). It makes the script a command only ([isScreen])
+     * - `tty`: tty.screen (a full-screen screen of its own over home). It makes the script a command only ([isScreen])
      * - `effects`: shader.play (a one-off shader over home, for some seconds)
      * The user allows each one ([ScriptAccess]).
      *
@@ -104,9 +104,10 @@ object ScriptMeta {
      * - its label and help ([ScriptAccess.label], [ScriptAccess.help]): the access and install dialogs show them,
      * - its calls in [ScriptCheck], so the editor says when the `@uses` line is missing,
      * - its short name and its pill icon (`USES_SHORT` and `PILL_ICONS`, in ui/),
-     * - its name in the `allowed` entry of [ApiDocs], and in the site's `@uses` table,
+     * - its name in the `allowed` entry of [ApiDocs], and a row in the `@uses` tables of the site's
+     *   scripting/overview.md and of skill.md (assets/skill/scripts.md),
      * - its place in [ScriptAccess.PRIVATE] or [ScriptAccess.NOT_PRIVATE]: whether it reads data about you.
-     * ScriptUsesTest checks the first three, ScriptPrivacyTest the last.
+     * ScriptUsesTest checks the first three and the two tables, ScriptPrivacyTest the last.
      */
     val USES = listOf(
         "notifications",

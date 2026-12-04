@@ -190,7 +190,7 @@ Internet has no `@uses` line: a script whose code mentions `http`, `rss`, `url`,
 | `calendar` | `calendar.events` | the calendar permission: `allow calendar` |
 | `feeds` | `feeds.unread` | |
 | `usage` | `usage.today`, `usage.days`, `usage.data`, `usage.unused`, `usage.summary` | usage access: `allow usage` |
-| `screen` | `tty.screen` | |
+| `tty` | `tty.screen` | |
 | `effects` | `shader.play` | |
 | `work` | `device.work`, `device.setWork` | a work profile |
 
