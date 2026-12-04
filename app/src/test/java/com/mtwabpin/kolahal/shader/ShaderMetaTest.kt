@@ -455,7 +455,7 @@ class ShaderMetaTest {
             if ("float gain" in code) assertTrue("${file.name} gives pictures more contrast", "picture(here.rgb" in code)
             true
         }.map { it.nameWithoutExtension }
-        assertTrue(tested.toString(), tested.containsAll(listOf("pond", "mountains", "dunes", "rain", "snowfall", "template-scene")))
+        assertTrue(tested.toString(), tested.containsAll(listOf("pond", "mountains", "dunes", "blossom", "meadow", "woods", "trails", "rain", "snowfall", "template-scene")))
     }
 
     /**
