@@ -427,8 +427,6 @@ private fun TheLog(vm: TerminalViewModel) =
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             gestures.forEachIndexed { i, (icon, title, detail) ->
                 SegmentedListItem(
-                    onClick = {},
-                    enabled = false,
                     shapes = segShapes(i, gestures.size),
                     colors = segColors(),
                     leadingContent = {
@@ -439,7 +437,7 @@ private fun TheLog(vm: TerminalViewModel) =
                         )
                     },
                     supportingContent = { Text(detail) },
-                ) { Text(title, color = MaterialTheme.colorScheme.onSurface) }
+                ) { Text(title) }
             }
         }
         BodyCode("The gestures can run any command: Settings → Gestures.")
