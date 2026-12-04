@@ -96,6 +96,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -221,23 +223,27 @@ fun ActionGroup(actions: List<Action>, leading: (@Composable (Int) -> Unit)? = n
     }
 }
 
+/** The title over a group of rows on a page. A screen reader can move from one to the next as headings. */
 @Composable
 fun GroupHeader(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier
+            .padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+            .semantics { heading() },
     )
 }
 
-/** The title over a group of rows on a sheet. A page uses [GroupHeader]. */
+/** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
 internal fun SectionTitle(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
     )
 }
 
