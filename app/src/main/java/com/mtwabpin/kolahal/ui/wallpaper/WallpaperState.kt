@@ -26,12 +26,14 @@ data class WallpaperState(
     val alwaysDark: Boolean,
     val cellW: Float,
     val cellH: Float,
+    /** A touch reaches the shader (`screen.shader-touch`). A file written before there was the setting has none: on. */
+    val touch: Boolean = true,
 ) {
     fun encode(): String = Json.stringify(
         mapOf(
             "name" to name, "code" to code, "set" to set, "follows" to follows, "formulas" to formulas, "given" to given,
             "dark" to dark.mapValues { it.value.toString() }, "light" to light.mapValues { it.value.toString() },
-            "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(),
+            "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
         )
     )
 
@@ -46,6 +48,7 @@ data class WallpaperState(
                 set = texts("set"), follows = texts("follows"), formulas = texts("formulas"), given = texts("given"),
                 dark = colors("dark"), light = colors("light"), alwaysDark = all["alwaysDark"] == true,
                 cellW = (all["cellW"] as Number).toFloat(), cellH = (all["cellH"] as Number).toFloat(),
+                touch = all["touch"] != false,
             )
         }.getOrNull()
 

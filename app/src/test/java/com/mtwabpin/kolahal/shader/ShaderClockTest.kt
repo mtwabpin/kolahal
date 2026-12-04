@@ -118,6 +118,34 @@ class ShaderClockTest {
         }
     }
 
+    /**
+     * With `screen.shader-touch` off no touch changes how often a shader is drawn: one that reads the touch keeps its
+     * `@fps`, a touch hurries nothing, and one that moves only with the touch never moves, so nothing runs for it.
+     */
+    @Test
+    fun withTouchOffATouchStartsNoFrames() {
+        fun off(vararg lines: String, uniforms: String) =
+            ShaderClock.Pace.of(ShaderMeta.parse(lines.joinToString("\n") + "\nuniform shader content; $uniforms"), touch = false)
+        val sand = off("// @animated", "// @fps 10", "// @settles 5", uniforms = "uniform float time; uniform float2 touch; uniform float touchAge;")
+        assertFalse(sand.touch)
+        assertFalse(sand.readsTouch)
+        assertFalse(sand.stands)
+        for (since in listOf(null, 0L, 2_000L, 8_000L)) assertEquals("$since", 100L, ShaderClock.frameMs(sand, since))
+        assertFalse(ShaderClock.touchHurries(sand, 100L))
+        val ink = off("// @animated", "// @settles 4", uniforms = "uniform float2 touch; uniform float touchAge;")
+        assertTrue(ink.onlyAfterTouch)
+        assertTrue(ink.stands)
+        for (since in listOf(null, 0L, 3_999L)) assertNull("$since", ShaderClock.frameMs(ink, since))
+        assertFalse(ShaderClock.touchHurries(ink, full))
+        // One that doesn't read the touch is drawn as with it on.
+        val mist = off("// @animated", "// @fps 10", uniforms = "uniform float time;")
+        assertEquals(pace("// @animated", "// @fps 10").copy(touch = false), mist)
+        assertEquals(100L, ShaderClock.frameMs(mist, 0L))
+        // On, as it always was: the default, and nothing stands.
+        assertTrue(ShaderClock.Pace.DEFAULT.touch)
+        assertFalse(pace("// @animated", "// @settles 4", uniforms = "uniform float touchAge;").stands)
+    }
+
     /** A one-off shader keeps the default, whatever its header says. */
     @Test
     fun aOneOffShaderIsNotPaced() {

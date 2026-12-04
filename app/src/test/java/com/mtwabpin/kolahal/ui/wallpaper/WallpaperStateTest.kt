@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -27,6 +28,21 @@ class WallpaperStateTest {
         assertEquals(state, WallpaperState.decode(state.encode()))
         val bare = state.copy(set = emptyMap(), follows = emptyMap(), formulas = emptyMap(), given = emptyMap(), alwaysDark = false)
         assertEquals(bare, WallpaperState.decode(bare.encode()))
+    }
+
+    /**
+     * Whether a touch reaches the shader (`screen.shader-touch`) goes over, so the wallpaper follows the setting at
+     * once. A file written before there was the setting has none: on, as it was then.
+     */
+    @Test
+    fun theTouchSettingGoesOver() {
+        assertTrue(state.touch)
+        val off = state.copy(touch = false)
+        assertEquals(off, WallpaperState.decode(off.encode()))
+        assertNotEquals(state, off)
+        val before = state.encode().replace(",\"touch\":true", "").replace("\"touch\":true,", "")
+        assertFalse("touch" in before)
+        assertEquals(state, WallpaperState.decode(before))
     }
 
     /** Kolahal's values from the phone's use go over with the scripts' ones, as home works them out. */

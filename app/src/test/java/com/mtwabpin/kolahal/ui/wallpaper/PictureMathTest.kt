@@ -101,6 +101,38 @@ class PictureMathTest {
         assertEquals(1f, f.charging)
     }
 
+    /**
+     * The touch as before the first one ([ShaderFrame.untouched]): what a new frame has, what a picture gets, and what
+     * every shader gets on home and as the live wallpaper while `screen.shader-touch` is off. A touch's age counts up
+     * from it in a shader that moves; a still one gets 0.
+     */
+    @Test
+    fun aFrameNeverTouchedAndOneTouched() {
+        val f = ShaderFrame()
+        assertEquals(-1f, f.touchX)
+        assertEquals(-1f, f.touchY)
+        assertEquals(ShaderFrame.NEVER, f.touchAge)
+        assertFalse(f.pressed)
+        f.seconds = 12f
+        f.touched(30f, 40f, atSeconds = 10.5f, animated = true)
+        f.pressed = true
+        assertEquals(30f, f.touchX)
+        assertEquals(40f, f.touchY)
+        assertEquals(1.5f, f.touchAge)
+        f.touched(30f, 40f, atSeconds = 10.5f, animated = false)
+        assertEquals(0f, f.touchAge)
+        // A clock that went back gives no age below 0.
+        f.touched(30f, 40f, atSeconds = 20f, animated = true)
+        assertEquals(0f, f.touchAge)
+        f.untouched()
+        assertEquals(-1f, f.touchX)
+        assertEquals(-1f, f.touchY)
+        assertEquals(ShaderFrame.NEVER, f.touchAge)
+        assertFalse(f.pressed)
+        // Longer than any ring or fade.
+        assertEquals(1000f, ShaderFrame.NEVER)
+    }
+
     @Test
     fun homeAndTheLiveWallpaperGetSeedZeroAndNow() {
         val f = ShaderFrame()

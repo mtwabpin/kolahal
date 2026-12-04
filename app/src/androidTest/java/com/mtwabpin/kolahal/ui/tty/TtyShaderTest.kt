@@ -90,7 +90,7 @@ class TtyShaderTest {
     private val commands = CommandRunner(app)
 
     /** This class's own files: none is left behind. */
-    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text")
+    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text", "zz-touch", "zz-ink")
 
     @Before
     fun setUp() {
@@ -571,6 +571,78 @@ class TtyShaderTest {
         compose.waitFor("a press isn't drawn") { color().let { it.red > 0.8f && it.blue < 0.2f } }
         compose.onNodeWithTag("tty-home").performTouchInput { cancel() }
         compose.waitFor("the end of the press isn't drawn") { color().let { it.blue > 0.8f && it.red < 0.2f } }
+    }
+
+    /** The color in the middle of home, a third of the way down, where [touchHome] touches. */
+    private fun homeColor(): Color =
+        compose.onNodeWithTag("tty-home").captureToImage().toPixelMap().let { it[it.width / 2, it.height / 3] }
+
+    private fun isRed(c: Color) = c.red > 0.8f && c.blue < 0.2f
+    private fun isBlue(c: Color) = c.blue > 0.8f && c.red < 0.2f
+
+    /**
+     * `screen.shader-touch` off: a still shader that reads the touch and the finger is drawn as before the first touch,
+     * however it is touched. Turned on, at once, a touch reaches it as before.
+     */
+    @Test
+    fun withTouchOffAStillShaderGetsNoTouch() {
+        needsAndroid13()
+        Shaders.save(
+            app, "zz-touch",
+            "uniform shader content;\nuniform float2 touch;\nuniform float pressed;\n" +
+                    "half4 main(float2 p) { float t = max(pressed, step(0.0, touch.x)); return half4(t, 0.0, 1.0 - t, 1.0) + content.eval(p) * 0.0; }",
+        )
+        config.set(Keys.SHADER_TOUCH, "off")
+        ttyHome()
+        config.set(Keys.SCREEN_SHADER, "zz-touch")
+        compose.waitFor("it isn't drawn") { isBlue(homeColor()) }
+        compose.onNodeWithTag("tty-home").performTouchInput { down(Offset(width * 0.5f, height * 0.3f)) }
+        compose.waitForIdle()
+        assertTrue("a press reached it", isBlue(homeColor()))
+        compose.onNodeWithTag("tty-home").performTouchInput { up() }
+        touchHome()
+        compose.waitForIdle()
+        assertTrue("a touch reached it", isBlue(homeColor()))
+        // On again: it starts as if never touched, and the next touch reaches it.
+        config.set(Keys.SHADER_TOUCH, "on")
+        compose.waitForIdle()
+        assertTrue("an old touch reached it", isBlue(homeColor()))
+        touchHome()
+        compose.waitFor("a touch doesn't reach it") { isRed(homeColor()) }
+        // Off again, at once: the touch it had goes.
+        config.set(Keys.SHADER_TOUCH, "off")
+        compose.waitFor("the touch stays") { isBlue(homeColor()) }
+    }
+
+    /**
+     * `screen.shader-touch` off: a touch starts no frames for a shader whose only clock is the touch, and it stays as
+     * before the first touch. On, as before: a touch starts its frames until it settles, and its age shows.
+     */
+    @Test
+    fun withTouchOffATouchStartsNoFrames() {
+        needsAndroid13()
+        Shaders.save(
+            app, "zz-ink",
+            "// @animated\n// @settles 1\nuniform shader content;\nuniform float touchAge;\n" +
+                    "half4 main(float2 p) { float t = 1.0 - step(100.0, touchAge); return half4(t, 0.0, 1.0 - t, 1.0) + content.eval(p) * 0.0; }",
+        )
+        config.set(Keys.SHADER_TOUCH, "off")
+        ttyHome(sources)
+        config.set(Keys.SCREEN_SHADER, "zz-ink")
+        compose.waitFor("it isn't drawn") { "zz-ink" in drawn() }
+        compose.waitFor("it isn't drawn as never touched") { isBlue(homeColor()) }
+        touchHome()
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertTrue("a touch started its frames: ${ActiveShaders.moving.value}", "zz-ink" !in ActiveShaders.moving.value)
+        assertTrue("a touch reached it", isBlue(homeColor()))
+        // On: a touch starts its frames, which stop once it settles, a second later.
+        config.set(Keys.SHADER_TOUCH, "on")
+        compose.waitForIdle()
+        touchHome()
+        compose.waitFor("a touch doesn't start its frames") { "zz-ink" in ActiveShaders.moving.value }
+        compose.waitFor("its frames don't stop") { "zz-ink" !in ActiveShaders.moving.value }
+        assertTrue("the touch didn't reach it", isRed(homeColor()))
     }
 
     // ---- the app selector ------------------------------------------------------------------

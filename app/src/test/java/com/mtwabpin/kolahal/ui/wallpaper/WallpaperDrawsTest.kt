@@ -81,6 +81,26 @@ class WallpaperDrawsTest {
         assertFalse(WallpaperDraws.touchDraws(readsTouch = true, readsPressed = true, moving = true))
     }
 
+    /**
+     * With `screen.shader-touch` off a touch draws nothing and hurries nothing. The wallpaper asks Android for touches
+     * only for what one still does: say that someone is looking, for one that moves or leans.
+     */
+    @Test
+    fun withTouchOffATouchReachesNoShader() {
+        assertFalse(WallpaperDraws.touchDraws(readsTouch = true, readsPressed = true, moving = false, reaches = false))
+        assertTrue(WallpaperDraws.touchDraws(readsTouch = true, readsPressed = true, moving = false, reaches = true))
+        val sand = ShaderClock.Pace.of(
+            ShaderMeta.parse("// @animated\n// @fps 10\n// @settles 5\nuniform shader content; uniform float time; uniform float2 touch;"),
+            touch = false,
+        )
+        assertFalse(WallpaperDraws.touchHurries(sand, moving = true, frameMs = 100L))
+        // On, it asks for every touch, as it always did.
+        assertTrue(WallpaperDraws.wantsTouches(reaches = true, movesWithClock = false, leans = false))
+        assertTrue(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = true, leans = false))
+        assertTrue(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = false, leans = true))
+        assertFalse(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = false, leans = false))
+    }
+
     @Test
     fun aTouchAsksThePhoneSeldom() {
         val long = WallpaperDraws.CHECK_MS

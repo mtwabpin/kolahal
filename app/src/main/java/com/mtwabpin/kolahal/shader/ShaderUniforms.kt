@@ -46,6 +46,29 @@ class ShaderFrame {
     /** The arrangement of a scene that declares `seed` ([ShaderMeta.SEED]): 0 but in a picture's composer. */
     var seed = 0f
 
+    /**
+     * The touch as before the first one: no place (-1, -1), an age of [NEVER] and no finger down. A shader gets it
+     * until it is touched, wherever no touch reaches it (a preview, a one-off that plays, a picture), and always while
+     * `screen.shader-touch` is off.
+     */
+    fun untouched() {
+        touchX = -1f
+        touchY = -1f
+        touchAge = NEVER
+        pressed = false
+    }
+
+    /**
+     * The last touch, at [x], [y] px, when the shader's clock was at [atSeconds]. Its age counts up from it in a
+     * shader that moves ([animated]); a still one is drawn at the touch and then not again, so it gets 0. Set
+     * [seconds] first. Whether a finger is down is apart ([pressed]).
+     */
+    fun touched(x: Float, y: Float, atSeconds: Float, animated: Boolean) {
+        touchX = x
+        touchY = y
+        touchAge = if (animated) (seconds - atSeconds).coerceAtLeast(0f) else 0f
+    }
+
     companion object {
         /** `touchAge` before any touch: longer than any ring or fade. */
         const val NEVER = 1000f

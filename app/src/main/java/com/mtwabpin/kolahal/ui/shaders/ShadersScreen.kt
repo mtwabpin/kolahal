@@ -119,6 +119,8 @@ import kotlinx.coroutines.launch
  * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
  *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
  *   the search last while the page does; Show all clears the chips and the search, not the order.
+ * - Under the chips, over None and the groups, React to touch ([TouchSwitch]): it is about every shader. Not while the
+ *   search or a chip narrows the list, as None isn't, nor where no shader is drawn (Android 12 and older).
  * - Details, on each row, opens its sheet ([ShaderSheet]), whose swipes follow the page's order. Its Edit opens the
  *   shader's code in the editor ([onEdit]).
  * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
@@ -272,6 +274,8 @@ fun ShadersScreen(
                     }
                 }
             }
+            // About every shader, so over all the groups, and seen at once when Settings' search opens the tab.
+            if (!looking && Shaders.supported) item(key = "touch") { TouchSwitch(actions) }
             if (looking && found.isEmpty()) item(key = "none-found") {
                 Column {
                     NoMatchNote("No shader matches")
@@ -509,6 +513,39 @@ private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
             }
         }
     }
+}
+
+/**
+ * React to touch (`screen.shader-touch`), over the list: a switch, as a setting's row in Settings, built as
+ * [OverAppsSwitch]'s. One tap changes it, and home and the live wallpaper follow at once. It needs no access.
+ */
+@Composable
+private fun TouchSwitch(actions: ShaderActions) {
+    val key = Keys.SHADER_TOUCH
+    val title = SettingTitles[key.key] ?: key.key
+    val settings by actions.settings.collectAsStateWithLifecycle()
+    val on = remember(settings) { actions.touch() }
+    SegmentedListItem(
+        checked = on,
+        onCheckedChange = { actions.setTouch(it) },
+        shapes = segShapes(0, 1),
+        colors = segColors(),
+        supportingContent = {
+            Column {
+                Text(key.help.replaceFirstChar { it.uppercase() })
+                Text(
+                    key.key,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        },
+        trailingContent = { Switch(checked = on, onCheckedChange = null) },
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .testTag("shader-touch"),
+    ) { Text(title) }
 }
 
 /**
