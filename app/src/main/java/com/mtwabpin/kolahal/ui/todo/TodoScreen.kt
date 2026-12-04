@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
@@ -70,9 +69,9 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 /**
  * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list, open items first and
  * finished ones after, in the store's order within each ([TodoStore.all]), with a field to add one
- * at the top. Back closes the window ([onClose]).
+ * docked at the bottom, and its menu beside it. Back closes the window ([onClose]).
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
- * - A long press on a row offers Edit and Delete; the top bar's menu has Delete finished. Deletes
+ * - A long press on a row offers Edit and Delete; the menu beside the field has Delete finished. Deletes
  *   show Undo ([TodoActions]).
  * - The list follows writes made anywhere: the prompt, the widget, a script ([TodoStore.changes]).
  */
@@ -92,7 +91,31 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         title = { Text("Todo") },
         onBack = onClose,
         snackbar = snackbar,
-        titleActions = {
+        // Docked at the bottom like a chat box: Enter adds the item and keeps the keyboard up, with the
+        // field right on it, for the next one.
+        field = {
+            TextField(
+                state = field,
+                placeholder = { Text("Add a todo") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_add), null) },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                onKeyboardAction = {
+                    actions.add(field.text.toString())
+                    field.clearText()
+                },
+                shape = TextFieldDefaults.roundedShape,
+                colors = fieldColors(),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "Add a todo" }
+                    .testTag("todo-add"),
+            )
+        },
+        actions = {
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
@@ -124,30 +147,6 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 .navigationBarScrim()
                 .testTag("todo-list"),
         ) {
-            item(key = "add") {
-                // Enter adds the item and keeps the keyboard up, for the next one.
-                TextField(
-                    state = field,
-                    placeholder = { Text("Add a todo") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_add), null) },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done,
-                    ),
-                    onKeyboardAction = {
-                        actions.add(field.text.toString())
-                        field.clearText()
-                    },
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = fieldColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                        .semantics { contentDescription = "Add a todo" }
-                        .testTag("todo-add"),
-                )
-            }
             val list = todos
             when {
                 list == null -> Unit // the first read; the rows come within a frame or two

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -110,6 +111,32 @@ class NotesScreenTest {
 
         compose.onNodeWithTag("notes-search").performTextReplacement("$MARK nowhere-to-be-found")
         compose.waitForText("No notes match", substring = true)
+    }
+
+    /**
+     * The search is docked at the bottom with New note at its end, and the notes it finds go up from
+     * it: the latest edited nearest the field.
+     */
+    @Test
+    fun theSearchIsAtTheBottomAndItsNotesGoUpFromIt() {
+        store.add("$MARK groceries\noat milk")
+        store.add("$MARK buy milk")
+        show()
+        compose.waitForText("$MARK groceries")
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val search = compose.onNodeWithTag("notes-search")
+        fun field() = search.fetchSemanticsNode().boundsInRoot
+        assertTrue("the search ends at ${field().bottom} of ${root.bottom}", field().bottom > root.bottom * 3 / 4)
+        val add = compose.onNodeWithText("New note", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("New note is at ${add.left}, the search ends at ${field().right}", add.left >= field().right)
+        assertTrue("New note isn't beside the search", add.center.y in field().top..field().bottom)
+
+        search.performTextInput("milk $MARK")
+        compose.waitForIdle()
+        val latest = compose.onNodeWithText("$MARK buy milk").fetchSemanticsNode().boundsInRoot
+        val older = compose.onNodeWithText("$MARK groceries").fetchSemanticsNode().boundsInRoot
+        assertTrue("the latest ends at ${latest.bottom}, the search starts at ${field().top}", latest.bottom <= field().top)
+        assertTrue("the older one is at ${older.top}, the latest at ${latest.top}", older.bottom <= latest.top)
     }
 
     @Test

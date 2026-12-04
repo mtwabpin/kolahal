@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.DropdownMenuGroup
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -89,7 +91,8 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
 
 /**
  * The list: plain rows of the note's title, up to two lines of the rest, and when it was edited
- * ([NoteText.date]). The search keeps the notes that have every word typed. A tap opens one.
+ * ([NoteText.date]). A tap opens one. The search, docked at the bottom with New note at its end,
+ * keeps the notes that have every word typed, listed upward from it: the latest nearest the field.
  */
 @Composable
 private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack: () -> Unit) {
@@ -103,10 +106,29 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
     val clock24 = rememberClock24()
     val now = remember(notes) { System.currentTimeMillis() }
 
+    // While searching, the notes found go up from the field at the bottom, the latest nearest it.
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
+
     CommandScreen(
         title = { Text("Notes") },
         onBack = onBack,
         snackbar = snackbar,
+        // The search docks at the bottom, with New note at its end. It is there before the first
+        // note too, so New note stays in one place.
+        field = {
+            SearchField(
+                query = query,
+                onQuery = { query = it },
+                placeholder = "Search notes",
+                clear = "Clear search",
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("notes-search"),
+            )
+        },
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
                 onClick = actions::openNew,
@@ -116,35 +138,31 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 96.dp,
+                bottom = padding.calculateBottomPadding() + if (searching) 8.dp else 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            reverseLayout = searching,
+            verticalArrangement = Arrangement.spacedBy(
+                ListItemDefaults.SegmentedGap,
+                if (searching) Alignment.Bottom else Alignment.Top,
+            ),
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarScrim()
                 .testTag("notes-list"),
         ) {
-            if (!notes.isNullOrEmpty()) item(key = "search") {
-                SearchField(
-                    query = query,
-                    onQuery = { query = it },
-                    placeholder = "Search notes",
-                    clear = "Clear search",
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                        .testTag("notes-search"),
-                )
-            }
             when {
                 notes == null -> Unit // the first read; the rows come within a frame or two
                 notes!!.isEmpty() -> item(key = "empty") { EmptyNote("No notes yet") }
                 shown.isNullOrEmpty() -> item(key = "none") { NoMatchNote("No notes match “$query”") }
+                // Laid out from the bottom while searching: the first is the lowest, its shape the last's.
+                searching -> itemsIndexed(shown, key = { _, n -> n.id }) { i, note ->
+                    NoteRow(note, shown.size - 1 - i, shown.size, now, clock24, Modifier.animateItem()) { actions.open(note) }
+                }
                 else -> itemsIndexed(shown, key = { _, n -> n.id }) { i, note ->
                     NoteRow(note, i, shown.size, now, clock24, Modifier.animateItem()) { actions.open(note) }
                 }
