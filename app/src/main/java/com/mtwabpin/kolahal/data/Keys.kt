@@ -649,6 +649,7 @@ object Keys {
             "aurora" to "Northern lights in the top of the screen, behind the text",
             "night" to "Stars that twinkle and a meteor, or a star chart on a light theme",
             "fireflies" to "Small lights wander behind the text, or soft motes on a light theme",
+            "meadow" to "Tall grass under low hills, with fireflies at dusk or seeds in the sun",
             "woods" to "Tall trunks in mist, with fireflies at night or motes in the sun",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",

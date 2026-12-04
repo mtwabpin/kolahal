@@ -1,0 +1,548 @@
+// @name Meadow
+// @description A meadow of tall grass under low hills and a line of trees. At dusk fireflies rise from the grass and glow on and off; by day seeds drift in the sun
+// @suits dark good, light good, wallpaper poor
+// @animated
+// @fps 20
+//
+// A meadow at the end of the day. Low on the horizon a soft afterglow, rose into iris into the deep blue above.
+// Three long, low ridges fade into the haze, the second with a soft line of trees along it. Tall grass stands in
+// three depths below them: far, pale and soft; then a middle row; then near blades, darker and sharper, with a
+// few seed heads on tall stalks breaking the top line. Fireflies rise from the grass, thickest just above it and
+// fewer higher up: small sharp points far off, soft round discs of light close by. Each swells and fades over a
+// second or two and rests, and while it glows it lays a pool of warm light on the blades around it. On a light
+// theme it is morning: a pale sky with a wide sun low on the right, mauve ridges, sage and straw grass, and in
+// place of the lights, seeds drifting on the air that catch the sun. Only the lights and the seeds move, and
+// the blades sway by a hair.
+//
+// How it is drawn: everything is measured in screen heights from the middle of the screen, so a wide screen
+// shows more of the meadow and nothing is stretched. Over the log the horizon is a little above the middle of
+// the screen and the grass fades into the page below it; as a live wallpaper the horizon is lower, the meadow a
+// little larger, and the grass goes down to the bottom. A ridge is a line of value noise. A row of grass has one
+// blade to a cell, bent as a whole by a slow wind that changes along it, so a pixel looks at its own cell and the
+// nearer one beside it; two far rows, two middle rows, two near rows and a row of tall stalks make the depth. The
+// fireflies and the seeds are grids too, one to a cell at most, each kept well inside its cell, so a pixel looks
+// at the cell it is in only. Every part is skipped where the pixel is above or below all it could reach, and over
+// the log nothing but the grass's ground is drawn where the page has almost covered the scene.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// A firefly's light, and the near-white middle of a sharp one.
+const float3 FLY = float3(0.930, 0.858, 0.508);
+const float3 FLYCORE = float3(1.000, 0.980, 0.860);
+
+// Where the afterglow is by night, and the sun by day, across the screen from its middle.
+const float GLOWX = -0.085;
+const float SUNX = 0.105;
+
+// A number from 0 to 1 that looks random for each n or p (Dave Hoskins' hashes without sine).
+float hash(float n) {
+    float p = fract(n * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Four octaves of value noise, 0 to 1: broad shapes with fine edges.
+float noise(float x, float salt) {
+    float sum = 0.0;
+    float size = 0.533;
+    for (int i = 0; i < 4; i++) {
+        float at = floor(x);
+        float f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        sum += size * mix(hash(at + salt), hash(at + 1.0 + salt), f);
+        x = x * 2.0 + 7.3;
+        size *= 0.5;
+    }
+    return sum;
+}
+
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
+// live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The three ridges' crests at x, as a depth below the horizon: each is its foot less a line of noise.
+float ridge0(float x) {
+    return 0.002 - 0.012 * noise(x * 5.0, 13.0);
+}
+
+float ridge1(float x) {
+    return 0.032 - 0.024 * noise(x * 9.0, 29.0);
+}
+
+float ridge2(float x) {
+    return 0.068 - 0.026 * noise(x * 7.5, 47.0);
+}
+
+// The top of the trees along the second ridge, whose crest is at line: clumps with gaps between them, each a
+// row of round crowns with smaller rounds on them. Where there are no trees it is the crest itself.
+float treeTop(float x, float line) {
+    float clump = smoothstep(0.34, 0.70, noise(x * 6.5, 61.0));
+    if (clump <= 0.0) return line;
+    float crowns = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float w = i == 0 ? 0.013 : 0.0052;
+        float at = x / w + 0.37 * float(i);
+        float id = floor(at);
+        float most = 0.0;
+        for (int j = -1; j <= 1; j++) {
+            float c = id + float(j);
+            float r = w * (0.55 + 0.45 * hash(c + 5.0 + 41.0 * float(i)));
+            float dx = (at - c - 0.5 - 0.35 * (hash(c * 1.7 + 9.0 + 41.0 * float(i)) - 0.5)) * w;
+            most = max(most, sqrt(max(0.0, r * r - dx * dx)));
+        }
+        crowns += most * (i == 0 ? 0.7 : 0.45);
+    }
+    return line - clump * (0.004 + 0.010 * noise(x * 17.0, 71.0) + crowns);
+}
+
+// One row of blades of grass, one to a cell cw across. A blade stands from its foot, low down, to its tip, at a
+// depth between tipA and tipB, wid wide below and narrowing over its upper part to a point; its tip leans by up
+// to lean of a cell, and sways by a hair. With both, the pixel looks at its own cell and the nearer one beside
+// it, so a blade may lean out of its cell by half of one; without, a blade stays inside its own. Returns how
+// much of q the nearest blade covers, how far up it q is (0 at its foot, 1 at its tip), which side of its middle
+// q is on (-1 the left edge, 1 the right) and a number of the blade's own.
+float4 blades(float2 q, float cw, float tipA, float tipB, float foot, float wid, float lean, float sweep, float salt, float soft, bool both) {
+    // The whole row bends with the wind, one way here and the other way a little farther on, more toward the
+    // tips: the row is drawn sheared by that much, so the pixel still looks at two cells only.
+    float wind = floor(q.x * 6.0 + salt);
+    float wf = fract(q.x * 6.0 + salt);
+    float lay = sweep * (2.0 * mix(hash(wind), hash(wind + 1.0), wf * wf * (3.0 - 2.0 * wf)) - 1.0) + 0.0006 * sin(time * 0.5 + salt + 3.0 * q.x);
+    float span = foot - tipA;
+    float rise = clamp((foot - q.y) / span, 0.0, 1.0);
+    float shift = lay * rise * rise;
+    float layAt = 2.0 * lay * rise / span;
+    float at = (q.x - shift) / cw;
+    float id = floor(at);
+    float other = fract(at) < 0.5 ? id - 1.0 : id + 1.0;
+    float4 best = float4(0.0);
+    for (int k = 0; k < 2; k++) {
+        if (k == 1 && !both) break;
+        float c = k == 0 ? id : other;
+        float h1 = hash(c * 1.37 + salt);
+        float tip = mix(tipA, tipB, h1);
+        if (q.y < tip - soft) continue;
+        float h2 = fract(h1 * 37.17);
+        float h3 = fract(h1 * 91.71);
+        float len = foot - tip;
+        float t = clamp((foot - q.y) / len, 0.0, 1.0);
+        float bend = lean * (2.0 * h3 - 1.0) * cw;
+        float x = (c + 0.3 + 0.4 * h2) * cw + bend * t * t;
+        float slope = 2.0 * bend * t / len + layAt;
+        float hw = 0.5 * wid * (0.06 + 0.94 * clamp((1.0 - t) * 2.2, 0.0, 1.0));
+        float side = (q.x - shift - x) / sqrt(1.0 + slope * slope);
+        // A blade fades out toward its foot, lost in the grass, so the row ends there.
+        float cover = clamp(min(hw + 0.5 * soft - abs(side), 2.0 * hw) / soft, 0.0, 1.0) * clamp((q.y - tip) / soft + 0.5, 0.0, 1.0)
+            * (1.0 - smoothstep(foot - 0.06, foot, q.y));
+        if (cover > best.x) best = float4(cover, t, clamp(side / max(hw, 0.00001), -1.0, 1.0), fract(h1 * 7.0 + h2));
+    }
+    return best;
+}
+
+// The tall stalks, a few to a screen, that stand above the near grass with a seed head at the top: a thin stem
+// and a narrow head 0.017 long, beaded along its edge. Returns what blades returns; a head's t is above 1.
+float4 stalks(float2 q, float px) {
+    float cw = 0.046;
+    float at = q.x / cw;
+    float id = floor(at);
+    float other = fract(at) < 0.5 ? id - 1.0 : id + 1.0;
+    float4 best = float4(0.0);
+    for (int k = 0; k < 2; k++) {
+        float c = k == 0 ? id : other;
+        if (hash(c * 5.31 + 3.0) >= 0.62) continue;
+        float h1 = hash(c * 1.91 + 11.0);
+        float tip = 0.050 + 0.036 * h1;
+        if (q.y < tip - px) continue;
+        float h2 = hash(c * 2.71 + 13.0);
+        float foot = 0.34;
+        float len = foot - tip;
+        float t = clamp((foot - q.y) / len, 0.0, 1.0);
+        float bend = 0.34 * (2.0 * hash(c * 3.37 + 17.0) - 1.0) * cw + 0.0007 * sin(time * (0.4 + 0.2 * h2) + 6.2832 * h1);
+        float x = (c + 0.3 + 0.4 * h2) * cw + bend * t * t;
+        float slope = 2.0 * bend * t / len;
+        float u = (q.y - tip) / 0.017;
+        float head = u < 1.0 ? 0.0021 * sqrt(sin(3.1416 * clamp(u, 0.0, 1.0))) * (0.82 + 0.18 * cos(u * 44.0)) : 0.0;
+        float hw = max(0.0007, head);
+        float side = (q.x - x) / sqrt(1.0 + slope * slope);
+        float cover = clamp(min(hw + 0.5 * px - abs(side), 2.0 * hw) / px, 0.0, 1.0) * clamp((q.y - tip) / px + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.13, 0.20, q.y));
+        if (cover > best.x) best = float4(cover, head > hw * 0.99 && head > 0.0007 ? 2.0 : t, clamp(side / hw, -1.0, 1.0), h2);
+    }
+    return best;
+}
+
+// A firefly's light: it swells and fades over a second or two, then rests for a few, at its own pace.
+float blink(float h) {
+    float period = 3.4 + 3.0 * h;
+    float ph = fract(time / period + 7.13 * h) * 2.0;
+    float s = ph < 1.0 ? 4.0 * ph * (1.0 - ph) : 0.0;
+    return s * s;
+}
+
+// How likely a cell of fireflies whose middle is at depth y has one: thickest just above the grass and fewer
+// higher up. kind is 0 for the far ones, 1 the middle ones and 2 the near ones.
+float flies(float y, float kind) {
+    if (kind < 0.5) return y > 0.105 || y < -0.16 ? 0.0 : 0.92 * exp(-max(0.07 - y, 0.0) / 0.075);
+    if (kind < 1.5) return y > 0.27 || y < -0.17 ? 0.0 : 0.95 * exp(-max(0.12 - y, 0.0) / 0.09);
+    return y > 0.32 || y < -0.12 ? 0.0 : 0.60 * exp(-max(0.15 - y, 0.0) / 0.09);
+}
+
+// The firefly of cell id, of kind 0, 1 or 2, in a layer of cells size across, if it has one, at q. It wanders
+// slowly inside the middle of its cell, at most `room` of a cell from it. Returns its light in the air, the pool
+// it lays on the grass, and its sharp middle. A far one is a small sharp point with a little glow; a middle one is
+// larger with a wider glow; a near one is out of focus, a soft disc a little brighter at its rim. reach is how
+// far its light may go: the pool and the glow are gone by then.
+float3 firefly(float2 q, float2 id, float size, float kind, float reach, float px) {
+    // Where in the cell it can be at all: a pixel farther than reach from that is not lit by it, and nothing
+    // else is worked out.
+    float room = kind > 1.5 ? 0.14 : 0.2;
+    float2 local = q / size - id;
+    float2 outside = max(abs(local - 0.5) - room, 0.0);
+    if (dot(outside, outside) * size * size >= reach * reach) return float3(0.0);
+    float salt = 17.0 + 31.0 * kind;
+    if (hash2(id + salt) >= flies((id.y + 0.5) * size, kind)) return float3(0.0);
+    float h1 = hash2(id + salt + 11.3);
+    float lit = blink(fract(h1 * 91.71));
+    if (lit <= 0.002) return float3(0.0);
+    float h2 = fract(h1 * 37.17);
+    float spread = kind > 1.5 ? 0.08 : 0.11;
+    float2 at = 0.5 + spread * (2.0 * float2(h1, h2) - 1.0)
+        + (room - spread) * float2(sin(time * (0.05 + 0.07 * h1) + 6.2832 * h2), sin(time * (0.04 + 0.06 * h2) + 6.2832 * h1));
+    float d = length(local - at) * size;
+    if (d >= reach) return float3(0.0);
+    float fade = 1.0 - smoothstep(0.6 * reach, reach, d);
+    if (kind < 0.5) {
+        float r = 0.0008 * (0.8 + 0.5 * h2);
+        float core = clamp(min(r + 0.5 * px - d, 2.0 * r) / px, 0.0, 1.0);
+        float glow = 0.38 * exp(-d * d / 0.0000078) + 0.05 * exp(-d * d / 0.000040);
+        return lit * float3(glow * fade, 0.30 * exp(-d * d / 0.000036) * fade, core);
+    }
+    if (kind < 1.5) {
+        float r = 0.0014 * (0.8 + 0.5 * h2);
+        float core = clamp(min(r + 0.5 * px - d, 2.0 * r) / px, 0.0, 1.0);
+        float glow = 0.36 * exp(-d * d / 0.000032) + 0.08 * exp(-d * d / 0.00016);
+        return lit * float3(glow * fade, 0.95 * exp(-d * d / 0.00024) * fade, core);
+    }
+    float rd = 0.0085 + 0.0065 * h1;
+    float disc = 1.0 - smoothstep(rd - 0.0030, rd, d);
+    float fill = disc * (0.075 + 0.05 * smoothstep(0.45 * rd, 0.85 * rd, d));
+    float glow = fill + 0.06 * exp(-d * d / 0.0006);
+    return lit * float3(glow * fade, 1.10 * exp(-d * d / 0.0010) * fade, 0.0);
+}
+
+// A seed on the air by day, from a grid that drifts slowly right and up, at most one seed to a cell, bobbing well
+// inside it. kind 0 is a far, small seed, a bright puff with a faint rim and a glow; kind 1 is a near one, out of
+// focus, a large pale disc. Returns how much of q its bright puff covers, its rim, and its glow.
+float3 seed(float2 q, float kind, float px) {
+    float size = kind < 0.5 ? 0.060 : 0.130;
+    float2 moved = float2(0.0105, -0.0032) * time * (kind < 0.5 ? 1.0 : 1.6);
+    float2 at = (q - moved) / size;
+    float2 id = floor(at);
+    if (hash2(id + 71.0 + 13.0 * kind) >= (kind < 0.5 ? 0.62 : 0.50)) return float3(0.0);
+    float h1 = hash2(id + 73.7 + 13.0 * kind);
+    float h2 = hash2(id + 79.3 + 13.0 * kind);
+    float2 c = id + 0.5 + (kind < 0.5 ? 0.20 : 0.18) * (2.0 * float2(h1, h2) - 1.0) + 0.10 * float2(sin(time * 0.31 + 6.2832 * h2), sin(time * (0.45 + 0.2 * h1) + 6.2832 * h1));
+    float2 d2 = (at - c) * size;
+    float d = length(d2);
+    // Seeds stay in the air over the meadow and below the top third of the sky.
+    float y = c.y * size + moved.y;
+    float aloft = smoothstep(-0.40, -0.04, y) * (1.0 - smoothstep(0.22, 0.30, y));
+    if (aloft <= 0.0) return float3(0.0);
+    if (kind < 0.5) {
+        float r = 0.0021 + 0.0014 * h1;
+        if (d > 3.2 * r) return float3(0.0);
+        float puff = 1.0 - smoothstep(0.45 * r, r + px, d);
+        float rim = smoothstep(0.55 * r, 0.9 * r, d) * (1.0 - smoothstep(r, r + 1.5 * px, d));
+        float glow = exp(-d * d / (5.0 * r * r));
+        return aloft * float3(puff, rim, glow);
+    }
+    float r = 0.0075 + 0.0055 * h1;
+    if (d > 2.0 * r) return float3(0.0);
+    float disc = 1.0 - smoothstep(r - 0.0018, r, d);
+    float rim = disc * smoothstep(0.6 * r, r, d);
+    return aloft * float3(0.30 * disc + 0.16 * rim, 0.5 * rim, 0.35 * exp(-d * d / (1.6 * r * r)));
+}
+
+half4 main(float2 xy) {
+    float2 res = resolution;
+    float4 here = float4(content.eval(xy));
+    float y = xy.y / res.y;
+    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
+    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    // The scene is measured in screen heights from the middle of the screen across, and down from the horizon.
+    // Over the log the horizon is a little above the middle and the grass fades into the page below it; as a
+    // live wallpaper the horizon is lower, the meadow is a little larger and the grass goes to the bottom.
+    float big = mix(1.0, 1.3, wallpaper);
+    float horizon = mix(0.375, 0.60, wallpaper);
+    float px = 1.0 / (res.y * big);
+    float2 q = float2((xy.x - 0.5 * res.x) * px, (y - horizon) / big);
+    float under = ground(y) * (1.0 - wallpaper);
+    float3 color = float3(bg.rgb);
+    if (under < 1.0) {
+        bool night = dark > 0.5;
+        // Over the log, low down where the page has almost covered the scene, only the grass's ground is drawn.
+        bool detail = under < 0.86;
+
+        // The fireflies first, by night: their light in the air, the pools they lay on the grass and their sharp
+        // middles, for the far ones, the middle ones and the near ones apart, as grass in front hides the far ones.
+        float3 far = float3(0.0);
+        float3 mid = float3(0.0);
+        float3 near = float3(0.0);
+        if (night && detail) {
+            if (q.y > -0.185 && q.y < 0.115) far = firefly(q, floor(q / 0.027), 0.027, 0.0, 0.0081, px);
+            if (q.y > -0.215 && q.y < 0.32) mid = firefly(q, floor(q / 0.085), 0.085, 1.0, 0.0255, px);
+            if (q.y > -0.17 && q.y < 0.33) near = firefly(q, floor(q / 0.16), 0.16, 2.0, 0.0576, px);
+        }
+        float pool = min(far.y + mid.y + near.y, 1.3);
+
+        // The haze the ridges fade into, and how the sky's light falls on this pixel: the afterglow by night, low
+        // and wide, and by day the sun's wide bloom low on the right.
+        float3 mist = night ? float3(0.290, 0.267, 0.400) : float3(0.965, 0.902, 0.863);
+        float afterglow = exp(-(q.x - GLOWX) * (q.x - GLOWX) / 0.10);
+        float2 sun = q - float2(SUNX, -0.035);
+        float bloom = exp(-0.5 * (sun.x * sun.x / 0.052 + sun.y * sun.y / 0.024));
+
+        // The sky, down to the farthest ridge's foot.
+        if (q.y < 0.003) {
+            float s = clamp(y / horizon, 0.0, 1.0);
+            if (night) {
+                color = s < 0.35 ? mix(float3(0.098, 0.090, 0.141), float3(0.125, 0.133, 0.255), s / 0.35)
+                    : (s < 0.72 ? mix(float3(0.125, 0.133, 0.255), float3(0.160, 0.185, 0.345), (s - 0.35) / 0.37)
+                    : (s < 0.92 ? mix(float3(0.160, 0.185, 0.345), float3(0.250, 0.230, 0.400), (s - 0.72) / 0.20)
+                    : mix(float3(0.250, 0.230, 0.400), float3(0.330, 0.270, 0.430), (s - 0.92) / 0.08)));
+                // The afterglow: rose low on the horizon, rising into the iris above it.
+                float up = max(-q.y, 0.0);
+                color += float3(0.788, 0.541, 0.557) * 0.34 * afterglow * exp(-up / 0.05);
+                color += float3(0.922, 0.737, 0.729) * 0.20 * exp(-(q.x - GLOWX) * (q.x - GLOWX) / 0.025) * exp(-up / 0.020);
+                // A few faint stars high up, none near the afterglow.
+                if (s < 0.7) {
+                    float2 cellAt = q / 0.05;
+                    float2 sid = floor(cellAt);
+                    float n = hash2(sid + 3.3);
+                    if (n >= 0.80) {
+                        float2 star = (fract(cellAt) - 0.2 - 0.6 * float2(hash2(sid + 7.1), hash2(sid + 5.9))) * 0.05;
+                        float spark = 1.0 - smoothstep(0.4 * px, 1.4 * px, length(star));
+                        color += float3(0.878, 0.871, 0.957) * spark * (0.25 + 1.2 * (n - 0.80)) * (1.0 - smoothstep(0.35, 0.7, s));
+                    }
+                }
+            } else {
+                color = s < 0.45 ? mix(float3(0.980, 0.957, 0.929), float3(0.980, 0.945, 0.902), s / 0.45)
+                    : (s < 0.80 ? mix(float3(0.980, 0.945, 0.902), float3(0.965, 0.886, 0.831), (s - 0.45) / 0.35)
+                    : mix(float3(0.965, 0.886, 0.831), float3(0.941, 0.816, 0.776), (s - 0.80) / 0.20));
+                color += float3(1.000, 0.949, 0.839) * 0.20 * bloom;
+                color += float3(1.000, 0.984, 0.918) * 0.24 * exp(-dot(sun, sun) / 0.0050);
+            }
+        }
+
+        // The farthest ridge, paler and hazier, its crest lit a little by the afterglow or the sun.
+        if (q.y > -0.012 && q.y < 0.034) {
+            float line = ridge0(q.x);
+            float cover = clamp((q.y - line) / (1.8 * px) + 0.5, 0.0, 1.0);
+            if (cover > 0.0) {
+                float3 c = night ? float3(0.239, 0.216, 0.345) : float3(0.851, 0.776, 0.800);
+                c = mix(c, mist, 0.35 * smoothstep(0.0, 0.03, q.y - line));
+                c = night ? c + float3(0.788, 0.541, 0.557) * 0.10 * afterglow * (1.0 - smoothstep(0.0, 0.010, q.y - line))
+                    : mix(c, float3(1.0, 0.97, 0.90), 0.45 * bloom);
+                color = mix(color, c, cover);
+            }
+        }
+
+        // Mist over the second ridge's foot, the trees on it, and the ridge.
+        if (q.y > -0.046 && q.y < 0.070) {
+            float line = ridge1(q.x);
+            float above = line - q.y;
+            color = mix(color, mist, 0.45 * exp(-max(above, 0.0) / 0.030) * step(0.0, above) * (1.0 - smoothstep(0.03, 0.05, above)));
+            if (above < 0.034) {
+                float top = treeTop(q.x, line);
+                float trees = clamp((q.y - top) / (2.6 * px) + 0.5, 0.0, 1.0) * step(q.y, line + 2.0 * px);
+                if (trees > 0.0) {
+                    float3 c = night ? float3(0.114, 0.102, 0.169) : float3(0.612, 0.573, 0.612);
+                    float3 litc = night ? float3(0.227, 0.188, 0.314) : float3(0.839, 0.769, 0.737);
+                    float edge = 1.0 - smoothstep(0.0, 0.006, q.y - top);
+                    c = mix(c, litc, edge * (night ? 0.7 * afterglow : 0.35 + 0.5 * bloom));
+                    c = mix(c, mist, 0.30 * smoothstep(top, line, q.y));
+                    color = mix(color, c, trees);
+                }
+            }
+            float cover = clamp((q.y - line) / px + 0.5, 0.0, 1.0);
+            if (cover > 0.0) {
+                float3 c = night ? float3(0.184, 0.165, 0.275) : float3(0.780, 0.702, 0.733);
+                c = mix(c, mist, 0.30 * smoothstep(0.0, 0.03, q.y - line));
+                if (!night) c = mix(c, float3(0.97, 0.93, 0.88), 0.30 * bloom);
+                color = mix(color, c, cover);
+            }
+        }
+
+        // The grass starts behind the nearest ridge, which goes from its crest into the dark, thick grass low
+        // down. Behind every blade is this ground, with the faint streaks of more grass in it.
+        float line2 = 1.0;
+        if (q.y > -0.012) {
+            float line = q.y < 0.14 ? ridge2(q.x) : 0.0;
+            line2 = line;
+            float above = line - q.y;
+            color = mix(color, mist, 0.40 * exp(-max(above, 0.0) / 0.026) * step(0.0, above) * (1.0 - smoothstep(0.03, 0.05, above)));
+            float cover = clamp((q.y - line) / px + 0.5, 0.0, 1.0);
+            if (cover > 0.0) {
+                // The ridge's own color at its crest, then the thick grass, darker the nearer it is.
+                float deep = q.y - line;
+                float3 hill = night ? float3(0.145, 0.133, 0.227) : float3(0.698, 0.706, 0.635);
+                float3 c = night
+                    ? (q.y < 0.12 ? mix(float3(0.120, 0.112, 0.195), float3(0.085, 0.080, 0.140), smoothstep(0.06, 0.12, q.y)) : mix(float3(0.085, 0.080, 0.140), float3(0.045, 0.042, 0.068), clamp((q.y - 0.12) / 0.14, 0.0, 1.0)))
+                    : (q.y < 0.12 ? mix(float3(0.680, 0.680, 0.580), float3(0.600, 0.610, 0.490), smoothstep(0.06, 0.12, q.y)) : mix(float3(0.600, 0.610, 0.490), float3(0.440, 0.455, 0.340), clamp((q.y - 0.12) / 0.14, 0.0, 1.0)));
+                c = mix(hill, c, smoothstep(0.004, 0.016, deep));
+                c *= 0.97 + 0.05 * hash(floor(q.x / 0.0016));
+                if (night) c += FLY * pool * 0.16;
+                else c = mix(c, float3(0.96, 0.93, 0.84), 0.30 * bloom);
+                color = mix(color, c, cover);
+            }
+        }
+
+        // The far grass: two rows of short, soft, straight blades, hazy, along the nearest ridge's crest and
+        // breaking it.
+        float2 q2 = float2(q.x, q.y - line2 + 0.05);
+        if (detail && q2.y > 0.036 && q2.y < 0.12) {
+            for (int r = 0; r < 2; r++) {
+                float fr = float(r);
+                float4 b = blades(q2, 0.0042 + 0.0009 * fr, 0.038 + 0.007 * fr, 0.062 + 0.008 * fr, 0.12, 0.0017, 0.0, 0.003, 101.0 + 7.0 * fr, 2.2 * px, false);
+                if (b.x > 0.0) {
+                    float3 c = night ? mix(float3(0.190, 0.180, 0.290), float3(0.215, 0.195, 0.305), b.w)
+                        : mix(float3(0.790, 0.775, 0.630), float3(0.840, 0.780, 0.610), b.w);
+                    c = mix(c, mist, night ? 0.18 : 0.30);
+                    c *= mix(0.90, 1.04, b.y);
+                    if (night) c = c * (1.0 + 0.5 * pool) + FLY * pool * 0.30 * (0.4 + 0.6 * b.y);
+                    else c = mix(c, float3(0.98, 0.95, 0.86), 0.35 * bloom);
+                    color = mix(color, c, b.x);
+                }
+            }
+        }
+
+        // The middle grass: two rows, taller and leaning, the sun catching their edges by day. What they hide of
+        // the far fireflies is kept.
+        float hide = 1.0;
+        if (detail && q.y > 0.068 && q.y < 0.25) {
+            for (int r = 0; r < 2; r++) {
+                float fr = float(r);
+                float4 b = blades(q, 0.0062 + 0.0010 * fr, 0.070 + 0.013 * fr, 0.100 + 0.016 * fr, 0.21 + 0.03 * fr, 0.0025, 0.42, 0.010, 211.0 + 13.0 * fr, 1.4 * px, true);
+                if (b.x > 0.0) {
+                    float3 c = night ? mix(float3(0.137, 0.129, 0.227), float3(0.165, 0.149, 0.251), b.w)
+                        : mix(float3(0.624, 0.643, 0.514), float3(0.663, 0.612, 0.447), b.w);
+                    c = mix(c, mist, night ? 0.06 : 0.10);
+                    c *= mix(0.82, 1.05, b.y);
+                    if (night) c = c * (1.0 + 0.7 * pool) + FLY * pool * 0.40 * (0.4 + 0.6 * b.y);
+                    else c = mix(c, float3(0.969, 0.925, 0.816), 0.45 * smoothstep(0.1, 0.9, b.z * sign(SUNX - q.x)) * smoothstep(0.35, 0.9, b.y));
+                    color = mix(color, c, b.x);
+                    hide *= 1.0 - b.x;
+                }
+            }
+        }
+
+        // The tall stalks with their seed heads, and the near grass in front: two rows of darker, sharper blades.
+        if (detail && q.y > 0.048 && q.y < 0.20) {
+            float4 b = stalks(q, px);
+            if (b.x > 0.0) {
+                float headed = step(1.5, b.y);
+                float t = min(b.y, 1.0);
+                float3 c = night ? mix(float3(0.075, 0.070, 0.105), float3(0.110, 0.100, 0.150), headed)
+                    : mix(float3(0.553, 0.502, 0.345), float3(0.745, 0.660, 0.470), headed);
+                c *= mix(0.85, 1.0, t);
+                if (night) c = c * (1.0 + 0.8 * pool) + FLY * pool * 0.55 * (0.5 + 0.5 * t);
+                else c = mix(c, float3(0.969, 0.925, 0.816), 0.55 * smoothstep(0.0, 0.9, b.z * sign(SUNX - q.x)) * t);
+                color = mix(color, c, b.x);
+                hide *= 1.0 - b.x;
+            }
+        }
+        if (detail && q.y > 0.098) {
+            for (int r = 0; r < 2; r++) {
+                float fr = float(r);
+                float4 b = blades(q, 0.0095 + 0.0015 * fr, 0.100 + 0.022 * fr, 0.155 + 0.025 * fr, 0.42 + 0.04 * fr, 0.0050, 0.45, 0.020, 307.0 + 19.0 * fr, px, true);
+                if (b.x > 0.0) {
+                    float3 c = night ? mix(float3(0.059, 0.055, 0.086), float3(0.094, 0.086, 0.122), b.w)
+                        : (b.w < 0.5 ? mix(float3(0.498, 0.518, 0.400), float3(0.435, 0.478, 0.376), 2.0 * b.w) : mix(float3(0.553, 0.502, 0.345), float3(0.698, 0.620, 0.431), 2.0 * b.w - 1.0));
+                    c *= night ? mix(0.78, 1.04, b.y) : mix(0.68, 0.97, b.y);
+                    if (night) c = c * (1.0 + 0.8 * pool) + FLY * pool * 0.55 * (0.35 + 0.65 * b.y);
+                    else c = mix(c, float3(0.969, 0.925, 0.816), 0.55 * smoothstep(0.1, 0.9, b.z * sign(SUNX - q.x)) * smoothstep(0.3, 0.9, b.y));
+                    color = mix(color, c, b.x);
+                    hide *= 1.0 - b.x;
+                }
+            }
+        }
+
+        // How much of a light's sharp middle shows: over the log in a dark theme, only those keep their full
+        // brightness.
+        float spark = 0.0;
+        if (night) {
+            // The lights over all of it: the far ones behind the grass that stands in front of them.
+            color += FLY * (far.x * hide + mid.x + near.x);
+            spark = clamp(far.z * hide + mid.z, 0.0, 1.0);
+            color = mix(color, FLYCORE, spark);
+        } else if (q.y > -0.42 && q.y < 0.32) {
+            // Seeds drifting in the sun: the far ones a bright puff in a warm haze of light, with a fine amber rim
+            // where the sun shines through their edge, which shows on the pale sky; the near ones large soft discs.
+            float3 a = seed(q, 0.0, px);
+            float3 b = seed(q, 1.0, px);
+            color = mix(color, float3(0.960, 0.800, 0.560), 0.32 * a.z + 0.20 * b.z);
+            color = mix(color, float3(0.800, 0.620, 0.420), 0.10 * a.y + 0.08 * b.y);
+            color = mix(color, float3(1.000, 0.990, 0.950), clamp(0.95 * a.x + b.x, 0.0, 1.0));
+        }
+
+        // Over the log the scene stays something the theme's text reads on. In a dark theme what is brighter than
+        // that rises a third as fast, so the pools of light are still bright, only not as bright; the sharp middles
+        // of the lights keep their own brightness. In a light theme what is dark, as the near grass, goes toward
+        // the page.
+        if (wallpaper < 0.5) {
+            float lum = dot(color, float3(0.299, 0.587, 0.114));
+            if (dark > 0.5 && lum > 0.30) color *= mix((0.30 + (lum - 0.30) * 0.35) / lum, 1.0, spark);
+            if (dark < 0.5 && lum < 0.68) {
+                float want = 0.58 + 0.10 * exp(-(0.68 - lum) / 0.10);
+                float lumPage = dot(float3(bg.rgb), float3(0.299, 0.587, 0.114));
+                color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
+            }
+        }
+        color = mix(color, float3(bg.rgb), under);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+
+    return half4(float4(mix(letters, color, amount), mix(here.a, 1.0, amount)));
+}
