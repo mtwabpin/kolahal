@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +60,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -232,20 +238,39 @@ internal fun RunWithDialog(
                             style = body.copy(color = dim),
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                         )
-                        (listOf<Pair<String, String?>?>(null) + events).forEach { e ->
-                            Text(
-                                (if (e == chosen) "● " else "○ ") + when {
-                                    e == null -> "none"
-                                    e.second != null -> "at ${e.second}"
-                                    else -> e.first
-                                },
-                                style = body.copy(color = if (e == chosen) accent else fg),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { chosen = e }
-                                    .heightIn(min = 40.dp)
-                                    .padding(vertical = 8.dp),
-                            )
+                        // One choice for a screen reader, which says which is selected.
+                        Column(Modifier.selectableGroup()) {
+                            (listOf<Pair<String, String?>?>(null) + events).forEach { e ->
+                                val selected = e == chosen
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = { chosen = e }),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    RadioButton(
+                                        selected = selected,
+                                        onClick = null,
+                                        colors = RadioButtonDefaults.colors(
+                                            selectedColor = accent,
+                                            unselectedColor = dim
+                                        )
+                                    )
+                                    Text(
+                                        when {
+                                            e == null -> "none"
+                                            e.second != null -> "at ${e.second}"
+                                            else -> e.first
+                                        },
+                                        style = body.copy(color = if (selected) accent else fg),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

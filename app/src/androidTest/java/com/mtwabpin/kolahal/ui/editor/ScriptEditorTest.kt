@@ -8,6 +8,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.data.LogContext
@@ -182,7 +186,11 @@ class ScriptEditorTest {
         show(code = "-- @on charger\nlog(argline)")
         compose.onNodeWithContentDescription("Run").performTouchInput { longClick() }
         compose.onNodeWithTag("run-args").performTextInput("one \"two three\"")
-        compose.onNodeWithText("○ charger").performClick()
+        // The events are one choice, which says which is selected, in rows 48 dp tall.
+        compose.onNodeWithText("none").assertIsSelected()
+        compose.onNodeWithText("charger").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("charger").assertIsSelected()
+        compose.onNodeWithText("none").assertIsNotSelected()
         compose.onNodeWithText("Run").performClick()
         compose.waitUntil(3_000) { ran != null }
         assertEquals(listOf("one", "two three"), ran!!.first)
