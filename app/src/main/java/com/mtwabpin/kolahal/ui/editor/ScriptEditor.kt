@@ -173,19 +173,8 @@ fun ScriptEditor(
             r.line
         )
     }
-    // The stored copy changed elsewhere (a command, the script folder, an update). One that is the
-    // editor's text is its own save, read back before the save has answered: nothing to say.
-    LaunchedEffect(script.code) {
-        if (script.code == state.saved) return@LaunchedEffect
-        if (script.code == state.value.text) {
-            state.saved = script.code
-            return@LaunchedEffect
-        }
-        if (!state.dirty) {
-            state.replaceWithStored(script.code)
-            state.message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
-        } else state.message = EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE)
-    }
+    // The stored copy changed elsewhere (a command, the script folder, an update).
+    LaunchedEffect(script.code) { state.storedChanged(script.code, file) }
     LaunchedEffect(gone) {
         if (gone) state.message = EditorMessage(GONE_NOTE.format(file), EditorMessage.Kind.NOTE)
     }

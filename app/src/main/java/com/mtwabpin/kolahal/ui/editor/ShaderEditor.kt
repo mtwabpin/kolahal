@@ -77,19 +77,10 @@ fun ShaderEditor(
     LaunchedEffect(name) {
         if (bundled && state.message == null) state.message = EditorMessage(BUNDLED_NOTE, EditorMessage.Kind.NOTE)
     }
-    // The stored code changed elsewhere. One that is the editor's text is its own save, read back.
+    // The stored code changed or was removed elsewhere.
     LaunchedEffect(stored) {
-        when {
-            stored == null -> state.message = EditorMessage("$file was removed. Saving asks whether to make it again", EditorMessage.Kind.NOTE)
-            stored == state.saved -> Unit
-            stored == state.value.text -> state.saved = stored
-            !state.dirty -> {
-                state.replaceWithStored(stored)
-                state.message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
-            }
-
-            else -> state.message = EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE)
-        }
+        if (stored == null) state.message = EditorMessage("$file was removed. Saving asks whether to make it again", EditorMessage.Kind.NOTE)
+        else state.storedChanged(stored, file)
     }
 
     /**
