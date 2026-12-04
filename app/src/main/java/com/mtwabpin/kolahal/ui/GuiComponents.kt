@@ -80,6 +80,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -293,6 +294,10 @@ fun BackButton(onClick: () -> Unit) {
  *   the open page's come in and the last page's go out ([PageMotion]). The rest of the page stays
  *   still. The title and subtitle are then [ListPage.title] and [ListPage.subtitle] in a [Text].
  *   With Android's animations off, or without [page], the page changes at once.
+ * - [reach] (with [state]): a drag down at the top, once the top bar is open, brings the list down
+ *   until its first row is at the middle of the list's area, for one hand ([ListReach]). A drag up
+ *   takes that room away before the top bar collapses. Each list starts at rest: a page opened, or
+ *   the page come back to. While the search is open the list doesn't come down. Settings uses it.
  */
 // [listModifier] goes to the list, not the page, so it isn't named `modifier`.
 @Suppress("ModifierParameter")
@@ -316,6 +321,7 @@ internal fun GuiListPage(
     state: LazyListState? = null,
     listModifier: Modifier = Modifier,
     page: ListPage? = null,
+    reach: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     // What each page draws, kept for while it moves out ([PageParts]). Only with [page], and only
@@ -357,6 +363,11 @@ internal fun GuiListPage(
     }
     // With the keyboard up, Back hides it first (the keyboard takes it); then Back closes the search.
     BackHandler(enabled = searching) { closeSearch() }
+    // The list's room to come down for one hand ([reach]). A new one, at rest, for each list's state:
+    // a page opened, or the page come back to. The page going out keeps its own while it moves out.
+    val density = LocalDensity.current
+    val comesDown = if (reach && state != null) remember(state, density, top) { ListReach(state, density, top) } else null
+    SideEffect { comesDown?.enabled = !searching }
     // A large bar that collapses as the list scrolls, or on a tab page a medium one kept collapsed, at a small bar's height.
     val large = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val fold = with(LocalDensity.current) {
@@ -398,6 +409,10 @@ internal fun GuiListPage(
     Scaffold(
         modifier = (if (imePadding) Modifier.imePadding() else Modifier)
             .then(if (fade != null) Modifier.drawBehind { drawRect(surface.copy(alpha = fade())) } else Modifier)
+            // The reach is the top bar's parent. A drag down reaches the parent after the child, so the
+            // bar opens before the list comes down; a drag up reaches it before the child, so the list
+            // goes back up before the bar collapses.
+            .then(if (comesDown != null) Modifier.nestedScroll(comesDown) else Modifier)
             .nestedScroll(scroll.nestedScrollConnection),
         // When fading, the page draws its own background. A transparent container has no content color, so set it here.
         containerColor = if (fade != null) Color.Transparent else surface,
@@ -468,14 +483,17 @@ internal fun GuiListPage(
             }
         },
     ) { padding ->
+        // With a pinned item, the bar padding goes above that item instead of inside the list.
+        val frame = if (pinned != null) 0.dp else padding.calculateTopPadding()
+        // Clear of the bars at the bottom (or the navigation bar, on a page without one) and the floating buttons over them.
+        val listBottom = padding.calculateBottomPadding() + fabRoom + bottom
+        val listPadding = if (comesDown != null) {
+            remember(comesDown, frame, listBottom) { comesDown.padding(start = 16.dp, end = 16.dp, bottom = listBottom, frame = frame) }
+        } else PaddingValues(start = 16.dp, end = 16.dp, top = frame + top, bottom = listBottom)
         if (turn != null && openPage != null) {
             // The open page's room, as the list below works it out. A page going out keeps the room it had.
             openPage.pinnedTop = padding.calculateTopPadding()
-            openPage.listPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
-                bottom = padding.calculateBottomPadding() + fabRoom + bottom,
-            )
+            openPage.listPadding = listPadding
             // The bar scrim is the page's frame: it stays still while the lists move under it.
             turn.AnimatedContent(
                 modifier = Modifier
@@ -504,12 +522,7 @@ internal fun GuiListPage(
             if (pinned != null) Box(Modifier.padding(top = padding.calculateTopPadding())) { pinned() }
             LazyColumn(
                 state = state ?: rememberLazyListState(),
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp,
-                    top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
-                    // Clear of the bars at the bottom (or the navigation bar, on a page without one) and the floating buttons over them.
-                    bottom = padding.calculateBottomPadding() + fabRoom + bottom,
-                ),
+                contentPadding = listPadding,
                 verticalArrangement = verticalArrangement,
                 modifier = Modifier
                     .fillMaxWidth()

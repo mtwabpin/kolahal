@@ -314,6 +314,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 bottom = if (searching) 8.dp else 32.dp,
                 verticalArrangement = Arrangement.Top,
                 state = listState,
+                // A drag down at the top brings the list down to the middle, for one hand. Not on the
+                // crash reports page while it has none: it is only a note then.
+                reach = !(crashPage && crashList.isNullOrEmpty()),
                 // The Header page pins a preview of the top of home, so the user sees each change.
                 // Only when the header is on: when it is off, there is no header to show.
                 pinned = if (remember(version.value) { config[Keys.HEADER_SHOW] } && open?.id == HEADER_CATEGORY) {
