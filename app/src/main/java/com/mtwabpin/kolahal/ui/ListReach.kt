@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
  *   Feeds, pull to refresh, in the same drag.
  * - A drag or a fling up takes the room away first, then the list scrolls on through its items.
  * - A fling down stops at the first item, as in any list: only a drag brings the list down.
+ * - When the list's area gets shorter, the list comes up with it to the new middle ([fit], from the
+ *   list's `onSizeChanged`), so its first item never ends up below the area.
  *
  * [list] is the list's state, for its height; [top] is the room above the first item at rest, inside
  * the list's area.
@@ -46,6 +48,15 @@ internal class ListReach(private val list: LazyListState, private val density: D
     /** Puts the list's first item back at the top. */
     fun reset() {
         px = 0f
+    }
+
+    /**
+     * Keeps the list within its area once its height changes (the window turned to landscape, split
+     * screen): a list brought down farther than the middle of its new area comes up to that middle,
+     * so its first item stays on the screen. Called each time the list is measured at a new size.
+     */
+    fun fit() {
+        px = reachFitted(px, farthest())
     }
 
     /**
@@ -98,7 +109,15 @@ internal class ListReach(private val list: LazyListState, private val density: D
 /**
  * How far the list is down after a scroll of [dy] pixels (more than 0: down), from [reach], with
  * [max] as far as it comes. Up, the room goes, to none. Down, it grows to [max] and no further; if
- * [max] shrank under it (the window got shorter), it stays as it is rather than jump.
+ * [max] is under it, a drag down leaves it as it is rather than jump ([reachFitted] brings it to
+ * [max] when the list's height changes).
  */
 internal fun reachAfter(reach: Float, dy: Float, max: Float): Float =
     if (dy < 0f) maxOf(0f, reach + dy) else maxOf(reach, minOf(max, reach + dy))
+
+/**
+ * How far the list is down once its height changed, from [reach], with [max] as far as it now
+ * comes: no farther than [max], and not up at all when it is within it. A list not measured yet
+ * (a [max] under 0) comes up to the top.
+ */
+internal fun reachFitted(reach: Float, max: Float): Float = minOf(reach, maxOf(0f, max))

@@ -1,6 +1,12 @@
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -417,6 +423,36 @@ class FeedReaderScreenTest {
         chip("All").performClick()
         compose.waitFor("at the top after a chip") { kotlin.math.abs(top("KR India 1") - rest) <= 2f }
         chip("All").assertIsSelected()
+    }
+
+    /**
+     * Brought down, the list follows a window made shorter (turned to landscape, split screen): its
+     * first item comes up to the middle of the shorter list, on the screen.
+     */
+    @Test
+    fun aListBroughtDownFollowsAShorterWindow() {
+        val f = feed("KR November", unread = 3)
+        val tall = mutableStateOf(true)
+        compose.setContent {
+            Box(if (tall.value) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(400.dp)) {
+                FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {})
+            }
+        }
+        compose.waitForText("KR November 3")
+        val before = area()
+        val middle = before.top + before.height / 2
+        dragList(middle - top("KR November 1"))
+        assertEquals("at the middle", middle, top("KR November 1"), 2f)
+        tall.value = false
+        compose.waitForIdle()
+        val after = area()
+        assertTrue("a shorter list: $after, was $before", after.height < before.height)
+        val shorterMiddle = after.top + after.height / 2
+        compose.waitFor("the first item at the middle of the shorter list") {
+            compose.onAllNodes(hasText("KR November 1") and hasClickAction() and hasAnyAncestor(hasTestTag("feed-items")))
+                .fetchSemanticsNodes().singleOrNull()?.let { kotlin.math.abs(it.boundsInRoot.top - shorterMiddle) <= 2f } == true
+        }
+        row("KR November 1").assertIsDisplayed()
     }
 
     /** Once the list is down, a drag down pulls to refresh, as at the top of any list. */

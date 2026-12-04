@@ -523,6 +523,8 @@ internal fun GuiListPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            // The open page's list follows its height; a page going out keeps its room.
+                            .onSizeChanged { if (parts.state === state) comesDown?.fit() }
                             .then(listModifier),
                         content = parts.content,
                     )
@@ -538,6 +540,8 @@ internal fun GuiListPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    // A list brought down follows its height: a shorter window doesn't leave it below.
+                    .onSizeChanged { comesDown?.fit() }
                     .navigationBarScrim(fade ?: { 1f })
                     .then(listModifier),
                 content = content,

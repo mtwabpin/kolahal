@@ -21,12 +21,25 @@ class ListReachTest {
         assertEquals(0f, reachAfter(0f, -50f, 400f), 0f)
     }
 
-    /** A window made shorter leaves the list where it is: down it doesn't jump up, up it still goes. */
+    /** With the middle above the list (before it is fitted), a drag down doesn't make it jump up; up it still goes. */
     @Test
     fun aShorterWindowDoesNotJump() {
         assertEquals(400f, reachAfter(400f, 30f, 300f), 0f)
         assertEquals(370f, reachAfter(400f, -30f, 300f), 0f)
         // A list not measured yet has no room to come down by.
         assertEquals(0f, reachAfter(0f, 30f, -24f), 0f)
+    }
+
+    /**
+     * A list whose height changed ([reachFitted]): brought down past its new middle (the window
+     * turned to landscape), it comes up to that middle; within it, it stays where it is.
+     */
+    @Test
+    fun aShorterListComesUpToItsMiddle() {
+        assertEquals(150f, reachFitted(400f, 150f), 0f)
+        assertEquals(120f, reachFitted(120f, 150f), 0f)
+        assertEquals(0f, reachFitted(0f, 150f), 0f)
+        // Too short to come down at all: at the top.
+        assertEquals(0f, reachFitted(400f, -24f), 0f)
     }
 }
