@@ -141,11 +141,15 @@ class NavigationButtonsTest {
     }
 
     @Test
-    fun theToursDotsAndNextAreAboveTheButtons() {
+    fun theToursDotsSkipAndNextAreAboveTheButtons() {
         show(Screen.ONBOARDING) { OnboardingScreen(vm) }
         assertAboveTheButtons(
             "Next",
             compose.onNodeWithTag("tour-next").getUnclippedBoundsInRoot().bottom
+        )
+        assertAboveTheButtons(
+            "Skip",
+            compose.onNodeWithTag("tour-skip").getUnclippedBoundsInRoot().bottom
         )
         assertAboveTheButtons(
             "the page dots",

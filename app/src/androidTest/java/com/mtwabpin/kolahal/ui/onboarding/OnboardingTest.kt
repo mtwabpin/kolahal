@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -147,6 +148,37 @@ class OnboardingTest {
         compose.onNodeWithTag("tour-skip").performClick()
         compose.waitForIdle()
         assertEquals(Screen.TERMINAL, vm.screen.value)
+    }
+
+    /**
+     * Skip is at the bottom, on Next's line, not at the top: on the first page in Back's place at the
+     * start, then beside Back, with the page dots clear of both. The last page has Back and no Skip.
+     */
+    @Test
+    fun skipIsAtTheBottomBesideBack() {
+        show()
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        val pages = bounds("tour")
+        compose.onNodeWithTag("tour-back").assertDoesNotExist()
+        var skip = bounds("tour-skip")
+        var nextAt = bounds("tour-next")
+        assertTrue("Skip $skip under the page $pages", skip.top >= pages.bottom)
+        assertTrue("Skip $skip at the start", skip.left < 40.dp)
+        assertTrue("Skip $skip on Next's line $nextAt", skip.top < nextAt.bottom && skip.bottom > nextAt.top)
+
+        next()
+        val back = bounds("tour-back")
+        skip = bounds("tour-skip")
+        nextAt = bounds("tour-next")
+        val dots = compose.onNode(hasContentDescription("Page 2 of", substring = true)).getUnclippedBoundsInRoot()
+        assertTrue("Back $back at the start", back.left < 40.dp && back.top >= pages.bottom)
+        assertTrue("Skip $skip beside Back $back", skip.left >= back.right && skip.top < back.bottom && skip.bottom > back.top)
+        assertTrue("dots $dots between Skip $skip and Next $nextAt", dots.left >= skip.right && dots.right <= nextAt.left)
+
+        repeat(6) { next() }
+        shows("You're all set")
+        compose.onNodeWithTag("tour-skip").assertDoesNotExist()
+        compose.onNodeWithTag("tour-back").assertExists()
     }
 
     @Test
