@@ -1,5 +1,5 @@
 // @name Meadow
-// @description A meadow of tall grass under low hills and a line of trees. At dusk fireflies rise from the grass and glow on and off; by day seeds drift in the sun
+// @description A meadow of tall grass under low hills and a line of trees. At dusk fireflies rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun
 // @suits dark good, light good, wallpaper poor
 // @animated
 // @fps 20
@@ -27,7 +27,6 @@
 uniform shader content;
 uniform float2 resolution;
 uniform float time;
-uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 layout(color) uniform half4 bg;
