@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +84,9 @@ internal fun FeedItemSheet(
     // from the page that passes [items], sometimes before it in a frame: read as plain values, the
     // count could be the new list's while the keys were still the old one's.
     val current by rememberUpdatedState(items)
-    val pager = rememberPagerState(initialPage = items.indexOfFirst { it.id == shown }.coerceAtLeast(0)) { current.size }
+    // Not saved: when Android builds the window again, [shown] (the page keeps it by id) says where
+    // to open. A saved page number would open on whatever item is at that place in the list then.
+    val pager = remember { PagerState(currentPage = items.indexOfFirst { it.id == shown }.coerceAtLeast(0)) { current.size } }
     // The newest by identity: two references to one function are equal, yet each holds the caller's
     // values of its time.
     val show = remember { mutableStateOf(onShow, referentialEqualityPolicy()) }.apply { value = onShow }
