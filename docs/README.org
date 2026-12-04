@@ -8,8 +8,7 @@ website and user guide are in =site/= (https://mtwabpin.github.io/kolahal/).
 - [[file:codebase-guide.org][codebase-guide.org]]: a guided tour of the app's code, how its parts fit together and why.
 - [[file:tasks.org][tasks.org]]: work we plan to do, not yet started.
 - [[file:widgets-design.org][widgets-design.org]]: the design of the programmable widgets, with its decisions and reasons.
-- [[file:tty-architecture.md][tty-architecture.md]]: the design of the TTY home style, with the maintainer's decisions first;
-  [[file:tty.org][tty.org]] tracks its work, step by step.
+- [[file:tty-architecture.md][tty-architecture.md]]: the design of the TTY home style and of shaders, with the maintainer's decisions first.
 - [[file:pictures.org][pictures.org]]: how every picture outside the app is made (scenes, captures, the store's and the
   Discord server's), the command for each, and how to draw them all again in another theme.
 - [[file:release/README.org][release/]]: how Kolahal is built, signed and published, on GitHub and Google Play.

@@ -881,6 +881,42 @@ These show something that is no longer so, and need taking again (the alt texts 
 - =agsl.py= draws the page upside down and opaque, not a step under opaque as Kolahal does, so its pictures of a scene over text are wrong.
 - Remark:
 
+** TODO [#C] The TTY log has no scroll thumb  :home:
+- =ui/tty/TtyLog.kt= (=TtyLog=): the list is a =LazyColumn= that scrolls by pixel and draws nothing
+  to say where in the log it is.
+- What you'd see: with =config set home.style tty= and a long log, scrolling up shows no position
+  and gives nothing to drag, so going back a day means a long fling. The GUI has no thumb either,
+  and by the decisions in =docs/tty-architecture.md= it doesn't get one because TTY has it.
+- Fix: draw the thumb in the grid's last column (the first in a right-to-left layout): =█= cells
+  for the share on screen over a =░= track, muted, shown while scrolling and for 1.5 s after, its
+  place from the list state over the rows loaded so far; dragging it scrolls. No semantics: a
+  screen reader scrolls with its own actions. Small.
+- Remark:
+
+** TODO [#C] No way to copy part of a line in the TTY style  :home:
+- =ui/tty/TtyLog.kt= (=TtyLineRow=) and =terminal/LogLineActions.kt=: on the grid, copying is the
+  GUI's, a swipe or Copy text in the long-press menu, and both copy the whole line.
+- What you'd see: to copy one link or number out of a long script line, you copy the whole line
+  and trim it somewhere else.
+- Fix: a selection mode on the grid, from Select text in the long-press menu: positions kept in
+  the line's text (the entry and an offset), not in cells, so a selection lives through a new
+  font size and scrolling; the selected cells inverse, two handles that drag, and a row above the
+  prompt with Copy, Select all, Share and ✕. Copy leaves out box drawing, padding and the time.
+  The GUI doesn't get it because TTY has it (=docs/tty-architecture.md=, the decisions). Medium.
+- Remark:
+
+** TODO [#C] Arabic and Hebrew in the TTY style were never looked at on a phone  :home:
+- =terminal/tty/BidiText.kt=, =terminal/tty/LineLayout.kt=, =terminal/tty/PromptCells.kt=: lines
+  on the grid follow the bidi algorithm and draw joining scripts a word at a time
+  (=BidiLayoutTest=, =TtyParityTest.rightToLeftLinesShow=), but only tests have seen them.
+- What you'd see, maybe: in an Arabic or Hebrew layout with =home.style tty=, words that read
+  wrong at the grid's size. In the prompt, typed right-to-left text is drawn a letter to a cell
+  in the order it is typed, with no shaping while editing, so Arabic shows its letters apart until
+  Enter.
+- Fix: look at real Arabic and Hebrew text in the log and the prompt on a phone, and file what
+  reads badly. Small.
+- Remark:
+
 ** TODO App Functions, so assistants can add and update scripts  :project:
 Android's App Functions (=androidx.appfunctions=, Android 16 and newer) let an assistant on the
 phone call functions an app declares. Kolahal could offer:
