@@ -617,10 +617,13 @@ class BuiltInCommandsTest {
         crashReport.writeText(
             "Kolahal crash report\nKolahal 0.0 (1, debug)\nAndroid\nWhen: x\nWhat: crash in test, thread main\n\njava.lang.IllegalStateException: pctest boom\n\tat a.b(c:1)\n",
         )
-        // And one from the day before, to tell the newest from the rest.
+        // And one from the day before, to tell the newest from the rest. Reports are in the order of their
+        // files' times, so its file is dated a day back: written a moment after the first, it would otherwise
+        // have the same time or a later one, and be the newest in some runs.
         olderReport.writeText(
             "Kolahal crash report\nKolahal 0.0 (1, debug)\nAndroid\nWhen: y\nWhat: crash in test, thread main\n\njava.lang.IllegalStateException: pctest older\n\tat a.b(c:1)\n",
         )
+        assertTrue(olderReport.setLastModified(crashReport.lastModified() - 24 * 60 * 60 * 1000L))
         val shares = listOf(
             "crashes share" to "pctest boom",
             "crashes share 1" to "pctest boom",
