@@ -216,7 +216,7 @@ class SettingsScreenTest {
         field.performTextReplacement("zzzz")
         compose.onNodeWithText("No command matches “zzzz”").assertIsDisplayed()
         yt.assertDoesNotExist()
-        compose.onNodeWithContentDescription("Clear").performClick()
+        compose.onNodeWithContentDescription("Clear the search").performClick()
         compose.onNodeWithText("Apps").assertExists()
         compose.onNodeWithTag("command open").assertExists()
 
