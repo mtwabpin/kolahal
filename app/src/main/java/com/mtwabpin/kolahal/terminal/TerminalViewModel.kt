@@ -480,6 +480,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The page that is open ([Navigation]). */
     val screen: StateFlow<Screen> get() = navigation.screen
 
+    /** How [screen] last changed: open, back, another tab or home ([Navigation.move]). */
+    val screenMove: ScreenMove get() = navigation.move
+
     /** What the log list shows: entries (with dimming and gutter) and day separators. */
     val rows: StateFlow<List<LogRow>> get() = pager.rows
     /** False until a reload has set [rows] ([LogPager.rowsLoaded]), so an empty list then means an empty log, not "not read yet". */
@@ -1513,7 +1516,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     /** Which page is open, and the way back from it. */
-    private val navigation = Navigation(scriptActions, object : Navigation.Host {
+    private val navigation = Navigation(object : Navigation.Host {
         override fun clearNotice() {
             _notice.value = null
         }
@@ -1523,6 +1526,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         }
 
         override fun refreshSetup() = this@TerminalViewModel.refreshSetup()
+
+        override fun refreshScripts() = scriptActions.refreshScripts()
+
+        override fun loadSharedScripts() = scriptActions.loadSharedScripts()
+
+        override fun hasSharedSources() = scriptActions.sharedScripts.value.sources.isNotEmpty()
     })
 
     override fun openScreen(screen: Screen) = navigation.openScreen(screen)

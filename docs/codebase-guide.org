@@ -481,7 +481,7 @@ which the ViewModel fills with an =object= when it builds the helper:
 | [[src:terminal/LogLineActions.kt::class LogLineActions][LogLineActions]]       | what a tap or long-press on a line does                                          | =LogLineActions.Host=: set prompt text, run, open the editor, start an activity     |
 | [[src:terminal/HeaderActions.kt::class HeaderActions][HeaderActions]]        | header, profile and pinned-line taps; the quick actions                          | =HeaderActions.Host=: open a screen, run a command or a script, log a line          |
 | [[src:terminal/WidgetActions.kt::class WidgetActions internal constructor][WidgetActions]]        | taps and refreshes from the cards on the widgets page                            | =WidgetActions.Host=: the queue, open a link or a page, run a typed command         |
-| [[src:terminal/Navigation.kt::class Navigation][Navigation]]           | which page is open, and the way back                                             | =Navigation.Host=: clear the notice and the peek, check the setup again             |
+| [[src:terminal/Navigation.kt::class Navigation][Navigation]]           | which page is open, and the way back                                             | =Navigation.Host=: clear the notice and the peek, check the setup, read the scripts |
 | [[src:terminal/RequestActions.kt::class RequestActions][RequestActions]]       | permissions, pickers, notification access, the text editor's files               | =RequestActions.Host=: the queue, file operations, notices, events                  |
 | [[src:terminal/ScriptActions.kt::class ScriptActions][ScriptActions]]        | what the script screens do to scripts                                            | =ScriptActions.Host=: the queue, notices, opening the editor                        |
 | [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get more shaders                                          | the same =Host=, and =ScriptActions= for the shared lists                           |
@@ -889,6 +889,11 @@ turns it into a short menu with the services in a row at its top.
   behind a button above it ([[src:ui/PageSearch.kt::fun SearchButton][SearchButton]]), and the title row at the top.
 - Each page installs a =BackHandler= that calls =vm.closeScreen()=. On the terminal, Back
   does nothing: a launcher never "goes back" off home.
+- Between two pages that aren't home, the page moves: forward for =openScreen=, back for
+  =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). =Navigation.move= says which,
+  set before the page changes. Settings' own pages move the same way inside one =GuiListPage=
+  (its =page= parameter). Home comes and goes at once, and so does everything with Android's
+  animations off.
 - The script editor and the shader editor aren't pages of home: each script and each shader opens in
   a window of its own (see [[*The script and shader editors: a window per file][The script and shader editors]]).
 - The text editor isn't a page of home at all: it is another activity, in a task of its own
