@@ -112,7 +112,7 @@ internal fun TextEditorScreen(
                     onTab = { false },
                     onEscape = onLeave,
                     buttons = {
-                        EditorIconButton(R.drawable.ic_more_vert, "More") { menuOpen = true }
+                        EditorIconButton(R.drawable.ic_more_vert, "More options") { menuOpen = true }
                         EditorIconButton(R.drawable.ic_close, "Close") { vm.close() }
                     },
                     floatingAction = EditorAction(R.drawable.ic_save, "Save") { vm.save() },
