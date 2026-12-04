@@ -194,94 +194,98 @@ internal fun RunWithDialog(
     val fg = if (material) MaterialTheme.colorScheme.onSurface else Term.fg
     val dim = if (material) MaterialTheme.colorScheme.onSurfaceVariant else Term.dim
     val body = if (material) MaterialTheme.typography.bodyLarge else Term.phoneText
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            DialogBars()
-            Text(
-                "Run with",
-                style = if (material) MaterialTheme.typography.headlineSmall else body.copy(
-                    color = accent,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        },
-        containerColor = if (material) AlertDialogDefaults.containerColor else Term.surface,
-        text = {
-            Column {
-                TextField(
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = fieldColors(),
-                    value = words,
-                    onValueChange = { words = it },
-                    singleLine = true,
-                    label = { Text("Arguments") },
-                    placeholder = { Text("Words after its name", style = body.copy(color = dim)) },
-                    textStyle = body.copy(color = fg),
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("run-args"),
-                )
-                if (events.isNotEmpty()) {
-                    Text(
-                        "Simulate event",
-                        style = body.copy(color = dim),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+    // Use the GUI theme's full color scheme, as Go to line does. The editor's own scheme sets only a
+    // few roles, so the Arguments field drawn with it is dark on a light theme.
+    GuiTheme {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                DialogBars()
+                Text(
+                    "Run with",
+                    style = if (material) MaterialTheme.typography.headlineSmall else body.copy(
+                        color = accent,
+                        fontWeight = FontWeight.Bold
                     )
-                    (listOf<Pair<String, String?>?>(null) + events).forEach { e ->
+                )
+            },
+            containerColor = if (material) AlertDialogDefaults.containerColor else Term.surface,
+            text = {
+                Column {
+                    TextField(
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = fieldColors(),
+                        value = words,
+                        onValueChange = { words = it },
+                        singleLine = true,
+                        label = { Text("Arguments") },
+                        placeholder = { Text("Words after its name", style = body.copy(color = dim)) },
+                        textStyle = body.copy(color = fg),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("run-args"),
+                    )
+                    if (events.isNotEmpty()) {
                         Text(
-                            (if (e == chosen) "● " else "○ ") + when {
-                                e == null -> "none"
-                                e.second != null -> "at ${e.second}"
-                                else -> e.first
-                            },
-                            style = body.copy(color = if (e == chosen) accent else fg),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { chosen = e }
-                                .heightIn(min = 40.dp)
-                                .padding(vertical = 8.dp),
+                            "Simulate event",
+                            style = body.copy(color = dim),
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                         )
+                        (listOf<Pair<String, String?>?>(null) + events).forEach { e ->
+                            Text(
+                                (if (e == chosen) "● " else "○ ") + when {
+                                    e == null -> "none"
+                                    e.second != null -> "at ${e.second}"
+                                    else -> e.first
+                                },
+                                style = body.copy(color = if (e == chosen) accent else fg),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { chosen = e }
+                                    .heightIn(min = 40.dp)
+                                    .padding(vertical = 8.dp),
+                            )
+                        }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = {
-                    val args = com.mtwabpin.kolahal.commands.CommandParsing.tokenize(words.text)
-                    onRun(
-                        args,
-                        chosen?.let {
-                            com.mtwabpin.kolahal.script.ScriptMeta.sampleEvent(
-                                it.first,
-                                it.second,
-                                com.mtwabpin.kolahal.script.ScriptMeta.notificationApps(code)
-                            )
-                        })
-                },
-                modifier = Modifier.testTag("run-with-run")
-            ) {
-                if (material) Text("Run") else Text(
-                    "Run",
-                    style = Term.phoneText.copy(color = Term.prompt)
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = onDismiss
-            ) {
-                if (material) Text("Cancel") else Text(
-                    "Cancel",
-                    style = Term.phoneText.copy(color = Term.fg)
-                )
-            }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = {
+                        val args = com.mtwabpin.kolahal.commands.CommandParsing.tokenize(words.text)
+                        onRun(
+                            args,
+                            chosen?.let {
+                                com.mtwabpin.kolahal.script.ScriptMeta.sampleEvent(
+                                    it.first,
+                                    it.second,
+                                    com.mtwabpin.kolahal.script.ScriptMeta.notificationApps(code)
+                                )
+                            })
+                    },
+                    modifier = Modifier.testTag("run-with-run")
+                ) {
+                    if (material) Text("Run") else Text(
+                        "Run",
+                        style = Term.phoneText.copy(color = Term.prompt)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = onDismiss
+                ) {
+                    if (material) Text("Cancel") else Text(
+                        "Cancel",
+                        style = Term.phoneText.copy(color = Term.fg)
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
