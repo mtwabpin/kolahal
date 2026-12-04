@@ -9,16 +9,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -189,5 +193,33 @@ class NavigationButtonsTest {
         val other =
             (top until image.height).sumOf { y -> (0 until image.width).count { x -> image[x, y].toArgb() != page } }
         assertEquals("pixels not the page's color between the buttons", 0, other)
+    }
+
+    /**
+     * A Settings page with nothing at its bottom but the eye (Look & feel): scrolled to its end, the last row is above the
+     * eye and the buttons, where it can be tapped.
+     */
+    @Test
+    fun aPagesLastRowScrollsClearOfTheEyeAndTheButtons() {
+        show(Screen.SETTINGS) { SettingsOverHome(vm) }
+        compose.runOnUiThread { vm.settingsCategory.value = "look" }
+        val eye = compose.onNodeWithContentDescription("Hold to see the home screen")
+        compose.waitUntil(5_000) { runCatching { eye.fetchSemanticsNode() }.isSuccess }
+        val list = compose.onNode(hasScrollToIndexAction())
+        fun atEnd() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            .let { it.value() >= it.maxValue() }
+        repeat(30) {
+            if (!atEnd()) {
+                list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2_000f) }
+                compose.waitForIdle()
+            }
+        }
+        assertTrue("the list didn't reach its end", atEnd())
+        val density = compose.activity.resources.displayMetrics.density
+        val last = (list.fetchSemanticsNode().children.map { it.boundsInRoot }.filter { it.height > 0f }
+            .maxOf { it.bottom } / density).dp
+        val eyeTop = eye.getUnclippedBoundsInRoot().top
+        assertTrue("the last row ends at $last, the eye starts at $eyeTop", last <= eyeTop)
+        assertAboveTheButtons("the last row", last)
     }
 }

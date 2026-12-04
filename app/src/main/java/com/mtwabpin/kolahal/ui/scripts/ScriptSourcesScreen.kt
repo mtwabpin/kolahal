@@ -81,7 +81,6 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
                     text = { Text("Add source") },
                 )
             },
-            bottom = 96.dp,
         ) {
             if (shared.loading) item(key = "loading") {
                 ListLoading()
