@@ -31,6 +31,8 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -358,6 +360,116 @@ class FeedReaderScreenTest {
         compose.waitFor("the fetch done", ms = 30_000) {
             WorkManager.getInstance(app).getWorkInfosForUniqueWork("feeds-now-${a.id}").get().all { it.state.isFinished }
         }
+    }
+
+    private fun px(dp: Dp) = with(compose.density) { dp.toPx() }
+
+    /** The list's area on the screen. */
+    private fun area() = compose.onNode(hasTestTag("feed-items")).fetchSemanticsNode().boundsInRoot
+
+    /** The fetches asked for the feed [id] ("feeds-now-…"), as a pull to refresh asks for them. */
+    private fun fetches(id: Long) = WorkManager.getInstance(app).getWorkInfosForUniqueWork("feeds-now-$id").get()
+
+    /**
+     * Drags the list by [dy] pixels, down when more than 0, slowly, and holds still before lifting so
+     * nothing flings. The touch slop is added: the list is dragged by [dy]. A drag down starts in the
+     * room above the first item, one up low in the list, clear of the chips.
+     */
+    private fun dragList(dy: Float) {
+        compose.onNode(hasTestTag("feed-items")).performTouchInput {
+            val way = dy + kotlin.math.sign(dy) * viewConfiguration.touchSlop
+            val steps = (kotlin.math.abs(way) / 8.dp.toPx()).toInt().coerceAtLeast(1)
+            down(Offset(centerX, if (dy > 0) 4.dp.toPx() else height * 0.7f))
+            repeat(steps) { moveBy(Offset(0f, way / steps)) }
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * The list rests with its first item at the top. A drag down at the top brings it down with the
+     * finger until the first item's top is at the middle of the list's area, and no further; it
+     * stays there. A drag up takes it back to the top. A chip puts it back at the top too.
+     */
+    @Test
+    fun aDragDownBringsTheListToTheMiddle() {
+        val f = feed("KR India", unread = 3)
+        show(FeedPick(f.id))
+        compose.waitForText("KR India 3")
+        val area = area()
+        val rest = top("KR India 1")
+        assertEquals("at the top when the page opens", area.top + px(8.dp), rest, 2f)
+        val middle = area.top + area.height / 2
+        // Past the middle, short of a refresh: the first item stops at the middle.
+        dragList(middle - rest + px(60.dp))
+        assertEquals("at the middle", middle, top("KR India 1"), 2f)
+        Thread.sleep(500)
+        assertEquals("it stays", middle, top("KR India 1"), 2f)
+        assertTrue("no refresh", fetches(f.id).isEmpty())
+        // The rows under it came down with it.
+        assertTrue("the order kept", top("KR India 1") < top("KR India 2"))
+        dragList(-(middle - rest))
+        assertEquals("back at the top", rest, top("KR India 1"), 2f)
+        // Down again, then a chip: the first item is at the top.
+        dragList(middle - rest)
+        assertEquals("at the middle again", middle, top("KR India 1"), 2f)
+        chip("All").performClick()
+        compose.waitFor("at the top after a chip") { kotlin.math.abs(top("KR India 1") - rest) <= 2f }
+        chip("All").assertIsSelected()
+    }
+
+    /** Once the list is down, a drag down pulls to refresh, as at the top of any list. */
+    @Test
+    fun aDragDownFromTheMiddleRefreshes() {
+        val f = feed("KR Juliett", unread = 3)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Juliett 3")
+        val area = area()
+        val rest = top("KR Juliett 1")
+        val middle = area.top + area.height / 2
+        dragList(middle - rest)
+        assertEquals("at the middle", middle, top("KR Juliett 1"), 2f)
+        assertTrue("no refresh yet", fetches(f.id).isEmpty())
+        dragList(px(240.dp))
+        compose.waitFor("a fetch of KR Juliett", ms = 10_000) { fetches(f.id).isNotEmpty() }
+        compose.waitFor("the fetch done", ms = 30_000) { fetches(f.id).all { it.state.isFinished } }
+        assertEquals("still at the middle", middle, top("KR Juliett 1"), 2f)
+    }
+
+    /** One drag down from the top that goes on past the middle refreshes too, without lifting. */
+    @Test
+    fun aLongDragDownRefreshes() {
+        val f = feed("KR Kilo", unread = 3)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Kilo 3")
+        val middle = area().let { it.top + it.height / 2 }
+        dragList(middle - top("KR Kilo 1") + px(240.dp))
+        compose.waitFor("a fetch of KR Kilo", ms = 10_000) { fetches(f.id).isNotEmpty() }
+        compose.waitFor("the fetch done", ms = 30_000) { fetches(f.id).all { it.state.isFinished } }
+    }
+
+    /** A page with no items, only a note, doesn't come down: there is nothing to reach. */
+    @Test
+    fun anEmptyPageDoesNotComeDown() {
+        val f = feed("KR Lima", fetched = false)
+        show(FeedPick(f.id))
+        val note = "Not fetched yet. Pull down to refresh."
+        compose.waitForText(note)
+        fun noteTop() = compose.onNodeWithText(note).fetchSemanticsNode().boundsInRoot.top
+        val before = noteTop()
+        // Held, short of a refresh.
+        compose.onNode(hasTestTag("feed-items")).performTouchInput {
+            down(Offset(centerX, 4.dp.toPx()))
+            repeat(12) { moveBy(Offset(0f, 8.dp.toPx())) }
+        }
+        assertEquals("held, the note stays", before, noteTop(), 1f)
+        compose.onNode(hasTestTag("feed-items")).performTouchInput {
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals("let go, the note stays", before, noteTop(), 1f)
     }
 
     /** A swipe to the right marks an item read, and a read one unread again; a screen reader has the same. */

@@ -38,6 +38,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,7 +50,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,9 @@ private const val FIXED_CHIPS = 3
 /** The height of the row of feed chips: a chip's touch target. */
 private val CHIPS_HEIGHT = 48.dp
 
+/** The room above the list's first item at rest. */
+private val LIST_TOP = 8.dp
+
 /** Which items the page shows, by the pair of chips at the head of the chip line. */
 internal enum class Show { UNREAD, ALL, SAVED }
 
@@ -107,7 +113,10 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * - A tap on an item opens it and marks it read. A long press previews it in a sheet ([FeedItemSheet]),
  *   with Open, Share, Mark read and Save at its foot. A swipe to the right marks it read or unread, one to
  *   the left saves it for later or no longer.
- * - Pull down refreshes what is shown: every feed, or the picked one.
+ * - A drag down at the top of the list brings the list down until its first item is at the middle,
+ *   within a thumb's reach, and it stays there ([ListReach]). A drag down from there, or one that
+ *   goes on past the middle, refreshes what is shown: every feed, or the picked one. Opening the
+ *   page, a feed asked for and a change of the chips put the first item back at the top.
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
  *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
  *   of either; tapped again, every feed shows again. Saved ("Saved · 3"), after All, shows the items
@@ -134,6 +143,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    // The list comes down at its top for one hand. Kept while the window lives, not when Android
+    // makes the window again: then the list comes back up.
+    val density = LocalDensity.current
+    val reach = remember(listState, density) { ListReach(listState, density, LIST_TOP) }
 
     // With the feeds removed while they had saved items: they name those items under Saved.
     val listed by produceIo<List<FeedInfo>?>(null, version, what = "Reading the feeds") { repo.all(withRemoved = true) }
@@ -145,6 +158,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     LaunchedEffect(asked) {
         if (asked != null) {
             picked = asked.feed
+            reach.reset()
             listState.scrollToItem(0)
         }
     }
@@ -192,6 +206,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
     val lead = items?.let { leadOf(it, heldLead) }
     if (items != null && lead?.id != heldLead) heldLead = lead?.id
+    // The list comes down only over items: a note (no feeds, all off, nothing unread or saved) stays
+    // where it is, and items that come after one start at the top.
+    val showsItems = feeds != null && (show == Show.SAVED || !on.isNullOrEmpty()) && !items.isNullOrEmpty()
+    SideEffect { reach.enabled = showsItems }
     val nearEnd by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -316,10 +334,12 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 saved = feed?.saved ?: listed.orEmpty().sumOf { it.saved },
                 onShow = {
                     show = it
+                    reach.reset()
                     scope.launch { listState.scrollToItem(0) }
                 },
                 onPick = {
                     picked = it
+                    reach.reset()
                     scope.launch { listState.scrollToItem(0) }
                 },
             )
@@ -359,18 +379,18 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
         ) {
+            // The last row scrolls clear of the chips.
+            val bottom = padding.calculateBottomPadding() + 16.dp
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    // The last row scrolls clear of the chips.
-                    bottom = padding.calculateBottomPadding() + 16.dp,
-                ),
+                // LIST_TOP at the top, and the room the list is brought down by.
+                contentPadding = remember(reach, bottom) { reach.padding(start = 16.dp, end = 16.dp, bottom = bottom) },
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 modifier = Modifier
                     .fillMaxSize()
+                    // Before the list's own scrolling: it gets what the list leaves of a drag, and
+                    // pull to refresh, around it, what it leaves in turn.
+                    .nestedScroll(reach)
                     .testTag("feed-items"),
             ) {
                 when {
