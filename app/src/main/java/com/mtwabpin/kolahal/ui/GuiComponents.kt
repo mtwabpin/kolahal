@@ -20,10 +20,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -104,6 +109,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
@@ -260,8 +266,9 @@ fun BackButton(onClick: () -> Unit) {
  *   are hidden while it is open. Its ✕, or Back once the keyboard is down, empties it and closes it.
  *   A page with a [search] is laid out as a tab page, with or without [tabs].
  * - The list keeps the page's side margins, adds [top] and [bottom] padding beyond the bars, and
- *   spaces its rows with [verticalArrangement]. On a tab page it also leaves room at its end for the
- *   floating buttons, so the last row scrolls clear of them.
+ *   spaces its rows with [verticalArrangement]. It also leaves room at its end for the floating
+ *   buttons and for the navigation bar, also on a page with nothing else at the bottom, so the last
+ *   row scrolls clear of them.
  * - Without [imePadding], the page stays full screen height while a keyboard shows. With it, the
  *   bottom bar sits on the keyboard.
  * - [fade] (1 to 0) fades the page background, its bars and navigation bar scrim. Settings uses it
@@ -323,8 +330,11 @@ internal fun GuiListPage(
     // How tall the floating buttons are, for the room the list leaves under its last row.
     var fabHeight by remember { mutableIntStateOf(0) }
     val fabRoom = with(LocalDensity.current) {
-        if (tabPage && !searching && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
+        if (!searching && !fabInBar && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
     }
+    // The navigation bar's height (the gesture handle's, or three buttons'): a page with nothing at
+    // the bottom gets no room for it from the scaffold, whose bar is empty there.
+    val navigationBar = WindowInsets.navigationBars.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
     Scaffold(
         modifier = (if (imePadding) Modifier.imePadding() else Modifier)
             .then(if (fade != null) Modifier.drawBehind { drawRect(surface.copy(alpha = fade())) } else Modifier)
@@ -370,7 +380,7 @@ internal fun GuiListPage(
         },
         floatingActionButton = {
             if (!tabPage) {
-                if (!fabInBar) floatingActionButton?.invoke()
+                if (!fabInBar) Box(Modifier.onSizeChanged { fabHeight = it.height }) { floatingActionButton?.invoke() }
             } else AnimatedVisibility(
                 visible = !searching,
                 enter = fadeIn(tween(SEARCH_SWAP_MS)),
@@ -403,7 +413,8 @@ internal fun GuiListPage(
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
                     top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
-                    bottom = padding.calculateBottomPadding() + fabRoom + bottom,
+                    // Clear of the bars at the bottom, the floating buttons over them, and the navigation bar.
+                    bottom = max(padding.calculateBottomPadding() + fabRoom, navigationBar) + bottom,
                 ),
                 verticalArrangement = verticalArrangement,
                 modifier = Modifier

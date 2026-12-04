@@ -296,8 +296,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 } else null,
                 fade = { shown.value },
                 top = 0.dp,
-                // Room for the eye under the last row, where it floats.
-                bottom = if (searching) 8.dp else if (peekTyping != null) 72.dp else 32.dp,
+                // The page leaves room for the eye itself (GuiListPage measures it).
+                bottom = if (searching) 8.dp else 32.dp,
                 verticalArrangement = Arrangement.Top,
                 state = listState,
                 // The Header page pins a preview of the top of home, so the user sees each change.
