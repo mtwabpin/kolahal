@@ -154,7 +154,7 @@ private class SelectorState {
     var shiftPx by mutableFloatStateOf(0f)
     var interaction by mutableIntStateOf(0)
 
-    /** How full the held row is (0 to 1). It is drawn on the focused row while picking (Plan B). */
+    /** How full the held row is (0 to 1). It is drawn on the focused row while picking. */
     var hold by mutableFloatStateOf(0f)
 
     /** Extra room at the start and end of the list (px). It keeps a tapped letter's apps where they were ([SelectorMath.keepInPlace]). */
@@ -296,11 +296,11 @@ fun AppSelector(
      * A full hold launches the app in both cases.
      */
     actions: String = "off",
-    /** selector.icons: each row starts with the app's icon (Plan E). */
+    /** selector.icons: each row starts with the app's icon. */
     icons: Boolean = false,
     /** selector.row-height: the height of each row (dp). Rows get taller when the text needs it. */
     rowHeightDp: Int = com.mtwabpin.kolahal.data.Keys.SELECTOR_ROW_HEIGHT.default,
-    /** selector.aim: a slow slide moves the list one app per this many dp (apps, Plan C); 0 always glides. */
+    /** selector.aim: a slow slide moves the list one app per this many dp (apps); 0 always glides. */
     aimDp: Int = SelectorMath.AIM_STEP,
     /** selector.aim-speed: slides slower than this (dp per second) aim. */
     aimSpeed: Int = SelectorMath.AIM_SPEED,
@@ -332,7 +332,7 @@ fun AppSelector(
     tty: TtyGrid? = null,
 ) {
     val text = if (systemFont) Term.phoneText else Term.text
-    // Plan F: when the strip is at the bottom of the edge, favorites go last, where the thumb rests.
+    // When the strip is at the bottom of the edge, favorites go last, where the thumb rests.
     val favoritesLast = position == "bottom"
     val entries = remember(apps, pinned, favoritesLast) {
         SelectorMath.build(
@@ -348,7 +348,7 @@ fun AppSelector(
     val onlyLetter = byLetter && filter
     val starts = remember(entries) { SelectorMath.sectionStarts(entries) }
     val letterCount = starts.size - 1
-    // Apps (Plan D): each letter gets room on the strip by the square root of its app count.
+    // Apps: each letter gets room on the strip by the square root of its app count.
     val sections = remember(entries) { SelectorMath.Sections(SelectorMath.sectionSizes(entries)) }
     // Letters: each letter gets the same stretch of the edge, as its own stop.
     val edgeMiddles = remember(letterCount, sections, byLetter) {
@@ -466,7 +466,7 @@ fun AppSelector(
             val rowH = if (tty != null) with(density) { maxOf(rowHeightDp.dp.roundToPx(), tty.metrics.cellH).toDp() }
             else maxOf(rowHeightDp.dp, with(density) { (Term.fontSize * 1.36f).sp.toDp() } + 8.dp)
             val rowPx = with(density) { rowH.roundToPx() }
-            // Plan E: a 26dp icon in a 38dp row. The icon grows with the row, up to 32dp.
+            // The icon is 12 dp shorter than the row, at most 32 dp.
             val iconSize = minOf(rowH - 12.dp, 32.dp)
             val iconPx = with(density) { iconSize.roundToPx() }.coerceAtLeast(1)
             // Icons load ahead, off the main thread, so a fast glide never shows an empty space where an icon goes.
@@ -926,7 +926,7 @@ fun AppSelector(
                             var lastFrame = rowSince
                             val farMode = actions == "far-side"
                             var holdAt = rowSince
-                            // Apps (Plan C): the list's position along the edge (rows). A fast slide glides the list to
+                            // Apps: the list's position along the edge (rows). A fast slide glides the list to
                             // where the strip maps it; a slow slide aims, one app at a time.
                             var at = sections.along(y / stripHPx)
                             var slideSpeed = -1f // dp a second; unknown until the first move
@@ -1091,7 +1091,7 @@ fun AppSelector(
                                     if (far) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                                     state.far = far
                                 }
-                                // Plan B: the held row fills while the hold counts, and the app launches when the row is
+                                // The held row fills while the hold counts, and the app launches when the row is
                                 // full, so the launch is never a surprise. A move restarts the hold, and the fill drains.
                                 // No fill on the far side, because there lifting opens the app's actions.
                                 val target =
@@ -1239,7 +1239,7 @@ fun AppSelector(
                                     }
                                     change.consume()
                                     val newY = change.position.y + zoneTopPx
-                                    // Plan C: the speed of the slide along the edge decides between a glide and an aim
+                                    // The speed of the slide along the edge decides between a glide and an aim
                                     // (apps only; letters move one letter at a time).
                                     val dt = (change.uptimeMillis - lastMoveAt).coerceAtLeast(1L)
                                     val instant = abs(newY - y) / pxPerDp / dt * 1000f
@@ -1330,7 +1330,7 @@ private fun SelectorRow(
     rowPx: Int,
     height: Dp,
     pinned: Boolean,
-    /** If not null, the app's icon at this size at the start of the row (Plan E). */
+    /** If not null, the app's icon at this size at the start of the row. */
     icon: Dp?,
     enabled: Boolean,
     /** Magnify the row at the thumb and its neighbors while picking. */
@@ -1425,7 +1425,7 @@ private fun SelectorRow(
                     drawRoundRect(focusColor, alpha = l, cornerRadius = CornerRadius(6.dp.toPx()))
                 }
             }
-            // Plan B: the held row fills from its start while the hold counts (read in the draw phase only).
+            // The held row fills from its start while the hold counts (read in the draw phase only).
             .drawBehind {
                 if (SelectorMath.focusedIndex(state.contact, count) == index) {
                     val p = state.hold
@@ -1466,7 +1466,7 @@ private fun SelectorRow(
                 maxLines = 1,
             )
         }
-        // Plan E: the app's icon, as the suggestions show it. It grows with the row in the fisheye.
+        // The app's icon, as the suggestions show it. It grows with the row in the fisheye.
         val appIcon: @Composable RowScope.() -> Unit = {
             if (icon != null) AppIcon(
                 app,

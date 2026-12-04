@@ -85,7 +85,7 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The window closes. [saved]: it saved the editor's changes on the way out, and the log says so,
-     * with what the check found ([check]), as it did when the editor was part of home.
+     * with what the check found ([check]).
      */
     fun closed(saved: Boolean, check: Shaders.Check?) {
         val name = name ?: return

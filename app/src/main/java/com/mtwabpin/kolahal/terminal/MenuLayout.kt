@@ -55,8 +55,8 @@ class MenuLayout(
 
         /**
          * [a] with its short words, icon and place when it is one of the actions every line has but
-         * was added as plain words ([FRESH]): it goes in the row, where Copy output was before it
-         * joined its command's group. Any other action is returned as it is.
+         * was added as plain words ([FRESH]): it goes in the row, next to Copy
+         * ([ActionPlace.FRESH]). Any other action is returned as it is.
          */
         fun placeKnown(a: LogAction): LogAction = when {
             a.place != null -> a

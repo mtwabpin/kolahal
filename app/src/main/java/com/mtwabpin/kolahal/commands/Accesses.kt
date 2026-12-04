@@ -34,7 +34,7 @@ enum class BuildFeature { LOCK_SERVICE, CONTACTS, CALL_LOG, SHADER_OVER_APPS }
  * asks for one, and the setup checklist and the tour show them (`SetupChecks`, in terminal, says
  * whether each is given).
  *
- * The two about notifications say which way they go, as their short forms were mixed up:
+ * The two about notifications say which way they go:
  * `send-notifications` lets Kolahal send you notifications (reminders, scripts, feeds), and
  * `read-notifications` lets it read yours (the `notifs` command, `media`, scripts).
  */

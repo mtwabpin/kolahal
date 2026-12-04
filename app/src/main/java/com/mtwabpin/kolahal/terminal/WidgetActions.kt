@@ -327,7 +327,7 @@ class WidgetActions internal constructor(
          * The `event` of a run that a tap on a widget starts: a line button's event, marked as a
          * widget's. [widget] is the id of the widget that was tapped ([WidgetRef.id]). A further
          * widget's event says which one it is ([ScriptScheduler.INSTANCE]), so the run fills that
-         * widget with that widget's options. The first widget's event is as it always was.
+         * widget with that widget's options. The first widget's event has no [ScriptScheduler.INSTANCE].
          */
         internal fun event(label: String?, widget: String = ""): Map<String, Any?> = buildMap {
             put("name", "action")
