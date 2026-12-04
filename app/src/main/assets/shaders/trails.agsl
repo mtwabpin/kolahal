@@ -350,9 +350,9 @@ half4 main(float2 xy) {
             if (night) {
                 c = float3(0.075, 0.071, 0.110) + float3(0.060, 0.064, 0.105) * exp(-max(p.y - top, 0.0) / 0.0035);
             } else {
-                float shade = smoothstep(0.06, -0.10, p.x) * 0.5 + 0.5 * smoothstep(0.36, 0.45, p.y);
+                float shade = (1.0 - smoothstep(-0.10, 0.06, p.x)) * 0.5 + 0.5 * smoothstep(0.36, 0.45, p.y);
                 c = mix(float3(0.612, 0.525, 0.565), float3(0.733, 0.659, 0.678), shade);
-                c = mix(c, float3(0.522, 0.459, 0.490), smoothstep(hill + 0.004, hill - 0.003, p.y));
+                c = mix(c, float3(0.522, 0.459, 0.490), 1.0 - smoothstep(hill - 0.003, hill + 0.004, p.y));
             }
             float3 meadowTop = night ? float3(0.086, 0.082, 0.125) : float3(0.690, 0.675, 0.565);
             float3 meadowLow = night ? float3(0.039, 0.037, 0.059) : float3(0.475, 0.490, 0.380);

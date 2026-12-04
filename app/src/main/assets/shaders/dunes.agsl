@@ -248,7 +248,7 @@ half4 main(float2 xy) {
     float low = moon ? 0.0 : 1.0 - smoothstep(0.25, 0.75, up);
     float r = 0.021 * mix(1.0, 1.28, low) * mix(1.0, 1.25, smoothstep(0.6, 1.6, wide));
     float span = min(0.36 * wide, 0.46);
-    float2 sunAt = float2(mix(-span, span, arc), mix(0.365, 0.13, pow(up, 0.8)));
+    float2 sunAt = float2(mix(-span, span, arc), mix(0.365, 0.13, pow(max(up, 0.0), 0.8)));
     float there = smoothstep(0.0, 0.10, up);
     float2 off = q - sunAt;
     float far = length(off);

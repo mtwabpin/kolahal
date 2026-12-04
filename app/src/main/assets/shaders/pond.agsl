@@ -183,7 +183,7 @@ half4 main(float2 xy) {
     float low = moon ? 0.0 : 1.0 - smoothstep(0.25, 0.75, up);
     float small = min(res.x, res.y);
     float r = small * mix(0.050, 0.064, low);
-    float2 sunAt = float2(mix(0.60, 0.84, arc) * res.x, mix(0.315, 0.13, pow(up, 0.8)) * res.y);
+    float2 sunAt = float2(mix(0.60, 0.84, arc) * res.x, mix(0.315, 0.13, pow(max(up, 0.0), 0.8)) * res.y);
     float there = smoothstep(0.0, 0.10, up);
     float pixel = 1.0 / res.y;
     float night = dark > 0.5 ? 1.0 : 0.0;

@@ -216,7 +216,7 @@ half4 main(float2 xy) {
         float up = sin(3.1416 * clamp(arc, 0.0, 1.0));
         float low = moon ? 0.0 : 1.0 - smoothstep(0.25, 0.75, up);
         float r = small * mix(0.050, 0.064, low);
-        float2 sunAt = float2(mix(0.60, 0.84, arc) * res.x, mix(0.37, 0.13, pow(up, 0.8)) * res.y);
+        float2 sunAt = float2(mix(0.60, 0.84, arc) * res.x, mix(0.37, 0.13, pow(max(up, 0.0), 0.8)) * res.y);
         float there = smoothstep(0.0, 0.10, up);
         float3 disc = tint(raw, float3(1.000, 0.953, 0.863), float3(1.000, 0.992, 0.949), float3(1.000, 0.902, 0.753), float3(0.910, 0.925, 0.957));
         float3 glow = tint(raw, float3(1.000, 0.886, 0.722), float3(1.000, 0.965, 0.847), float3(1.000, 0.788, 0.541), float3(0.616, 0.706, 0.847));
