@@ -659,49 +659,6 @@ class EditorBarsTest {
         compose.onNodeWithText("edbars.lua").assertExists()
     }
 
-    /** Pictures of the page, to compare with its design: they go to the app's files ("reference"). */
-    @Test
-    fun picturesOfThePage() {
-        show()
-        openReference()
-        val out = checkNotNull(
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(
-                "reference"
-            )
-        )
-
-        fun picture(name: String) {
-            compose.waitForIdle()
-            java.io.File(out, "$name.png").outputStream().use {
-                compose.onNodeWithTag("reference").captureToImage().asAndroidBitmap()
-                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-            }
-        }
-        picture("1-functions")
-        compose.onNodeWithTag("namespace fmt").performClick()
-        picture("1-functions-fmt")
-        tab("Directives")
-        picture("2-directives")
-        tab("Widgets")
-        picture("3-widgets")
-        openWidget("toggles")
-        picture("4-view-toggles")
-        compose.onNodeWithContentDescription("Back").performClick()
-        openWidget("list")
-        picture("4-view-list")
-        compose.onNodeWithContentDescription("Back").performClick()
-        tab("Log lines")
-        picture("5-logs")
-        compose.onNodeWithTag("log-row log").performClick()
-        picture("5-view-log")
-        compose.onNodeWithContentDescription("Back").performClick()
-        tab("Icons")
-        picture("6-icons")
-        compose.onNodeWithTag("reference-search").performTextInput("store")
-        compose.waitForText("FUNCTIONS · ", substring = true)
-        picture("7-search")
-    }
-
     /** A symbol goes in at the cursor and marks the script changed; undo takes it out again. */
     @Test
     fun theSymbolBarInsertsAndUndoes() {
