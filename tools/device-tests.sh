@@ -74,8 +74,11 @@ for s in "${serials[@]}"; do
   if booted "$s"; then continue; fi
   port=${s#emulator-}
   echo "Starting $s…"
-  nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$port" -read-only -no-window -no-audio \
-    -no-boot-anim -no-snapshot-load -gpu host > "$OUT/$s.log" 2>&1 &
+  # Without the caller's open files: a run under flock would hand its locks to an emulator that
+  # --keep leaves running, and every later run waiting on them would hang until it stops.
+  ( for fd in /proc/$BASHPID/fd/*; do n=${fd##*/}; [ "$n" -gt 2 ] && eval "exec $n>&-"; done
+    exec nohup "$SDK/emulator/emulator" -avd "$AVD" -port "$port" -read-only -no-window -no-audio \
+      -no-boot-anim -no-snapshot-load -gpu host > "$OUT/$s.log" 2>&1 ) &
   started+=("$s")
 done
 stop_started() {
