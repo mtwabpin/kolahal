@@ -162,6 +162,7 @@ class AssistantSettingsTest {
         compose.waitForText("2 kept on this phone")
         compose.onNodeWithText("Delete all conversations").performClick()
         compose.waitForText("Delete all conversations?")
+        compose.waitForText("The 2 conversations kept on this phone are deleted.", substring = true)
         compose.onNodeWithText("Delete").performClick()
         compose.waitFor("not deleted") { store.list().isEmpty() }
         // Every value goes: headers and entries too.
@@ -170,5 +171,16 @@ class AssistantSettingsTest {
         scrollTo(Keys.ASSISTANT_HISTORY.key)
         compose.onNodeWithText("Keep history").performClick()
         compose.waitFor("history still on") { !config[Keys.ASSISTANT_HISTORY] }
+    }
+
+    /** Delete all's question names one conversation in the singular. */
+    @Test
+    fun deleteAllAsksAboutOneConversation() {
+        store.save(Conversation("1", 1, 1, Anthropic.id, Anthropic.default, listOf(Entry(Kind.QUESTION, "q"), Entry(Kind.PLAIN, "a"))))
+        show()
+        scrollTo("assistant:delete")
+        compose.waitForText("1 kept on this phone")
+        compose.onNodeWithText("Delete all conversations").performClick()
+        compose.waitForText("The 1 conversation kept on this phone is deleted.", substring = true)
     }
 }

@@ -313,7 +313,8 @@ private fun DeleteAll(say: (String) -> Unit) {
     }
     if (asking) ConfirmDialog(
         title = "Delete all conversations?",
-        text = "The ${count ?: 0} conversations kept on this phone are deleted. This can't be undone.",
+        text = if (count == 1) "The 1 conversation kept on this phone is deleted. This can't be undone."
+        else "The ${count ?: 0} conversations kept on this phone are deleted. This can't be undone.",
         confirm = "Delete",
         onDismiss = { asking = false },
     ) {
