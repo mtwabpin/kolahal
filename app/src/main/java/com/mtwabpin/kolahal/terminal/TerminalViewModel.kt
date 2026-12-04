@@ -80,15 +80,17 @@ import kotlin.time.Duration.Companion.milliseconds
  * Returns the ↑ history after [fresh] lines (oldest first) were added to it:
  * - the new commands come first, newest first;
  * - each text appears once;
- * - at most [limit] entries in total.
+ * - at most [limit] entries in total;
+ * - a line of a locked private space ([locked], by serial) is left out, as the log leaves it out.
  * This gives the same result as [LogRepository.commandHistory].
  */
 internal fun withNewCommands(
     history: List<String>,
     fresh: List<LogEntry>,
-    limit: Int = LogRepository.HISTORY_LIMIT
+    limit: Int = LogRepository.HISTORY_LIMIT,
+    locked: Set<Long> = emptySet(),
 ): List<String> {
-    val added = fresh.asReversed().filter { it.kind == LogKind.COMMAND }.map { it.text }
+    val added = fresh.asReversed().filter { it.kind == LogKind.COMMAND && it.ctx.userSerial !in locked }.map { it.text }
     return if (added.isEmpty()) history else (added + history).distinct().take(limit)
 }
 
@@ -148,8 +150,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Serials of private spaces that are locked. */
     private fun lockedPrivate(profiles: List<Profile>): Set<Long> =
-        profiles.filter { it.kind == ProfileKind.PRIVATE && it.quiet }
-            .mapTo(HashSet()) { it.serial }
+        com.mtwabpin.kolahal.apps.PrivateSpace.lockedSerials(profiles)
 
     private val logs = LogRepository.get(app)
     private val appsRepo = AppRepository.get(app)
@@ -539,6 +540,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UiEvent> = _events
 
+    /** The locked private spaces when [history] was read: their commands are left out of it. Written by [reload]. */
+    private var historyLocks: Set<Long> = emptySet()
+
     /** The commands for ↑, newest first ([PromptActions.history]). Written by [reload] outside the main thread. Read on the main thread. */
     private var history: List<String>
         get() = prompt.history
@@ -692,10 +696,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private fun refreshAfterRows(read: LogPager.Read) {
         // A typed command's own line puts it first in the history. Read the history again only when a
         // command may be gone: after a trim, or when a removed line was a command or is not on this page.
-        history = if (read.whole || read.commandGone) logs.commandHistory() else withNewCommands(
-            history,
-            read.fresh
-        )
+        // And when a private space was locked or unlocked: what it typed leaves the history or comes back.
+        val locked = lockedPrivate(appsRepo.profiles.value)
+        history = if (read.whole || read.commandGone || locked != historyLocks) logs.commandHistory(locked = locked)
+        else withNewCommands(history, read.fresh, locked = locked)
+        historyLocks = locked
         // A whole reload (a restored backup, a clear) may follow writes that went past the stores.
         if (read.whole) ownData.reload()
         if (read.whole || read.fresh.any { it.source != null && it.source !in logSources }) logSources =

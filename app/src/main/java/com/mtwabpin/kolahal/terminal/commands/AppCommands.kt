@@ -125,7 +125,11 @@ class AppCommands(
 
     private fun installs(args: List<String>) {
         val n = args.firstOrNull()?.toIntOrNull()?.coerceIn(1, 200) ?: 20
-        val list = com.mtwabpin.kolahal.apps.PackageEvents.get(context).history().take(n)
+        // A locked private space's apps are left out, and the others are marked with their profile, so
+        // the lines hide when it locks.
+        val locked = PrivateSpace.lockedSerials(apps.profiles.value)
+        val list = com.mtwabpin.kolahal.apps.PackageEvents.get(context).history()
+            .filter { it.serial !in locked }.take(n)
         if (list.isEmpty()) return info("No app installs, updates or uninstalls recorded yet")
         val clock24 =
             com.mtwabpin.kolahal.data.Config.get(context)[com.mtwabpin.kolahal.data.Keys.CLOCK_24H]
@@ -135,10 +139,13 @@ class AppCommands(
             }", java.util.Locale.getDefault()
         )
         // Each event is an item: its app, then the package and the versions under it.
-        list.forEach { (t, text) ->
+        list.forEach { row ->
             out(
-                text,
-                LogContext.of(LogContext.DESC to fmt.format(Date(t))) + LogContext.ITEM
+                row.text,
+                LogContext.of(
+                    LogContext.DESC to fmt.format(Date(row.t)),
+                    LogContext.USER to row.serial?.toString(),
+                ) + LogContext.ITEM
             )
         }
     }
@@ -261,7 +268,7 @@ class AppCommands(
         val matches = resolveApp(args, includeHidden)
         when {
             matches.isEmpty() -> noMatch(args)
-            else -> action(matches.first())
+            else -> matches.first().let { typedFor(it.profile); action(it) }
         }
     }
 
@@ -276,7 +283,9 @@ class AppCommands(
     ) {
         val matches = resolveApp(args, includeHidden = true)
         if (matches.isEmpty()) return noMatch(args)
-        action(matches.firstOrNull(can) ?: matches.first())
+        val app = matches.firstOrNull(can) ?: matches.first()
+        typedFor(app.profile)
+        action(app)
     }
 
     private fun open(args: List<String>) {
@@ -289,6 +298,7 @@ class AppCommands(
             val app =
                 apps.search(joined.substringBefore(':'), ProfileKind.fromFlags(args)).firstOrNull()
                     ?: return noMatch(joined.substringBefore(':'), ProfileKind.fromFlags(args))
+            typedFor(app.profile)
             // A paused work profile's app has its shortcuts, but Android gives none while it is off.
             if (app.profile.quiet) return offLine(app.profile)
             val wanted = joined.substringAfter(':').trim().lowercase()
@@ -335,6 +345,7 @@ class AppCommands(
     }
 
     fun launch(app: AppEntry) {
+        typedFor(app.profile)
         if (app.profile.quiet) {
             // The profile's own flag: a paused clone profile is not the work profile.
             val flag = app.profile.kind.flag

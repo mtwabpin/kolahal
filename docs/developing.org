@@ -308,7 +308,11 @@ kolahal/
    best-matching app (=fallbackLaunch=). An exception becomes an error line.
 4. Commands write their output with =LogRepository.add= (=out=, =info=, =error= and =fix= in
    =CommandGroup=). Each line carries a =LogContext= (package, URL, phone number, run command …) that
-   decides what a tap or long-press on it does later (=LogLineActions.onTap= / =actionsFor=).
+   decides what a tap or long-press on it does later (=LogLineActions.onTap= / =actionsFor=). A
+   command that finds the line names an app of an unlocked private space calls =typedFor=
+   (=CommandGroup=): =LogRepository.markCause= marks the command line, and what the command prints
+   after, with the space (=LogContext.USER=), so they hide while it is locked, as its launch lines
+   do, and =commandHistory= leaves them out of ↑ then.
 5. The repository bumps its =version=. While home shows, the view model reloads (=LogPager.reload=;
    a burst of changes is one reload), and =buildRows= (=terminal/LogRows.kt=) groups and dims the
    lines and adds day dividers off the main thread, into =TerminalViewModel.rows=.

@@ -20,6 +20,13 @@ object PrivateSpace {
 
     fun locked(profile: Profile): Boolean = locked(profile.kind, profile.quiet)
 
+    /**
+     * The serials of the private spaces among [profiles] that are locked. The log, its search, ↑
+     * history and `installs` leave out the lines marked with one ([com.mtwabpin.kolahal.data.LogContext.USER]).
+     */
+    fun lockedSerials(profiles: List<Profile>): Set<Long> =
+        profiles.filter { locked(it) }.mapTo(HashSet()) { it.serial }
+
     /** Whether the profile shows at all: not while it is a locked private space that Android hides ([hiddenWhenLocked]). */
     fun shows(kind: ProfileKind, quiet: Boolean, hiddenWhenLocked: Boolean): Boolean =
         !(locked(kind, quiet) && hiddenWhenLocked)

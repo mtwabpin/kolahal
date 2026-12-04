@@ -191,6 +191,7 @@ class UsageCommands(context: Context) : CommandGroup(context) {
             val app = matches.firstOrNull { it.profile.kind == ProfileKind.PERSONAL }
                 ?: matches.firstOrNull()
                 ?: return error("No app matches '${CommandParsing.withoutFlags(args)}'")
+            typedFor(app.profile)
             return appUsage(app)
         }
         val asked = (words as? UsageWords.Asked.Days)?.days ?: 1

@@ -386,6 +386,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             // Enter launches the top suggestion chip, as long as it starts with the input.
             conf[Keys.LAUNCH_TOP] && ranked[0].second <= 2 -> appCommands.launch(matches[0])
             else -> {
+                // Only a private space's apps match: the typed line is marked as the grid is.
+                matches.take(12).map { it.profile }.distinct().singleOrNull()?.let { typedFor(it) }
                 appCommands.appGrid(matches.take(12))
                 info("${matches.size} matches\nTap one to launch it")
             }
