@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
@@ -230,7 +231,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Apps").assertExists()
         assertEquals(COMMANDS_CATEGORY, vm.settingsCategory.value)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Search settings").assertExists()
+        compose.onNodeWithContentDescription("Search settings").assertExists()
     }
 
     @Test
@@ -328,7 +329,7 @@ class SettingsScreenTest {
     @Test
     fun aSliderFoundBySearchShowsHome() {
         show(null)
-        compose.onNode(hasSetTextAction()).performTextInput(Keys.PROMPT_HEIGHT_TYPING.key)
+        compose.openSearch("Search settings").performTextInput(Keys.PROMPT_HEIGHT_TYPING.key)
         val slider = compose.onNodeWithTag("slider ${Keys.PROMPT_HEIGHT_TYPING.key}")
         slider.performTouchInput {
             down(center)
@@ -474,7 +475,7 @@ class SettingsScreenTest {
     @Test
     fun searchSkipsSettingsThatDontApply() {
         show(null)
-        compose.onNode(hasSetTextAction()).performTextInput(Keys.SEARCH_URL.key)
+        compose.openSearch("Search settings").performTextInput(Keys.SEARCH_URL.key)
         val row = hasText(Keys.SEARCH_URL.key) and !hasSetTextAction()
         compose.onNode(row, useUnmergedTree = true).assertDoesNotExist()
         compose.runOnIdle { config.set(Keys.SEARCH_ENGINE, "custom") }
@@ -495,40 +496,44 @@ class SettingsScreenTest {
         compose.onNodeWithText("Effects over home", substring = true).assertDoesNotExist()
         compose.onNode(hasScrollToKeyAction()).performScrollToIndex(0)
         for (q in listOf("crt", Keys.SHADER_OVER_APPS.key, "over other apps")) {
-            compose.onNode(hasSetTextAction()).performTextReplacement(q)
+            compose.openSearch("Search settings").performTextReplacement(q)
             compose.onNode(row).assertExists()
         }
-        compose.onNode(hasSetTextAction()).performTextReplacement("shaders")
+        compose.openSearch("Search settings").performTextReplacement("shaders")
         compose.onNode(row).performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
     }
 
     /**
-     * The search field is at the bottom, and its results go up from it, as home's suggestions do: the
-     * first one (the Shaders row, for "shaders") nearest the field, and a group's title over its rows.
+     * The search opens at the bottom, where the navigation bar was, and its results fill the list from
+     * the top, in reading order: the first one (the Shaders row, for "shaders") right under the title,
+     * and a group's title over its rows, all above the field.
      */
     @Test
-    fun searchResultsGoUpFromTheFieldAtTheBottom() {
+    fun searchResultsStartAtTheTop() {
         show(null)
-        val near = with(compose.density) { 40.dp.toPx() }
-        val field = compose.onNode(hasSetTextAction())
+        val frame = with(compose.density) { 700.dp.toPx() }
+        val field = compose.openSearch("Search settings")
         val box = field.fetchSemanticsNode().boundsInRoot
-        assertTrue("the search is at ${box.top}", box.top > with(compose.density) { 700.dp.toPx() } / 2)
+        assertTrue("the search is at ${box.top}", box.top > frame / 2)
         field.performTextInput("shaders")
         compose.waitForIdle()
-        // Where the field is now: a keyboard may have lifted the bar.
-        val typing = field.fetchSemanticsNode().boundsInRoot
+        // The title row: Back and the title, on one line.
+        val title = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         val first = compose.onNode(hasText("Shaders") and hasText("Effects over home", substring = true))
             .fetchSemanticsNode().boundsInRoot
-        assertTrue("the first result ends at ${first.bottom}, the field starts at ${typing.top}", first.bottom <= typing.top)
-        assertTrue("the first result ends at ${first.bottom}, far from ${typing.top}", first.bottom > typing.top - near)
+        // A group title has its own room above it.
+        val gap = with(compose.density) { 48.dp.toPx() }
+        assertTrue("the first result starts at ${first.top}, the title ends at ${title.bottom}", first.top >= title.bottom)
+        assertTrue("the first result starts at ${first.top}, far under the title at ${title.bottom}", first.top < title.bottom + gap)
 
         field.performTextReplacement(Keys.BACKUP_AUTO.key)
         compose.waitForIdle()
         val row = compose.onNode(hasText(Keys.BACKUP_AUTO.key) and !hasSetTextAction(), useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        val title = compose.onNode(hasText("Backup") and !hasSetTextAction()).fetchSemanticsNode().boundsInRoot
-        assertTrue("the group's title ends at ${title.bottom}, its row starts at ${row.top}", title.bottom <= row.top)
+        val group = compose.onNode(hasText("Backup") and !hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the group's title ends at ${group.bottom}, its row starts at ${row.top}", group.bottom <= row.top)
+        assertTrue("the group's title starts at ${group.top}, far under the title at ${title.bottom}", group.top < title.bottom + gap)
         val now = field.fetchSemanticsNode().boundsInRoot
         assertTrue("the row ends at ${row.bottom}, the field starts at ${now.top}", row.bottom <= now.top)
     }
@@ -545,7 +550,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Back up now").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasScrollToKeyAction()).performScrollToIndex(0)
-        compose.onNode(hasSetTextAction()).performTextInput("backup")
+        compose.openSearch("Search settings").performTextInput("backup")
         compose.onNode(
             hasText(Keys.BACKUP_AUTO.key) and !hasSetTextAction(),
             useUnmergedTree = true
@@ -589,7 +594,7 @@ class SettingsScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Source code").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Search settings").assertExists()
+        compose.onNodeWithContentDescription("Search settings").assertExists()
     }
 
     /** Catches the activities [action] would start, instead of opening them. */

@@ -4,7 +4,14 @@
 package com.mtwabpin.kolahal.ui
 
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
@@ -64,21 +72,28 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -232,16 +247,21 @@ fun BackButton(onClick: () -> Unit) {
 }
 
 /**
- * A Material screen page with a large top bar and a list. The top bar has [title], [subtitle] and
- * Back (calls [onBack]). It collapses as the list scrolls.
- * - [search], [actions] and [tabs] go in a bar at the bottom, within reach of a thumb ([PageBar]):
- *   the search and the actions in one row, and the tab row under it. A page with none of them has no bar.
- * - [floatingActionButton] floats above the bar. On a page whose bar has only [actions], it sits at
- *   the end of their row instead, so the bar is one short row.
+ * A Material screen page with a top bar and a list. The top bar has [title], Back (calls [onBack])
+ * and, on a tab page, [actions].
+ * - A page of its own has a large top bar, with [subtitle], that collapses as the list scrolls. Its
+ *   [actions] go in a bar at the bottom, within reach of a thumb ([PageBar]); [floatingActionButton]
+ *   then sits at the end of their row, so the bar is one short row. A page without actions has no bar.
+ * - A tab page ([tabs]: Settings, Scripts, Shaders, Feeds) has one line at the top, Back, the title
+ *   and the [actions], and the navigation bar ([FeatureTabs]) at the bottom. [search] is behind a
+ *   button that floats at the bottom end: a standard one alone, or a small one over the page's
+ *   floating button ([SearchButton]). The button puts the search field in the navigation bar's
+ *   place, focused, with the keyboard up ([OpenSearch]); the navigation bar and the floating buttons
+ *   are hidden while it is open. Its ✕, or Back once the keyboard is down, empties it and closes it.
+ *   A page with a [search] is laid out as a tab page, with or without [tabs].
  * - The list keeps the page's side margins, adds [top] and [bottom] padding beyond the bars, and
- *   spaces its rows with [verticalArrangement].
- * - [reverseLayout]: the list's first row is at the bottom, nearest the bar's search, and the rest
- *   go up from it, as home's suggestions do. For search results.
+ *   spaces its rows with [verticalArrangement]. On a tab page it also leaves room at its end for the
+ *   floating buttons, so the last row scrolls clear of them.
  * - Without [imePadding], the page stays full screen height while a keyboard shows. With it, the
  *   bottom bar sits on the keyboard.
  * - [fade] (1 to 0) fades the page background, its bars and navigation bar scrim. Settings uses it
@@ -259,7 +279,7 @@ internal fun GuiListPage(
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
-    search: (@Composable RowScope.() -> Unit)? = null,
+    search: PageSearch? = null,
     tabs: (@Composable () -> Unit)? = null,
     floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
@@ -268,16 +288,43 @@ internal fun GuiListPage(
     top: Dp = 8.dp,
     bottom: Dp = 32.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-    reverseLayout: Boolean = false,
     pinned: (@Composable () -> Unit)? = null,
     state: LazyListState? = null,
     listModifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    // A tab page; a page with a search (the Shaders tab in a test, without the tabs) is laid out as one.
+    val tabPage = tabs != null || search != null
     // Only actions in the bar: the floating button joins their row, at its end.
-    val fabInBar = actions != null && search == null && tabs == null && floatingActionButton != null
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val fabInBar = !tabPage && actions != null && floatingActionButton != null
+    // A tab page's search: open, and whether the field takes the focus as it shows (after the button).
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var focusSearch by remember { mutableStateOf(false) }
+    val searching = searchOpen && search != null
+    val keyboard = LocalSoftwareKeyboardController.current
+    val closeSearch: () -> Unit = {
+        search?.onQuery?.invoke("")
+        searchOpen = false
+        keyboard?.hide()
+    }
+    // With the keyboard up, Back hides it first (the keyboard takes it); then Back closes the search.
+    BackHandler(enabled = searching) { closeSearch() }
+    // A large bar that collapses as the list scrolls, or on a tab page a medium one kept collapsed, at a small bar's height.
+    val large = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val fold = with(LocalDensity.current) {
+        (TopAppBarDefaults.MediumFlexibleAppBarWithoutSubtitleExpandedHeight - TopAppBarDefaults.MediumAppBarCollapsedHeight).toPx()
+    }
+    val small = TopAppBarDefaults.pinnedScrollBehavior(
+        rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = -fold)
+    )
+    val scroll = if (tabPage) small else large
     val surface = MaterialTheme.colorScheme.surface
+    val faded = if (fade != null) Modifier.graphicsLayer { alpha = fade() } else Modifier
+    // How tall the floating buttons are, for the room the list leaves under its last row.
+    var fabHeight by remember { mutableIntStateOf(0) }
+    val fabRoom = with(LocalDensity.current) {
+        if (tabPage && !searching && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
+    }
     Scaffold(
         modifier = (if (imePadding) Modifier.imePadding() else Modifier)
             .then(if (fade != null) Modifier.drawBehind { drawRect(surface.copy(alpha = fade())) } else Modifier)
@@ -289,28 +336,64 @@ internal fun GuiListPage(
         ),
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
         topBar = {
-            LargeFlexibleTopAppBar(
+            if (tabPage) MediumFlexibleTopAppBar(
+                title = title,
+                navigationIcon = { BackButton(onBack) },
+                actions = actions ?: {},
+                scrollBehavior = scroll,
+                colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = surface),
+                modifier = faded,
+            ) else LargeFlexibleTopAppBar(
                 title = title,
                 subtitle = subtitle,
                 navigationIcon = { BackButton(onBack) },
                 scrollBehavior = scroll,
-                modifier = if (fade != null) Modifier.graphicsLayer {
-                    alpha = fade()
-                } else Modifier,
+                modifier = faded,
             )
         },
         bottomBar = {
-            Column(if (fade != null) Modifier.graphicsLayer { alpha = fade() } else Modifier) {
-                if (search != null || actions != null || tabs != null) PageBar(
-                    field = search,
+            Column(faded) {
+                if (tabPage) AnimatedContent(
+                    targetState = searching,
+                    transitionSpec = { fadeIn(tween(SEARCH_SWAP_MS)) togetherWith fadeOut(tween(SEARCH_SWAP_MS)) },
+                    label = "search",
+                ) { open ->
+                    val shown = search
+                    if (open && shown != null) OpenSearch(shown, focusSearch, onClose = closeSearch)
+                    else tabs?.invoke()
+                } else if (actions != null) PageBar(
                     actions = actions,
                     end = if (fabInBar) floatingActionButton else null,
-                    tabs = tabs,
                 )
                 bottomBar()
             }
         },
-        floatingActionButton = { if (!fabInBar) floatingActionButton?.invoke() },
+        floatingActionButton = {
+            if (!tabPage) {
+                if (!fabInBar) floatingActionButton?.invoke()
+            } else AnimatedVisibility(
+                visible = !searching,
+                enter = fadeIn(tween(SEARCH_SWAP_MS)),
+                exit = fadeOut(tween(SEARCH_SWAP_MS)),
+            ) {
+                Column(
+                    Modifier.onSizeChanged { fabHeight = it.height },
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (search != null) SearchButton(
+                        search.label,
+                        small = floatingActionButton != null,
+                        onClick = {
+                            focusSearch = true
+                            searchOpen = true
+                        },
+                        modifier = faded,
+                    )
+                    floatingActionButton?.invoke()
+                }
+            }
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize()) {
             // With a pinned item, the bar padding goes above that item instead of inside the list.
@@ -320,9 +403,8 @@ internal fun GuiListPage(
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
                     top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
-                    bottom = padding.calculateBottomPadding() + bottom,
+                    bottom = padding.calculateBottomPadding() + fabRoom + bottom,
                 ),
-                reverseLayout = reverseLayout,
                 verticalArrangement = verticalArrangement,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -334,6 +416,12 @@ internal fun GuiListPage(
         }
     }
 }
+
+/** How far a floating button sits above the bar under it, as Material's scaffold places it. */
+private val FAB_SPACING = 16.dp
+
+/** How long the navigation bar and the open search take to swap, fading. */
+private const val SEARCH_SWAP_MS = 150
 
 /**
  * Shows [TerminalViewModel.notice] as a snackbar. Each new notice shows once.
@@ -705,6 +793,8 @@ internal fun fieldColors() = TextFieldDefaults.tonalColors().copy(
 /**
  * A page's search field: one line, with the search icon in front and [placeholder] while it is empty.
  * - [clear]: the name of the × button. It shows while there is text, and empties the field. Null: no button.
+ * - [onClear]: what × does instead. It then shows even while the field is empty: an open search's ×
+ *   closes it ([OpenSearch]).
  * - [keyboardOptions]: for example, a Search key on the keyboard.
  */
 @Composable
@@ -714,6 +804,7 @@ internal fun SearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     clear: String? = null,
+    onClear: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     TextField(
@@ -724,8 +815,8 @@ internal fun SearchField(
         singleLine = true,
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-        trailingIcon = if (clear != null && query.isNotEmpty()) {
-            { LabeledIconButton(R.drawable.ic_close, clear, onClick = { onQuery("") }) }
+        trailingIcon = if (clear != null && (query.isNotEmpty() || onClear != null)) {
+            { LabeledIconButton(R.drawable.ic_close, clear, onClick = onClear ?: { onQuery("") }) }
         } else null,
         keyboardOptions = keyboardOptions,
         modifier = modifier,

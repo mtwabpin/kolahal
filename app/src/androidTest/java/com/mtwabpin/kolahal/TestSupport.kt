@@ -8,8 +8,14 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -68,6 +74,21 @@ fun ComposeTestRule.waitForNode(matcher: SemanticsMatcher, ms: Long = 5_000) =
         "nothing shown is ${matcher.description}",
         ms
     ) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+
+/**
+ * A tab page's search field ([tag]), opened first by its button ([label]: "Search shaders") as a tap
+ * does (com.mtwabpin.kolahal.ui.SearchButton). A search already open is left as it is.
+ */
+fun ComposeTestRule.openSearch(label: String, tag: String = "page-search"): SemanticsNodeInteraction {
+    val field = hasTestTag(tag) and hasSetTextAction()
+    if (onAllNodes(field).fetchSemanticsNodes().isEmpty()) {
+        val button = hasContentDescription(label) and hasClickAction()
+        waitForNode(button)
+        onNode(button).performClick()
+        waitForNode(field)
+    }
+    return onNode(field)
+}
 
 /** Waits up to [ms] for [text] on screen, or text holding it with [substring] ([waitFor]). */
 fun ComposeTestRule.waitForText(text: String, substring: Boolean = false, ms: Long = 5_000) =

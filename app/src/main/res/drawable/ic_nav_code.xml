@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "code" (Apache License 2.0), from the app's font (tools/material-symbols.sh). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M193 -479 348 -324Q359 -313 359 -296.0Q359 -279 348 -268.0Q337 -257 320 -257.0Q303 -257 292 -268L108 -452Q102 -458 99.5 -465.0Q97 -472 97 -480.0Q97 -488 99.5 -495.0Q102 -502 108 -508L292 -692Q304 -704 320.5 -704.0Q337 -704 349 -692.0Q361 -680 361 -663.5Q361 -647 349 -635ZM767 -481 612 -636Q601 -647 601 -664.0Q601 -681 612 -692.0Q623 -703 640 -703.0Q657 -703 668 -692L852 -508Q858 -502 860.5 -495.0Q863 -488 863 -480.0Q863 -472 860.5 -465.0Q858 -458 852 -452L668 -268Q656 -256 640 -256.5Q624 -257 612 -269.0Q600 -281 600 -297.5Q600 -314 612 -326Z" />
+    </group>
+</vector>

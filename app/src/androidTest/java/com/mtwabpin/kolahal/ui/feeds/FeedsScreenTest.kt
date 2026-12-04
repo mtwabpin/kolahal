@@ -1,6 +1,7 @@
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertCountEquals
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -147,12 +150,6 @@ class FeedsScreenTest {
     /** How often [f] is fetched, as its row says it. */
     private fun every(f: Feed) = "every " + CommandParsing.formatInterval(f.intervalMin)
 
-    /** The subscriptions line under the title, as the screen counts them. */
-    private fun subtitle(): String {
-        val all = repo.all()
-        return "${all.size} feed${if (all.size == 1) "" else "s"}"
-    }
-
     /** The on/off switch of the feed titled [title], at its row's end: a screen reader hears its name. */
     private fun switchOf(title: String) =
         compose.onNode(hasContentDescription(title) and isToggleable())
@@ -180,23 +177,32 @@ class FeedsScreenTest {
         }
     }
 
-    /** With no feeds, the tab says how to start, and Add a feed opens the box for an address. */
+    /**
+     * With no feeds, the tab says how to start, Refresh all and Export OPML (in the title row's menu)
+     * can't be used, and Add a feed opens the box for an address.
+     */
     @Test
     fun withNoFeedsItSaysHowToStart() {
         assumeTrue("no feeds of the phone's own", repo.all().isEmpty())
         show()
         compose.waitForText("No feeds yet", substring = true)
-        compose.onNodeWithText("RSS · Atom").assertExists()
         compose.onNodeWithContentDescription("Refresh all").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Export OPML").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Export OPML")
+        // The page's own Import OPML row says what OPML is; the menu's item is the word alone.
+        compose.onNode(hasText("Export OPML") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasText("Import OPML") and hasClickAction() and !hasText("another feed reader", substring = true))
+            .assertIsEnabled()
+        // The menu is a focused popup: Back closes it.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitFor("the menu is still open") { compose.onAllNodesWithText("Export OPML").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Add a feed").performClick()
         compose.onNodeWithText("Feed URL").assertExists()
     }
 
     /**
-     * A feed's row says how often it is fetched, and whether its notifications are on; the title
-     * line counts the feeds, and the tab is just "Feeds": the reading, and what is unread, are the
-     * Feeds window's.
+     * A feed's row says how often it is fetched, and whether its notifications are on; the tab is
+     * just "Feeds": the reading, and what is unread, are the Feeds window's.
      */
     @Test
     fun aFeedShowsItsSchedule() {
@@ -208,7 +214,6 @@ class FeedsScreenTest {
         compose.waitForText(every(f))
         compose.waitForText("${every(n)} · notifications on")
         compose.onAllNodesWithText("2 / 3").assertCountEquals(0)
-        compose.waitForText(subtitle())
         compose.onAllNodesWithText("Feeds · ", substring = true).assertCountEquals(0)
         compose.onNodeWithContentDescription("Refresh all").assertIsEnabled()
     }
@@ -460,7 +465,13 @@ class FeedsScreenTest {
     fun theFeedsSettingsAreInTheTab() {
         show()
         val title = "Mark existing posts read when subscribing"
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(title))
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText(title))
+        // The list runs on under the navigation bar, where a tap lands on the bar: on until the row is above it.
+        val barTop = compose.onNode(hasTestTag("feature-tabs")).fetchSemanticsNode().boundsInRoot.top
+        val over = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.bottom - barTop
+        if (over > 0f) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over + 1f) }
+        compose.waitForIdle()
         assertFalse(config[Keys.FEEDS_BACKLOG_READ])
         compose.onNodeWithText(title).performClick()
         compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }

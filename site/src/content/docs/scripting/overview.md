@@ -123,7 +123,7 @@ A script that draws a [full-screen screen](/scripting/api/#screens) belongs to t
 says **TTY style only** and has no **Run**, and home doesn't suggest its name. Typed in full, the
 name still runs it.
 
-The arrow on a card shows its details. The arrow in the bar at the bottom, after **Sort**, shows the details of all cards. The
+The arrow on a card shows its details. The arrow at the top, after **Sort**, shows the details of all cards. The
 details are, from the top:
 
 - its status line and description.
@@ -144,8 +144,8 @@ details are, from the top:
 A pill is filled in the theme's color when it is on and faded when it is off. Tap a pill to switch
 it. While the details are open, the pill next to the summary is hidden: the lines have the buttons.
 
-In the bar at the bottom, above the tabs, are the search field, **Filters**, **Sort** and the arrow for all details. While you
-type, the bar sits on the keyboard.
+At the top, beside the title, are **Filters**, **Sort** and the arrow for all details. The search button sits over
+**Add script**: tap it and the search field takes the navigation bar's place, on the keyboard. ✕ empties it and closes it.
 
 - **Search** finds a script by its name, title, description, author or tags.
 - **Filters** (the sliders) opens the filter chips, in groups:
