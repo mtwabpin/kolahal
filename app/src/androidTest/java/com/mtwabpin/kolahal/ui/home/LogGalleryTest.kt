@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.PictureTool
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogEntry
@@ -62,6 +63,7 @@ import java.security.MessageDigest
  * Instrumentation arguments draw them in another theme (tools/site-pictures.sh): `theme` (a theme's
  * name; Kolahal's default without it) and `light` (`true` for the theme's light version).
  */
+@PictureTool
 @RunWith(AndroidJUnit4::class)
 class LogGalleryTest {
     @get:Rule

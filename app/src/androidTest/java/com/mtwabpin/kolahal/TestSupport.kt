@@ -33,6 +33,15 @@ import org.junit.Assert.assertTrue
  */
 
 /**
+ * A test that draws pictures for people and tools (the website's, a design's), not a check of
+ * behavior. A run of the whole suite leaves these out (tools/device-tests.sh, `notAnnotation`);
+ * a run that names the class or test runs them.
+ */
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class PictureTool
+
+/**
  * Looks at [check] every 50 ms until it holds or [ms] have passed, then once more: a slow moment
  * at the deadline doesn't fail what holds a moment later. Whether it held.
  */

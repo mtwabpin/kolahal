@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.PictureTool
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -88,15 +89,15 @@ import java.time.ZoneOffset
  * - A clock shows the time of the run. Countdowns and events are set from the time of the run.
  * - No script runs, nothing is stored, and nothing is fetched.
  *
- * The pictures go to the app's own files on the device, with a list of them (`manifest.json`):
- *
- *     adb pull /sdcard/Android/data/com.mtwabpin.kolahal.debug/files/gallery
+ * The pictures go to the app's own files on the device, a folder for each test, with a list of
+ * them (`manifest.json`).
  *
  * The website's pictures ([theGuidesExamplesAreDrawnAndSaved], [thePageIsDrawnAndSaved]) take
  * instrumentation arguments, so they can be drawn again in another theme (tools/site-pictures.sh):
  * `theme` (a theme's name; Kolahal's default without it), `light` (`true` for the theme's light
  * version) and `look` (one look for every card; without it each card has its [siteLook]).
  */
+@PictureTool
 @RunWith(AndroidJUnit4::class)
 class WidgetGalleryTest {
     @get:Rule
@@ -161,10 +162,6 @@ class WidgetGalleryTest {
     }
 
     private var shown by mutableStateOf<Shot?>(null)
-
-    /** Every card is drawn, one after the other, and each is saved as a picture. */
-    @Test
-    fun everyCardIsDrawnAndSaved() = draw(kinds() + readyMade(), "gallery")
 
     /**
      * Every card in each look ([WidgetLook]), saved in `files/gallery-looks` as
