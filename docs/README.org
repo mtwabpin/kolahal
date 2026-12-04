@@ -7,7 +7,7 @@ website and user guide are in =site/= (https://mtwabpin.github.io/kolahal/).
 - [[file:developing.org][developing.org]]: building, the architecture, the repository layout and the usual changes.
 - [[file:codebase-guide.org][codebase-guide.org]]: a guided tour of the app's code, how its parts fit together and why.
 - [[file:tasks.org][tasks.org]]: work we plan to do, not yet started.
-- [[file:widgets-design.org][widgets-design.org]]: the design proposal the programmable widgets were built from.
+- [[file:widgets-design.org][widgets-design.org]]: the design of the programmable widgets, with its decisions and reasons.
 - [[file:tty-architecture.md][tty-architecture.md]]: the design of the TTY home style, with the maintainer's decisions first;
   [[file:tty.org][tty.org]] tracks its work, step by step.
 - [[file:pictures.org][pictures.org]]: how every picture outside the app is made (scenes, captures, the store's and the

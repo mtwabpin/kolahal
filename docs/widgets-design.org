@@ -1,4 +1,4 @@
-#+TITLE: Programmable widgets: a design proposal
+#+TITLE: Programmable widgets: the design
 #+SUBTITLE: Widgets that scripts fill and Kolahal draws
 #+STARTUP: content
 #+OPTIONS: toc:2 ^:{}
@@ -7,26 +7,17 @@
 
 * How to read this
 
-This is the proposal that the widgets were built from. It was written on 14 November 2026 against
-the =0.5.8= branch (commit =5dbb9dd9=), and checked against =0.5.17= on 22 November 2026. Phases
-1 to 3 are built, but for the few parts that [[*Not built yet][Not built yet]] lists. Phase 4 was
-dropped. Where this document and the code disagree, the code wins.
+The widgets were built from a design written in November 2026. This file keeps what still holds
+of it: what is built, the decisions with their reasons, and the rules the code follows. Where this
+document and the code disagree, the code wins.
 
-- [[*What is built][What is built]] marks what is in the code now, and where the code went another way.
-- [[*Summary][Summary]] is the whole idea on one page, as it was proposed.
-- [[*Decisions][Decisions]] answers the eight design questions, each with its reasons. Each says
-  what the code does; where the code went another way, a clause says what the proposal said.
-- [[*The catalog][The catalog]] lists what to choose from: 12 widget kinds and 24 ready-made widgets.
-- [[*What changed in the code][What changed in the code]] names the files.
-- [[*Phased plan][Phased plan]] says what was built in which order.
-- [[*Open questions][Open questions]] were for the owner. Each has its answer.
+- [[*What is built][What is built]] says what is in the code, and where the code went another way.
+- [[*Decisions][Decisions]] answers the design questions, each with its reasons.
+- [[*The catalog][The catalog]] lists the fourteen widget kinds and the sizes each is made for.
+- [[*Backups][Backups]] says what a backup holds of the widgets.
 
 * What is built
 
-This is the state of =0.5.17=, checked on 22 November 2026.
-
-- This section says what exists. So do the =Built= columns of the two tables in
-  [[*The catalog][the catalog]], and the =built= tag on the catalog's headings.
 - The user's guide is =site/src/content/docs/guides/widgets.mdx=, and the reference for scripts is
   the Widgets section of =site/src/content/docs/scripting/api.mdx=. The library scripts are in
   =app/src/main/assets/library/=.
@@ -49,14 +40,14 @@ As designed:
 - *Runs from the page*: one when a widget is placed, one when the page shows old content, and
   =refresh= while the card can be seen. They share one queue per script with the pinned line's
   refresh.
-- *Kinds*: all 12. A script can use 11 of them; =media= is Kolahal's own.
+- *Kinds*: all 14. A script can use 13 of them; =media= is Kolahal's own.
 - *Taps*: ~{ args }~ runs the script again, ~{ url }~ opens a link, ~page = "log"~ turns home
   to the log, and a card with no =tap= refreshes. Each item starts at most one run in 2 seconds.
 - *Built-in widgets*: all 7 (Battery and network, Shortcuts, Now playing, Todos, Agenda, Reminders,
   Notes).
-- *Ready-made widgets*: all 24 of the catalog. Live score is two scripts, =cricket.js= and
+- *Ready-made widgets*: the table below. Live score is two scripts, =cricket.js= and
   =football.js=.
-- *Phase 3*: the =image= kind; read functions for scripts (=todos.list=, =todos.setDone=,
+- *More data for scripts*: the =image= kind; read functions for scripts (=todos.list=, =todos.setDone=,
   =notes.list=, =reminders.list=, =calendar.events=, =feeds.unread=), each behind its own =@uses=
   item; styles in a few text fields.
 - *Several widgets from one script*, up to 6 ([[src:widgets/WidgetRef.kt::data class WidgetRef][WidgetRef]]).
@@ -136,9 +127,9 @@ Built, and not in the design:
   (=widgets.agenda-days=).
 - *More library widgets*: Daily counter (=counter.lua=, =buttons=), Screen time (=screen-time.lua=,
   =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data this month
-  (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), and four templates
-  (=template-widget=, =template-widget-list=, and each in JavaScript). With the catalog's, 23
-  library scripts and 4 templates have a widget.
+  (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
+  and four templates (=template-widget=, =template-widget-list=, and each in JavaScript). With the
+  ones in the table below, 24 library scripts and 4 templates have a widget.
 - *Example cards in the script editor.* The editor's API reference draws a card of every kind from
   its example code ([[src:ui/reference/ReferenceExamplesWidgets.kt::internal object ReferenceExamplesWidgets][ReferenceExamplesWidgets]]).
 - *A Widget chip* in the library screen of Scripts
@@ -189,9 +180,8 @@ Where each ready-made widget is in the code:
 - *The icon.* The description's =icon= shows only in the looks that have room for it: Bold and
   Split for =stat=, Split for =countdown=, Shape for =stat= and =text=. A Plain or Tonal card has
   no badge. A row's, a button's and a switch's own =icon= show in every look.
-- *Default =staleAfter=*: one hour for every script, and 60 seconds for =toggles=. The design had
-  twice the script's interval.
-- *States.* A card has fewer states than the design's table: no "refreshing" sign, no Offline, no
+- *Default =staleAfter=*: one hour for every script, and 60 seconds for =toggles=.
+- *States.* A card has no "refreshing" sign, no Offline, no
   "Needs a key", no "Internet is off", and no Retry or Open script button. Without content a failed
   card shows the error's first line. A card with nothing stored shows the loading shape for 20
   seconds at most, then "Nothing to show".
@@ -230,44 +220,6 @@ Where each ready-made widget is in the code:
 - *The picker* lists Kolahal's own widgets as plain rows: a name, the kind and the start size, with
   no drawn sample.
 
-** Not built yet
-
-- The =app= action of a tap (~{ app = "com.example" }~).
-- =widget add <script>= and =widget rm <script>=. =widget add= opens the picker.
-- Library scripts that you haven't added, in the picker. It lists the scripts you have.
-- The "Widget" pill and filter chip in the Scripts list. The library has a Widget chip.
-- A preview of a script's own widget in the script editor.
-- Screen reader actions on a card of the widgets page (Refresh, Resize and move, Remove). Arrange
-  widgets has actions to move, resize and remove each widget.
-- Not in the design, and still to do in =docs/tasks.org= ("Widgets: what is left after looks and
-  placing anywhere"): dragging on the widgets page itself, and =widget look <name> <look>= at the
-  prompt.
-
-Phase 4 was dropped.
-
-* Summary
-
-- *What it is.* A script calls =widget.show{…}= with a small description: "a big number 24°C, the
-  label Sunny, two smaller numbers". Kolahal checks the description and draws it as a card, in
-  Material 3 Expressive, on the widgets page.
-- *No UI code from scripts.* A script picks one of a fixed set of /kinds/ (stat, list, chart, …)
-  and fills in its fields. Kolahal owns every pixel, every color and every tap.
-- *Where.* On Kolahal's own widgets page, beside other apps' widgets. Not on other launchers'
-  home screens.
-- *How data moves.* The script runs in =:script=, as every script does. Kolahal stores the checked description
-  in =kolahal.db=. The main process reads it and draws. The main process never waits for a script.
-- *Refresh.* The script's own timers and events (=@every=, =@at=, =@on=), a tap, and "the page is
-  showing and the content is old". Clocks and countdowns tick in Kolahal, with no script run.
-- *Taps.* A tap runs /the same script/ again with arguments, or opens a web link. A script can
-  never put a terminal command behind a tap. Commands you pick yourself live in a built-in
-  Shortcuts widget.
-- *Permission.* Placing a widget is the permission, like pinning a status line. No script places
-  itself. Everything else uses the access a script already has (=@uses=, internet, secrets).
-- *Two feeders, one renderer.* The same cards can also be filled by Kolahal itself, for data that
-  must be live or that scripts may not touch (now playing, battery, todos, your own commands).
-- *First build.* 6 kinds and 11 ready-made widgets. 7 of the 11 were library scripts that
-  existed and gained one =widget.show= call.
-
 * Words used here
 
 | Word            | Meaning                                                                                  |
@@ -281,49 +233,6 @@ Phase 4 was dropped.
 | placed          | The user added the widget to the widgets page.                                           |
 | look            | How Kolahal draws a placed widget: Plain, Tonal, Bold, Split, Shape, Poster, Next, Stack, Now. |
 | role            | A color by meaning, not by value: =accent=, =good=, =warn=, =bad=, =info=, =link=, =muted=, =text=. |
-
-* What existed before widgets, and what it meant for the design
-
-These facts come from the code as it was on 14 November 2026, before widgets. Each one limited or
-helped the design. Most still hold; where one changed, its line says so.
-
-- *The widgets page* is a Compose page beside the log ([[src:ui/widgets/HostedWidgets.kt::fun WidgetPanel][WidgetPanel]]).
-  - It lays widgets out in 12 columns, with a height in dp for each ([[src:widgets/WidgetModel.kt::object WidgetLayout][WidgetLayout]]).
-    It has no cells. Then it filled rows in order (=WidgetFlow=); since 0.5.15 each widget has a
-    column and a top ([[src:ui/widgets/HostedWidgets.kt::internal fun WidgetGrid][WidgetGrid]]).
-  - A placed widget is a [[src:widgets/WidgetModel.kt::data class PlacedWidget][PlacedWidget]]: an AppWidget id and a provider. The stored form
-    ([[src:widgets/WidgetModel.kt::object WidgetCodec][WidgetCodec]]) drops a line whose provider has no =/=.
-  - The pager keeps the widgets page composed while the log shows (~beyondViewportPageCount = 1~
-    in =HomePager=). So "the page is composed" does not mean "the user sees it".
-- *Status lines* were the nearest thing to a widget ([[src:data/StatusLines.kt::object StatusLines][StatusLines]]).
-  - =status(text, opts)= stores a line by script name in the =kv= table.
-  - It shows at the top of home only after the user pins the script. No script pins itself.
-  - =opts.refresh= runs the script again while the line shows, as unique work that is never
-    queued twice ([[src:script/ScriptScheduler.kt::fun refreshPinned][refreshPinned]]). A failing refresh reports its error once.
-  - The design below copies this pattern for widgets.
-- *Taps from scripts are narrow on purpose.*
-  - A script's log line keeps only =url=, =image=, =copy=, =mono= and =gap= ([[src:script/HostApi.kt::private fun safeCtx][safeCtx]]). The
-    =run= key is dropped, so a script can't plant a one-tap command.
-  - Buttons under a line (=ctx.actions=) run only the same script again, with arguments and
-    =event.name= ="action"= ([[src:terminal/TerminalViewModel.kt::fun runLineAction][runLineAction]]).
-  - =launcher.run= works only in a run the user started, needs =@uses commands=, and refuses
-    sensitive commands. =torch=, =volume=, =dnd=, =media=, =todo=, =note=, =remind= and =widget=
-    are all sensitive ([[src:commands/InstantRun.kt::fun isSensitive][InstantRun.isSensitive]], [[src:commands/ControlSpecs.kt::val SENSITIVE][ControlSpecs.SENSITIVE]]).
-- *Scripts can't see the main process.* =MediaRepository.nowPlaying=, =DeviceStatus.status= and
-  =UnlockCounter.today= are flows in the main process. A script reads the battery and the network
-  itself (=device.battery()=, =device.network()=). It can't read what is playing.
-- *Scripts had no call for Kolahal's own lists*: todos, notes, reminders, the calendar, or the
-  built-in feed reader. Phase 3 added them, each behind its own =@uses= item.
-- *Timers have a floor.* =@every= can't run more often than every 15 minutes (WorkManager). A
-  script can't tick a clock.
-- *Access is checked in code.* =internet= is on when the code mentions =http=, =rss=, =url=,
-  =image= or =launcher.run=. The words =status= and =notify= switch on other items
-  ([[src:script/ScriptMeta.kt::fun usesInternet][ScriptMeta]]). So a description must not use fields named =status= or =notify=.
-- *The GUI kit is there.* =GuiTheme= builds a Material scheme from the terminal palette, in its dark
-  and light version ([[src:ui/theme/GuiTheme.kt::fun schemeFrom][schemeFrom]]). Material 3 (=1.5.0-rc01= then, =1.5.0=
-  now) has the Expressive parts this design names. They were checked in the library's sources: =LoadingIndicator=,
-  =LinearWavyProgressIndicator=, =CircularWavyProgressIndicator=, =ButtonGroup=, =ToggleButton=,
-  =MaterialShapes= with =toShape()=.
 
 * Decisions
 
@@ -362,8 +271,8 @@ Three parts: a directive, a call and a description.
 #+end_example
 
 - It says "this script has a widget". The widget picker lists the script, with the kind and the
-  size. (The design had the picker draw a sample of the kind; it shows a plain row.)
-- =<kind>= is the default kind: one of the 11 a script can use. With any other word the script
+  size.
+- =<kind>= is the default kind: one of the 13 a script can use. With any other word the script
   has no widget.
 - =<size>= is the size it gets when placed: =1x1=, =2x1=, =2x2=, =4x1=, =4x2= or =4x4=. Without
   one, or with a word that is no size, the kind's default is used
@@ -372,7 +281,7 @@ Three parts: a directive, a call and a description.
   for nothing.
 - Without this line, =widget.show= is an error that says to add it. This is the rule =@uses= has.
 - A script has one =@widget= line, and its widget can be placed up to 6 times, each with its own
-  options. See [[*Open questions][Open questions]].
+  options.
 
 *** The calls
 
@@ -410,14 +319,15 @@ Every kind takes these fields. All are optional.
 | =tap=        | an action            | What a tap on the card does. Default: refresh. See [[*4. Interaction][Interaction]].         |
 | =staleAfter= | seconds, 60 to 604800 | How long the content counts as current. Default: one hour; 60 seconds for =toggles=. |
 | =refresh=    | seconds, 10 to 3600  | Run again this often while the card can be seen. The same limits as =status=.                 |
-| =note=       | text, up to 16       | A few words on a large card's last line, in the card's color: "Done today". (Not in the design.) |
+| =note=       | text, up to 16       | A few words on a large card's last line, in the card's color: "Done today".                    |
 | =badge=      | text, up to 8        | A pill at the top: "3", "live". Not on =buttons= or =toggles=; left out at 1×1, in Poster, on a card that is one shape and on a cropped picture. (0.5.22; =versus= since 0.5.17.) |
 | =footer=     | text, up to 60       | Quiet words on a large card's last line, after the note and before the age, cut first. Doesn't turn the card Plain. (0.5.22.) |
 
 A =staleAfter= or =refresh= outside its range is held at the nearer end; 0 or less counts as left
 out.
 
-Each kind adds its own fields. They are in [[*Widget kinds][the catalog]].
+Each kind adds its own fields. They are in the reference (=scripting/api.mdx=, Kinds and their
+fields).
 
 Rules for every description:
 
@@ -431,9 +341,9 @@ Rules for every description:
   characters: neither is ever cut. The whole description is at most 32 KB, as JSON.
 - *Left out.* A field with no value (=nil=, =null=, =undefined=) counts as left out.
 - *Plain text, with a few exceptions.* Styles from =fmt= are removed. Seven fields keep bold,
-  italic, underline, strike and color roles ([[src:widgets/WidgetParser.kt::val STYLED][WidgetParser.STYLED]]):
+  italic, underline, strike and color roles ([[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]):
   a text's =text= and =caption=, a list row's =title=, =detail= and =trailing=, a stat's =label=
-  and a picture's =caption=. The design had plain text only, and styles in phase 3.
+  and a picture's =caption=.
 - *Capitals.* A label (a card's, a lead's, a bar's, a button's, a switch's, a caption, a row's
   =detail=, =empty=, =reached=, a chart's =labels=) starts with a capital, whatever the script
   wrote. Titles, values, units and =text= stay as written.
@@ -562,7 +472,7 @@ A library script that gains a widget keeps working on a version without widgets:
 
 Two scopes, keyed by the widget's key ([[src:widgets/WidgetRef.kt::val key][WidgetRef.key]]):
 the script's name for its first widget (=weather=), and the name with an id for a further one
-(=weather#2=). The design keyed them by script name, and left room for this.
+(=weather#2=).
 
 - =widget=: the description, as checked JSON with a format number.
 - =widget.meta=: written by Kolahal, never by the script: when the content was last set, when a
@@ -582,7 +492,7 @@ Rules:
   (=weather Paris= typed at the prompt) changes nothing on the card.
 - A card says "Failed" after a failed ="widget"= run or a failed run that a tap on it started.
   A failed timer, daily, event or typed run shows its error in the log only, and leaves the card
-  alone. (The design had timer, daily and event runs fail the card too.) The next =widget.show=
+  alone. The next =widget.show=
   clears the error.
 - The state is a cache. It may hold private text, and a run makes it again. So it does not go
   into backups (see [[*Backups][Backups]]).
@@ -621,8 +531,7 @@ view model read the log again. Widgets get their own message and their own count
 | An option changed          | A value set on the widget's settings page, in the script's sheet or with =script set=: the placed widgets that read it run. | ="widget"=              |
 | A switch turned on         | An access switch of the script was allowed: its placed widgets run, so a card that the switch had stopped is filled at once. | ="widget"=              |
 
-The design had a "Refresh" item in a menu on the card. There is no menu: a long-press opens
-Arrange widgets, and a tap on a card with no =tap= refreshes it.
+A card has no menu: a long-press opens Arrange widgets, and a tap on a card with no =tap= refreshes it.
 
 - "In view" means: the pager has settled on the widgets page, and home is on screen. Being
   composed is not enough, because the pager keeps the page composed beside the log.
@@ -638,8 +547,7 @@ Arrange widgets, and a tap on a card with no =tap= refreshes it.
 - The script's own =log()= lines /are/ still logged in these runs. A library script skips them
   when =event.name= is ="widget"=. This is the rule pinned lines have, so there is one rule.
 - Default =staleAfter=: one hour, and 60 seconds for =toggles=
-  ([[src:terminal/WidgetActions.kt::internal object WidgetAge][WidgetAge]]). The design had twice
-  the script's interval, and 26 hours for daily times. So a library script with a longer timer
+  ([[src:terminal/WidgetActions.kt::internal object WidgetAge][WidgetAge]]). A library script with a longer timer
   sets its own: =weather= and =hn= say two hours, =exchange= 12 hours.
 
 A script with no timer at all is a good widget: it runs only when you look at it, so it uses no
@@ -672,10 +580,9 @@ made smaller for it.
 | The script has no =@widget=    | "Script has no widget now". A tap opens Scripts. No run is asked for.                                   |
 | Nothing to show (=widget.clear=) | "Nothing to show".                                                                                    |
 
-The design had more, and these are not built: a small sign in the corner while a card with content
-refreshes, a tap on the footer to try again, Retry and Open script buttons on a failed card,
-"Offline · 2 h ago", "Needs WAQI_TOKEN" with Add key, and "Internet is off for this script" with
-Allow. Such a run fails, and the card shows its error.
+There is no sign while a card with content refreshes, no Retry or Open script button, and no
+state for being offline, a missing key or the internet switch: such a run fails, and the card
+shows its error.
 
 The words come from Kolahal, never from the script, except the content and the error's first line.
 
@@ -689,7 +596,7 @@ An /action/ is a small table with exactly one of these:
 |---------------------------+-----------------------------------------------------------------------------------------------+-------------|
 | ~{ args = "add 1" }~      | This script runs again with these arguments, split at spaces. =event.name= is ="action"=. =args= may be empty. | Built |
 | ~{ url = "https://…" }~   | The web link opens. At most 2000 characters; a longer one is an error, never cut.             | Built       |
-| ~{ app = "com.example" }~ | The app opens. Needs =@uses apps=. Never an app in the private space.                         | Not built (phase 2) |
+| ~{ app = "com.example" }~ | The app opens. Needs =@uses apps=. Never an app in the private space.                         | Not built           |
 
 Both =args= and =url=, or neither, is an error.
 
@@ -755,8 +662,7 @@ A =toggles= widget shows switches. Each has =on= (true or false) and a =tap= wit
 2. The script runs with the arguments. It changes the thing (=device.setDnd(…)=) and calls
    =widget.show= with the new state.
 3. The switch takes the new state. It stops waiting when the run ends, also when it failed, or
-   after 10 seconds with no answer, and shows the state it had. (The design had the card say the
-   run failed after 10 seconds.) A switch that waits takes no second tap, and a tap within 2
+   after 10 seconds with no answer, and shows the state it had. A switch that waits takes no second tap, and a tap within 2
    seconds of the last one on it starts no run.
 
 Kolahal never guesses the new state. The script reports it.
@@ -803,15 +709,13 @@ know from home screens. One cell is 3 columns.
 - The card draws for the box it gets, not for the size it asked for. Each kind has three layouts:
   small, wide and large, chosen from the measured box
   ([[src:widgets/WidgetSizes.kt::fun box][WidgetSizes.box]]): large from 150 dp tall, else wide
-  from 150 dp wide, else small. Each kind says what it leaves out when it is small (the catalog
-  lists it). What is left out is still read by a screen reader.
+  from 150 dp wide, else small. Each kind leaves things out when it is small. What is left out is still read by a screen reader.
 
 *** One page, one list
 
 - Script widgets, built-in widgets and app widgets share one placed list and one
   [[src:ui/widgets/HostedWidgets.kt::internal fun WidgetGrid][WidgetGrid]]. You can put the weather card
-  beside another app's clock. The design had them flow in rows in order (=WidgetFlow=); since
-  0.5.15 each has a column and a top ([[*Built][Built]]).
+  beside another app's clock. Each has a column and a top ([[*Built][Built]]).
 - A =PlacedWidget= whose provider is a source has no AppWidget id, and it is not "pending". Its
   =source= is read from the provider field, which holds the source:
 
@@ -864,7 +768,7 @@ The widget picker has a first section, *Kolahal*, above the apps
 
 Picking an entry places the widget at once, at the end of the page, and opens Arrange widgets with
 it chosen. Each entry is a plain row: its name, its kind ("Built-in" for Kolahal's own) and the
-size it starts with. The design had a drawn sample of the kind. =widget add= opens the picker;
+size it starts with. =widget add= opens the picker;
 =widget add <script>= and =widget rm <script>= are not built. =widget= is a sensitive command, so
 a script can't run it.
 
@@ -879,14 +783,14 @@ a script can't run it.
   [[src:ui/widgets/WidgetKinds.kt::internal fun roleColor][roleColor]]: its =color=, or the accent.
 - Each look sets the card's colors: Plain is =surfaceContainerHigh=, and Tonal is the container of
   the card's color, with lighter rows and chips ([[src:ui/widgets/WidgetLooks.kt::val LocalWidgetLook][WidgetLooks.kt]]).
-- Text uses the GUI's typeface, as Settings and Scripts do. See [[*Open questions][Open questions]].
+- Text uses the GUI's typeface, as Settings and Scripts do.
 
 *** Expressive shapes and motion
 
 | Where                    | What                                                                                                   |
 |--------------------------+--------------------------------------------------------------------------------------------------------|
 | The card                 | A =Surface= with large round corners (28 dp; 24 dp for a small box). Split's tiles have 28 dp outside and 8 dp inside, 4 dp apart; with Widget corners set, the chosen corner outside and that less the 4 dp inside (8 dp at most), no more than half a tile's shorter side (=SplitCorners=). |
-| The icon                 | Drawn only by some looks: a cookie with the icon beside a Bold stat's value, the icon by the title in a Split stat or countdown, and a shape with the icon (or the title's first letter) in a Shape stat or text. A Plain or Tonal card has no badge since the title line went (21 November 2026). The design had a badge on every large card. |
+| The icon                 | Drawn only by some looks: a cookie with the icon beside a Bold stat's value, the icon by the title in a Split stat or countdown, and a shape with the icon (or the title's first letter) in a Shape stat or text. A Plain or Tonal card has no badge. |
 | Shape                    | In a square box (1×1, 2×2) the whole card is one =MaterialShapes= shape; in a wide one the main value sits in a shape. Buttons and switches each take a shape, and change shape when pressed or switched. Some shapes carry the value ([[src:ui/widgets/WidgetShapeValues.kt::internal fun carriesShape][WidgetShapeValues]]): a countdown is a sun of 12 rays that loses one as each step goes (a day, an hour or five minutes, by the wait), a week of a habit is a flower of 7 leaves, and the battery goes from a circle through cookies to a burst as it runs low. |
 | A chosen shape           | Where the Shape look draws one shape for the card or its main value ([[src:ui/widgets/WidgetShapeChoice.kt::internal fun hasShapeChoice][hasShapeChoice]]: a stat, a text's mark, a single progress, a gauge, stages, rings, a chart other than a habit's week, a clock, a picture), its page has a Shape group: fifteen =MaterialShapes= (=Cookie9Sided=, =Cookie12Sided=, =Clover4Leaf=, =Clover8Leaf=, =Sunny=, =SoftBurst=, =Circle=, =Cookie4Sided=, =Cookie6Sided=, =Gem=, =PixelCircle=, =Slanted=, =Arch=, =Ghostish=, =Pill=), the card's own first. Each keeps a three-digit number clear of its edge at 1×1 and 2×2. A clock, a gauge and rings draw a round dial in the shape, so they take only the shapes that are the same turned a half turn: not =Slanted=, =Arch=, =Ghostish= or =Pill= ([[src:ui/widgets/WidgetShapeChoice.kt::internal fun shapesFor][shapesFor]]). The choice is kept per placed card beside its look, and in backups; a script's =shape= is the card's own. The new shape settles as a shape that changes does. The words in the soft burst and the pill keep 4% more of the side from the edge. |
 | A chosen color           | Every card Kolahal draws has a Color group on its page: its own first as an open ring, then accent, link, info, good, warn, bad, muted and text, each whose color in the theme in use is not the twin of one before it ([[src:widgets/WidgetColors.kt::object WidgetColors][WidgetColors.offered]]: =info= is left out in Rosé Pine and Dracula, where it is the link's color). The choice is kept per placed card beside its look and shape, and in backups. It wins over the script's =color=, also one that changes with what the card shows, except the Battery card's warning colors. Parts with a color of their own (zones, sides, rings, rows, events, styled text) keep it. The card draws its description with the chosen color ([[src:widgets/WidgetColors.kt::fun recolored][recolored]]). |
@@ -988,7 +892,6 @@ When the phone's animations are off, values change without motion. To verify on 
 - The state scopes (=widget=, =widget.meta=, =widget.placed=) are in =Stores.THIS_PHONE=. So they
   don't go into a backup file, a restore keeps this phone's, and a new phone starts them empty.
 - An imported script arrives switched off. Its card says "Script is off", and a tap opens Scripts.
-  (The design had a Turn on button.)
 
 ** 7. Performance and battery
 
@@ -1022,12 +925,11 @@ When the phone's animations are off, values change without motion. To verify on 
 
 ** 8. Testing
 
-Robolectric stays out (decided 13 November). The plan named tests that were built under other
-names. What is there:
+Robolectric stays out (decided 13 November). What is there:
 
 *JVM tests* (=app/src/test=), for the pure parts:
 
-- =WidgetParserTest= (the design's =WidgetSpecTest=): for each kind, what it accepts and what it
+- =WidgetParserTest=: for each kind, what it accepts and what it
   refuses. Missing fields, unknown fields, wrong types, limits, roles, styles. It also checks the
   field names: none is a Lua keyword, =status= or =notify=.
 - =WidgetSpecJsonTest= and =WidgetRoundTripTest=: the stored form. What the parser made comes
@@ -1040,7 +942,7 @@ names. What is there:
   older version does with a new line. =WidgetPlacementTest=, =WidgetDragTest=, =WidgetRefTest=,
   =WidgetLookTest= and =WidgetIconsTest= cover places, drags, a script's several widgets, looks
   and icon names.
-- =WidgetAgeTest= (the design's =WidgetTurnsTest=): which widgets are due, which are old, and what
+- =WidgetAgeTest=: which widgets are due, which are old, and what
   a tap hands to the script. =WidgetRunTest=: which widget a run fills.
 - =WidgetWordsTest=, =OwnCardsTest=, =BatteryCardsTest=, =WidgetTitlesTest=, =WidgetScriptsTest=:
   what a card says, what the built-in cards draw, and how the screens name a widget.
@@ -1055,12 +957,12 @@ names. What is there:
 
 *Device tests* (=app/src/androidTest=):
 
-- =ScriptWidgetCardTest= (with the design's =WidgetKindsTest=): each kind's texts, the card's
+- =ScriptWidgetCardTest=: each kind's texts, the card's
   states, its footer, its one description for a screen reader, and its taps.
   =ImageWidgetCardTest= and =StyledWidgetTextTest= cover pictures and styled text.
-- =WidgetShowTest= (the design's =ScriptWidgetsTest=): =widget.show= and =widget.clear= from Lua
+- =WidgetShowTest=: =widget.show= and =widget.clear= from Lua
   and from JavaScript, a wrong description, code typed at the prompt.
-- =WidgetGridTest= (the design's =WidgetFlowTest=) and =WidgetsScreenTest=: places on the page,
+- =WidgetGridTest= and =WidgetsScreenTest=: places on the page,
   right to left, and Arrange widgets with looks, sizes and Widget settings. The test APK has two
   app widgets with a setup screen for it (=TestSetupWidgets.kt=, its =AndroidManifest.xml= and
   =res/=): one that may run it again, one that may not.
@@ -1079,950 +981,44 @@ names. What is there:
 
 * The catalog
 
-Two lists. The *kinds* are what Kolahal can draw. The *ready-made widgets* are what users get: a
-library script, or a built-in widget, on top of a kind.
-
-** Widget kinds
-
-Fourteen kinds, all built ([[src:widgets/WidgetSpec.kt::enum class WidgetKind][WidgetKind]]). Six
-were in the first build. "Sizes" are the sizes a kind is made for; "Default" is the size it gets
-when its =@widget= line names none.
-
-| #  | Kind        | Shows                                          | Sizes                   | Default | Build   | Built |
-|----+-------------+------------------------------------------------+-------------------------+---------+---------+-------|
-| 1  | =stat=      | one big value, its label, up to 3 smaller ones | 1×1, 2×1, 2×2, 4×1      | 2×1     | First   | yes   |
-| 2  | =text=      | a few lines of text and a caption              | 2×1, 2×2, 4×1, 4×2      | 2×2     | First   | yes   |
-| 3  | =list=      | rows, each with a title and more               | 2×2, 4×2, 4×4           | 4×2     | First   | yes   |
-| 4  | =progress=  | a ring, bars, rings, a gauge or stages         | 1×1, 2×1, 2×2, 4×1, 4×2 | 2×1     | First   | yes   |
-| 5  | =chart=     | a line, bars or dots over time                 | 2×1, 2×2, 4×2           | 2×2     | First   | yes   |
-| 6  | =countdown= | time to or since a moment; Kolahal ticks       | 1×1, 2×1, 2×2           | 2×1     | First   | yes   |
-| 7  | =buttons=   | a grid of buttons                              | 2×1, 2×2, 4×1, 4×2      | 4×1     | Phase 2 | yes   |
-| 8  | =toggles=   | switches with a state                          | 2×1, 2×2, 4×1           | 4×1     | Phase 2 | yes   |
-| 9  | =clock=     | the time in several places; Kolahal ticks      | 2×1, 2×2, 4×1           | 2×1     | Phase 2 | yes   |
-| 10 | =agenda=    | events by day                                  | 2×2, 4×2, 4×4           | 4×2     | Phase 2 | yes   |
-| 11 | =media=     | what is playing, with its controls             | 2×1, 4×1, 4×2           | 4×1     | Phase 2 | yes   |
-| 12 | =image=     | one picture with a caption                     | 2×2, 4×2, 4×4           | 2×2     | Phase 3 | yes   |
-| 13 | =versus=    | two sides and the score between them           | 2×1, 2×2, 4×1, 4×2      | 4×1     | 0.5.17  | yes   |
-| 14 | =sky=       | the sun's or the moon's path; Kolahal moves it | 2×1, 2×2                | 2×2     | 0.5.17  | yes   |
-
-The limits of every field are in [[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]
-and in the reference's Limits table (=api.mdx=).
-
-"Data" below says where a kind's content can come from. The refresh rules are the same for every
-kind ([[*What starts a run][What starts a run]]), so each entry names only what is special.
-
-*** 1. =stat=: a big number                                      :first:built:
-
-- Shows :: One value, large. A label under it. Optionally a change with an arrow, up to three
-  smaller values, and a bar.
-- Fields :: =value= (text or number, needed, up to 40). =label= (up to 60, may have styles).
-  =unit= (up to 12). =delta= (text such as "+2.4%", up to 16) with =trend= (=up=, =down= or
-  =flat=). =more=: up to 3 of ~{ value, label }~, each up to 24. =progress= (0 to 1; to 2 with a =target=), with
-  =moving= (true) to draw it as a wave, for something in progress. =points= (numbers, the last
-  60): a soft line under the value, from edge to edge. =scene=: one of Kolahal's own shaders, its still
-  the card's ground, under a scrim (=StatScenes=: no shader on text or played once). =target= (text,
-  16, 0.5.22): "6,240 of 8,000"; past it the bar is full with a mark at the target. The value's digits roll
-  to a new value (=RollingText=).
-- When small :: 1×1 shows the value and the label. The smaller values and the title are left out.
-- Data :: Any script.
-- Refresh :: The usual. =refresh= suits a live score.
-- Taps :: The card.
-
-*** 2. =text=: a few lines                                       :first:built:
-
-- Shows :: Text of up to 500 characters, with its line breaks, and a caption under it (an
-  author, a source).
-- Fields :: =text= (needed, up to 500). =caption= (up to 60). Both may have styles.
-- When large :: The text is bold, as the mockup has it: there it is the card's main thing.
-- When small :: Fewer lines, cut with "…".
-- Data :: Any script. Built-in: Notes (phase 2).
-- Taps :: The card.
-
-*** 3. =list=: rows                                              :first:built:
-
-- Shows :: Rows, as many as fit, then "+3 more". Each row has a title and can have a second line,
-  a text at its end, an icon and a color. When every row fits, the rows grow to share the card's
-  height evenly, up to 56 dp: three days of a forecast fill a 2×2 card. Rows under a =lead= keep
-  their height.
-- Fields :: =items= (needed, may be empty; the first 12 are kept): each ~{ title, detail,
-  trailing, icon, color, tap, done, range, image }~, with only =title= needed. A row's =title= (up to 80),
-  =detail= (up to 120) and =trailing= (up to 24) may have styles. =empty=: what to say with no rows
-  ("Nothing new"). =lead= ~{ value, unit, label }~: a big line over the rows (the Reminders card's
-  next reminder). A small or a wide card shows the lead alone. (=lead= was not in the design.)
-- Phase 2 adds :: =done= (true or false) on an item draws a checkbox, for todos and habits.
-- 0.5.16 adds :: =range= ~{ low, high, value }~ on an item draws a 4 dp bar from its low to its
-  high, between its title and its =trailing= text, with a dot at =value=. The bars of the rows shown
-  share one scale and one column, so the forecast's days compare at a glance. Where a row is
-  narrow, its icon gives way first, then the bar; the texts stay.
-- Pictures (0.5.28) :: =image= on an item: a picture's link, which must start with =https://=
-  (as an =image= card's; at most 2000 characters, never cut). The list's =avatars= (true or false)
-  makes the pictures round; else they are rounded squares, 8 dp corners. A large card only: a 1×1
-  or a wide card shows its lead, or rows too low for one. Plain and Tonal: in the icon's place,
-  10 dp before the words; its side is the row's height less 12 dp, from 24 to 40 dp (32 in a 44 dp
-  row), and 24 dp under 200 dp wide; the row's icon or color dot is left out. Split: in the rank
-  chip's place, 28 dp. Shape: cut to the row's rank shape, in its place and size. Bold: its large
-  first row only, 40 dp, 12 dp before its words; Bold's lines get none. With =done= the checkbox
-  comes first, then the picture. Where range bars need the room, pictures give way first, as icons
-  do (Bold: the first row keeps its bar and loses its picture). While loading or failed: the row's
-  icon, else the title's first letter or digit in capitals, in the row's color (or the card's) on
-  its container, in the same shape: never a spinner or a hole. Loading is the =image= card's
-  (=LogImages=): only while the page is in view, https only, at most 10 MB, on the disk cache, two
-  at a time, decoded off the main thread for the size it is drawn at (=WidgetWords.pictureSize=:
-  at most twice the side across and twice its pixels, so a cropped picture stays sharp), into the
-  cards' bounded memory cache; a link that gave no picture waits 10 minutes. Only the rows drawn
-  fetch theirs, so a card fetches at most as many as it shows (12 at most). The picture is
-  decorative: a screen reader hears the row's words. Not set: the rows as before.
-  ([[src:ui/widgets/RowPictures.kt::internal object RowPictures][RowPictures]].)
-- When small :: 2×2 shows 3 rows without their second line.
-- Data :: Any script. Built-in: Todos, Reminders (phase 2).
-- Taps :: Each row, and the card.
-
-*** 4. =progress=: a ring, bars, rings, a gauge or stages        :first:built:
-
-- Shows :: How far along something is. A ring with a text in its middle, or up to four bars on
-  one scale.
-- Fields :: =value= (number) and =max= (above 0; 1 by default). =text= (what the middle says:
-  "68%"). =label=. =style=: =ring= or =bar=; without it the box decides. Or =items=: up to 4 of ~{
-  label, value, max, text, color }~ for bars, on one scale: the widget's =max=, or the largest
-  value. =value= or =items= is needed. =moving= (true) draws the wave, for something in progress.
-- Gauge :: =style= =gauge=: a thick arc from =min= (0) to =max=, filled to the value with a knob,
-  the value large inside, =unit= with it, and =label= as the word for the value in its zone's
-  color. =zones=: up to 5 of ~{ from, color }~, rising; without them the arc is in the card's
-  color. Bold draws the arc with the value in its narrow type; Shape puts the arc in the clover.
-- Rings :: =style= =rings=: =items= as up to 4 rings inside each other, each in its color with a
-  dim track; an item's =moving= makes that ring a wave. 4×2: each ring named beside them, its
-  value large and "of 8,000" (its =max= and =unit=). 2×2: the first 3 values under the rings.
-  1-row: a short row each beside them. Split gives the rings and the values tiles; Shape sets the
-  rings in a cookie.
-- Strict by style :: A field that only another style draws is an error, as an unknown one is: =min=,
-  =unit= and =zones= off a gauge, an item's =unit= and =moving= off rings. =ring= with =items= is
-  an error that names =rings=; =gauge= with =items= is an error too. More than 6 stages is an error, not
-  a cut: the last stage is the goal.
-- Stages :: =stages= (2 to 6 names) and =stage= (from 1): done stages are ticked dots, the current
-  one a cookie, the way to the next a wave (=value= of =max= along it), later ones rings. The
-  current name is the main text, =label= under it. 4×1: names under the marks; 2×1: the marks
-  alone. Bold fills the card to how far along the path. =details= (0.5.22; up to 16 each, only
-  with =stages=): a line under each stage's name, at 4×2 and larger.
-- When large :: The ring, with its label under it in bold and in the card's color.
-- When small :: 1×1 is the ring with its text.
-- Data :: Any script. Built-in: Battery and network.
-- Taps :: The card.
-
-*** 5. =chart=: a line or bars                                   :first:built:
-
-- Shows :: Numbers over time as a line or as bars, with a headline value over them. Or a dot for
-  each day, the last point today, as a calendar: a row for each week from the locale's first day
-  (0.5.16).
-- Fields :: =points= (numbers, needed; the last 60 are kept). =style=: =line=, =bars= or =dots=.
-  =min=, =max= (the scale; without them, from the data). =value= and =label= (the headline).
-  =labels=: two texts for the first and the last point ("Mon", "Sun"). =summary=: words for a
-  screen reader.
-- Marks and goal (0.5.28) :: =marks=: up to 3 ~{ at, label }~ (the first 3 kept). =at= is the
-  point's place in =points= as given, a whole number from 1 to their number (else an error); a
-  mark on a point the 60-point cut dropped is left out, and the others move to their place among
-  the points kept, which is what is stored. =label=: 12. =goal=: ~{ value, label }~, =value= a
-  number and needed, =label= 16. The scale takes the goal in (with no =min= or =max=), so a line
-  under it is drawn under it. On a line a mark is a ring on its point (4.5 dp, 2 dp in the line's
-  color, filled with the card's); on bars its bar is in full color. The goal is a dashed line
-  (1.5 dp, 5 on 4 off) in the quiet color across the plot. Large: with labels. The plot keeps
-  14 dp at its top for the marks' labels (11 sp, semi-bold), each over its point with a dashed
-  hairline down to a line's ring; of two that would come within 4 dp, the later one shows and the
-  earlier keeps its ring. The goal's label (11 sp, quiet) sits 6 dp after the line's end: the plot
-  ends short by its width, so it is on no bar and no dot; a label that would leave the plot under
-  60% of its room is left out. Wide: the rings and the line, no labels and no room at the top.
-  1×1 and dots: neither (dots have no height scale). Split: as Plain, in the plot's tile. Bold and
-  Shape: the goal's line across the pills (or Shape's line), without its label, and no marks; a
-  card that is one shape has neither. A screen reader hears them after the points, without a
-  =summary=: "Budget 1500; marked: Rent, point 5; Trip, point 15". Not set: the plot as before.
-  ([[src:ui/widgets/ChartMarks.kt::internal object ChartMarks][ChartMarks]].)
-- Series (0.5.28) :: =series=: 2 or 3 ~{ points, label, color }~ in place of =points= (both, 1 or 4
-  are errors; so is =style = "dots"=: a dot a day holds one number). Each =points= is cut to its
-  last 60; =label= (16) is needed, for the legend; =color= is a role. The chart's =points= are then
-  the first series', so what draws one series draws the first, and =marks= count its points as
-  given. Without a color the first series is in the card's color, the second in link, the third in
-  warn; a color another series has gives way to the first of card, link, warn, info, good, bad that
-  none has. Lines 2 and 3 are dashed (5 on 4 off) and dotted, so they part without color. One scale
-  takes in every series and the goal; series of different lengths line up at their newest point,
-  at the right, a slot a point of the longest. The first keeps the line's wash, the dot on its
-  latest point and the marks' rings; the others are 2 dp lines without a wash, under the first. Bars
-  stand in a group a slot, each at most 12 dp with 1 dp between, the latest group in full color.
-  Plain and Tonal: Large draws every series with a legend (a 12 dp stroke with the line's dash, or
-  an 8 dp square for bars, and the label in 11 sp, quiet), at the end of the label's line from
-  260 dp wide (a 4×2), in the label's place under it (a 2×2: a screen reader still hears the
-  label); Wide draws every series with no legend; 1×1 the first only. Split: every series in the
-  plot's tile; the legend in the value's tile in the label's place when the tiles are one over the
-  other, at the top end of the plot's tile when they are side by side. Bold and Shape: the first
-  only (pills hold one number a point), no legend. Without a =summary= a screen reader hears each
-  series by its label: "This week: 7 values, from 4300 to 9100, the latest 8210; Last week: …". Not
-  set: the chart as before. An older Kolahal says =points= is needed, so a script with series needs
-  =@requires 0.5.28=. ([[src:ui/widgets/ChartLines.kt::internal object ChartLines][ChartLines]].)
-- Dots :: Points that are all 0 or 1 are days done (a filled dot) and missed (a ring), so no state
-  rests on color alone. Other points are filled dots whose area is the value. Today's dot is
-  larger; when it turns from 0 to 1 it grows into a cookie on a short spring. The days still to
-  come this week are small dots. Without a =summary=, a screen reader hears "Done on 23 of the last
-  35 days".
-- When large :: The value on its own line, as big as a stat's, with its label under it. Then the
-  plot. Dots: the value line over as many weeks as fit, or in a 4×2 the value at the start and the
-  weeks beside it.
-- When small :: 2×1 is the headline with a small line beside it. Dots: the headline over the last
-  seven days in one row.
-- Data :: Any script. The script keeps its own history in =store=.
-- Taps :: The card. Single points can't be tapped.
-
-*** 6. =countdown=: time to a moment                             :first:built:
-
-- Shows :: "12 days", or "03:25:10" when it is near. After the moment: "today", then the time
-  since. With =from=, a bar from the start to the moment: a wave that stands still. A large card
-  writes the start and the moment under the bar's ends ("1 Oct", "20 Dec"), and has the number
-  larger.
-- Fields :: =to= (a time in seconds, as =os.time()= and =Date.now() / 1000= give it; needed).
-  =from= (a time, for the bar). =label=. =style=: =days= or =clock=; without it, =days= when more
-  than 48 hours away. =reached=: what to say on the day.
-- Kolahal ticks :: The script gives the moment once. No run is needed as time passes.
-- Data :: Any script. (The design had Reminders use it for the next reminder; Reminders is a
-  =list= with a =lead=.)
-- Taps :: The card.
-
-*** 7. =buttons=: a grid of buttons                              :phase2:built:
-
-- Shows :: Up to 8 buttons, each with a label and an icon.
-- Fields :: =items= (needed; more than 8 is an error): each ~{ label, icon, color, tap, value }~, with
-  =label= and =tap= needed. =value= (12, 0.5.22): a line under the label, such as "21°".
-- When small :: Fewer buttons, never smaller ones: 2 at 2×1, 4 at 2×2 and 4×1, 8 at 4×2.
-- Data :: A script: every button runs the script again, or opens a link (the ~{ app }~ action is
-  not built). Built-in: Shortcuts, where you pick the commands.
-- Taps :: Each button.
-
-*** 8. =toggles=: switches                                       :phase2:built:
-
-- Shows :: Up to 6 switches, each with a label, an icon and a state.
-- Fields :: =items= (needed): each ~{ label, icon, on, tap, value }~, with =label=, =on= and =tap= needed.
-  The =tap= must be ~{ args }~. =value= (12, 0.5.22) takes the place of "On" or "Off": "21°".
-- Data :: A script that can read and change the thing: Do Not Disturb (=@uses dnd=), the work
-  profile (=@uses work=), or its own values in =store=.
-- Refresh :: A short =staleAfter= (60 seconds), because the thing can change elsewhere.
-- Taps :: Each switch ([[*Toggles][how]]).
-
-*** 9. =clock=: the time in several places                       :phase2:built:
-
-- Shows :: Up to 4 places, each with its time, and "tomorrow" or "yesterday" when the day differs.
-  A large card with rows of 40 dp or more (3 places or fewer) has each place's day on a line under
-  its name: "today", "tomorrow" or "yesterday".
-- Fields :: =zones= (needed; the first 4 are kept): each ~{ zone, label }~. =zone= is a time
-  zone name such as =Asia/Tokyo=; an unknown one is an error. =label= is up to 24.
-  =seconds= (true) shows seconds.
-- Kolahal ticks :: The script gives the places once. The time is in 12-hour or 24-hour form, as
-  Kolahal's own setting says (=clock.24h=), like the header's clock.
-- Data :: A script with an option. No access needed.
-- Taps :: The card.
-
-*** 10. =agenda=: events by day                                  :phase2:built:
-
-- Shows :: Events under "Today", "Tomorrow" and dates. Each has its time and title.
-- Layout :: A day's heading is at the top of its first event's row. That row is 44 dp at the usual
-  font size (it grows with a larger one): the heading's 16 and the event's line of 28. So every event keeps its 44 dp tap, and a 4×2 card
-  shows two events of today and one of tomorrow, as the mockup has them. "+3 more" is the line
-  under the events (today's date at the end of the title line went with the title line, 21 Nov 2026).
-- Fields :: =events= (needed; the first 20 are kept): each ~{ title, starts, ends, allDay, where,
-  color, tap }~, with =title= and =starts= (a time in seconds) needed; =ends= must not be before
-  =starts=. An =id= is taken and not kept, so the rows of =calendar.events= go straight in. =days=:
-  how many days to show, 1 to 14 (3 by default). =empty=: what to say with no events.
-- Kolahal does :: It writes the times in the form of Kolahal's own setting (=clock.24h=), like
-  the header's clock, and drops events that have ended, with no run.
-- Data :: Built-in: the phone's calendar. A script: any source of dated items, such as matches or
-  launches from the web, or =calendar.events= (=@uses calendar=).
-- Taps :: Each event, and the card.
-
-*** 11. =media=: now playing                                     :phase2:built:
-
-- Shows :: The title, the artist, the app, a bar for the position, and previous, play or pause,
-  and next. The track's cover, when the player gives one. With nothing playing, the player that
-  played last, with Play.
-- Fields :: None. A script can't fill this kind.
-- Data :: Built-in only: =MediaRepository.nowPlaying=, which the pinned header uses. It needs
-  notification access, as that line does.
-- Why not a script :: A script can't see what is playing, can't tick the position, and may not
-  send media commands (they are sensitive).
-- Taps :: The three buttons, and a drag or a tap on the bar when the player can seek. The card
-  opens the player. A button answers every tap: no 2-second gate.
-
-*** 12. =image=: a picture                                       :phase3:built:
-
-- Shows :: One picture from the web, with a caption.
-- Fields :: =image= (an =https= link, needed, never cut: over 2000 characters is an error). =alt=
-  (words for a screen reader, needed, not empty, up to 200). =caption= (up to 60, may have
-  styles). =fit=: =crop= (the default: the picture covers its place) or =fit= (the whole picture).
-- When large or wide :: A cropped picture covers the whole card, and a chip over it holds the
-  caption (large only), the title and the footer.
-- When small :: The picture alone. Without a picture, the card shows the =alt= text.
-- Looks :: Plain, Tonal and Shape. Shape cuts the picture to a cookie with the caption under it,
-  or to a clover with the caption beside it in a 1-row card
-  ([[src:ui/widgets/WidgetImageShape.kt::internal fun ShapedImage][ShapedImage]]). Until the
-  picture is there, the shape is in the card's color with its icon.
-- Data :: Any script with the internet switch on. Home fetches the picture only while the widgets
-  page is in view, over https only, with the log's picture cache
-  ([[src:ui/widgets/WidgetImage.kt::internal fun ImageBody][ImageBody]]).
-- Taps :: The card.
-
-*** 13. =versus=: two sides and a score                                       :built:
-
-- Shows :: A scoreboard: one row a side in columns the two rows share: the side's mark (a letter
-  or two on a Material shape, in the side's color), its name with a dot when it is its turn, a
-  small figure (its =text=, or its clock) and its score at the row's end. Both scores take one
-  size, the largest that fits the wider. A thin bar of two parts under the rows when both sides
-  have a value. A score that doesn't split ("W/O") is drawn whole, apart from the rows.
-- Fields :: =sides= (exactly 2, each =name= (needed, 24), =mark= (2 characters as seen),
-  =color=, =value= (0 or more: its part of the bar), =text= (12: its small figure), =detail= (24,
-  0.5.22: a line under the name), =score= (12, 0.5.23: its own score), =clock= (seconds left,
-  0.5.23: drawn 4:12 or 1:04:12; the big figure without a score, else in =text='s place) and
-  =lines= (up to 3 of 24, 0.5.23: under the name at 4×2)). =score= (24: split between the sides
-  where it is two parts around "–", "-", ":" or " · "; needed unless every side has its own score
-  or clock). =turn= (1 or 2). =moving= (the turn's part of the bar is a wave, and its clock counts
-  down between runs from when the content was set). =caption= (60, may have styles). =badge= (8).
-- Alignment :: One custom layout measures both sides' marks, figures and scores, gives each column
-  the wider part's width and the names what is left, and centers each row's parts on one line. So
-  marks, names and scores of the two rows share their center lines whatever the texts are. A
-  right-to-left phone mirrors it.
-- Gives way :: Where room runs out, in this order: the sides' lines, a 2×2 name's second line, their
-  details, the caption, the small figures, the badge. At 2×2 a name too long for its line wraps
-  onto a second where there is spare height, never in place of another part; names are cut with
-  "…" last; marks and scores never go. A screen reader still says everything, in this order: the
-  badge; each side as "name score, figure, detail", with "name's turn" after the side to move, then
-  its lines; the caption.
-- When wide :: 4×1: the two rows, and at the end a status column (84 to 124 dp, as wide as what it
-  holds) with a whole score, the badge, the caption on up to two lines, the script's footer and the
-  card's age; gone when it is empty. 2×1: the two rows, a whole score at the end.
-- When large :: A header with the title and the badge (4×2: a whole score too), the rows with each
-  side's line under its name (2×2: its small figure and detail; 4×2: its detail, then its lines
-  joined with " · ", with the small figures in a column), the bar, and the caption at the foot.
-- When small :: The marks and the scores; a whole score over the two marks.
-- Looks :: All but Shape: the marks are shapes in every look. Bold has the scores in Bold's type
-  in the card's color, Split the rows, the status column, the header and the foot on tiles. Tonal
-  draws the marks on the page's color: its card is the accent's container, the first mark's fill.
-- Data :: The library's football and cricket scripts, and chess in the shared scripts repository
-  ([[src:ui/widgets/WidgetVersus.kt::internal fun VersusBody][VersusBody]]).
-- Taps :: The card.
-
-*** 14. =sky=: the sun's path, or the moon's                                   :built:
-
-- Shows :: An arc from the rise to the set, the sun (Material's sunny shape) at its place for the
-  time now, the travelled part stronger than the part to come, and a dim band under the horizon.
-  At night the sun is under the horizon on a dotted arc that keeps inside the sky's own room. With
-  a =phase= it is the moon, drawn in its phase, with its phase's name and its next phases.
-- Fields :: =rises= and =sets= (needed, times in seconds; =sets= after =rises=, less than a day
-  of the body later). =phase= (0 to 1, the lit part). =waxing=. =phases= (up to 4 =phase=,
-  =waxing=, =at=; they go with =phase=).
-- Moves :: Kolahal moves the body by the minute, as it ticks the clock and the countdown: the
-  script gives times, never a place. Times of an earlier day move by whole days (a day of the
-  moon is 24 h 50 min) ([[src:ui/widgets/SkyWords.kt::internal object SkyWords][SkyWords]]).
-- When wide :: The place, the next time large and what comes next ("Sunset in 2 h 10 min"), the
-  sky at the end.
-- When large :: The place and what comes next over the sky, the times at the arc's ends, their
-  names or the moon's next phases with their days.
-- When small :: The sky over the next time.
-- Looks :: All five. Shape puts the sky in the sun's shape (a circle for the moon); in a square
-  box that shape is the card.
-- Data :: The library's sun.js (=@widget sky 2x2=): today's sunrise and sunset at its saved place.
-- Taps :: The card.
-
-** Ready-made widgets
-
-Twenty-four, all built. Eleven were in the first build. A twenty-fifth, the Status card, was
-built and then removed in 0.5.9. The library has more widgets than these: [[*Built][Built]] lists
-them.
-
-- *Script* means a library script in =app/src/main/assets/library/=. "Changed" ones existed
-  before and gained a =widget.show= call. "New" ones were written for this.
-- *Built-in* means Kolahal fills the card from its own data. No script, no run.
-- Every script widget also refreshes when it is placed, when the page shows old content, and on a
-  tap when its description has no =tap=. "Refresh" below names what is special.
-- "Sizes" are the sizes each was designed for; the script's =@widget= line says the one it starts
-  at.
-- The sketches show the idea, and use only calls and fields that exist. They are not the finished
-  scripts.
-
-| #  | Widget                 | Kind              | From            | Access                 | Build   | Built |
-|----+------------------------+-------------------+-----------------+------------------------+---------+-------|
-| 1  | Weather                | =stat=            | script, changed | internet               | First   | yes   |
-| 2  | Air quality            | =progress=        | script, changed | internet               | First   | yes   |
-| 3  | 3-day forecast         | =list=            | script, changed | internet               | First   | yes   |
-| 4  | Countdown to a date    | =countdown=       | script, changed | none                   | First   | yes   |
-| 5  | Hacker News            | =list=            | script, changed | internet               | First   | yes   |
-| 6  | Feed headlines         | =list=            | script, new     | internet               | First   | yes   |
-| 7  | Quote of the day       | =text=            | script, changed | internet               | First   | yes   |
-| 8  | Battery and network    | =progress=        | built-in        | none                   | First   | yes   |
-| 9  | Unlocks                | =chart=           | script, new     | none                   | First   | yes   |
-| 10 | Web number             | =stat=            | script, new     | internet               | First   | yes   |
-| 11 | Crypto prices          | =list=            | script, changed | internet               | First   | yes   |
-| 12 | Shortcuts              | =buttons=         | built-in        | none                   | Phase 2 | yes   |
-| 13 | Now playing            | =media=           | built-in        | notification access    | Phase 2 | yes   |
-| 14 | Todos                  | =list=            | built-in        | none                   | Phase 2 | yes   |
-| 15 | Agenda                 | =agenda=          | built-in        | the calendar permission | Phase 2 | yes   |
-| 16 | Reminders              | =list=            | built-in        | none                   | Phase 2 | yes   |
-| 17 | Notes                  | =text=            | built-in        | none                   | Phase 2 | yes   |
-| 18 | World clocks           | =clock=           | script, new     | none                   | Phase 2 | yes   |
-| 19 | Habit streak           | =chart=           | script, new     | none                   | Phase 2 | yes   |
-| 20 | Quick toggles          | =toggles=         | script, new     | =@uses dnd, work=      | Phase 2 | yes   |
-| 21 | Currency rates         | =list=            | script, changed | internet               | Phase 2 | yes   |
-| 22 | GitHub releases        | =list=            | script, changed | internet               | Phase 2 | yes   |
-| 23 | Live score             | =stat=            | script, changed | internet               | Phase 3 | yes   |
-| 24 | Comic of the day       | =image=           | script, changed | internet               | Phase 3 | yes   |
-
-*** 1. Weather                                                   :first:built:
-
-- Shows :: The temperature, large. The sky under it. Humidity and wind, smaller.
-- Sizes :: 1×1, 2×1, 4×1.
-- Data :: =weather.lua= (=@widget stat 2x1=), changed. =http.get= to wttr.in. Internet.
-- Refresh :: =@every 1h=, as it had. =staleAfter= is two hours, so the card shows no age between
-  runs.
-- Taps :: Runs =weather= and turns to the log, for the full report.
-- Sketch ::
-  #+begin_src lua
-  local quiet = event and event.name == "widget"
-  if widget and line == "" then
-    widget.show{ title = place, icon = skyIcon(icon), value = temp, label = sky,
-      more = { { value = humidity, label = "humidity" }, { value = wind, label = "wind" } },
-      tap = { args = "", page = "log" }, staleAfter = 2 * 3600 }
-  end
-  if not quiet then log(place, fmt.stats({ … })) end
-  #+end_src
-
-*** 2. Air quality                                               :first:built:
-
-- Shows :: The index on a gauge to the top of the scale's second-worst band, a zone for each
-  color of its bands (good, warn, bad), with the band's name in its color and the scale as its unit.
-- Sizes :: 1×1, 2×1, 2×2.
-- Data :: =aqi.js= (=@widget progress 2x1=), changed. Open-Meteo, or the nearest station with the
-  optional =WAQI_TOKEN= secret. Internet.
-- Refresh :: =@at 08:00=. It got no =@every=: the page asks for a run when the content is an hour
-  old.
-- Taps :: Runs =aqi= and turns to the log.
-- Sketch ::
-  #+begin_src js
-  if (typeof widget !== "undefined" && !line) widget.show({
-    title: place.name, icon: "wind", style: "gauge", value: aqi, max: worst, unit: name,
-    text: String(aqi), label: band(aqi)[0], color: band(aqi)[1], zones, tap: { args: "", page: "log" },
-  });
-  #+end_src
-
-*** 3. 3-day forecast                                            :first:built:
-
-- Shows :: Three rows: the day, the sky, the low and the high, with a bar from the low to the high
-  on one scale (a row's =range=, 0.5.16).
-- Sizes :: 2×2, 4×2.
-- Data :: =forecast.js= (=@widget list 2x2=), changed. Open-Meteo. Internet.
-- Refresh :: =@at 07:00=, as it had.
-- Taps :: Runs =forecast= and turns to the log.
-- Sketch ::
-  #+begin_src js
-  widget.show({ title: city, items: days.map((d) => ({
-    title: d.name, icon: d.icon, detail: d.sky, trailing: `${d.low}–${d.high}°`,
-    range: { low: d.low, high: d.high } })), tap: { args: "", page: "log" } });
-  #+end_src
-
-*** 4. Countdown to a date                                       :first:built:
-
-- Shows :: The days to the nearest date you saved, with its name, and "to 20 December" under them.
-  Kolahal ticks. A bar runs from the day you saved it (a yearly date: from its last day).
-- Sizes :: 1×1, 2×1, 2×2.
-- Data :: =countdown.lua= (=@widget countdown 2x1=), changed. Its saved dates are in =store=. No
-  access. With no date to come, it calls =widget.clear()=.
-- Refresh :: =@at 00:05=, as it had, to move on to the next date.
-- Taps :: Runs =countdown= and turns to the log, for the whole list.
-- Sketch ::
-  #+begin_src lua
-  -- in the branch with no arguments, for the nearest date that is still to come
-  if widget and nearestTime then
-    widget.show{ title = nearestLabel, icon = "calendar", label = "To 20 December",
-      to = nearestTime, from = savedAt, reached = "Today", tap = { args = "", page = "log" } }
-  end
-  #+end_src
-
-*** 5. Hacker News                                               :first:built:
-
-- Shows :: The first 8 stories of the front page, each with its points. (The design gave
-  Lobsters the same widget; it has none.)
-- Sizes :: 2×2, 4×2, 4×4.
-- Data :: =hn.lua= (=@widget list 4x2=), changed. It reads the feed once more for the widget, only
-  while the widget is placed. Internet.
-- Refresh :: =@every 1h=, as it had. =staleAfter= is two hours.
-- Taps :: A row opens its story.
-- Sketch ::
-  #+begin_src lua
-  local rows = {}
-  for i = 1, math.min(8, #stories) do
-    rows[i] = { title = stories[i].title, trailing = stories[i].points, tap = { url = stories[i].link } }
-  end
-  if widget then widget.show{ title = "Hacker News", icon = "news", items = rows, empty = "No stories" } end
-  #+end_src
-
-*** 6. Feed headlines                                            :first:built:
-
-- Shows :: The newest items of one feed you choose.
-- Sizes :: 2×2, 4×2, 4×4.
-- Data :: =headlines.js= (=@widget list 4x2=), new. =rss.fetch= of its =url= option, the newest
-  12 items, only while the widget is placed. Internet. (The built-in feed reader's unread items are
-  =feeds.unread= now; no ready-made widget uses it.)
-- Refresh :: =@every 1h=, and =staleAfter= two hours.
-- Taps :: A row opens its item.
-- Sketch :: The JavaScript example in [[*Example in JavaScript: a list][section 2]] is this script.
-
-*** 7. Quote of the day                                          :first:built:
-
-- Shows :: A quote and who said it. No quotation marks: the badge's icon says it is a quote.
-- Sizes :: 2×1, 2×2, 4×1.
-- Data :: =quote.js= (=@widget text 2x2=), changed. Internet.
-- Refresh :: =@at 08:00=, as it had.
-- Taps :: A new quote: the card has no =tap=, so a tap refreshes it.
-- Sketch ::
-  #+begin_src js
-  widget.show({ kind: "text", icon: "quote", text: quote.text, caption: quote.author });
-  #+end_src
-
-*** 8. Battery and network                                       :first:built:
-
-- Shows :: The battery in a ring, "charging" when it is, and the network: Wi-Fi, mobile, offline,
-  with the network's icon before its name, as the header has it.
-- Sizes :: 1×1, 2×1.
-- Data :: Built-in (=builtin:battery=, placed at 2×1). =DeviceStatus.status=, the flow the header
-  reads. No access.
-- Refresh :: Live. No runs.
-- Taps :: Opens Android's battery screen, as the header's battery does.
-- Why built-in :: The level must be right when you look. A script would need a run each time the
-  page shows. A script version is still possible for someone who wants their own
-  (=device.battery()= with =@on charger, unplug=).
-
-*** 9. Unlocks                                                   :first:built:
-
-- Shows :: Today's unlocks, large, over bars for the last 7 days.
-- Sizes :: 1×1, 2×1, 2×2.
-- Data :: =unlock-chart.lua=, new. =device.unlocks(7)=: the last 7 days, oldest first (=days= 1
-  to 30). No access. An unlock run does nothing while the widget isn't placed.
-- Refresh :: =@on unlock= (at most once in 30 seconds), so it is right when you arrive.
-- Taps :: The card runs the script with =week=. It then logs the seven days as bars, and home
-  turns to the log.
-- Sketch ::
-  #+begin_src lua
-  -- @title Unlocks
-  -- @widget chart 2x2
-  -- @on unlock
-  local days = device.unlocks(7)            -- the last 7 days, oldest first
-  widget.show{ value = days[#days], label = "Unlocks today", points = days, style = "bars", min = 0,
-    labels = { "6 days ago", "Today" }, tap = { args = "week", page = "log", label = "Show the week" } }
-  if args[1] == "week" then
-    local rows = {}
-    for i, n in ipairs(days) do rows[i] = { label = tostring(#days - i) .. " d ago", value = n } end
-    log("Unlocks this week", fmt.bars(rows))
-  end
-  #+end_src
-
-*** 10. Web number                                               :first:built:
-
-- Shows :: One number from any JSON address: a price, a count, a sensor at home.
-- Sizes :: 1×1, 2×1.
-- Data :: =webnumber.js=, new. =http.cached= of its =url= option, then the value at its =path=
-  option. Internet. Without a =url= or a =path=, the card says to set it.
-- Refresh :: =@every 1h=, and =staleAfter= two hours.
-- Taps :: Opens the address.
-- Sketch ::
-  #+begin_src js
-  // @title Web number
-  // @widget stat 2x1
-  // @every 1h
-  // @option url "" The address of a JSON document
-  // @option path "" Where the number is, such as data.price
-  // @option label "" What to call it
-  const r = await http.cached(options.url, 600);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const at = options.path.split(".").filter(Boolean);
-  const value = at.reduce((o, k) => (o == null ? o : o[k]), JSON.parse(r.body));
-  widget.show({ value: String(value), label: options.label, tap: { url: options.url } });
-  #+end_src
-
-*** 11. Crypto prices                                            :first:built:
-
-- Shows :: Each coin with its price and its change today, green or red.
-- Sizes :: 2×2, 4×2.
-- Data :: =crypto.js= (=@widget list 2x2=), changed. CoinGecko. Internet. It fills the widget only
-  in a run with no arguments.
-- Refresh :: =@every 30m=, as it had.
-- Taps :: Runs =crypto= and turns to the log.
-- Sketch ::
-  #+begin_src js
-  widget.show({ kind: "list", title: "Crypto", icon: "chart", items: coins.map((c) => ({
-    title: c.name, trailing: c.price, detail: c.change, color: c.up ? "good" : "bad" })),
-    empty: "No prices", tap: { args: "", page: "log" } });
-  #+end_src
-
-*** 12. Shortcuts                                                :phase2:built:
-
-- Shows :: A grid of buttons for commands you pick: =torch=, =dnd=, =todo=, =weather=, =open maps=.
-  This is the quick-command grid.
-- Sizes :: 2×1, 2×2, 4×1, 4×2.
-- Data :: Built-in (=builtin:shortcuts=, placed at 4×1). You type or pick each command, a label,
-  and an icon name or an emoji in its editor on the Widgets screen
-  ([[src:widgets/Shortcuts.kt::object Shortcuts][Shortcuts]]): up to 8 buttons, a command up to 200
-  characters, a label up to 24. The list is one key of home's preferences, not part of the placed
-  widget. (The design had it saved with the placed widget.)
-- Refresh :: None. It has no data.
-- Taps :: Each button runs its command, as a gesture runs the command you set for it. With no
-  buttons, a tap on the card opens the editor; with buttons, a tap beside them does nothing.
-- Notes ::
-  - It runs commands, which includes opening an app by name. It has no deep links into apps'
-    screens.
-  - A script can't change the list.
-  - After a backup is imported, its commands are listed under "worth a look", as gestures and
-    aliases are.
-
-*** 13. Now playing                                              :phase2:built:
-
-- Shows :: The track, the artist, the position, and three buttons.
-- Sizes :: 2×1, 4×1, 4×2.
-- Data :: Built-in (=builtin:media=, placed at 4×1). =MediaRepository.nowPlaying=, and the player
-  that played last when nothing plays. Needs notification access; without it the card says "Allow
-  notification access", and a tap asks for it.
-- Refresh :: Live.
-- Taps :: Previous, play or pause, next; the bar, when the player can seek; Play for the last
-  player. The card opens the player.
-
-*** 14. Todos                                                    :phase2:built:
-
-- Shows :: Your open todos, each with a checkbox, and "+2 more".
-- Sizes :: 2×2, 4×2, 4×4.
-- Data :: Built-in (=builtin:todos=, placed at 4×2). =TodoStore=, with its change counter
-  (=TodoStore.changes=). A script's =todos.setDone= in =:script= sends a message, so the card
-  follows.
-- Refresh :: Live.
-- Taps :: A row marks its todo done; the row stays ticked until the page is turned away, and a
-  second tap opens it again (no Undo message). "+3 more" or the list's name runs =todo= and turns
-  to the log. The rest of the card takes no tap.
-
-*** 15. Agenda                                                   :phase2:built:
-
-- Shows :: Today's and the next days' calendar events.
-- Sizes :: 2×2, 4×2, 4×4.
-- Data :: Built-in (=builtin:agenda=, placed at 4×2). =Agenda.query=, which the =agenda= command
-  uses. Needs the calendar permission; without it the card says "Allow calendar access", and a tap
-  asks for it. It shows Auto (as many days as fit, up to 14) or 1, 3, 7 or 14 days
-  (=widgets.agenda-days=, also under Days on the card's settings page).
-- Refresh :: When the page shows, and every 15 minutes while it does, at most once a minute
-  ([[src:terminal/OwnWidgets.kt::internal object AgendaTurns][AgendaTurns]]). Ended events drop
-  out by themselves.
-- Taps :: An event opens in the calendar app. The card runs =agenda= and turns to the log.
-
-*** 16. Reminders                                                :phase2:built:
-
-- Shows :: The next reminder with the time to it, and the two after it.
-- Sizes :: 2×1, 2×2, 4×2.
-- Data :: Built-in (=builtin:reminders=, placed at 2×2). =ReminderStore=. A =list= with a =lead=.
-- Refresh :: Live. Kolahal ticks the time.
-- Taps :: The card runs =reminders= and turns to the log.
-
-*** 17. Notes                                                    :phase2:built:
-
-- Shows :: Your newest note, or the newest three in a larger box.
-- Sizes :: 2×1, 2×2, 4×2.
-- Data :: Built-in (=builtin:notes=, placed at 2×2). =NoteStore=.
-- Refresh :: Live.
-- Taps :: The card runs =notes= and turns to the log.
-
-*** 18. World clocks                                             :phase2:built:
-
-- Shows :: The time in the places you list.
-- Sizes :: 2×1, 2×2, 4×1.
-- Data :: =world-clocks.lua= (=@widget clock 2x2=), new. Its =zones= option: up to 4 time zones,
-  and =Zone=Label= names one. No access.
-- Refresh :: It runs when it is placed, when its settings page changes an option, and when the
-  content is a week old (=staleAfter=). Kolahal ticks.
-- Taps :: None of its own: a tap refreshes it.
-- Sketch ::
-  #+begin_src lua
-  -- @title World clocks
-  -- @widget clock 2x2
-  -- @option zones "Asia/Tokyo Europe/London America/New_York" Time zones, by name
-  local zones = {}
-  for z in options.zones:gmatch("%S+") do zones[#zones + 1] = { zone = z } end
-  widget.show{ icon = "globe", zones = zones, staleAfter = 7 * 86400 }
-  #+end_src
-
-*** 19. Habit streak                                             :phase2:built:
-
-- Shows :: Your streak in days, a dot for each day, a row for each week (five at 4×2; a chart of
-  dots, since 0.5.16; before, bars for the last 7 days). Once today is done, the card is in the
-  good color with "Done today" as its =note= on a large card's last line. (The mockup had "Done
-  today" at the end of the title line, which went.)
-- Sizes :: 2×1, 2×2.
-- Data :: =habit.lua= (=@widget chart 2x2=), new. Its own days in =store=, as one text. No access.
-  It is a command too: =habit done=, =habit undo=.
-- Refresh :: =@at 00:01=, to start the new day. That run does nothing while the widget isn't
-  placed.
-- Taps :: The card marks today done; once it is done, a tap takes the mark away again.
-- Sketch ::
-  #+begin_src lua
-  -- @title Habit
-  -- @widget chart 2x2
-  -- @at 00:01
-  -- @option name Exercise What you count
-  local function day(back) return os.date("%Y-%m-%d", os.time() - back * 86400) end
-  if event and event.name == "action" then
-    store.set(day(0), args[1] == "done" and "1" or nil)
-  end
-  local done = store.get(day(0)) ~= nil
-  local points = {}
-  for back = 34, 0, -1 do points[#points + 1] = store.get(day(back)) and 1 or 0 end
-  local first = done and 0 or 1                     -- today may still be open
-  local streak = 0
-  while store.get(day(first + streak)) do streak = streak + 1 end
-  widget.show{ title = options.name, icon = "check", value = streak, label = "Days in a row",
-    points = points, style = "dots", color = done and "good" or nil,
-    note = done and "Done today" or nil,
-    tap = done and { args = "undo", label = "Undo" } or { args = "done", label = "Done today" } }
-  #+end_src
-
-*** 20. Quick toggles                                            :phase2:built:
-
-- Shows :: Switches for Do Not Disturb and the work profile.
-- Sizes :: 2×1, 4×1.
-- Data :: =quick-toggles.lua= (=@widget toggles 4x1=), new. =device.dnd()=, =device.setDnd()=,
-  =device.work()=, =device.setWork()=. =@uses dnd, work=, each allowed by you. After a change it
-  waits until Android has made it, then shows the state as it is.
-- Refresh :: =staleAfter= of 60 seconds, because both can change elsewhere.
-- Taps :: A switch runs the script, which changes the thing and reports the new state.
-- Notes :: Wi-Fi and Bluetooth are not here. Android lets an app only open their panels.
-  Resuming the work profile from a tap should work as it does from the prompt: to verify on a
-  device.
-- Sketch ::
-  #+begin_src lua
-  -- @title Quick toggles
-  -- @widget toggles 2x1
-  -- @uses dnd, work
-  if event and event.name == "action" then
-    if args[1] == "dnd" then device.setDnd((device.dnd() or "off") == "off" and "on" or "off") end
-    if args[1] == "work" then device.setWork(device.work() == "paused") end
-  end
-  local items = { { label = "Do Not Disturb", icon = "moon", on = (device.dnd() or "off") ~= "off", tap = { args = "dnd" } } }
-  local work = device.work()
-  if work then items[#items + 1] = { label = "Work profile", icon = "work", on = work == "on", tap = { args = "work" } } end
-  widget.show{ items = items, staleAfter = 60 }
-  #+end_src
-
-*** 21. Currency rates                                           :phase2:built:
-
-- Shows :: One unit of your currency in the others you chose.
-- Sizes :: 2×2, 4×2.
-- Data :: =exchange.js= (=@widget list 2x2=), changed. Its =from= and =to= options. Internet. It
-  fills the widget only in a run with no arguments.
-- Refresh :: =@every 6h=, added for the widget, and =staleAfter= 12 hours.
-- Taps :: Runs =exchange= and turns to the log.
-- Sketch ::
-  #+begin_src js
-  widget.show({ kind: "list", title: `1 ${from}`, icon: "money",
-    items: to.map((c) => ({ title: c, trailing: rate(c) })), empty: "No rates",
-    tap: { args: "", page: "log" }, staleAfter: 12 * 3600 });
-  #+end_src
-
-*** 22. GitHub releases                                          :phase2:built:
-
-- Shows :: The newest release of each repository you watch, and how old it is.
-- Sizes :: 2×2, 4×2.
-- Data :: =releases.lua= (=@widget list 4x2=), changed. Its watched list is in =store=; up to 12
-  rows. Internet.
-- Refresh :: =@every 3h=, as it had, and =staleAfter= 6 hours. A run for the widget doesn't check
-  for new releases.
-- Taps :: A row opens the release.
-- Sketch ::
-  #+begin_src lua
-  if widget then widget.show{ icon = "code", items = rows, empty = "No repos: releases add owner/repo" } end
-  -- each row: { title = repo, trailing = tag, detail = age, tap = { url = link } }
-  #+end_src
-
-*** 23. Live score                                               :phase3:built:
-
-- Shows :: The followed match on a versus card: a row for each side with its initials and its score
-  (cricket: its own and its overs), LIVE, RESULT or the minute as the badge, and a last line (how a cricket match
-  stands, football's last goal). Football's scorers are each team's lines, shown at 4×2. The bar is
-  football's possession, or in a cricket chase the runs against the target; a dot marks the side
-  batting. With no live match: a stat, "No live match". Chess (scripts repository): each player's
-  clock, the one to move counting down, the match score in a match, and the last move.
-- Sizes :: 2×1, 4×1.
-- Data :: =cricket.js= and =football.js= (each =@widget versus 4x1=), changed. Internet.
-- Refresh :: =@every 15m=, and =refresh= from its =refresh= option (30 seconds, 10 at the fastest)
-  while the match is live and the card can be seen. Live content is old after a minute, a result
-  after 15.
-- Taps :: Runs the script with =live= and turns to the log.
-- Note :: These scripts' status lines show at the top of home, when pinned. This entry adds a
-  widget.
-- Sketch ::
-  #+begin_src js
-  // sides: each { name, mark, score, text: overs }
-  widget.show({ kind: "versus", icon: "cricket", sides, badge: "LIVE", caption: status,
-    turn: batting + 1, moving: true, color: "good", refresh: Math.max(10, Number(options.refresh) || 30),
-    staleAfter: 60, tap: { args: "live", page: "log", label: "Live matches" } });
-  #+end_src
-
-*** 24. Comic of the day                                         :phase3:built:
-
-- Shows :: Today's xkcd, whole, with its number and title under it.
-- Sizes :: 2×2, 4×2, 4×4.
-- Data :: =xkcd.js= (=@widget image 4x2=), changed. Internet. A picture link that starts with
-  =http:= is changed to =https:=.
-- Refresh :: =@every 6h=, as it had, and =staleAfter= 6 hours.
-- Taps :: Opens the comic's page.
-- Sketch ::
-  #+begin_src js
-  widget.show({ kind: "image", icon: "book", image: comic.img.replace(/^http:/, "https:"),
-    alt: comic.alt, caption: `#${comic.num} ${comic.title}`, fit: "fit",
-    tap: { url: `https://xkcd.com/${comic.num}/`, label: "Open on xkcd.com" } });
-  #+end_src
-
-** Not in the catalog, on purpose
-
-- *A clipboard widget.* Android gives the clipboard only to the app in front.
-- *Wi-Fi and Bluetooth switches.* Android lets a launcher only open their panels.
-- *A notifications widget.* Possible for a script with =@uses notifications=, but no ready-made
-  one is proposed.
-- *Quick launch for app screens* and *folding notification bursts*: dropped by the owner.
-
-* What changed in the code
-
-This was a plan of edits. It now says what the scripting API has and which file holds what.
-
-** What the scripting API adds
-
-| Name                   | Arguments                 | Build   | Notes                                                                                   |
-|------------------------+---------------------------+---------+-----------------------------------------------------------------------------------------|
-| =@widget=              | =<kind> [<size>]=         | First   | A directive. One for each script; the first counts.                                     |
-| =widget.show=          | =(desc)= → true or false  | First   | In Lua also =widget.show{…}=.                                                           |
-| =widget.clear=         | =()=                      | First   |                                                                                         |
-| =allowed("widget")=    |                           | First   | The existing function, with one new item.                                               |
-| =event.name "widget"=  |                           | First   | A run the widgets page asked for.                                                       |
-| =event.widget=         | true                      | First   | Set in an ="action"= run that a widget's tap started.                                   |
-| =event.instance=       | ="2"=, ="3"=…             | Phase 3 | Which further widget a run is for. Absent for the first widget.                         |
-| =device.unlocks=       | =(days?)= → number or list | First  | With =days= (1 to 30), a list for that many days, oldest first. =UnlockCounter.history= has it. |
-| =todos.list=           | =()= → list               | Phase 3 | =@uses todos=. =todos.setDone(id, done)= with it, at most 20 a run.                     |
-| =notes.list=           | =(n?)= → list             | Phase 3 | =@uses notes=. Up to 50, newest first.                                                  |
-| =reminders.list=       | =()= → list               | Phase 3 | =@uses reminders=. Soonest first.                                                       |
-| =calendar.events=      | =(days?)= → list          | Phase 3 | =@uses calendar=. 1 to 30 days, up to 100 events. Empty without the calendar permission. |
-| =feeds.unread=         | =(n?)= → list             | Phase 3 | =@uses feeds=. The built-in reader's unread items, up to 50; no request is made.        |
-
-All are built. Each function costs the same set of changes: =HostApi=, the binding in
-=LuaEngine= and in =JsEngine=, the namespace in the =spaces= list of the guard script in
-=JsEngine.kt= (=guard.js=), =ApiDocs= (which =ApiDocsTest= checks), =api.mdx=, and for a new
-=@uses= item also =ScriptMeta.USES= and =ScriptAccess.label= and =help=.
-
-** By file
-
-The layers hold: descriptions, stores and placing are in =widgets/= (the Model), taps and Kolahal's
-own data in =terminal/= (the view model's helpers), composables in =ui/widgets/=. =LayersTest= checks it. The plan had a =BuiltInWidgets= file in =widgets/= for
-the built-in sources and a =WidgetTurns= file in =terminal/= for "which widgets are old"; they
-became =terminal/OwnWidgets.kt= and =WidgetAge= in =terminal/WidgetActions.kt=.
-
-=widgets/=:
-
-| File                         | What it holds                                                                                          |
-|------------------------------+--------------------------------------------------------------------------------------------------------|
-| =WidgetSpec.kt=              | =WidgetSize=, =WidgetKind=, =WidgetTap=, =WidgetBase=, the checked description (=WidgetSpec=, one class for each kind), and its stored form (=WidgetJson=), checked again when it is read. |
-| =WidgetParser.kt=            | Reading a script's table: types, limits, the known fields (=FIELDS=), the styled fields (=STYLED=). Pure. |
-| =WidgetSizes.kt=             | The height a size starts with, the smallest a widget may be, and which layout a box gets. Pure.         |
-| =WidgetStates.kt=            | The store: the two scopes, the write that skips what is unchanged, the counters, the message between the processes. |
-| =WidgetRef.kt=               | One widget of a script (=weather#2=), at most 6 for a script, and the =widget.placed= copy (=PlacedIds=). |
-| =WidgetModel.kt=             | =WidgetSource= (the sources, the built-in widgets' ids, kinds and names, a rename), =PlacedWidget=, =WidgetLayout=, =WidgetOrder=, and =WidgetCodec= (the stored line, the changes at start, the backup form). Pure. |
-| =WidgetPlacement.kt=         | Columns and tops: no overlap, push down, Close gaps, a place for an imported widget. Pure.              |
-| =WidgetDrag.kt=              | The arithmetic of the page and of a drag, in pixels. Pure.                                             |
-| =WidgetLook.kt=              | The nine looks, and which ones a kind offers.                                                          |
-| =WidgetIcons.kt=             | The icon names. Pure; the drawables are in =ui/widgets/WidgetIconDrawables.kt=.                                |
-| =MaterialSymbols.kt=, =SymbolFonts.kt= | The Material Symbols names and fonts, for =icon=, from the assets. |
-| =Shortcuts.kt=               | The Shortcuts widget's list: what is kept, its stored form, and the review after an import.            |
-| =WidgetHost.kt=              | The Android side: the =AppWidgetHost=, the placed list, placing Kolahal's own widgets and a script's further ones, the copies in the database (=syncAccess=), moving, resizing and looks, the backup's export and import, and =widgets ls=. |
-| =WidgetBinder.kt=, =WidgetProviders.kt= | Adding another app's widget, opening its setup again, and the apps' widgets for the picker. |
-
-=terminal/=:
-
-| File                         | What it holds                                                                                          |
-|------------------------------+--------------------------------------------------------------------------------------------------------|
-| =WidgetActions.kt=           | =WidgetScript= and =WidgetFeed= (what a card reads from the view model), =WidgetCardActions=, =WidgetAge= (which widgets are old, pure), and =WidgetActions=: taps and refresh requests, behind a small =Host= interface, as =ScriptActions= has. |
-| =OwnWidgets.kt=              | Kolahal's own data for the built-in widgets (=OwnData=, =OwnFeed=), their taps' few words (=OwnTaps=), and when the calendar is read again (=AgendaTurns=). |
-| =TapGate.kt=                 | One run in 2 seconds for each item, with one tap that waits.                                           |
-| =ScriptActions.kt=           | =setWidgetOption=: a widget's own option, and the run it asks for.                                     |
-| =terminal/commands/SystemCommands.kt= | =widgets=, =widget add=, =widget ls=, =widget page= (=WidgetWords=: =widgets <sub>= works the same). |
-
-=ui/widgets/=:
-
-| File                         | What it holds                                                                                          |
-|------------------------------+--------------------------------------------------------------------------------------------------------|
-| =HostedWidgets.kt=           | The widgets page (=WidgetPanel=), =WidgetGrid=, another app's widget (=HostedWidget=).                 |
-| =ScriptWidgets.kt=           | The card's frame (=WidgetCard=), its states (=CardNote=) and footer, a script's card (=ScriptWidget=), the choice of card for a source (=SourceWidget=), and the Battery and network card. |
-| =OwnWidgets.kt=              | The built-in cards: what each draws (=OwnCards=, pure) and the cards of Shortcuts, Now playing, Agenda, Todos, Reminders and Notes. |
-| =WidgetKinds.kt=             | =KindBody=, which draws a kind's content, and what the kinds share.                                    |
-| One file for each kind       | =WidgetStat.kt=, =WidgetText.kt=, =WidgetList.kt=, =WidgetProgress.kt= (with =WidgetGauge.kt=, =WidgetRings.kt= and =WidgetStages.kt= for its styles, which draw in every look, and =ProgressStyles.kt= for their numbers and words), =WidgetChart.kt= (with =WidgetDots.kt= for dots), =WidgetCountdown.kt=, =WidgetImage.kt=, =WidgetVersus.kt= and =WidgetSky.kt= (with =VersusWords.kt= and =SkyWords.kt=), =WidgetControls.kt= (buttons and toggles), =WidgetClock.kt=, =WidgetAgenda.kt=, =WidgetMedia.kt=, and =WidgetTime.kt= (the time they read). =WidgetBodies.kt= is a note on where they are. |
-| The looks                    | =WidgetLooks.kt= (the look in use, and its colors), =WidgetKindLooks.kt= (what the looks share), and one file for each kind's looks: =WidgetStatLooks.kt=, =WidgetTextLooks.kt=, =WidgetListLooks.kt=, =WidgetProgressLooks.kt=, =WidgetChartLooks.kt=, =WidgetCountdownLooks.kt=. Shape's picture is in =WidgetImageShape.kt=, its shapes that change with the value in =WidgetShapeValues.kt=, the motion of shapes and buttons in =WidgetShapeMotion.kt=, and their numbers in =ShapeSteps.kt=. |
-| =WidgetWords.kt=             | What a card says and what a screen reader hears. Pure.                                                 |
-| =WidgetIconDrawables.kt=     | The drawable for each icon name.                                                                       |
-| =WidgetsScreen.kt=, =WidgetsArrangedPage.kt=, =WidgetsToolbar.kt= | Arrange widgets: the screen, the page to arrange, and the chosen widget's toolbar. |
-| =WidgetSettingsScreen.kt=    | A card's own page: its options, color, shape and what shows.                                       |
-| =ShortcutsEditor.kt=         | The Shortcuts widget's editor.                                                                         |
-| =WidgetPickerScreen.kt=      | The picker, with its Kolahal section.                                                                  |
-| =ReferenceExamplesWidgets.kt= | The script editor reference's widget examples, which it draws as cards.                               |
-
-Elsewhere:
-
-- =script/HostApi.kt= ::
-  - =widgetShow(desc)= and =widgetClear()=. They call =live()= first, check that the script has a
-    =@widget= line, pass texts through =redact= and links through =safeWebUrl=, count the run's
-    calls, and store only for a placed widget (=widgetPlacedNow=).
-  - The constructor gets the script's =@widget= line and the id of the widget the run fills.
-  - The long part (reading the table) lives in =WidgetParser=, not here.
-  - The phase 3 read functions, and =unlocks(days)=.
-- =script/LuaEngine.kt=, =script/JsEngine.kt= :: Bind the =widget= namespace and the phase 3 ones.
-  The guard script's =spaces= list names them.
-- =script/ApiDocs.kt= :: The entries, and a =Directive("widget", …)=.
-- =script/ScriptMeta.kt= :: =widget(code)= reads the =@widget= line into a kind and a size.
-- =script/ScriptAccess.kt= ::
-  - The item =WIDGET=, beside =INTERNET= and =HEADER=.
-  - =base(code)= includes it when the code has a =@widget= line.
-  - =Grants.allows= has its own case for it: on only when the stored value is true. Without that
-    case it would fall into the last branch, which is "on unless switched off".
-  - Its label: "On the widgets page". It is not in =asksFor=, and not switchable by hand: it is off
-    until you place the widget.
-- =script/ScriptWorker.kt= (=ScriptRun=) :: After a run for a widget (a ="widget"= run, or a tap's
-  run), write the meta: the time, and the error if it failed (=widgetEnd=). Then send one message
-  if the run stored anything. A ="widget"= run is quiet, as a ="refresh"= run is, and each widget
-  has its own error that is reported once (=errorKey=).
-- =script/ScriptScheduler.kt= :: =refreshWidget(script, widget)=: on the script's one refresh
-  queue, shared with =refreshPinned=, with the event ="widget"= (and =instance= for a further
-  widget). Taps use =runNow=, as line buttons do.
-- =script/LibraryTags.kt= :: The library's Widget chip.
-- =data/Stores.kt= :: The scopes =widget=, =widget.meta= and =widget.placed=, in =THIS_PHONE=; the
-  placed list's preferences file, =widgets=.
-- =data/ScriptRepository.kt= :: Clear a script's widgets' state where its status line is cleared:
-  deleted, switched on or off, changed from outside, saved without =@widget=, a name taken again.
-  Move it, the further widgets' options and the =widget.placed= row on a rename, and tell the
-  placed list.
-- =LauncherApp.kt= :: Receive =WIDGETS_CHANGED=.
-- =MainActivity.kt= (=HomePager=) :: Tell the widgets page when it is the settled page
-  (=LocalWidgetsShown=).
-- =commands/CommandCatalog.kt= :: =widgets=, and =widget add=, =ls= and =page=, in help.
-- =data/Backup.kt= :: See below.
-- =assets/library/= :: The changed and new scripts. For each: =tools/library-history.sh=, the
-  counts in =LibraryFilesTest=, a case in =LibraryScriptsTest= and =LibraryWidgetsTest=, and the
-  library page (=library.mdx=).
-- =site/= :: The Widgets section in =scripting/api.mdx=, the =@widget= line in =overview.md=, the
-  library page, the guide page for the widgets page (=guides/widgets.mdx=), and lines in
-  =privacy.mdx= and =security.mdx=.
-- =docs/= :: The data table in =developing.org= and the stores in =codebase-guide.org=.
-
-** Backups
+Fourteen kinds ([[src:widgets/WidgetSpec.kt::enum class WidgetKind][WidgetKind]]). "Sizes" are the
+sizes a kind is made for (=WidgetKind.sizes=, which the editor's reference offers); "Default" is
+the size it gets when its =@widget= line names none. A card draws for any box it gets.
+
+| Kind        | Shows                                          | Sizes                   | Default |
+|-------------+------------------------------------------------+-------------------------+---------|
+| =stat=      | one big value, its label, up to 3 smaller ones | 1×1, 2×1, 2×2, 4×1      | 2×1     |
+| =text=      | a few lines of text and a caption              | 2×1, 2×2, 4×1, 4×2      | 2×2     |
+| =list=      | rows, each with a title and more               | 2×2, 4×2, 4×4           | 4×2     |
+| =progress=  | a ring, bars, rings, a gauge or stages         | 1×1, 2×1, 2×2, 4×1, 4×2 | 2×1     |
+| =chart=     | a line, bars or dots over time                 | 2×1, 2×2, 4×2           | 2×2     |
+| =countdown= | time to or since a moment; Kolahal ticks       | 1×1, 2×1, 2×2           | 2×1     |
+| =buttons=   | a grid of buttons                              | 2×1, 2×2, 4×1, 4×2      | 4×1     |
+| =toggles=   | switches with a state                          | 2×1, 2×2, 4×1           | 4×1     |
+| =clock=     | the time in several places; Kolahal ticks      | 2×1, 2×2, 4×1           | 2×1     |
+| =agenda=    | events by day                                  | 2×2, 4×2, 4×4           | 4×2     |
+| =media=     | what is playing, with its controls             | 2×1, 4×1, 4×2           | 4×1     |
+| =image=     | one picture with a caption                     | 2×1, 2×2, 4×2, 4×4      | 2×2     |
+| =versus=    | two sides and the score between them           | 2×1, 2×2, 4×1, 4×2      | 4×1     |
+| =sky=       | the sun's or the moon's path; Kolahal moves it | 2×1, 2×2                | 2×2     |
+
+Each kind's fields, their limits and what a small card leaves out are in the reference for
+scripts, the Widgets section of =site/src/content/docs/scripting/api.mdx=; the limits are also in
+[[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]. The ready-made widgets are the
+library scripts, described in =scripting/library.mdx=, and Kolahal's own widgets are in the
+guide's =guides/widgets.mdx=. How each kind is drawn in each look is in its file in =ui/widgets/=.
+
+* Backups
 
 - *Placement travels.* The backup's ="widgets"= list has an entry for each widget: its provider or
   source (=script:weather=, =script:weather#2=, =builtin:battery=), the profile, the height, the
   location, the order, the width, the look, the column and the top
-  ([[src:widgets/WidgetModel.kt::fun export][WidgetCodec.export]]). The design had a built-in's
-  settings there too; the built-in widgets keep theirs elsewhere (the Shortcuts list in home's
+  ([[src:widgets/WidgetModel.kt::fun export][WidgetCodec.export]]). The built-in widgets keep their
+  settings elsewhere (the Shortcuts list in home's
   preferences, =widgets.agenda-days= in the settings).
 - *They come back by themselves.* App widgets need "Add again", because their ids belong to one
   phone. A widget Kolahal draws is placed as it comes, where it was if that place is free, else in
-  the first free space. An entry whose script is missing is placed too (the design had it skipped
-  and named): its card says "Script removed".
+  the first free space. An entry whose script is missing is placed too: its card says "Script removed".
 - *The script arrives off*, as every imported script does. Its card says "Script is off".
 - *The placed list wins.* A backup carries only the access you switched off. So after the import,
   the =widget= item and the =widget.placed= rows follow the placed list (=syncAccess=).
@@ -2031,149 +1027,3 @@ Elsewhere:
 - *Older versions are safe.* They read only entries with a provider that has a =/=. They skip the
   new ones.
 - *Shortcuts' commands* are listed for review after an import ([[src:widgets/Shortcuts.kt::fun review][Shortcuts.review]]).
-
-* Phased plan
-
-Sizes are rough: *S* is about a day, *M* about three days, *L* about six. They include tests.
-Nothing was measured; treat the totals as a guide to what is big and what is small.
-
-** Phase 1: the first build
-
-*Built.* What went another way: the picker has plain rows, not drawn samples; the card has no
-menu (a long-press opens Arrange widgets); a card has fewer states; and =widget add <script>= and
-=widget rm <script>= are not built ([[*What is built][What is built]]).
-
-The smallest set that is useful on its own: 6 kinds, 11 widgets.
-
-| Part                                                                                             | Size |
-|--------------------------------------------------------------------------------------------------+------|
-| The description: classes, reading, limits, JSON, JVM tests                                       | M    |
-| The script API: =HostApi=, both engines, =guard.js=, =ApiDocs=, =@widget=, the access item       | M    |
-| The state store, the message between processes, the run's result, =refreshWidget=                | M    |
-| Placement: the model, the stored line, the host, the picker's section, the Widgets screen, commands | M  |
-| The card: frame, states, footer, menu, taps, refresh while in view                               | M    |
-| Six kinds with their Compose tests: =stat=, =text=, =list=, =progress=, =chart=, =countdown=     | L    |
-| Built-in: Battery and network                                                                    | S    |
-| Library: 7 changed scripts, 3 new ones (Feed headlines, Unlocks, Web number)                     | M    |
-| Backups                                                                                          | S    |
-| The guide and the maintainer's docs                                                              | M    |
-
-Added up: about 25 to 30 working days.
-
-- About two thirds of that is the foundation: the first five rows, backups and the guide. It
-  costs the same for 3 widgets or for 11.
-- After it, one more kind is about a day, and one more library widget about half a day.
-- So a smaller first build saves little, and a larger one costs little.
-
-To see something on a phone early, build in this order: the description and the API, the state
-store, placement, the card, then =stat= and =list= with Weather and Feed headlines. That is a working slice after about half the time. The other kinds and widgets then
-each add a little.
-
-** Phase 2: taps that change things, and live data
-
-*Built*, but for: the =app= action, a preview of a script's own widget in the script editor (the
-reference draws example cards), the picker's section of library scripts you haven't added, and the
-Widget pill and chip in the Scripts list (the library has a Widget chip).
-
-5 kinds, 11 widgets. About 15 to 20 working days.
-
-| Part                                                                                             | Size |
-|--------------------------------------------------------------------------------------------------+------|
-| Kinds: =buttons=, =toggles=, =clock=, =agenda=, =media=; checkboxes in =list=; the =app= action  | L    |
-| Built-in: Shortcuts, with its editor and the import review                                       | M    |
-| Built-in: Now playing, Todos, Agenda, Reminders, Notes                                           | M    |
-| Library: World clocks, Habit streak, Quick toggles (new); Currency rates, GitHub releases (changed) | M |
-| A widget preview in the script editor                                                            | S    |
-
-** Phase 3: more data for scripts
-
-*Built.*
-
-- The =image= kind, Comic of the day, Live score (=cricket.js= and =football.js=).
-- Read functions for scripts, each behind a new =@uses= item: =todos=, =notes=, =reminders=,
-  =calendar=, =feeds=. They also help scripts that only log, such as a morning summary.
-- Several widgets from one script, each with its own options: up to 6, with =event.instance= and
-  options for each widget (on its settings page).
-- Styled text in widgets (=fmt.bold=, =fmt.color=): bold, italic, underline, strike and the color
-  roles, in seven fields.
-
-** Phase 4: dropped
-
-Not planned. On 14 Nov 2026 we decided not to build widgets for other launchers. Widgets show only
-on Kolahal's widgets page.
-
-- (Was: home-screen widgets for other launchers, with Glance: a second renderer for =stat=, =list= and
-  =text= that reads the same stored state.)
-
-* Open questions
-
-Each had a recommended answer, and the plan assumed it. The code has answered all but one; the
-answer follows each.
-
-1. *Where do widgets show in the first build?*
-   Decided: only on Kolahal's widgets page. Widgets for other launchers are not planned.
-
-2. *May a script put a terminal command behind a tap?*
-   Recommended: no. A tap runs the same script again, and that run may use =launcher.run= under
-   its rules. Commands you pick yourself go in the built-in Shortcuts widget.
-   Answered: no, as recommended. A tap has only =args= or =url=.
-
-3. *Kolahal's own data (todos, agenda, now playing, battery): built-in widgets, or new script
-   functions?*
-   Recommended: built-in widgets first. They are live, need no new access items, and can do what
-   scripts may not (mark a todo done, control media). Script functions come in phase 3.
-   Answered: both, in that order. Seven built-in widgets, then =todos=, =notes=, =reminders=,
-   =calendar= and =feeds= for scripts.
-
-4. *One widget for each script, or several?*
-   Recommended: one in the first build. It is keyed by script name, as a status line is. Two
-   cities then need two scripts. Several widgets from one script, each with its own options, is
-   phase 3. The stored key leaves room for it.
-   Answered: several, up to 6, each with its own options. The first widget's key is still the
-   script's name (=weather=); a further one's is =weather#2=.
-
-5. *Should Shortcuts be in the first build?*
-   Recommended: phase 2. It needs its own small editor. It does not depend on scripts, so it can
-   move to the first build if it is the widget you want most.
-   Answered: phase 2, with its editor on the Widgets screen.
-
-6. *Which typeface do the cards use?*
-   Recommended: the GUI's, as Settings and Scripts use. A setting for the terminal font can come
-   later. The log stays the terminal; the cards are GUI.
-   Answered: the GUI's. There is no setting for the terminal font.
-
-7. *How does old content look?*
-   Recommended: the same, with its age in a footer ("2 h ago"). Dimming would lower contrast.
-   Answered: so, on a large card's last line. A wide or small card has no room for it.
-
-8. *Do a refresh run's own =log()= lines reach the log?*
-   Recommended: yes, the rule a pinned line's refresh has. Library scripts skip them when
-   =event.name= is ="widget"=. One rule is easier to explain than two.
-   Answered: yes.
-
-9. *How fast may =refresh= be?*
-   Recommended: 10 seconds, as for a status line, and only while the widget is in view.
-   Answered: 10 seconds, and only while the card can be seen: the page in view and the card on
-   screen.
-
-10. *Does a widget's content go into backups?*
-    Recommended: no. Where it is placed does. The content is a cache and may hold private text.
-    Answered: no. Where it is placed, its look and its own options do.
-
-11. *May a widget show notification text?*
-    Recommended: yes, for a script with =@uses notifications= allowed, since the log already
-    shows notifications. No ready-made widget does it.
-    Answered: yes. Nothing in the widget code stops it, and no ready-made widget does it.
-
-12. *Does picking a library widget add and switch on its script in one step?*
-    Recommended: yes. =script install= already adds a library script switched on, with what it
-    declares allowed. The picker's entry says what the script uses before you pick it.
-    Still open: the picker lists only the scripts you have, so a library widget is added from
-    Scripts first.
-
-13. *What do users call them?*
-    Recommended: just "widgets". The picker's sections say where each comes from: Kolahal, your
-    scripts, the library, an app. "Script widget" and "built-in widget" are words for this
-    document and the code.
-    Answered: "widgets". The picker has a Kolahal section (built-in widgets, then your scripts')
-    and a group for each app. The guide says "Kolahal's own widgets" and "widgets from scripts".
