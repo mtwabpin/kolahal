@@ -6,7 +6,6 @@ package com.mtwabpin.kolahal.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,13 +64,19 @@ internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) ->
             val so = change.position - down.position
             if (abs(so.x) >= far && abs(so.x) > abs(so.y)) change.consume()
         } ?: return@awaitEachGesture
+        // Every event until the last finger lifts is the swipe's, also one with no sideways change (a
+        // finger that rests, or moves only up or down): left unconsumed, it would let the list pick
+        // the drag up again. One that comes already consumed means a child took it: no swipe.
         var at = drag.position
-        // False when something else takes the drag on the way, or it is cancelled.
-        val ended = horizontalDrag(drag.id) {
-            at = it.position
-            it.consume()
+        var pointer = drag.id
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointer } ?: return@awaitEachGesture
+            if (change.isConsumed) return@awaitEachGesture
+            change.consume()
+            at = change.position
+            if (!change.pressed) pointer = event.changes.firstOrNull { it.pressed }?.id ?: break
         }
-        if (!ended) return@awaitEachGesture
         val moved = at - down.position
         if (abs(moved.x) < far || abs(moved.x) <= abs(moved.y)) return@awaitEachGesture
         onSwipe()?.invoke((moved.x < 0f) != rtl)

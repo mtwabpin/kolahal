@@ -1109,6 +1109,27 @@ class SettingsScreenTest {
         compose.waitForText("Look & feel")
     }
 
+    /**
+     * A swipe that ends a little lower, rests a moment and goes on a bit before it lifts, as a thumb
+     * often does, still goes to the next tab: the list doesn't pick it up while it rests.
+     */
+    @Test
+    fun aSwipeThatRestsBeforeItLiftsStillGoes() {
+        showTabs(null)
+        compose.waitForText("Look & feel")
+        compose.onAllNodes(hasScrollToKeyAction()).onFirst().performTouchInput {
+            down(Offset(width * 0.8f, centerY))
+            // 120 dp toward the start, straight: a swipe.
+            repeat(12) { moveBy(Offset(-10.dp.toPx(), 0f)) }
+            // Then down past the touch slop on the way, rests (moves with no change), and a little on.
+            moveBy(Offset(-10.dp.toPx(), viewConfiguration.touchSlop + 4.dp.toPx()))
+            repeat(2) { move() }
+            moveBy(Offset(-2.dp.toPx(), 0f))
+            up()
+        }
+        compose.waitUntil(5_000) { vm.screen.value == Screen.SCRIPTS }
+    }
+
     /** Settings is the first tab: a swipe toward the end does nothing. */
     @Test
     fun aSwipeBeforeTheFirstTabDoesNothing() {
