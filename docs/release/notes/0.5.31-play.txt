@@ -1,0 +1,8 @@
+What's new:
+• gui feeds: every feed's items on one page, with pictures, Unread, All and Saved.
+• Swipe a feed item to mark it read or save it for later; long press to preview.
+• Controls within thumb reach: Settings, Scripts, Shaders and Feeds have a navigation bar at the bottom.
+• A swipe down on the prompt opens the notification shade.
+• Scripts can show an icon instead of their name with @icon.
+• A timer run's event.name is now "every".
+• A Home press closes an open sheet.
