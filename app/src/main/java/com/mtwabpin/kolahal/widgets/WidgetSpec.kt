@@ -143,7 +143,7 @@ val WidgetSpec.cardBadge: String?
  * cut to their limits, and colors are roles of the theme.
  * - WidgetParser makes one from what a script passes to `widget.show`.
  * - [WidgetJson] stores it and reads it back.
- * - A text is plain. Only the fields of [WidgetParser.STYLED] may hold styles: bold, italic,
+ * - A text is plain. Only the fields [WidgetParser] reads as styled may hold styles: bold, italic,
  *   underline, strike and color roles, in the form of [StyledText.inline]. A card draws them, and
  *   a screen reader hears the plain words.
  */
@@ -523,7 +523,7 @@ sealed interface WidgetSpec {
  *   most [MAX_LINK] characters, and an `image` card's `alt` text must not be blank. `widget.show` refuses the same ([isHttps]). A tap's link has
  *   the same limit.
  * - A text with a style marker in it is refused, except in the few fields that may have styles
- *   ([WidgetParser.STYLED]). Such a field passes through [StyledText.inline] again, so no stored
+ *   (read with `styled = true`). Such a field passes through [StyledText.inline] again, so no stored
  *   text can make a card draw a link, a tag or a table.
  * - A list longer than its limit is cut as `widget.show` cuts it, and a number outside its range
  *   is brought into it. The parser has done both already, so this changes nothing it wrote.

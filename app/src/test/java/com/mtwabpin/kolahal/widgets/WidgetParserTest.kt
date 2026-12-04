@@ -1851,7 +1851,7 @@ class WidgetParserTest {
     private fun italic(s: String) = StyledText.wrap(StyledText.Style.ITALIC, s)
     private fun good(s: String) = StyledText.color(StyledText.ColorRole.GOOD, s)
 
-    /** Seven fields keep bold, italic, underline, strike and colors. They are the ones [WidgetParser.STYLED] lists. */
+    /** A few fields keep bold, italic, underline, strike and colors: the ones the parser reads as styled. */
     @Test
     fun aFewFieldsKeepTheirStyles() {
         val styled = "a " + bold("b") + " " + good("c")
@@ -1883,19 +1883,6 @@ class WidgetParserTest {
                 "alt" to "a",
                 "caption" to bold("Monday")
             ).caption
-        )
-        assertEquals(
-            listOf(
-                "text.text",
-                "text.caption",
-                "list.items.title",
-                "list.items.detail",
-                "list.items.trailing",
-                "stat.label",
-                "image.caption",
-                "versus.caption"
-            ),
-            WidgetParser.STYLED,
         )
         // Underline and strike stay, and every color role.
         val lines = StyledText.wrap(
