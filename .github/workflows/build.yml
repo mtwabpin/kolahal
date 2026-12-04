@@ -6,11 +6,25 @@ name: Build
 on:
   push:
     branches: ['**']
-    paths-ignore:
-      - 'docs/**'
-      - 'site/**'
-      - '**.md'
-      - '**.org'
+    # A push runs Build when it changes a file the build or a unit test reads; a push of only other
+    # files is skipped. The unit tests read the guide's pages (but its blog), three files of the
+    # site's data, README.org and every text in docs/ (OldAccessFormsTest: .org, .md and .txt, but
+    # the release notes and tasks.org). The list starts from every file; a `!` line leaves out what
+    # it matches, a later line without one takes it back in, and the last line that matches wins.
+    paths:
+      - '**'
+      - '!site/**'
+      - 'site/src/content/docs/**'
+      - 'site/src/data/themes.json'
+      - 'site/src/data/api-names.json'
+      - 'site/src/lib/rules.mjs'
+      - '!site/src/content/docs/blog/**'
+      - '!docs/**'
+      - 'docs/**.org'
+      - 'docs/**.md'
+      - 'docs/**.txt'
+      - '!docs/release/notes/**'
+      - '!docs/tasks.org'
   pull_request:
   workflow_dispatch:
 

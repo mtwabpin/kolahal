@@ -8,9 +8,18 @@ computer. Three workflows live in =.github/workflows/=.
 |---------------+----------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------|
 | =build.yml=   | every push that changes the app, every pull request, and by hand     | the unit tests, both builds, the Play check; keeps the full APK and the Play bundle for 14 days                        |
 | =release.yml= | a pushed tag =v*=, such as =v0.3.1=                                  | the same, signed, then publishes the GitHub release, keeps the Play bundle 90 days, and uploads it to Play when set up |
-| =site.yml=    | a push to =master= that touches =site/= or the workflow, and by hand | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
+| =site.yml=    | a push to =master= that touches the site's files, and by hand        | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
 
-A push "changes the app" unless it changes only =docs/=, =site/=, =.md= or =.org= files.
+A push "changes the app" when it changes a file the build or a unit test reads. That is every file
+but these: =site/= other than the guide's pages (=site/src/content/docs/=, but its blog) and the
+three files of site data the tests read (=themes.json=, =api-names.json=, =rules.mjs=), and in
+=docs/= the pictures and other files that are no =.org=, =.md= or =.txt=, the release notes and
+=tasks.org=. A push of only those runs no Build. The tests read the guide and the docs to keep them
+in step with the code (=OldAccessFormsTest= reads every page), so a change to one is checked too.
+The list is =paths= in =build.yml=: a test that reads another file left out there needs it taken back in.
+
+The site's files, for =site.yml=, are =site/=, the workflow, and the app's shaders
+(=app/src/main/assets/shaders/=), which the site's shader preview and shader check read.
 
 Builds use Temurin JDK 25 (the same version as Android Studio's JDK here) and the Gradle wrapper,
 and install the NDK version =app/build.gradle.kts= pins (=ndkVersion=): it strips the native
