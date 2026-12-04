@@ -443,9 +443,11 @@ class FeedReaderScreenTest {
     fun aListBroughtDownFollowsAShorterWindow() {
         val f = feed("KR November", unread = 3)
         val tall = mutableStateOf(true)
+        // One ask for the feed, made once: a new one would put the list back at its top.
+        val asked = FeedPick(f.id)
         compose.setContent {
             Box(if (tall.value) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(400.dp)) {
-                FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {})
+                FeedReaderScreen(asked, onClose = {}, onSettings = {})
             }
         }
         compose.waitForText("KR November 3")
