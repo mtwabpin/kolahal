@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.terminal.Suggestion
@@ -51,6 +53,21 @@ class SuggestionListTest {
             compose.runOnIdle { Term.chipHeight = h }
             row().assertHeightIsEqualTo(h.dp)
         }
+    }
+
+    /** A completion too long for the row ends in "…" and leaves the ⏎ mark its room. */
+    @Test
+    fun aLongCompletionKeepsTheEnterMark() {
+        compose.setContent {
+            KolahalTheme {
+                Box(Modifier.width(320.dp)) {
+                    SuggestionList(
+                        listOf(Suggestion.Completion("config " + "long.key.".repeat(12), "config ", enter = true)),
+                        {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Enter").assertWidthIsAtLeast(8.dp)
     }
 
     /** A private app's suggestion, made from one of the phone's own apps so its icon loads. */
