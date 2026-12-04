@@ -248,7 +248,7 @@ internal fun CopiesBanner(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (n == 1) "1 script differs from the library" else "$n scripts differ from the library",
+                        if (n == 1) "1 script differs from its source" else "$n scripts differ from their source",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
