@@ -92,7 +92,7 @@ private val ROLE_TEXT = mapOf(
     "background" to ("Background" to "Behind everything"),
     "surface" to ("Surface" to "Chips, the key bar and raised panels"),
     "text" to ("Text" to "Commands and their output"),
-    "muted" to ("Muted text" to "Times, hints and older output"),
+    "muted" to ("Muted text" to "Times and hints"),
     "accent" to ("Accent" to "The prompt, $ and highlights; Settings use it too"),
     "link" to ("Links" to "Links and feed items"),
     "info" to ("Info" to "Messages from Kolahal"),
@@ -452,7 +452,7 @@ fun ThemePreview(p: Palette, modifier: Modifier = Modifier) {
         Text("weather · Tokyo 27°C", style = line.copy(color = p.script))
         Text("3 feeds refreshed", style = line.copy(color = p.info))
         Text("Command not found: fo", style = line.copy(color = p.error))
-        Text("Older output, dimmed · 9:30", style = line.copy(color = p.dim))
+        Text("'help' lists the commands", style = line.copy(color = p.dim))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
                 "Maps" to p.personal,
