@@ -164,7 +164,7 @@ class TextEditorActivityTest {
             type("one\ntwo\nthree")
             // Save is the floating button; More and Close stay in the title row.
             compose.onNodeWithTag("editor-fab").assert(hasContentDescription("Save"))
-            compose.onNode(hasContentDescription("More") and hasAnyAncestor(hasTestTag("editor-title"))).assertExists()
+            compose.onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("editor-title"))).assertExists()
             compose.onNodeWithContentDescription("Save").performClick()
             compose.waitFor("saved") { message() == "Saved" }
             assertEquals("one\r\ntwo\r\nthree\r\n", onDisk(uri))

@@ -115,8 +115,8 @@ When you come back to the editor and the file has changed meanwhile:
 
 ## The menu
 
-**More** (the three dots at the top) opens the menu. Under the file's name it shows the encoding,
-the line endings (when they are not LF), and how many lines and characters the file has.
+**More options** (the three dots at the top) opens the menu. Under the file's name it shows the
+encoding, the line endings (when they are not LF), and how many lines and characters the file has.
 
 - **Save as…**
 - **Open from its folder…** (only for a file Android may give read-only; see above)
