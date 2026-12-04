@@ -31,7 +31,10 @@ site/
     ├── content/docs/       the pages (.md / .mdx); the folder structure is the URL structure
     ├── data/themes.json    the app's built-in themes, exported from the app (tools/export-themes.mjs)
     ├── data/api-names.json the API's names, for the Script check (kept current by SiteScriptCheckTest)
+    ├── content/docs/blog/  the blog's posts; a post with a `date` is in the RSS feed, newest first
     ├── lib/rules.mjs       kolahal-scripts' rules, copied (scripts/copy-rules.mjs), with rules.source.json
+    ├── lib/rss.mjs         the blog's RSS feed as text: posts in, XML out
+    ├── pages/blog/rss.xml.js the feed at /blog/rss.xml, from the docs collection's posts
     ├── gallery.ts          the gallery's pictures, one line each
     ├── links.ts            links that leave the site open in a new tab
     ├── shots.ts            pictures by name, and their light-theme twins

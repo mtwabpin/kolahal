@@ -142,7 +142,9 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
    =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and a line in the Blog group of the sidebar
-   (=site/astro.config.mjs=). It goes out with a push of the branch to master, after the tag: that
+   (=site/astro.config.mjs=), above the RSS feed's line, which stays last. A page under =blog/= with a
+   =date= is in the blog's RSS feed (=blog/rss.xml=) with its title and description, by that alone.
+   It goes out with a push of the branch to master, after the tag: that
    push carries the website and the docs only.
 
 Between releases the library, the script header and the shader rules change with the app. The same
