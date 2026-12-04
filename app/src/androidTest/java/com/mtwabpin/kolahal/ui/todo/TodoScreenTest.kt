@@ -8,6 +8,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -23,6 +24,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +95,35 @@ class TodoScreenTest {
         waitUntil("the second is added") { mine().map { it.text } == listOf("$MARK milk", "$MARK bread") }
         compose.waitForText("$MARK bread")
         assertEquals(listOf(false, false), mine().map { it.done })
+    }
+
+    /**
+     * The add field is docked at the bottom, under the list, with More at its end; after Enter it is
+     * still there, under the new item, and keeps the focus.
+     */
+    @Test
+    fun theAddFieldIsAtTheBottomUnderTheList() {
+        store.add("$MARK first")
+        show()
+        compose.waitForText("$MARK first")
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val field = compose.onNodeWithTag("todo-add")
+        fun box() = field.fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithText("$MARK first").fetchSemanticsNode().boundsInRoot
+        assertTrue("the field is at ${box().top}, the first row ends at ${first.bottom}", box().top >= first.bottom)
+        assertTrue("the field ends at ${box().bottom} of ${root.bottom}", box().bottom > root.bottom * 3 / 4)
+        val more = compose.onNodeWithContentDescription("More options").fetchSemanticsNode().boundsInRoot
+        assertTrue("More is at ${more.left}, the field ends at ${box().right}", more.left >= box().right)
+        assertTrue("More isn't beside the field", more.center.y in box().top..box().bottom)
+
+        field.performClick()
+        field.performTextInput("$MARK second")
+        field.performImeAction()
+        compose.waitForText("$MARK second")
+        field.assertIsFocused()
+        // A keyboard may have lifted the field: it stays under the rows, right on the keyboard.
+        val second = compose.onNodeWithText("$MARK second").fetchSemanticsNode().boundsInRoot
+        assertTrue("the field is at ${box().top}, the new row ends at ${second.bottom}", box().top >= second.bottom)
     }
 
     @Test

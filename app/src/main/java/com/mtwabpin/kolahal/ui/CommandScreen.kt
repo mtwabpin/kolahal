@@ -29,9 +29,10 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  * - [large]: a large title that shrinks as [content] scrolls, as on Settings' pages: for a list.
  *   Without it, a small bar that stays: for a page of its own, such as an editor.
  * - Back, the bar's or the phone's, calls [onBack].
- * - [actions]: the page's actions, in a short bar at the bottom within reach of a thumb ([PageBar]),
- *   with [floatingActionButton] at its end. Without actions there is no bar, and the floating
- *   button floats.
+ * - [field] and [actions]: the page's field (Todo's add field, Notes' search) and its actions, in one
+ *   short row at the bottom within reach of a thumb ([PageBar]), docked like a chat box: the list is
+ *   above it, and while the keyboard is up the row sits right on it. [floatingActionButton] goes at
+ *   the row's end. With neither there is no bar, and the floating button floats.
  * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
  * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
  * - The page makes room for the keyboard: the bars at the bottom sit on it. [content] gets the bars'
@@ -44,13 +45,15 @@ internal fun CommandScreen(
     modifier: Modifier = Modifier,
     large: Boolean = true,
     snackbar: SnackbarHostState? = null,
+    field: (@Composable RowScope.() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleActions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val fabInBar = actions != null && floatingActionButton != null
+    val bar = field != null || actions != null
+    val fabInBar = bar && floatingActionButton != null
     BackHandler(onBack = onBack)
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {
@@ -84,7 +87,7 @@ internal fun CommandScreen(
             },
             bottomBar = {
                 Column {
-                    if (actions != null) PageBar(actions = actions, end = if (fabInBar) floatingActionButton else null)
+                    if (bar) PageBar(field = field, actions = actions, end = if (fabInBar) floatingActionButton else null)
                     bottomBar()
                 }
             },
