@@ -64,7 +64,9 @@ stop typing, and again when you leave the editor.
 
 ## Saving
 
-**Save** (the disk icon at the top) writes your text to the file itself. A `*` after the file's
+**Save** (the floating button with the disk icon, at the bottom right) writes your text to the file
+itself. It stays above the find bar and the symbol bar, and while the keyboard is up it shows its icon
+only. A `*` after the file's
 name means there are unsaved changes.
 
 - The file keeps its line endings (LF or CRLF), and its line break at the end if it had one.
@@ -134,7 +136,7 @@ the line endings (when they are not LF), and how many lines and characters the f
 Editing works as in the [script editor](/scripting/editor/):
 
 - the [symbol bar](/scripting/editor/#symbol-bar) above the keyboard, with undo, redo and **Ln** (Go to line);
-- [find and replace](/scripting/editor/#find-and-replace), from the magnifier at the top;
+- [find and replace](/scripting/editor/#find-and-replace), from the magnifier at the top, in a bar at the bottom;
 - a message line that says what the last button did. Tap a message to close it.
 
 Lua, JavaScript and JSON files are colored. In JSON, keys, text and other values each have their own color. Other files are plain text. The editor uses the

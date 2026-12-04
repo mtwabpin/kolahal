@@ -282,7 +282,7 @@ the editor can stay beside home in split screen while you watch the shader there
   the names Kolahal sets, such as `time` and `content`.
 - Find, undo, Go to line and the symbol bar work as for a script. There is no **Run**, API reference or
   completion: those are a script's.
-- **Save** (or `Ctrl+S`) saves the shader and checks it as `shader check` does. The message line says
+- **Save** (the floating button at the bottom right, or `Ctrl+S`) saves the shader and checks it as `shader check` does. The message line says
   **Saved · compiles**, or in red why it can't be used, such as `line 12: unknown identifier 'x'`. Tap it to
   go to that line. A shader that doesn't compile is saved all the same, as a file you import is: home goes on
   without it, and a line in the log says why.

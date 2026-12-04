@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -73,12 +74,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * A button on the editors' bars: a Material icon button, in the terminal's colors.
- * - [description] is what TalkBack says, and how tests find the button.
+ * - [description] is what TalkBack says, what a long press shows, and how tests find the button.
  * - Not [enabled]: it is dimmed and does nothing (undo with nothing to undo).
- * - [onLongClick]: a long press does something else (run's Run with). [longClickLabel] names it for TalkBack.
- *
- * Material's icon button has no long press. So a press that lasts the long-press time does
- * [onLongClick], and the click at its end is ignored.
  */
 @Composable
 internal fun EditorIconButton(
@@ -86,16 +83,48 @@ internal fun EditorIconButton(
     description: String,
     tint: Color = Term.fg,
     enabled: Boolean = true,
-    onLongClick: (() -> Unit)? = null,
-    longClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
+    Labeled(description) {
+        IconButton(
+            shapes = IconButtonDefaults.shapes(),
+            onClick = onClick,
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
+        ) {
+            Icon(painterResource(icon), description, tint = if (enabled) tint else Term.dim)
+        }
+    }
+}
+
+/**
+ * What an editor's floating button does: [icon] and [label] (what it shows, what TalkBack says, and
+ * how tests find it), a tap's [onClick], and a hold's [onLongClick], named [longClickLabel] for TalkBack.
+ */
+internal class EditorAction(
+    @param:DrawableRes val icon: Int,
+    val label: String,
+    val onLongClick: (() -> Unit)? = null,
+    val longClickLabel: String? = null,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The editor's floating button ([action]: the script editor's Run, the other editors' Save), in the
+ * GUI theme's colors as the app's other floating buttons. [expanded]: its word shows beside the
+ * icon; otherwise the icon alone, which covers less of the code while the keyboard is up.
+ *
+ * Material's floating button has no long press. So a press that lasts the long-press time does
+ * [EditorAction.onLongClick], and the click at its end is ignored.
+ */
+@Composable
+internal fun EditorFab(action: EditorAction, expanded: Boolean, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     var longPressed by remember { mutableStateOf(false) }
-    val longClick by rememberUpdatedState(onLongClick)
+    val longClick by rememberUpdatedState(action.onLongClick)
     val haptics = LocalHapticFeedback.current
     val longPressTime = LocalViewConfiguration.current.longPressTimeoutMillis
-    if (onLongClick != null) {
+    if (action.onLongClick != null) {
         LaunchedEffect(interactions) {
             // A release or a cancel comes as the next interaction, and stops the wait.
             interactions.interactions.collectLatest { i ->
@@ -108,25 +137,23 @@ internal fun EditorIconButton(
             }
         }
     }
-    val button: @Composable () -> Unit = {
-        IconButton(
-            shapes = IconButtonDefaults.shapes(),
-            onClick = { if (longPressed) longPressed = false else onClick() },
-            enabled = enabled,
-            colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
+    GuiTheme {
+        SmallExtendedFloatingActionButton(
+            onClick = { if (longPressed) longPressed = false else action.onClick() },
+            icon = { Icon(painterResource(action.icon), action.label) },
+            text = { Text(action.label) },
+            expanded = expanded,
             interactionSource = interactions,
-            modifier = if (onLongClick == null) Modifier else Modifier.semantics {
-                this.onLongClick(label = longClickLabel) {
-                    longClick?.invoke()
-                    true
-                }
-            },
-        ) {
-            Icon(painterResource(icon), description, tint = if (enabled) tint else Term.dim)
-        }
+            modifier = modifier
+                .testTag("editor-fab")
+                .then(if (action.onLongClick == null) Modifier else Modifier.semantics {
+                    onLongClick(label = action.longClickLabel) {
+                        longClick?.invoke()
+                        true
+                    }
+                }),
+        )
     }
-    // A long-press of its own (Run with…) stays; the other buttons show their name on a long-press.
-    if (onLongClick == null) Labeled(description, content = button) else button()
 }
 
 /** A button with a word on it, for an action that no icon shows clearly. It uses the system font, as Material buttons do. */

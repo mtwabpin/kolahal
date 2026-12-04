@@ -1,6 +1,10 @@
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -53,13 +57,21 @@ class ShaderEditorTest {
         compose.onNodeWithTag("message").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     }.getOrDefault("")
 
-    /** Save and Close, with Find and the key bar of the shared editor; nothing of a script's. */
+    /**
+     * Save as the floating button, above the bottom rows; Find and Close in the title row; the key bar of
+     * the shared editor; nothing of a script's.
+     */
     @Test
     fun itHasAShadersButtons() {
         show()
-        compose.onNodeWithContentDescription("Save").assertExists()
-        compose.onNodeWithContentDescription("Close").assertExists()
-        compose.onNodeWithContentDescription("Find").assertExists()
+        val inTitle = hasAnyAncestor(hasTestTag("editor-title"))
+        compose.onNodeWithTag("editor-fab").assert(hasContentDescription("Save"))
+        compose.onNode(hasContentDescription("Save") and inTitle).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Close") and inTitle).assertExists()
+        compose.onNode(hasContentDescription("Find") and inTitle).assertExists()
+        val fab = compose.onNodeWithTag("editor-fab").fetchSemanticsNode().boundsInRoot
+        val undo = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
+        assertTrue("the button is above the bottom rows", fab.bottom <= undo.top)
         compose.onNodeWithContentDescription("Undo").assertExists()
         compose.onNodeWithContentDescription("Run").assertDoesNotExist()
         compose.onNodeWithContentDescription("API reference").assertDoesNotExist()

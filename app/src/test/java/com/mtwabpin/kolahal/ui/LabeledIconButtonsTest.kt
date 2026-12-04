@@ -6,9 +6,8 @@ import org.junit.Test
 
 /**
  * Every icon button shows its label on a long-press ([LabeledIconButton], [Labeled]). A Material
- * icon button called bare must be the first thing inside a `Labeled(…) {` (or, in EditorBars,
- * be the button that EditorIconButton labels itself), unless it is one of the few that have a
- * long-press of their own.
+ * icon button called bare must be the first thing inside a `Labeled(…) {`, unless it is one of the
+ * few that have a long-press of their own.
  */
 class LabeledIconButtonsTest {
     private val root = sourceFile("src/main/java/com/mtwabpin/kolahal")
@@ -20,14 +19,12 @@ class LabeledIconButtonsTest {
 
     /**
      * The bare icon buttons that show no label, by file, and why.
-     * - EditorBars.kt: EditorIconButton, which puts its label on itself, except on a button with a
-     *   long-press of its own (Run: Run with…).
      * - WidgetsToolbar.kt: a step of a widget's size, which repeats while it is held.
      * - WidgetMedia.kt: a widget's buttons. A long-press on a card opens Arrange widgets.
      * - SettingsPeek.kt: the eye in Settings, which shows home while it is held.
      */
     private val unlabeled =
-        mapOf("EditorBars.kt" to 1, "WidgetsToolbar.kt" to 1, "WidgetMedia.kt" to 3, "SettingsPeek.kt" to 1)
+        mapOf("WidgetsToolbar.kt" to 1, "WidgetMedia.kt" to 3, "SettingsPeek.kt" to 1)
 
     @Test
     fun everyIconButtonShowsItsLabel() {

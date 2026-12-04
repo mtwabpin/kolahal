@@ -98,6 +98,38 @@ class EditorBarsTest {
         compose.onNodeWithTag("replace").performTextInput(with)
     }
 
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /**
+     * Find stays in the title row, and its bar opens at the bottom: under the code and the floating
+     * button, right above the symbol bar, with the arrows in it. The replace row opens there too.
+     */
+    @Test
+    fun theFindBarOpensAtTheBottom() {
+        show()
+        compose.onNode(hasContentDescription("Find") and hasAnyAncestor(hasTestTag("editor-title"))).assertExists()
+        find("apple", "1/3")
+        compose.waitForIdle()
+        val title = bounds("editor-title")
+        val fab = bounds("editor-fab")
+        val bar = bounds("findbar")
+        val undo = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
+        assertTrue("the code and the button are between the title and the bar", title.bottom < fab.top && fab.bottom <= bar.top)
+        assertTrue(
+            "the bar is right above the symbol bar: ${bar.bottom} and ${undo.top}",
+            bar.bottom <= undo.top + 1f && undo.top - bar.bottom < 4f
+        )
+        for (name in listOf("Previous match", "Next match")) {
+            compose.onNode(hasContentDescription(name) and hasAnyAncestor(hasTestTag("findbar"))).assertExists()
+        }
+        openReplace("pear")
+        compose.waitForIdle()
+        val opened = bounds("findbar")
+        val undoNow = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
+        assertTrue("with the replace row it still ends above the symbol bar", opened.bottom <= undoNow.top + 1f)
+        assertTrue("the button moves above the taller bar", bounds("editor-fab").bottom <= opened.top)
+    }
+
     /** Find marks every match and selects the first; ↓, Enter and ↑ step through them, wrapping at the ends. */
     @Test
     fun findMarksEveryMatchAndStepsThroughThem() {

@@ -25,7 +25,7 @@ import androidx.compose.ui.res.painterResource
  * same label is what TalkBack says, so the two never differ.
  *
  * Every icon button of the app is one of these (LabeledIconButtonsTest). A button with a long-press
- * of its own (Run with…, a step that repeats while held, a widget's long-press) has no bubble.
+ * of its own (a step that repeats while held, a widget's long-press) has no bubble.
  */
 
 /** [content] (an icon button) with [label] shown in a bubble above it on a long-press. */

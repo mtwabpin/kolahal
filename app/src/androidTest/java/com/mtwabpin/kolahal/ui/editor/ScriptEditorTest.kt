@@ -5,8 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -38,7 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The editor's save message, a run's lines under the code, and Run with. */
+/** The editor's save message, a run's lines under the code, Run with, and Run as the floating button. */
 @RunWith(AndroidJUnit4::class)
 class ScriptEditorTest {
     @get:Rule
@@ -338,5 +342,72 @@ class ScriptEditorTest {
         )
         val back = scrolled().first
         assertTrue("the cursor is in view again: $back of $max", back < max / 2)
+    }
+
+    // ---- the floating button --------------------------------------------------------------
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+    private fun undo() = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
+    private val inTitle = hasAnyAncestor(hasTestTag("editor-title"))
+
+    /** Run is the floating button, and a hold on it is Run with…; Find, the reference, Save and Close stay in the title row. */
+    @Test
+    fun runIsTheFloatingButton() {
+        show()
+        compose.onNodeWithTag("editor-fab")
+            .assert(hasContentDescription("Run"))
+            .assert(SemanticsMatcher("a hold is Run with…") {
+                it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Run with…"
+            })
+        compose.onNode(hasContentDescription("Run") and inTitle).assertDoesNotExist()
+        for (name in listOf("Find", "API reference", "Save", "Close")) {
+            compose.onNode(hasContentDescription(name) and inTitle).assertExists()
+        }
+        assertTrue(bounds("editor-fab").top > bounds("editor-title").bottom)
+    }
+
+    /** The floating button sits above the bottom rows, and above a run's lines once they show. */
+    @Test
+    fun theFloatingButtonStaysAboveTheOutputAndTheBottomRows() {
+        show()
+        assertTrue("above the bottom rows", bounds("editor-fab").bottom <= undo().top)
+        compose.onNodeWithTag("editor-fab").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("output · 2 lines").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+        assertTrue("above the output", bounds("editor-fab").bottom <= bounds("run-output").top)
+        assertTrue("the output is above the bottom rows", bounds("run-output").bottom <= undo().top)
+    }
+
+    /** Scrolled to the end, the last line of a long script ends above the floating button. */
+    @Test
+    fun theLastLinesScrollClearOfTheFloatingButton() {
+        show(List(80) { "log('line $it')" }.joinToString("\n"))
+        compose.waitForIdle()
+        scrollCodeBy(codeLayout().size.height.toFloat())
+        compose.waitForIdle()
+        val layout = codeLayout()
+        val top = compose.onNodeWithTag("editor").fetchSemanticsNode().positionInRoot.y
+        val lastBottom = top + layout.getLineBottom(layout.lineCount - 1)
+        val fab = bounds("editor-fab").top
+        assertTrue("the last line ends at $lastBottom, the button starts at $fab", lastBottom <= fab)
+    }
+
+    /** Typing on the last line keeps the cursor above the floating button. */
+    @Test
+    fun typingAtTheEndKeepsTheCursorAboveTheFloatingButton() {
+        val code = List(80) { "log('line $it')" }.joinToString("\n")
+        show(code)
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor").performTextInputSelection(TextRange(code.length))
+        compose.onNodeWithTag("editor").performTextInput("\n")
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor").performTextInput("x")
+        compose.waitForIdle()
+        val cursor = codeLayout().getCursorRect(code.length + 2)
+        val top = compose.onNodeWithTag("editor").fetchSemanticsNode().positionInRoot.y
+        val fab = bounds("editor-fab").top
+        assertTrue("the cursor ends at ${top + cursor.bottom}, the button starts at $fab", top + cursor.bottom <= fab)
     }
 }
