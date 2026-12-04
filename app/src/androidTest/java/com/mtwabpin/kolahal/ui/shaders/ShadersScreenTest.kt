@@ -131,10 +131,18 @@ class ShadersScreenTest {
 
     private fun needsAndroid13() = assumeTrue("shaders need Android 13", Shaders.supported)
 
-    private fun show(): TerminalViewModel {
+    /**
+     * The Shaders tab. [plays]: on a phone that plays one-offs, for the tests that play one. The test
+     * device has animations off, and there a tap on a one-off says why it doesn't play.
+     */
+    private fun show(plays: Boolean = false): TerminalViewModel {
         val vm = vms.terminal(app)
         compose.setContent {
-            ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+            if (plays) {
+                CompositionLocalProvider(LocalShaderSources provides ShaderSources(phone = { ShaderClock.Phone(false, false, false, true, 100) })) {
+                    ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+                }
+            } else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
         }
         compose.waitForNode(hasTestTag("shader off"))
         return vm
@@ -209,7 +217,7 @@ class ShadersScreenTest {
     @Test
     fun aRowTapPlaysItOverThisPage() {
         needsAndroid13()
-        val vm = show()
+        val vm = show(plays = true)
         // As in the app, the Shaders screen is open: a tap that went home would change it.
         vm.openScreen(Screen.SHADERS)
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
@@ -664,7 +672,7 @@ class ShadersScreenTest {
         needsAndroid13()
         val id = ShaderSafety.id("hearts", Shaders.bundled(app, "hearts"))
         ShaderSafety.get(app).trip(id, "Kolahal stopped while it played over an app")
-        val vm = show()
+        val vm = show(plays = true)
         vm.openScreen(Screen.SHADERS)
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(
