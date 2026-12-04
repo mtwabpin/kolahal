@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PlacedIds
@@ -457,12 +458,10 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                 shown == null -> Unit
                 // With a search that found one of Kolahal's own, the apps have nothing to add.
                 shown.isEmpty() -> if (query.isBlank() || !anyOwn) item(key = "empty") {
-                    EmptyNote(
-                        when {
-                            query.isNotBlank() -> "Nothing matches “$query”."
-                            !widgets.supported -> "This phone doesn't support other apps' widgets."
-                            else -> "No apps offer widgets."
-                        },
+                    if (query.isNotBlank()) NoMatchNote("No widget matches “$query”")
+                    else EmptyNote(
+                        if (!widgets.supported) "This phone doesn't support other apps' widgets."
+                        else "No apps offer widgets.",
                     )
                 }
 
