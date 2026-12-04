@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.ui.theme.Palette
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -100,6 +101,8 @@ class WallpaperMatchTest {
     fun setUp() {
         night = shell("cmd uimode night").substringAfter(':').trim()
         WallpaperMatch.forget(context)
+        // Not a first start: the tour would open over home, and the starting scripts would be installed.
+        notFirstStart(context)
     }
 
     @After

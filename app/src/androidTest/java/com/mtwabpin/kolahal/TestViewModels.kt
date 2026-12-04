@@ -1,12 +1,14 @@
 package com.mtwabpin.kolahal
 
 import android.app.Application
+import android.content.Context
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import org.junit.rules.ExternalResource
 
@@ -19,13 +21,18 @@ class TestViewModels : ExternalResource() {
     private val store = ViewModelStore()
     private var made = 0
 
-    /** A new [TerminalViewModel], cleared after the test; made on the main thread, as the activity makes it. */
-    fun terminal(app: Application): TerminalViewModel {
+    /**
+     * A new [TerminalViewModel], cleared after the test; made on the main thread, as the activity makes it.
+     * It is not a first start ([notFirstStart]) unless [firstStart]: then the test decides, with the
+     * `intro_shown` flag and the log, as the view model does.
+     */
+    fun terminal(app: Application, firstStart: Boolean = false): TerminalViewModel {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             lateinit var vm: TerminalViewModel
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { vm = terminal(app) }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { vm = terminal(app, firstStart) }
             return vm
         }
+        if (!firstStart) notFirstStart(app)
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -62,4 +69,15 @@ class TestViewModels : ExternalResource() {
     override fun after() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { store.clear() }
     }
+}
+
+/**
+ * Marks the tour as shown, so home's next start is not a first start. A first start logs the
+ * welcome, opens the tour over home and installs the starting scripts
+ * ([com.mtwabpin.kolahal.script.ScriptLibrary.installStartingScripts]): a script that every later
+ * test would find, running on every charger event. Each test that starts home calls this first,
+ * through [TestViewModels.terminal] or before it starts [MainActivity].
+ */
+fun notFirstStart(context: Context) {
+    Stores.LAUNCHER.open(context).edit().putBoolean("intro_shown", true).commit()
 }

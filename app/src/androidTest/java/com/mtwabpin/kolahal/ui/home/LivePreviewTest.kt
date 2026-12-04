@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.terminal.LivePreview
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -41,6 +42,8 @@ class LivePreviewTest {
     fun setUp() {
         // A last run's reset may not have reached the disk before its process ended.
         reset()
+        // Not a first start: the tour would open over home, and the starting scripts would be installed.
+        notFirstStart(instrumentation.targetContext)
         // The dark version whatever the emulator's mode, so the palettes are known.
         config.set(Keys.THEME_ALWAYS_DARK, "on")
     }

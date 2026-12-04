@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.shell
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +27,8 @@ class ThemeModeTest {
         // "Night mode: yes"
         night = shell("cmd uimode night").substringAfter(':').trim()
         config.set(Keys.THEME, "dracula")
+        // Not a first start: the tour would open over home, and the starting scripts would be installed.
+        notFirstStart(instrumentation.targetContext)
     }
 
     @After

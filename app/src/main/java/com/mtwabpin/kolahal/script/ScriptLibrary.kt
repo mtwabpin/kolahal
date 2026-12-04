@@ -262,14 +262,39 @@ class ScriptLibrary(private val context: Context) {
     /** Forgets that [name] is the library's copy, because it was renamed or deleted. */
     fun forget(name: String) = prefs.edit { remove("installed:$name") }
 
-    private companion object {
-        /** Every version of each library file ([shipped]). */
-        const val HISTORY = "library-history.txt"
+    /**
+     * Installs the scripts a new install starts with ([STARTING_SCRIPTS]), each with [install]: on,
+     * with what its header suggests. A name you already have a script for is left as it is, and a
+     * name the library doesn't have is skipped. Home calls it on the first start only, so a script
+     * you deleted or switched off stays that way. Returns the names it installed.
+     */
+    fun installStartingScripts(): List<String> {
+        val repo = ScriptRepository.get(context)
+        return STARTING_SCRIPTS.filter { name ->
+            val entry = entries.firstOrNull { it.name == name }
+            if (entry == null || repo.byName(name) != null) false
+            else {
+                install(entry)
+                true
+            }
+        }
+    }
 
-        const val SELF_UPDATED = "self_updated"
-        const val SELF_UPDATED_IN = "self_updated_in"
+    companion object {
+        /**
+         * The library scripts a new install starts with, switched on ([installStartingScripts]).
+         * Nobody is asked about them, so each must declare nothing a person grants
+         * (LibraryFilesTest holds them to that).
+         */
+        val STARTING_SCRIPTS = listOf("charge-reminder")
+
+        /** Every version of each library file ([shipped]). */
+        private const val HISTORY = "library-history.txt"
+
+        private const val SELF_UPDATED = "self_updated"
+        private const val SELF_UPDATED_IN = "self_updated_in"
 
         /** The first 8 bytes of the code's SHA-256, as 16 hex digits. */
-        fun fingerprint(code: String): String = sha256Hex(code.toByteArray(Charsets.UTF_8)).take(16)
+        private fun fingerprint(code: String): String = sha256Hex(code.toByteArray(Charsets.UTF_8)).take(16)
     }
 }
