@@ -85,7 +85,6 @@ class Backup(private val context: Context) {
             },
             // Everything else: todos, notes, reminders, feeds, script stores, log and history.
             "data" to FullBackup.export(context),
-            // Widget ids can't move between devices. The list lets the Widgets page offer "Add again".
             // An imported terminal font travels with the backup (base64; imports are capped at 10 MB).
             "font" to FontFiles.customFile(context)?.let { f ->
                 mapOf(
@@ -96,6 +95,7 @@ class Backup(private val context: Context) {
                     )
                 )
             },
+            // Widget ids can't move between devices. The list lets the Widgets page offer "Add again".
             "widgets" to runCatching {
                 com.mtwabpin.kolahal.widgets.WidgetHost.get(context).exportWidgets()
             }.getOrDefault(emptyList()),
@@ -199,7 +199,7 @@ class Backup(private val context: Context) {
         }
 
         var settings = 0
-        // Older backups use the setting names from before 0.3.0, and the items of the full header.
+        // Older backups use the names settings had in earlier versions, and the items of the full header.
         val savedConfig = (root["config"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             if (k != null && v != null) k.toString().lowercase() to v.toString() else null
         }?.toMap()

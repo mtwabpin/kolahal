@@ -197,7 +197,7 @@ class AppRepository private constructor(private val context: Context) {
             override fun onReceive(c: Context, intent: Intent) = refresh()
         }, filter, ContextCompat.RECEIVER_EXPORTED)
         // The list as last loaded, at once, until this start's own load arrives (up to a second for
-        // every app's name). Before, app names were "not found" and suggested nothing meanwhile.
+        // every app's name), so app names are found and suggested meanwhile.
         scope.launch {
             val kept = runCatching { saved() }.getOrDefault(emptyList())
             if (kept.isNotEmpty()) synchronized(loadLock) {

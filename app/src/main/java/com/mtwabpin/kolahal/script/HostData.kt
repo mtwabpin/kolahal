@@ -25,7 +25,8 @@ import java.time.ZoneId
 import kotlin.math.floor
 
 /**
- * What a script reads of your own lists: `todos`, `notes`, `reminders`, `calendar` and `feeds`.
+ * What a script reads of your own lists: `todos`, `notes`, `reminders`, `calendar` and `feeds`;
+ * and of your app usage: the `usage.*` calls, described where they start below.
  *
  *   todos.list()               -> [{ id, text, done }]
  *   todos.setDone(id, done)    -> true when that todo changed

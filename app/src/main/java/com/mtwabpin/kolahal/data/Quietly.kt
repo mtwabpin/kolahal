@@ -7,8 +7,8 @@ import android.content.Context
 
 /**
  * Work whose failure must not stop what comes after it (setting reminders again at start, scheduling
- * scripts and feeds), but must not go unseen either. Before, such a failure left no trace: reminders
- * that weren't set again after a reboot just didn't fire.
+ * scripts and feeds), but must not go unseen either: a reminder not set again after a reboot doesn't
+ * fire.
  *
  * [run] does the work. On failure, it logs one error line naming `what` failed and why, at most once
  * a day for each `what`, so a step that fails at every start doesn't fill the log.

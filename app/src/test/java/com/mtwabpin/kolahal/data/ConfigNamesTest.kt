@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Settings saved under the names from before 0.3.0 keep their values under the new names. */
+/** Settings saved under the names settings had in earlier versions keep their values under the new names. */
 class ConfigNamesTest {
     @Test
     fun oldNamesMoveToNewOnes() {

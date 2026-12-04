@@ -91,13 +91,10 @@ import kotlin.time.Duration.Companion.milliseconds
  *   unsaved changes first), or null when there was nothing to save. A save that fails keeps it open.
  *
  * Keys:
- * - Ctrl+S saves; Ctrl+R saves and runs.
- * - Ctrl+Z / Ctrl+Shift+Z undo/redo.
- * - Ctrl+F finds; Ctrl+H replaces.
- * - F3 / Shift+F3 go to the next/previous match.
- * - Ctrl+G goes to a line.
+ * - Ctrl+S saves; Ctrl+R saves and runs; Ctrl+Shift+R opens Run with.
  * - Tab accepts the first suggestion.
  * - Esc closes the find bar; otherwise it saves and closes the editor (Back does the same).
+ * - The editing keys are [CodeEditor]'s.
  */
 @Composable
 fun ScriptEditor(

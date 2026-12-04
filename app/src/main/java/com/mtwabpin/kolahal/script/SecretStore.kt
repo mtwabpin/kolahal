@@ -38,8 +38,7 @@ class SecretStore(private val context: Context) {
     class Stored(val value: String, val hosts: List<String>?) {
         /**
          * Whether this value was set for every site that [secret] names now. A value from before sites
-         * were stored covers none: it is set again once, so you see where it goes. (Before, it went to
-         * whatever sites the code named.)
+         * were stored covers none: it is set again once, so you see where it goes.
          */
         fun covers(secret: ScriptMeta.Secret): Boolean =
             if (hosts == null) secret.hosts.isEmpty() else secret.hosts.all { it in hosts }

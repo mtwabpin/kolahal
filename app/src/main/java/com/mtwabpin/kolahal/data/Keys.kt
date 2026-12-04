@@ -1143,7 +1143,7 @@ object Keys {
     }
 
     /**
-     * Setting names from before 0.3.0, old to new. Saved values move over once ([Config]). `config`
+     * Names settings had in earlier versions, old to new. Saved values move over once ([Config]). `config`
      * and backups still accept the old names.
      */
     val RENAMED: Map<String, String> = mapOf(
@@ -1167,7 +1167,7 @@ object Keys {
         "tty.shader" to "screen.shader",
     )
 
-    /** The old switch for swiping up on the prompt. When it is off, `gesture.swipe-up` is now `none`. */
+    /** The old switch for swiping up on the prompt. When it is off, `gesture.swipe-up` becomes `none`. */
     const val OLD_SWIPE_UP_ON = "gesture.swipeup.on"
 
     /**
@@ -1357,8 +1357,7 @@ internal fun headerTap(raw: String): String? = raw.trim().takeIf { it.length <= 
 internal fun headerLabel(raw: String): String? = raw.trim().takeIf { it.length <= 8 && it.none(Char::isWhitespace) }
 
 // What a keyboard's letters page doesn't have. The rest (`.`, backspace, Enter) is right below the bar.
-// From 0.4.16: the calculator's signs and @ instead of the left and right arrows (dragging across
-// the bar moves the cursor).
+// No left and right arrows: dragging across the bar moves the cursor.
 private const val DEFAULT_KEYBAR = "/,@,|,=,+,-,*,UP,DOWN"
 private const val DEFAULT_KEYBAR2 = ""
 
