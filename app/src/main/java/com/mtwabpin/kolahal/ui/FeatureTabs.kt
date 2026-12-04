@@ -39,23 +39,31 @@ internal val FEATURE_TABS = TAB_ORDER
  * toward the start side (leftward in a left-to-right layout), false for one toward the end side.
  * - It acts when the finger lifts, once the finger moved sideways [SHORT_SWIPE_DP] past the touch
  *   slop, and more sideways than up or down. The page doesn't follow the finger.
+ * - It takes the drag only once it is a swipe: that far sideways, and more sideways than up or
+ *   down. Until then a press stays a press: a switch slid a little still changes when the finger
+ *   lifts, and a held eye stays held.
  * - It sees each move after the page's children, and gives up on a drag one of them took: the
- *   list's scroll, chips that scroll sideways, a slider, a row's own swipe, a long press. Of a
- *   list and this, the one whose way the finger went first past the touch slop takes the drag.
+ *   list's scroll, chips that scroll sideways, a slider, a row's own swipe, a long press. The list
+ *   takes a drag that goes past the touch slop up or down before it is a swipe.
  * - [onSwipe] is read when the swipe acts, so it may change without the gesture starting again.
- *   Null then means a swipe does nothing (a tab page with its search open).
+ *   Null then means a swipe does nothing (a tab page with its search open): null when the finger
+ *   goes down, the gesture is left alone.
  * - [rtl]: the layout is right to left, where the start side is on the right.
  */
 internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) -> Unit)?): Modifier = pointerInput(rtl) {
     awaitEachGesture {
         // A row that can be tapped may consume the press: a drag that starts on a row is still seen.
         val down = awaitFirstDown(requireUnconsumed = false)
-        // Null when a child took the drag before it went past the slop, or the finger lifted. Past the
-        // slop it is taken only while it went more sideways than up or down: until then the list can
-        // still take it as a scroll. Once taken, a tap under it is not a tap.
+        // A swipe would do nothing: nothing is taken, the press under the finger is left as it is.
+        if (onSwipe() == null) return@awaitEachGesture
+        val far = viewConfiguration.touchSlop + SHORT_SWIPE_DP.dp.toPx()
+        // Null when a child took the drag first, or the finger lifted. The check comes again after each
+        // further touch slop sideways, and the drag is taken only once it is a swipe: [far] sideways,
+        // and more sideways than up or down. Taking it cancels the press under the finger, so a switch
+        // slid a little, or a held button the thumb drifts on, keeps its press until then.
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
             val so = change.position - down.position
-            if (abs(so.x) > abs(so.y)) change.consume()
+            if (abs(so.x) >= far && abs(so.x) > abs(so.y)) change.consume()
         } ?: return@awaitEachGesture
         var at = drag.position
         // False when something else takes the drag on the way, or it is cancelled.
@@ -65,7 +73,6 @@ internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) ->
         }
         if (!ended) return@awaitEachGesture
         val moved = at - down.position
-        val far = viewConfiguration.touchSlop + SHORT_SWIPE_DP.dp.toPx()
         if (abs(moved.x) < far || abs(moved.x) <= abs(moved.y)) return@awaitEachGesture
         onSwipe()?.invoke((moved.x < 0f) != rtl)
     }

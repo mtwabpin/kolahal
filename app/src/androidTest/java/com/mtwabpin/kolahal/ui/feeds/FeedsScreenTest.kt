@@ -477,11 +477,8 @@ class FeedsScreenTest {
         }
     }
 
-    /** The feeds settings sit under the subscriptions, and a switch there changes the setting. */
-    @Test
-    fun theFeedsSettingsAreInTheTab() {
-        show()
-        val title = "Mark existing posts read when subscribing"
+    /** Scrolls the list to the row titled [title], and on until the row is above the navigation bar. */
+    private fun scrollAboveTheBar(title: String) {
         val list = compose.onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasText(title))
         // The list runs on under the navigation bar, where a tap lands on the bar: on until the row is above it.
@@ -489,9 +486,38 @@ class FeedsScreenTest {
         val over = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.bottom - barTop
         if (over > 0f) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over + 1f) }
         compose.waitForIdle()
+    }
+
+    /** The feeds settings sit under the subscriptions, and a switch there changes the setting. */
+    @Test
+    fun theFeedsSettingsAreInTheTab() {
+        show()
+        val title = "Mark existing posts read when subscribing"
+        scrollAboveTheBar(title)
         assertFalse(config[Keys.FEEDS_BACKLOG_READ])
         compose.onNodeWithText(title).performClick()
         compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+    }
+
+    /**
+     * A switch row slid a little sideways, as a thumb often moves a switch, changes when the finger
+     * lifts, and the tab stays: a slide shorter than a swipe is a press.
+     */
+    @Test
+    fun aSwitchSlidALittleSidewaysStillChanges() {
+        show()
+        compose.runOnIdle { vm.openScreen(Screen.FEEDS) }
+        val title = "Mark existing posts read when subscribing"
+        scrollAboveTheBar(title)
+        assertFalse(config[Keys.FEEDS_BACKLOG_READ])
+        compose.onNodeWithText(title).performTouchInput {
+            down(center)
+            // 24 dp toward the end, past the touch slop: a swipe that way would go to Shaders.
+            repeat(6) { moveBy(Offset(4.dp.toPx(), 0f)) }
+            up()
+        }
+        compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+        assertEquals(Screen.FEEDS, vm.screen.value)
     }
 
     /** A sideways swipe along the title line, from past Back across the title: toward the start side ([toStart], leftward here) or the end. */
