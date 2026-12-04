@@ -63,6 +63,13 @@ export default defineConfig({
 			description: 'A touch and type optimized launcher for Android, with scripts and widgets in Lua 5.4 or JavaScript, and work profile support.',
 			logo: { src: './src/assets/logo.svg', replacesTitle: false },
 			favicon: '/favicon.svg',
+			// Every page names the blog's feed (src/pages/blog/rss.xml.js), so a feed reader finds it from any address.
+			head: [
+				{
+					tag: 'link',
+					attrs: { rel: 'alternate', type: 'application/rss+xml', title: 'Kolahal blog', href: withBase('/blog/rss.xml') },
+				},
+			],
 			social: [
 				{ icon: 'github', label: 'GitHub', href: REPO },
 				{ icon: 'discord', label: 'Discord', href: DISCORD },
@@ -196,7 +203,8 @@ export default defineConfig({
 				},
 				{
 					label: 'Blog',
-					items: [{ slug: 'blog/how-usage-counts' }, { slug: 'blog/0-5-17' }],
+					// The feed stays last; Starlight adds the base to the link.
+					items: [{ slug: 'blog/how-usage-counts' }, { slug: 'blog/0-5-17' }, { label: 'RSS feed', link: '/blog/rss.xml' }],
 				},
 			],
 		}),
