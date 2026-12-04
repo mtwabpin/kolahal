@@ -641,7 +641,7 @@ object Keys {
             "mountains" to "Misty ridges that breathe, under the hour's sun or moon",
             "pond" to "A still pond under far hills, with rings of rain",
             "dunes" to "One long dune in a desert, under the hour's sky",
-            "blossom" to "A cherry tree in blossom on a rise, under the hour's sky",
+            "blossom" to "A branch of cherry blossom, under the hour's sky",
             "rain" to "A calm rain out of the window: short, slow streaks, and mist",
             "snowfall" to "Snow falls behind the text and drifts as the phone leans",
             "grove-snow" to "A few crisp flakes that fall and wander slowly",
