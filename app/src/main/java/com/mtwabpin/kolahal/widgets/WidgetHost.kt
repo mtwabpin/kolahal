@@ -1153,7 +1153,7 @@ class WidgetHost private constructor(context: Context) {
     /** Says in the log that [count] app widgets wait for Add again; a tap opens Arrange widgets. */
     private fun logAddAgain(count: Int) = LogRepository.get(app).add(
         LogKind.INFO,
-        "$count widget${if (count == 1) " needs" else "s need"} adding again — tap to open Settings → Widgets → Arrange widgets",
+        "$count widget${if (count == 1) " needs" else "s need"} adding again\nTap to open Arrange widgets",
         ctx = LogContext.of(LogContext.RUN to "widgets"),
     )
 

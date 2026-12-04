@@ -22,6 +22,10 @@ import java.io.File
  * So the dot stays between values: `Android 16 · API 36`, `▼ 12% · last 7 days`, a status row
  * whose parts are short, and a bare `" · "` that joins values worked out elsewhere
  * (`joinToString(" · ")`), which has no side in its string. A `${…}` counts as no word.
+ *
+ * A dash (` — ` or ` - `) fails the same way, when the side after it is a hint (it starts with tap,
+ * long-press or a quoted command), or when both sides read as sentences. So a dash between values
+ * stays (`Timer 5m — tea`), and so does one inside a sentence (`letters, digits, - and _`).
  */
 class LogMessageFormTest {
     private val base = "src/main/java/com/mtwabpin/kolahal"
@@ -31,7 +35,7 @@ class LogMessageFormTest {
 
     /** Folders read whole. */
     private val deep = listOf(
-        "shader", "script",
+        "shader", "script", "widgets",
         "feeds", "productivity", "calls", "usage", "apps", "contacts", "control", "notifications",
     )
 
@@ -106,15 +110,53 @@ class LogMessageFormTest {
         )
     }
 
+    @Test
+    fun theRuleTellsADashBetweenValuesFromAHint() {
+        // Values, and a dash inside a sentence.
+        for (ok in listOf(
+            "Timer § — §", "§ § — §", "§ new — §", " - ", "Use lowercase letters, digits, - and _, up to 40",
+            "Invalid script name\nUse lowercase letters, digits, - and _, up to 40",
+        )) assertFalse(ok, joinsWithADash(ok))
+        // A hint, or a second sentence, after the dash.
+        for (bad in listOf(
+            "§ widget§ adding again — tap to open Settings → Widgets → Arrange widgets",
+            "Font '§' could not be loaded — using the system monospace instead",
+            "Saved § - 'shader reload' applies it",
+            "Nothing to undo — long-press a line to delete it",
+        )) assertTrue(bad, joinsWithADash(bad))
+    }
+
+    @Test
+    fun noLogTextJoinsAHintWithADash() {
+        val found = texts.filter { joinsWithADash(it.text) }.map { "${it.where}: ${it.text.replace("\n", "⏎")}" }
+        assertEquals(
+            "Put the hint on a line of its own (\\n), under the sentence that says what happened",
+            emptyList<String>(),
+            found,
+        )
+    }
+
     /** Whether [text] joins two sentences with a ` · `, by the rule in the class's description. */
     private fun joinsSentences(text: String): Boolean =
         text.lines().filter { " · " in it }.flatMap { it.split(" · ") }.any(::readsAsSentence)
 
-    private fun readsAsSentence(side: String): Boolean {
-        val words = side.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
-        val first = words.firstOrNull()?.lowercase().orEmpty()
-        return words.count { w -> w.any(Char::isLetter) } >= 4 ||
-                first == "tap" || first.startsWith("long-press") || first.startsWith("'")
+    /** Whether [text] joins a hint or a second sentence to a line with a dash, by the rule in the class's description. */
+    private fun joinsWithADash(text: String): Boolean = text.lines().any { line ->
+        line.split(" — ", " - ").zipWithNext().any { (before, after) ->
+            startsAHint(after) || (letterWords(before) >= 4 && letterWords(after) >= 4)
+        }
+    }
+
+    private fun readsAsSentence(side: String): Boolean = letterWords(side) >= 4 || startsAHint(side)
+
+    /** How many words of [side] have letters in them. */
+    private fun letterWords(side: String): Int =
+        side.trim().split(Regex("""\s+""")).count { w -> w.any(Char::isLetter) }
+
+    /** Whether [side] starts with tap, long-press or a quoted command. */
+    private fun startsAHint(side: String): Boolean {
+        val first = side.trim().split(Regex("""\s+""")).firstOrNull()?.lowercase().orEmpty()
+        return first == "tap" || first.startsWith("long-press") || first.startsWith("'")
     }
 
     /** The texts in [src] handed to the log: the strings in a log call's arguments, and the `const val` texts. */
