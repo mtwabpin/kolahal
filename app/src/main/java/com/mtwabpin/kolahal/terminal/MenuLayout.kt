@@ -8,8 +8,8 @@ import com.mtwabpin.kolahal.R
 /**
  * A sheet's actions as the GUI sheet (ActionSheet) lays them out, each in
  * exactly one place:
- * - [row]: the row of icons, [ActionPlace.SLOTS] long, null where a slot is empty; null when no
- *   action goes in the row.
+ * - [row]: the row of icons, the sheet's last row, [ActionPlace.SLOTS] long, null where a slot is
+ *   empty; null when no action goes in the row.
  * - [groups]: each group's heading and chips, in the order their first action comes in the list.
  *   A group's destructive actions come last in it, in red.
  * - [words]: the actions without a place, as a list of words (quick actions, the editor's menu), or
@@ -20,8 +20,16 @@ class MenuLayout(
     val groups: List<Pair<ActionPlace.Group, List<LogAction>>>,
     val words: List<LogAction>,
 ) {
-    /** Every action, in the order the sheet shows them. */
-    val all: List<LogAction> get() = row.orEmpty().filterNotNull() + groups.flatMap { it.second } + words
+    /** Every action, in the order the sheet shows them: the groups, the words, and the row last, nearest the thumb. */
+    val all: List<LogAction> get() = groups.flatMap { it.second } + words + row.orEmpty().filterNotNull()
+
+    /**
+     * Every action as one list, for the tty style's box, which has words only: in the GUI sheet's order ([all]), so
+     * the row's actions, the most used, come last, nearest the thumb; and every destructive one after the rest, as
+     * the box shows them. A list with no row and no groups (quick actions, the editor's menu) stays as it was given.
+     */
+    val listed: List<LogAction>
+        get() = if (row == null && groups.isEmpty()) words else all.filterNot { it.destructive } + all.filter { it.destructive }
 
     companion object {
         fun of(actions: List<LogAction>): MenuLayout {

@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -152,7 +153,8 @@ class TtyHomeTest {
 
     private fun hasAction(label: String) = compose.onAllNodes(action(label)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun tapAction(label: String) = compose.onAllNodes(action(label))[0].performClick()
+    /** Scrolls to the action first: a sheet that opens showing its end may have it above what shows. */
+    private fun tapAction(label: String) = compose.onAllNodes(action(label))[0].performScrollTo().performClick()
 
     /** Puts [text] in the prompt, the cursor at its end. */
     private fun type(vm: TerminalViewModel, text: String) {
@@ -216,6 +218,26 @@ class TtyHomeTest {
         compose.onNodeWithText("Delete line").assertExists()
         compose.onNodeWithText("Copy text").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Copy text").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * A line's box on the grid lists what the line names first and what every line has last, nearest the thumb,
+     * as the GUI's sheet does: the command's Run again above Copy text, Delete line last and in view.
+     */
+    @Test
+    fun theLinesBoxEndsWithWhatEveryLineHas() {
+        allOnTheGrid()
+        val id = logs.add(LogKind.COMMAND, "echo box ${System.nanoTime()}")
+        show()
+        compose.waitUntil(5_000) { hasTag("line-$id") }
+        compose.onNodeWithTag("line-$id").performTouchInput { longClick() }
+        waitForGrid("tty-sheet")
+        compose.waitUntil(5_000) { hasWords("Run again") }
+        fun top(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("Run again") < top("Copy text"))
+        assertTrue(top("Copy text") < top("Delete line"))
+        assertTrue(top("Star line") < top("Delete line"))
+        compose.onNodeWithText("Delete line").assertIsDisplayed()
     }
 
     /** `$` opens the quick actions on the grid, the title at the top and Settings, the last row, in view. */

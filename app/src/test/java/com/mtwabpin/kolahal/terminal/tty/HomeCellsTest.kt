@@ -388,6 +388,17 @@ class HomeCellsTest {
         assertFalse(actions[1].cells.style(0).has(CellStyle.INVERSE))
         assertEquals(Ink.ERROR, actions[2].cells.style(2).fg)
         assertEquals(CellRect(0, 0, 24, 1), actions[0].cells.spot(0)!!.rect)
+        // A box that opens showing its end keeps the border, the details and the divider under them in place.
+        assertEquals(3, SheetCells.headRows(rows))
+    }
+
+    @Test
+    fun aSheetsHeadIsWhatComesBeforeItsActions() {
+        val plain = SheetCells.sheet("quick", null, null, listOf("Settings" to false), cols = 24)
+        assertEquals(1, SheetCells.headRows(plain))
+        // With no action, all but the bottom border.
+        val empty = SheetCells.sheet("quick", "today", null, emptyList(), cols = 24)
+        assertEquals(empty.size - 1, SheetCells.headRows(empty))
     }
 
     @Test

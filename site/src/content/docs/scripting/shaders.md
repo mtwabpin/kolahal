@@ -21,7 +21,8 @@ The search looks in names, descriptions and tags. The chips under it keep the sh
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
 or with an update. Tap ⓘ for its details: a preview, its version and author, its code, and what you can do with it.
-The preview stays at the top while the rest scrolls under it, where the screen is tall enough.
+The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
+off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
 
 - Some shaders have **parameters**, such as the amount of snow: sliders under the preview, which follows them as you
   drag. To type a number instead, tap and hold the parameter's name or its value. **Reset** sets them to their defaults.

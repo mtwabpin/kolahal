@@ -155,4 +155,12 @@ object SheetCells {
         }
         add(Row(Kind.BORDER, rule(cols, bottom = true)))
     }
+
+    /**
+     * How many of a [sheet]'s [rows] come before its first action: the top border with the title, the
+     * line's details and link, and the divider under them. A box that opens showing its end keeps them
+     * in place. With no action, all but the bottom border.
+     */
+    fun headRows(rows: List<Row>): Int =
+        rows.indexOfFirst { it.kind == Kind.ACTION }.takeIf { it >= 0 } ?: (rows.size - 1).coerceAtLeast(0)
 }

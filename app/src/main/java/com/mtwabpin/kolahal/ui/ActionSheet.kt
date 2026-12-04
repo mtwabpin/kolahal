@@ -102,11 +102,13 @@ internal fun TermSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
 /**
  * Long-press actions in a compact bottom sheet. The line is on top, with its details and link. Then,
  * for a line's or an app's actions (each with its [ActionPlace], [MenuLayout]):
- * - the row of icons, a word under each, in fixed places: what every line has (Copy, Fresh,
- *   Star, Only this, Delete), or what every app has, held in a list (Open, App info, Favorite, Hide,
- *   Uninstall);
  * - a group of chips for each thing the line names, under a heading that names it: the script, the
  *   app, the link. A group's destructive actions are red chips at its end.
+ * - last, nearest the thumb, the row of icons, a word under each, in fixed places: what every line
+ *   has (Copy, Fresh, Star, Only this, Delete), or what every app has, held in a list (Open, App
+ *   info, Favorite, Hide, Uninstall).
+ * Such a sheet, like the quick actions, keeps the line, its details and link at the top, and opens
+ * showing its end when it is taller than the screen: the groups scroll up from there.
  * Actions without a place (quick actions, the editor's menu) are a list of words, destructive ones
  * last, in red. A screen reader hears each action's full words ([LogAction.label]).
  */
@@ -127,18 +129,12 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        // The quick actions keep their title at the top, and open showing the end of the list
-        // (Settings, nearest the thumb) when it doesn't fit: the list scrolls up from there.
-        if (menu.quick) Box(Modifier.padding(top = 8.dp)) { title() }
-        // Scroll when the actions don't fit, so the user can reach the last one.
-        Column(
-            Modifier
-                .then(if (menu.quick) Modifier.weight(1f, fill = false) else Modifier)
-                .verticalScroll(rememberScrollState(), reverseScrolling = menu.quick)
-                .navigationBarsPadding()
-                .padding(top = if (menu.quick) 0.dp else 8.dp, bottom = 8.dp)
-        ) {
-            if (!menu.quick) title()
+        val layout = remember(menu.actions) { MenuLayout.of(menu.actions) }
+        // The quick actions, and a sheet with the row of icons, keep their title at the top, and
+        // open showing the end (Settings, or the row, nearest the thumb) when it doesn't fit: the
+        // rest scrolls up from there.
+        val fromEnd = menu.quick || layout.row != null
+        val facts = @Composable {
             // Where the line came from and when. The log may not show this on the line.
             menu.detail?.let { detail ->
                 Text(
@@ -160,9 +156,18 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 )
             }
-            val layout = remember(menu.actions) { MenuLayout.of(menu.actions) }
+        }
+        if (fromEnd) Column(Modifier.padding(top = 8.dp)) { title(); facts() }
+        // Scroll when the actions don't fit, so the user can reach the last one.
+        Column(
+            Modifier
+                .then(if (fromEnd) Modifier.weight(1f, fill = false) else Modifier)
+                .verticalScroll(rememberScrollState(), reverseScrolling = fromEnd)
+                .navigationBarsPadding()
+                .padding(top = if (fromEnd) 0.dp else 8.dp, bottom = 8.dp)
+        ) {
+            if (!fromEnd) { title(); facts() }
             val run = { action: LogAction -> onDismiss(); action.run() }
-            layout.row?.let { IconRow(it, run) }
             layout.groups.forEach { (group, actions) ->
                 Text(
                     group.heading,
@@ -183,7 +188,12 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                     actions.forEach { ActionChip(it, run) }
                 }
             }
-            WordRows(layout.words, menuStyle, divided = layout.row != null || layout.groups.isNotEmpty(), run)
+            WordRows(layout.words, menuStyle, divided = layout.groups.isNotEmpty(), run)
+            // The row of icons is the sheet's last row, nearest the thumb, under the groups.
+            layout.row?.let {
+                if (layout.groups.isNotEmpty() || layout.words.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                IconRow(it, run)
+            }
         }
     }
 }

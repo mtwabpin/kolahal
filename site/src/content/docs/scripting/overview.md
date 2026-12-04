@@ -181,8 +181,9 @@ Update and Reset change only the code. The timers, options, access and pinning s
 edited asks first, and offers **Compare first** and **Export your copy first**. After an update or
 a reset, **Undo** (for 10 seconds) puts your copy back.
 
-- Tap a card for **Run**, **Edit**, **Export**, access, notifications, timers and **Delete**.
-  A command, or a script with `@on` or `@at`, also has **Run with…**: words for its arguments, or
+- Tap a card for its sheet: its name and what it is at the top, then access, notifications, timers and
+  **Delete**. **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
+  A command, or a script with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
 - **Add script** creates a new script. It can also add one from the library, from
   [the scripts people share](#getting-scripts-from-others), or from a file.

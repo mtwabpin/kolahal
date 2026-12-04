@@ -122,6 +122,36 @@ class MenuLayoutTest {
         assertEquals(listOf("Link · a.example", "Link · b.example"), two.groups.map { it.first.heading })
     }
 
+    /** The sheet shows the groups first and the row last, nearest the thumb, in the row's own order. */
+    @Test
+    fun theRowComesLast() {
+        val all = MenuLayout.of(scriptLine).all.map { it.label }
+        assertEquals(
+            listOf(
+                "Launch Maps [P]", "App info", "Uninstall", "Open link", "Run weather now", "Edit weather.lua",
+                "Copy text", "Star line", "Show only weather", "Delete line",
+            ),
+            all,
+        )
+    }
+
+    /**
+     * The tty style's box lists them in the sheet's order, the row's last, and every destructive one after the
+     * rest; a list of words (quick actions) stays as it is.
+     */
+    @Test
+    fun theBoxEndsWithTheRow() {
+        assertEquals(
+            listOf(
+                "Launch Maps [P]", "App info", "Open link", "Run weather now", "Edit weather.lua",
+                "Copy text", "Star line", "Show only weather", "Uninstall", "Delete line",
+            ),
+            MenuLayout.of(scriptLine).listed.map { it.label },
+        )
+        val quick = listOf(action("Remove all", null, destructive = true), action("Settings", null))
+        assertEquals(quick, MenuLayout.of(quick).listed)
+    }
+
     /** Actions without a place are a list of words, in their order; a second action for a taken place joins them. */
     @Test
     fun theRestAreWords() {

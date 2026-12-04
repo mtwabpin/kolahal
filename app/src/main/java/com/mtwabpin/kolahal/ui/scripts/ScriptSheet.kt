@@ -141,6 +141,7 @@ internal const val PRIVATE_ONLINE_TAG = "private-online"
  * The sheet for one script: run, edit, export, on/off, notifications, timers, library and delete.
  * A command, or a script with `@on` or `@at`, also has Run with… ([RunWithDialog]): arguments, or an
  * event to simulate.
+ * Its name and facts are at the top; Run, Run with…, Edit and Export are pinned at its foot ([GuiSheet]'s foot).
  * It reads nothing from the script's code but its options, its events and the apps its
  * `@on notification` names: the page already read the rest ([info]).
  */
@@ -222,7 +223,18 @@ internal fun ScriptSheet(
     val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
     var runWithOpen by remember(s.id) { mutableStateOf(false) }
 
-    GuiSheet(onDismiss, scroll = true) {
+    // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the rest scrolls.
+    GuiSheet(onDismiss, scroll = true, foot = {
+        SheetActions(
+            buildList {
+                add(SheetAction("Run", R.drawable.ic_play, filled = true) { vm.scriptActions.runScriptNow(s) })
+                // A command takes arguments; a script with @on or @at runs on an event: the editor's long-press on Run.
+                if (runWith) add(SheetAction("Run with…", R.drawable.ic_tune) { runWithOpen = true })
+                add(SheetAction("Edit", R.drawable.ic_edit, run = onEdit))
+                add(SheetAction("Export", R.drawable.ic_download, run = onExport))
+            }
+        )
+    }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${s.name}.${s.lang.ext}",
@@ -261,17 +273,6 @@ internal fun ScriptSheet(
         )
 
         Spacer(Modifier.height(16.dp))
-        SheetActions(
-            buildList {
-                add(SheetAction("Run", R.drawable.ic_play, filled = true) { vm.scriptActions.runScriptNow(s) })
-                // A command takes arguments; a script with @on or @at runs on an event: the editor's long-press on Run.
-                if (runWith) add(SheetAction("Run with…", R.drawable.ic_tune) { runWithOpen = true })
-                add(SheetAction("Edit", R.drawable.ic_edit, run = onEdit))
-                add(SheetAction("Export", R.drawable.ic_download, run = onExport))
-            }
-        )
-
-        Spacer(Modifier.height(8.dp))
         SwitchRow(
             "Enabled",
             when {

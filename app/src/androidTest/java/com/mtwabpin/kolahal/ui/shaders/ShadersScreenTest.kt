@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -57,6 +59,7 @@ import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.editor.BUNDLED_NOTE
 import com.mtwabpin.kolahal.ui.editor.ShaderEditor
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -148,9 +151,19 @@ class ShadersScreenTest {
         compose.waitForText("Code")
     }
 
-    /** A button of the sheet, by its word: where four don't fit with their words, each is an icon that says it. */
-    private fun tapOnSheet(label: String) =
-        compose.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction()).performScrollTo().performClick()
+    /**
+     * A button of the sheet, by its word: where four don't fit with their words, each is an icon that says it. The
+     * foot's (Use, Turn off, Play, Edit) are pinned in view; the rest are scrolled to.
+     */
+    private fun tapOnSheet(label: String) {
+        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction()
+        if (!inFoot(button)) compose.onNode(button).performScrollTo()
+        compose.onNode(button).performClick()
+    }
+
+    /** Whether [button] is in the sheet's foot, pinned under what scrolls. */
+    private fun inFoot(button: SemanticsMatcher) =
+        compose.onAllNodes(button and hasAnyAncestor(hasTestTag(SHEET_FOOT_TAG))).fetchSemanticsNodes().isNotEmpty()
 
     /** None, the ones that come with Kolahal and the user's own, each with what it says of itself. None is selected at first. */
     @Test
@@ -624,7 +637,23 @@ class ShadersScreenTest {
         compose.waitForNode(hasText("Turn off") and hasClickAction())
     }
 
-    /** Looking at a preview marks nothing: the shader in use can't be blamed for it, and none is trusted for it. */
+    /** Use and Edit are pinned at the sheet's foot: still in view, under the rest, once the details are scrolled to their end. */
+    @Test
+    fun useAndEditArePinnedAtTheFoot() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        show()
+        openSheet("zz-fine", "Mine")
+        assertTrue(inFoot(hasText("Use") and hasClickAction()))
+        assertTrue(inFoot(hasText("Edit") and hasClickAction()))
+        compose.onNodeWithText(fine).performScrollTo()
+        compose.onNode(hasText("Use") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasText("Edit") and hasClickAction()).assertIsDisplayed()
+        val foot = compose.onNodeWithTag(SHEET_FOOT_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(compose.onNodeWithText(fine).fetchSemanticsNode().boundsInRoot.bottom <= foot.top + 1f)
+    }
+
+    /** Looking at a preview marks nothing:the shader in use can't be blamed for it, and none is trusted for it. */
     @Test
     fun aPreviewLeavesTheWatchdogAlone() {
         needsAndroid13()
@@ -888,30 +917,30 @@ class ShadersScreenTest {
         compose.onNodeWithText("From: Kolahal").assertExists()
         compose.onNodeWithText("Remove").assertDoesNotExist()
         compose.onNode(hasContentDescription("Remove") and hasClickAction()).assertDoesNotExist()
-        // Its four buttons: Edit, Check, Share and Save to folder, as words or as icons that say them.
-        for (word in listOf("Edit", "Check", "Share", "Save to folder")) {
+        // Its three buttons: Check, Share and Save to folder, as words or as icons that say them; Edit is at the foot.
+        for (word in listOf("Check", "Share", "Save to folder")) {
             compose.onNode((hasText(word) or hasContentDescription(word)) and hasClickAction()).performScrollTo().assertExists()
         }
+        assertTrue(inFoot(hasText("Edit") and hasClickAction()))
     }
 
     /**
-     * The words of five buttons don't fit on a phone's line: each is then its icon, which says its word to
+     * The words of four buttons don't fit on a phone's line: each is then its icon, which says its word to
      * a screen reader and on a long-press.
      */
     @Test
-    fun fiveButtonsAreIconsWhereTheirWordsDontFit() {
+    fun fourButtonsAreIconsWhereTheirWordsDontFit() {
         Shaders.save(app, "zz-fine", fine)
         show()
         openSheet("zz-fine", "Mine")
-        for (word in listOf("Edit", "Check", "Share", "Save to folder", "Remove")) {
+        for (word in listOf("Check", "Share", "Save to folder", "Remove")) {
             compose.onNode(hasContentDescription(word) and hasClickAction()).performScrollTo().assertExists()
         }
-        compose.onNodeWithText("Edit").assertDoesNotExist()
         compose.onNodeWithText("Check").assertDoesNotExist()
         compose.onNodeWithText("Remove").assertDoesNotExist()
-        // The five share the line's width, as the buttons with words do: the first starts where the last ends, mirrored.
+        // The four share the line's width, as the buttons with words do: the first starts where the last ends, mirrored.
         fun button(word: String) = compose.onNode(hasContentDescription(word) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        val first = button("Edit")
+        val first = button("Check")
         val last = button("Remove")
         val screen = app.resources.displayMetrics.widthPixels.toFloat()
         assertEquals(first.left, screen - last.right, 2f)
