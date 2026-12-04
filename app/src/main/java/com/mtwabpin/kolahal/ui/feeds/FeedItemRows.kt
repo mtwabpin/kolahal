@@ -5,10 +5,13 @@ package com.mtwabpin.kolahal.ui.feeds
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,11 +20,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,7 +34,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -42,6 +47,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -51,8 +57,12 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
+import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.net.URI
@@ -126,11 +136,10 @@ internal fun openItem(
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
  * - A tap opens it; a long press, [onLongClick], previews it ([FeedItemSheet]).
- * - A swipe to the left (end to start) marks it read, or unread if it is already read; one to the
- *   right saves it for later, or no longer if it is saved ([onToggleSaved]). These follow a log
- *   line's swipes, left to delete and right to keep a copy: the left one clears an item away, the
- *   right one keeps it. While the row moves, a strip under it says what releasing does. The row
- *   moves back when released. A short swipe is enough ([SHORT_SWIPE_DP]).
+ * - A swipe to the right (start to end) marks it read, or unread if it is already read; one to the
+ *   left saves it for later, or no longer if it is saved ([onToggleSaved]). While the row moves, a
+ *   strip under it says what releasing does. Released past a short way ([SHORT_SWIPE_DP]) it acts
+ *   at once and the row springs back, as a log line does for a copy: it never slides away.
  * - A saved item has a star on its grey line.
  * - Screen readers get both toggles as actions.
  */
@@ -156,72 +165,86 @@ internal fun ItemRow(
     val shapes = segShapes(index, count)
     // Both swipes are taken back by swiping again, so a short one is enough: as a log line's copy.
     val short = with(LocalDensity.current) { SHORT_SWIPE_DP.dp.toPx() }
-    val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { short })
+    // How far the row is pulled, in the screen's pixels as the finger moves: more than 0 to the right.
+    val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val label = if (item.read) "Mark unread" else "Mark read"
     val saveLabel = if (item.saved) "Unsave" else "Save"
-    // Keep one callback for the whole life of the row. The box runs the callback again each time it
-    // changes while the row is still swiped out, and each run would toggle the item again.
+    // The newest of each: the gesture is kept for the whole life of the row.
     val toggle by rememberUpdatedState(onToggleRead)
     val toggleSaved by rememberUpdatedState(onToggleSaved)
-    val dismissed = remember(swipe, scope) {
-        { value: SwipeToDismissBoxValue ->
-            if (value == SwipeToDismissBoxValue.StartToEnd) toggleSaved() else toggle()
-            scope.launch { swipe.reset() }
-            Unit
-        }
-    }
-    SwipeToDismissBox(
-        state = swipe,
-        backgroundContent = {
-            // Shows what releasing the row does, on the side it was pulled from: a strip in its own color.
-            // At rest nothing is drawn, as under a log line: a pressed row's rounder corners show no
-            // color, and a screen reader doesn't read the strip's word with the row.
-            if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                val saving = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-                val colors = MaterialTheme.colorScheme
-                val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
-                else colors.secondaryContainer to colors.onSecondaryContainer
-                Row(
-                    horizontalArrangement = if (saving) Arrangement.Start else Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(shapes.shape)
-                        .background(strip)
-                        .padding(horizontal = 24.dp)
-                        .testTag(SWIPE_STRIP_TAG),
-                ) {
-                    val icon = when {
-                        saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
-                        item.read -> R.drawable.ic_mail
-                        else -> R.drawable.ic_done_all
-                    }
-                    val says = when {
-                        saving -> if (item.saved) "Unsaved" else "Saved"
-                        item.read -> "Unread"
-                        else -> "Read"
-                    }
-                    Icon(painterResource(icon), null, tint = color)
-                    Spacer(Modifier.width(8.dp))
-                    Text(says, style = MaterialTheme.typography.labelLarge, color = color)
-                }
-            }
-        },
-        onDismiss = dismissed,
-        modifier = Modifier.semantics {
+    // The way the row is pulled, or 0: what is under the row changes with it, not with every pixel.
+    val pulled by remember { derivedStateOf { sign(pull.value) } }
+    Box(
+        Modifier.semantics {
             customActions = listOf(
                 CustomAccessibilityAction(label) { onToggleRead(); true },
                 CustomAccessibilityAction(saveLabel) { onToggleSaved(); true },
             )
         },
     ) {
+        // Shows what releasing the row does, on the side it was pulled from: a strip in its own color.
+        // At rest nothing is drawn, as under a log line: a pressed row's rounder corners show no
+        // color, and a screen reader doesn't read the strip's word with the row.
+        if (pulled != 0f) {
+            // Toward the end it marks the item read or unread; toward the start it saves it or no longer.
+            val saving = (pulled < 0f) != rtl
+            val colors = MaterialTheme.colorScheme
+            val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
+            else colors.secondaryContainer to colors.onSecondaryContainer
+            Row(
+                horizontalArrangement = if (saving) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(shapes.shape)
+                    .background(strip)
+                    .padding(horizontal = 24.dp)
+                    .testTag(SWIPE_STRIP_TAG),
+            ) {
+                val icon = when {
+                    saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
+                    item.read -> R.drawable.ic_mail
+                    else -> R.drawable.ic_done_all
+                }
+                val says = when {
+                    saving -> if (item.saved) "Unsaved" else "Saved"
+                    item.read -> "Unread"
+                    else -> "Read"
+                }
+                Icon(painterResource(icon), null, tint = color)
+                Spacer(Modifier.width(8.dp))
+                Text(says, style = MaterialTheme.typography.labelLarge, color = color)
+            }
+        }
         SegmentedListItem(
             onClick = onClick,
             onLongClick = onLongClick,
             onLongClickLabel = if (onLongClick != null) "Preview" else null,
             shapes = shapes,
             colors = segColors(),
+            modifier = Modifier
+                // The pull is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
+                .absoluteOffset { IntOffset(pull.value.roundToInt(), 0) }
+                .pointerInput(Unit) {
+                    detectLineSwipe(
+                        takes = { true },
+                        onDragEnd = {
+                            scope.launch {
+                                val p = pull.value
+                                // Past the short way it acts at once, and the row springs back: it never slides away.
+                                if (abs(p) >= short) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if ((p < 0f) != rtl) toggleSaved() else toggle()
+                                }
+                                pull.animateTo(0f)
+                            }
+                        },
+                        onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                    ) { dx -> scope.launch { pull.snapTo(pull.value + dx) } }
+                },
             // The larger card's picture spans the row. Read on the page, it stays the larger card, and
             // its title shows it is read, as a read row's does.
             overlineContent = if (large && picture?.isFailure != true) {
