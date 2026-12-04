@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs && node scripts/check-shaders.mjs",
+    "build": "astro build && node scripts/check-links.mjs && node scripts/check-feed.mjs && node scripts/check-shaders.mjs",
     "check-links": "node scripts/check-links.mjs",
+    "check-feed": "node scripts/check-feed.mjs",
     "check-shaders": "node scripts/check-shaders.mjs",
     "preview": "astro preview",
     "astro": "astro"
