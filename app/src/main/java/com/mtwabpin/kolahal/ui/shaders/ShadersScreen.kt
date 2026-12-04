@@ -135,7 +135,8 @@ import kotlinx.coroutines.launch
  *   so its details and previews show them even when it isn't in use.
  *
  * Without the view model: it needs its [actions], the page's [notice], and the way to other screens
- * ([open]) and [onBack]. [tabs] is the navigation bar at the bottom (com.mtwabpin.kolahal.ui.FeatureTabs).
+ * ([open]) and [onBack]. [tabs] is the navigation bar at the bottom (com.mtwabpin.kolahal.ui.FeatureTabs), and
+ * [onTabSwipe] what a sideways swipe over the page does: to the tab beside it.
  */
 @Composable
 fun ShadersScreen(
@@ -148,6 +149,7 @@ fun ShadersScreen(
     onAskNotifications: () -> Unit = {},
     onEdit: (String) -> Unit = {},
     tabs: (@Composable () -> Unit)? = null,
+    onTabSwipe: ((next: Boolean) -> Unit)? = null,
 ) {
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by actions.trips.collectAsStateWithLifecycle()
@@ -243,6 +245,7 @@ fun ShadersScreen(
             },
             search = PageSearch(query, { query = it }, "Search shaders", "shader-search"),
             tabs = tabs,
+            onTabSwipe = onTabSwipe,
             top = 0.dp,
         ) {
             if (!Shaders.supported) item(key = "needs") {

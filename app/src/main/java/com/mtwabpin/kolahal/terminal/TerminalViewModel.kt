@@ -1553,6 +1553,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Switches to another tab of the same place ([Navigation.switchTab]). */
     fun switchTab(screen: Screen) = navigation.switchTab(screen)
 
+    /** A sideways swipe on tab [from]: to the tab beside it ([Navigation.swipeTab]). */
+    fun swipeTab(from: Screen, next: Boolean) = navigation.swipeTab(from, next)
+
     /** Back from a page: returns to the page it was opened from, or to the terminal. */
     fun closeScreen() = navigation.closeScreen()
 

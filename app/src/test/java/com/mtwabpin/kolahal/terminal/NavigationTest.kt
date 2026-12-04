@@ -1,9 +1,12 @@
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.ui.PageWay
+import com.mtwabpin.kolahal.ui.pageWay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -52,6 +55,65 @@ class NavigationTest {
         assertEquals(ScreenMove.OPEN, navigation.move)
     }
 
+    /** The tab beside each tab, both ways, in the bar's order; nothing past either end, and nothing for a screen that is no tab. */
+    @Test
+    fun theTabBesideEachTab() {
+        assertEquals(Screen.SCRIPTS, tabBeside(Screen.SETTINGS, next = true))
+        assertEquals(Screen.SHADERS, tabBeside(Screen.SCRIPTS, next = true))
+        assertEquals(Screen.FEEDS, tabBeside(Screen.SHADERS, next = true))
+        assertNull(tabBeside(Screen.FEEDS, next = true))
+        assertEquals(Screen.SHADERS, tabBeside(Screen.FEEDS, next = false))
+        assertEquals(Screen.SCRIPTS, tabBeside(Screen.SHADERS, next = false))
+        assertEquals(Screen.SETTINGS, tabBeside(Screen.SCRIPTS, next = false))
+        assertNull(tabBeside(Screen.SETTINGS, next = false))
+        assertNull(tabBeside(Screen.WIDGETS, next = true))
+        assertNull(tabBeside(Screen.TERMINAL, next = false))
+    }
+
+    /** A swipe goes to the tab beside, with the move that says which way; at the ends it does nothing. */
+    @Test
+    fun aSwipeGoesToTheTabBeside() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.swipeTab(Screen.SETTINGS, next = false)
+        assertEquals("nothing before Settings", Screen.SETTINGS, navigation.screen.value)
+        assertEquals(ScreenMove.OPEN, navigation.move)
+        navigation.swipeTab(Screen.SETTINGS, next = true)
+        assertEquals(Screen.SCRIPTS, navigation.screen.value)
+        assertEquals(ScreenMove.NEXT_TAB, navigation.move)
+        navigation.swipeTab(Screen.SCRIPTS, next = true)
+        navigation.swipeTab(Screen.SHADERS, next = true)
+        assertEquals(Screen.FEEDS, navigation.screen.value)
+        navigation.swipeTab(Screen.FEEDS, next = true)
+        assertEquals("nothing after Feeds", Screen.FEEDS, navigation.screen.value)
+        assertEquals(ScreenMove.NEXT_TAB, navigation.move)
+        navigation.swipeTab(Screen.FEEDS, next = false)
+        assertEquals(Screen.SHADERS, navigation.screen.value)
+        assertEquals(ScreenMove.TAB_BEFORE, navigation.move)
+        // A swipe on a tab that is no longer open (one still moving out) does nothing.
+        navigation.swipeTab(Screen.FEEDS, next = false)
+        assertEquals(Screen.SHADERS, navigation.screen.value)
+        // Back leaves all the tabs, as after a tap on the bar.
+        navigation.closeScreen()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+    }
+
+    /** The next tab comes in as an opened page does, the one before as Back does; a tap on the bar cross-fades. */
+    @Test
+    fun aSwipedTabMovesTheWayTheFingerDid() {
+        assertEquals(PageWay.FORWARD, pageWay(ScreenMove.NEXT_TAB))
+        assertEquals(PageWay.BACK, pageWay(ScreenMove.TAB_BEFORE))
+        assertEquals(PageWay.ACROSS, pageWay(ScreenMove.TAB))
+    }
+
+    /** Swiping leaves Settings' category behind, as a tap on the bar does. */
+    @Test
+    fun aSwipeClosesTheSettingsCategory() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.settingsCategory.value = "look"
+        navigation.swipeTab(Screen.SETTINGS, next = true)
+        assertNull(navigation.settingsCategory.value)
+    }
+
     @Test
     fun homeIsHomeHoweverItIsReached() {
         assertEquals(ScreenMove.HOME, navigation.move)
@@ -84,6 +146,8 @@ class NavigationTest {
         navigation.openScreen(Screen.WIDGETS)
         navigation.closeScreen()
         navigation.switchTab(Screen.FEEDS)
+        navigation.swipeTab(Screen.FEEDS, next = false)
+        navigation.swipeTab(Screen.SHADERS, next = true)
         navigation.closeScreen()
         watching.cancel()
         assertEquals(
@@ -93,6 +157,8 @@ class NavigationTest {
                 Screen.WIDGETS to ScreenMove.OPEN,
                 Screen.SETTINGS to ScreenMove.BACK,
                 Screen.FEEDS to ScreenMove.TAB,
+                Screen.SHADERS to ScreenMove.TAB_BEFORE,
+                Screen.FEEDS to ScreenMove.NEXT_TAB,
                 Screen.TERMINAL to ScreenMove.HOME,
             ),
             seen,

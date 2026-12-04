@@ -44,7 +44,8 @@ internal enum class PageWay {
  * Android's own Settings moves between its pages.
  * - Forward, the new page comes in from the end side by [PAGE_SHIFT] while it fades in, and the old
  *   one moves out the same way toward the start side while it fades out. Back is the same in reverse.
- * - Across (another tab), the two pages only cross-fade.
+ * - Across (another tab, by a tap on the bar), the two pages only cross-fade. A tab reached by a
+ *   swipe moves forward (the next tab) or back (the one before) instead ([pageWay]).
  * - The move takes the theme's default spatial spring, the fades its default effects spring.
  * - [shift] is the move forward in pixels, measured from the left: below 0 in a right-to-left layout,
  *   where the sides are mirrored.
@@ -79,7 +80,9 @@ internal fun rememberPageMotion(): PageMotion {
 
 /** The way a change of screen goes, by how [Navigation][com.mtwabpin.kolahal.terminal.Navigation] made it. */
 internal fun pageWay(move: ScreenMove): PageWay = when (move) {
-    ScreenMove.BACK -> PageWay.BACK
+    // A tab swiped to moves as the finger did: the next one comes in from the end side, the one before from the start side.
+    ScreenMove.BACK, ScreenMove.TAB_BEFORE -> PageWay.BACK
+    ScreenMove.NEXT_TAB -> PageWay.FORWARD
     ScreenMove.TAB -> PageWay.ACROSS
     // Home never takes part in a transition; a screen opened from home comes in at once.
     ScreenMove.OPEN, ScreenMove.HOME -> PageWay.FORWARD
