@@ -979,10 +979,6 @@ internal object WidgetWords {
         return (f.toDouble() * duration).roundToLong().coerceIn(0, duration)
     }
 
-    /** A bar at [fraction] of a track [duration] long, as a screen reader hears it: "1:12 of 3:05". */
-    fun seekSaid(fraction: Float, duration: Long): String =
-        "${mediaTime(seekTarget(fraction, duration))} of ${mediaTime(duration)}"
-
     /** The big line of a media card: the title, or the app's name when the player gives none. */
     fun mediaTitle(spec: WidgetSpec.Media): String =
         spec.title?.takeIf { it.isNotBlank() } ?: spec.app

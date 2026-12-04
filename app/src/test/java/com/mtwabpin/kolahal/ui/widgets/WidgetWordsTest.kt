@@ -1005,10 +1005,6 @@ class WidgetWordsTest {
         assertEquals(0L, WidgetWords.seekTarget(0.5f, -1))
         // A ten-hour book is a place to the second.
         assertEquals(18_000_000.0, WidgetWords.seekTarget(0.5f, 36_000_000).toDouble(), 1_000.0)
-        // A screen reader hears the place and the length, as the card writes them.
-        assertEquals("1:12 of 3:05", WidgetWords.seekSaid(72f / 185, 185_000))
-        assertEquals("0:00 of 3:05", WidgetWords.seekSaid(0f, 185_000))
-        assertEquals("5:00:00 of 10:00:00", WidgetWords.seekSaid(0.5f, 36_000_000))
         // On release the bar hands over the place in milliseconds.
         assertEquals("seek 72000", WidgetWords.mediaSeek(72_000))
     }

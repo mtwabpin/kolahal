@@ -397,21 +397,6 @@ object WidgetOrder {
     fun nextOrder(all: List<PlacedWidget>): Int = (all.maxOfOrNull { it.order } ?: -1) + 1
 
     /**
-     * Moves the widget with [key] one place up (-1) or down (+1) among the placed widgets of its
-     * location. Then renumbers that location 0..n-1. Other entries don't change.
-     */
-    fun move(all: List<PlacedWidget>, key: String, direction: Int): List<PlacedWidget> {
-        val target = all.firstOrNull { it.key == key } ?: return all
-        val group = inLocation(all, target.location).toMutableList()
-        val from = group.indexOfFirst { it.key == key }
-        val to = from + direction.coerceIn(-1, 1)
-        if (from < 0 || to !in group.indices) return all
-        group.add(to, group.removeAt(from))
-        val renumbered = group.mapIndexed { i, w -> w.key to i }.toMap()
-        return all.map { w -> renumbered[w.key]?.let { w.copy(order = it) } ?: w }
-    }
-
-    /**
      * Moves the widgets placed on home before 0.3.1 onto page 1, after its widgets, in their own
      * order. Then page 1 is renumbered 0..n-1. The other pages' widgets stay where they are.
      */

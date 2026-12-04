@@ -28,8 +28,6 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
-import com.mtwabpin.kolahal.widgets.WidgetLook
-import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.text.BreakIterator
 
@@ -74,26 +72,6 @@ internal object RowPictures {
      */
     fun plainDp(rowDp: Float, widthDp: Float): Int =
         if (widthDp < NARROW_DP) LEAST_DP else (rowDp - ROOM_DP).toInt().coerceIn(LEAST_DP, MOST_DP)
-
-    /**
-     * The side of a row's picture in [look] and [box], in dp, or null where none is drawn.
-     * [rowDp] and [widthDp] are a Plain or Tonal row's height and the list's width ([plainDp]),
-     * [rankDp] the side of Shape's rank, and [first] says the row is the first of the list.
-     */
-    fun sideDp(
-        look: WidgetLook,
-        box: WidgetSizes.Box,
-        rowDp: Float,
-        widthDp: Float,
-        rankDp: Int,
-        first: Boolean
-    ): Int? = when {
-        box != WidgetSizes.Box.LARGE -> null
-        look == WidgetLook.BOLD -> BOLD_DP.takeIf { first }
-        look == WidgetLook.SPLIT -> SPLIT_DP
-        look == WidgetLook.SHAPE -> rankDp
-        else -> plainDp(rowDp, widthDp)
-    }
 
     /**
      * What stands in for a picture that hasn't loaded, or can't be: the first letter or digit of
