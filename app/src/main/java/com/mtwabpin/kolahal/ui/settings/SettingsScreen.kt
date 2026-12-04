@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
@@ -193,6 +194,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
     // For About → Crash reports. They are read off the main thread, and read again after a delete.
     var crashReads by remember { mutableIntStateOf(0) }
     var openCrash by remember { mutableStateOf<CrashRow?>(null) }
+    // "Delete all" asks first.
+    var askingDeleteAll by remember { mutableStateOf(false) }
     val crashes by produceIo(
         null,
         crashReads,
@@ -473,11 +476,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     crashReportsPage(
                         crashList,
                         onOpen = { openCrash = it },
-                        onDeleteAll = {
-                            val n = CrashReports.clear(context)
-                            crashReads++
-                            say(if (n == 1) "Deleted 1 crash report" else "Deleted $n crash reports")
-                        },
+                        onDeleteAll = { askingDeleteAll = true },
                     )
                     return@GuiListPage
                 }
@@ -574,6 +573,22 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     onDeleted = { crashReads++ },
                     say = say
                 )
+            }
+            if (askingDeleteAll) {
+                val count = crashList?.size ?: 0
+                ConfirmDialog(
+                    title = "Delete all crash reports?",
+                    text = (if (count == 1) "The crash report kept on this phone is deleted."
+                    else "The $count crash reports kept on this phone are deleted.") + " This can't be undone.",
+                    confirm = "Delete",
+                    icon = R.drawable.ic_delete,
+                    onDismiss = { askingDeleteAll = false },
+                ) {
+                    askingDeleteAll = false
+                    val n = CrashReports.clear(context)
+                    crashReads++
+                    say(if (n == 1) "Deleted 1 crash report" else "Deleted $n crash reports")
+                }
             }
         }
     }
