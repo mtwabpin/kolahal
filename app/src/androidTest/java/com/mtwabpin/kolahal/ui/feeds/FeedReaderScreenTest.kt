@@ -309,6 +309,33 @@ class FeedReaderScreenTest {
         compose.onNodeWithText("sometime last week", substring = true).assertExists()
     }
 
+    /**
+     * A row without a picture is as tall as its title and its line, with its padding: no empty band
+     * under the line. Its content sits in the middle, the gap under the line as the gap over the title.
+     */
+    @Test
+    fun aRowIsAsTallAsItsContent() {
+        feed("KR Delta", unread = 1)
+        show()
+        compose.waitForText("KR Delta 1")
+        fun bounds(text: String) = compose.onNode(
+            hasText(text) and hasAnyAncestor(hasTestTag("feed-items")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
+        val row = row("KR Delta 1").fetchSemanticsNode().boundsInRoot
+        val title = bounds("KR Delta 1")
+        val line = bounds("KR Delta")
+        val dp = app.resources.displayMetrics.density
+        val above = (title.top - row.top) / dp
+        val below = (row.bottom - line.bottom) / dp
+        val content = (line.bottom - title.top) / dp
+        val height = row.height / dp
+        val sizes = "row $height dp: $above dp, $content dp of text, $below dp"
+        assertTrue("no band under the line: $sizes", kotlin.math.abs(below - above) <= 3f)
+        // 10 dp of padding above and below, and at most Material's two-line height.
+        assertTrue("as tall as its content: $sizes", height <= maxOf(content + 20f, 72f) + 2f)
+    }
+
     /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
     private fun pictureFile(url: String): java.io.File {
         val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
