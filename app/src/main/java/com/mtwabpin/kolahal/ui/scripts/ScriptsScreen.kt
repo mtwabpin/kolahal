@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import kotlinx.coroutines.Dispatchers
@@ -225,8 +226,9 @@ internal class SecretNames(val missing: List<String>, val set: List<String>)
 
 /**
  * The script manager in the Scripts tab (Material 3 Expressive). It shows one card per script.
- * - Above the cards: a search field, Filters (a sheet of chips, with a count of those on) and Sort.
- *   The chips that are on show under the field, each with ×, and so does a sort other than Name.
+ * - In the title row: Filters (a sheet of chips, with a count of those on), Sort and Show details.
+ *   The search is behind its button over Add script. The chips that are on show above the cards,
+ *   each with ×, and so does a sort other than Name.
  * - A note when Kolahal updated library scripts by itself, and a banner when copies differ from
  *   the library or the shared version, with Review and Update all.
  * - A compact card shows the title, how it runs and its last run on one line, and a pill for what
@@ -357,25 +359,22 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     val differing = remember(infos, copies) { ScriptPage.differing(infos, copies) }
     val signature = ScriptPage.bannerSignature(differing)
     val showBanner = notes != null && ScriptPage.bannerShows(signature, notes?.bannerHiddenFor)
-    val on = scripts.count { it.enabled }
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
 
         GuiListPage(
             title = { Text("Scripts") },
-            subtitle = {
-                Text(
-                    if (scripts.isEmpty()) "Lua 5.4 · JavaScript"
-                    else listOfNotNull(
-                        "$on on",
-                        (scripts.size - on).takeIf { it > 0 }
-                            ?.let { "$it off" }).joinToString(" · ")
-                )
-            },
+            // One line at the top, as on the other tabs: the count line over the cards says how many there are.
+            subtitle = null,
             onBack = vm::closeScreen,
             snackbar = snackbar,
             actions = {
+                if (scripts.isNotEmpty()) FilterAndSort(
+                    chosen.size,
+                    onFilters = { filtering = true },
+                    sort,
+                ) { sortName = it.name }
                 LabeledIconButton(
                     R.drawable.ic_expand_more,
                     if (expandAll) "Hide details" else "Show details",
@@ -390,21 +389,9 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     text = { Text("Add script") },
                 )
             },
-            search = if (scripts.isNotEmpty()) {
-                {
-                    SearchRow(
-                        query,
-                        { query = it },
-                        chosen.size,
-                        onFilters = { filtering = true },
-                        sort,
-                        Modifier.weight(1f),
-                    ) { sortName = it.name }
-                }
-            } else null,
+            search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search scripts", "script-search") else null,
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
             top = 0.dp,
-            bottom = 96.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.

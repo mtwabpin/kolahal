@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.ui.tty.ShaderSources
 import com.mtwabpin.kolahal.shader.ShaderClock
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -192,7 +193,7 @@ class ShadersScreenTest {
     @Test
     fun theSearchAndTheChipsFindThem() {
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("pond")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("pond")
         compose.waitFor("others still show") { compose.onAllNodesWithTag("shader crt").fetchSemanticsNodes().isEmpty() }
         row("pond").assertExists()
         compose.onNodeWithTag("shader off").assertDoesNotExist()
@@ -210,7 +211,7 @@ class ShadersScreenTest {
         val vm = show()
         // As in the app, the Shaders screen is open: a tap that went home would change it.
         vm.openScreen(Screen.SHADERS)
-        compose.onNodeWithTag("shader-search").performTextInput("hearts")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
         try {
             row("hearts").performClick()
@@ -228,10 +229,10 @@ class ShadersScreenTest {
     fun aOneOffHasPlay() {
         needsAndroid13()
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("hearts")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
         compose.onNodeWithContentDescription("Play Hearts").assertExists()
-        compose.onNodeWithTag("shader-search").performTextReplacement("crt")
+        compose.openSearch("Search shaders", "shader-search").performTextReplacement("crt")
         compose.waitForNode(hasTestTag("shader crt"))
         compose.onNodeWithContentDescription("Details of CRT").assertExists()
         compose.onAllNodes(hasContentDescription("Play", substring = true)).assertCountEquals(0)
@@ -249,7 +250,7 @@ class ShadersScreenTest {
         }
         compose.waitForNode(hasTestTag("shader off"))
         val screen = vm.screen.value
-        compose.onNodeWithTag("shader-search").performTextInput("hearts")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
         try {
             compose.onNodeWithContentDescription("Play Hearts").performClick()
@@ -282,7 +283,7 @@ class ShadersScreenTest {
         access.set(true)
         try {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("hearts")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
             openSheet("hearts", "Hearts")
             compose.onNodeWithTag("shader-words").performScrollTo().performTextInput("Alex, picnic")
@@ -305,7 +306,7 @@ class ShadersScreenTest {
         access.set(false)
         try {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("hearts")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
             openSheet("hearts", "Hearts")
             // On the sheet: the page under it asks for the same access, where Play over other apps needs it.
@@ -459,7 +460,7 @@ class ShadersScreenTest {
         needsAndroid13()
         withUsageAccess("ignore") {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("candle")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("candle")
             compose.waitForNode(hasTestTag("shader candle") and hasText("Needs usage access", substring = true))
             openSheet("candle", "Candle")
             compose.onNodeWithTag("needs-access ${Accesses.USAGE}").performScrollTo()
@@ -473,7 +474,7 @@ class ShadersScreenTest {
         needsAndroid13()
         withUsageAccess("allow") {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("candle")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("candle")
             compose.waitForNode(hasTestTag("shader candle"))
             compose.onNode(hasTestTag("shader candle") and hasText("Needs usage access", substring = true)).assertDoesNotExist()
             openSheet("candle", "Candle")
@@ -492,7 +493,7 @@ class ShadersScreenTest {
         ShaderParams.setFollow(app, "dunes", camels, "battery")
         try {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("dunes")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("dunes")
             compose.waitForNode(hasTestTag("shader dunes"))
             openSheet("dunes", "Dunes")
             assertTrue(compose.onAllNodesWithTag("formula camels", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
@@ -519,8 +520,8 @@ class ShadersScreenTest {
         needsAndroid13()
         show()
         for ((name, title, can) in listOf(Triple("dunes", "Dunes", true), Triple("crt", "CRT", false), Triple("hearts", "Hearts", false))) {
-            compose.onNodeWithTag("shader-search").performTextClearance()
-            compose.onNodeWithTag("shader-search").performTextInput(name)
+            compose.openSearch("Search shaders", "shader-search").performTextClearance()
+            compose.openSearch("Search shaders", "shader-search").performTextInput(name)
             compose.waitForNode(hasTestTag("shader $name"))
             openSheet(name, title)
             val buttons = compose.onAllNodesWithTag("set-wallpaper").fetchSemanticsNodes().size
@@ -540,7 +541,7 @@ class ShadersScreenTest {
         needsAndroid13()
         config.set(Keys.LOG_WALLPAPER, "40")
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("crt")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("crt")
         compose.waitForNode(hasTestTag("shader crt"))
         openSheet("crt", "CRT")
         for (surface in listOf("dark", "light", "wallpaper")) compose.onNodeWithTag("suits $surface").assertExists()
@@ -601,7 +602,7 @@ class ShadersScreenTest {
         ShaderSafety.get(app).trip(id, "Kolahal stopped while it played over an app")
         val vm = show()
         vm.openScreen(Screen.SHADERS)
-        compose.onNodeWithTag("shader-search").performTextInput("hearts")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(
             hasTestTag("shader hearts") and hasText("Turned off: Kolahal stopped while it played over an app", substring = true)
         )
@@ -733,7 +734,7 @@ class ShadersScreenTest {
         fun bounds(word: String) = compose.onNodeWithTag("param style $word", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         try {
             show()
-            compose.onNodeWithTag("shader-search").performTextInput("hearts")
+            compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
             openSheet("hearts", "Hearts")
             compose.onNodeWithTag("param style halftone", useUnmergedTree = true).performScrollTo()
@@ -782,7 +783,7 @@ class ShadersScreenTest {
     fun aSeriesIsOneRowThatOpens() {
         needsAndroid13()
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("seismograph")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
         openSheet("seismograph", "Seismograph")
         val series = compose.onNodeWithTag("series h1")
@@ -806,7 +807,7 @@ class ShadersScreenTest {
     fun aSeriesParameterIsOneLine() {
         needsAndroid13()
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("seismograph")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
         openSheet("seismograph", "Seismograph")
         compose.onNodeWithTag("series h1").performScrollTo().performClick()
@@ -844,7 +845,7 @@ class ShadersScreenTest {
     fun thePreviewStaysInView() {
         needsAndroid13()
         show()
-        compose.onNodeWithTag("shader-search").performTextInput("seismograph")
+        compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
         openSheet("seismograph", "Seismograph")
         fun top() = compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().first { it.layoutInfo.isPlaced }.boundsInRoot.top

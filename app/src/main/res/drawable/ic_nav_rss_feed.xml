@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "rss_feed" (Apache License 2.0), from the app's font (tools/material-symbols.sh). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M120 -200Q120 -233 143.5 -256.5Q167 -280 200 -280Q233 -280 256.5 -256.5Q280 -233 280 -200.0Q280 -167 256.5 -143.5Q233 -120 200 -120.0Q167 -120 143.5 -143.5Q120 -167 120 -200ZM740 -120Q714 -120 696.5 -139.0Q679 -158 676 -184Q665 -281 623.5 -365.5Q582 -450 516 -516.0Q450 -582 365.5 -623.5Q281 -665 184 -676Q158 -679 139 -696.5Q120 -714 120 -740Q120 -766 138 -782.5Q156 -799 181 -797Q304 -786 411.5 -734.5Q519 -683 601 -601.0Q683 -519 734.5 -411.5Q786 -304 797 -181Q799 -156 782.5 -138.0Q766 -120 740 -120ZM500 -120Q475 -120 457 -137.5Q439 -155 434 -180Q425 -229 402.5 -270.5Q380 -312 346 -346.0Q312 -380 270.5 -402.5Q229 -425 180 -434Q155 -439 137.5 -457.0Q120 -475 120 -500Q120 -526 138 -543.0Q156 -560 181 -556Q254 -546 317.5 -513.5Q381 -481 431 -431.0Q481 -381 513.5 -317.5Q546 -254 556 -181Q560 -156 543 -138.0Q526 -120 500 -120Z" />
+    </group>
+</vector>

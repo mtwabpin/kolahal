@@ -58,7 +58,7 @@ import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
-import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
@@ -127,8 +127,8 @@ private fun HomeUnder(vm: TerminalViewModel) {
 
 /**
  * Material 3 Expressive settings.
- * - The main page has links to the setting categories, Setup, Backup and About. Its search and the
- *   tabs are in the bar at the bottom; the results go up from the search, the first nearest it.
+ * - The main page has links to the setting categories, Setup, Backup and About, the navigation bar
+ *   at the bottom, and a search button over it. The results fill the list from the top.
  * - Each category opens its own page with grouped rows.
  * - Each row observes only its own value, so a change redraws only that row.
  */
@@ -206,9 +206,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
         if (peek == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek",
     )
     val tapScope = rememberCoroutineScope()
-    // The main page: its search and the tabs are in the bar at the bottom.
+    // The main page: the navigation bar at the bottom, and the search behind its button.
     val mainPage = open == null && !aboutPage && !crashPage
-    // Search results go up from the search field, the first nearest it, as home's suggestions do.
+    // Search results fill the list from the top, the best first.
     val searching = mainPage && query.isNotBlank()
     // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
     val peekTyping = PEEK_PAGES[open?.id]
@@ -216,12 +216,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
     LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
     val importTheme =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importTheme)
-    // Back closes, in order: the Commands page's search, an open category page, then the search, then Settings.
+    // Back closes, in order: the Commands page's search, an open category page, then Settings. An open
+    // search on the main page takes Back first (GuiListPage).
     BackHandler {
         when {
             commandsOpen && commandQuery.isNotEmpty() -> commandQuery = ""
             open != null || aboutPage || crashPage -> closePage()
-            query.isNotEmpty() -> query = ""
             else -> vm.closeScreen()
         }
     }
@@ -285,18 +285,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         )
                     }
                 } else null,
-                search = if (mainPage) {
-                    {
-                        SearchField(
-                            query,
-                            { query = it },
-                            "Search settings",
-                            Modifier.weight(1f),
-                            clear = "Clear",
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        )
-                    }
-                } else null,
+                search = if (mainPage) PageSearch(
+                    query,
+                    { query = it },
+                    "Search settings",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                ) else null,
                 tabs = if (mainPage) {
                     { FeatureTabs(vm, Screen.SETTINGS) }
                 } else null,
@@ -304,8 +298,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 top = 0.dp,
                 // Room for the eye under the last row, where it floats.
                 bottom = if (searching) 8.dp else if (peekTyping != null) 72.dp else 32.dp,
-                verticalArrangement = if (searching) Arrangement.Bottom else Arrangement.Top,
-                reverseLayout = searching,
+                verticalArrangement = Arrangement.Top,
                 state = listState,
                 // The Header page pins a preview of the top of home, so the user sees each change.
                 // Only when the header is on: when it is off, there is no header to show.
@@ -483,9 +476,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
 
                 if (searching) {
-                    // The list is laid out from the bottom (reverseLayout): the first item here is the
-                    // lowest, right above the search field. So each group gives its rows from the best
-                    // up, then its title, which shows on top of them.
+                    // From the top, in reading order: the screens, then each category's settings under its title.
                     val hits = allCategories().flatMap { c ->
                         c.keys.filter {
                             it in applicableKeys && matches(
@@ -500,7 +491,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         PeekFade(peek) {
                             Column(Modifier.padding(top = 12.dp)) {
                                 // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
-                                ActionGroup(screens.reversed().map { row ->
+                                ActionGroup(screens.map { row ->
                                     row.action { s ->
                                         when {
                                             row.module != null -> vm.openHeaderModule(row.module)
@@ -515,16 +506,16 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
                         val shows = groupShows(found, missing)
                         val keys = shows.keys
-                        accessItems(shows, "hit:${c.id}", { peek }, ask, upward = true)
+                        item(key = "h:hit:${c.id}") { PeekFade(peek) { GroupHeader(c.title) } }
                         keys.forEachIndexed { index, key ->
                             item(key = "hit:" + key.key) {
                                 PeekFade(
                                     peek,
                                     keep = peek?.key == key.key
-                                ) { SettingItem(vm, key, version, keys.size - 1 - index, keys.size, undo, hint) }
+                                ) { SettingItem(vm, key, version, index, keys.size, undo, hint) }
                             }
                         }
-                        item(key = "h:hit:${c.id}") { PeekFade(peek) { GroupHeader(c.title) } }
+                        accessItems(shows, "hit:${c.id}", { peek }, ask)
                     }
                     return@GuiListPage
                 }
@@ -587,17 +578,15 @@ private fun ScreenRow.action(open: (Screen) -> Unit) =
 
 /**
  * Under a group's settings, the line and the button for each access that [shows] asks for ([groupShows]).
- * [group] keeps their keys apart from another group's. [upward]: for a list laid out from the bottom,
- * where they come before the group's settings and in turn, so they show in the same order under them.
+ * [group] keeps their keys apart from another group's.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.accessItems(
     shows: GroupShows,
     group: String,
     peek: () -> TerminalViewModel.Peek?,
     ask: (Access) -> Unit,
-    upward: Boolean = false,
 ) {
-    for (word in if (upward) shows.asks.reversed() else shows.asks) item(key = "access:$group:$word") {
+    for (word in shows.asks) item(key = "access:$group:$word") {
         PeekFade(peek(), modifier = Modifier.animateItem()) {
             AccessNeeded(
                 word,

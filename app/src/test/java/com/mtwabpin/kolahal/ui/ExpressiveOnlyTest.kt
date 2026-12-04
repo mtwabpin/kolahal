@@ -23,7 +23,7 @@ class ExpressiveOnlyTest {
         "OutlinedTextField|OutlinedSecureTextField|SegmentedButton|SingleChoiceSegmentedButtonRow|MultiChoiceSegmentedButtonRow|" +
                 "ExposedDropdownMenuBox|DropdownMenu|AssistChip|ElevatedAssistChip|SuggestionChip|ElevatedSuggestionChip|" +
                 "TopAppBar|CenterAlignedTopAppBar|MediumTopAppBar|LargeTopAppBar|ExtendedFloatingActionButton|" +
-                "TimePickerDialog|LinearProgressIndicator|CircularProgressIndicator",
+                "TimePickerDialog|LinearProgressIndicator|CircularProgressIndicator|NavigationBar|NavigationBarItem",
     )
 
     /** Material's list item. Its older form takes `headlineContent`; the Expressive ones take `content`. */
@@ -138,7 +138,10 @@ class ExpressiveOnlyTest {
         )
     }
 
-    /** Chips and the time picker need their shapes; the older time picker dialog and progress bars are named. */
+    /**
+     * Chips and the time picker need their shapes; the older time picker dialog, progress bars and
+     * navigation bar are named.
+     */
     @Test
     fun theCheckFindsChipsPickersAndProgress() {
         assertEquals(
@@ -171,6 +174,14 @@ class ExpressiveOnlyTest {
         assertEquals(
             emptyList<String>(),
             problems("LinearWavyProgressIndicator(Modifier.fillMaxWidth())\nCircularWavyProgressIndicator()\nLoadingIndicator()"),
+        )
+        assertEquals(
+            listOf("NavigationBar", "NavigationBarItem"),
+            problems("NavigationBar(Modifier) { NavigationBarItem(selected = a, onClick = {}, icon = {}) }"),
+        )
+        assertEquals(
+            emptyList<String>(),
+            problems("ShortNavigationBar(Modifier) { ShortNavigationBarItem(selected = a, onClick = {}, icon = {}, label = null) }"),
         )
     }
 

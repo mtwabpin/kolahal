@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.ui.settings.ABOUT_PAGE
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -128,7 +129,7 @@ class LabPictureTest {
     }
 
     private fun openSheet(name: String, title: String) {
-        compose.onNodeWithTag("shader-search").performTextInput(name)
+        compose.openSearch("Search shaders", "shader-search").performTextInput(name)
         compose.waitForNode(hasTestTag("shader $name"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("shader $name"))
         compose.onNodeWithContentDescription("Details of $title").performSemanticsAction(SemanticsActions.OnClick)
@@ -136,13 +137,11 @@ class LabPictureTest {
     }
 
     /**
-     * Scrolls the list on until [row] is above the bar at the bottom (the search and the tabs): a scroll
-     * to a row stops once it is in the list, which runs on under the bar, where a tap lands on the bar.
+     * Scrolls the list on until [row] is above the navigation bar at the bottom: a scroll to a row stops
+     * once it is in the list, which runs on under the bar, where a tap lands on the bar.
      */
     private fun aboveTheBar(row: SemanticsNodeInteraction): SemanticsNodeInteraction {
-        val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
-        // The tag is inside the bar's 8 dp padding: its top edge is that much higher.
-        val barTop = bar.top - with(compose.density) { 8.dp.toPx() }
+        val barTop = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot.top
         val over = row.fetchSemanticsNode().boundsInRoot.bottom - barTop
         if (over > 0f) compose.onNode(hasScrollToKeyAction())
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over) }

@@ -21,9 +21,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
@@ -334,16 +338,10 @@ private fun FeedListPage(
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
     GuiListPage(
         title = { Text("Feeds") },
-        subtitle = {
-            Text(
-                when {
-                    feeds.isNullOrEmpty() -> "RSS · Atom"
-                    else -> "${feeds.size} feed${if (feeds.size == 1) "" else "s"}"
-                }
-            )
-        },
+        subtitle = null,
         onBack = onBack,
         snackbar = snackbar,
+        // Refresh all in the title row; Import and Export OPML, used rarely, in its menu.
         actions = {
             LabeledIconButton(
                 R.drawable.ic_refresh,
@@ -351,13 +349,33 @@ private fun FeedListPage(
                 onClick = onRefreshAll,
                 enabled = !feeds.isNullOrEmpty()
             )
-            LabeledIconButton(R.drawable.ic_upload, "Import OPML", onClick = onImport)
-            LabeledIconButton(
-                R.drawable.ic_download,
-                "Export OPML",
-                onClick = onExport,
-                enabled = !feeds.isNullOrEmpty()
-            )
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
+                DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text("Import OPML") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                            shape = MenuDefaults.itemShape(0, 2).shape,
+                            onClick = {
+                                menu = false
+                                onImport()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Export OPML") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_download), null) },
+                            shape = MenuDefaults.itemShape(1, 2).shape,
+                            enabled = !feeds.isNullOrEmpty(),
+                            onClick = {
+                                menu = false
+                                onExport()
+                            },
+                        )
+                    }
+                }
+            }
         },
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
@@ -367,7 +385,6 @@ private fun FeedListPage(
             )
         },
         tabs = { FeatureTabs(vm, Screen.FEEDS) },
-        bottom = 96.dp,
     ) {
         // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
         // be the list's first row, and the list keeps its first row in place as rows come in above it,

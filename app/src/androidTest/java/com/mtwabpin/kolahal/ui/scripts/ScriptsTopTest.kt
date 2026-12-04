@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -132,7 +133,7 @@ class ScriptsTopTest {
         if (restoration != null) restoration.setContent(page) else compose.setContent(page)
         compose.waitUntil(5_000) { vm.scriptList.value.isNotEmpty() }
         query?.let {
-            compose.onNodeWithTag("script-search").performTextInput(it)
+            compose.openSearch("Search scripts", "script-search").performTextInput(it)
             keyboardDown()
         }
     }

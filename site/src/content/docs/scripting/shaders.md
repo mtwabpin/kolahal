@@ -15,7 +15,7 @@ Shaders need **Android 13 or newer**.
 Open the **Shaders** tab and tap a shader. It is checked first: if it doesn't compile, the one that is
 on stays, and its row says why. **None** turns shaders off.
 
-The search field, in the bar at the bottom above the tabs, looks in names, descriptions and tags. The chips
+The search button, over **Add shader**, opens a search field at the bottom that looks in names, descriptions and tags. The chips
 at the top of the list keep the shaders that work well in a
 [dark theme, a light one or over a wallpaper](#what-it-works-well-over), are still or animated, use tilt, can be adjusted, are one-off or are yours.
 

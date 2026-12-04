@@ -23,7 +23,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -33,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -40,8 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.openSearch
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
@@ -51,6 +61,7 @@ import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +70,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Settings | Scripts | Shaders | Feeds tabs: their order, the open one, Back, and their words at large font sizes. */
+/**
+ * The Settings | Scripts | Shaders | Feeds navigation bar: its order, the open one, the title row and
+ * its actions, the search behind its button, Back, room at a list's end, and the words at large font sizes.
+ */
 @RunWith(AndroidJUnit4::class)
 class FeatureTabsTest {
     @get:Rule
@@ -71,6 +85,7 @@ class FeatureTabsTest {
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val feeds = FeedRepository.get(app)
+    private val scripts = ScriptRepository.get(app)
     private lateinit var vm: TerminalViewModel
 
     /** Where home notes that its first run's tour was shown: set, so no tour takes a page's place. */
@@ -82,11 +97,22 @@ class FeatureTabsTest {
         if (!toured) launcher.edit().remove("intro_shown").commit()
         feeds.all().filter { MARK in it.url }.forEach { feeds.remove(it.id) }
         FeedScheduler.sync(app)
+        scripts.byName(SCRIPT)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
     }
 
-    /** A button of the tab row. */
+    /** A script of the test's own, so Scripts has its search and its Filters and Sort. Deleted after. */
+    private fun addScript() {
+        if (scripts.byName(SCRIPT) == null) scripts.create(SCRIPT, ScriptLang.LUA, "return 1")
+    }
+
+    /** An item of the navigation bar. */
     private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
             hasAnyAncestor(hasTestTag("feature-tabs"))
+
+    /** A field with nothing typed in it: its placeholder is not its text. */
+    private val emptyField = SemanticsMatcher("nothing typed") {
+        it.config.getOrNull(SemanticsProperties.EditableText)?.text == ""
+    }
 
     private fun SemanticsNode.label() =
         config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
@@ -136,11 +162,11 @@ class FeatureTabsTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     /**
-     * Each of the four screens shows the four tabs in order, with its own selected. A tap on the open
-     * tab leaves it open.
+     * The navigation bar switches sections: each of the four screens shows the four in order, with its
+     * own selected. A tap on the open one leaves it open.
      */
     @Test
-    fun theFourTabsAreInOrderWithTheOpenOneSelected() {
+    fun theNavigationBarSwitchesSections() {
         show(Screen.SETTINGS)
         val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
@@ -151,86 +177,169 @@ class FeatureTabsTest {
                 listOf(label),
                 tabs.filter { it.config.getOrNull(SemanticsProperties.Selected) == true }
                     .map { it.label() })
+            compose.onNode(tab and hasText(label)).performClick()
+            compose.waitForIdle()
+            assertEquals(screen, vm.screen.value)
         }
     }
 
     /**
-     * On each of the four screens the tabs are at the bottom, and the search, where the page has one, is
-     * right above them. The title stays at the top.
+     * On each of the four screens the navigation bar is at the bottom, one row, and Back and the title
+     * are on one line at the top. Settings, Scripts and Shaders have a search button above the bar at
+     * the end, and no field until it is tapped; Feeds has none.
      */
     @Test
-    fun theTabsAndTheSearchAreAtTheBottom() {
+    fun theNavigationBarIsAtTheBottomAndTheTitleOneLineAtTheTop() {
+        // A script, so Scripts has its search.
+        addScript()
         show(Screen.SETTINGS)
-        val (frame, near) = with(compose.density) { 700.dp.toPx() to 80.dp.toPx() }
+        val (frame, near) = with(compose.density) { 700.dp.toPx() to 96.dp.toPx() }
         val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
-            val tabs = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
-            assertTrue("$label: the tabs end at ${tabs.bottom} of $frame", tabs.bottom > frame - near / 2)
-            val title = compose.onAllNodes(hasText(label) and !hasAnyAncestor(hasTestTag("page-bar")))
-                .fetchSemanticsNodes().minOf { it.boundsInRoot.top }
-            assertTrue("$label: the title is at $title", title < frame / 3)
-            val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
-            // Scripts has a search once there is a script; Feeds has none.
-            if (screen == Screen.SETTINGS || screen == Screen.SHADERS) assertEquals(label, 1, search.size)
-            if (screen == Screen.FEEDS) assertEquals(label, 0, search.size)
-            for (field in search) {
-                val box = field.boundsInRoot
-                assertTrue("$label: the search ends at ${box.bottom}, the tabs start at ${tabs.top}", box.bottom <= tabs.top)
-                assertTrue("$label: the search is at ${box.top}", box.top > tabs.top - near)
+            val bar = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+            assertTrue("$label: the bar ends at ${bar.bottom} of $frame", bar.bottom > frame - near / 4)
+            assertTrue("$label: the bar is ${bar.height} tall", bar.height < near)
+            val items = compose.onAllNodes(tab).fetchSemanticsNodes().map { it.boundsInRoot }
+            assertEquals("$label: the items in one row", 1, items.map { it.top.toInt() }.distinct().size)
+            val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+            assertTrue("$label: Back is at ${back.top}", back.top < near)
+            val title = compose.onAllNodes(hasText(label) and !hasAnyAncestor(hasTestTag("feature-tabs")))
+                .fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.height > 0f }
+            assertTrue("$label: a title beside Back", title.any { it.top < back.bottom && it.bottom > back.top && it.left >= back.right })
+            assertEquals("$label: a field before the search is open", 0, compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
+            val button = compose.onAllNodes(hasContentDescription("Search ${label.lowercase()}") and hasClickAction())
+                .fetchSemanticsNodes()
+            if (screen == Screen.FEEDS) assertEquals(label, 0, button.size)
+            else {
+                assertEquals(label, 1, button.size)
+                val box = button.single().boundsInRoot
+                assertTrue("$label: the search button ends at ${box.bottom}, the bar starts at ${bar.top}", box.bottom <= bar.top)
+                assertTrue("$label: the search button is at ${box.left}", box.left > bar.width / 2)
             }
         }
     }
 
     /**
-     * The tabs' actions are at the bottom, in the row over the tabs, and none is left in the top bar:
-     * Scripts' Show details, Shaders' eye, and Feeds' Refresh all, Import OPML and Export OPML.
+     * The tabs' actions are in the title row, and none is at the bottom: Scripts' Filters, Sort and
+     * Show details, Shaders' eye, and Feeds' Refresh all with Import OPML and Export OPML in its menu.
      */
     @Test
-    fun theActionsAreInTheBarOverTheTabs() {
+    fun theActionsAreInTheTitleRow() {
+        addScript()
         show(Screen.SETTINGS)
+        val near = with(compose.density) { 96.dp.toPx() }
         val actions = mapOf(
-            Screen.SCRIPTS to listOf("Show details"),
+            Screen.SCRIPTS to listOf("Filters", "Sort", "Show details"),
             Screen.SHADERS to listOf("Hold to see the home screen"),
-            Screen.FEEDS to listOf("Refresh all", "Import OPML", "Export OPML"),
+            Screen.FEEDS to listOf("Refresh all", "More options"),
         )
         val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
-            val tabs = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+            val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
             for (name in actions[screen].orEmpty()) {
                 val nodes = compose.onAllNodes(hasContentDescription(name) and !hasAnyAncestor(hasTestTag("script-card")))
                     .fetchSemanticsNodes()
                 assertEquals("$label: $name", 1, nodes.size)
-                compose.onNode(hasContentDescription(name) and hasAnyAncestor(hasTestTag("page-bar"))).assertExists()
                 val box = nodes.single().boundsInRoot
-                assertTrue("$label: $name ends at ${box.bottom}, the tabs start at ${tabs.top}", box.bottom <= tabs.top)
+                assertTrue("$label: $name is at ${box.top}, Back at ${back.top}", box.top < near && box.bottom > back.top)
             }
         }
+        // With no feeds, the page itself has an Import OPML row too: the menu adds one.
+        fun imports() = compose.onAllNodes(hasText("Import OPML")).fetchSemanticsNodes().size
+        val before = imports()
+        compose.onNodeWithText("Export OPML").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForNode(hasText("Export OPML"))
+        assertEquals(before + 1, imports())
     }
 
     /**
-     * Shaders as a tab, as Scripts is: its search stays while another tab is open; Back clears the
-     * search, then goes home.
+     * The search button puts a field where the navigation bar was, focused, and hides the bar and the
+     * floating buttons; ✕ empties it, closes it and brings them back. On Scripts, Add script stays
+     * where it is and the small search button sits over it.
      */
     @Test
-    fun theShadersTabKeepsItsSearchAndBackGoesHome() {
+    fun theSearchButtonOpensAFieldWhereTheBarWasAndCloseBringsTheBarBack() {
+        addScript()
         show(Screen.SETTINGS)
-        open("Settings", Screen.SETTINGS)
-        open("Shaders", Screen.SHADERS)
-        compose.waitForNode(hasTestTag("shader-search"))
-        compose.onNode(hasSetTextAction() and hasTestTag("shader-search")).performTextInput("crt")
         open("Scripts", Screen.SCRIPTS)
+        val add = compose.onNodeWithContentDescription("Add script").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasContentDescription("Search scripts") and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("the search button ends at ${button.bottom}, Add script starts at ${add.top}", button.bottom <= add.top)
+        assertTrue("the search button is at ${button.right}, Add script at ${add.right}", abs(button.right - add.right) < 2f)
+        val bar = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+
+        val field = compose.openSearch("Search scripts", "script-search")
+        compose.waitFor("the field isn't focused") {
+            field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+        }
+        compose.waitFor("the navigation bar is still shown") {
+            compose.onAllNodes(hasTestTag("feature-tabs")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithContentDescription("Add script").assertDoesNotExist()
+        compose.onNode(hasContentDescription("Search scripts") and hasClickAction()).assertDoesNotExist()
+        val box = field.fetchSemanticsNode().boundsInRoot
+        assertTrue("the field ends at ${box.bottom}, over the bar's place ${bar.top}..${bar.bottom}", box.bottom > bar.top)
+        field.performTextInput("zzzz")
+
+        compose.onNodeWithContentDescription("Close the search").performClick()
+        compose.waitForNode(hasTestTag("feature-tabs"))
+        compose.waitForNode(hasContentDescription("Add script"))
+        compose.onNode(hasTestTag("script-search")).assertDoesNotExist()
+        // The search is empty again when it opens next.
+        compose.openSearch("Search scripts", "script-search").assert(emptyField)
+    }
+
+    /**
+     * Shaders' search: Back closes it (the keyboard, when up, takes Back first), then goes home. The
+     * search is empty after.
+     */
+    @Test
+    fun backClosesTheSearchThenGoesHome() {
+        show(Screen.SETTINGS)
         open("Shaders", Screen.SHADERS)
+        compose.openSearch("Search shaders", "shader-search").performTextInput("crt")
         compose.waitForNode(hasSetTextAction() and hasTestTag("shader-search") and hasText("crt"))
         back()
-        compose.waitFor("the search isn't cleared") {
-            compose.onAllNodes(hasSetTextAction() and hasTestTag("shader-search") and hasText("crt"))
-                .fetchSemanticsNodes().isEmpty()
-        }
+        compose.waitForNode(hasTestTag("feature-tabs"))
+        compose.onNode(hasTestTag("shader-search")).assertDoesNotExist()
         assertEquals(Screen.SHADERS, vm.screen.value)
+        compose.openSearch("Search shaders", "shader-search").assert(emptyField)
+        back()
+        compose.waitForNode(hasTestTag("feature-tabs"))
         back()
         compose.waitFor("Back doesn't go home") { vm.screen.value == Screen.TERMINAL }
+    }
+
+    /**
+     * The lists leave room at their end: Shaders' last row scrolls clear of the floating buttons
+     * (the search button over Add shader) and of the navigation bar.
+     */
+    @Test
+    fun theLastRowScrollsClearOfTheFloatingButtons() {
+        show(Screen.SETTINGS)
+        open("Shaders", Screen.SHADERS)
+        compose.waitForNode(hasTestTag("shader off"))
+        val list = compose.onNode(hasScrollToIndexAction())
+        fun atEnd() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            .let { it.value() >= it.maxValue() }
+        // Scrolled on by more than it holds, a screen at a time: the rows further on are measured as it goes.
+        repeat(60) {
+            if (!atEnd()) {
+                list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2_000f) }
+                compose.waitForIdle()
+            }
+        }
+        assertTrue("the list didn't reach its end", atEnd())
+        val last = list.fetchSemanticsNode().children.map { it.boundsInRoot }.filter { it.height > 0f }.maxOf { it.bottom }
+        val search = compose.onNode(hasContentDescription("Search shaders") and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+        assertTrue("the last row ends at ${last}, the search button starts at ${search.top}", last <= search.top)
+        assertTrue("the last row ends at ${last}, the bar starts at ${bar.top}", last <= bar.top)
     }
 
     /**
@@ -281,5 +390,6 @@ class FeatureTabsTest {
 
     private companion object {
         const val MARK = "kolahal-feature-tabs-test"
+        const val SCRIPT = "ftt-script"
     }
 }

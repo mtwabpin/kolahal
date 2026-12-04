@@ -82,7 +82,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
-import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.produceIo
@@ -118,7 +118,7 @@ import kotlinx.coroutines.launch
  *   so its details and previews show them even when it isn't in use.
  *
  * Without the view model: it needs its [actions], the page's [notice], and the way to other screens
- * ([open]) and [onBack]. [tabs] is the tab row in the bar at the bottom, under the search (com.mtwabpin.kolahal.ui.FeatureTabs).
+ * ([open]) and [onBack]. [tabs] is the navigation bar at the bottom (com.mtwabpin.kolahal.ui.FeatureTabs).
  */
 @Composable
 fun ShadersScreen(
@@ -178,7 +178,8 @@ fun ShadersScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
             actions.importFiles(it)
         }
-    BackHandler { if (query.isNotEmpty()) query = "" else onBack() }
+    // An open search takes Back first (GuiListPage).
+    BackHandler(onBack = onBack)
     // While home shows through (an eye is held), the page and an open sheet clear.
     val peeking by peek.collectAsStateWithLifecycle()
     val shown = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")
@@ -200,7 +201,7 @@ fun ShadersScreen(
 
         GuiListPage(
             title = { Text("Shaders") },
-            subtitle = { Text("Effects over home and the full-screen screens") },
+            subtitle = null,
             onBack = onBack,
             snackbar = snackbar,
             actions = {
@@ -219,20 +220,9 @@ fun ShadersScreen(
                     text = { Text("Add shader") },
                 )
             },
-            search = {
-                SearchField(
-                    query,
-                    { query = it },
-                    "Search shaders",
-                    Modifier
-                        .weight(1f)
-                        .testTag("shader-search"),
-                    clear = "Clear the search",
-                )
-            },
+            search = PageSearch(query, { query = it }, "Search shaders", "shader-search"),
             tabs = tabs,
             top = 0.dp,
-            bottom = 96.dp,
         ) {
             if (!Shaders.supported) item(key = "needs") {
                 Text(
@@ -243,7 +233,7 @@ fun ShadersScreen(
                 )
             }
             if (all == null) return@GuiListPage
-            // The filter chips stay over the list; the search is in the bar at the bottom.
+            // The filter chips stay over the list; the search is behind its button.
             item(key = "filters") {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     Row(

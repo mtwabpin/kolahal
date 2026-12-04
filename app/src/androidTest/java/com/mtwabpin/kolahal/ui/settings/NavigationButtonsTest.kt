@@ -11,7 +11,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -155,6 +157,21 @@ class NavigationButtonsTest {
             "the page dots",
             compose.onNodeWithContentDescription("Page 1 of", substring = true)
                 .getUnclippedBoundsInRoot().bottom
+        )
+    }
+
+    /** Settings' navigation bar: its four items and the search button over it are above the buttons. */
+    @Test
+    fun theNavigationBarIsAboveTheButtons() {
+        show(Screen.SETTINGS) { SettingsOverHome(vm) }
+        for (label in listOf("Settings", "Scripts", "Shaders", "Feeds")) assertAboveTheButtons(
+            label,
+            compose.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag("feature-tabs")))
+                .getUnclippedBoundsInRoot().bottom
+        )
+        assertAboveTheButtons(
+            "Search settings",
+            compose.onNodeWithContentDescription("Search settings").getUnclippedBoundsInRoot().bottom
         )
     }
 
