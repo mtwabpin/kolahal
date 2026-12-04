@@ -549,8 +549,7 @@ object WidgetJson {
      */
     const val MAX_TEXT = 4_000
 
-    // The limits the parser keeps are its own ([WidgetParser]): a card it shows reads back the same.
-    const val MAX_ROWS = WidgetParser.MAX_ITEMS
+    // An agenda's limit is the parser's own ([WidgetParser]): a card it shows reads back the same.
     const val MAX_EVENTS = WidgetParser.MAX_EVENTS
 
     /**
@@ -558,10 +557,6 @@ object WidgetJson {
      * never cuts it: a cut link opens another page.
      */
     const val MAX_LINK = 2_000
-    const val MIN_STALE = WidgetParser.MIN_STALE
-    const val MAX_STALE = WidgetParser.MAX_STALE
-    const val MIN_REFRESH = WidgetParser.MIN_REFRESH
-    const val MAX_REFRESH = WidgetParser.MAX_REFRESH
 
     /**
      * The JSON for [spec]. Fields that are null, false or empty are left out. A true-or-false field
