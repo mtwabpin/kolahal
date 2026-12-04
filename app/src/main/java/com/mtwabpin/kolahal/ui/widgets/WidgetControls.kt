@@ -82,6 +82,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.delay
@@ -170,10 +171,11 @@ private fun Modifier.tapLabel(label: String?): Modifier =
 private fun ControlGrid(
     count: Int,
     maxColumns: Int,
+    small: Boolean,
     cell: @Composable (index: Int, width: Dp, height: Dp) -> Unit
 ) {
     if (count <= 0) {
-        QuietLine(WidgetWords.NOTHING)
+        QuietLine(WidgetWords.NOTHING, small)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -504,10 +506,11 @@ private fun lookGrid(count: Int, widthDp: Int, heightDp: Int, maxColumns: Int): 
 private fun SplitGrid(
     count: Int,
     maxColumns: Int,
+    small: Boolean,
     cell: @Composable (index: Int, tile: Shape, width: Dp, height: Dp) -> Unit
 ) {
     if (count <= 0) {
-        QuietLine(WidgetWords.NOTHING)
+        QuietLine(WidgetWords.NOTHING, small)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -561,10 +564,11 @@ private fun SplitGrid(
 private fun ShapeGrid(
     count: Int,
     maxColumns: Int,
+    small: Boolean,
     cell: @Composable (index: Int, width: Dp, height: Dp) -> Unit
 ) {
     if (count <= 0) {
-        QuietLine(WidgetWords.NOTHING)
+        QuietLine(WidgetWords.NOTHING, small)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -613,11 +617,13 @@ private fun ShapeGrid(
  *   ([ControlContent]), and in Shape's shape when it is short ([ControlValues.inShape]).
  */
 @Composable
-internal fun ButtonsBody(spec: WidgetSpec.Buttons, onTap: ((WidgetTap) -> Unit)?) {
+internal fun ButtonsBody(spec: WidgetSpec.Buttons, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
+    val small = box == WidgetSizes.Box.SMALL
     when (LocalWidgetLook.current) {
         WidgetLook.SPLIT -> SplitGrid(
             spec.items.size,
-            maxColumns = 4
+            maxColumns = 4,
+            small = small
         ) { index, tile, width, height ->
             val button = spec.items[index]
             CardButton(
@@ -630,14 +636,14 @@ internal fun ButtonsBody(spec: WidgetSpec.Buttons, onTap: ((WidgetTap) -> Unit)?
             )
         }
 
-        WidgetLook.SHAPE -> ShapeGrid(spec.items.size, maxColumns = 4) { index, width, height ->
+        WidgetLook.SHAPE -> ShapeGrid(spec.items.size, maxColumns = 4, small = small) { index, width, height ->
             val button = spec.items[index]
             // With no color of their own, the shapes take the theme's three colors in turn, as the mockup has them.
             val role = (button.color ?: spec.base.color)?.let { colorOf(it) } ?: shapeRole(index)
             ShapeButton(button, role, index, width, height, onTap)
         }
 
-        else -> ControlGrid(spec.items.size, maxColumns = 4) { index, width, height ->
+        else -> ControlGrid(spec.items.size, maxColumns = 4, small = small) { index, width, height ->
             val button = spec.items[index]
             CardButton(
                 button,
@@ -866,7 +872,8 @@ private data class Waiting(val index: Int, val stamp: Long)
  * - Up to six in a row and two rows, each at least 48 dp: a small card shows the first ones only.
  */
 @Composable
-internal fun TogglesBody(spec: WidgetSpec.Toggles, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
+internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
+    val small = box == WidgetSizes.Box.SMALL
     var waiting by remember { mutableStateOf<Waiting?>(null) }
     val lastTaps = remember { HashMap<String, Long>() }
     // The run ended: nothing waits any more.
@@ -895,7 +902,8 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, onTap: ((WidgetTap) -> Unit)?
     when (LocalWidgetLook.current) {
         WidgetLook.SPLIT -> SplitGrid(
             spec.items.size,
-            maxColumns = 6
+            maxColumns = 6,
+            small = small
         ) { index, tile, width, height ->
             CardToggle(
                 spec.items[index],
@@ -908,11 +916,11 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, onTap: ((WidgetTap) -> Unit)?
             )
         }
 
-        WidgetLook.SHAPE -> ShapeGrid(spec.items.size, maxColumns = 6) { index, width, height ->
+        WidgetLook.SHAPE -> ShapeGrid(spec.items.size, maxColumns = 6, small = small) { index, width, height ->
             ShapeToggle(spec.items[index], working == index, width, height, clickOf(index), role)
         }
 
-        else -> ControlGrid(spec.items.size, maxColumns = 6) { index, width, height ->
+        else -> ControlGrid(spec.items.size, maxColumns = 6, small = small) { index, width, height ->
             CardToggle(spec.items[index], working == index, width, height, clickOf(index), role)
         }
     }
