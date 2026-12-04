@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +54,7 @@ import com.mtwabpin.kolahal.ui.CountChip
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
@@ -466,25 +468,44 @@ private fun DiffersRow(
     ) { Text(r.entry.title) }
 }
 
-/** What a library script's row and sheet say of it: Install or Update, or that it is installed, edited, or its name is in use. */
+/**
+ * What a library script's row and sheet say of it: Install or Update, or that it is installed, edited, or its name is taken.
+ * - The row's buttons are compact and tonal, and installed is a word.
+ * - The [sheet]'s are built as the sheet of a shared script builds them ([SharedButtons]): Install
+ *   and Update filled, Install with its icon, and installed a dimmed button.
+ */
 @Composable
-private fun InstallState(r: LibRow, nameTaken: Boolean, onInstall: () -> Unit) {
+private fun InstallState(r: LibRow, nameTaken: Boolean, onInstall: () -> Unit, sheet: Boolean = false) {
     when {
-        nameTaken -> Text("Name in use", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        r.state == ScriptLibrary.State.NOT_INSTALLED -> FilledTonalButton(
+        nameTaken -> Text("Name taken", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        r.state == ScriptLibrary.State.NOT_INSTALLED -> if (sheet) Button(
+            shapes = ButtonDefaults.shapes(),
+            onClick = onInstall
+        ) { IconLabel(R.drawable.ic_download, "Install") }
+        else FilledTonalButton(
             shapes = ButtonDefaults.shapes(),
             onClick = onInstall
         ) { Text("Install") }
 
-        r.state == ScriptLibrary.State.UPDATE_AVAILABLE -> FilledTonalButton(
+        r.state == ScriptLibrary.State.UPDATE_AVAILABLE -> if (sheet) Button(
+            shapes = ButtonDefaults.shapes(),
+            onClick = onInstall
+        ) { Text("Update") }
+        else FilledTonalButton(
             shapes = ButtonDefaults.shapes(),
             onClick = onInstall
         ) { Text("Update") }
 
         r.state == ScriptLibrary.State.MODIFIED -> Text(
-            "Edited",
+            "Installed, edited",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        sheet -> FilledTonalButton(
+            shapes = ButtonDefaults.shapes(),
+            onClick = {},
+            enabled = false
+        ) { Text("Installed") }
 
         else -> Text("Installed", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -551,7 +572,8 @@ private fun LibrarySheet(
             InstallState(
                 r,
                 nameTaken,
-                onInstall
+                onInstall,
+                sheet = true
             )
         }
         Spacer(Modifier.height(16.dp))
