@@ -198,8 +198,8 @@ class FeedRepository private constructor(private val context: Context) {
         updateFeed(id) { put("enabled", if (enabled) 1 else 0) }
 
     /**
-     * Returns items, newest first. It can limit them to one feed, to unread items, or both, and to
-     * the feeds that are on ([enabledOnly]).
+     * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
+     * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]).
      */
     fun items(
         feedId: Long? = null,
@@ -218,7 +218,7 @@ class FeedRepository private constructor(private val context: Context) {
         args += limit.toString()
         val out = ArrayList<FeedItem>()
         db.readableDatabase.rawQuery(
-            "SELECT $ITEM_COLUMNS FROM items $clause ORDER BY id DESC LIMIT ?",
+            "SELECT $ITEM_COLUMNS FROM items $clause ORDER BY $ITEM_TIME DESC, id DESC LIMIT ?",
             args.toTypedArray(),
         ).use { c -> while (c.moveToNext()) out += c.toItem() }
         return out
@@ -537,6 +537,15 @@ class FeedRepository private constructor(private val context: Context) {
     companion object : Singleton<FeedRepository>(::FeedRepository) {
         private const val ITEM_COLUMNS =
             "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published"
+
+        /**
+         * An item's time, for the order of [items]: when it was published, or else when Kolahal first
+         * stored it (`fetched_at`, which later fetches never change).
+         * - A date later than that first fetch (a feed's mistake, or a post dated ahead) counts as the
+         *   first fetch, so the item can't stay at the top until its date comes.
+         * - The items of one fetch that have no date share a time; the id then keeps the feed's order.
+         */
+        private const val ITEM_TIME = "COALESCE(MIN(published, fetched_at), fetched_at)"
 
         /**
          * What a fetch adds to an item already stored ([insertItems]): what it lacks, and the comment
