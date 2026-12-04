@@ -140,27 +140,22 @@ class ShaderActions(
     }
 
     /**
-     * Plays the one-off shader [name] over the Shaders screen, or home once it is in front. One that was turned off
-     * is on again by this tap, as a shader over home is by the tap that uses it, but only when it plays. False when
-     * another plays: this one is left out, and stays off if it was.
-     */
-    fun play(name: String): Boolean {
-        val safety = ShaderSafety.get(context)
-        return ShaderPlay.play(name, null) {
-            if (safety.tripped()?.let(ShaderSafety::nameOf) == name) safety.turnedOn()
-        }
-    }
-
-    /**
-     * Play on the Shaders screen: [name] plays over the screen, which stays. As `shader play`: one that doesn't
-     * compile doesn't play, and the screen says why; while another plays, this one is left out, and the screen says so.
+     * Play on the Shaders screen: the one-off shader [name] plays over the screen, which stays, or over home once it is
+     * in front. As `shader play`, one that doesn't compile doesn't play, and the screen says why. Unlike it, [name]
+     * plays at once: one that plays ends, with nothing said, and a tap on the one that plays starts it again. One that
+     * was turned off is on again by this tap, as a shader over home is by the tap that uses it, but only when it plays.
      */
     fun playHere(name: String) = host.io {
         val why = Shaders.problem(context, name)
         if (why != null) {
             _problems.update { it + (name to why) }
             host.notice(Shaders.problemLine(name, why), error = true)
-        } else if (!play(name)) host.notice(ShaderPlay.PLAYING)
+        } else {
+            val safety = ShaderSafety.get(context)
+            ShaderPlay.play(name, null, replace = true) {
+                if (safety.tripped()?.let(ShaderSafety::nameOf) == name) safety.turnedOn()
+            }
+        }
     }
 
     /** Whether Kolahal's live wallpaper is the phone's. */

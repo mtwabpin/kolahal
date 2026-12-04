@@ -51,6 +51,32 @@ internal object ShaderPage {
         return query.lowercase().split(' ').all { it in text }
     }
 
+    /**
+     * How the page orders the shaders in each of its groups, chosen with Sort by at the start of the chips. [NAME] is the
+     * default. [KOLAHAL] is the order [com.mtwabpin.kolahal.terminal.ShaderActions.rows] gives: the ones that come with
+     * Kolahal as [com.mtwabpin.kolahal.shader.ShaderCatalog.BUNDLED] lists them, then the user's own by file name.
+     */
+    enum class Sort(val label: String) {
+        NAME("Name"),
+        KOLAHAL("Kolahal's order"),
+    }
+
+    /** What Sort by says, and what a screen reader reads of it: "Sort by: Name". */
+    fun sortBy(sort: Sort): String = "Sort by: ${sort.label}"
+
+    /**
+     * [rows] in the order [sort] says. By name: by the title shown ([ShaderRow.title]), ignoring case, with the same
+     * order in every language of the phone; two of one title go by file name.
+     */
+    fun sorted(rows: List<ShaderRow>, sort: Sort): List<ShaderRow> = when (sort) {
+        Sort.NAME -> rows.sortedWith(BY_TITLE)
+        Sort.KOLAHAL -> rows
+    }
+
+    // String.CASE_INSENSITIVE_ORDER compares letter by letter, without the phone's locale.
+    private val BY_TITLE: Comparator<ShaderRow> =
+        compareBy<ShaderRow, String>(String.CASE_INSENSITIVE_ORDER) { it.title }.thenBy { it.name }
+
     /** Of a shader that follows how the phone leans. */
     const val USES_TILT = "Uses tilt"
 

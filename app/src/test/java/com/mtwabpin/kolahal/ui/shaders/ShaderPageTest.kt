@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -160,5 +161,51 @@ class ShaderPageTest {
         assertFalse(tap(once, supported = false))
         assertFalse(tap(once.copy(turnedOff = true), supported = false))
         assertFalse(tap(once, problem = "it doesn't compile"))
+    }
+
+    private fun titled(name: String, title: String? = null) = ShaderRow(
+        name, bundled = true, yours = false,
+        code = (title?.let { "// @name $it\n" } ?: "") + "uniform shader content;",
+    )
+
+    /** By name, the page lists them by the title shown, whatever its case; Kolahal's order is the order they come in. */
+    @Test
+    fun byNameOrInKolahalsOrder() {
+        val rows = listOf(
+            titled("crt", "CRT"), titled("lamp", "Reading lamp"), titled("aurora", "Aurora"),
+            titled("contour", "contours"), titled("pond"), titled("aura", "Aura"),
+        )
+        assertEquals(
+            listOf("aura", "aurora", "contour", "crt", "pond", "lamp"),
+            ShaderPage.sorted(rows, ShaderPage.Sort.NAME).map { it.name },
+        )
+        assertEquals(rows, ShaderPage.sorted(rows, ShaderPage.Sort.KOLAHAL))
+        // Two of one title go by file name, so the order never depends on how they came.
+        val twins = listOf(titled("glow-2", "Glow"), titled("glow", "glow"))
+        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins, ShaderPage.Sort.NAME).map { it.name })
+        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins.reversed(), ShaderPage.Sort.NAME).map { it.name })
+    }
+
+    /** The order by name is the same in every language of the phone: in Turkish, "Ice" still comes before "igloo". */
+    @Test
+    fun byNameIsTheSameInEveryLanguage() {
+        val rows = listOf(titled("igloo", "igloo"), titled("ice", "Ice"))
+        val before = Locale.getDefault()
+        try {
+            for (tag in listOf("en", "tr", "de")) {
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                assertEquals(tag, listOf("ice", "igloo"), ShaderPage.sorted(rows, ShaderPage.Sort.NAME).map { it.name })
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
+
+    /** Sort by says the order in use, in its label and to a screen reader. Name is the first order, the default. */
+    @Test
+    fun sortBySaysTheOrder() {
+        assertEquals("Sort by: Name", ShaderPage.sortBy(ShaderPage.Sort.NAME))
+        assertEquals("Sort by: Kolahal's order", ShaderPage.sortBy(ShaderPage.Sort.KOLAHAL))
+        assertEquals(ShaderPage.Sort.NAME, ShaderPage.Sort.entries.first())
     }
 }

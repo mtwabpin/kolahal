@@ -14,21 +14,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -104,14 +113,20 @@ import kotlinx.coroutines.launch
 
 /**
  * The Shaders tab: the shader over home and the full-screen screens (`screen.shader`).
- * - None, the shaders that come with Kolahal, then the user's own. A tap turns one on, if it compiles:
- *   otherwise the one that is on stays, and the row says why. The one in use is selected.
- * - Details, on each row, opens its sheet ([ShaderSheet]). Its Edit opens the shader's code in the editor ([onEdit]).
+ * - None, then the user's own, the shaders that come with Kolahal and the one-off shaders, as groups with headings.
+ *   A tap turns one on, if it compiles: otherwise the one that is on stays, and the row says why. The one in use is
+ *   selected.
+ * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
+ *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
+ *   the search last while the page does; Show all clears the chips and the search, not the order.
+ * - Details, on each row, opens its sheet ([ShaderSheet]), whose swipes follow the page's order. Its Edit opens the
+ *   shader's code in the editor ([onEdit]).
  * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
  *   ([TemplateSheet]).
  * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): a tap on its row, its Play and the Play in
- *   its sheet do the same. Where Play can't be pressed, a tap on the row plays nothing either, but one that was turned
- *   off plays and is on again, as a tap turns any other on again.
+ *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. Where Play can't be pressed,
+ *   a tap on the row plays nothing either, but one that was turned off plays and is on again, as a tap turns any other
+ *   on again.
  * - Under the one-off shaders, Play over other apps ([OverAppsSwitch]), in a build that has it.
  * - On Android 12 and older the shaders are listed, but can't be used.
  * - While it is open, the values from the phone's use that any listed shader follows are worked out ([UsageWatch.list]),
@@ -161,9 +176,13 @@ fun ShadersScreen(
     val wallpaper = ShaderCommands.wallpaperDrawn(chosen).takeIf { isWallpaper }
     var query by rememberSaveable { mutableStateOf("") }
     var chips by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // Kept as the search and the chips are, while the page is: not a setting.
+    var sort by rememberSaveable { mutableStateOf(ShaderPage.Sort.NAME) }
     val filters = remember(chips) { ShaderPage.Filter.entries.filterTo(LinkedHashSet()) { it.name in chips } }
     val looking = query.isNotBlank() || filters.isNotEmpty()
-    val found = remember(all, query, filters) { all.orEmpty().filter { ShaderPage.matches(it, query.trim(), filters) } }
+    val found = remember(all, query, filters, sort) {
+        ShaderPage.sorted(all.orEmpty().filter { ShaderPage.matches(it, query.trim(), filters) }, sort)
+    }
     // The one-off shaders are a group of their own: they aren't turned on, but played.
     val bundled = remember(found) { found.filter { it.bundled && it.meta.once == null } }
     val mine = remember(found) { found.filter { !it.bundled && it.meta.once == null } }
@@ -233,13 +252,15 @@ fun ShadersScreen(
                 )
             }
             if (all == null) return@GuiListPage
-            // The filter chips stay over the list; the search is behind its button.
+            // Sort by and the filter chips stay over the list; the search is behind its button.
             item(key = "filters") {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        SortBy(sort) { sort = it }
                         for (f in ShaderPage.Filter.entries) FilterChip(
                             selected = f in filters,
                             onClick = { chips = if (f.name in chips) chips - f.name else chips + f.name },
@@ -254,7 +275,7 @@ fun ShadersScreen(
             if (looking && found.isEmpty()) item(key = "none-found") {
                 Column {
                     NoMatchNote("No shader matches")
-                    // The button's own padding puts its label where the line above starts.
+                    // The button's own padding puts its label where the line above starts. The order stays as it is.
                     TextButton(
                         shapes = ButtonDefaults.shapes(),
                         onClick = { query = ""; chips = emptyList() },
@@ -325,6 +346,7 @@ fun ShadersScreen(
             }
         }
 
+        // A swipe on the sheet goes to the next or the one before in the page's order.
         val order = mine + bundled + once
         details?.takeIf { name -> order.any { it.name == name } }?.let { name ->
             ShaderSheet(
@@ -443,6 +465,50 @@ private fun ShaderChoice(
         },
         modifier = Modifier.testTag("shader ${row.name}"),
     ) { Text(row.title) }
+}
+
+/**
+ * Sort by, at the start of the chips' row: an extra small outlined button that says the order in use ("Sort by: Name",
+ * also to a screen reader) and opens a menu of the orders, the one in use checked ([onSort] gets the one picked). A
+ * button, not a chip: it is never on or off. Its touch area is 48 dp, as every Material button's.
+ */
+@Composable
+private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val size = ButtonDefaults.ExtraSmallContainerHeight
+    Box {
+        OutlinedButton(
+            onClick = { open = true },
+            shapes = ButtonDefaults.shapesFor(size),
+            contentPadding = ButtonDefaults.contentPaddingFor(size, hasEndIcon = true),
+            modifier = Modifier
+                .heightIn(min = size)
+                .testTag("shader-sort"),
+        ) {
+            Text(ShaderPage.sortBy(sort), style = ButtonDefaults.textStyleFor(size), maxLines = 1)
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+        }
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                // The theme's accent, as in IntervalSelector.
+                val colors = MenuDefaults.selectableItemColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+                )
+                ShaderPage.Sort.entries.forEachIndexed { i, s ->
+                    SelectableDropdownMenuItem(
+                        selected = s == sort,
+                        onClick = { open = false; onSort(s) },
+                        text = { Text(s.label) },
+                        shapes = MenuDefaults.itemShape(i, ShaderPage.Sort.entries.size),
+                        colors = colors,
+                        modifier = Modifier.testTag("shader-sort ${s.name}"),
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
