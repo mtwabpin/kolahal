@@ -100,7 +100,7 @@ internal fun LazyListScope.commandsPage(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp, bottom = 4.dp),
-            clear = "Clear",
+            clear = "Clear the search",
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
     }
