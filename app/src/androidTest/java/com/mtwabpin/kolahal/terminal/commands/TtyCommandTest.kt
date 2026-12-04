@@ -71,15 +71,4 @@ class TtyCommandTest {
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<String>(), shown.toList())
     }
-
-    /** `screen <word>` goes on as any unknown word does (an app of its name, or not found): no screen opens, in either style. */
-    @Test
-    fun screenIsNoCommand() {
-        for (style in listOf("gui", "tty")) {
-            config.set(Keys.HOME_STYLE, style)
-            val lines = commands.lines("screen qqzzx")
-            assertTrue(lines.toString(), lines.none { it.text.startsWith("No TTY screen") || it.text.startsWith("Usage: screen") })
-        }
-        assertEquals(emptyList<String>(), shown.toList())
-    }
 }

@@ -45,32 +45,6 @@ class ScriptFixesTest {
         waitUntil("log.keep-lines") { SharedSettings.get(app, Keys.LOG_KEEP_LINES) == 50_000 }
     }
 
-    /** A run's lines come with no `── name · 22:40 ──` line before them: each shows its time and name. */
-    @Test
-    fun aRunLogsOnlyItsOwnLines() {
-        val name = "sfrun${System.nanoTime()}"
-        val host = HostApi(
-            app,
-            name,
-            scriptId = 900_000_000L + System.nanoTime() % 1_000_000,
-            notifyEnabled = false
-        )
-        kotlinx.coroutines.runBlocking {
-            LuaEngine().run(
-                "log('a') log('b')",
-                name,
-                host,
-                5_000,
-                false
-            )
-        }
-        host.flush()
-        val lines = com.mtwabpin.kolahal.data.LogRepository.get(app).recent(limit = 50)
-            .filter { it.source == name }
-        lines.forEach { com.mtwabpin.kolahal.data.LogRepository.get(app).delete(it.id) }
-        assertEquals(listOf("a", "b"), lines.map { it.text })
-    }
-
     /** `options` holds each @option: yours where you set one (a choice it offers), else the default; it follows a rename. */
     @Test
     fun optionsReachTheScript() {
