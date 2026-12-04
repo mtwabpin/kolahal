@@ -157,7 +157,7 @@ fun GetShadersScreen(
             }
             if (!shared.loading && shown.isEmpty() && shared.failed.isEmpty()) {
                 item(key = "none") {
-                    NoMatchNote(if (query.isBlank()) "No shaders shared yet." else "No shader matches “$query”.")
+                    NoMatchNote(if (query.isBlank()) "No shaders shared yet" else "No shader matches “$query”")
                 }
             }
             item(key = "about") {

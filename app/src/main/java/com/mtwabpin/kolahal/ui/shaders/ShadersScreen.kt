@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -81,6 +80,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
@@ -252,9 +252,14 @@ fun ShadersScreen(
                 }
             }
             if (looking && found.isEmpty()) item(key = "none-found") {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No shader matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
-                    TextButton(onClick = { query = ""; chips = emptyList() }, shapes = ButtonDefaults.shapes()) { Text("Clear") }
+                Column {
+                    NoMatchNote("No shader matches")
+                    // The button's own padding puts its label where the line above starts.
+                    TextButton(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { query = ""; chips = emptyList() },
+                        modifier = Modifier.padding(start = 4.dp)
+                    ) { Text("Show all") }
                 }
             }
             // The user's own come first: the ones that come with Kolahal fill several screens. With none of

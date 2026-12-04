@@ -201,7 +201,7 @@ class ShadersScreenTest {
         // The pond hides a wallpaper.
         compose.onNodeWithTag("shader-filter WALLPAPER").performScrollTo().performClick()
         compose.waitForText("No shader matches")
-        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText("Show all").performClick()
         compose.waitForNode(hasTestTag("shader off"))
     }
 

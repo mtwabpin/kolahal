@@ -362,11 +362,11 @@ class GetScriptsScreenTest {
         compose.searchList("gstide weather")
         compose.onNodeWithText("Tide times").assertExists()
         compose.searchList("sea fun")
-        compose.onNodeWithText("No script matches “sea fun”.").assertExists()
+        compose.onNodeWithText("No script matches “sea fun”").assertExists()
         compose.onNodeWithText("Tide times").assertDoesNotExist()
         compose.onNodeWithText("Joke of the day").assertDoesNotExist()
         compose.searchList("zzqx")
-        compose.onNodeWithText("No script matches “zzqx”.").assertExists()
+        compose.onNodeWithText("No script matches “zzqx”").assertExists()
     }
 
     /** An empty list says nothing is shared yet. */
@@ -378,7 +378,7 @@ class GetScriptsScreenTest {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
         compose.setContent { GetScriptsScreen(vm) }
-        compose.waitForText("No scripts shared yet.")
+        compose.waitForText("No scripts shared yet")
     }
 
     /**
