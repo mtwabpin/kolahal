@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 
 /**
  * The bar at the bottom of a page ([GuiListPage], [CommandScreen]), within reach of a thumb. At most two rows:
@@ -26,9 +27,11 @@ import androidx.compose.ui.unit.dp
  *   without one, [end] goes to the row's end.
  * - under it, [tabs]: the Settings | Scripts | Shaders | Feeds row ([FeatureTabs]).
  *
- * In the bottom app bars' color, as the Feeds window's bar, over the navigation bar. The page makes room
- * for the keyboard around it, so the bar sits on the keyboard while one is up. A page with none of
- * these has no bar.
+ * In the bottom app bars' color, as the Feeds window's bar, over the navigation bar. With three-button
+ * navigation the page's color is behind the buttons, as under every list ([navigationBarScrim]), and
+ * the bar ends above them; the gesture handle has the bar's color behind it. The page makes room for
+ * the keyboard around it, so the bar sits on the keyboard while one is up. A page with none of these
+ * has no bar.
  */
 @Composable
 internal fun PageBar(
@@ -38,7 +41,10 @@ internal fun PageBar(
     tabs: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = BottomAppBarDefaults.containerColor, modifier = modifier.fillMaxWidth()) {
+    Surface(
+        color = BottomAppBarDefaults.containerColor,
+        modifier = modifier.fillMaxWidth().navigationBarScrim(),
+    ) {
         Column(
             Modifier
                 .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
