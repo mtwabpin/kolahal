@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -415,6 +416,9 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 modifier = Modifier
                     .fillMaxSize()
+                    // Brought down, the list follows its height: turned to landscape it comes up to
+                    // the new middle rather than stay below the screen.
+                    .onSizeChanged { reach.fit() }
                     // Before the list's own scrolling: it gets what the list leaves of a drag, and
                     // pull to refresh, around it, what it leaves in turn.
                     .nestedScroll(reach)
