@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
@@ -215,13 +216,15 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Copy text").fetchSemanticsNodes().isEmpty() }
     }
 
-    /** `$` opens the quick actions on the grid. */
+    /** `$` opens the quick actions on the grid, the title at the top and Settings, the last row, in view. */
     @Test
     fun quickActionsOpen() {
         allOnTheGrid()
         show()
         compose.onNodeWithTag("prompt-quick").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Quick actions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Quick actions", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
     }
 
     /** A tap on a quick action runs it and closes the sheet: Unlocks this week runs `unlocks 7`. */

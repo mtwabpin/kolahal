@@ -113,18 +113,12 @@ internal fun TermSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
 @Composable
 fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
     TermSheet(onDismiss) {
-        // Scroll when the actions don't fit, so the user can reach the last one.
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(vertical = 8.dp)
-        ) {
-            // The size follows the terminal's text size, like the icons.
-            val menuStyle = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = (Term.fontSize + 2).sp,
-                lineHeight = ((Term.fontSize + 2) * 1.4f).sp,
-            )
+        // The size follows the terminal's text size, like the icons.
+        val menuStyle = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = (Term.fontSize + 2).sp,
+            lineHeight = ((Term.fontSize + 2) * 1.4f).sp,
+        )
+        val title = @Composable {
             Text(
                 menu.title,
                 style = (if (menu.systemFont) menuStyle else Term.text).copy(color = Term.dim),
@@ -132,6 +126,19 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+        // The quick actions keep their title at the top, and open showing the end of the list
+        // (Settings, nearest the thumb) when it doesn't fit: the list scrolls up from there.
+        if (menu.quick) Box(Modifier.padding(top = 8.dp)) { title() }
+        // Scroll when the actions don't fit, so the user can reach the last one.
+        Column(
+            Modifier
+                .then(if (menu.quick) Modifier.weight(1f, fill = false) else Modifier)
+                .verticalScroll(rememberScrollState(), reverseScrolling = menu.quick)
+                .navigationBarsPadding()
+                .padding(top = if (menu.quick) 0.dp else 8.dp, bottom = 8.dp)
+        ) {
+            if (!menu.quick) title()
             // Where the line came from and when. The log may not show this on the line.
             menu.detail?.let { detail ->
                 Text(

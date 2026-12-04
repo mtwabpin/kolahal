@@ -199,7 +199,10 @@ class TerminalViewModelTest {
         )
     }
 
-    /** The quick menu lists the header's places, and its entries open their pages or run their commands. */
+    /**
+     * The quick menu lists the header's places, top to bottom, the most used last (nearest the
+     * thumb), and its entries open their pages or run their commands.
+     */
     @Test
     fun quickActionsOpenTheirPlaces() {
         val vm = home()
@@ -207,20 +210,22 @@ class TerminalViewModelTest {
         val labels = actions.map { it.label }
         assertEquals(
             listOf(
-                "Settings",
-                "Notifications",
-                "Alarms & clock",
-                "Battery",
-                "Network",
-                "Unlocks this week",
-                "Apps",
-                "Widgets",
-                "Widgets page",
+                "Scripts",
                 "Feeds",
-                "Scripts"
+                "Widgets page",
+                "Widgets",
+                "Apps",
+                "Unlocks this week",
+                "Network",
+                "Battery",
+                "Alarms & clock",
+                "Notifications",
+                "Settings",
             ),
             labels.filter { !it.endsWith(" profile") && it != "Lock screen" },
         )
+        // Lock screen, when the build has it, is the first row: the farthest from the thumb.
+        if ("Lock screen" in labels) assertEquals("Lock screen", labels.first())
         fun tap(label: String) = main { actions.single { it.label == label }.run() }
         tap("Settings")
         assertEquals(Screen.SETTINGS, vm.screen.value)
