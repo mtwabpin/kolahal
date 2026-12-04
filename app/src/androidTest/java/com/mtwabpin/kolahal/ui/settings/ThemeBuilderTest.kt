@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -153,6 +155,23 @@ class ThemeBuilderTest {
 
         save.performClick()
         assertEquals(0xFF123456.toInt(), CustomThemes.colors("tb-test")!!.getValue("background"))
+    }
+
+    /** A swatch in the picker is named by its hex for a screen reader, takes touches on 48 dp, and a tap picks it. */
+    @Test
+    fun aSwatchIsNamedAndTakesItsColor() {
+        open(null)
+        name("tb-test")
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("background")
+        compose.onNodeWithTag("role background").performClick()
+        val gruvbox = Palettes.colorsOf(Palettes.named("gruvbox", dark = true)).getValue("background")
+        compose.onNodeWithContentDescription(CustomThemes.hex(gruvbox))
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        compose.onNodeWithText("Done").performClick()
+        save.performClick()
+        assertEquals(gruvbox, CustomThemes.colors("tb-test")!!.getValue("background"))
     }
 
     @Test

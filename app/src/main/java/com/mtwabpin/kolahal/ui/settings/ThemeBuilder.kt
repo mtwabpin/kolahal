@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -570,11 +572,16 @@ private fun ColorSheet(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Each swatch shows 32 dp but takes touches on 48 dp ([touchArea]); a screen reader reads its hex.
             swatches.forEach { c ->
                 Box(
                     Modifier
+                        .touchArea(32.dp)
                         .clip(CircleShape)
-                        .clickable { take(c) }) { Swatch(Color(c), 32.dp) }
+                        .clickable { take(c) }
+                        .semantics { contentDescription = CustomThemes.hex(c) },
+                    contentAlignment = Alignment.Center,
+                ) { Swatch(Color(c), 32.dp) }
             }
         }
         Spacer(Modifier.height(16.dp))
