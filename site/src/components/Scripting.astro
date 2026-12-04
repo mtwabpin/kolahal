@@ -7,37 +7,23 @@
  *
  * The widget pictures are captures of the cards in the app's expressive looks, in the rose-pine
  * theme, dark (shots/home/, CAPTURES.md), so they sit on that theme's background in both of the
- * site's themes, as on the phone's widgets page. Where one isn't there, WidgetGalleryTest's render
- * of the card stands in (widgets/), on green's background.
+ * site's themes, as on the phone's widgets page.
  */
 import { Image } from 'astro:assets';
 import { Code } from '@astrojs/starlight/components';
 import HomeSection from './HomeSection.astro';
-import { hasShot, shot } from '../shots';
+import { asset } from '../shots';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
-/** The cards' pictures: the capture in shots/home/, else the older render. */
-const PICTURES = {
-	water: ['shots/home/water.png', 'widgets/example-water-2x1.png'],
-	habit: ['shots/home/habit.png', 'widgets/habit-2x2.png'],
-	forecast: ['shots/home/forecast.png', 'widgets/forecast-2x2.png'],
-	clocks: ['shots/home/world-clocks.png', 'widgets/worldclocks-2x2.png'],
-	unlocks: ['shots/home/unlock-chart.png', 'widgets/unlocks-2x2.png'],
-} as const;
-const pic = (k: keyof typeof PICTURES) => shot(...PICTURES[k])!;
-const water = pic('water');
-const habit = pic('habit');
-const forecast = pic('forecast');
-const clocks = pic('clocks');
-const unlocks = pic('unlocks');
-/** The page under the cards: rose-pine's background and text once its captures are there, else green's. */
-const ground = (keys: (keyof typeof PICTURES)[]) =>
-	keys.every((k) => hasShot(PICTURES[k][0])) ? '--app-ground:#191724;--app-name:#e0def4' : '--app-ground:#0b0d0b;--app-name:#c3ccbf';
-const madePage = ground(['water']);
-/** A picture's alt text: of the capture if it is there, else of the older render. */
-const alt = (k: keyof typeof PICTURES, capture: string, render: string) => (hasShot(PICTURES[k][0]) ? capture : render);
-const gridPage = ground(['habit', 'forecast', 'clocks', 'unlocks']);
+/** The cards' pictures: the captures in shots/home/. */
+const water = asset('shots/home/water.png')!;
+const habit = asset('shots/home/habit.png')!;
+const forecast = asset('shots/home/forecast.png')!;
+const clocks = asset('shots/home/world-clocks.png')!;
+const unlocks = asset('shots/home/unlock-chart.png')!;
+/** The page under the cards: rose-pine's background and text. */
+const ground = '--app-ground:#191724;--app-name:#e0def4';
 
 /** The Lua version of the API reference's Water example, as it is there. */
 const WATER = `-- @title Water
@@ -70,10 +56,10 @@ widget.show{
 
 /** Library scripts with a widget, and their cards. */
 const MORE = [
-	{ src: habit, name: 'habit.lua', alt: alt('habit', 'habit, in the Shape look: the week as a flower, a leaf for each day done, 1 this week', 'habit: 5 days in a row over a dot for each day') },
-	{ src: forecast, name: 'forecast.js', alt: alt('forecast', 'forecast for Lisbon, in the Split look: Tuesday, Wednesday and Thursday, each with its low and its high on a tile', 'forecast: three days, each with its low and its high') },
-	{ src: clocks, name: 'world-clocks.lua', alt: alt('clocks', 'world-clocks, in the Split look: the time in Tokyo on a wide tile, and in Nairobi and Lisbon on two tiles under it', 'world-clocks: the time in Tokyo, London and New York') },
-	{ src: unlocks, name: 'unlock-chart.lua', alt: alt('unlocks', 'unlock-chart, in the Bold look: 13 unlocks today, large, over a bar for each day', 'unlock-chart: 46 unlocks today over a bar for each of the last 7 days') },
+	{ src: habit, name: 'habit.lua', alt: 'habit, in the Shape look: the week as a flower, a leaf for each day done, 1 this week' },
+	{ src: forecast, name: 'forecast.js', alt: 'forecast for Lisbon, in the Split look: Tuesday, Wednesday and Thursday, each with its low and its high on a tile' },
+	{ src: clocks, name: 'world-clocks.lua', alt: 'world-clocks, in the Split look: the time in Tokyo on a wide tile, and in Nairobi and Lisbon on two tiles under it' },
+	{ src: unlocks, name: 'unlock-chart.lua', alt: 'unlock-chart, in the Bold look: 13 unlocks today, large, over a bar for each day' },
 ];
 
 const FACTS: { title: string; text: string }[] = [
@@ -108,7 +94,7 @@ const FACTS: { title: string; text: string }[] = [
 		<div class="sc-code">
 			<Code code={WATER} lang="lua" title="water.lua" />
 		</div>
-		<div class="sc-side" style={madePage}>
+		<div class="sc-side" style={ground}>
 			<figure class="sc-made">
 				<div class="sc-page">
 					<Image src={water} alt="The Water widget in the Bold look: 5 / 8 in large type, the card filled five eighths of the way up" width={300} densities={[1, 2]} />
@@ -128,7 +114,7 @@ const FACTS: { title: string; text: string }[] = [
 		</div>
 	</div>
 
-	<div class="sc-sec sc-more" style={gridPage}>
+	<div class="sc-sec sc-more" style={ground}>
 		<h3 class="sc-label">More widgets from the library</h3>
 		<ul class="sc-page sc-grid">
 			{
