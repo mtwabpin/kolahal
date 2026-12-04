@@ -649,12 +649,7 @@ internal object WidgetWords {
 
     /** [difference] for a screen reader, in whole words: "5 hours 30 minutes behind", "1 hour ahead", "same time", "here". */
     fun differenceSaid(ahead: Int, here: Boolean): String {
-        fun count(n: Int, unit: String) = if (n == 1) "1 $unit" else "$n ${unit}s"
-        val h = abs(ahead) / 60
-        val m = abs(ahead) % 60
-        val span = listOfNotNull(
-            count(h, "hour").takeIf { h > 0 },
-            count(m, "minute").takeIf { m > 0 }).joinToString(" ")
+        val span = hoursAndMinutesSaid(abs(ahead))
         return when {
             here -> "here"
             ahead == 0 -> "same time"
@@ -683,11 +678,7 @@ internal object WidgetWords {
         zone.label ?: zone.zone.substringAfterLast('/').replace('_', ' ')
 
     /** The pattern of a clock's time: "14:30" or "2:30 PM", and "14:30:05" or "2:30:05 PM" with [seconds]. */
-    fun clockPattern(clock24: Boolean, seconds: Boolean): String = when {
-        !seconds -> TimeFormats.clock(clock24)
-        clock24 -> "HH:mm:ss"
-        else -> "h:mm:ss a"
-    }
+    fun clockPattern(clock24: Boolean, seconds: Boolean): String = TimeFormats.clock(clock24, seconds)
 
     /** The most characters a time in [clockPattern] has: "22:30" is 5, "10:30:05 PM" is 11. */
     fun clockChars(clock24: Boolean, seconds: Boolean): Int =
