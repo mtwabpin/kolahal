@@ -397,12 +397,13 @@ class JsEngine : ScriptEngine {
         const val MEMORY_LIMIT = 64L * 1024 * 1024
 
         /**
-         * Held while an engine is made or closed. quickjs-kt keeps class references for the whole process
-         * in native statics, with no lock, and counts its engines in a plain int: each engine made replaces
-         * two of the references (deleting the old ones), and the last engine closed deletes them all. Two
-         * at once delete one reference twice, and ART aborts the process ("attempt to remove stale
-         * Global"). Scripts run at once in the script process (widgets refreshing together), so making and
-         * closing go one at a time. Nothing of a script runs under it.
+         * Held while an engine is made or closed, so that these go one at a time. quickjs-kt keeps class
+         * references for the whole process in native statics. Up to 1.1.0 each engine made replaced two
+         * of them (deleting the old ones) and the last engine closed deleted them all, with no lock: two
+         * at once deleted one reference twice, and ART aborted the process ("attempt to remove stale
+         * Global"). From 1.1.1 the library sets each reference once and keeps it. Scripts run at once in
+         * the script process (widgets refreshing together), so the lock stays as a guard against that
+         * crash coming back with a library update. Nothing of a script runs under it.
          * A plain monitor: both calls block and are short (a close stuck on a run is the watchdog's, which
          * kills the process), and close() runs in a `finally`, where a cancelled coroutine can't take a Mutex.
          */

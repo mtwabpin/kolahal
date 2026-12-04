@@ -12,9 +12,10 @@ import org.junit.runner.RunWith
 
 /**
  * Many JavaScript runs at once, as when several widgets refresh together. quickjs-kt keeps class
- * references for the whole process in native statics with no lock: two engines made or closed at the
- * same moment delete one reference twice, and ART aborts the process. [JsEngine] makes and closes its
- * engines one at a time; without that, this test takes the test process down.
+ * references for the whole process in native statics. Up to 1.1.0 two engines made or closed at the
+ * same moment deleted one reference twice, and ART aborted the process; from 1.1.1 it sets each
+ * reference once. [JsEngine] also makes and closes its engines one at a time. If that crash comes
+ * back, this test takes the test process down.
  */
 @RunWith(AndroidJUnit4::class)
 class JsEnginesAtOnceTest {
