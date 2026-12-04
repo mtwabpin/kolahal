@@ -55,7 +55,7 @@ class WidgetMessagesTest {
         widgets.place(Int.MAX_VALUE - 7, provider!!.info)
         widgets.prune()
         val line = logs.recent(20).first { it.id > logLines.start && "adding again" in it.text }
-        assertTrue(line.text, line.text.startsWith("1 widget needs adding again"))
+        assertEquals("1 widget needs adding again\nTap to open Arrange widgets", line.text)
         assertEquals("widgets", line.ctx.values[LogContext.RUN])
         assertTrue(widgets.widgets.value.any { it.key !in had && it.pending })
     }
