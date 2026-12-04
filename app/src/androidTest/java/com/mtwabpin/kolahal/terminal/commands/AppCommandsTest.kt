@@ -665,7 +665,8 @@ class AppCommandsTest {
     }
 
     private fun screenTimeRows() {
-        val duration = "(\\d+h )?\\d+m"
+        // "14h 5m", "5m", or "14h" for a whole number of hours.
+        val duration = "(\\d+h \\d+m|\\d+h|\\d+m)"
         var listed = false
         for ((typed, said) in listOf(
             "usage" to "today",
@@ -733,7 +734,8 @@ class AppCommandsTest {
         try {
             val shown = lines("usage settings")
             val label = settings().label
-            val duration = "(\\d+h )?\\d+m"
+            // "14h 5m", "5m", or "14h" for a whole number of hours.
+            val duration = "(\\d+h \\d+m|\\d+h|\\d+m)"
             val first = com.mtwabpin.kolahal.data.StyledText.plain(shown.first().text)
             assertTrue(
                 first,
