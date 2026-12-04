@@ -49,7 +49,7 @@ internal fun CommandScreen(
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleActions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: (@Composable () -> Unit)? = null,
-    bottomBar: @Composable () -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val bar = field != null || actions != null
@@ -85,10 +85,13 @@ internal fun CommandScreen(
                     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
             },
+            // A page with nothing at the bottom emits nothing there. An empty column would be a bar 0 dp
+            // tall, and the scaffold would then put the floating button, the snackbar and the content's
+            // end on the window's edge, under the navigation bar, instead of above it.
             bottomBar = {
-                Column {
+                if (bar || bottomBar != null) Column {
                     if (bar) PageBar(field = field, actions = actions, end = if (fabInBar) floatingActionButton else null)
-                    bottomBar()
+                    bottomBar?.invoke()
                 }
             },
             floatingActionButton = { if (!fabInBar) floatingActionButton?.invoke() },

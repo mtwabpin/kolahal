@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,12 +30,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -56,6 +61,8 @@ class NavigationButtonsTest {
     val vms = com.mtwabpin.kolahal.TestViewModels()
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule
+    val configReset = ConfigReset()
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private lateinit var vm: TerminalViewModel
@@ -221,5 +228,32 @@ class NavigationButtonsTest {
         val eyeTop = eye.getUnclippedBoundsInRoot().top
         assertTrue("the last row ends at $last, the eye starts at $eyeTop", last <= eyeTop)
         assertAboveTheButtons("the last row", last)
+    }
+
+    /** A Settings page with nothing at its bottom but the eye (Look & feel): the whole eye is above the buttons. */
+    @Test
+    fun theEyeIsAboveTheButtons() {
+        show(Screen.SETTINGS) { SettingsOverHome(vm) }
+        compose.runOnUiThread { vm.settingsCategory.value = "look" }
+        val eye = compose.onNodeWithContentDescription("Hold to see the home screen")
+        compose.waitUntil(5_000) { runCatching { eye.fetchSemanticsNode() }.isSuccess }
+        assertAboveTheButtons("the eye", eye.getUnclippedBoundsInRoot().bottom)
+    }
+
+    /** A Settings page with nothing at its bottom (Gestures): "Reset …" and its Undo show above the buttons. */
+    @Test
+    fun aSnackbarOnAPageWithoutABarIsAboveTheButtons() {
+        Config.get(app).set(Keys.GESTURE_SWIPE_DOWN, "none")
+        show(Screen.SETTINGS) { SettingsOverHome(vm) }
+        compose.runOnUiThread { vm.settingsCategory.value = "gestures" }
+        val reset = compose.onNodeWithContentDescription("Reset to default")
+        compose.waitUntil(5_000) { runCatching { reset.fetchSemanticsNode() }.isSuccess }
+        reset.performClick()
+        compose.waitForText("Reset “", substring = true)
+        assertAboveTheButtons(
+            "the message",
+            compose.onNode(hasText("Reset “", substring = true)).getUnclippedBoundsInRoot().bottom
+        )
+        assertAboveTheButtons("Undo", compose.onNode(hasText("Undo")).getUnclippedBoundsInRoot().bottom)
     }
 }
