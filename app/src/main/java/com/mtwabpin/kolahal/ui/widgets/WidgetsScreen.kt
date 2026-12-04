@@ -410,6 +410,8 @@ fun WidgetsScreen(
                     },
                     navigationIcon = { BackButton(vm::closeScreen) },
                     scrollBehavior = scroll,
+                    // The page tabs under it stay the surface color, so the bar does too when it collapses.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
                 // A tab for each widgets page, and + for another.
                 PageTabs(
