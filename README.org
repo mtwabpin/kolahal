@@ -1,7 +1,6 @@
 #+TITLE: Kolahal 
 #+CAPTION: Kolahal logo
 [[file:site/public/favicon.svg]]
-#+END_EXPORT
 #+SUBTITLE: A touch and type optimized launcher for Android
 
 Kolahal (=com.mtwabpin.kolahal=) is a home screen for Android 9 and newer, made for touch and typing.

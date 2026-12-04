@@ -25,8 +25,7 @@ top to bottom once; after that, use it as a map.
 text (=C-c C-o= in Emacs). They search for a string rather than a line number, so they keep
 working as the code changes.
 
-*Freshness.* Checked against version 0.5.17 on 22 November 2026. Where this guide and the code
-disagree, the code wins.
+*Freshness.* Where this guide and the code disagree, the code wins.
 
 * Part 1: What Kolahal is
 
