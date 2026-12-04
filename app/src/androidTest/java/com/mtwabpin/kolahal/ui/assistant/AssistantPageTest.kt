@@ -55,11 +55,13 @@ import com.mtwabpin.kolahal.assistant.Anthropic
 import com.mtwabpin.kolahal.assistant.AssistantKeys
 import com.mtwabpin.kolahal.assistant.ConversationStore
 import com.mtwabpin.kolahal.assistant.Google
+import com.mtwabpin.kolahal.assistant.Kind
 import com.mtwabpin.kolahal.assistant.KvShelf
 import com.mtwabpin.kolahal.assistant.OpenAi
 import com.mtwabpin.kolahal.assistant.Problem
 import com.mtwabpin.kolahal.assistant.Role
 import com.mtwabpin.kolahal.assistant.Services
+import com.mtwabpin.kolahal.assistant.Shelf
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -830,5 +832,81 @@ class AssistantPageTest {
         waitIdle(asker, 1)
         compose.waitForText("Home energy this week")
         assertTrue(store.list().isEmpty())
+    }
+
+    /** A shelf in a map whose first write waits until the test lets it go: a save that takes its time. */
+    private class SlowShelf : Shelf {
+        val rows = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val saving = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        override fun get(key: String): String? = rows[key]
+        override fun set(key: String, value: String?) {
+            if (value == null) rows.remove(key) else rows[key] = value
+        }
+        override fun keys(): Set<String> = rows.keys.toSet()
+        override fun setAll(values: Map<String, String?>) {
+            saving.countDown()
+            release.await(20, TimeUnit.SECONDS)
+            values.forEach { (k, v) -> set(k, v) }
+        }
+    }
+
+    /**
+     * A session whose answer to "Train or car?" is being kept on [shelf] when [during] runs, on the main
+     * thread. The test then lets the save go and waits until the question is done.
+     */
+    private fun answeredWhileSaving(shelf: SlowShelf, during: (AssistantSession) -> Unit): AssistantSession {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val asker = FakeAsker({ "Take the train" })
+        lateinit var session: AssistantSession
+        instrumentation.runOnMainSync { session = AssistantSession(app, asker, ConversationStore(shelf)) }
+        val with = AskWith(Anthropic, Anthropic.default, rich = false, instructions = "", keep = true)
+        instrumentation.runOnMainSync { session.ask(with, "Train or car?") }
+        assertTrue("the save never started", shelf.saving.await(10, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync { during(session) }
+        shelf.release.countDown()
+        compose.waitFor("still busy", ms = 10_000) { compose.runOnUiThread { !session.busy } }
+        return session
+    }
+
+    /** The conversation [shelf] keeps: its one conversation's entries, by kind. */
+    private fun keptKinds(shelf: SlowShelf): List<Kind> {
+        val kept = ConversationStore(shelf)
+        val id = kept.list().single().id
+        return kept.load(id)!!.entries.map { it.kind }
+    }
+
+    /**
+     * Stop tapped once the answer is on screen, while it is being kept: nothing is stopped. The question
+     * stays sent, no Stopped card comes, and the conversation is kept whole.
+     */
+    @Test
+    fun stopAfterTheAnswerCameStopsNothing() {
+        val shelf = SlowShelf()
+        val session = answeredWhileSaving(shelf) { it.stop() }
+        try {
+            val items = compose.runOnUiThread { session.items.toList() }
+            assertEquals(Item.Asked("Train or car?"), items.first())
+            assertTrue(items.toString(), items.any { it is Item.Answer && it.text == "Take the train" })
+            assertTrue(items.toString(), items.none { it is Item.Failed })
+            assertEquals(listOf(Kind.QUESTION, Kind.PLAIN), keptKinds(shelf))
+        } finally {
+            compose.runOnUiThread { session.close() }
+        }
+    }
+
+    /**
+     * The conversation deleted while its answer is being kept: the save isn't cut off, and the
+     * conversation is deleted again after it, so it doesn't come back.
+     */
+    @Test
+    fun deletedWhileTheAnswerIsKeptStaysDeleted() {
+        val shelf = SlowShelf()
+        val session = answeredWhileSaving(shelf) { it.deleted(it.conversationId!!) }
+        try {
+            compose.waitFor("kept after it was deleted", ms = 10_000) { ConversationStore(shelf).list().isEmpty() }
+        } finally {
+            compose.runOnUiThread { session.close() }
+        }
     }
 }

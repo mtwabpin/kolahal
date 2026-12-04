@@ -36,6 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -160,6 +161,9 @@ internal class AssistantSession(
     /** Set by [stop]: the question that ends now was stopped, so the thread says so. */
     private var stopping = false
 
+    /** The waiting question's answer is in the conversation and on screen: [stop] does nothing now. */
+    private var answerTaken = false
+
     // Only events go on (to the model); a local function call from an action is dropped.
     private fun newProcessor() =
         A2uiMessageProcessor(listOf(catalog), listOf(A2uiActionInterceptor { it as? A2uiEventAction }))
@@ -271,11 +275,12 @@ internal class AssistantSession(
 
     /**
      * Stops the question that waits: it is treated as one that failed, with a "Stopped" card and Try
-     * again. Its call is cancelled where the asker can ([Asker.send]).
+     * again. Its call is cancelled where the asker can ([Asker.send]). Once its answer is taken, the
+     * question is answered, and nothing is stopped.
      */
     fun stop() {
         val waiting = job ?: return
-        if (!busy) return
+        if (!busy || answerTaken) return
         stopping = true
         waiting.cancel()
     }
@@ -333,34 +338,43 @@ internal class AssistantSession(
         val question = questionOf(entry, talk.entries)
         val ticket = talk.ask(entry) ?: return
         busy = true
+        answerTaken = false
         waitingFor = with.service.name
         arrived = ""
         val system = Prompts.system(with.rich, catalogId, if (with.rich) schema else "", with.instructions)
         val turns = talk.turns()
         job = scope.launch {
+            // Set once the answer is in the conversation: from then on the question can't fail.
+            var taken = false
             try {
                 val answer = asker.send(with.service, with.model, system, turns, with.rich)
                 // Deleted while it waited: the answer goes nowhere.
                 val kind = if (with.rich) Kind.RICH else Kind.PLAIN
                 if (!talk.answered(ticket, Entry(kind, answer, service = with.service.id, model = with.model))) return@launch
-                val at = items.size
-                if (!with.rich) {
-                    byLine(at, with.service, with.model)
-                    items += Item.Written(answer.trim())
-                    items += Item.Answer(Kind.PLAIN, answer.trim(), question, with.service, with.model)
-                } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
-                    byLine(at, with.service, with.model)
-                    items += Item.Answer(Kind.RICH, answer, question, with.service, with.model)
+                taken = true
+                answerTaken = true
+                // The rest runs to its end, the save too: a Stop now does nothing, and closing the session
+                // or deleting the conversation can't cut the save off half way, or skip the delete after it.
+                withContext(NonCancellable) {
+                    val at = items.size
+                    if (!with.rich) {
+                        byLine(at, with.service, with.model)
+                        items += Item.Written(answer.trim())
+                        items += Item.Answer(Kind.PLAIN, answer.trim(), question, with.service, with.model)
+                    } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
+                        byLine(at, with.service, with.model)
+                        items += Item.Answer(Kind.RICH, answer, question, with.service, with.model)
+                    }
+                    if (items.lastOrNull() is Item.Answer) arrived = "Answer from ${with.service.name}"
+                    if (with.keep) keep(with, ticket)
                 }
-                if (items.lastOrNull() is Item.Answer) arrived = "Answer from ${with.service.name}"
-                if (with.keep) keep(with, ticket)
             } catch (e: CancellationException) {
-                if (talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
+                if (!taken && talk.failed(ticket) && stopping) failed("Stopped", null, Retry(entry, asked), asked)
                 throw e
             } catch (e: AssistantException) {
-                if (talk.failed(ticket)) failed(e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
+                if (!taken && talk.failed(ticket)) failed(e.message.orEmpty(), e.problem, Retry(entry, asked).takeIf { e.problem in RETRIED }, asked)
             } catch (e: Exception) {
-                if (talk.failed(ticket)) failed(e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
+                if (!taken && talk.failed(ticket)) failed(e.message ?: e.javaClass.simpleName, Problem.OTHER, Retry(entry, asked), asked)
             } finally {
                 stopping = false
                 talk.finished(ticket)
