@@ -707,7 +707,7 @@ What makes two renderers cheap is a shared layer below both:
 Two =LayersTest= rules keep it that way: =terminal/tty/= imports no =android.graphics= and no
 =androidx.compose.ui= (so JVM tests can lay out the grid and step its screens), and =ui/tty/= uses
 no Material component (the grid draws its own look). The design record, with the maintainer's
-decisions first, is [[file:tty-architecture.md][docs/tty-architecture.md]]; [[file:tty.org][docs/tty.org]] tracks the work.
+decisions first, is [[file:tty-architecture.md][docs/tty-architecture.md]].
 
 *** Full-screen screens
 
