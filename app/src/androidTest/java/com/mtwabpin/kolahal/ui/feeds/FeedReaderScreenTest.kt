@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -942,6 +943,36 @@ class FeedReaderScreenTest {
         compose.onNode(hasTestTag(PREVIEW_PAGER_TAG)).performScrollToIndex(85)
         compose.waitForNode(inPreview("86 of 120"))
         compose.onNode(inPreview("KR Papa 86")).assertIsDisplayed()
+    }
+
+    /**
+     * The preview opens on the item pressed, also after Android built the window again: it keeps no
+     * page number of its own. Here the item it showed last was marked read in it, so that item is gone
+     * from Unread in the window built again, and the sheet with it; a long press then opens on the
+     * item pressed, not at the old page number.
+     */
+    @Test
+    fun aPreviewInAWindowBuiltAgainOpensOnTheItemPressed() {
+        val f = feed("KR Sierra", unread = 5)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {}) }
+        compose.waitForText("KR Sierra 5")
+        row("KR Sierra 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 5"))
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("2 of 5"))
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("3 of 5"))
+        compose.onNode(footButton("Mark read")).performClick()
+        compose.waitFor("the third read") { stored(f.id, "KR Sierra 3").read }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForText("KR Sierra 5")
+        compose.waitFor("the third gone from Unread") {
+            compose.onAllNodes(hasText("KR Sierra 3")).fetchSemanticsNodes().isEmpty()
+        }
+        row("KR Sierra 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 4"))
+        compose.onNode(inPreview("KR Sierra 1")).assertIsDisplayed()
     }
 
     /**
