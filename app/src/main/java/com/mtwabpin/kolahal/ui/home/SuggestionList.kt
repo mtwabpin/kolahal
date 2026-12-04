@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
@@ -392,6 +393,8 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
                     color.copy(alpha = if (s.enter) 0.9f else 0.6f),
                     RoundedCornerShape(4.dp)
                 )
+                // The press ripple keeps to the chip's rounded corners.
+                .clip(RoundedCornerShape(4.dp))
                 .clickable { onPick(s) }
                 .padding(horizontal = 12.dp, vertical = (if (Term.chipHeight < 40) 2 else 8).dp),
         ) {
