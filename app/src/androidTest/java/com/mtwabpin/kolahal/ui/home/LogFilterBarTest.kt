@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,7 +53,7 @@ class LogFilterBarTest {
         compose.onNodeWithTag("log-filter").assertDoesNotExist()
         compose.runOnIdle { vm.filterLog(LogFilter.OfKind(LogFilter.Kind.FEEDS)) }
         compose.onNodeWithText("only feeds", substring = true).assertExists()
-        compose.onNodeWithContentDescription("Show every line").performClick()
+        compose.onNodeWithContentDescription("Show every line").assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("log-filter").assertDoesNotExist()
         assertNull(vm.filter.value)
     }
