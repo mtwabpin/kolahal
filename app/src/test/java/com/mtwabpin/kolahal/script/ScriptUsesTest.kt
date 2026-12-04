@@ -1,10 +1,12 @@
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The `@uses` items ([ScriptMeta.USES]), and the five that let a script read your own lists:
@@ -12,6 +14,7 @@ import org.junit.Test
  * - An item is off until you allow it.
  * - `script get` names it before the script is switched on.
  * - Every item has its words for the access and install dialogs, and its calls for the editor.
+ * - The `@uses` tables of skill.md and the guide name every item, and nothing else.
  */
 class ScriptUsesTest {
     private val lists = listOf("todos", "notes", "reminders", "calendar", "feeds")
@@ -170,5 +173,27 @@ class ScriptUsesTest {
         val own =
             "local notes = { count = 2 }\nlog(notes.count)\nlocal feeds = {}\nfeeds.total = 1\nlog(self.todos.list, my_calendar.events)"
         assertTrue(ScriptCheck.check(own, ScriptLang.LUA).none { "@uses" in it.text })
+    }
+
+    /**
+     * skill.md's `@uses` table (assets/skill/scripts.md) and the guide's (site, scripting/overview.md) name exactly
+     * the items of [ScriptMeta.USES]: a name that is none of them is dropped from a script's header without a word.
+     */
+    @Test
+    fun theUsesTablesNameEveryItem() {
+        val project = sourceFile("src").absoluteFile.parentFile.parentFile
+        val tables = mapOf(
+            "skill.md" to sourceFile("src/main/assets/skill/scripts.md"),
+            "the guide" to File(project, "site/src/content/docs/scripting/overview.md"),
+        )
+        for ((where, file) in tables) {
+            val lines = file.readLines()
+            val header = lines.indexOfFirst { it.startsWith("| `@uses` |") }
+            assertTrue("$where has no @uses table", header >= 0)
+            // The rows after the header and its | --- | line, up to the first line that is no row.
+            val names = lines.drop(header + 2).takeWhile { it.startsWith("|") }
+                .map { it.substringAfter("| `").substringBefore('`') }
+            assertEquals(where, ScriptMeta.USES.sorted(), names.sorted())
+        }
     }
 }
