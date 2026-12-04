@@ -171,33 +171,37 @@ internal fun ItemRow(
         state = swipe,
         backgroundContent = {
             // Shows what releasing the row does, on the side it was pulled from: a strip in its own color.
-            val saving = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val colors = MaterialTheme.colorScheme
-            val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
-            else colors.secondaryContainer to colors.onSecondaryContainer
-            Row(
-                horizontalArrangement = if (saving) Arrangement.Start else Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shapes.shape)
-                    .background(strip)
-                    .padding(horizontal = 24.dp)
-                    .testTag(SWIPE_STRIP_TAG),
-            ) {
-                val icon = when {
-                    saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
-                    item.read -> R.drawable.ic_mail
-                    else -> R.drawable.ic_done_all
+            // At rest nothing is drawn, as under a log line: a pressed row's rounder corners show no
+            // color, and a screen reader doesn't read the strip's word with the row.
+            if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                val saving = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                val colors = MaterialTheme.colorScheme
+                val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
+                else colors.secondaryContainer to colors.onSecondaryContainer
+                Row(
+                    horizontalArrangement = if (saving) Arrangement.Start else Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(shapes.shape)
+                        .background(strip)
+                        .padding(horizontal = 24.dp)
+                        .testTag(SWIPE_STRIP_TAG),
+                ) {
+                    val icon = when {
+                        saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
+                        item.read -> R.drawable.ic_mail
+                        else -> R.drawable.ic_done_all
+                    }
+                    val says = when {
+                        saving -> if (item.saved) "Unsaved" else "Saved"
+                        item.read -> "Unread"
+                        else -> "Read"
+                    }
+                    Icon(painterResource(icon), null, tint = color)
+                    Spacer(Modifier.width(8.dp))
+                    Text(says, style = MaterialTheme.typography.labelLarge, color = color)
                 }
-                val says = when {
-                    saving -> if (item.saved) "Unsaved" else "Saved"
-                    item.read -> "Unread"
-                    else -> "Read"
-                }
-                Icon(painterResource(icon), null, tint = color)
-                Spacer(Modifier.width(8.dp))
-                Text(says, style = MaterialTheme.typography.labelLarge, color = color)
             }
         },
         onDismiss = dismissed,

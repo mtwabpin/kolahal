@@ -373,6 +373,8 @@ class FeedReaderScreenTest {
         val f = feed("KR Alpha", unread = 2)
         show(FeedPick(f.id))
         compose.waitForText("KR Alpha 2")
+        // At rest no row has a strip under it.
+        assertEquals(0, count(SWIPE_STRIP_TAG))
         val width = row("KR Alpha 1").fetchSemanticsNode().boundsInRoot.width
         row("KR Alpha 1").performTouchInput {
             down(centerLeft + androidx.compose.ui.geometry.Offset(20f, 0f))
