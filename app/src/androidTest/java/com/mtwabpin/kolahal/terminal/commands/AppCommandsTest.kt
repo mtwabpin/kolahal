@@ -175,17 +175,19 @@ class AppCommandsTest {
 
     /**
      * Shows the phone's apps with a copy of Settings in a stand-in profile of [kind] ([serial]), paused
-     * or locked when [quiet], runs [block] with that copy, then loads the real list again.
+     * or locked when [quiet], named [label] when given, runs [block] with that copy, then loads the real list again.
      */
     private fun withCopyIn(
         kind: ProfileKind,
         quiet: Boolean,
         hiddenWhenLocked: Boolean = false,
+        label: String? = null,
         block: (AppEntry) -> Unit,
     ) {
         val s = settings()
         val serial = 4243L
         val copy = s.copy(profile = Profile(s.profile.user, serial, kind, quiet, hiddenWhenLocked))
+            .let { if (label == null) it else it.copy(label = label, originalLabel = label) }
         val real = apps.apps.value
         try {
             apps.standInForTests(real + copy, apps.profiles.value + copy.profile)
@@ -241,6 +243,68 @@ class AppCommandsTest {
         val all = lines("apps")
         assertEquals(copy.profile.serial.toString(), all.single { it.text == "── private · 1 ──" }.ctx.values[LogContext.USER])
         assertEquals(null, all.first().ctx.values[LogContext.USER])
+    }
+
+    /** The newest command line [typed]. */
+    private fun commandLine(typed: String): LogEntry =
+        logs.recent(400).last { it.kind == LogKind.COMMAND && it.text == typed }
+
+    /**
+     * What was typed for an app that only the unlocked private space has is marked with the space, as
+     * its launch line is, and so is what it printed: they hide together when it locks, and ↑ history
+     * leaves it out then. Typed for the personal app, nothing is marked.
+     */
+    @Test
+    fun aLineTypedForAPrivateAppIsMarked() = withCopyIn(ProfileKind.PRIVATE, quiet = false, label = "Zzprivate Settings") { copy ->
+        val serial = copy.profile.serial.toString()
+        try {
+            // By its name alone, by `open` with the private space's flag, and by a command that takes an app.
+            for (typed in listOf("zzprivate settings", "open zzprivate settings -s", "pin zzprivate settings")) {
+                val printed = lines(typed)
+                assertEquals(typed, serial, commandLine(typed).ctx.values[LogContext.USER])
+                assertTrue(typed, printed.isNotEmpty() && printed.all { it.ctx.values[LogContext.USER] == serial })
+            }
+            assertFalse("zzprivate settings" in logs.commandHistory(locked = setOf(copy.profile.serial)))
+            assertTrue("zzprivate settings" in logs.commandHistory())
+            lines("open Settings")
+            assertEquals(null, commandLine("open Settings").ctx.values[LogContext.USER])
+            assertTrue("open Settings" in logs.commandHistory(locked = setOf(copy.profile.serial)))
+        } finally {
+            context.getSharedPreferences("usage", android.content.Context.MODE_PRIVATE).edit()
+                .remove("launch:${copy.key}").commit()
+        }
+    }
+
+    /** `installs` leaves out what a locked private space installed; unlocked, its lines are marked with it. */
+    @Test
+    fun installsLeavesOutALockedSpace() {
+        val store = KvStore(context, "packages")
+        val historyBefore = store.get("history")
+        try {
+            store.set(
+                "history",
+                Json.stringify(
+                    listOf(
+                        mapOf("t" to 3L, "text" to "Installed Llat Private [S] +\ncom.example.private", "u" to 4243L),
+                        mapOf("t" to 2L, "text" to "Installed Llat Mine +\ncom.example.mine", "u" to 0L),
+                        mapOf("t" to 1L, "text" to "Installed Llat Old +\ncom.example.old"),
+                    ),
+                ),
+            )
+            withCopyIn(ProfileKind.PRIVATE, quiet = true) {
+                assertEquals(
+                    listOf("Installed Llat Mine +\ncom.example.mine", "Installed Llat Old +\ncom.example.old"),
+                    run("installs")
+                )
+            }
+            withCopyIn(ProfileKind.PRIVATE, quiet = false) {
+                val listed = lines("installs")
+                assertEquals(3, listed.size)
+                assertEquals(listOf("4243", "0", null), listed.map { it.ctx.values[LogContext.USER] })
+            }
+        } finally {
+            store.set("history", historyBefore)
+        }
     }
 
     /** A paused work profile's app has no shortcuts while it is paused: that is what `shortcuts` says. */

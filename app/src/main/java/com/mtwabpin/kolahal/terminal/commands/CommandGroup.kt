@@ -37,6 +37,15 @@ abstract class CommandGroup(protected val context: Context) {
     protected fun fix(text: String, command: String) =
         error(text, LogContext.of(LogContext.RUN to command))
 
+    /**
+     * The typed line being run named an app of [profile]. When that is a private space, the line is
+     * marked with it, as the lines about the app are ([appContext]): it then hides while the space is
+     * locked. A space that is locked now isn't marked, or the line would hide at once.
+     */
+    protected fun typedFor(profile: com.mtwabpin.kolahal.apps.Profile) {
+        if (profile.kind == com.mtwabpin.kolahal.apps.ProfileKind.PRIVATE && !profile.quiet) logs.markCause(profile.serial)
+    }
+
     protected fun startActivity(intent: Intent) {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

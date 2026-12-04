@@ -126,4 +126,30 @@ class PackageEventsPlanTest {
         )
         assertEquals(listOf("updated gmail#0"), kinds(plan))
     }
+
+    /** Every line is marked with its app's profile, so a private space's lines hide while it is locked; an uninstalled app has no package to open. */
+    @Test
+    fun eachLineIsMarkedWithItsProfile() {
+        val gone = PackageEvents.lineContext("uninstalled", "org.signal#11")
+        assertEquals(11L, gone.userSerial)
+        assertNull(gone.pkg)
+        assertEquals("org.signal", gone.copy)
+        val added = PackageEvents.lineContext("installed", "org.signal#11")
+        assertEquals(11L, added.userSerial)
+        assertEquals("org.signal", added.pkg)
+    }
+
+    /** What `installs` reads: each event with its profile, and without one for an event recorded without it. */
+    @Test
+    fun historyRowsKeepTheirProfile() {
+        val json = """[{"t":5,"text":"Installed Signal [S] +","u":11},{"t":4,"text":"Installed Maps +"},{"text":"no time"}]"""
+        assertEquals(
+            listOf(
+                PackageEvents.Row(5L, "Installed Signal [S] +", 11L),
+                PackageEvents.Row(4L, "Installed Maps +", null),
+            ),
+            PackageEvents.rows(json),
+        )
+        assertEquals(emptyList<PackageEvents.Row>(), PackageEvents.rows(null))
+    }
 }

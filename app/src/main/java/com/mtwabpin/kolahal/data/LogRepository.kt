@@ -171,20 +171,32 @@ class LogRepository private constructor(private val context: Context) {
     /** The command line that lines added on this thread now belong to ([LogContext.FROM]), if any. */
     val currentCause: Long? get() = cause.get()
 
+    /** The private space that the command line being run on this thread named ([markCause]), as a serial. */
+    private val causeUser = ThreadLocal<String?>()
+
     /** Runs [block] with every line added on this thread marked as [commandId]'s output. */
     fun <T> withCause(commandId: Long?, block: () -> T): T {
         val previous = cause.get()
+        val previousUser = causeUser.get()
         cause.set(commandId)
+        causeUser.set(null)
         try {
             return block()
         } finally {
             cause.set(previous)
+            causeUser.set(previousUser)
         }
     }
 
+    /** [ctx] with the command line's id ([LogContext.FROM]), and the private space it named ([markCause]) where the line names no profile. */
     private fun caused(ctx: LogContext): LogContext {
         val id = cause.get() ?: return ctx
-        return if (LogContext.FROM in ctx.values) ctx else ctx + mapOf(LogContext.FROM to id.toString())
+        val user = causeUser.get()?.takeIf { LogContext.USER !in ctx.values }
+        if (LogContext.FROM in ctx.values && user == null) return ctx
+        return ctx + listOfNotNull(
+            (LogContext.FROM to id.toString()).takeIf { LogContext.FROM !in ctx.values },
+            user?.let { LogContext.USER to it },
+        ).toMap()
     }
 
     /** A per-thread output buffer for pipes. Lines added on other threads are written as usual. */
@@ -490,8 +502,12 @@ class LogRepository private constructor(private val context: Context) {
             visibleAfter().toString()
         ).toInt()
 
-    /** Distinct commands, most recent first, for history navigation. */
-    fun commandHistory(limit: Int = HISTORY_LIMIT): List<String> {
+    /**
+     * Distinct commands, most recent first, for history navigation. A command typed for an app of a
+     * locked private space ([locked], by serial) is left out, unless it was also typed otherwise.
+     */
+    fun commandHistory(limit: Int = HISTORY_LIMIT, locked: Set<Long> = emptySet()): List<String> {
+        if (locked.isNotEmpty()) return commandLines(limit, locked).map { it.first }
         val out = ArrayList<String>()
         db.readableDatabase.rawQuery(
             "SELECT text FROM logs WHERE kind = ? AND id > ? GROUP BY text ORDER BY MAX(id) DESC LIMIT ?",
@@ -502,6 +518,50 @@ class LogRepository private constructor(private val context: Context) {
             ),
         ).use { c -> while (c.moveToNext()) out += c.getString(0) }
         return out
+    }
+
+    /**
+     * [commandHistory] with the profile each command's newest line is marked with ([LogContext.USER]),
+     * or null. Lines of a locked private space ([locked], by serial) are skipped, so a command typed
+     * both for such an app and otherwise is still there, at the place of its newest line that shows.
+     */
+    fun commandLines(limit: Int, locked: Set<Long>): List<Pair<String, Long?>> {
+        val out = LinkedHashMap<String, Long?>()
+        db.readableDatabase.rawQuery(
+            "SELECT text, substr(ctx, 1, $MAX_FIELD) FROM logs WHERE kind = ? AND id > ? ORDER BY id DESC",
+            arrayOf(LogKind.COMMAND.key, marks.long(LogMarks.HISTORY_FROM).toString()),
+        ).use { c ->
+            while (out.size < limit && c.moveToNext()) {
+                val text = c.getString(0)
+                if (text in out) continue
+                val user = profileOf(c.getString(1))
+                if (user != null && user in locked) continue
+                out[text] = user
+            }
+        }
+        return out.toList()
+    }
+
+    /**
+     * Marks the typed line being run on this thread ([withCause]) with the profile [serial]
+     * ([LogContext.USER]), as the lines about its app are marked, and so the lines it adds from now
+     * on. A command calls it once it found that the line names an app of a private space: the line
+     * and what it printed then hide with the space's other lines while it is locked. Nothing happens
+     * on a thread with no typed line.
+     */
+    fun markCause(serial: Long) {
+        val id = cause.get() ?: return
+        causeUser.set(serial.toString())
+        val w = db.writableDatabase
+        val raw = w.rawQuery(
+            "SELECT ctx FROM logs WHERE id = ? AND kind = ?",
+            arrayOf(id.toString(), LogKind.COMMAND.key),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else return }
+        val ctx = LogContext.fromJson(raw)
+        val user = serial.toString()
+        if (ctx.values[LogContext.USER] == user) return
+        val values = ContentValues().apply { put("ctx", clip(ctx + mapOf(LogContext.USER to user)).toJson()) }
+        if (w.update("logs", values, "id = ?", arrayOf(id.toString())) > 0) noteUpdated(listOf(id))
     }
 
     fun delete(id: Long) {
@@ -601,11 +661,7 @@ class LogRepository private constructor(private val context: Context) {
             arrayOf(after, id.toString()),
         ).use { c ->
             var shown = false
-            while (!shown && c.moveToNext()) {
-                val raw = c.getString(0)
-                // Only a line from a profile has a serial: the others aren't parsed.
-                shown = raw?.contains("\"${LogContext.USER}\"") != true || LogContext.fromJson(raw).userSerial !in locked
-            }
+            while (!shown && c.moveToNext()) shown = profileOf(c.getString(0)) !in locked
             shown
         }
     }
@@ -922,6 +978,13 @@ class LogRepository private constructor(private val context: Context) {
 
         /** The number of commands that ↑ goes back through. */
         const val HISTORY_LIMIT = 200
+
+        /**
+         * The profile serial ([LogContext.USER]) in a line's stored context [raw], or null. Only a
+         * context that names a profile is parsed: most lines come from none.
+         */
+        internal fun profileOf(raw: String?): Long? =
+            if (raw?.contains("\"${LogContext.USER}\"") == true) LogContext.fromJson(raw).userSerial else null
 
         /** The length of [values] written as a JSON object by [LogContext.toJson] (with org.json's escapes). */
         internal fun jsonLength(values: Map<String, String>): Int {

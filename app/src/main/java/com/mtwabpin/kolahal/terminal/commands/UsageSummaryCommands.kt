@@ -237,6 +237,7 @@ class UsageSummaryCommands(context: Context) : CommandGroup(context) {
             matches.firstOrNull { it.profile.kind == com.mtwabpin.kolahal.apps.ProfileKind.PERSONAL }
                 ?: matches.firstOrNull()
                 ?: return error("No app matches '${CommandParsing.withoutFlags(words)}'")
+        typedFor(app.profile)
         if (app.profile.kind != com.mtwabpin.kolahal.apps.ProfileKind.PERSONAL) {
             return info("No screen time for ${app.profile.kind.label} apps\nAndroid gives Kolahal only the personal profile's")
         }

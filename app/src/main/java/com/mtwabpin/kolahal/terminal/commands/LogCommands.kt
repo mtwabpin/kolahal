@@ -4,6 +4,8 @@
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
+import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -11,9 +13,14 @@ import com.mtwabpin.kolahal.terminal.TerminalUi
 /** The commands about the log: `log only`, `clear` and `history`, and `crashes`, the crash reports kept on this phone. */
 class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(context) {
 
+    /**
+     * `history`: the last 30 commands, oldest first. A locked private space's are left out, and each
+     * line is marked with the profile its command was typed for, so it hides when that space locks.
+     */
     fun history() {
-        val cmds = logs.commandHistory(30).reversed()
-        cmds.forEach { out(it, LogContext.of(LogContext.COMMAND to it)) }
+        val locked = PrivateSpace.lockedSerials(AppRepository.get(context).profiles.value)
+        val cmds = logs.commandLines(30, locked).reversed()
+        cmds.forEach { (text, user) -> out(text, LogContext.of(LogContext.COMMAND to text, LogContext.USER to user?.toString())) }
         if (cmds.isEmpty()) info("History is empty")
     }
 

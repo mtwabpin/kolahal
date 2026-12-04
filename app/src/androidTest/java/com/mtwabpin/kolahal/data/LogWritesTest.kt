@@ -48,6 +48,50 @@ class LogWritesTest {
         }
     }
 
+    /**
+     * A command typed for an app of a locked private space is left out of ↑ history, and back once the
+     * space is unlocked. The same words typed otherwise stay, at the place of that line.
+     */
+    @Test
+    fun aLockedSpacesCommandsLeaveTheHistory() {
+        val space = LogContext.of(LogContext.USER to "77")
+        logs.add(LogKind.COMMAND, "$token open signal -s", ctx = space)
+        logs.add(LogKind.COMMAND, "$token maps")
+        logs.add(LogKind.COMMAND, "$token date")
+        logs.add(LogKind.COMMAND, "$token maps", ctx = space)
+        fun history(locked: Set<Long>) = logs.commandHistory(locked = locked).filter { it.startsWith(token) }
+        assertEquals(listOf("$token date", "$token maps"), history(setOf(77L)))
+        assertEquals(listOf("$token maps", "$token date", "$token open signal -s"), history(emptySet()))
+        // Another space being locked hides nothing of this one.
+        assertEquals(history(emptySet()), history(setOf(78L)))
+        // `history` marks each command with the space of its newest line.
+        val lines = logs.commandLines(LogRepository.HISTORY_LIMIT, emptySet()).filter { it.first.startsWith(token) }
+        assertEquals(listOf(77L, null, 77L), lines.map { it.second })
+    }
+
+    /** A command that names an app of a private space marks its typed line, and the lines it prints after, with the space. */
+    @Test
+    fun aMarkedCommandsLinesCarryTheSpace() {
+        val command = logs.add(LogKind.COMMAND, "$token open x -s")
+        logs.withCause(command) {
+            logs.add(LogKind.OUTPUT, "$token before")
+            logs.markCause(77L)
+            logs.add(LogKind.OUTPUT, "$token after")
+            logs.add(LogKind.OUTPUT, "$token own", ctx = LogContext.of(LogContext.USER to "0"))
+        }
+        logs.add(LogKind.OUTPUT, "$token later")
+        val serials = mine().associate { it.text to it.ctx.userSerial }
+        assertEquals(77L, serials["$token open x -s"])
+        assertEquals(null, serials["$token before"])
+        assertEquals(77L, serials["$token after"])
+        assertEquals(0L, serials["$token own"])
+        assertEquals(null, serials["$token later"])
+        // With no typed line, nothing is marked.
+        logs.markCause(77L)
+        logs.add(LogKind.OUTPUT, "$token alone")
+        assertEquals(null, mine().single { it.text == "$token alone" }.ctx.userSerial)
+    }
+
     /** An Undo that came too late changes nothing, and a purge never takes lines brought back. */
     @Test
     fun aPurgeLeavesWhatAnUndoBroughtBack() {

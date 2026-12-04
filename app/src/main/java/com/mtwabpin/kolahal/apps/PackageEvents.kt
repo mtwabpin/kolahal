@@ -274,12 +274,7 @@ class PackageEvents private constructor(private val context: Context) {
                 "installed" -> "+"; "updated" -> "↑"; else -> "−"
             }
             val pkg = nameOf(key)
-            val ctx = if (kind == "uninstalled") LogContext.of(LogContext.COPY to pkg)
-            else LogContext.of(
-                LogContext.PKG to pkg,
-                LogContext.USER to serialOf(key)?.toString(),
-                LogContext.COPY to pkg
-            )
+            val ctx = lineContext(kind, key)
             // Detail lines (the log view dims them): the package, then the version.
             LogRepository.Pending(
                 LogKind.INFO,
@@ -293,17 +288,15 @@ class PackageEvents private constructor(private val context: Context) {
         // A short history for the `installs` command.
         val history = (Json.parse(store.get(HISTORY) ?: "[]") as? List<*>).orEmpty()
             .filterIsInstance<Map<*, *>>()
-        val added = pending.map { mapOf("t" to it.ts, "text" to it.text) }
+        val added = pending.map { p -> mapOf<String, Any>("t" to p.ts, "text" to p.text) + (p.ctx.userSerial?.let { mapOf("u" to it) } ?: emptyMap()) }
         store.set(HISTORY, Json.stringify((added.reversed() + history).take(MAX_HISTORY)))
     }
 
-    /** Returns the history as (time, line) pairs, newest first. */
-    fun history(): List<Pair<Long, String>> =
-        (Json.parse(store.get(HISTORY) ?: "[]") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
-            .mapNotNull {
-                val t = (it["t"] as? Number)?.toLong() ?: return@mapNotNull null
-                t to (it["text"]?.toString() ?: return@mapNotNull null)
-            }
+    /** One event of [history]: when, its line, and its profile's serial (null for an event recorded without it). */
+    data class Row(val t: Long, val text: String, val serial: Long?)
+
+    /** Returns the history, newest first. */
+    fun history(): List<Row> = rows(store.get(HISTORY))
 
     private fun load(): Map<String, Pkg>? {
         val raw = store.get(SNAPSHOT) ?: return null
@@ -362,6 +355,28 @@ class PackageEvents private constructor(private val context: Context) {
         private const val RECHECK_AFTER_MS = 3_600_000L
 
         private fun serials(keys: Collection<String>) = keys.mapNotNull(::serialOf).toSet()
+
+        /**
+         * The context of the line for event [kind] of the app [key]. Each is marked with its profile,
+         * so a private space's lines hide while it is locked. An uninstalled app has no package to
+         * open, so its line names none.
+         */
+        internal fun lineContext(kind: String, key: String): LogContext {
+            val pkg = nameOf(key)
+            return LogContext.of(
+                LogContext.PKG to pkg.takeIf { kind != "uninstalled" },
+                LogContext.USER to serialOf(key)?.toString(),
+                LogContext.COPY to pkg,
+            )
+        }
+
+        /** The rows of a stored history ([json]), newest first. A row without a time or a line is skipped. */
+        internal fun rows(json: String?): List<Row> =
+            (Json.parse(json ?: "[]") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+                .mapNotNull {
+                    val t = (it["t"] as? Number)?.toLong() ?: return@mapNotNull null
+                    Row(t, it["text"]?.toString() ?: return@mapNotNull null, (it["u"] as? Number)?.toLong())
+                }
 
         /** Result of one comparison: lines to log (kind, key, app), what to keep, and when to check again. */
         internal data class Plan(

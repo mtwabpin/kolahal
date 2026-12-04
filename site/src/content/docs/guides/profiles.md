@@ -74,7 +74,10 @@ Kolahal shows what the phone's own launcher shows: none of the private space's a
 
 - They are in no list, the app selector, the suggestions, the pinned and most-used strip or `pins`, and nothing you type finds them.
 - `apps` shows one line in their place, **Private space is locked**. Tap it to unlock the space. `apps private` says the same.
-- Its lines in the log (launches, notifications, its apps in `apps`) are hidden too.
+- Its lines in the log (launches, notifications, its apps in `apps`, installs and uninstalls) are hidden too, and so is what
+  you typed for one of its apps, with what it printed. ↑, the suggestions from your history, `history` and `installs` leave
+  them out. Commands typed before version 0.5.31 aren't marked as the space's and still show: delete such a line to take it
+  out of the history.
 - What points at one of its apps still works: an alias (`open maps -s`), a line in the log, a widget's line. It offers to unlock the
   space, and Android asks for your lock. Kolahal then opens the app. A dialog asks first after a tap: **Unlock the private space?**
 - When you unlock it, everything comes back at once, pinned apps in their places.
