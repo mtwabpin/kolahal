@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -101,6 +102,15 @@ class EditorBarsTest {
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     /**
+     * The symbol bar's edges: the row that scrolls sideways with Undo in it. Undo's own bounds start a
+     * little lower, as an icon button is smaller than the row's 48 dp.
+     */
+    private fun symbolBar() = compose.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+                hasAnyDescendant(hasContentDescription("Undo"))
+    ).fetchSemanticsNode().boundsInRoot
+
+    /**
      * Find stays in the title row, and its bar opens at the bottom: under the code and the floating
      * button, right above the symbol bar, with the arrows in it. The replace row opens there too.
      */
@@ -113,11 +123,11 @@ class EditorBarsTest {
         val title = bounds("editor-title")
         val fab = bounds("editor-fab")
         val bar = bounds("findbar")
-        val undo = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
+        val symbols = symbolBar()
         assertTrue("the code and the button are between the title and the bar", title.bottom < fab.top && fab.bottom <= bar.top)
         assertTrue(
-            "the bar is right above the symbol bar: ${bar.bottom} and ${undo.top}",
-            bar.bottom <= undo.top + 1f && undo.top - bar.bottom < 4f
+            "the bar is right above the symbol bar: ${bar.bottom} and ${symbols.top}",
+            bar.bottom <= symbols.top + 1f && symbols.top - bar.bottom < 4f
         )
         for (name in listOf("Previous match", "Next match")) {
             compose.onNode(hasContentDescription(name) and hasAnyAncestor(hasTestTag("findbar"))).assertExists()
@@ -125,8 +135,7 @@ class EditorBarsTest {
         openReplace("pear")
         compose.waitForIdle()
         val opened = bounds("findbar")
-        val undoNow = compose.onNodeWithContentDescription("Undo").fetchSemanticsNode().boundsInRoot
-        assertTrue("with the replace row it still ends above the symbol bar", opened.bottom <= undoNow.top + 1f)
+        assertTrue("with the replace row it still ends above the symbol bar", opened.bottom <= symbolBar().top + 1f)
         assertTrue("the button moves above the taller bar", bounds("editor-fab").bottom <= opened.top)
     }
 
