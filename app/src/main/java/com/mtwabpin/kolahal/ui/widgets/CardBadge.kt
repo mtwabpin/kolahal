@@ -90,8 +90,7 @@ internal val BADGE_GAP = 8.dp
  * [content], one line of a card, with the card's [badge] at its end ([CardBadge]), in the layout's
  * flow: the badge never covers the content. The content is measured as it would be alone; when the
  * line can't hold it and the badge with [BADGE_GAP] between them, the badge goes and the content
- * keeps its room. Without a badge, [content] is drawn as it is, with nothing around it, so a card
- * without one draws as it always has.
+ * keeps its room. Without a badge, [content] is drawn as it is, with nothing around it.
  * - With [end], the badge is at the line's end, else right after the content.
  * - Both are centered on the line's height.
  */

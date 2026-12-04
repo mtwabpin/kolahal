@@ -306,8 +306,7 @@ internal fun otherInks(lines: List<ChartLines.Line>): List<SeriesInk> =
  *   first's. All share one scale, and a slot a point of the longest: each series ends at the last
  *   slot, so they line up at their newest point. The first keeps the wash, the dot and the marks;
  *   the others are lines without a wash, dashed and dotted. Bars stand in a group a slot, each at
- *   most [ChartLines.GROUP_BAR_DP] thick, the latest group in full color. Without [others], the
- *   plot is as it was.
+ *   most [ChartLines.GROUP_BAR_DP] thick, the latest group in full color.
  */
 @Composable
 internal fun Plot(

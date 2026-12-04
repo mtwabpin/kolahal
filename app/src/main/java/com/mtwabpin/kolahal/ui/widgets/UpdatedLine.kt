@@ -46,7 +46,7 @@ internal object UpdatedLine {
         else -> false
     }
 
-    /** A picture that covers its card ([BleedImageCard]): its chip has the line, as it always has. */
+    /** A picture that covers its card ([BleedImageCard]): its chip has the line. */
     private fun covers(spec: WidgetSpec.Image): Boolean = spec.fit != "fit"
 
     /** The looks that draw a card around its content (Plain, Tonal, an agenda's Now): the others are the content ([untitled]). */

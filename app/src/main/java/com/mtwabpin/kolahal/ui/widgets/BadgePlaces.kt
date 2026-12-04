@@ -17,7 +17,7 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * doesn't fit the layout: a line whose content fills it, a block of lines, something centered, a
  * column that must not get wider. Each lays the badge out beside the content, never over it, and
  * leaves the badge out when the content would lose room. Without a badge each draws its content as
- * it is, with nothing around it, so a card without one draws as it always has.
+ * it is, with nothing around it.
  */
 
 /**
