@@ -92,7 +92,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         title = { Text("Todo") },
         onBack = onClose,
         snackbar = snackbar,
-        actions = {
+        titleActions = {
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {

@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,13 +56,15 @@ internal const val PEEK_FADE_MS = 220
 private const val PEEK_HOLD_MS = 150L
 
 /**
- * The eye button in the top bar. Home shows while the user holds it. A tap ([onTap]) explains this.
- * - A Material icon button: it ripples and changes shape while pressed, and a screen reader hears a
- *   button. Its press, read from its interactions, is the hold.
+ * The eye button, at the bottom of the page. Home shows while the user holds it. A tap ([onTap]) explains this.
+ * - A Material icon button in the page's bar, beside its search: it ripples and changes shape while
+ *   pressed, and a screen reader hears a button. Its press, read from its interactions, is the hold.
+ * - [floating]: a small floating button at the bottom end instead, for a page with no bar (a
+ *   Settings page): a bar for the eye alone would be a row for one button.
  * - The tap at the end of a hold does nothing.
  */
 @Composable
-internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit) {
+internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier, floating: Boolean = false) {
     val interactions = remember { MutableInteractionSource() }
     val hold by rememberUpdatedState(onHold)
     // True once this press has shown home. A new press sets it back.
@@ -87,10 +90,17 @@ internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit) {
             }
         }
     }
-    IconButton(
+    if (floating) SmallFloatingActionButton(
+        onClick = { if (!held) onTap() },
+        interactionSource = interactions,
+        modifier = modifier,
+    ) {
+        Icon(painterResource(R.drawable.ic_visibility), contentDescription = "Hold to see the home screen")
+    } else IconButton(
         shapes = IconButtonDefaults.shapes(),
         onClick = { if (!held) onTap() },
         interactionSource = interactions,
+        modifier = modifier,
     ) {
         Icon(
             painterResource(R.drawable.ic_visibility),

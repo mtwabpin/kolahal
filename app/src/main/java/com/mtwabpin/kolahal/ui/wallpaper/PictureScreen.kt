@@ -157,7 +157,7 @@ private class Asking(val uri: Uri, val live: Boolean)
  * The composer (C1 in the drafts): the picture at the top in the phone's proportions, drawn live as the controls
  * change (a tap shows it on the whole screen); under it, scrolling, the scene's parameters (the picture's own:
  * home's stay as they are), Frame, Time of day and Arrangement where the scene has them, Dark or Light, and the size;
- * Save to gallery and Set as wallpaper pinned at the bottom, Share and Full screen in the top bar. While the picture is
+ * Save to gallery and Set as wallpaper pinned at the bottom, Share and Full screen above them. While the picture is
  * drawn at full size the buttons wait, and Back cancels it.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -317,10 +317,6 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             job?.cancel()
             onBack()
         },
-        actions = {
-            LabeledIconButton(R.drawable.ic_share, "Share", onShare, enabled = ready)
-            LabeledIconButton(R.drawable.ic_image, "Full screen", { full = true }, enabled = look != null && preview != null)
-        },
         pinned = {
             val high = (LocalConfiguration.current.screenHeightDp * 0.36f).dp
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
@@ -367,6 +363,11 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                // The page's actions, within reach, over its two buttons: there is no room beside them.
+                Row(Modifier.testTag("picture-actions")) {
+                    LabeledIconButton(R.drawable.ic_share, "Share", onShare, enabled = ready)
+                    LabeledIconButton(R.drawable.ic_image, "Full screen", { full = true }, enabled = look != null && preview != null)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val height = ButtonDefaults.MediumContainerHeight

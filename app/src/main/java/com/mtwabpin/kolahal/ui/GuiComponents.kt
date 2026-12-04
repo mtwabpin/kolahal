@@ -232,10 +232,12 @@ fun BackButton(onClick: () -> Unit) {
 }
 
 /**
- * A Material screen page with a large top bar and a list. The top bar has [title], [subtitle],
- * Back (calls [onBack]) and [actions]. It collapses as the list scrolls.
- * - [search] and [tabs] go in a bar at the bottom ([PageBar]): the search row, and the tab row
- *   under it. A page with neither has no bar. The floating button sits above the bar.
+ * A Material screen page with a large top bar and a list. The top bar has [title], [subtitle] and
+ * Back (calls [onBack]). It collapses as the list scrolls.
+ * - [search], [actions] and [tabs] go in a bar at the bottom, within reach of a thumb ([PageBar]):
+ *   the search and the actions in one row, and the tab row under it. A page with none of them has no bar.
+ * - [floatingActionButton] floats above the bar. On a page whose bar has only [actions], it sits at
+ *   the end of their row instead, so the bar is one short row.
  * - The list keeps the page's side margins, adds [top] and [bottom] padding beyond the bars, and
  *   spaces its rows with [verticalArrangement].
  * - [reverseLayout]: the list's first row is at the bottom, nearest the bar's search, and the rest
@@ -256,10 +258,10 @@ internal fun GuiListPage(
     subtitle: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
     search: (@Composable RowScope.() -> Unit)? = null,
     tabs: (@Composable () -> Unit)? = null,
-    floatingActionButton: @Composable () -> Unit = {},
+    floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     imePadding: Boolean = true,
     fade: (() -> Float)? = null,
@@ -272,6 +274,8 @@ internal fun GuiListPage(
     listModifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    // Only actions in the bar: the floating button joins their row, at its end.
+    val fabInBar = actions != null && search == null && tabs == null && floatingActionButton != null
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val surface = MaterialTheme.colorScheme.surface
     Scaffold(
@@ -289,7 +293,6 @@ internal fun GuiListPage(
                 title = title,
                 subtitle = subtitle,
                 navigationIcon = { BackButton(onBack) },
-                actions = actions,
                 scrollBehavior = scroll,
                 modifier = if (fade != null) Modifier.graphicsLayer {
                     alpha = fade()
@@ -298,11 +301,16 @@ internal fun GuiListPage(
         },
         bottomBar = {
             Column(if (fade != null) Modifier.graphicsLayer { alpha = fade() } else Modifier) {
-                if (search != null || tabs != null) PageBar(field = search, tabs = tabs)
+                if (search != null || actions != null || tabs != null) PageBar(
+                    field = search,
+                    actions = actions,
+                    end = if (fabInBar) floatingActionButton else null,
+                    tabs = tabs,
+                )
                 bottomBar()
             }
         },
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = { if (!fabInBar) floatingActionButton?.invoke() },
     ) { padding ->
         Column(Modifier.fillMaxSize()) {
             // With a pinned item, the bar padding goes above that item instead of inside the list.

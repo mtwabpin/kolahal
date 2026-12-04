@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -275,11 +276,16 @@ class UsageScreenTest {
         assertTrue("the timeline's header is shown", gone("Timeline"))
     }
 
-    /** Week shows Android's weeks in place of its days; Day brings them back. */
+    /** Week shows Android's weeks in place of its days; Day brings them back. The choice is in the bar at the bottom, under the list. */
     @Test
     fun switchingIntervals() {
         show(fake())
         compose.waitForText("Test App 1")
+        val choice = compose.onNode(hasTestTag("usage-interval WEEKS") and hasAnyAncestor(hasTestTag("page-bar")))
+        choice.assertExists()
+        val list = compose.onNodeWithTag("usage-list").fetchSemanticsNode().boundsInRoot
+        val at = choice.fetchSemanticsNode().boundsInRoot
+        assertTrue("the choice is at ${at.top} of ${list.bottom}", at.top > list.bottom * 2 / 3)
         compose.onNodeWithTag("usage-interval WEEKS").performClick()
         compose.waitForText("Week App")
         compose.waitFor("the days are gone") { gone("Test App 1") }

@@ -167,40 +167,45 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 MediumFlexibleTopAppBar(
                     title = { Text(if (editing == null) "New theme" else "Edit theme") },
                     navigationIcon = { BackButton(leave) },
-                    actions = {
-                        if (editing != null) {
-                            // Exports the saved theme. Unsaved changes are not in the file.
-                            LabeledIconButton(
-                                R.drawable.ic_download,
-                                "Export theme",
-                                onClick = { export.launch("$editing.json") })
-                            LabeledIconButton(
-                                R.drawable.ic_delete,
-                                "Delete theme",
-                                onClick = { confirmDelete = true })
-                        }
-                    },
                 )
             },
+            // At the bottom, within reach: Export and Delete (a saved theme), then Save and apply.
             bottomBar = {
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = {
-                        CustomThemes.save(context, name, draft.toMap())
-                        // If the theme was renamed, delete the old file and use the new name.
-                        if (editing != null && editing != name) CustomThemes.delete(
-                            context,
-                            editing
-                        )
-                        vm.setConfig(Keys.THEME, name)
-                        vm.closeScreen()
-                    },
-                    enabled = nameError == null,
-                    modifier = Modifier
+                Row(
+                    Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(16.dp),
-                ) { Text("Save and apply") }
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (editing != null) {
+                        // Exports the saved theme. Unsaved changes are not in the file.
+                        LabeledIconButton(
+                            R.drawable.ic_download,
+                            "Export theme",
+                            onClick = { export.launch("$editing.json") })
+                        LabeledIconButton(
+                            R.drawable.ic_delete,
+                            "Delete theme",
+                            onClick = { confirmDelete = true })
+                    }
+                    Button(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = {
+                            CustomThemes.save(context, name, draft.toMap())
+                            // If the theme was renamed, delete the old file and use the new name.
+                            if (editing != null && editing != name) CustomThemes.delete(
+                                context,
+                                editing
+                            )
+                            vm.setConfig(Keys.THEME, name)
+                            vm.closeScreen()
+                        },
+                        enabled = nameError == null,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Save and apply") }
+                }
             },
         ) { padding ->
             Column(

@@ -82,7 +82,7 @@ internal fun intervalLabel(level: Level): String = when (level) {
 /**
  * Usage (`gui usage`), in its window of its own ([UsageActivity]): Android's own usage buckets, as
  * Android keeps them ([AndroidBuckets]), in UTC. Back on the list closes the window ([onClose]).
- * - Day, Week, Month or Year picks Android's interval. A chart has a bar for each of its buckets,
+ * - Day, Week, Month or Year, in the bar at the bottom, picks Android's interval. A chart has a bar for each of its buckets,
  *   the oldest first: its screen-on time. A tap on a bar picks that bucket; the newest is picked first.
  * - Under the chart, the picked bucket: its range, its screen-on time, unlocks, screen-ons and
  *   screen-off time; then its apps by time in front, the [AndroidBuckets.TOP] first, and "All N apps",
@@ -194,8 +194,9 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
 }
 
 /**
- * The list: the line under the title, the interval picker, the chart of [shown]'s buckets, then the
- * picked [bucket]: its numbers, its apps ([use] has their opens) and, for a day, its timeline. Without
+ * The list: the line under the title, the chart of [shown]'s buckets, then the
+ * picked [bucket]: its numbers, its apps ([use] has their opens) and, for a day, its timeline. The
+ * interval picker is in the bar at the bottom. Without
  * usage access ([granted]) what the screen shows with it, and the button that asks for it ([onAsk]).
  */
 @Composable
@@ -216,7 +217,21 @@ private fun UsageList(
     onAsk: () -> Unit,
     onBack: () -> Unit,
 ) {
-    CommandScreen(title = { Text("Usage") }, onBack = onBack) { padding ->
+    CommandScreen(
+        title = { Text("Usage") },
+        onBack = onBack,
+        // Day, Week, Month and Year, at the bottom within reach. Without usage access there is nothing to pick.
+        actions = if (granted) {
+            {
+                ConnectedChoices(
+                    Level.entries.map { it.name },
+                    level.name,
+                    tagPrefix = "usage-interval ",
+                    label = { intervalLabel(Level.valueOf(it)) },
+                ) { onLevel(Level.valueOf(it)) }
+            }
+        } else null,
+    ) { padding ->
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
@@ -238,16 +253,6 @@ private fun UsageList(
                     AccessNeeded(Accesses.USAGE, { onAsk() }, Modifier.padding(horizontal = 16.dp))
                 }
                 return@LazyColumn
-            }
-            item(key = "interval") {
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    ConnectedChoices(
-                        Level.entries.map { it.name },
-                        level.name,
-                        tagPrefix = "usage-interval ",
-                        label = { intervalLabel(Level.valueOf(it)) },
-                    ) { onLevel(Level.valueOf(it)) }
-                }
             }
             when {
                 shown == null -> item(key = "loading") { ListLoading() }

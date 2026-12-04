@@ -157,6 +157,17 @@ class SettingsScreenTest {
         }
     }
 
+    /** The eye floats at the bottom end of a page that has it, within reach of a thumb, and a page without it has no bar. */
+    @Test
+    fun theEyeIsAtTheBottom() {
+        show("look")
+        val eye = compose.onNodeWithContentDescription("Hold to see the home screen").fetchSemanticsNode().boundsInRoot
+        val (frame, width) = with(compose.density) { 700.dp.toPx() to 360.dp.toPx() }
+        assertTrue("the eye is at ${eye.top} of $frame", eye.top > frame * 3 / 4)
+        assertTrue("the eye is at ${eye.left} of $width", eye.left > width / 2)
+        compose.onNodeWithTag("page-bar").assertDoesNotExist()
+    }
+
     /** Settings → Commands: a switch for each command that can be turned off; a tap writes commands.off. */
     @Test
     fun theCommandsPageTurnsCommandsOffAndOn() {
