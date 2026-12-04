@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -849,6 +850,24 @@ class FeedReaderScreenTest {
         Thread.sleep(500)
         compose.onNode(inPreview("1 of 3")).assertIsDisplayed()
         compose.onNode(inPreview("KR Kilo 1")).assertIsDisplayed()
+    }
+
+    /**
+     * With more items than the page has read (100 at a time), the preview's place doesn't claim a
+     * total: "1 of 100+". Paged near the end of what was read, the next items are read, as scrolling
+     * there does, and the place counts them all: "86 of 120".
+     */
+    @Test
+    fun thePreviewCountsOnlyWhatItKnows() {
+        val f = feed("KR Papa", unread = 120)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Papa 1")
+        row("KR Papa 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 100+"))
+        // To the 86th at once, as a screen reader's scroll does: the list behind stays at its top.
+        compose.onNode(hasTestTag(PREVIEW_PAGER_TAG)).performScrollToIndex(85)
+        compose.waitForNode(inPreview("86 of 120"))
+        compose.onNode(inPreview("KR Papa 86")).assertIsDisplayed()
     }
 
     /**

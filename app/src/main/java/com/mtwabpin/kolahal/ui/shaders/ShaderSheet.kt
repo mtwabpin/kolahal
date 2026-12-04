@@ -203,8 +203,12 @@ internal fun OnSettled(pager: PagerState, onSettled: (Int) -> Unit) {
     }
 }
 
-/** Where a sheet's item is in its list, for page [page] of [count]: "3 of 40". */
-internal fun placeOf(page: Int, count: Int): String = "${page + 1} of $count"
+/**
+ * Where a sheet's item is in its list, for page [page] of [count]: "3 of 40". With [more], the list
+ * goes on past the [count] items read so far: "3 of 100+".
+ */
+internal fun placeOf(page: Int, count: Int, more: Boolean = false): String =
+    "${page + 1} of $count" + if (more) "+" else ""
 
 /** A sheet's [place] in its list ([placeOf]), as a shader's sheet shows it under the name. */
 @Composable
