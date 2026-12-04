@@ -44,6 +44,7 @@ The old names still work in `config`, which tells you the new name. Older backup
 | `header.device` | removed in 0.4.14: `fetch` shows `name@device` |
 | `header.status` | removed in 0.4.14: a script's status line shows at the top after you [pin the script](/getting-started/basics/#the-pinned-header) |
 | `header.autohide`, `header.icons`, `header.compact.*` | removed in 0.4.14: the header is one line with icons, and it looks the same all the time |
+| `feeds.notify` | removed in 0.5.32: each feed has its own choice, `feed notify <id> on` or its settings on the [Feeds tab](/guides/feeds/#feeds-tab) |
 
 The `theme` and `font` commands didn't change.
 :::
