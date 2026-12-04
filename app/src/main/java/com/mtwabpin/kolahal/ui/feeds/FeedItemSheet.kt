@@ -79,8 +79,11 @@ internal fun FeedItemSheet(
     onToggleSaved: (FeedItem) -> Unit,
 ) {
     val context = LocalContext.current
-    val pager = rememberPagerState(initialPage = items.indexOfFirst { it.id == shown }.coerceAtLeast(0)) { items.size }
+    // The pager's count, its keys and its pages all read this one state. The sheet is composed apart
+    // from the page that passes [items], sometimes before it in a frame: read as plain values, the
+    // count could be the new list's while the keys were still the old one's.
     val current by rememberUpdatedState(items)
+    val pager = rememberPagerState(initialPage = items.indexOfFirst { it.id == shown }.coerceAtLeast(0)) { current.size }
     // The newest by identity: two references to one function are equal, yet each holds the caller's
     // values of its time.
     val show = remember { mutableStateOf(onShow, referentialEqualityPolicy()) }.apply { value = onShow }
@@ -104,15 +107,14 @@ internal fun FeedItemSheet(
         OnSettled(pager) { page -> current.getOrNull(page)?.let { show.value(it) } }
         SheetPager(
             pager,
-            key = { items[it].id },
+            key = { current[it].id },
             // All the room the sheet has, whatever the item: the sheet is as tall when a swipe brings a
             // longer or a shorter one, so it doesn't change its size under the finger.
             modifier = Modifier
                 .fillMaxHeight()
                 .testTag(PREVIEW_PAGER_TAG),
         ) { page ->
-            val item = items[page]
-            ItemPreview(item, feeds[item.feedId], now, placeOf(page, items.size))
+            current.getOrNull(page)?.let { item -> ItemPreview(item, feeds[item.feedId], now, placeOf(page, current.size)) }
         }
     }
 }
