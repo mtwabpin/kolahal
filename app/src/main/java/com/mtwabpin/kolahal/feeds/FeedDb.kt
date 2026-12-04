@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.mtwabpin.kolahal.data.Singleton
+import com.mtwabpin.kolahal.data.hasColumn
 
 /**
  * Feed subscriptions and their fetched items.
@@ -126,11 +127,6 @@ class FeedDb private constructor(context: Context) :
             "comments" to "INTEGER",
             "published" to "INTEGER",
         )
-
-        private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
-            db.rawQuery("PRAGMA table_info($table)", null).use { c ->
-                generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
-            }
 
         /** Items kept per feed, saved ones not counted. The oldest read items are deleted first; saved ones never. */
         const val MAX_ITEMS_PER_FEED = 300
