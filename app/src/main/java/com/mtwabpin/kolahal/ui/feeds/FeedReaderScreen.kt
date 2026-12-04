@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -469,7 +470,8 @@ private fun FeedChips(
         if (i >= 0) chips.animateScrollToItem(i + FIXED_CHIPS)
     }
     Column {
-        Surface(color = BottomAppBarDefaults.containerColor) {
+        // With three-button navigation the page's color is behind the buttons, as under PageBar.
+        Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.navigationBarScrim()) {
             LazyRow(
                 state = chips,
                 contentPadding = PaddingValues(horizontal = 16.dp),
