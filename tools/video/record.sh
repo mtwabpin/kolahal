@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The screen recordings of the preview video (docs/release/video.org → The shot list), one file per
+# The screen recordings of the preview video (docs/release/video.org → The chapters), one file per
 # part, taken on the emulator. A record that runs: run it again with another theme or after the app
 # changes, look at every take's sheet, and fix what drifts (a row that moved, a wait too short).
 #

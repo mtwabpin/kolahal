@@ -21,7 +21,7 @@
 # Writes build/video/kolahal-<cut>[-2160p|-phone|-framed].<mp4|webm> and kolahal-<cut>.srt, and its
 # pieces under build/video/work/ (kept, so a second run only redoes what changed).
 # The recordings: build/video/recordings/<chapter id>.mp4 (or .webm); RECORDINGS=<folder> reads
-# them from another folder (tools/video/stand-ins.sh makes stand-ins from the store's captures).
+# them from another folder.
 # A recording that is missing becomes a plain screen with the chapter's name, and the run says so.
 # VIDEO_DIR=<folder> puts everything in another folder than build/video/.
 #
