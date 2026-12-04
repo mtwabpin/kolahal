@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.terminal.LivePreview
@@ -43,18 +45,22 @@ internal fun LivePreviewBand(live: LivePreview?) {
 /**
  * Tells the user that Kolahal is not the phone's home app, in the same kind of band.
  * A tap ([onClick]) asks Android to make Kolahal the home app. The band goes away once it is.
+ * "Tap to make it" is joined by no-break spaces, so on a narrow screen it goes to a second line whole.
  */
 @Composable
 internal fun DefaultHomeBand(visible: Boolean, onClick: () -> Unit) =
     PromptBand(
         visible,
-        "Kolahal isn't your home app  ·  Tap to make it",
+        "Kolahal isn't your home app  ·  Tap to make it",
         "default-home",
         onClick,
         "make Kolahal the home app"
     )
 
-/** A band right above the prompt, in the theme's solid color, that slides in and out. */
+/**
+ * A band right above the prompt, in the theme's solid color, that slides in and out. One that
+ * takes a tap ([onClick]) is at least 48 dp tall and wraps onto two lines when it must.
+ */
 @Composable
 private fun PromptBand(
     visible: Boolean,
@@ -71,6 +77,7 @@ private fun PromptBand(
         Box(
             Modifier
                 .fillMaxWidth()
+                .then(if (onClick != null) Modifier.heightIn(min = 48.dp) else Modifier)
                 .background(Term.prompt)
                 .then(
                     if (onClick != null) Modifier.clickable(
@@ -87,7 +94,8 @@ private fun PromptBand(
                 text,
                 color = Term.bg,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
+                textAlign = if (onClick != null) TextAlign.Center else TextAlign.Unspecified,
+                maxLines = if (onClick != null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
