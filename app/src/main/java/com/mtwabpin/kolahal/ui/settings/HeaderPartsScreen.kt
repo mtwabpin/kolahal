@@ -281,7 +281,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     GuiTheme {
         GuiListPage(
             title = { Text("Arrange the header") },
-            subtitle = { Text("Drag a module by its handle. Tap a module for its settings.") },
+            subtitle = { Text("Drag a module by its handle. Tap a module for its settings") },
             onBack = vm::closeScreen,
             pinned = { HeaderPreview(vm) },
             state = list,
