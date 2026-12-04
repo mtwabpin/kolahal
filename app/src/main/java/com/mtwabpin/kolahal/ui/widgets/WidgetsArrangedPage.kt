@@ -758,7 +758,7 @@ internal const val EDGE_HOLD_MS = 700L
 /**
  * The corner of [w]'s outline in Arrange widgets (its shadow while held, where it lands, its border):
  * one of Kolahal's cards has the corners widgets.corners gives ([corners]), Split's tiles too, unless
- * it is one shape ([oneShape], as the card tells: [LocalOneShape]). Else 28 dp, as an app's widget always has.
+ * it is one shape ([oneShape], as the card tells: [LocalOneShape]). Else 28 dp, as every app's widget has.
  * The card's own corner depends on its box ([CardCorners.outline]): 24 dp on a small card, read from
  * its width [widthDp] and its height, as the card measures them ([WidgetSizes.box]). A script's card
  * in Split is its tiles; a built-in card's own look is drawn on a Plain card.

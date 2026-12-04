@@ -82,7 +82,7 @@ import java.time.ZoneOffset
  * It is a tool: the pictures are for looking at the cards beside a design mockup. It checks only
  * that each picture was made.
  *
- * - The cards have the example content of the widgets mockup (docs/widgets-design.org), as far as
+ * - The cards have the example content of the widgets mockup, as far as
  *   a card's description can carry it.
  * - A built-in card is made by the code that makes it on the page ([OwnCards], [BatteryCards]),
  *   so it has what the real card has, and no more.

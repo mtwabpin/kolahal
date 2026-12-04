@@ -459,8 +459,7 @@ private fun targetFitsAfter(spec: WidgetSpec.Stat, target: String, style: TextSt
 /**
  * A stat's bar at [progress] in [color] ([LevelBar]). Past its target ([StatTarget.over]) it is
  * full, with a mark 2 dp wide in [mark] (the card's text color) where the target was, and a little
- * of the bar cleared at each side of it so it reads on the bar. Not past it, it is the bar as it
- * always was.
+ * of the bar cleared at each side of it so it reads on the bar. Not past it, it is the plain bar.
  */
 @Composable
 internal fun StatBar(

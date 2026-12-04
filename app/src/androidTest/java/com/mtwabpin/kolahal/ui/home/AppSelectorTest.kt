@@ -122,7 +122,7 @@ class AppSelectorTest {
         return launched
     }
 
-    /** Plan C: a slow slide aims, an app per selector.aim dp, where a glide would run through many more. */
+    /** A slow slide aims, an app per selector.aim dp, where a glide would run through many more. */
     @Test
     fun aSlowSlideAims() {
         val list = apps.apps.value
@@ -169,7 +169,7 @@ class AppSelectorTest {
         return launched
     }
 
-    /** Plan F: with the strip at the bottom of the edge, favorites come last, where the thumb rests; elsewhere first. */
+    /** With the strip at the bottom of the edge, favorites come last, where the thumb rests; elsewhere first. */
     @Test
     fun favoritesSitWhereTheThumbRests() {
         val list = apps.apps.value.filter { !it.hidden }
@@ -229,7 +229,7 @@ class AppSelectorTest {
         compose.onAllNodesWithTag("app-selector-icon", useUnmergedTree = true)
             .fetchSemanticsNodes().size
 
-    /** Plan E: with selector.icons on (the default), each row starts with the app's icon; off, none. */
+    /** With selector.icons on (the default), each row starts with the app's icon; off, none. */
     @Test
     fun rowsShowIconsWhenTurnedOn() {
         show(left = false, position = "bottom", icons = true)
@@ -358,7 +358,7 @@ class AppSelectorTest {
         row("Photos").assert(hasContentDescription("Photos, private space"))
     }
 
-    /** Plan B: holding still while picking launches the app once its row has filled, without lifting. */
+    /** Holding still while picking launches the app once its row has filled, without lifting. */
     @Test
     fun holdingStillLaunchesTheApp() {
         show(left = false, position = "bottom")
@@ -414,7 +414,7 @@ class AppSelectorTest {
     private fun height(tag: String) =
         compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
 
-    /** Plan A: with gesture navigation only the middle 200dp of the strip starts the selector, and the handle shows it. */
+    /** With gesture navigation only the middle 200dp of the strip starts the selector, and the handle shows it. */
     @Test
     fun withGestureNavigationOnlyTheMiddleStarts() {
         show(left = false, position = "bottom", backGesture = true)
