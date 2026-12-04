@@ -141,8 +141,12 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    for its version. The branch stays, for fixes to that version's scripts.
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
-   =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and a line in the Blog group of the sidebar
-   (=site/astro.config.mjs=), above the RSS feed's line, which stays last. A page under =blog/= with a
+   =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and =prev: false= in its front matter. Its line
+   goes first in the Blog group of the sidebar (=site/astro.config.mjs=): the group is newest first,
+   the RSS feed's line stays last, and the oldest post keeps =next: false=. Starlight's Previous and
+   Next links follow the sidebar's order, so a post's Next opens the post below it; without
+   =prev: false= the newest post's Previous would open the last Reference page, and a line put just
+   above the feed's would give the new post a Next that opens the feed. A page under =blog/= with a
    =date= is in the blog's RSS feed (=blog/rss.xml=) with its title and description, by that alone.
    It goes out with a push of the branch to master, after the tag: that
    push carries the website and the docs only.
