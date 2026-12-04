@@ -127,6 +127,26 @@ class FeedRemoveTest {
         assertEquals(f.id, repo.add(f.url).id)
     }
 
+    /**
+     * A new subscription doesn't notify until its own switch is turned on, and a removed feed that
+     * notified comes back as a new subscription does, not notifying.
+     */
+    @Test
+    fun aNewSubscriptionDoesntNotify() {
+        val f = feed("quiet")
+        assertFalse(f.notify)
+        assertFalse(repo.byId(f.id)!!.notify)
+        repo.setNotify(f.id, true)
+        assertTrue(repo.byId(f.id)!!.notify)
+
+        items(f, 1, saved = setOf("g1"))
+        repo.remove(f.id)
+        val back = repo.add(f.url)
+        repo.setEnabled(back.id, false)
+        assertEquals(f.id, back.id)
+        assertFalse(back.notify)
+    }
+
     /** A feed moved to a removed feed's address takes its saved items. */
     @Test
     fun movingToARemovedFeedsAddressTakesItsSavedItems() {
