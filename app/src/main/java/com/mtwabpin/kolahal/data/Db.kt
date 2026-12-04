@@ -175,11 +175,6 @@ class Db internal constructor(context: Context, name: String) :
         db.execSQL("UPDATE notes SET updated = created WHERE updated IS NULL")
     }
 
-    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
-        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
-            generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
-        }
-
     /**
      * Per-script access switches (schema version 4, [com.mtwabpin.kolahal.script.ScriptAccess]).
      * Before this, switching a script on allowed everything it declared with `@uses`. Scripts that
@@ -229,3 +224,9 @@ class Db internal constructor(context: Context, name: String) :
 /** The number that [sql] returns (a count, the largest id): its first row's first column, or 0 if there is no row. */
 fun SQLiteDatabase.number(sql: String, vararg args: String): Long =
     rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
+/** Whether [table] has a column named [column]. The upgrade steps check it, so each is safe to run twice. */
+internal fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+    db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
+    }
