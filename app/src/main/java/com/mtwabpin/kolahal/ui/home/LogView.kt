@@ -300,7 +300,7 @@ fun LogLine(
      * defaults, they trade with the page order). A side that does nothing takes no drag that way.
      */
     swipes: LineSwipes,
-    /** A swipe past a third of the width that does something on the line ([swipeDoes]). */
+    /** A swipe far enough for what it does ([LineSwipe.limit]) that does something on the line ([swipeDoes]). */
     onSwipe: (LogEntry, LineSwipe) -> Unit,
     /** Whether a swipe does something on a line: run needs a command, fresh a line shown above it. */
     swipeDoes: (LogEntry, LineSwipe) -> Boolean,
@@ -314,7 +314,7 @@ fun LogLine(
     val entry = model.entry
     val body = model.body
     // Swipe right to copy, left to delete (the terminal offers Undo), or what [swipes] says.
-    // The swipe must pass a third of the width.
+    // A delete or a run must pass a third of the width; a copy, a star or a fresh a short way ([LineSwipe.limit]).
     val swipe = remember { androidx.compose.animation.core.Animatable(0f) }
     val currentEntry by androidx.compose.runtime.rememberUpdatedState(entry)
     val currentOnSwipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
@@ -459,11 +459,11 @@ fun LogLine(
                     detectLineSwipe(
                         takes = { dx -> swipes.takes(dx, ::does) },
                         onDragEnd = {
-                            val limit = rowWidth / 3f
                             swipeScope.launch {
                                 val s = swipe.value
                                 val e = currentEntry
                                 val act = swipes.toward(s)
+                                val limit = act.limit(rowWidth.toFloat(), 1.dp.toPx())
                                 when {
                                     kotlin.math.abs(s) <= limit || !currentSwipeDoes(e, act) -> swipe.animateTo(0f)
                                     act == LineSwipe.DELETE -> {

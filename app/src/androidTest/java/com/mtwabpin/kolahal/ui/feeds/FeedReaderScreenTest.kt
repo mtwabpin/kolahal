@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -541,6 +542,27 @@ class FeedReaderScreenTest {
             useUnmergedTree = true,
         ).fetchSemanticsNodes().first().boundsInRoot.left
         assertEquals("a title starts where its line does", left("KR Golf"), left("KR Golf 1"), 1f)
+    }
+
+    /**
+     * A short swipe is enough, each way: 48 dp, slowly, marks an item read and saves another. Both
+     * are taken back by the same swipe.
+     */
+    @Test
+    fun aShortSwipeIsEnough() {
+        val f = feed("KR Hotel", unread = 2)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Hotel 2")
+        row("KR Hotel 1").performTouchInput {
+            swipe(center, center.copy(x = center.x - 48.dp.toPx()), durationMillis = 900)
+        }
+        compose.waitFor("read by a short swipe") { repo.unreadCount(f.id) == 1 }
+        row("KR Hotel 2").performTouchInput {
+            swipe(center, center.copy(x = center.x + 48.dp.toPx()), durationMillis = 900)
+        }
+        compose.waitFor("saved by a short swipe") {
+            repo.items(f.id, limit = 10, savedOnly = true).size == 1
+        }
     }
 
     /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */

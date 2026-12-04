@@ -122,6 +122,27 @@ class LineSwipesTest {
     }
 
     /** Run needs the line's command, as the menu's Run again does: on any other line it does nothing. */
+    /**
+     * A delete and a run need a third of the line's width. The others are easy to take back and
+     * need a short way, the same on every screen, and never more than the long way.
+     */
+    @Test
+    fun onlyADeleteAndARunNeedTheLongSwipe() {
+        val width = 1080f
+        val density = 2.625f
+        for (act in listOf(LineSwipe.DELETE, LineSwipe.RUN)) {
+            assertTrue("$act", act.long)
+            assertEquals("$act", 360f, act.limit(width, density), 0.01f)
+        }
+        for (act in listOf(LineSwipe.COPY, LineSwipe.STAR, LineSwipe.FRESH)) {
+            assertFalse("$act", act.long)
+            assertEquals("$act", SHORT_SWIPE_DP * density, act.limit(width, density), 0.01f)
+        }
+        assertEquals(32f, SHORT_SWIPE_DP, 0f)
+        // A line narrower than three short ways: the short way is the long one.
+        assertEquals(60f, LineSwipe.COPY.limit(180f, density), 0.01f)
+    }
+
     @Test
     fun runOnlyOnALineWithACommand() {
         val output = line("Battery 81%")

@@ -14,7 +14,8 @@ import com.mtwabpin.kolahal.widgets.WidgetPage
  * What a swipe on a log line does (`log.swipe-left`, `log.swipe-right`), in the GUI log, the TTY log and a
  * search's results. Pure, so the rules are tested on the JVM (LineSwipesTest).
  * - The line shows the action's icon and word behind it while it moves ([label]), a delete in the error color.
- * - Past a third of the width it acts. A delete slides the line out; the others let it spring back.
+ * - A delete or a run acts past a third of the width; the others, which are easy to take back, past
+ *   [SHORT_SWIPE_DP] ([limit]). A delete slides the line out; the others let it spring back.
  * - An action that does nothing on a line (run on a line without a command) draws nothing there and does nothing,
  *   and the line doesn't take the drag: home's pager turns the page ([LineSwipes.takes]).
  * - none: the line doesn't move that way, and the drag goes to what is under the line (home's pager turns the page).
@@ -29,6 +30,19 @@ enum class LineSwipe(val id: String, private val glyph: String, private val word
 
     /** Drawn in the error color, as Delete line is in the menu. */
     val destructive: Boolean get() = this == DELETE
+
+    /**
+     * Needs the long swipe, a third of the line's width: a delete, and a run, which runs a command
+     * again. Neither is taken back by swiping again. The others need only [SHORT_SWIPE_DP].
+     */
+    val long: Boolean get() = this == DELETE || this == RUN
+
+    /**
+     * How far a line [width] pixels wide must move before a swipe does this, in pixels, with [density]
+     * pixels to a dp. The short one is never more than the long one, on a narrow line.
+     */
+    fun limit(width: Float, density: Float): Float =
+        if (long) width / 3f else minOf(SHORT_SWIPE_DP * density, width / 3f)
 
     /**
      * Whether it does something on [entry]: run needs the line's command (as the menu's Run again), none never
@@ -70,6 +84,12 @@ enum class LineSwipe(val id: String, private val glyph: String, private val word
             entry.ctx.command ?: entry.text.takeIf { entry.kind == LogKind.COMMAND }
     }
 }
+
+/**
+ * How far a row moves, in dp, before a swipe that is easy to take back acts: a log line's copy, star
+ * and fresh ([LineSwipe.limit]), and a feed item's read and saved.
+ */
+const val SHORT_SWIPE_DP = 32f
 
 /**
  * What a swipe each way does on a log line: [left] and [right] as the finger moves, on the screen.

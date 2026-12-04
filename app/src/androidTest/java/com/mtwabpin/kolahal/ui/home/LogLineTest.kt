@@ -269,7 +269,7 @@ class LogLineTest {
         }
     }
 
-    /** Swiped right past a third of its width, a line is copied, and goes back in place. */
+    /** Swiped right across, a line is copied, and goes back in place. */
     @Test
     fun aSwipeRightCopies() {
         val e = entry("swipe me")
@@ -450,12 +450,39 @@ class LogLineTest {
         assertTrue(tapped.isEmpty())
     }
 
-    /** A swipe short of a third moves the line, does nothing, and the line goes back. */
+    /** A swipe toward delete short of a third moves the line, does nothing, and the line goes back. */
     @Test
-    fun aShortSwipeDoesNothing() {
+    fun aShortSwipeDoesNotDelete() {
+        val e = entry("swipe me")
+        show { Line(row(e)) }
+        line(e).performTouchInput { down(center); moveBy(Offset(-width / 5f, 0f)) }
+        compose.waitUntil(5_000) { bounds(e).left < 0.dp }
+        line(e).performTouchInput { up() }
+        staysPut()
+        assertTrue("tapped $tapped", tapped.isEmpty())
+        compose.waitUntil(5_000) { bounds(e).left == 0.dp }
+    }
+
+    /** A copy is easy to take back: the same short swipe, a fifth of the width, copies. */
+    @Test
+    fun aShortSwipeCopies() {
         val e = entry("swipe me")
         show { Line(row(e)) }
         line(e).performTouchInput { down(center); moveBy(Offset(width / 5f, 0f)) }
+        compose.waitUntil(5_000) { bounds(e).left > 0.dp }
+        line(e).performTouchInput { up() }
+        compose.waitUntil(5_000) { copied.isNotEmpty() }
+        assertEquals(listOf(e), copied.toList())
+        assertTrue(deleted.isEmpty())
+        compose.waitUntil(5_000) { bounds(e).left == 0.dp }
+    }
+
+    /** A swipe toward copy that moves the line less than the short way does nothing. */
+    @Test
+    fun aVeryShortSwipeDoesNothing() {
+        val e = entry("swipe me")
+        show { Line(row(e)) }
+        line(e).performTouchInput { down(center); moveBy(Offset(viewConfiguration.touchSlop + 16.dp.toPx(), 0f)) }
         compose.waitUntil(5_000) { bounds(e).left > 0.dp }
         line(e).performTouchInput { up() }
         staysPut()

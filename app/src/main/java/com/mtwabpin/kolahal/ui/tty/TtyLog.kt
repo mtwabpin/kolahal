@@ -592,7 +592,7 @@ internal class TtyLineCalls(
  * - A tap goes to the target under the finger, or the nearest one within reach, else the line.
  *   While pressed, the target (or the whole line) is on the surface color.
  * - A swipe slides it by whole cells and uncovers what it does ("⧉ Copy", "✕ Delete", [LineSwipe.label]);
- *   past a third of the width it does it, as in the GUI ([swipes]: a side that is none, or does nothing on the line, takes no drag).
+ *   far enough for what it does ([LineSwipe.limit]) it does it, as in the GUI ([swipes]: a side that is none, or does nothing on the line, takes no drag).
  * - TalkBack reads it as one row (what [LineModel.spoken] says), with its links, buttons, fold,
  *   and what its swipes do (Copy, Delete) as actions. Buttons, apps and the fold are also nodes of their own, where
  *   they show, so switch access reaches them.
@@ -653,11 +653,11 @@ private fun TtyLineRow(
                     takes = { dx -> swipes.takes(dx, ::does) },
                     onDragEnd = {
                         val width = size.width
-                        val limit = width / 3f
                         scope.launch {
                             val s = swipe.value
                             val e = current.model.entry
                             val does = swipes.toward(s)
+                            val limit = does.limit(width.toFloat(), 1.dp.toPx())
                             when {
                                 abs(s) <= limit || !currentCalls.swipeDoes(e, does) -> swipe.animateTo(0f)
                                 does == LineSwipe.DELETE -> {
