@@ -1039,6 +1039,9 @@ Notice that the ViewModel never "receives" =hi=. Steps 3 to 5 write to the datab
 4. A long-press calls =state.showMenu(...) { vm.actionsFor(e) }= ([[src:ui/home/HomeState.kt::fun showMenu(][HomeState.showMenu]]): the
    ViewModel returns a list of =LogAction=s (full words, short words, icon, place + lambda), built
    off the main thread, and the View draws them as an =ActionSheet= (or a =TtySheet= on the grid).
+   Every home sheet, the quick actions too, goes through =HomeState.open=: with the on-screen
+   keyboard up, it puts the keyboard away and opens the sheet once it is gone (400 ms at most), so
+   the two never move at once; a newer ask during that wait replaces the earlier one.
    The ViewModel decides /what/ actions exist and where each belongs (the row every line has, or
    the group of the script, app or link it is about: =ActionPlace=); the View decides /how/ they
    look (=MenuLayout=: a heading and chips for each group, then the row of icons last, nearest the

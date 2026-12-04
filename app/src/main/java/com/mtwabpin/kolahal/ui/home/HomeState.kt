@@ -33,6 +33,8 @@ import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
 import com.mtwabpin.kolahal.ui.ActionMenu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -132,6 +134,11 @@ internal class HomeState(
     val scroll: LogScroll,
     val folds: FoldState,
     private val scope: CoroutineScope,
+    /**
+     * Puts the on-screen keyboard away and returns once it is gone, or after a short timeout. Does
+     * nothing when it is down already. A sheet opens only after it ([open]).
+     */
+    private val keyboardDown: suspend () -> Unit = {},
 ) {
     val focus = FocusRequester()
 
@@ -173,11 +180,32 @@ internal class HomeState(
         swipeNotes++
     }
 
+    /** The sheet [open] is waiting to show: a newer ask cancels it, so the last one wins. */
+    private var opening: Job? = null
+
     /**
-     * Opens a menu titled [title]. The menu's actions ask the system for an app's shortcuts, so
-     * [build] runs off the main thread, and the menu shows when they are ready. The menu is set on
-     * the main thread: a test's effects run unconfined, so set where [build] ended, the sheet's
-     * dialog could be composed on the IO thread, which can't make one.
+     * Opens the sheet [build] makes, once the on-screen keyboard is down ([keyboardDown]). A sheet is
+     * a window of its own that takes the focus, and Android hides the keyboard when it does: both
+     * moving at once made the sheet and home jump. So the keyboard goes first, then the sheet slides
+     * up once. [build] runs while the keyboard goes. A sheet asked for during the wait replaces the
+     * earlier ask, so two taps open one sheet. The keyboard stays down when the sheet closes.
+     *
+     * The menu is set on the main thread: a test's effects run unconfined, so set where [build]
+     * ended, the sheet's dialog could be composed on the IO thread, which can't make one.
+     */
+    fun open(build: suspend () -> ActionMenu) {
+        opening?.cancel()
+        opening = scope.launch {
+            val made = async { build() }
+            keyboardDown()
+            val shown = made.await()
+            withContext(Dispatchers.Main.immediate) { menu = shown }
+        }
+    }
+
+    /**
+     * Opens a menu titled [title] ([open]). The menu's actions ask the system for an app's shortcuts,
+     * so [build] runs off the main thread, and the menu shows when they are ready.
      */
     fun showMenu(
         title: String,
@@ -186,11 +214,9 @@ internal class HomeState(
         detail: String? = null,
         build: () -> List<LogAction>
     ) {
-        scope.launch {
+        open {
             val actions = withContext(Dispatchers.IO) { build() }
-            withContext(Dispatchers.Main.immediate) {
-                menu = ActionMenu(title, actions, id, url = url, detail = detail)
-            }
+            ActionMenu(title, actions, id, url = url, detail = detail)
         }
     }
 }
@@ -206,11 +232,13 @@ internal fun rememberHomeState(
     onJumpDone: () -> Unit,
     onAtNewest: () -> Unit,
     onLoadOlder: () -> Unit,
+    /** The [HomeState]'s keyboardDown. Taken once, so it must read the current keyboard itself. */
+    keyboardDown: suspend () -> Unit = {},
 ): HomeState {
     val scroll = rememberLogScroll(rows, jumpTo, onJumpDone, onAtNewest, onLoadOlder)
     val folds = rememberFoldState()
     val scope = rememberCoroutineScope()
-    return remember(scroll, folds, scope) { HomeState(scroll, folds, scope) }
+    return remember(scroll, folds, scope) { HomeState(scroll, folds, scope, keyboardDown) }
 }
 
 /**

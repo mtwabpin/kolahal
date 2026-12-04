@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,8 +17,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -52,9 +55,14 @@ import com.mtwabpin.kolahal.ui.tty.TtySheet
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionList
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionStrip
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The text the prompt shows when Settings previews home while typing. One letter matches many items. */
 private const val PREVIEW_INPUT = "s"
+
+/** The longest a sheet waits for the on-screen keyboard to go down before it opens ([HomeState.open]). */
+internal const val KEYBOARD_DOWN_MS = 400L
 
 /** How long "Copied" shows after a line is copied by a swipe. */
 internal const val COPIED_MS = 2_000L
@@ -171,6 +179,27 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // When a result is tapped: once its line is loaded, the log scrolls to it (with a few newer lines
     // below it) and highlights it briefly ([LogScroll]).
     val jumpTo by vm.jumpTo.collectAsStateWithLifecycle()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val hasHardwareKeyboard = LocalConfiguration.current.keyboard != Configuration.KEYBOARD_NOKEYS
+
+    // Read through updated state, so a keyboard attached later (configChanges=keyboard) is seen.
+    val currentKeyboard by rememberUpdatedState(keyboard)
+    val currentHasHardwareKeyboard by rememberUpdatedState(hasHardwareKeyboard)
+    // Before a sheet opens, the on-screen keyboard goes down ([HomeState.open]). The keyboard's height
+    // is read only inside the wait, never here, so its slide doesn't rebuild home on every frame.
+    val imeInsets by rememberUpdatedState(WindowInsets.ime)
+    val density by rememberUpdatedState(LocalDensity.current)
+    val keyboardDown = remember<suspend () -> Unit> {
+        {
+            val height = { imeInsets.getBottom(density) }
+            // Down already, or a hardware keyboard and no on-screen one: no wait.
+            if (height() > 0) {
+                currentKeyboard?.hide()
+                // If the keyboard never says it is gone, the sheet opens anyway, as it did before.
+                withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow(height).first { it == 0 } }
+            }
+        }
+    }
     // Where the log is scrolled, which lines are open, the prompt's focus and the menu, for any body.
     val state = rememberHomeState(
         reversedRows,
@@ -178,13 +207,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         onJumpDone = vm::jumpDone,
         onAtNewest = vm::atNewest,
         onLoadOlder = vm::loadOlder,
+        keyboardDown = keyboardDown,
     )
-    val keyboard = LocalSoftwareKeyboardController.current
-    val hasHardwareKeyboard = LocalConfiguration.current.keyboard != Configuration.KEYBOARD_NOKEYS
-
-    // Read through updated state, so a keyboard attached later (configChanges=keyboard) is seen.
-    val currentKeyboard by rememberUpdatedState(keyboard)
-    val currentHasHardwareKeyboard by rememberUpdatedState(hasHardwareKeyboard)
 
     // Puts the focus in the prompt and brings up the on-screen keyboard. It reads the keyboard
     // through the updated state above: the effect below starts once and must call the current one.
@@ -256,8 +280,9 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val livePreview by remember(configVersion) { derivedStateOf { vm.livePreview } }
     if (preview == null) LaunchedEffect(Unit) {
         vm.events.collect {
-            if (it == UiEvent.ShowQuick) state.menu =
+            if (it == UiEvent.ShowQuick) state.open {
                 ActionMenu("Quick actions", vm.quickActions(), null, systemFont = true, quick = true)
+            }
         }
     }
     // How home is drawn (home.style). Everything here is the same for every style, so a switch

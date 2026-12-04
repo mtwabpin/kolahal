@@ -437,6 +437,8 @@ class HomeScreenTest {
         // A screen reader hears "Quick actions", not "dollar".
         compose.onNodeWithTag("prompt-quick").assertContentDescriptionEquals("Quick actions")
         compose.onNodeWithTag("prompt-quick").performClick()
+        // The sheet opens once the keyboard is down ([HomeSheetKeyboardTest]).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Unlocks this week").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Quick actions").assertIsDisplayed()
         compose.onNodeWithText("Unlocks this week").assertIsDisplayed()
         // The most used rows are at the bottom, nearest the thumb, and show at once: Settings last.
@@ -453,6 +455,7 @@ class HomeScreenTest {
         val logs = LogRepository.get(app)
         show(360.dp, 700.dp)
         compose.onNodeWithTag("prompt-quick").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Unlocks this week").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Unlocks this week").performClick()
         compose.waitUntil(5_000) { logs.recent(50, afterId = lines.start).any { it.text == "unlocks 7" } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Quick actions").fetchSemanticsNodes().isEmpty() }
