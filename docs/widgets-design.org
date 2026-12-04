@@ -932,7 +932,7 @@ Robolectric stays out (decided 13 November). What is there:
 - =WidgetParserTest=: for each kind, what it accepts and what it
   refuses. Missing fields, unknown fields, wrong types, limits, roles, styles. It also checks the
   field names: none is a Lua keyword, =status= or =notify=.
-- =WidgetSpecJsonTest= and =WidgetRoundTripTest=: the stored form. What the parser made comes
+- =WidgetFieldsTest= and =WidgetSpecJsonTest=: the stored form. What the parser made comes
   back the same for every kind, and rubbish reads as null, not a crash.
   =WidgetStoredFormGoldenTest= pins the stored form of 0.5.30 (test resources
   =widgets/stored-form/=): the JSON written for each spec, key for key, and what each stored text
@@ -949,7 +949,8 @@ Robolectric stays out (decided 13 November). What is there:
 - =ShortcutsTest= and =ShortcutsWriteTest=: the Shortcuts list, and that only the editor writes it.
 - =SetUpAgainTest= and =WidgetSettingsOfferTest=: which app widgets can be set up again, and when
   Arrange widgets offers Widget settings.
-- =LibraryWidgetsTest=: what each library script hands to =widget.show= passes the real parser.
+- =LibraryWidgetsTest=: what a library script hands to =widget.show= passes the real parser, for
+  the scripts the device tests don't run that far (=LibraryScriptsTest= runs the others).
 - =ScriptMetaTest=: the =@widget= line. =ScriptAccessTest=: =widget= is off until placed, and it is
   not caught by the "anything else is on" branch of =Grants.allows=.
 - =ApiDocsTest=, =StoresTest=, =ExpressiveOnlyTest= and =LayersTest= check the widget code as they

@@ -15,7 +15,7 @@ publishing.
 ./gradlew -PplayApk :app:assemblePlay     # the same as an APK, signed with the release key (GitHub releases)
 ./gradlew :app:testDebugUnitTest          # JVM tests
 ./gradlew :app:connectedDebugAndroidTest  # on-device: engines, sandbox, :script process, commands, screens
-tools/device-tests.sh                     # the same on one or two emulators, each running half
+tools/device-tests.sh                     # the same without the picture tools, on one or two emulators, each running half
 ./gradlew :app:lintRelease                # Android lint
 #+end_src
 
@@ -413,7 +413,7 @@ this phone.
   file of its own called from =KindBody= (=ui/widgets/WidgetKinds.kt=; =ui/widgets/WidgetStat.kt= and
   =ui/widgets/WidgetStatLooks.kt= show the pattern), its words for a screen reader (=ui/widgets/WidgetWords.kt=) and
   its fields in =ApiDocs=. The =when=s over kinds have no =else=, so the compiler finds the rest.
-  =WidgetParserTest=, =WidgetSpecJsonTest= and =WidgetRoundTripTest= cover the parsing; an example
+  =WidgetParserTest=, =WidgetFieldsTest= and =WidgetSpecJsonTest= cover the parsing; an example
   in =ReferenceExamples= must be in =api.mdx= word for word (=ReferenceExamplesTest=). The design:
   [[file:widgets-design.org][widgets-design.org]].
 - Log line behavior :: the tap and long-press logic is in =LogLineActions.onTap= / =actionsFor=,
@@ -429,7 +429,9 @@ this phone.
   =@every=, =@at= and =@on= lines (=LibraryTags=). Name a template =template-…=. Run
   =tools/library-history.sh=. =LibraryFilesTest= counts the files, =LibraryTagsTest= pins the number
   on each chip and lists the offline and event scripts: check the new script's tags, then change
-  them there. A script with a =@widget= line must be in =LibraryWidgetsTest=.
+  them there. A script with a =@widget= line is run as far as =widget.show= in
+  =LibraryScriptsTest=; one the device tests can't run that far gets its description in
+  =LibraryWidgetsTest=.
 - New search field on a page :: use =SearchField=, and find the rows with =SearchWords= (every word
   typed must be found), as the Commands page, the Scripts tab, the library and Get more scripts do.
   Say that nothing was found with =NoMatchNote=. On a page of the Settings tabs it goes in
