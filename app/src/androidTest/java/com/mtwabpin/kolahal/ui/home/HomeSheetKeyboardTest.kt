@@ -139,8 +139,11 @@ class HomeSheetKeyboardTest {
     }
 
     /**
-     * The keyboard is down before the sheet shows, and the sheet only ever moves up into its place:
-     * no frame shows it lower than the one before. Closed with Back, it leaves the keyboard down.
+     * The keyboard is down before the sheet shows, and the sheet moves up into its place once: from
+     * the frame it is placed in (a sheet's window reports a top of 0 for a frame or two before), no
+     * frame shows it lower than the one before, but for its spring settling, which stays under
+     * [SETTLE]. The jank this guards against dropped it by the keyboard's height. Closed with Back,
+     * it leaves the keyboard down.
      */
     private fun quickActionsWaitForTheKeyboard() {
         show()
@@ -157,8 +160,11 @@ class HomeSheetKeyboardTest {
         assertEquals("the keyboard was still up when the sheet showed: $recorded", 0, recorded[first].keyboard)
         val shown = recorded.drop(first)
         assertTrue("the sheet went away again: $recorded", shown.all { it.sheetTop != null })
-        for ((a, b) in shown.zipWithNext()) {
-            assertTrue("the sheet dropped from ${a.sheetTop} to ${b.sheetTop}: $recorded", b.sheetTop!! <= a.sheetTop!! + 1f)
+        val placed = shown.dropWhile { it.sheetTop!! <= 0f }
+        assertTrue("the sheet was never placed: $recorded", placed.isNotEmpty())
+        val settle = with(density!!) { SETTLE.toPx() }
+        for ((a, b) in placed.zipWithNext()) {
+            assertTrue("the sheet dropped from ${a.sheetTop} to ${b.sheetTop}: $recorded", b.sheetTop!! <= a.sheetTop!! + settle)
         }
         val settled = shown.takeLast(10).map { it.sheetTop }.distinct()
         assertEquals("the sheet didn't settle: $recorded", 1, settled.size)
@@ -211,5 +217,10 @@ class HomeSheetKeyboardTest {
         val first = recorded.indexOfFirst { it.quickTitles == 1 }
         assertTrue("the quick actions never showed: $recorded", first >= 0)
         assertTrue("the sheet closed and opened again: $recorded", recorded.drop(first).all { it.quickTitles == 1 })
+    }
+
+    private companion object {
+        /** How far a sheet's spring may carry it past its place before it settles: far less than a keyboard. */
+        val SETTLE = 32.dp
     }
 }
