@@ -36,8 +36,7 @@ class JsEngine : ScriptEngine {
         host.startClock(timeoutMs)
         // QuickJS stops a run at its timeout only at points where the bytecode checks. Some built-ins
         // never check (Array.prototype.includes over 2^53 slots). Promise jobs that queue one another
-        // stop at the timeout since quickjs-kt 1.0.17; before, only the watchdog stopped them. The
-        // watchdog has the last word.
+        // stop at the timeout. The watchdog has the last word.
         val watchdog = RunWatchdog(host, timeoutMs, nativeLimitMb = null)
         try {
             js.memoryLimit = MEMORY_LIMIT

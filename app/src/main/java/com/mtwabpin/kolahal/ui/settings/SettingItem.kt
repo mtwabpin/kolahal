@@ -151,7 +151,7 @@ internal fun SettingItem(
                 )
                 if (changed && key !is ConfigKey.Bool) {
                     Spacer(Modifier.width(4.dp))
-                    // The icon takes 28 dp in the line, as before, but its touch area is the 48 dp
+                    // The icon takes 28 dp in the line, but its touch area is the 48 dp
                     // minimum ([touchArea]); the line keeps its height.
                     LabeledIconButton(
                         R.drawable.ic_restart,

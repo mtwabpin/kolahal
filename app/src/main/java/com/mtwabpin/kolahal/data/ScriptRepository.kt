@@ -146,8 +146,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Code from elsewhere (a library or shared-script update): what it newly declares stays off,
      *   `@on` events included, and a line offers to allow it.
      * - What was allowed and the code no longer declares is forgotten. If a later version declares it
-     *   again, it is new again: allowed for your own code, asked for code from elsewhere. Before, an
-     *   update could drop a `@uses` line and a later one bring it back, allowed without a word. What
+     *   again, it is new again: allowed for your own code, asked for code from elsewhere. What
      *   you switched off stays off.
      * - A pin at the top ([ScriptAccess.HEADER]) stays, even while the code doesn't call `status()`:
      *   it is your choice of where its line shows, not something the code may do.

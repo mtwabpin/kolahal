@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
  * logs, because it must never kill the launcher. Close it when the run ends.
  *
  * Other runs in the process die with it. Each logs a line saying so first, with what it had waiting
- * ([stopOthers]); before, they vanished mid-run without a word.
+ * ([stopOthers]).
  */
 internal class RunWatchdog(
     private val host: HostApi,

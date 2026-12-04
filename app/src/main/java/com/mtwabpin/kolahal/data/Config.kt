@@ -20,7 +20,7 @@ class Config private constructor(private val prefs: SharedPreferences) {
     }
 
     /**
-     * Moves settings saved under names from before 0.3.0 ([Keys.RENAMED]) to today's names. Drops settings that no
+     * Moves settings saved under names settings had in earlier versions ([Keys.RENAMED]) to today's names. Drops settings that no
      * longer exist ([Keys.REMOVED]), and values that aren't text (only an edited backup can hold one).
      */
     fun migrate() {

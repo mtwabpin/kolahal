@@ -72,8 +72,8 @@ object ScriptScheduler {
      * Daily times. Each time gets an alarm ([ScriptAlarms]) that runs the script and sets the next
      * day's alarm. The alarm is exact when Kolahal may set exact alarms; otherwise it is at most an
      * hour late. Alarms are set again on every sync, because they don't survive a reboot and the next
-     * one moves with the clock. Older versions queued a 24h job per time instead. Those jobs waited
-     * for a network and, at night, for Doze, so they are removed.
+     * one moves with the clock. A daily WorkManager job ([dailyTag]) waits for a network
+     * and, at night, for Doze, so one a script still has is removed.
      */
     private fun syncDaily(context: Context, wm: WorkManager, script: Script) {
         val prefs = Stores.DAILY_SCHEDULE.open(context)
@@ -315,10 +315,9 @@ object ScriptScheduler {
      * Queues a quiet run of [script] of the kind [kind]: [REFRESH], or a widget's ([widgetKind]).
      *
      * A script can have a pinned line and widgets, and all can ask for runs while home shows them.
-     * The kinds were separate unique work, so they started at once: one ran and the others
-     * waited inside the `:script` process for it ([ScriptRun]'s lock). Now they share one queue
-     * ([refreshQueue]), and the next starts when the one before has ended ([queued]). Each run keeps
-     * what it is for: its own event ([refreshEvent]), and a widget's run notes its end for its card.
+     * They share one queue ([refreshQueue]), and the next starts when the one before has ended
+     * ([queued]). Each run keeps what it is for: its own event ([refreshEvent]), and a widget's run
+     * notes its end for its card.
      *
      * Call it off the main thread: it waits for WorkManager to read the queue.
      */
