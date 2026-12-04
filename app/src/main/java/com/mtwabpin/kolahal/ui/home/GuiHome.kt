@@ -426,7 +426,7 @@ internal fun GuiHome(
                         if (hiddenLines > 0) {
                             item(key = "hidden-lines") {
                                 LogText(
-                                    "▴ $hiddenLines earlier lines · tap to show",
+                                    "▴ $hiddenLines earlier ${if (hiddenLines == 1) "line" else "lines"} · tap to show",
                                     style = Term.text.copy(color = Term.dim),
                                     modifier = Modifier
                                         .fillMaxWidth()
