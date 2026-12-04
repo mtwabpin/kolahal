@@ -528,6 +528,7 @@ internal fun ArrangedPage(
         if (marked != null && dragged == null && pageWidth > 0) SelectionMarks(
             marked,
             grid,
+            arrangedCorner(marked, corners, oneShape[marked.key] == true, grid.widthDp(marked.span)),
             Modifier.matchParentSize()
         )
     }
@@ -620,10 +621,11 @@ private fun screenReaderActions(
 
 /**
  * The outline of the chosen widget [w], and its handles: a bar on the middle of its end edge and one
- * on the middle of its bottom edge, on the outline. [grid] says where [w] is.
+ * on the middle of its bottom edge, on the outline. [grid] says where [w] is; [corner] is the card's
+ * own corner, which the outline's corners follow.
  */
 @Composable
-private fun SelectionMarks(w: PlacedWidget, grid: WidgetDrag, modifier: Modifier) {
+private fun SelectionMarks(w: PlacedWidget, grid: WidgetDrag, corner: Dp, modifier: Modifier) {
     val color = MaterialTheme.colorScheme.primary
     Canvas(modifier) {
         val left = grid.leftPx(w.column, w.span).toFloat()
@@ -637,7 +639,7 @@ private fun SelectionMarks(w: PlacedWidget, grid: WidgetDrag, modifier: Modifier
             color,
             topLeft = Offset(left - out, top - out),
             size = Size(right - left + 2 * out, bottom - top + 2 * out),
-            cornerRadius = CornerRadius(32.dp.toPx() - line / 2),
+            cornerRadius = CornerRadius((corner + 4.dp).toPx() - line / 2),
             style = Stroke(line),
         )
         val long = 28.dp.toPx()
