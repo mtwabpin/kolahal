@@ -116,9 +116,8 @@ class FeedRepository private constructor(private val context: Context) {
                 "interval_min",
                 intervalMin.coerceAtLeast(FeedScheduler.MIN_INTERVAL_MIN)
             )
-            // New subscriptions notify or not as the Feeds setting says (feeds.notify).
-            val config = com.mtwabpin.kolahal.data.Config.get(context)
-            put("notify", if (config[com.mtwabpin.kolahal.data.Keys.FEEDS_NOTIFY]) 1 else 0)
+            // A new subscription doesn't notify: the feed's own Notifications switch turns that on.
+            put("notify", 0)
         }
         val w = db.writableDatabase
         val back = w.update(
