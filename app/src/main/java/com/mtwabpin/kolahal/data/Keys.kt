@@ -978,7 +978,7 @@ object Keys {
     val GESTURE_SWIPE_DOWN = ConfigKey.Text(
         "gesture.swipe-down",
         "shade",
-        "Swipe down on the header: $GESTURE_ACTIONS, quick or none"
+        "Swipe down on the header or the prompt: $GESTURE_ACTIONS, quick or none"
     )
     val GESTURE_SWIPE_UP = ConfigKey.Text(
         "gesture.swipe-up",

@@ -73,10 +73,10 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         Keys.SELECTOR_SYSTEM_FONT to on(Keys.SELECTOR_RAIL),
         Keys.FEEDS_LOG_LINES to on(Keys.FEEDS_LOG),
         Keys.FEEDS_READ_SHOWN to on(Keys.FEEDS_LOG),
-        // Without the header, its placement and its swipe do not apply. The pinned header, the 24-hour
-        // clock (used for the log's times) and your name (used by fetch) still apply.
+        // Without the header, its placement does not apply. The pinned header, the 24-hour clock (used
+        // for the log's times), your name (used by fetch) and the swipe down (the prompt has it too)
+        // still apply.
         Keys.HEADER_BELOW_BAR to on(Keys.HEADER_SHOW),
-        Keys.GESTURE_SWIPE_DOWN to on(Keys.HEADER_SHOW),
         // A screensaver that the gui style doesn't run (matrix, clock, pipes) is off there.
         Keys.SCREEN_SAVER_AFTER to { c: Config -> ScreenSaver.inEffect(c[Keys.SCREEN_SAVER], HomeStyles.ttyNow(c)) != ScreenSaver.OFF },
         // The tty style has no gap between a list's items, and no taller lines (HomeStyles.GUI_ONLY).

@@ -395,10 +395,17 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         // Same prompt.height while typing or not, so the line doesn't jump under the finger when the keyboard opens.
         val height = remember(configVersion) { config[Keys.PROMPT_HEIGHT_TYPING].dp }
         val imeSuggestions = remember(configVersion) { config[Keys.IME_SUGGESTIONS] }
+        // gesture.swipe-up and gesture.swipe-down on the prompt line. Set to none, the line has no
+        // detector for it, so it cannot misfire.
+        val swipeUp: (() -> Unit)? = remember(configVersion) {
+            if (config[Keys.GESTURE_SWIPE_UP].trim().lowercase() in setOf("", "none")) null
+            else { { vm.onGesture(Keys.GESTURE_SWIPE_UP) } }
+        }
+        val swipeDown: (() -> Unit)? = remember(configVersion) {
+            if (config[Keys.GESTURE_SWIPE_DOWN].trim().lowercase() in setOf("", "none")) null
+            else { { vm.onGesture(Keys.GESTURE_SWIPE_DOWN) } }
+        }
         if (tty) {
-            val swipeUpOn = remember(configVersion) {
-                config[Keys.GESTURE_SWIPE_UP].trim().lowercase() !in setOf("", "none")
-            }
             val keys = remember(vm) {
                 PromptKeys(
                     onSubmit = vm::submit,
@@ -423,7 +430,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onQuick = { vm.openQuick() },
                 onToggleKeyBar = onToggleKeyBar,
                 onTapPrompt = { focusPrompt() },
-                onSwipeUp = if (swipeUpOn) { { vm.onGesture(Keys.GESTURE_SWIPE_UP) } } else null,
+                onSwipeUp = swipeUp,
+                onSwipeDown = swipeDown,
             )
         } else Prompt(
             vm = vm,
@@ -436,6 +444,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             onQuick = { vm.openQuick() },
             onToggleKeyBar = onToggleKeyBar,
             onTapPrompt = { focusPrompt() },
+            onSwipeUp = swipeUp,
+            onSwipeDown = swipeDown,
         )
     }
     val suggestions: @Composable (Boolean) -> Unit = { always ->

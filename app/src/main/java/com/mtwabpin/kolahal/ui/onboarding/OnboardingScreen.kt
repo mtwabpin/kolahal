@@ -377,8 +377,8 @@ private fun Typing(vm: TerminalViewModel) = Page("Type to open", preview = { Typ
 private fun TheLog(vm: TerminalViewModel) =
     Page("Everything goes in the log", preview = { LogTryPreview() }) {
         val version by vm.config.version.collectAsStateWithLifecycle()
-        // The header is off at first. Its swipe is explained only once the header is on (Make it yours,
-        // or Settings → Header).
+        // The header is off at first. The swipe down names the header only once it is on (Make it yours,
+        // or Settings → Header); the prompt has the swipe either way.
         val header = remember(version) { vm.config[Keys.HEADER_SHOW] }
         Body("Commands and their output, your notifications and your scripts' output: all in one log, the newest at the bottom.")
         val gestures = buildList {
@@ -391,10 +391,10 @@ private fun TheLog(vm: TerminalViewModel) =
                     "Locks the screen, once you allow it on the Permissions page"
                 )
             )
-            if (header) add(
+            add(
                 Triple(
                     R.drawable.ic_arrow_down,
-                    "Swipe down on the header",
+                    if (header) "Swipe down on the header or the prompt" else "Swipe down on the prompt",
                     "Pulls down the notifications"
                 )
             )

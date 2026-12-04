@@ -37,6 +37,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
@@ -503,6 +505,40 @@ class TtyHomeTest {
         compose.onNodeWithTag("prompt-quick").performClick()
         compose.waitUntil(5_000) { hasWords("Quick actions") }
         assertFalse("the grid's box shows", hasTag("tty-sheet"))
+    }
+
+    /**
+     * The prompt's row on the grid takes the swipes as the GUI's line does: down runs
+     * gesture.swipe-down (as on the header), up runs gesture.swipe-up, and none turns each off.
+     */
+    @Test
+    fun thePromptsRowTakesBothSwipes() {
+        val down = "grid swiped down ${System.nanoTime()}"
+        val up = "grid swiped up ${System.nanoTime()}"
+        config.set(Keys.GESTURE_SWIPE_DOWN, "echo $down")
+        config.set(Keys.GESTURE_SWIPE_UP, "echo $up")
+        val vm = show()
+        fun count(mark: String) = logs.recent(50).count { it.text == mark }
+        fun swipe(isDown: Boolean) = compose.onNodeWithTag("prompt-quick").performTouchInput {
+            if (isDown) swipeDown(startY = 1f, endY = 1f + 120.dp.toPx(), durationMillis = 200)
+            else swipeUp(startY = height - 1f, endY = height - 1f - 120.dp.toPx(), durationMillis = 200)
+        }
+
+        type(vm, "ab")
+        swipe(isDown = true)
+        compose.waitUntil(5_000) { count(down) == 1 }
+        compose.runOnIdle { assertEquals("ab", vm.input.text) }
+        assertEquals(0, count(up))
+        swipe(isDown = false)
+        compose.waitUntil(5_000) { count(up) == 1 }
+        assertEquals(1, count(down))
+
+        compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_DOWN, "none") }
+        compose.waitForIdle()
+        swipe(isDown = true)
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(1, count(down))
     }
 
     /**

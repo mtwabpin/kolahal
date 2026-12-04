@@ -5,7 +5,6 @@ package com.mtwabpin.kolahal.ui.tty
 
 import android.provider.Settings
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -42,7 +40,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
@@ -75,6 +72,7 @@ import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.PromptCells
+import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.ScreenCorners
@@ -117,7 +115,8 @@ internal class PromptKeys(
  * whole cells to keep the cursor in view, as the drawn text is.
  * - [value], [onValueChange]: the prompt's text; [readOnly] for Settings' preview.
  * - [height]: `prompt.height`; the row is at least as tall as its cells.
- * - [onSwipeUp]: `gesture.swipe-up` on the row, or null when none is set.
+ * - [onSwipeUp], [onSwipeDown]: `gesture.swipe-up` and `gesture.swipe-down` on the row, or null
+ *   when none is set ([promptSwipes]).
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
  * bottom), the cells they would cut at its ends stay empty, 4 dp clear included, as the header's do
  * at the top ([LocalBottomCorners], [PromptCells.ends]): the `$` and the buttons move in by whole
@@ -139,6 +138,7 @@ internal fun TtyPrompt(
     onToggleKeyBar: () -> Unit,
     onTapPrompt: () -> Unit,
     onSwipeUp: (() -> Unit)?,
+    onSwipeDown: (() -> Unit)?,
 ) {
     val frame = LocalTtyFrame.current ?: return
     val grid = frame.grid
@@ -219,7 +219,6 @@ internal fun TtyPrompt(
             }
         }
     }
-    val swipeUp by rememberUpdatedState(onSwipeUp)
     var pressed by remember { mutableIntStateOf(-1) }
     val surface = Color(grid.palette.color(Ink.SURFACE))
     val top = (rowH - m.cellH) / 2
@@ -232,15 +231,7 @@ internal fun TtyPrompt(
                 val y = it.positionInWindow().y.roundToInt()
                 placed = IntRect(x, y, x + it.size.width, y + it.size.height)
             }
-            .then(
-                if (onSwipeUp == null) Modifier else Modifier.pointerInput(Unit) {
-                    var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = { if (total < -48.dp.toPx()) swipeUp?.invoke() },
-                    ) { _, dy -> total += dy }
-                },
-            )
+            .promptSwipes(onSwipeUp, onSwipeDown)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTapPrompt)
             .drawBehind {
                 // Turned around in a right-to-left layout: the `$` on the right, the buttons on the left.
