@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -41,6 +43,7 @@ import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -499,6 +502,45 @@ class FeedReaderScreenTest {
         assertTrue("no band under the line: $sizes", kotlin.math.abs(below - above) <= 3f)
         // 10 dp of padding above and below, and at most Material's two-line height.
         assertTrue("as tall as its content: $sizes", height <= maxOf(content + 20f, 72f) + 2f)
+    }
+
+    /**
+     * An unread item has a bar down its card's start edge and a read one has none. The bar is cut to
+     * its card: between two cards, at the bar's place, the page shows. No row keeps a column for a
+     * mark: a title starts where its line does.
+     */
+    @Test
+    fun anUnreadRowHasABarOnItsEdge() {
+        feed("KR Golf", unread = 1, read = 1)
+        show()
+        chip("All").performClick()
+        compose.waitForText("KR Golf 2")
+        val dp = app.resources.displayMetrics.density
+        // A row's color 1 dp from its start edge, and well inside its card before the text.
+        fun edgeAndCard(title: String) = row(title).captureToImage().toPixelMap().let { map ->
+            map[(1 * dp).toInt(), map.height / 2] to map[(10 * dp).toInt(), map.height / 2]
+        }
+        val unread = edgeAndCard("KR Golf 1")
+        assertNotEquals("an unread row's edge is its bar", unread.second, unread.first)
+        val read = edgeAndCard("KR Golf 2")
+        assertEquals("a read row has no bar", read.second, read.first)
+
+        val list = compose.onNode(hasTestTag("feed-items"))
+        val within = list.fetchSemanticsNode().boundsInRoot
+        val first = row("KR Golf 1").fetchSemanticsNode().boundsInRoot
+        val second = row("KR Golf 2").fetchSemanticsNode().boundsInRoot
+        assertTrue("a gap between the cards: $first, $second", second.top - first.bottom >= 1f)
+        val map = list.captureToImage().toPixelMap()
+        val gap = ((first.bottom + second.top) / 2 - within.top).toInt()
+        val bar = (first.left - within.left + 1 * dp).toInt()
+        assertEquals("no bar between the cards", map[1, gap], map[bar, gap])
+
+        // Each row's line says the feed's name: the first is this row's.
+        fun left(text: String) = compose.onAllNodes(
+            hasText(text) and hasAnyAncestor(hasTestTag("feed-items")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().first().boundsInRoot.left
+        assertEquals("a title starts where its line does", left("KR Golf"), left("KR Golf 1"), 1f)
     }
 
     /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */
