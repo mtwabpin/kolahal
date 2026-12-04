@@ -52,8 +52,9 @@ internal const val PREVIEW_PAGER_TAG = "feed-preview-pager"
 /**
  * A feed item's preview, from a long press on its row on the feed page: its picture when it has one,
  * its grey line (its feed, author, age and comments, with its star when saved) with where the item is
- * in the list at its end ("3 of 40"), its title and the summary the feed gave (up to 1,000
- * characters, [com.mtwabpin.kolahal.script.RssParser]).
+ * in the list at its end ("3 of 40", or "3 of 100+" while the list has [more] items than were read
+ * so far), its title and the summary the feed gave (up to 1,000 characters,
+ * [com.mtwabpin.kolahal.script.RssParser]).
  * - A swipe left shows the next of [items], a swipe right the one before, as on a shader's sheet
  *   ([SheetPager]). [items] are the page's rows as it shows them now. The item shown stays by its id
  *   when they change, and the next and the one before are its neighbors in them then. [onShow] gets
@@ -72,6 +73,7 @@ internal fun FeedItemSheet(
     shown: Long,
     feeds: Map<Long, FeedInfo>,
     now: Long,
+    more: Boolean,
     onShow: (FeedItem) -> Unit,
     onDismiss: () -> Unit,
     onOpen: (FeedItem) -> Unit,
@@ -114,7 +116,7 @@ internal fun FeedItemSheet(
                 .fillMaxHeight()
                 .testTag(PREVIEW_PAGER_TAG),
         ) { page ->
-            current.getOrNull(page)?.let { item -> ItemPreview(item, feeds[item.feedId], now, placeOf(page, current.size)) }
+            current.getOrNull(page)?.let { item -> ItemPreview(item, feeds[item.feedId], now, placeOf(page, current.size, more)) }
         }
     }
 }

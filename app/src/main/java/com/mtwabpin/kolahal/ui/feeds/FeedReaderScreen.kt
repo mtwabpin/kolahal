@@ -378,6 +378,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 item.id,
                 byId,
                 now,
+                // The list goes on past what was read: the sheet doesn't count it as the whole.
+                more = more,
                 onShow = {
                     preview = it.id
                     previewed = it
