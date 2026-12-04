@@ -90,6 +90,8 @@ internal class ToolbarEdit(val label: String, val icon: Int, val onClick: () -> 
  * - An app's widget: width and height in steps, and Square. It draws itself, so it has no look.
  *   With [edit], Widget settings: its setup screen, opened again.
  * - With more than one widgets page, either kind has a Page row: a tap moves it to that page.
+ * It takes the bottom bar's place, where Close gaps and Add widget are with nothing chosen, and
+ * gives it to the Remove target while a widget is held ([WidgetsScreen]).
  */
 @Composable
 internal fun WidgetToolbar(

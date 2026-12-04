@@ -841,7 +841,9 @@ that is old and on screen asks for one quiet run. In =ui/=, [[src:ui/widgets/Scr
 has a file (=WidgetStat.kt=, =WidgetList.kt=, ...) and its looks beside it (=WidgetStatLooks.kt=,
 ...), chosen per card ([[src:widgets/WidgetLook.kt::enum class WidgetLook][WidgetLook]]: Plain, Tonal, Bold, Split, Shape, Poster, Next on Todos and
 Reminders and Stack on Notes, drawn in =OwnNextTodos.kt=, =OwnTimeline.kt= and =OwnStack.kt= from =OwnDesigns.kt=, and Now on an agenda in =AgendaNow.kt=). The Widgets screen arranges
-the page and the picker adds to it. The design record is [[file:widgets-design.org][docs/widgets-design.org]].
+the page and the picker adds to it. Its frequent actions are at the bottom, within reach of a thumb:
+Close gaps and Add widget in a =FlexibleBottomAppBar=, the chosen widget's toolbar in their place, and
+the Remove target there while a widget is held. The design record is [[file:widgets-design.org][docs/widgets-design.org]].
 
 ** The Assistant
 
