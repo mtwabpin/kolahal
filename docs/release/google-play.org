@@ -269,7 +269,7 @@ BY TOUCH
 • Tap a line of the log for its main action; long-press for copy, share, open, run again and more.
 • Swipe a line right to copy it, left to delete it.
 • Gestures that run any command: a double-tap, a swipe up on the prompt, a swipe down on the header if shown.
-• Up to five widgets pages a swipe away, and a touch key bar while you type.
+• Up to ten widgets pages a swipe away, and a touch key bar while you type.
 • Notes, to-dos, usage and the script and shader editors open in their own windows, for Recents and split screen.
 • Double-tap to lock the screen, with an optional accessibility service that only locks it.
 
@@ -304,7 +304,7 @@ SCRIPTS IN LUA OR JAVASCRIPT
 • Each script has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
-• On Android 13 and newer, 45 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
+• On Android 13 and newer, 49 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
 • Some are drawn from your screen time and unlocks, such as a candle that burns down through the day.
 • Sliders change a shader, or follow the battery, the time of day or a script.
 • A scene can also be your phone's live wallpaper, and you can write shaders of your own.
