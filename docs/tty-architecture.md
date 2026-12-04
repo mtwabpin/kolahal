@@ -345,8 +345,10 @@ CellBlock.hit → Target → the same callbacks the GUI calls` (`TtyLineCalls`):
 ### 3.2 Swipe to copy / delete
 
 The GUI's thresholds and directions (`TtyLineRow`; `deleteRight` swaps the sides). The block slides
-by whole cells; the uncovered cells show `⧉ Copy` (PROMPT) or `✕ Delete` (ERROR). Past a third of
-the width → `vm.swipeCopy` / `vm.swipeDelete`, and the undo row appears. Horizontal drags that a row
+by whole cells; the uncovered cells show `⧉ Copy` (PROMPT) or `✕ Delete` (ERROR). A delete or a
+run acts past a third of the width, the others, which are easy to take back, past 32 dp
+(`LineSwipe.limit` in `terminal/LineSwipes.kt`) → `vm.swipeCopy` / `vm.swipeDelete`, and the undo
+row appears. Horizontal drags that a row
 did not take still turn the pager.
 
 ### 3.3 Menus and sheets: `TtySheet`
