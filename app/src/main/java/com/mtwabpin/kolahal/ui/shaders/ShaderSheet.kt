@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerScope
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -63,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -147,25 +151,70 @@ internal fun ShaderSheet(
         val current by rememberUpdatedState(rows)
         // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
         val opened = remember { mutableStateMapOf<String, Boolean>() }
-        LaunchedEffect(pager) {
-            snapshotFlow { pager.settledPage }.collect { page -> current.getOrNull(page)?.let { onShow(it.name) } }
-        }
-        HorizontalPager(
+        OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.name) } }
+        SheetPager(
             pager,
             key = { rows[it].name },
-            verticalAlignment = Alignment.Top,
-            // A swipe's leftover speed would stretch the page once it is in place.
-            overscrollEffect = null,
             modifier = Modifier
                 .fillMaxHeight()
                 .testTag("shader-pager"),
         ) { page ->
             ShaderDetails(
-                rows[page], "${page + 1} of ${rows.size}", wallpaper, problems[rows[page].name], actions,
+                rows[page], placeOf(page, rows.size), wallpaper, problems[rows[page].name], actions,
                 front = page == pager.settledPage, shown, onAskNotifications, onPeek, onDismiss, opened, onPicture,
             )
         }
     }
+}
+
+/**
+ * The pager of a sheet that shows one of a list's items at a time, and goes to the next or the one
+ * before with a swipe left or right: a shader's ([ShaderSheet]), a feed item's preview. [key] names
+ * each page's item, so the item shown stays when the list changes. Pages sit at the top of their room.
+ */
+@Composable
+internal fun SheetPager(
+    state: PagerState,
+    key: (Int) -> Any,
+    modifier: Modifier = Modifier,
+    page: @Composable PagerScope.(Int) -> Unit,
+) {
+    HorizontalPager(
+        state,
+        key = key,
+        verticalAlignment = Alignment.Top,
+        // A swipe's leftover speed would stretch the page once it is in place.
+        overscrollEffect = null,
+        modifier = modifier,
+        pageContent = page,
+    )
+}
+
+/**
+ * Calls [onSettled] with the page [pager] comes to rest on: the first one, then the one after each
+ * swipe. It calls the newest [onSettled] by identity: two references to one function are equal, yet
+ * each holds the caller's values of its time.
+ */
+@Composable
+internal fun OnSettled(pager: PagerState, onSettled: (Int) -> Unit) {
+    val newest = remember { mutableStateOf(onSettled, referentialEqualityPolicy()) }.apply { value = onSettled }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { newest.value(it) }
+    }
+}
+
+/** Where a sheet's item is in its list, for page [page] of [count]: "3 of 40". */
+internal fun placeOf(page: Int, count: Int): String = "${page + 1} of $count"
+
+/** A sheet's [place] in its list ([placeOf]), as a shader's sheet shows it under the name. */
+@Composable
+internal fun SheetPlace(place: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelLarge) {
+    Text(
+        place,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -270,11 +319,7 @@ private fun ShaderDetails(
         Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(row.title, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    place,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SheetPlace(place)
             }
             // A message of the page would be behind the sheet.
             if (drawable) PeekButton(
