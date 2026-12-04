@@ -1379,4 +1379,4 @@ functions is the quickest way to learn what they promise.
 | =:script=, =:wallpaper= | the processes where scripts and the live wallpaper run                                                    |
 | fresh screen            | =log.fresh=: home hides old output after a while away (hidden, not deleted); Fresh from here: from a line |
 | instant run             | =launch.instant=: run without Enter once the input can only mean one thing                                |
-| Play build              | the build for Google Play, without the call log, reading contacts and =update= |
+| Play build              | the build for Google Play, without the call log, reading contacts, =update= and the Assistant |
