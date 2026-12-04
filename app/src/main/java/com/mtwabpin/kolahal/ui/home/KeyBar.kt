@@ -4,8 +4,12 @@
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -124,30 +128,48 @@ private fun KeyRow(
 
     @Composable
     fun Key(named: KeyBarKey?, token: String, modifier: Modifier) {
+        // A key shows the ripple the prompt's buttons show while it is held.
+        val source = remember { MutableInteractionSource() }
         Box(
             contentAlignment = Alignment.Center,
             modifier = modifier
                 .fillMaxHeight()
+                .indication(source, LocalIndication.current)
                 .pointerInput(named, token) {
                     awaitEachGesture {
-                        awaitFirstDown()
-                        if (named !in REPEATING) {
-                            // Plain keys act on release, so a drag or scroll that starts on ⏎ does nothing.
-                            if (waitForUpOrCancellation() != null) press(named, token)
-                            return@awaitEachGesture
-                        }
-                        // Hold to repeat: act now, then after 400ms, then every 50ms. A drag or scroll
-                        // consumes the pointer (waitForUpOrCancellation returns null), and that must
-                        // stop the repeat.
-                        press(named, token)
-                        var delayMs = 400L
-                        while (true) {
-                            val outcome = withTimeoutOrNull(delayMs) {
-                                waitForUpOrCancellation() ?: CANCELED
+                        val down = awaitFirstDown()
+                        val pressed = PressInteraction.Press(down.position)
+                        source.tryEmit(pressed)
+                        var released = false
+                        try {
+                            if (named !in REPEATING) {
+                                // Plain keys act on release, so a drag or scroll that starts on ⏎ does nothing.
+                                if (waitForUpOrCancellation() != null) {
+                                    released = true
+                                    press(named, token)
+                                }
+                                return@awaitEachGesture
                             }
-                            if (outcome != null) break // released or canceled; null means still held
+                            // Hold to repeat: act now, then after 400ms, then every 50ms. A drag or scroll
+                            // consumes the pointer (waitForUpOrCancellation returns null), and that must
+                            // stop the repeat.
                             press(named, token)
-                            delayMs = 50L
+                            var delayMs = 400L
+                            while (true) {
+                                val outcome = withTimeoutOrNull(delayMs) {
+                                    waitForUpOrCancellation() ?: CANCELED
+                                }
+                                if (outcome != null) { // released or canceled; null means still held
+                                    released = outcome !== CANCELED
+                                    break
+                                }
+                                press(named, token)
+                                delayMs = 50L
+                            }
+                        } finally {
+                            source.tryEmit(
+                                if (released) PressInteraction.Release(pressed) else PressInteraction.Cancel(pressed)
+                            )
                         }
                     }
                 },
