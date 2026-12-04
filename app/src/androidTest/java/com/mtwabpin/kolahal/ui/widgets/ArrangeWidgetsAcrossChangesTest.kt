@@ -61,7 +61,7 @@ class ArrangeWidgetsAcrossChangesTest {
         return vm
     }
 
-    /** The top bar's Add widget is Arrange widgets' own: the widgets page says "Add a widget". */
+    /** Add widget, in the bar at the bottom, is Arrange widgets' own: the widgets page says "Add a widget". */
     private fun arrangeShown() = runCatching {
         compose.onAllNodesWithContentDescription("Add widget").fetchSemanticsNodes().isNotEmpty()
     }.getOrDefault(false)

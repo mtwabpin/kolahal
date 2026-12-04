@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
@@ -25,8 +24,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -150,15 +152,16 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar at the
  *   bottom. Dragging a handle resizes the widget, by columns and 8 dp steps.
  * - A long-press lifts a widget. Column guides show, a dashed box shows where it lands, and widgets
- *   in the way show where they will move down to. While it is held, a Remove target takes the top
+ *   in the way show where they will move down to. While it is held, a Remove target takes the bottom
  *   bar's place; dropping it there asks first.
  * - The toolbar of one of Kolahal's own widgets sets its look and its size, one tap each. An app's
  *   widget has steps for width and height (they repeat while held) and Square.
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
  *   ([WidgetSettingsScreen]): its options, color, shape and what shows. An app's widget's toolbar
  *   has Widget settings when its setup can run again ([onSettings]).
- * - The top bar has Close gaps and Add widget. After Close gaps, a drop that moved a widget and a
- *   resize, the snackbar offers Undo, which puts the page back as it was ([ArrangeUndo]).
+ * - With nothing chosen, the bottom bar has Close gaps and Add widget, within reach of a thumb. After
+ *   Close gaps, a drop that moved a widget and a resize, the snackbar offers Undo, which puts the
+ *   page back as it was ([ArrangeUndo]).
  * - A screen reader has actions on each widget: move it,
  *   resize it, the toolbar's Settings or Widget settings, remove it.
  * - Under the title, a tab for each widgets page and + for another ([PageTabs]). The screen arranges
@@ -393,42 +396,21 @@ fun WidgetsScreen(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                Box {
-                    MediumFlexibleTopAppBar(
-                        title = { Text("Widgets") },
-                        subtitle = {
-                            Text(
-                                when {
-                                    pageOff -> "The widgets page is off"
-                                    pages.size > 1 -> "$onPages on ${pages.size} pages"
-                                    panel.isEmpty() -> "On the widgets page beside the terminal"
-                                    else -> "${panel.size} on the widgets page"
-                                }
-                            )
-                        },
-                        navigationIcon = { BackButton(vm::closeScreen) },
-                        actions = {
-                            if (panel.isNotEmpty()) LabeledIconButton(
-                                R.drawable.ic_vertical_align_top,
-                                "Close gaps",
-                                onClick = {
-                                    val before = widgets.widgets.value
-                                    widgets.closeGaps(location)
-                                    arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
-                                })
-                            LabeledIconButton(
-                                R.drawable.ic_add,
-                                "Add widget",
-                                onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
-                        },
-                        scrollBehavior = scroll,
-                    )
-                    // While a widget is held, the Remove target takes the bar's place.
-                    if (dragged != null) RemoveTarget(
-                        overRemove,
-                        Modifier.matchParentSize()
-                    ) { removeAt = it }
-                }
+                MediumFlexibleTopAppBar(
+                    title = { Text("Widgets") },
+                    subtitle = {
+                        Text(
+                            when {
+                                pageOff -> "The widgets page is off"
+                                pages.size > 1 -> "$onPages on ${pages.size} pages"
+                                panel.isEmpty() -> "On the widgets page beside the terminal"
+                                else -> "${panel.size} on the widgets page"
+                            }
+                        )
+                    },
+                    navigationIcon = { BackButton(vm::closeScreen) },
+                    scrollBehavior = scroll,
+                )
                 // A tab for each widgets page, and + for another.
                 PageTabs(
                     pages,
@@ -449,7 +431,29 @@ fun WidgetsScreen(
                 }
             },
             bottomBar = {
-                if (chosen != null && dragged == null) {
+                if (dragged != null) {
+                    // While a widget is held, the Remove target takes the bar's place.
+                    RemoveTarget(overRemove) { removeAt = it }
+                } else if (chosen == null) {
+                    // With nothing chosen: Close gaps and Add widget, within reach of a thumb.
+                    FlexibleBottomAppBar(
+                        horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
+                        modifier = Modifier.testTag("arrange-bar"),
+                    ) {
+                        if (panel.isNotEmpty()) LabeledIconButton(
+                            R.drawable.ic_vertical_align_top,
+                            "Close gaps",
+                            onClick = {
+                                val before = widgets.widgets.value
+                                widgets.closeGaps(location)
+                                arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
+                            })
+                        LabeledIconButton(
+                            R.drawable.ic_add,
+                            "Add widget",
+                            onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
+                    }
+                } else {
                     val chosenRef = WidgetSource.scriptRef(chosen.source)
                     // A built-in widget's kind is fixed; a script's is the one its @widget line names.
                     val chosenKind = WidgetSource.builtinId(chosen.source)?.let(WidgetSource::builtinKind)
@@ -498,7 +502,8 @@ fun WidgetsScreen(
                 }
             },
         ) { padding ->
-            // While a widget is held the toolbar is put away, but the page keeps the room it left.
+            // While a widget is held the Remove target takes the bottom bar's place, but the page keeps
+            // the room the bar or the toolbar left.
             // Otherwise a page scrolled to its end would jump under the finger.
             val liveBottom = padding.calculateBottomPadding()
             var keptBottom by remember { mutableStateOf(liveBottom) }
@@ -688,45 +693,39 @@ fun WidgetsScreen(
 }
 
 /**
- * Where a held widget can be dropped to remove it, in place of the top bar: "Remove" in a dashed
- * outline, filled while the widget is over it ([over]). [onPlaced] gets the area that counts, in
- * the window: the bar's whole row.
+ * Where a held widget can be dropped to remove it, in place of the bottom bar and as tall as it:
+ * "Remove" in a dashed outline, filled while the widget is over it ([over]). [onPlaced] gets the
+ * area that counts, in the window: the bar's whole width and height, down to the screen's edge.
+ * The page keeps its room above the bar, so a widget at the foot of the page is never under it.
  */
 @Composable
-private fun RemoveTarget(over: Boolean, modifier: Modifier, onPlaced: (Rect) -> Unit) {
+private fun RemoveTarget(over: Boolean, onPlaced: (Rect) -> Unit) {
     val error = MaterialTheme.colorScheme.error
-    Box(
-        modifier
-            .background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+    FlexibleBottomAppBar(
+        horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
+        modifier = Modifier
+            .testTag("remove-target")
+            .onGloballyPositioned { onPlaced(it.boundsInWindow()) },
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .onGloballyPositioned { onPlaced(it.boundsInWindow()) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .height(44.dp)
-                    .background(
-                        if (over) error.copy(alpha = 0.16f) else Color.Transparent,
-                        CircleShape
-                    )
-                    .dashedBorder(error, 2.dp, 22.dp)
-                    .padding(horizontal = 20.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            ) {
-                Icon(painterResource(R.drawable.ic_delete), null, tint = error)
-                Text(
-                    "Remove",
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                    color = error
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .height(44.dp)
+                .background(
+                    if (over) error.copy(alpha = 0.16f) else Color.Transparent,
+                    CircleShape
                 )
-            }
+                .dashedBorder(error, 2.dp, 22.dp)
+                .padding(horizontal = 20.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            Icon(painterResource(R.drawable.ic_delete), null, tint = error)
+            Text(
+                "Remove",
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = error
+            )
         }
     }
 }

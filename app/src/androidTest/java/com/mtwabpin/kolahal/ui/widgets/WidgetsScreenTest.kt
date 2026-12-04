@@ -35,6 +35,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -191,7 +192,7 @@ class WidgetsScreenTest {
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 
-    /** Add widget in the top bar opens the picker. */
+    /** Add widget, in the bar at the bottom, opens the picker. */
     @Test
     fun addWidgetOpensThePicker() {
         val vm = show()
@@ -629,13 +630,106 @@ class WidgetsScreenTest {
             repeat(10) { moveBy(Offset(width / 10f, 0f)) }
         }
         compose.waitForIdle()
-        // While it is held, Remove takes the top bar's place.
+        // While it is held, Remove takes the bottom bar's place.
         compose.onNodeWithText("Remove").assertExists()
         card(label).performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(6, t.get(w.key)!!.column)
         compose.onNode(isChosen()).assertExists()
         compose.onNodeWithText("Remove").assertDoesNotExist()
+    }
+
+    /**
+     * With nothing chosen, Close gaps and Add widget are in the bar at the bottom, down to the screen's
+     * edge and under the page tabs. A chosen widget's toolbar takes the bar's place; Done gives it back.
+     */
+    @Test
+    fun closeGapsAndAddWidgetAreAtTheBottom() {
+        val (_, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val tab = compose.onNodeWithTag("page-tab Page 1").getUnclippedBoundsInRoot()
+        val bar = compose.onNodeWithTag("arrange-bar").getUnclippedBoundsInRoot()
+        assertTrue("bar $bar on screen $screen", bar.top > screen.top + screen.height / 2 && bar.bottom >= screen.bottom - 1.dp)
+        listOf("Close gaps", "Add widget").forEach {
+            val button = compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot()
+            assertTrue("$it $button in bar $bar", button.top >= bar.top && button.bottom <= bar.bottom)
+            assertTrue("$it $button under tab $tab", button.top > tab.bottom)
+        }
+        choose(label)
+        compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add widget").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Done").performClick()
+        compose.onNodeWithTag("arrange-bar").assertExists()
+        compose.onNodeWithContentDescription("Add widget").assertExists()
+    }
+
+    /**
+     * While a widget is held, Remove takes the bottom bar's place, down to the screen's edge, and the
+     * page tabs stay at the top. Let go on it, the widget asks first; Cancel keeps it where it was.
+     */
+    @Test
+    fun aWidgetDroppedOnRemoveAtTheBottomAsksFirst() {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        val before = t.get(w.key)!!.let { it.column to it.topDp }
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val at = card(label).getUnclippedBoundsInRoot()
+        compose.onRoot().performTouchInput {
+            down(Offset(((at.left + at.right) / 2).toPx(), ((at.top + at.bottom) / 2).toPx()))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            moveBy(Offset(0f, 8.dp.toPx()))
+        }
+        compose.waitForIdle()
+        val target = compose.onNodeWithTag("remove-target").getUnclippedBoundsInRoot()
+        assertTrue("Remove $target on screen $screen", target.top > screen.top + screen.height / 2 && target.bottom >= screen.bottom - 1.dp)
+        compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
+        compose.onNodeWithTag("page-tab Page 1").assertExists()
+        compose.onRoot().performTouchInput {
+            moveTo(Offset(((target.left + target.right) / 2).toPx(), ((target.top + target.bottom) / 2).toPx()))
+        }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { up() }
+        compose.onNodeWithText("Remove $label?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(before, t.get(w.key)!!.let { it.column to it.topDp })
+        compose.onNodeWithTag("remove-target").assertDoesNotExist()
+    }
+
+    /**
+     * A widget at the foot of a long page scrolls clear of the bar at the bottom. Lifted there, it is
+     * not over Remove, which takes the bar's place: it moves as any other widget does.
+     */
+    @Test
+    fun aWidgetAtTheFootOfThePageStaysClearOfRemove() {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        widgets.moveTo(w.key, 0, 1600)
+        show()
+        compose.waitForIdle()
+        // To the end of the page, by swipes beside the card, which is in the page's start half.
+        repeat(4) {
+            compose.onRoot().performTouchInput {
+                swipe(Offset(width * 0.9f, height * 0.7f), Offset(width * 0.9f, height * 0.3f))
+            }
+        }
+        compose.waitForIdle()
+        val bar = compose.onNodeWithTag("arrange-bar").getUnclippedBoundsInRoot()
+        val at = card(label).getUnclippedBoundsInRoot()
+        assertTrue("card $at above bar $bar", at.bottom <= bar.top)
+        compose.onRoot().performTouchInput {
+            down(Offset(((at.left + at.right) / 2).toPx(), ((at.top + at.bottom) / 2).toPx()))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            // The width of the card to the side: half the page.
+            repeat(10) { moveBy(Offset((at.right - at.left).toPx() / 10f, 0f)) }
+        }
+        compose.waitForIdle()
+        val target = compose.onNodeWithTag("remove-target").getUnclippedBoundsInRoot()
+        assertTrue("card $at above Remove $target", at.bottom <= target.top)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForText("Widget moved")
+        compose.onNodeWithText("Remove $label?").assertDoesNotExist()
+        assertEquals(6, t.get(w.key)!!.column)
     }
 
     /**

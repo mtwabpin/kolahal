@@ -492,7 +492,9 @@ this phone.
   | =MaterialTheme(…)= around a screen                        | =GuiTheme= (themes are made in =ui/theme/= only)               |
   =ExpressiveOnlyTest= fails on the components it can name, in any file that uses Material 3, and
   on a =TextField= or =SecureTextField= without =TextFieldDefaults.roundedShape= and =fieldColors()=;
-  a row or tab bar of your own is left to review.
+  a row or tab bar of your own is left to review. A page's frequent actions go at the bottom, within
+  reach of a thumb, and the top keeps the title: a =FlexibleBottomAppBar= as in the Feeds window
+  and Arrange widgets (Close gaps and Add widget; the Remove target takes its place during a drag).
 
 ** Keeping a pull request out of others' way
 
