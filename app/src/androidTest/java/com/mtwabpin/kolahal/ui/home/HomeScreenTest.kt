@@ -828,6 +828,50 @@ class HomeScreenTest {
         compose.runOnIdle { assertEquals("ab", vm.input.text) }
     }
 
+    /**
+     * A double tap counts how far the finger moved, not where it is on the line. With the keyboard
+     * down, the first tap brings it up and the line slides up under a finger that stays still: here
+     * the line moves 40 dp up while the second tap is held, five times the touch slop, and the
+     * action still runs.
+     */
+    @Test
+    fun aDoubleTapRunsWhileTheLineMovesUnderTheFinger() {
+        val logs = LogRepository.get(app)
+        val mark = "prompt double-tapped ${System.nanoTime()}"
+        config.set(Keys.GESTURE_PROMPT_DOUBLE_TAP, "echo $mark")
+        val vm = vms.terminal(app)
+        var lift by mutableIntStateOf(0)
+        compose.setContent {
+            KolahalTheme {
+                Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                    Box(Modifier.fillMaxSize().offset { IntOffset(0, -lift) }) {
+                        TerminalScreen(vm)
+                    }
+                }
+            }
+        }
+        fun count() = logs.recent(50).count { it.text == mark }
+        val prompt = compose.onNodeWithTag("prompt")
+
+        // The first tap, and the second going down 100 ms after it.
+        prompt.performTouchInput {
+            click()
+            advanceEventTime(100)
+            down(center)
+        }
+        // The line moves up in one frame, while the finger stays down where it was; the clock is held
+        // so the press stays shorter than a long press.
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread { lift = with(compose.density) { 40.dp.roundToPx() } }
+            compose.mainClock.advanceTimeByFrame()
+            prompt.performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitUntil(5_000) { count() == 1 }
+    }
+
     /** Pinching the log sets the font size and keeps it (the toast saying so can't be seen from here). */
     @Test
     fun pinchingTheLogSetsAndSavesTheFontSize() {

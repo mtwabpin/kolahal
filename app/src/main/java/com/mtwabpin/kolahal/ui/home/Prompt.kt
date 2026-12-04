@@ -192,6 +192,10 @@ internal fun Modifier.promptDoubleTap(
         var lastY = 0f
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // How far the finger itself moved, added up event by event. Each event's two positions are
+            // worked out from where the line is at that event, so a line sliding up with the keyboard
+            // under a still finger adds nothing, as in Compose's own drag detectors.
+            var travel = Offset.Zero
             var farthest = 0f
             var oneFinger = true
             var upMs = -1L
@@ -199,7 +203,8 @@ internal fun Modifier.promptDoubleTap(
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.changes.size > 1) oneFinger = false
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                farthest = maxOf(farthest, (change.position - down.position).getDistance())
+                travel += change.position - change.previousPosition
+                farthest = maxOf(farthest, travel.getDistance())
                 if (!change.pressed) {
                     upMs = change.uptimeMillis
                     break
