@@ -319,7 +319,7 @@ start or the scroll frames on a device.
   and turns runs of box drawing and blocks around cell by cell (`┌` ↔ `┐`; eighths with no mirror
   character get `CellStyle.MIRROR`). Home's parts are mirrored after layout (`HomeCells.mirrored`);
   their nodes keep `Modifier.offset`, which Compose already turns around in a right-to-left layout.
-- The swipe directions follow `deleteRight`, as in the GUI.
+- The swipe directions follow `log.swipe-left` and `log.swipe-right`, as in the GUI (`LineSwipes.of`).
 
 ## 3. Interaction
 
@@ -344,7 +344,8 @@ CellBlock.hit → Target → the same callbacks the GUI calls` (`TtyLineCalls`):
 
 ### 3.2 Swipe to copy / delete
 
-The GUI's thresholds and directions (`TtyLineRow`; `deleteRight` swaps the sides). The block slides
+The GUI's thresholds and directions (`TtyLineRow`; `log.swipe-left` and `log.swipe-right` say what
+each side does, `LineSwipes.of`). The block slides
 by whole cells; the uncovered cells show `⧉ Copy` (PROMPT) or `✕ Delete` (ERROR). A delete or a
 run acts past a third of the width, the others, which are easy to take back, past 32 dp
 (`LineSwipe.limit` in `terminal/LineSwipes.kt`) → `vm.swipeCopy` / `vm.swipeDelete`, and the undo
