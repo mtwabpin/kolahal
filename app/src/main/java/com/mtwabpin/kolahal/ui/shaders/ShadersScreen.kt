@@ -106,6 +106,7 @@ import com.mtwabpin.kolahal.ui.settings.PeekHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.rememberPlayedShader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,7 +129,7 @@ import kotlinx.coroutines.launch
  * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): a tap on its row, its Play and the Play in
  *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. Where Play can't be pressed,
  *   a tap on the row plays nothing either, but one that was turned off plays and is on again, as a tap turns any other
- *   on again.
+ *   on again. Where the phone keeps it from playing (battery saver and the like, [ShaderPage.noPlay]), the tap says why.
  * - Under the one-off shaders, Play over other apps ([OverAppsSwitch]), in a build that has it.
  * - On Android 12 and older the shaders are listed, but can't be used.
  * - While it is open, the values from the phone's use that any listed shader follows are worked out ([UsageWatch.list]),
@@ -210,6 +211,9 @@ fun ShadersScreen(
 
     // A one-off that plays is drawn here, over everything on the page, as home draws one.
     val played = rememberPlayedShader()
+    // The phone's state as the one-off's play reads it, so a test's own state counts here too.
+    val context = LocalContext.current.applicationContext
+    val sources = LocalShaderSources.current
 
     GuiTheme {
       Box(Modifier.fillMaxSize().then(played)) {
@@ -221,6 +225,12 @@ fun ShadersScreen(
             }
         }
         val sayHold: () -> Unit = { say("Tap and hold the eye to see the home screen") }
+        // Where the phone keeps a one-off from playing (battery saver and the like), a tap says why, rather than
+        // playing nothing and saying nothing.
+        val playOrSay: (String) -> Unit = { name ->
+            val why = ShaderPage.noPlay(sources.phone(context))
+            if (why != null) say(why) else actions.playHere(name)
+        }
 
         GuiListPage(
             title = { Text("Shaders") },
@@ -335,12 +345,12 @@ fun ShadersScreen(
                     r, inUse, problems[r.name], i, once.size,
                     wallpaper = false,
                     onUse = {
-                        if (ShaderPage.rowPlays(r, play, problems[r.name], Shaders.supported)) actions.playHere(r.name)
+                        if (ShaderPage.rowPlays(r, play, problems[r.name], Shaders.supported)) playOrSay(r.name)
                         // With a screen reader on, nothing plays: the tap says so, rather than doing nothing.
                         else if (screenReader) say(ShaderPage.NO_PLAY_WITH_SCREEN_READER)
                     },
                     play = play,
-                    onPlay = { actions.playHere(r.name) },
+                    onPlay = { playOrSay(r.name) },
                     onDetails = { details = r.name },
                 )
             }
@@ -360,7 +370,7 @@ fun ShadersScreen(
                 order, name, inUse, wallpaper, problems, actions,
                 shown = { shown.value },
                 onShow = { details = it },
-                onPlay = { actions.playHere(it) },
+                onPlay = playOrSay,
                 onAskNotifications = onAskNotifications,
                 onPeek = { shader -> onPeek(shader?.let { TerminalViewModel.Peek(null, false, it) }) },
                 onEdit = onEdit,

@@ -1,6 +1,7 @@
 package com.mtwabpin.kolahal.ui.shaders
 
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.SharedShader
@@ -161,6 +162,36 @@ class ShaderPageTest {
         assertFalse(tap(once, supported = false))
         assertFalse(tap(once.copy(turnedOff = true), supported = false))
         assertFalse(tap(once, problem = "it doesn't compile"))
+    }
+
+    /**
+     * Where the phone keeps a one-off from playing, as its play does ([ShaderClock.moves]), a tap says why: the first
+     * reason that holds. Where it plays, nothing is said.
+     */
+    @Test
+    fun aTapSaysWhyThePhoneDoesntPlayIt() {
+        val fine = ShaderClock.Phone(batterySaver = false, animationsOff = false, hot = false, charging = false, batteryPercent = 80)
+        assertNull(ShaderPage.noPlay(fine))
+        // A minute without a touch doesn't count: the tap is one.
+        assertNull(ShaderPage.noPlay(fine.copy(charging = true, batteryPercent = 5)))
+        assertEquals("One-off shaders don't play in battery saver", ShaderPage.noPlay(fine.copy(batterySaver = true)))
+        assertEquals(
+            "One-off shaders don't play in battery saver",
+            ShaderPage.noPlay(fine.copy(batterySaver = true, animationsOff = true, hot = true, batteryPercent = 5)),
+        )
+        assertEquals("One-off shaders don't play with Remove animations on", ShaderPage.noPlay(fine.copy(animationsOff = true)))
+        assertEquals("One-off shaders don't play when the phone is hot", ShaderPage.noPlay(fine.copy(hot = true, charging = true)))
+        assertEquals(
+            "One-off shaders don't play when the phone is nearly out of battery",
+            ShaderPage.noPlay(fine.copy(batteryPercent = ShaderClock.LOW_BATTERY - 1)),
+        )
+        assertNull(ShaderPage.noPlay(fine.copy(batteryPercent = ShaderClock.LOW_BATTERY)))
+        // It says something exactly where the play would end at once.
+        for (saver in listOf(false, true)) for (off in listOf(false, true)) for (hot in listOf(false, true))
+            for (charging in listOf(false, true)) for (percent in listOf(5, 80)) {
+                val phone = ShaderClock.Phone(saver, off, hot, charging, percent)
+                assertEquals("$phone", !ShaderClock.moves(phone, 0L), ShaderPage.noPlay(phone) != null)
+            }
     }
 
     private fun titled(name: String, title: String? = null) = ShaderRow(
