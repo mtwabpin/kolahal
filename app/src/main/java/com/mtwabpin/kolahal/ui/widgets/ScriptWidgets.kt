@@ -358,7 +358,7 @@ internal fun WidgetCard(
         // A built-in card's look of its own ([body]) is drawn on a Plain card.
         val look = if (body != null) WidgetLook.PLAIN else drawnLook(LocalWidgetLook.current, shown, note, footer)
         // The Shape look draws no badge, as Poster and a 1×1 don't: the shapes are the card. A versus
-        // card keeps its own, as it always has ([cardBadge]).
+        // card keeps its own ([cardBadge]).
         val drawn = if (look == WidgetLook.SHAPE && shown?.base?.badge != null) {
             WidgetSpecs.withBase(shown, shown.base.copy(badge = null))
         } else shown
