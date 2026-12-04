@@ -648,7 +648,7 @@ class HomeScreenTest {
 
     /** "▴ N earlier lines", tapped, brings the hidden lines back. */
     private fun showEarlier(n: Int, id: Long) {
-        val row = "▴ $n earlier lines · tap to show"
+        val row = "▴ $n earlier ${if (n == 1) "line" else "lines"} · tap to show"
         compose.waitUntil(5_000) { compose.onAllNodesWithText(row).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(shows("line-$id"))
         compose.onNodeWithText(row).performClick()

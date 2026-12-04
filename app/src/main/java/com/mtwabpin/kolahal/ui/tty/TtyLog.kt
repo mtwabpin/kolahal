@@ -449,7 +449,7 @@ internal val EMPTY_HINT = listOf(
 
 private val MUTED = CellStyle.of(Ink.DIM)
 
-private fun hiddenLinesText(n: Int) = "▴ $n earlier lines · tap to show"
+private fun hiddenLinesText(n: Int) = "▴ $n earlier ${if (n == 1) "line" else "lines"} · tap to show"
 
 /** The row for the [n] lines that log.fresh hides, under a blank one. */
 internal fun hiddenLinesBlock(n: Int, cols: Int, rtl: Boolean): CellBlock =
