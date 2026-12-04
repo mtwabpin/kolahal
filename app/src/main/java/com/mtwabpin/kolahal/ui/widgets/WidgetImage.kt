@@ -121,7 +121,7 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                     Text(
                         cardText(caption),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = lookColors().muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -131,7 +131,7 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
             Text(
                 cardText(caption),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = lookColors().muted,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
