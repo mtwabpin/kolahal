@@ -81,7 +81,7 @@ class WallpaperStateTest {
         if (!Shaders.supported) assertEquals(Shaders.NEEDS, WallpaperChoice.problem("pond", metas.getValue("pond")))
         // The scenes know that they are one.
         assertEquals(
-            setOf("mountains", "pond", "dunes", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows", "seismograph"),
+            setOf("mountains", "pond", "dunes", "blossom", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows", "seismograph"),
             metas.filterValues { it.uses(ShaderMeta.WALLPAPER) }.keys,
         )
     }
