@@ -200,19 +200,23 @@ class FeedRepository private constructor(private val context: Context) {
     /**
      * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
      * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]).
+     * - [keep]: with [unreadOnly], items read since that are still given, so a list doesn't lose
+     *   them under the thumb (the feed page keeps what was read on it until its filter changes).
      */
     fun items(
         feedId: Long? = null,
         unreadOnly: Boolean = false,
         limit: Int = 100,
         enabledOnly: Boolean = false,
+        keep: Collection<Long> = emptyList(),
     ): List<FeedItem> {
         val where = ArrayList<String>()
         val args = ArrayList<String>()
         if (feedId != null) {
             where += "feed_id = ?"; args += feedId.toString()
         }
-        if (unreadOnly) where += "read = 0"
+        // Ids are numbers, written in the query: a long list would pass the limit on arguments.
+        if (unreadOnly) where += if (keep.isEmpty()) "read = 0" else "(read = 0 OR id IN (${keep.joinToString(",")}))"
         if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1)"
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
         args += limit.toString()

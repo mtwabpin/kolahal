@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -120,35 +121,104 @@ class FeedReaderScreenTest {
         assertTrue(texts.toString(), "KR Alpha 1" in texts && "KR Alpha" in texts && texts.any { "now" in it })
     }
 
-    /** A chip shows its feed's items alone; All shows every feed's again. One chip is picked at a time. */
+    /**
+     * A feed's chip shows its items alone, on top of Unread or All; tapped again, every feed's show
+     * again. One feed is picked at a time.
+     */
     @Test
     fun aChipShowsOneFeedAlone() {
         feed("KR Alpha", unread = 2)
         feed("KR Bravo", unread = 1)
         show()
         compose.waitForText("KR Alpha 1")
-        chip("All", substring = true).assertIsSelected()
+        chip("KR Bravo").assertIsNotSelected()
         chip("KR Bravo").performClick()
         compose.waitFor("Alpha's items gone") {
             compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
         }
         row("KR Bravo 1").assertIsDisplayed()
         chip("KR Bravo").assertIsSelected()
-        chip("All", substring = true).assertIsNotSelected()
         chip("KR Alpha").assertIsNotSelected()
-        chip("All", substring = true).performClick()
+        chip("Unread", substring = true).assertIsSelected()
+        chip("KR Bravo").performClick()
         compose.waitForText("KR Alpha 1")
         row("KR Bravo 1").assertIsDisplayed()
+        chip("KR Bravo").assertIsNotSelected()
     }
 
-    /** All says how many items are unread in every feed that is on. */
+    /** Unread is picked at each open and says how many items are unread in every feed that is on; All is beside it. */
     @Test
-    fun allSaysWhatIsUnread() {
+    fun unreadSaysWhatIsUnread() {
         feed("KR Alpha", unread = 2, read = 1)
         show()
         compose.waitForText("KR Alpha 1")
         val unread = repo.all().filter { it.enabled }.sumOf { it.unread }
-        chip("All · $unread").assertIsDisplayed()
+        chip("Unread · $unread").assertIsSelected()
+        chip("All").assertIsNotSelected()
+    }
+
+    /** Unread hides read items and says at the end how many; All shows them. */
+    @Test
+    fun unreadHidesReadItemsAndSaysHowMany() {
+        val f = feed("KR Alpha", unread = 2, read = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 2")
+        compose.onAllNodes(hasText("KR Alpha 3")).assertCountEquals(0)
+        compose.waitForText("All caught up · 1 read hidden")
+        chip("All").performClick()
+        compose.waitForText("KR Alpha 3")
+        chip("All").assertIsSelected()
+        compose.onAllNodes(hasText("All caught up", substring = true)).assertCountEquals(0)
+    }
+
+    /** With nothing unread, Unread says so, and how many read items it hides. */
+    @Test
+    fun nothingUnreadSaysAllCaughtUp() {
+        val f = feed("KR Alpha", read = 2)
+        show(FeedPick(f.id))
+        compose.waitForText("All caught up · 2 read hidden")
+        compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
+    }
+
+    /**
+     * An item read on the page stays where it is, read, so nothing moves under the thumb; it goes
+     * once the filter changes. Mark all read leaves what it marked in place too.
+     */
+    @Test
+    fun anItemReadOnThePageStaysUntilTheFilterChanges() {
+        val f = feed("KR Alpha", unread = 3)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 3")
+        val first = top("KR Alpha 1")
+        markReadByAction("KR Alpha 1")
+        compose.waitFor("read") { repo.unreadCount(f.id) == 2 }
+        Thread.sleep(500)
+        row("KR Alpha 1").assertIsDisplayed()
+        assertEquals("in its place", first, top("KR Alpha 1"))
+        chip("All").performClick()
+        chip("Unread", substring = true).performClick()
+        compose.waitFor("gone once the filter changed") {
+            compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.waitForText("All caught up · 1 read hidden")
+        compose.onNodeWithContentDescription("Mark all read").performClick()
+        compose.waitForText("Marked 2 read")
+        Thread.sleep(500)
+        row("KR Alpha 2").assertIsDisplayed()
+        row("KR Alpha 3").assertIsDisplayed()
+    }
+
+    /** Marks the row titled [title] read by its screen reader action, as a swipe does. */
+    private fun markReadByAction(title: String) = action(title, "Mark read")
+
+    /** Runs the screen reader action [label] of the row titled [title]. */
+    private fun action(title: String, label: String) {
+        val node = compose.onNode(
+            SemanticsMatcher("has $label") { n ->
+                n.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
+            } and (hasText(title) or hasAnyDescendant(hasText(title)))
+        ).fetchSemanticsNode()
+        compose.runOnIdle { node.config[SemanticsActions.CustomActions].first { it.label == label }.action() }
     }
 
     /** Opened on a feed (a feed's row on the Feeds tab), its chip is picked and only its items show. */
@@ -379,6 +449,8 @@ class FeedReaderScreenTest {
             repo.markRead(repo.items(feedId = f.id).filter { it.guid != "d1" }.map { it.id })
             show(FeedPick(f.id))
             compose.waitForText("KR talked")
+            chip("All").performClick()
+            compose.waitForText("KR pictured")
             compose.onNodeWithText("KR Alpha · Jane Doe", useUnmergedTree = true).assertExists()
             compose.onNodeWithText("214 comments", substring = true, useUnmergedTree = true).assertExists()
             compose.onNodeWithText("now · 1:04:20", substring = true, useUnmergedTree = true).assertExists()

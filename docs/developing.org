@@ -434,7 +434,10 @@ this phone.
   A field the page is used through (Todo's add field, Notes' search) goes in its =field=, docked at
   the start of that bar like a chat box, with the actions after it.
   Other controls a thumb reaches go in its =bottomBar=, as the Feeds window's chips do (its
-  Refresh, Mark all read and Settings are in the title row, so its bottom is one line). =GuiListPage= does
+  Refresh, Mark all read and Settings are in the title row, so its bottom is one line). A list
+  filtered to what is unread keeps the items read on it in place until the filter changes, as the
+  Feeds window's Unread chip does (=FeedRepository.items= with =keep=), so rows don't move under
+  the thumb. =GuiListPage= does
   the same with its =actions=: a page's filters, settings and frequent actions go at the bottom, and
   the top keeps the title. A single action with nothing else to share a bar takes no bar: it floats
   (Settings' eye). The four Settings tabs are the exception: their bottom is the navigation bar
@@ -507,8 +510,7 @@ this phone.
   =ExpressiveOnlyTest= fails on the components it can name, in any file that uses Material 3, and
   on a =TextField= or =SecureTextField= without =TextFieldDefaults.roundedShape= and =fieldColors()=;
   a row or tab bar of your own is left to review. A page's frequent actions go at the bottom, within
-  reach of a thumb, and the top keeps the title: a =FlexibleBottomAppBar= as in the Feeds window
-  and Arrange widgets (Close gaps and Add widget; the Remove target takes its place during a drag),
+  reach of a thumb, and the top keeps the title: a =FlexibleBottomAppBar= as in Arrange widgets (Close gaps and Add widget; the Remove target takes its place during a drag),
   or a row of the page's buttons as in the tour (Back and Skip at the start, Next at the end).
 
 ** Keeping a pull request out of others' way
