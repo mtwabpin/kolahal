@@ -569,8 +569,54 @@ class FeedReaderScreenTest {
             compose.waitFor("a lead and a thumbnail") { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
             compose.onNodeWithText("12:48", useUnmergedTree = true).assertExists()
             assertTrue("the larger card first", top("KR leading") < top("KR plain"))
+            // Read elsewhere, not on the page, it leaves the Unread list, and the next one leads.
             repo.markRead(repo.items(feedId = f.id).filter { it.guid == "e2" }.map { it.id })
             compose.waitFor("the next one leads") { top("KR thumbnail") < top("KR plain") }
+        } finally {
+            files.forEach { it.delete() }
+        }
+    }
+
+    /**
+     * The lead, opened or marked read on the page, stays the first row and the larger card; the next
+     * unread item with a picture stays where it was, a thumbnail.
+     */
+    @Test
+    fun theLeadReadOnThePageStaysTheLead() {
+        val f = feed("KR Alpha")
+        val urls = (1..2).map { "https://example.com/kr-held-$it-${System.nanoTime()}.png" }
+        val files = urls.map { picture(it, 160, 90) }
+        try {
+            repo.insertItems(
+                f.id, listOf(
+                    FeedRepository.NewItem("h1", "KR plain", null, null, null),
+                    FeedRepository.NewItem("h2", "KR leading", null, null, null, image = urls[0]),
+                    FeedRepository.NewItem("h3", "KR thumbnail", null, null, null, image = urls[1]),
+                )
+            )
+            show(FeedPick(f.id))
+            compose.waitForText("KR leading")
+            compose.waitFor("a lead and a thumbnail") { count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1 }
+            val leading = top("KR leading")
+            val next = top("KR thumbnail")
+            assertTrue("the larger card first", leading < top("KR plain"))
+            // Opened: it has no link, so it is only marked read.
+            row("KR leading").performClick()
+            compose.waitForText("This item has no link")
+            compose.waitFor("read") { repo.items(feedId = f.id).single { it.guid == "h2" }.read }
+            Thread.sleep(500)
+            assertEquals("the lead in its place", leading, top("KR leading"))
+            assertEquals("the next one in its place", next, top("KR thumbnail"))
+            assertTrue("still before the rest", top("KR leading") < top("KR plain"))
+            assertTrue("still the larger card", count("feed-lead-picture") == 1 && count("feed-thumbnail") == 1)
+            // Marked unread and read again by its action: still the lead.
+            action("KR leading", "Mark unread")
+            compose.waitFor("unread") { !repo.items(feedId = f.id).single { it.guid == "h2" }.read }
+            action("KR leading", "Mark read")
+            compose.waitFor("read again") { repo.items(feedId = f.id).single { it.guid == "h2" }.read }
+            Thread.sleep(500)
+            assertEquals("the lead in its place", leading, top("KR leading"))
+            assertEquals("the next one in its place", next, top("KR thumbnail"))
         } finally {
             files.forEach { it.delete() }
         }

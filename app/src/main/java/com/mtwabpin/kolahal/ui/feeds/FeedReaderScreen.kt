@@ -99,7 +99,9 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * Feeds (`gui feeds`), in its window of its own ([FeedReaderActivity]): the items of every feed that
  * is on, newest first, in the rows of a feed's page ([ItemRow]), each line led by its feed's icon and
  * name. Back closes the window ([onClose]).
- * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown.
+ * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown. It
+ *   stays the lead, read or not, until the pick or the filter changes or the window closes, or it
+ *   leaves the list (read elsewhere, with Unread); items a fetch brings come in under it.
  * - A tap on an item opens it and marks it read. A long press previews it in a sheet ([FeedItemSheet]),
  *   with Open, Share, Mark read and Save at its foot. A swipe to the left marks it read or unread, one to
  *   the right saves it for later or no longer, as a log line's swipes delete (left) and keep (right).
@@ -151,6 +153,9 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // Items read (with Unread) or no longer saved (with Saved) on the page: they stay in the list
     // until the pick or the filter changes.
     var kept by remember(show, pick) { mutableStateOf(emptySet<Long>()) }
+    // The id of the item leading as the larger card ([leadOf]). Held as long as [kept] is, and while
+    // the item is in the list, so reading it on the page, or a fetch, doesn't put another in its place.
+    var heldLead by remember(show, pick) { mutableStateOf<Long?>(null) }
 
     /** Keeps [ids] in the list though they may no longer match the filter. */
     fun keep(ids: Collection<Long>) {
@@ -180,6 +185,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             else -> null
         }
     }
+    val lead = items?.let { leadOf(it, heldLead) }
+    if (items != null && lead?.id != heldLead) heldLead = lead?.id
     val nearEnd by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -380,7 +387,6 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     }
 
                     else -> {
-                        val lead = leadOf(items)
                         val rows = if (lead == null) items else listOf(lead) + items.filter { it.id != lead.id }
                         itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
                             ItemRow(

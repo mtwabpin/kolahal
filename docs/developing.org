@@ -441,7 +441,8 @@ this phone.
   Refresh, Mark all read and Settings are in the title row, so its bottom is one line). A list
   filtered to what is unread keeps the items read on it in place until the filter changes, as the
   Feeds window's Unread chip does (=FeedRepository.items= with =keep=), so rows don't move under
-  the thumb. =GuiListPage= does
+  the thumb; its larger card at the top stays the lead too, read or not (=leadOf= with the lead
+  held). =GuiListPage= does
   the same with its =actions=: a page's filters, settings and frequent actions go at the bottom, and
   the top keeps the title. A single action with nothing else to share a bar takes no bar: it floats
   (Settings' eye). The four Settings tabs are the exception: their bottom is the navigation bar
