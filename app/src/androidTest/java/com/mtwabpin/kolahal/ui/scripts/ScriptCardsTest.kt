@@ -261,9 +261,9 @@ class ScriptCardsTest {
         val s = library.install(entry)
         scripts.saveCode(s.id, library.code(entry) + "\n-- mine", byUser = true)
         show()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reset to library"))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reset to library version"))
         compose.onNodeWithText("Edited by you").assertExists()
-        compose.onNodeWithText("Reset to library").performClick()
+        compose.onNodeWithText("Reset to library version").performClick()
         // Edits would be lost: it asks first.
         compose.onNodeWithText("Reset countdown.lua?").assertExists()
         assertFalse(scripts.byId(s.id)!!.code == library.code(entry))
