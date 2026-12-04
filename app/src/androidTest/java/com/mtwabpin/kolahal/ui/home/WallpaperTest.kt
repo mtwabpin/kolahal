@@ -9,8 +9,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.notFirstStart
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,6 +20,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WallpaperTest {
     private val config = Config.get(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    @Before
+    fun setUp() {
+        // Not a first start: the tour would open over home, and the starting scripts would be installed.
+        notFirstStart(InstrumentationRegistry.getInstrumentation().targetContext)
+    }
 
     @After
     fun tearDown() {

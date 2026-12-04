@@ -1928,7 +1928,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         checkFirstRun()
     }
 
-    /** On the first start: a welcome and the tour, which sets up the first few things. */
+    /**
+     * On the first start: a welcome, the tour, which sets up the first few things, and the library
+     * scripts a new install starts with ([ScriptLibrary.installStartingScripts]). A phone restored
+     * from a backup has the flag and its log, so it is not a first start: its scripts came with it.
+     */
     private fun checkFirstRun() {
         viewModelScope.launch(Dispatchers.IO) {
             // Use a persistent flag, so `clear all` doesn't look like a first run.
@@ -1946,6 +1950,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     "↑/↓ recall commands\nTap a line to reuse or open it\nLong-press a line for actions"
                 )
                 openScreen(Screen.ONBOARDING) // first run: the tour, which sets up the first few things
+                // After the welcome and the tour, so a failure here stops neither. It is logged once a day.
+                com.mtwabpin.kolahal.data.Quietly.run(context, "Installing the starting scripts") {
+                    ScriptLibrary(context).installStartingScripts()
+                }
+                // The scripts list, the header and the commands read the scripts again. The charger
+                // events find the script by themselves (TriggerDispatcher reads the scripts again
+                // when ScriptRepository.version moves).
+                requestReload()
             }
         }
     }

@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /** The scripts bundled in assets/library, read as the editor reads them. */
@@ -42,6 +43,26 @@ class LibraryFilesTest {
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET, "unlock"), ScriptAccess.items(code))
         assertFalse(ScriptMeta.postsNotifications(code))
+    }
+
+    /**
+     * The scripts a new install starts with ([ScriptLibrary.STARTING_SCRIPTS]) are library scripts,
+     * and none asks for anything a person grants: no `@uses` item, no `@secret`, no site. They are
+     * installed switched on at the first start, and nobody was asked, so switching them on allows
+     * nothing ([ScriptAccess.allowUndecided]).
+     */
+    @Test
+    fun startingScriptsAskForNothing() {
+        for (name in ScriptLibrary.STARTING_SCRIPTS) {
+            val file = files.singleOrNull { it.first.nameWithoutExtension == name }
+            assertNotNull("$name is not in the library", file)
+            val code = file!!.first.readText()
+            assertEquals(name, emptySet<String>(), ScriptMeta.uses(code))
+            assertEquals(name, emptyList<ScriptMeta.Secret>(), ScriptMeta.secrets(code))
+            assertFalse(name, ScriptMeta.usesInternet(code))
+            assertEquals(name, emptyList<String>(), ScriptAccess.asksFor(code))
+            assertEquals(name, emptyMap<String, Boolean>(), ScriptAccess.allowUndecided(code, emptyMap()))
+        }
     }
 
     /** headlines and webnumber go online, and ask for nothing else. */
