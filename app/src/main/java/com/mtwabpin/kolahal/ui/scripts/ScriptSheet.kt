@@ -616,8 +616,8 @@ private val APP_LINE_GAP = 6.dp
 internal const val EVENT_APP_LINE_TAG = "event-app-line"
 internal const val EVENT_APP_ICON_TAG = "event-app-icon"
 
-/** One of the main things to do with a script, on its sheet. [filled]: Run, in the theme's color. */
-private class SheetAction(val label: String, val icon: Int, val filled: Boolean = false, val run: () -> Unit)
+/** One of the main things to do on a sheet (a script's, a feed item's). [filled]: the first one, in the theme's color. */
+internal class SheetAction(val label: String, val icon: Int, val filled: Boolean = false, val run: () -> Unit)
 
 /**
  * [actions] in an Expressive button group, as on a shader's sheet: the pressed one widens, and its
@@ -626,7 +626,7 @@ private class SheetAction(val label: String, val icon: Int, val filled: Boolean 
  * long-press and to a screen reader.
  */
 @Composable
-private fun SheetActions(actions: List<SheetAction>) {
+internal fun SheetActions(actions: List<SheetAction>) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current

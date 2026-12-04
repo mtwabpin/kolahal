@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -191,5 +192,21 @@ class FeedSamplesTest {
         assertNull(item.image)
         assertEquals("not a date", item.date)
         assertNull(item.published)
+    }
+
+    /** An item's summary is kept to 1,000 characters, for the feed page's preview. */
+    @Test
+    fun aLongSummaryIsKeptTo1000Characters() {
+        val text = (1..400).joinToString(" ") { "w$it" }
+        val feed = RssParser.parse(
+            "<rss><channel><title>T</title><item><title>One</title><guid>g1</guid>" +
+                    "<description>$text</description></item></channel></rss>"
+        )
+        val summary = feed.items.single().summary!!
+        assertEquals(1000, summary.length)
+        assertEquals(text.take(999) + "…", summary)
+        // A script gets it cut to 280, at most: a space at the cut goes.
+        val short = feed.items.single().toMap()["summary"] as String
+        assertTrue(short, short.length in RssParser.SHORT_SUMMARY_MAX - 1..RssParser.SHORT_SUMMARY_MAX && short.endsWith("…"))
     }
 }

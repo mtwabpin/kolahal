@@ -100,7 +100,8 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * is on, newest first, in the rows of a feed's page ([ItemRow]), each line led by its feed's icon and
  * name. Back closes the window ([onClose]).
  * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown.
- * - A tap on an item opens it and marks it read. A swipe to the left marks it read or unread, one to
+ * - A tap on an item opens it and marks it read. A long press previews it in a sheet ([FeedItemSheet]),
+ *   with Open, Share, Mark read and Save at its foot. A swipe to the left marks it read or unread, one to
  *   the right saves it for later or no longer, as a log line's swipes delete (left) and keep (right).
  * - Pull down refreshes what is shown: every feed, or the picked one.
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
@@ -246,6 +247,30 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         }
     }
 
+    // The item previewed in the sheet, by its id: the sheet shows it as the list has it now.
+    var preview by rememberSaveable { mutableStateOf<Long?>(null) }
+    // As last seen, for while the list is read again.
+    var previewed by remember { mutableStateOf<FeedItem?>(null) }
+    items?.firstOrNull { it.id == preview }?.let { previewed = it }
+
+    /** Opens [item] in the browser and marks it read, as a tap on its row does. */
+    fun open(item: FeedItem) {
+        if (openItem(context, scope, item, snackbar) && !item.read) {
+            keep(listOf(item.id))
+            io("Mark read") { repo.markRead(item.id) }
+        }
+    }
+
+    fun toggleRead(item: FeedItem) {
+        keep(listOf(item.id))
+        io("Mark read") { if (item.read) repo.markUnread(item.id) else repo.markRead(item.id) }
+    }
+
+    fun toggleSaved(item: FeedItem) {
+        keep(listOf(item.id))
+        io("Save") { repo.setSaved(item.id, !item.saved) }
+    }
+
     val allUnread = on.orEmpty().sumOf { it.unread }
     // Every item of what is shown, read or not: the picked feed's, or every feed's that is on.
     val total = feed?.total ?: on.orEmpty().sumOf { it.total }
@@ -283,6 +308,24 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             )
         },
     ) { padding ->
+        previewed?.takeIf { preview != null }?.let { item ->
+            FeedItemSheet(
+                item,
+                byId[item.feedId],
+                now,
+                onDismiss = {
+                    preview = null
+                    previewed = null
+                },
+                onOpen = {
+                    preview = null
+                    previewed = null
+                    open(item)
+                },
+                onToggleRead = { toggleRead(item) },
+                onToggleSaved = { toggleSaved(item) },
+            )
+        }
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = { refresh() },
@@ -347,19 +390,12 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 now,
                                 large = item.id == lead?.id,
                                 feed = byId[item.feedId],
-                                onClick = {
-                                    if (openItem(context, scope, item, snackbar) && !item.read) {
-                                        keep(listOf(item.id))
-                                        io("Mark read") { repo.markRead(item.id) }
-                                    }
-                                },
-                                onToggleRead = {
-                                    keep(listOf(item.id))
-                                    io("Mark read") { if (item.read) repo.markUnread(item.id) else repo.markRead(item.id) }
-                                },
-                                onToggleSaved = {
-                                    keep(listOf(item.id))
-                                    io("Save") { repo.setSaved(item.id, !item.saved) }
+                                onClick = { open(item) },
+                                onToggleRead = { toggleRead(item) },
+                                onToggleSaved = { toggleSaved(item) },
+                                onLongClick = {
+                                    preview = item.id
+                                    previewed = item
                                 },
                             )
                         }
@@ -387,7 +423,7 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
 }
 
 /** What the list's last line says a tap and the swipes do. */
-internal const val HINT = "Tap an item to open it · swipe it left to mark it read, right to save it"
+internal const val HINT = "Tap an item to open it, touch and hold to preview it · swipe it left to mark it read, right to save it"
 
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"

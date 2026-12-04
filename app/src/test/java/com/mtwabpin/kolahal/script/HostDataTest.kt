@@ -374,7 +374,9 @@ class HostDataTest {
         for (row in rows(longText)) {
             for ((key, value) in row) {
                 if (value !is String || key == "repeats") continue
-                assertEquals("$key: $row", HostData.MAX_TEXT, value.length)
+                // A feed item's summary is shorter still ([aScriptGetsASummaryCutTo280]).
+                val most = if (key == "summary") RssParser.SHORT_SUMMARY_MAX else HostData.MAX_TEXT
+                assertEquals("$key: $row", most, value.length)
                 assertTrue(key, value.endsWith("…"))
             }
         }
@@ -493,5 +495,21 @@ class HostDataTest {
         assertEquals(shown.map { it.ends }, spec.events.map { it.ends })
         assertEquals(shown.map { it.allDay }, spec.events.map { it.allDay })
         assertEquals(listOf("Holiday", "Standup", "Ping"), spec.events.map { it.title })
+    }
+
+    /**
+     * A summary is kept long for the feed page's preview, but a script gets it cut to 280 characters,
+     * as before: from a feed item's row and from `rss.fetch`.
+     */
+    @Test
+    fun aScriptGetsASummaryCutTo280() {
+        val long = "word ".repeat(200).trim()
+        val row = feedRow(item.copy(summary = long), "Example")["summary"] as String
+        assertTrue(row, row.length <= RssParser.SHORT_SUMMARY_MAX && row.endsWith("…"))
+        assertTrue(long.startsWith(row.removeSuffix("…")))
+        val parsed = RssParser.Item("t", "l", "i", "d", long).toMap()["summary"] as String
+        assertEquals(row, parsed)
+        assertEquals("A summary", feedRow(item, "Example")["summary"])
+        assertEquals(null, RssParser.shortSummary(null))
     }
 }
