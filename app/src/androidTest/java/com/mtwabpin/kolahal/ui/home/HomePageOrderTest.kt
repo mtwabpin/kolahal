@@ -237,7 +237,7 @@ class HomePageOrderTest {
         }
     }
 
-    /** Page order lists the pages; a move sets home.pages, and Reset to default empties it. */
+    /** Page order lists the pages; a move sets home.pages, Reset to default empties it, and Undo puts it back. */
     @Test
     fun pageOrderMovesAPageAndResets() {
         config.set(Keys.WIDGETS_SHOW, "on")
@@ -260,6 +260,9 @@ class HomePageOrderTest {
             compose.onNodeWithTag("home-pages-reset").assertIsEnabled().performClick()
             compose.waitUntil(5_000) { config.isDefault(Keys.HOME_PAGES) }
             assertEquals("", config[Keys.HOME_PAGES])
+            // Undo puts the order back.
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitUntil(5_000) { config[Keys.HOME_PAGES] == "log,widgets" }
         }
     }
 }

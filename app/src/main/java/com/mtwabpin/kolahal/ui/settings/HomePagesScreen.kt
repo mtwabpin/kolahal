@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -59,7 +61,8 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
  * Assistant's, in the order home shows them now ([HomeOrder]).
  * - Each page has a handle: drag it up or down, as in Arrange the header ([HeaderPartsScreen]).
  * - For screen readers, every page has Move up and Move down.
- * - A move applies at once. Reset to default empties the setting: the default order again.
+ * - A move applies at once. Reset to default empties the setting: the default order again. The
+ *   snackbar offers Undo, which puts the order back.
  */
 @Composable
 internal fun HomePagesScreen(vm: TerminalViewModel) {
@@ -110,11 +113,14 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
     }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val snackbar = remember { SnackbarHostState() }
+    val undo = undoMessage(rememberCoroutineScope(), snackbar)
     GuiTheme {
         GuiListPage(
             title = { Text("Page order") },
             subtitle = { Text("Home's pages from left to right. Drag a page by its handle") },
             onBack = vm::closeScreen,
+            snackbar = snackbar,
             state = list,
             // A drag that starts on a handle (the end of a row) moves the page; anywhere else, the list
             // scrolls. Tracked on the list, as in Arrange the header: the list stays while the row moves.
@@ -201,7 +207,11 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
             item(key = "reset") {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
-                    onClick = { vm.resetConfig(Keys.HOME_PAGES) },
+                    onClick = {
+                        val before = config[Keys.HOME_PAGES]
+                        vm.resetConfig(Keys.HOME_PAGES)
+                        undo("Reset “Page order”") { vm.setConfig(Keys.HOME_PAGES, before) }
+                    },
                     shapes = ButtonDefaults.shapes(),
                     enabled = listed.isNotEmpty(),
                     modifier = Modifier.testTag("home-pages-reset"),
