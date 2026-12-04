@@ -1,0 +1,32 @@
+package com.mtwabpin.kolahal.ui.feeds
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** How far the Feeds list comes down at its top for one hand ([reachAfter]). */
+class ListReachTest {
+    /** Down, the list comes down with the finger, as far as the middle and no further. */
+    @Test
+    fun downGrowsToTheMiddleAndStops() {
+        assertEquals(30f, reachAfter(0f, 30f, 400f), 0f)
+        assertEquals(400f, reachAfter(380f, 50f, 400f), 0f)
+        assertEquals(400f, reachAfter(400f, 50f, 400f), 0f)
+    }
+
+    /** Up, the room goes first, down to none: what is left of the drag scrolls the list. */
+    @Test
+    fun upTakesTheRoomAway() {
+        assertEquals(370f, reachAfter(400f, -30f, 400f), 0f)
+        assertEquals(0f, reachAfter(20f, -50f, 400f), 0f)
+        assertEquals(0f, reachAfter(0f, -50f, 400f), 0f)
+    }
+
+    /** A window made shorter leaves the list where it is: down it doesn't jump up, up it still goes. */
+    @Test
+    fun aShorterWindowDoesNotJump() {
+        assertEquals(400f, reachAfter(400f, 30f, 300f), 0f)
+        assertEquals(370f, reachAfter(400f, -30f, 300f), 0f)
+        // A list not measured yet has no room to come down by.
+        assertEquals(0f, reachAfter(0f, 30f, -24f), 0f)
+    }
+}
