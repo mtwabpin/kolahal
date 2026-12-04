@@ -813,7 +813,7 @@ private fun HomePages(
                 state = pager,
                 // Every page stays composed, the log too. A turn of more than one page (`widget page 3`)
                 // would otherwise drop the log while it is measured, prompt and keyboard with it, and
-                // Compose stops with "performMeasureAndLayout called during measure layout". At most six.
+                // Compose stops with "performMeasureAndLayout called during measure layout". At most eleven.
                 beyondViewportPageCount = count - 1,
                 userScrollEnabled = false,
                 key = { it },

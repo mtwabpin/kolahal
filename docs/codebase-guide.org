@@ -827,7 +827,7 @@ own (see [[*Three processes][Three processes]]); =WallpaperChoice= is the shader
 ** Widgets
 
 The widgets pages sit beside the log (=widgets.show=, in the order =home.pages= sets; =HomePager= at the bottom of =MainActivity.kt=),
-up to five, page 1 nearest it. A placed widget's =location= says its page: =panel= for page 1,
+up to ten, page 1 nearest it. A placed widget's =location= says its page: =panel= for page 1,
 =panel:<id>= for a later one; the pages' order and names are kept apart from the widgets
 ([[src:widgets/WidgetPages.kt::object WidgetPages][WidgetPages]]), and =WidgetPlacement= lays out each page on its own. Arrange widgets has a tab
 for each page. A page holds three kinds of card in one layout:

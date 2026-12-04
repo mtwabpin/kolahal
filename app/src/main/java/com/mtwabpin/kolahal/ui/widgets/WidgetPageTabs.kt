@@ -3,11 +3,14 @@
  */
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
@@ -42,16 +46,22 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -64,6 +74,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
@@ -76,6 +87,8 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /**
  * The tabs of Arrange widgets, under its title: one for each widgets page ([pages]), the one being
@@ -84,7 +97,11 @@ import kotlinx.coroutines.delay
  * opens the page's name and its removal ([onLongPress]).
  * - Built as the Settings tabs are ([com.mtwabpin.kolahal.ui.FeatureTabs]): each tab is a tab to a
  *   screen reader, "Selected" on the one being arranged, and + is a button.
- * - At a large font size, a name that doesn't fit shrinks to fit its tab, then ends in "…".
+ * - While each tab gets at least [MIN_TAB_DP] of the width ([pageTabsScroll]), the tabs share it
+ *   evenly. At a large font size, a name that doesn't fit shrinks to fit its tab, then ends in "…".
+ * - Past that, the tabs are in a row that scrolls sideways, each as wide as its name at the usual
+ *   size and at least [MIN_TAB_DP]. + stays at the end, outside the row. The row brings the tab
+ *   being arranged into view when it shows and when that page changes.
  */
 @Composable
 internal fun PageTabs(
@@ -100,32 +117,83 @@ internal fun PageTabs(
     val last = if (more) pages.size else pages.lastIndex
     // The toggle button's colors: the tab being arranged in the accent, the others in a container.
     val colors = ToggleButtonDefaults.colors()
+    val gap = ButtonGroupDefaults.ConnectedSpaceBetween
+    // A tab keeps its click and its long-press between recompositions, so they call the newest of
+    // the caller's. The newest by identity: two references to one function are equal, yet each
+    // holds the caller's values of its time, such as the page being arranged.
+    val pick = remember { mutableStateOf(onPick, referentialEqualityPolicy()) }.apply { value = onPick }
+    val longPress = remember { mutableStateOf(onLongPress, referentialEqualityPolicy()) }.apply { value = onLongPress }
+
+    // The tab of the page at [i]. [shrink]: its name shrinks to fit the width it is given.
+    @Composable
+    fun TabAt(i: Int, shrink: Boolean, tabModifier: Modifier) = PageTab(
+        WidgetPages.title(pages, i),
+        on = i == current,
+        shapes = when (i) {
+            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+            last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+        },
+        colors = colors,
+        onClick = { pick.value(i) },
+        onLongPress = { longPress.value(i) },
+        // Page 1 can't be removed.
+        action = if (i == 0) "Rename" else "Rename or remove",
+        shrink = shrink,
+        modifier = tabModifier,
+    )
+
     Row(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            modifier = Modifier
-                .weight(1f)
-                .selectableGroup(),
-        ) {
-            pages.indices.forEach { i ->
-                PageTab(
-                    WidgetPages.title(pages, i),
-                    on = i == current,
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    colors = colors,
-                    onClick = { onPick(i) },
-                    onLongPress = { onLongPress(i) },
-                    // Page 1 can't be removed.
-                    action = if (i == 0) "Rename" else "Rename or remove",
-                    modifier = Modifier.weight(1f),
-                )
+        BoxWithConstraints(Modifier.weight(1f)) {
+            if (!pageTabsScroll(maxWidth.value, pages.size, gap.value)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                ) {
+                    pages.indices.forEach { i -> TabAt(i, shrink = true, tabModifier = Modifier.weight(1f)) }
+                }
+            } else {
+                val scroll = rememberScrollState()
+                // Each tab's start and end in the row, in px from the row's start, by its page's location.
+                val spans = remember { mutableStateMapOf<String, IntRange>() }
+                val shown = pages.getOrNull(current)?.location
+                LaunchedEffect(shown) {
+                    if (shown == null) return@LaunchedEffect
+                    // Once the tab is laid out: a page just added has no place before that.
+                    val span = snapshotFlow { spans[shown]?.takeIf { scroll.viewportSize > 0 } }.filterNotNull().first()
+                    val to = tabScrollTarget(span, scroll.value, scroll.viewportSize)
+                    if (to == scroll.value) return@LaunchedEffect
+                    if (ValueAnimator.areAnimatorsEnabled()) scroll.animateScrollTo(to) else scroll.scrollTo(to)
+                }
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    modifier = Modifier
+                        .horizontalScroll(scroll)
+                        .selectableGroup(),
+                ) {
+                    pages.forEachIndexed { i, page ->
+                        TabAt(
+                            i,
+                            shrink = false,
+                            tabModifier = Modifier
+                                .widthIn(min = MIN_TAB_DP.dp)
+                                .onPlaced {
+                                    val x = it.positionInParent().x.toInt()
+                                    val width = it.size.width
+                                    val row = it.parentLayoutCoordinates?.size?.width ?: 0
+                                    // From the start edge, as the scroll counts: the right in a right-to-left layout.
+                                    val start = if (rtl) row - x - width else x
+                                    spans[page.location] = start until start + width
+                                },
+                        )
+                    }
+                }
             }
         }
         if (more) {
@@ -148,10 +216,32 @@ internal fun PageTabs(
     }
 }
 
+/** The least width of a page tab, in dp: a touch target. */
+internal const val MIN_TAB_DP = 48f
+
+/**
+ * Whether the page tabs scroll sideways: [count] tabs, [gapDp] apart, sharing [widthDp] (the row
+ * without +) evenly would each be less than [MIN_TAB_DP] wide.
+ */
+internal fun pageTabsScroll(widthDp: Float, count: Int, gapDp: Float): Boolean =
+    count > 0 && (widthDp - gapDp * (count - 1)) / count < MIN_TAB_DP
+
+/**
+ * Where the page tabs' row scrolls to, so the tab at [span] (px from the row's start) shows whole in a
+ * view [viewport] px wide that is scrolled to [scroll]. It moves as little as that takes; a tab in view
+ * keeps [scroll].
+ */
+internal fun tabScrollTarget(span: IntRange, scroll: Int, viewport: Int): Int = when {
+    span.first < scroll -> span.first
+    span.last + 1 > scroll + viewport -> span.last + 1 - viewport
+    else -> scroll
+}
+
 /**
  * One page's tab, called [label]. A tap picks it ([onClick]). Held past the long-press time, it
  * calls [onLongPress], and the release that ends the hold picks nothing. A screen reader names that
- * action [action].
+ * action [action]. [shrink]: a name that doesn't fit the width given shrinks, down to 10 sp, then ends in
+ * "…"; else the tab is as wide as the name at its usual size.
  */
 @Composable
 private fun PageTab(
@@ -162,6 +252,7 @@ private fun PageTab(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     action: String,
+    shrink: Boolean,
     modifier: Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -208,7 +299,7 @@ private fun PageTab(
         Text(
             label,
             style = style,
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+            autoSize = if (shrink) TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 1.sp) else null,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
