@@ -60,20 +60,21 @@ send feedback and how to leave.
 
 <PlayPublic off>
 
-The alpha test installs the Play build, the version of Kolahal for Google Play. Because of Google Play's rules,
-it is different from the full build in these ways:
+The alpha test installs the Play build, the version of Kolahal for Google Play.
+It is different from the full build in these ways:
 
 </PlayPublic>
 <PlayPublic>
 
-Google Play installs the Play build, the version of Kolahal for Google Play. Because of Google Play's rules,
-it is different from the full build in these ways:
+Google Play installs the Play build, the version of Kolahal for Google Play.
+It is different from the full build in these ways:
 
 </PlayPublic>
 
 - **No call log.** Play doesn't let a launcher read the call log. So the Play build has no calls in the log and no `calls`.
 - **No contacts permission.** Play requires apps to use Android's contact picker when the picker is enough. So `call`, `sms` and `contacts` open the picker and remember who you pick ([People](/guides/people/#in-the-play-build)).
 - **No `update`.** Apps on Play update only through Play.
+- **No Assistant.** The [Assistant](/guides/assistant/), a page where you chat with Claude, Gemini or ChatGPT using your own API key, is in the full build only.
 
 Everything else is the same, including notification access, [one-off shaders over other apps](/scripting/shaders/#over-other-apps)
 and the [screen lock](/guides/gestures/#locking-needs-an-accessibility-service). Before Android's Notification access screen

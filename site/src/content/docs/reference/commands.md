@@ -351,24 +351,6 @@ only closes it. It never starts while the screen is
 off, in battery saver, or with **Remove animations** on. Your phone usually turns its screen off
 sooner, so you'll mostly see it on a charger. Set it in **Settings → Look & feel → Screensaver**.
 
-## Profiles
-
-| Usage | Description |
-| --- | --- |
-| `work [on\|off\|status]` | pause / resume the work profile |
-| `private [on\|off\|status]` | lock / unlock the private space |
-
-## Profile flags
-
-If you have a work profile, a private space or cloned apps, app commands take a flag to choose one:
-
-- `-w`: work
-- `-p`: personal
-- `-s`: private space
-- `-c`: clone
-
-See [Work profile & private space](/guides/profiles/).
-
 ## Turning commands off
 
 You can turn off the commands you don't use: **Settings → Commands** has a switch for each one.
@@ -394,3 +376,21 @@ checklist.
 `help`, `config` and `settings` always stay on, so you can turn the others back on. From the
 prompt: `config set commands.off yt,wiki,maps`, and `config set commands.off none` turns them all
 back on.
+
+## Profiles
+
+| Usage | Description |
+| --- | --- |
+| `work [on\|off\|status]` | pause / resume the work profile |
+| `private [on\|off\|status]` | lock / unlock the private space |
+
+## Profile flags
+
+If you have a work profile, a private space or cloned apps, app commands take a flag to choose one:
+
+- `-w`: work
+- `-p`: personal
+- `-s`: private space
+- `-c`: clone
+
+See [Work profile & private space](/guides/profiles/).
