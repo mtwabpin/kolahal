@@ -219,8 +219,9 @@ internal fun ItemRow(
             shapes = shapes,
             colors = segColors(),
             // The larger card's picture spans the row: it has no dot. Read on the page, it stays the
-            // larger card, and its title shows it is read, as a read row's does.
-            leadingContent = if (large) null else {
+            // larger card, and its title shows it is read, as a read row's does. When its picture
+            // can't be loaded, it has the dot, so its title lines up with the rows under it.
+            leadingContent = if (large && picture?.isFailure != true) null else {
                 {
                     // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
                     Box(
