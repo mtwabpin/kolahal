@@ -16,8 +16,10 @@ top to bottom once; after that, use it as a map.
   two styles, full-screen screens, shaders, widgets, the three processes and start-up.
 - Part 4 follows five real actions through the code, step by step. *This is the part to read
   with the code open beside you.*
-- Parts 5 to 8 are reference: a package map, where Kolahal bends the textbook, how to build and
-  test, and a hands-on path into the code.
+- Parts 5 to 8 are reference: where the package map is, where Kolahal bends the textbook, the
+  build types and the tests, and a hands-on path into the code. The quick reference for making a
+  change (commands, the package table, where data lives, the usual changes) is
+  [[file:developing.org][developing.org]].
 
 *Links.* Links like [[src:terminal/TerminalViewModel.kt::fun submit][TerminalViewModel.submit]] open the source file and jump to that
 text (=C-c C-o= in Emacs). They search for a string rather than a line number, so they keep
@@ -369,15 +371,13 @@ framework. Two things to know:
 
 *** Where data lives
 
-| Store                        | What's in it                                                                                     | Code                                                               |
-|------------------------------+--------------------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| =kolahal.db= (SQLite, WAL)   | tables =logs=, =scripts=, =kv=, =todos=, =notes=, =reminders=                                    | [[src:data/Db.kt::class Db][data/Db.kt]]                                                         |
-| =feeds.db= (SQLite, WAL)     | feed subscriptions and items, and removed feeds that hold saved items                            | [[src:feeds/FeedDb.kt::class FeedDb][feeds/FeedDb.kt]]                                                    |
-| =SharedPreferences= "config" | every user setting                                                                               | [[src:data/Config.kt::class Config private constructor][data/Config.kt]]                                                     |
-| other =SharedPreferences=    | aliases, hidden and renamed apps, launch history, placed widgets, shader parameters, ...         | =AppPrefs=, =WidgetHost=, =ShaderParams=, ...                      |
-| =kv= table                   | per-script stores, status lines, the log's marks, widget states, settings for =:script=, ...     | [[src:data/KvStore.kt::class KvStore][data/KvStore.kt]], [[src:data/LogMarks.kt::class LogMarks][data/LogMarks.kt]]                                  |
-| files                        | the user's shaders, custom themes, the imported font, the editor's drafts, the wallpaper's state | =Shaders=, =CustomThemes=, =FontFiles=, =Drafts=, =WallpaperState= |
-| memory only                  | recent notifications (with a copy in =kv= for scripts)                                           | [[src:notifications/NotificationStore.kt::object NotificationStore][notifications/NotificationStore.kt]]                                 |
+In short: =kolahal.db= ([[src:data/Db.kt::class Db][data/Db.kt]]) holds the log, the scripts, the =kv= key-value
+scopes ([[src:data/KvStore.kt::class KvStore][data/KvStore.kt]]), todos, notes and reminders, shared by both processes (WAL);
+=feeds.db= the feeds; =SharedPreferences= the settings ([[src:data/Config.kt::class Config private constructor][data/Config.kt]]) and other small things; files
+the user's shaders, themes, font and the editor's drafts; memory only, the recent notifications
+([[src:notifications/NotificationStore.kt::object NotificationStore][NotificationStore]]). Each store, file by file and table by table:
+[[file:developing.org::*Where data lives][developing.org → Where data lives]].
+
 
 Every preferences file and every =kv= scope is declared once in [[src:data/Stores.kt::object Stores][data/Stores.kt]], with where it
 travels (backups, the cloud, a new phone). Code opens a file only with =Stores.X.open(context)=
@@ -1008,17 +1008,24 @@ Open each linked function as you read. These five cover most of what the app doe
    while you type forward at the end of the line, asks for an instant run (=InstantRun.target=).
    =echo= is sensitive (=sensitive = true= in its =CommandSpec=, so it is in
    =CommandCatalog.SENSITIVE=), so it waits for Enter. The suggestion list recomputes from
-   =vm.suggestions(text)= in =PromptSuggestions= (=TerminalScreen.kt=).
+   =vm.suggestions(text)= in =PromptSuggestions= (=TerminalScreen.kt=): =Completer= offers
+   commands, apps, then each command's arguments, its usage line's options and history.
 2. *Enter.* =onGo= calls =vm.submit()= → [[src:terminal/PromptActions.kt::fun submit][PromptActions.submit()]]: it clears the prompt, queues
    =processor.run(line)= on the serial =io { }= lane, and emits =UiEvent.ScrollToBottom=.
+   Kolahal's own taps (a tap-to-run log line, a header module, a button) go through =runCommand=
+   instead, which runs the line as given (=expand = false=) and even when its command is turned off
+   (=fromApp=).
 3. *Parse.* [[src:terminal/commands/CommandProcessor.kt::fun run(line: String][CommandProcessor.run()]] logs the command itself as a =COMMAND= line (or joins the
-   same command typed again), ends any =log only=, and marks everything the command prints as its
-   output (=logs.withCause=). Inside =logs.batched { }= it expands aliases, splits pipes
-   (=help | grep feed=), and calls =execute()=.
-4. *Dispatch.* [[src:terminal/commands/CommandProcessor.kt::private fun execute][execute()]] is one big =when (name)=. Most branches hand over to a command group
-   (="cal" -> systemCommands.cal(rest)=); a few are one line, and ="echo" -> out(rest)= writes an
-   =OUTPUT= line =hi=. Anything not matched falls through to "is it a script command?" and then
-   "is it an app name?" (=fallbackLaunch=).
+   same command typed again; not =fresh=, and not a line that carries a script secret), ends any
+   =log only=, and marks everything the command prints as its output (=logs.withCause=). Inside
+   =logs.batched { }= it expands aliases, splits pipes (=help | grep feed=: the first stage's output
+   is captured, then filtered), and calls =execute()=.
+4. *Dispatch.* [[src:terminal/commands/CommandProcessor.kt::private fun execute][execute()]] takes ~=~ as the calculator and opens an app for a command turned off
+   (=commands.off=), then is one big =when (name)=. Most branches hand over to a command group
+   (="cal" -> systemCommands.cal(rest)=) or the UI (=ui.openScreen=); a few are one line, and
+   ="echo" -> out(rest)= writes an =OUTPUT= line =hi=. Anything not matched falls through to "is it
+   a script command?" (=ScriptCommands.runCommand=) and then "is it an app name?"
+   (=fallbackLaunch=). An exception becomes an error line.
 5. *Write.* =out()= calls [[src:data/LogRepository.kt::fun add(][LogRepository.add()]]. Inside a command, the line joins the command's
    batch; when =execute= returns (or every 250 ms for a slow command), the batch is written in
    one transaction and =changed()= bumps =version=.
@@ -1026,10 +1033,19 @@ Open each linked function as you read. These five cover most of what the app doe
    its output usually arrive as one update), and runs =reload()=: =LogPager= reads the two new
    rows, builds =LogRow=s, sets =rows=.
 7. *Draw.* =TerminalScreen= is collecting =vm.rows=; Compose recomposes the =LazyColumn=, and
-   =LogScroll=, which follows the newest line, scrolls to it.
+   =LogScroll=, which follows the newest line, scrolls to it. Each row is drawn from one
+   =LineModel= (=lineModel()=): in the GUI style by =LogLine= (=ui/home/LogView.kt=, its text built
+   in =ui/home/LogLineText.kt=); on the grid by =TtyLog=, which lays the model out in cells with
+   =LineLayout= and paints them. The script editor's reference draws its log examples with the
+   same two (=LinesPreview=).
 
 Notice that the ViewModel never "receives" =hi=. Steps 3 to 5 write to the database; steps 6 to
 7 read from it. The two halves only meet through =version=.
+
+A command that finds the line names an app of an unlocked private space calls =typedFor=
+(=CommandGroup=): =LogRepository.markCause= marks the command line, and what the command prints
+after, with the space (=LogContext.USER=), so they hide while it is locked, as its launch lines do,
+and =commandHistory= leaves them out of ↑ then.
 
 ** Trace 2: tapping a log line
 
@@ -1118,60 +1134,8 @@ prompt; both paths end in one place.
 
 * Part 5: Package map
 
-All app code is under =app/src/main/java/com/mtwabpin/kolahal/=.
-
-| Package                       | What's inside                                                                                                                                                                            | Start with                      |
-|-------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------|
-| (root)                        | =LauncherApp= (process start-up), =MainActivity= (host and router), =CrashReports=, =Links=                                                                                              | [[src:LauncherApp.kt::class LauncherApp][LauncherApp.kt]]                  |
-| =terminal/=                   | the ViewModel and its helpers, suggestions, log row building, the line model, the widgets' own data                                                                                      | [[src:terminal/TerminalViewModel.kt::class TerminalViewModel][TerminalViewModel.kt]]            |
-| =terminal/commands/=          | command parsing and dispatch (=CommandProcessor=), the command groups, =Aliases=, =Fetch=                                                                                                | [[src:terminal/commands/CommandProcessor.kt::class CommandProcessor][CommandProcessor.kt]]             |
-| =terminal/tty/=               | the character grid, plain Kotlin: cells, widths, layout of each part of home; =screens/=: the full-screen screens                                                                        | [[src:terminal/tty/LineLayout.kt::object LineLayout][LineLayout.kt]]                   |
-| =ui/=                         | what several features share (=GuiComponents=, =ActionSheet=, =LabeledIconButtons=, =FeatureTabs=, =TypeValueDialog=, =AccessNeeded=), =TextEditorActivity=                                                         | [[src:ui/GuiComponents.kt::fun GuiListPage][GuiComponents.kt]]                |
-| =ui/theme/=                   | =Theme= (the =Term= object), =GuiTheme=, =TermFonts=, =MaterialYouPalettes=, =ScreenCorners= (the screen's rounded corners)                                                              | [[src:ui/theme/Theme.kt::object Term][Theme.kt]]                        |
-| =ui/home/=                    | home in the GUI style and what both styles share: =TerminalScreen=, =GuiHome=, =HomeState=, the log, the prompt, the key bar, suggestions, the app selector, the headers, home's dialogs | [[src:ui/home/HomeState.kt::internal class HomeState(][HomeState.kt]]                    |
-| =ui/tty/=                     | home in the TTY style: the grid's painter and its Compose pieces; the shader layer (=TtyShader=)                                                                                         | [[src:ui/tty/TtyHome.kt::internal fun TtyHome(][TtyHome.kt]]                      |
-| =ui/widgets/=                 | the widgets page, the cards of every kind and look, the picker                                                                                                                           | [[src:ui/widgets/ScriptWidgets.kt::internal fun WidgetCard(][ScriptWidgets.kt]]                |
-| =ui/assistant/=              | the Assistant's page, its thread and A2UI drawing, Settings → Assistant                                                                                                                   | [[src:ui/assistant/AssistantPage.kt::fun AssistantPage(][AssistantPage.kt]]                |
-| =ui/scripts/=                 | the Scripts screens, the library, Get more scripts                                                                                                                                       | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ScriptsScreen.kt]]                |
-| =ui/shaders/=                 | the Shaders screen, a shader's details, Get more shaders                                                                                                                                 | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ShadersScreen.kt]]                |
-| =ui/editor/=                  | =CodeEditor= and what the editors share, =ScriptEditor=, =ShaderEditor= and their windows, =TextEditorScreen=, =TextEditorViewModel=                                                                                    | [[src:ui/editor/CodeEditor.kt::internal fun CodeEditor][CodeEditor.kt]]                   |
-| =ui/reference/=               | the in-app reference and its examples                                                                                                                                                    |                                 |
-| =ui/settings/=                | Settings, its pages, the theme builder, setup, About                                                                                                                                     | [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][SettingsCatalog.kt]]              |
-| =ui/onboarding/=, =ui/feeds/= | the tour; the Feeds tab and window                                                                                                                                                           |                                 |
-| =ui/wallpaper/=               | the live wallpaper service (=:wallpaper= process) and the state home hands it                                                                                                            | [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper.kt]]              |
-| =data/=                       | the database, the log, settings, scripts table, key/value store, stores, backups, singletons                                                                                             | [[src:data/LogRepository.kt::class LogRepository][LogRepository.kt]]                |
-| =apps/=                       | installed apps across profiles, search ranking, per-app prefs, install events                                                                                                            | [[src:apps/AppRepository.kt::class AppRepository][AppRepository.kt]]                |
-| =script/=                     | Lua and JS engines, =HostApi=, scheduling, the worker, =@on= triggers, the library, Get more scripts, scripts' screens                                                                   | [[src:script/ScriptWorker.kt::class ScriptWorker][ScriptWorker.kt]]                 |
-| =shader/=                     | the shaders: files, what they declare, parameters and values, one-off plays, safety, the wallpaper's choice                                                                              | [[src:shader/Shaders.kt::object Shaders][Shaders.kt]]                      |
-| =feeds/=                      | RSS/Atom: database, fetcher, worker, scheduler, OPML                                                                                                                                     | [[src:feeds/FeedRepository.kt::class FeedRepository][FeedRepository.kt]]               |
-| =widgets/=                    | other apps' widgets and the placed list; a script widget's description, parser and stored state                                                                                          | [[src:widgets/WidgetModel.kt::object WidgetLocation][WidgetModel.kt]] (pure, tested)   |
-| =assistant/=                  | the Assistant's services (one list), their requests and replies, the keys, the conversations kept, the system prompt                                                                    | [[src:assistant/Services.kt::object Services][Services.kt]] (pure, tested)      |
-| =notifications/=              | the notification listener and its in-memory store                                                                                                                                        | [[src:notifications/KolahalNotificationListener.kt::class KolahalNotificationListener][KolahalNotificationListener.kt]]  |
-| =commands/=                   | the command facts: the catalog, sensitivity, =log only=, pipes, usage lines, the calculator and units                                                                                    | [[src:commands/CommandCatalog.kt::object CommandCatalog][CommandCatalog.kt]]               |
-| =control/=                    | media playback, Do Not Disturb, the wallpaper color; the device commands' handler is in =terminal/commands/=                                                                             | [[src:control/MediaRepository.kt::class MediaRepository][MediaRepository.kt]]              |
-| =productivity/=               | todo, notes, reminders, agenda, time parsing                                                                                                                                             | [[src:productivity/TimeSpec.kt][TimeSpec.kt]] (pure, tested)      |
-| =documents/=                  | text files for the text editor: reading, saving, drafts, the recent list                                                                                                                 | [[src:documents/TextDocument.kt::class TextDocument][TextDocument.kt]] (pure, tested)  |
-| =status/=                     | battery, network and alarm state for the header                                                                                                                                          | [[src:status/DeviceStatus.kt::class DeviceStatus][DeviceStatus.kt]]                 |
-| =unlock/=                     | the unlock counter                                                                                                                                                                       | [[src:unlock/UnlockCounter.kt::class UnlockCounter][UnlockCounter.kt]]                |
-| =usage/=                      | screen time, data and storage from Android's usage data: which days have data, one app's sessions; the daily limits' colors | [[src:usage/UsageHistory.kt::object UsageHistory][UsageHistory.kt]], [[src:usage/AppSessions.kt::class AppSessions][AppSessions.kt]], [[src:usage/UsageLimits.kt::object UsageLimits][UsageLimits.kt]] |
-| =contacts/=, =calls/=         | contacts for =call= / =sms= (and the picker the Play build uses), calls in the log                                                                                                       |                                 |
-| =gesture/=                    | the lock-only accessibility service, the notification-shade helper                                                                                                                       |                                 |
-| =notify/=                     | notification channels and posting                                                                                                                                                        |                                 |
-
-Outside =main=:
-
-| Path                               | What                                                                                               |
-|------------------------------------+----------------------------------------------------------------------------------------------------|
-| =app/src/test/=                    | about 1,800 JVM unit tests: fast, no phone needed                                                  |
-| =app/src/androidTest/=             | about 1,400 on-device tests (commands, script engines, backup, the screens)                        |
-| =app/src/play/AndroidManifest.xml= | removes =READ_CALL_LOG=, =READ_CONTACTS= and the updater for =play= (the accessibility service stays) |
-| =app/src/release/generated/=       | baseline profiles (pre-compiled start-up code)                                                     |
-| =baselineprofile/=                 | the module that generates those profiles                                                           |
-| =app/src/main/assets/library/=     | the ready-made scripts of the script library; each describes itself (=@title=, =@every=…)          |
-| =app/src/main/assets/shaders/=     | the shaders that come with Kolahal                                                                 |
-| =site/=                            | the website and user guide (Astro + Starlight)                                                     |
-| =tools/=                           | scripts for the maintainer: device tests, coverage, the Play build's check, keys                   |
-| =docs/=                            | notes for the maintainer: this file, the design records, and =release/= on building and publishing |
+Every package, with what it holds and the file to start with, and the folders outside the app's
+code: [[file:developing.org::*Repository layout][developing.org → Repository layout]] and its Packages table.
 
 * Part 6: Where Kolahal bends textbook MVVM (and why)
 
@@ -1213,20 +1177,8 @@ When you add code, follow the conventions of the file you're in.
 
 * Part 7: Build, run, test
 
-From the repository root:
-
-#+begin_src sh
-./gradlew assembleDebug                 # debug APK (package com.mtwabpin.kolahal.debug)
-./gradlew installDebug                  # build and install on the connected device
-./gradlew assembleRelease               # R8-minified release, signed with the release key (the debug key without one)
-./gradlew bundlePlay                    # Google Play: release without call log, reading contacts, update
-./gradlew :app:testDebugUnitTest        # the JVM unit tests (fast)
-ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest   # on-device tests
-./gradlew :app:lintRelease              # Android lint
-#+end_src
-
-Set =ANDROID_SERIAL= for the on-device tests; without it, Gradle runs them on every connected device, your own phone
-included. [[file:developing.org][docs/developing.org]] has the rest of the build and the usual changes.
+The commands to build, install and test, and the toolchain: [[file:developing.org::*Build][developing.org → Build]]. What
+differs between the build types:
 
 | Build type | Package suffix | Minified | Differences                                                                                                                                                                                                               |
 |------------+----------------+----------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1310,37 +1262,25 @@ see the rows being built.
 
 ** Exercise 1: add a command
 
-Add =hello [name]=, which prints =Hello, name!=.
+Add =hello [name]=, which prints =Hello, name!=, by the steps in [[file:developing.org::*Common changes][developing.org → Common changes]]
+(New command). Its spec is =CommandSpec("hello", "hello [name]", "Say hello", short = "Say hello")=
+in the [[src:commands/CommandCatalog.kt::val COMMANDS = listOf(][COMMANDS]] list, and its branch in =execute()= can be one line:
+="hello" -> out("Hello, ${args.firstOrNull() ?: "world"}!")=. The spec alone puts it in =help=, in
+suggestions (=Completer= reads =OFFERED_NAMES= and =COMMAND_USAGES=), and keeps the name from
+being used as an alias (=RESERVED_NAMES=).
 
-1. In =CommandCatalog=, add =CommandSpec("hello", "hello [name]", "Say hello", short = "Say hello")=
-   to the [[src:commands/CommandCatalog.kt::val COMMANDS = listOf(][COMMANDS]] list, and ="hello"= to a group of =HELP_SECTIONS= (=HelpCatalogTest=
-   fails otherwise). That puts it in =help=, in suggestions (=Completer= reads =OFFERED_NAMES= and
-   =COMMAND_USAGES=), and protects the name from being used as an alias (=RESERVED_NAMES=). A
-   command that nobody is offered, such as =skill.md=, goes in =CommandCatalog.HIDDEN= instead of a
-   section: it isn't suggested, listed or run by instant launch, and runs when typed in full.
-2. In =execute()= (=terminal/commands/CommandProcessor.kt=), add a branch:
-   ="hello" -> out("Hello, ${args.firstOrNull() ?: "world"}!")=. A command bigger than one line
-   belongs in a command group instead.
-3. Build, install, type =hello=. Then ask: =hello= isn't sensitive, so with =launch.instant all=,
-   does typing =hello= run it before you get the chance to add a name? Check your answer against
-   =InstantRun.canRun=, and then think about what changes if its usage line were just ="hello"=.
-4. User-facing commands are documented in =site/src/content/docs/reference/commands.md=.
+Build, install, type =hello=. Then ask: =hello= isn't sensitive, so with =launch.instant all=,
+does typing =hello= run it before you get the chance to add a name? Check your answer against
+=InstantRun.canRun=, and then think about what changes if its usage line were just ="hello"=.
 
 Then find a command that /opens a page/ (=settings=) and one that /asks a permission/
 (=contacts=), and see how each reaches the UI through =TerminalUi=.
 
 ** Exercise 2: add a setting
 
-1. Declare a =ConfigKey= in =object Keys= and add it to =Keys.ALL=.
-2. Read it where you need it: =config[Keys.YOUR_KEY]=.
-3. Put it on a Settings page: add it to a category in [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][ui/settings/SettingsCatalog.kt]] and give it a
-   human title in [[src:data/SettingTitles.kt::object SettingTitles][data/SettingTitles.kt]]. A key on no page must be in =Keys.CONFIG_ONLY=, or
-   =SettingsCatalogTest= fails.
-   If it needs another setting to be on, add it to =SHOWN_WHEN= there; if it needs an access Android gives
-   (=allow <word>=), add it to =NEEDS_ACCESS=: without the access, its group shows a line and a button that
-   asks for it ([[src:ui/AccessNeeded.kt::internal fun AccessNeeded][ui/AccessNeeded.kt]]).
-4. =config set your.key on= at the prompt works too, with no extra code. Why? Follow
-   =ConfigCommands=.
+Add a setting by the steps in [[file:developing.org::*Common changes][developing.org → Common changes]] (New setting), and read it
+where you need it: =config[Keys.YOUR_KEY]=. Then =config set your.key on= at the prompt works too,
+with no extra code. Why? Follow =ConfigCommands=.
 
 ** Exercise 3: write a unit test
 

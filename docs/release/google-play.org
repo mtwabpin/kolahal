@@ -417,115 +417,30 @@ taken out of the Play build again.
 
 ** Taking the captures again
 
-On the emulator only, never a phone, with =adb -s emulator-5554= for every command (a phone may be
-attached too). They were taken on 2 December 2026 with the debug build of 0.5.30 (the full build,
-package =com.mtwabpin.kolahal.debug=); what the Play build lacks (calls in the log, =update=) is kept out
-of them. The candle (=scene-candle-screen-time=) is still the one from 24 November 2026 (0.5.17): on the
-debug build =usage= names the app "Kolahal debug", so take it again with the Play build. With the Play
-build (=./gradlew -PplayApk :app:assemblePlay=) the steps are the same with its package name.
+=tools/site-captures.sh= takes them, on the emulator only: its head says how to run it, what the
+emulator must be (1080 × 2400 at 420 dpi, gesture navigation, Gboard) and what it needs. =setup=
+puts the app and the emulator in the state the pictures need (the dark theme, the zone =ZONE=,
+=Asia/Dhaka= by default, as a zone of whole hours keeps the world clocks' differences round; the
+access a Setup page would give; todos, scripts with their cities set before a first run, feeds, the
+7:00 alarm, Maya's notification, the widgets), each capture is a function, and =restore= puts the
+emulator back and clears the app's data, as the device tests need. The store's own captures are
+the =play_*= functions: =play_home=, =play_answers=, =play_typing=, =play_selector=, =play_scenes=,
+=play_log=, =play_scramble=, =play_sheets=; others in the table come from the website's functions
+(=widgets_pages=, =widget_options=, =selector=, =schedule_times=, =wallpaper=, =tty=).
 
-The emulator: =sdk_gphone64_x86_64= (Android 16, API 36, Google Play image), 1080 × 2400 at 420 dpi
-(=wm size=), gesture navigation, the host's GPU (shaders draw), animations off (the device tests
-want them off). The stock apps give the suggestions and the selector's list.
+They were taken on 2 December 2026 with the debug build of 0.5.30 (the full build); what the Play
+build lacks (calls in the log, =update=) is kept out of them. What the script doesn't do:
 
-The first captures were taken by hand with the steps below. All that show home were taken again
-with =tools/site-captures.sh=, which holds the exact taps of every capture the website uses: its
-=setup= does steps 1 to 3 (and a little more: favorites, the Water card, a few scripts), its
-=restore= does step 6, and each capture is a function (the =play_*= functions for the store's own:
-=play_home=, =play_answers=, =play_typing=, =play_selector=, =play_scenes=, =play_log=,
-=play_scramble=, =play_sheets=). It sets the zone
-=Asia/Dhaka= (UTC+6): a zone of whole hours keeps the world clocks' differences round, and the
-script stops on a half-hour one.
+- =editor-script=, =settings= and =theme-picker= are taken by hand, after =setup=: =scripts=,
+  Unlocks, the pencil, keyboard down (not =world-clocks= or =weather=: their comments name places);
+  =settings=; =settings= then Look & feel. Each with =adb -s emulator-5554 exec-out screencap -p >
+  docs/release/graphics/raw/<name>.png=.
+- The candle (=scene-candle-screen-time=) on the debug build shows =usage= naming the app "Kolahal
+  debug": take it with the Play build (=./gradlew -PplayApk :app:assemblePlay=) for the store.
+- Make the PNGs smaller without changing a pixel: =nix shell nixpkgs#oxipng -c oxipng -o 4 --strip
+  safe docs/release/graphics/raw/*.png=. Then =tools/play-graphics.sh=, and look at every draft
+  before uploading.
 
-1. Note what you change, to put it back afterwards (step 6). Then:
-   - =cmd package set-home-activity com.mtwabpin.kolahal.debug/com.mtwabpin.kolahal.MainActivity=
-     (no "isn't your home app" line), =cmd uimode night yes= (the dark version, and a dark keyboard).
-   - The time zone: =cmd time_zone_detector set_auto_detection_enabled false= and
-     =service call alarm 3 s16 Asia/Bangkok=, so that the scenes are at dusk (the captures were
-     taken between 18:03 and 18:36 there) and no clock or offset tells where the machine is.
-   - Access, as the Setup page would give it: =appops set com.mtwabpin.kolahal.debug
-     GET_USAGE_STATS allow= (=allow usage=: screen time for the scenes and =usage=),
-     =appops set … SCHEDULE_EXACT_ALARM allow= (reminders without the "Exact alarms are off" line),
-     =cmd notification allow_listener com.mtwabpin.kolahal.debug/com.mtwabpin.kolahal.notifications.KolahalNotificationListener=
-     (=notifs=), =pm grant … android.permission.POST_NOTIFICATIONS=.
-2. Type the setup into the prompt: =input text= with =%s= for each space, then =input keyevent 66=,
-   about two seconds apart. In this order:
-   - =config set launch.instant off= (instant launch would cut a typed command short; =pm clear=
-     puts it back), =config set header.show on=, =config set screen.hide-bars status=,
-     =config set header.below-bar off= (the header's line at the very top: with the status bar
-     hidden and =header.below-bar= on, an empty band stays where the bar was),
-     =config set commands.off maps= (the built-in command =maps= off, so that =ma= suggests the
-     app Maps and no command of that name), =hide kolahal= (the debug build's own entry), =theme rose-pine=, =config set selector.rail on=.
-   - =todo Buy coffee beans=, =todo Book the dentist=, =todo Renew the passport=,
-     =todo Water the plants=.
-   - =script install weather=, =script install world-clocks=, =script install habit=,
-     =script install forecast=, =script install unlock-chart=, then at once
-     =script set weather city Tokyo=, =script set forecast city Lisbon=,
-     =script set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon=, =status clear all=,
-     =clear=: the weather script's first run uses the IP address's location, which must not be in
-     a picture. =habit done= (a streak of one).
-   - =feed add https://www.nasa.gov/feeds/iotd-feed/= and
-     =feed add https://feeds.bbci.co.uk/news/science_and_environment/rss.xml=. Show them with =feed=
-     (the list with counts), not =feed read=: news items carry real people's names.
-   - =alarm 7:00= (the Clock app sets it, for the header's alarm; delete it in Clock afterwards).
-   - =rename kolahal debug = Kolahal= (the name in =usage=).
-   - A notification from an invented first name, posted by the shell:
-     =adb -s emulator-5554 shell "cmd notification post -S bigtext -t Maya maya 'Are we still on for Saturday? I can bring the tent.'"=
-     (quote the whole command, or only its first word arrives).
-   - A tap on the first todo in a =todo= list ticks it (the header then says 3).
-3. The widgets: =widget add=, tap the search box, type the name, tap the row; Arrange widgets opens
-   with the card selected: tap the look in the Look row, then ✓. Then + at the top for the next.
-   Every card is in Bold, Split or Shape, never Plain or Tonal, and cards side by side differ. In
-   order: Weather (Split), Battery and network (Bold), World clocks (Bold), 3-day forecast (Split),
-   Habit streak (Shape), Unlocks (Bold), Todos (Split), Water (Bold). Clear the search box (✕)
-   before typing the next name: the picker keeps it. Water is the API reference's example (its
-   Taps section), made first with =script new water= and typed into the editor; on the widgets
-   page, five taps on its card make it 5 / 8.
-4. Each capture: =exec-out screencap -p > docs/release/graphics/raw/<name>.png=. Before a capture
-   with the keyboard down, close it with the keyboard's ˅ (x 163, y 2337; Back doesn't always), and
-   wait seven seconds for the "Screen cleared" bar to go. Theme rose-pine, dark, unless it says light.
-   | Capture                       | On the screen, and how                                                                                                                                   |
-   |-------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------|
-   | =home-pond-dark=              | =shader pond=, =clear=, =weather=, ~= 5 km in mi~, =remind 8pm pick up the bike=; keyboard down                                                          |
-   | =home-mountains-light=        | =cmd uimode night no=; =shader mountains=, =clear= and the same three; keyboard down                                                                    |
-   | =answers-dunes-light=         | still light: =shader dunes=, =clear=, ~= 12 * 4.5 + 18~, ~= 72 f in c~, =todo=, =remind fri 9am renew the passport=, =date tokyo lisbon=           |
-   | =answers-dark=                | =cmd uimode night yes=; =shader off=, =clear= and the same five                                                                                         |
-   | =typing-suggestions=          | =shader pond=, =clear=, =todo=, ~= 100 usd in eur~, then =ma= typed (no Enter), keyboard up; no clipboard chip in the keyboard's strip (=setup= turns it off) |
-   | =selector-thumb-g=, =-p=      | the home log of =home-pond-dark=; =input motionevent DOWN 1068 1550=, MOVE up to =1068 1412= in steps (G), capture; MOVE down to =1068 1600= (P), capture; MOVE =1068 2350=, UP there (nothing opens) |
-   | =widgets-page=                | =site-captures.sh widgets_pages=: =widget page=, scrolled to the top                                                                                     |
-   | =widgets-page-light=          | the same in =night no=                                                                                                                                   |
-   | =arrange-widgets-look=        | then =night yes= and a long-press on the Habit streak card (x 275, y 1280): Arrange widgets with its Look and Size rows                                 |
-   | =arrange-widgets=             | ✓: Arrange widgets with nothing selected                                                                                                                |
-   | =widget-options-cities=       | =site-captures.sh widget_options=: a second Weather card, its =city= option Paris, in Split, dragged up beside Tokyo's                                  |
-   | =selector-pick-filling=       | =site-captures.sh selector=: at G on the edge, then a quick slide onto Google's row, captured on the device at once (the row fills from 300 ms)          |
-   | =schedule-times=              | =site-captures.sh schedule_times=: =script install night-dnd=, =scripts=, Night Do Not Disturb's sheet scrolled to its end                               |
-   | =wallpaper-preview=           | =site-captures.sh wallpaper=: =wallpaper shader pond=, Android's preview                                                                                 |
-   | =scripts-list=, =library=     | =scripts=; then Add script → From the library                                                                                                            |
-   | =script-sheet-switches=       | =scripts=, a tap on Weather                                                                                                                              |
-   | =editor-script=               | =scripts=, Unlocks, the pencil; keyboard down. Not =world-clocks= or =weather=: their comments name places                                               |
-   | =settings=, =shaders-list=    | =settings=; the Shaders tab, "screen time" typed in its search                                                                                           |
-   | =shader-details-follows=      | in that list, ⓘ on Candle                                                                                                                                |
-   | =shader-details-slider=       | "mountains" in the search, ⓘ on Mountains                                                                                                                |
-   | =scene-candle-screen-time=    | =shader candle=, =clear=, =usage 1=                                                                                                                      |
-   | =scene-lanterns-unlocks=      | =shader lanterns=, =clear=, =unlocks week=                                                                                                               |
-   | =scene-hourglass-screen-time= | =shader hourglass=, =clear=, =weather=, =remind 8pm pick up the bike=                                                                                    |
-   | =theme-picker=                | =settings=, Look & feel                                                                                                                                  |
-   | =tty-home=                    | =site-captures.sh tty=: =shader off=, =config set home.style tty=, Home, =clear=, =weather=, =cal=, =todo=                                               |
-   | =tty-matrix=, =tty-clock=     | =settings put global animator_duration_scale 1= (with animations off they show a still frame and a note), =matrix=, capture after 5 s, Back; =clock=; then the scale back to =0.0= |
-   | =log-notification-feed=       | =config set home.style gui=, =shader pond=, the notification posted, =clear=, =notifs=, =feed=, =remind 8pm pick up the bike=                           |
-   | =action-sheet-line=           | a long-press (=input swipe 300 1715 300 1715 900=) on the =#1 NASA Image of the Day= row                                                                 |
-   | =quick-actions-full-build=    | a tap on =$=                                                                                                                                             |
-   | =scramble=                    | =clear=, =weather=, ~= 5 km in mi~, =todo=, =scramble on=; =scramble off= afterwards                                                                    |
-5. Make the PNGs smaller without changing a pixel: =nix shell nixpkgs#oxipng -c oxipng -o 4 --strip
-   safe docs/release/graphics/raw/*.png=. Then =tools/play-graphics.sh=, and look at every draft
-   before uploading.
-6. Put the emulator back: =notifs clear= (the shell's notification), delete the 7:00 alarm in Clock,
-   =cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity=,
-   =cmd uimode night no=, =service call alarm 3 s16 <the zone it had>= and
-   =cmd time_zone_detector set_auto_detection_enabled true=, =appops set … GET_USAGE_STATS default=
-   and =SCHEDULE_EXACT_ALARM default=, =cmd notification disallow_listener …=,
-   =pm revoke … android.permission.POST_NOTIFICATIONS=, the three animation scales at =0.0=, and last
-   =pm clear com.mtwabpin.kolahal.debug=: the device tests fail on what the captures leave behind.
 
 * Each release on Play
 
