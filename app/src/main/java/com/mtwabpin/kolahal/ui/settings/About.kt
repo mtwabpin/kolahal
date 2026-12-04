@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.Labeled
@@ -320,11 +321,7 @@ internal fun LazyListScope.crashReportsPage(
     if (crashes == null) return
     if (crashes.isEmpty()) {
         item(key = "crashes:none") {
-            Text(
-                "No crash reports. If Kolahal stops unexpectedly, a report is kept here.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+            EmptyNote("No crash reports. If Kolahal stops unexpectedly, a report is kept here.")
         }
         return
     }
