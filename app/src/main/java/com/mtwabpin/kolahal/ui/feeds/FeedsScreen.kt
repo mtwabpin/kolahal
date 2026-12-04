@@ -369,8 +369,11 @@ private fun FeedListPage(
         tabs = { FeatureTabs(vm, Screen.FEEDS) },
         bottom = 96.dp,
     ) {
+        // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
+        // be the list's first row, and the list keeps its first row in place as rows come in above it,
+        // so the page would open scrolled past the subscriptions.
+        if (feeds == null) return@GuiListPage
         when {
-            feeds == null -> Unit // first load; the list appears within a frame or two
             feeds.isEmpty() -> {
                 item(key = "empty") {
                     EmptyNote("No feeds yet. Tap “Add feed” or import an OPML file from another reader.")
