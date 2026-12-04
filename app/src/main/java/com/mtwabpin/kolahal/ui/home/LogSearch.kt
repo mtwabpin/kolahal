@@ -3,15 +3,17 @@
  */
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.LogContext
@@ -238,15 +243,21 @@ fun LogFilterBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            "✕",
-            style = Term.text.copy(color = Term.fg),
+        // The drawn ✕ the prompt's clear button uses: as text, ✕ comes from a fallback symbol font.
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .clickable(onClick = onClear)
                 .semantics { contentDescription = "Show every line" }
-                .heightIn(min = 40.dp)
-                .wrapContentHeight()
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 16.dp),
-        )
+        ) {
+            Image(
+                painterResource(R.drawable.ic_close),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Term.dim),
+                modifier = Modifier.size((Term.fontSize + 6).dp),
+            )
+        }
     }
 }
