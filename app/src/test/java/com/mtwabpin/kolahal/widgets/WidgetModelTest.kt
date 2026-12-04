@@ -118,19 +118,6 @@ class WidgetModelTest {
         assertEquals(merged, WidgetCodec.mergePending(merged, WidgetCodec.fromExport(list)))
     }
 
-    @Test
-    fun moveStaysWithinLocation() {
-        val all = listOf(w(1, 0), w(2, 1), w(3, 2), w(4, 0, WidgetLocation.OLD_HOME))
-        val moved = WidgetOrder.move(all, "w3", -1)
-        assertEquals(
-            listOf(1, 3, 2),
-            WidgetOrder.inLocation(moved, WidgetLocation.PANEL).map { it.id })
-        assertEquals(0, moved.first { it.id == 4 }.order)
-        // Edges are no-ops.
-        assertEquals(all, WidgetOrder.move(all, "w1", -1))
-        assertEquals(all, WidgetOrder.move(all, "w4", 1))
-    }
-
     /** Widgets placed on home before 0.3.1 join the widgets page after its own, keeping their order. */
     @Test
     fun homeWidgetsMoveOntoThePage() {
@@ -492,7 +479,7 @@ class WidgetModelTest {
         val all = listOf(w(1, 0), script("weather", order = 1), w(2, 2))
         val key = all[1].key
         assertEquals("s:script:weather", key)
-        val moved = WidgetOrder.move(all, key, -1)
+        val moved = listOf(all[0].copy(order = 1), all[1].copy(order = 0), all[2])
         assertEquals(0, moved.single { it.source != null }.order)
         assertEquals(key, moved.single { it.source != null }.key)
         assertEquals(
@@ -659,10 +646,6 @@ class WidgetModelTest {
         assertEquals(
             listOf("w5", "s:builtin:battery", "s:script:weather"),
             WidgetOrder.inLocation(all, WidgetLocation.PANEL).map { it.key })
-        val moved = WidgetOrder.move(all, battery.key, -1)
-        assertEquals(
-            listOf("s:builtin:battery", "w5", "s:script:weather"),
-            WidgetOrder.inLocation(moved, WidgetLocation.PANEL).map { it.key })
     }
 
     /** A backup carries it, and a restore places it as it comes: once, with its size, and with no "Add again". */

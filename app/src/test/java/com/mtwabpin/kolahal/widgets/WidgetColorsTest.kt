@@ -138,16 +138,4 @@ class WidgetColorsTest {
             WidgetColors.offered({ if (it == ColorRole.TEXT) "muted" else it.role })
         )
     }
-
-    /** Every card Kolahal draws has a color to choose; an app's widget, which draws itself, has none. */
-    @Test
-    fun everyCardKolahalDrawsHasTheRow() {
-        assertTrue(WidgetColors.offeredFor(WidgetSource.script("weather")))
-        listOf(
-            WidgetSource.BATTERY, WidgetSource.SHORTCUTS, WidgetSource.MEDIA, WidgetSource.TODOS,
-            WidgetSource.REMINDERS, WidgetSource.AGENDA, WidgetSource.NOTES
-        ).forEach { assertTrue(it, WidgetColors.offeredFor(WidgetSource.builtin(it))) }
-        assertFalse(WidgetColors.offeredFor("com.a/.W"))
-        assertFalse(WidgetColors.offeredFor(null))
-    }
 }

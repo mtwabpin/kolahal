@@ -49,9 +49,6 @@ object WidgetColors {
         ColorRole.BAD -> "Bad"
     }
 
-    /** Whether the placed widget with [source] has a settings page with a color: every card Kolahal draws. An app's widget draws itself. */
-    fun offeredFor(source: String?): Boolean = source != null && WidgetSource.isSource(source)
-
     /**
      * The role a card draws with, from its [own] (the script's `color`, null for the accent) and the
      * one [chosen] for it on its settings page.
