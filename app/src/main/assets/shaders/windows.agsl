@@ -635,7 +635,7 @@ half4 main(float2 xy) {
             float up = sin(3.1416 * clamp(arc, 0.0, 1.0));
             float halfWide = 0.5 * resolution.x / unit;
             float span = min(0.80 * halfWide, 0.42);
-            float2 sunAt = float2(mix(-span, span, arc), mix(0.16, 0.055, pow(up, 0.8)));
+            float2 sunAt = float2(mix(-span, span, arc), mix(0.16, 0.055, pow(max(up, 0.0), 0.8)));
             float r = moon ? 0.017 : 0.020;
             float there = smoothstep(0.0, 0.10, up);
             float2 off = p - sunAt;

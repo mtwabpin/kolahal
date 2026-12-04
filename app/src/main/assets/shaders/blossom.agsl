@@ -238,7 +238,7 @@ float4 bough(float2 q, float pxd, float3 shade, float3 lit) {
     float dist = q.x < 40.0 ? length(q - float2(40.0, 230.0)) : abs(side);
     float cover = clamp((hw - dist) / pxd + 0.5, 0.0, 1.0);
     if (cover <= 0.0) return float4(0.0);
-    return float4(mix(shade, lit, smoothstep(0.2, -0.9, side / hw)), cover);
+    return float4(mix(shade, lit, 1.0 - smoothstep(-0.9, 0.2, side / hw)), cover);
 }
 
 // A twig from its root a to its tip b, bending through m, as wide as wa at the root and wb at the tip. It goes

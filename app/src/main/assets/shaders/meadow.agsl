@@ -187,7 +187,7 @@ float4 stalks(float2 q, float px) {
         float x = (c + 0.3 + 0.4 * h2) * cw + bend * t * t;
         float slope = 2.0 * bend * t / len;
         float u = (q.y - tip) / 0.017;
-        float head = u < 1.0 ? 0.0021 * sqrt(sin(3.1416 * clamp(u, 0.0, 1.0))) * (0.82 + 0.18 * cos(u * 44.0)) : 0.0;
+        float head = u < 1.0 ? 0.0021 * sqrt(max(0.0, sin(3.1416 * clamp(u, 0.0, 1.0)))) * (0.82 + 0.18 * cos(u * 44.0)) : 0.0;
         float hw = max(0.0007, head);
         float side = (q.x - x) / sqrt(1.0 + slope * slope);
         float cover = clamp(min(hw + 0.5 * px - abs(side), 2.0 * hw) / px, 0.0, 1.0) * clamp((q.y - tip) / px + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.13, 0.20, q.y));
@@ -400,7 +400,7 @@ half4 main(float2 xy) {
                     float3 litc = night ? float3(0.227, 0.188, 0.314) : float3(0.839, 0.769, 0.737);
                     float edge = 1.0 - smoothstep(0.0, 0.006, q.y - top);
                     c = mix(c, litc, edge * (night ? 0.7 * afterglow : 0.35 + 0.5 * bloom));
-                    c = mix(c, mist, 0.30 * smoothstep(top, line, q.y));
+                    c = mix(c, mist, 0.30 * smoothstep(0.0, max(line - top, 0.0001), q.y - top));
                     color = mix(color, c, trees);
                 }
             }
