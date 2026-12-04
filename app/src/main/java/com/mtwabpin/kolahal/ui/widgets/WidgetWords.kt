@@ -488,7 +488,7 @@ internal object WidgetWords {
                 }
             }
         }
-        // A few fields may be styled ([WidgetParser.STYLED]). A screen reader hears their plain words.
+        // A few fields may be styled ([WidgetParser]). A screen reader hears their plain words.
         // The footer is said last, before the content's age, which the card adds after this.
         val said = StyledText.plain((parts + spec.base.footer).filterNot { it.isNullOrBlank() }.joinToString(", "))
         // The badge ("live") and the note on a large card's last line ("Done today") are said after

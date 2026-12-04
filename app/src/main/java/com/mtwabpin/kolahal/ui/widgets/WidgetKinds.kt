@@ -103,7 +103,7 @@ internal fun KindBody(
 
 /**
  * [text] as a card draws it, with its styles ([widgetText]). Only a few fields may have styles
- * ([com.mtwabpin.kolahal.widgets.WidgetParser.STYLED]). It is made again only when the text or the
+ * ([com.mtwabpin.kolahal.widgets.WidgetParser]). It is made again only when the text or the
  * theme's colors change.
  */
 @Composable

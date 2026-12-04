@@ -19,7 +19,10 @@ import com.mtwabpin.kolahal.script.Json
  *   user can't make. So are stages, whose last one is the goal.
  * - A field with no value (`nil`, `null`, `undefined`) counts as left out.
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
- *   fields of [STYLED] keep them, and only bold, italic, underline, strike and the color roles.
+ *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
+ *   detail and trailing, a stat's label, and an image's and a versus card's caption. They keep
+ *   bold, italic, underline, strike and the color roles. A link, a tag, a code chip, a table and a
+ *   bar are for the log: there too they lose their marks and keep their words.
  *
  * Every error is an IllegalArgumentException that starts with "widget: ". The script gets it as
  * its own error, with the line number.
@@ -236,25 +239,6 @@ object WidgetParser {
      */
     val FIELDS: Set<String> =
         (COMMON_FIELDS + TAP + WidgetKind.forScripts.flatMap { fieldsOf(it) }).toSet()
-
-    /**
-     * The fields whose text keeps its styles, as `<kind>.<field>`: bold, italic, underline, strike
-     * and the color roles ([StyledText.inline]).
-     * - A link, a tag, a code chip, a table and a bar are for the log. In these fields too they lose
-     *   their marks and keep their words.
-     * - A limit counts the characters that show, not the marks.
-     * - Every other text is plain: all its styles are taken out.
-     */
-    val STYLED: List<String> = listOf(
-        "text.text",
-        "text.caption",
-        "list.items.title",
-        "list.items.detail",
-        "list.items.trailing",
-        "stat.label",
-        "image.caption",
-        "versus.caption"
-    )
 
     /** The fields of a [kind] widget, after the common ones. */
     private fun own(kind: WidgetKind): List<String> = when (kind) {
@@ -893,7 +877,7 @@ object WidgetParser {
          * A text field, or null when it is left out or empty. A number becomes text. Styles go
          * first, then secrets ([clean]), and the cut comes last, so a cut never splits either.
          * - With [lines] the text keeps its line breaks; without, they become spaces.
-         * - With [styled] the text keeps the styles a card draws ([STYLED], [styledClean]). The
+         * - With [styled] the text keeps the styles a card draws ([styledClean]). The
          *   limit [max] then counts what shows, not the marks.
          * In the stored form an empty text is kept.
          */
