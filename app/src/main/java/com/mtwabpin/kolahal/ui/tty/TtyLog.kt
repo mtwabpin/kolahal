@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,7 +54,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -434,7 +432,7 @@ internal fun TtyLinesShown(
                     LineModel.Gap.ITEM -> itemGapPx
                     else -> 0
                 }
-                if (gapPx > 0) Spacer(Modifier.fillMaxWidth().cellHeight(gapPx))
+                if (gapPx > 0) Spacer(Modifier.fillMaxWidth().exactHeight(gapPx))
                 TtyText(line.block, grid, originX)
             }
         }
@@ -647,7 +645,7 @@ private fun TtyLineRow(
             }
             .padding(top = with(density) { gapPx.toDp() })
             .fillMaxWidth()
-            .cellHeight(block.rows * m.cellH)
+            .exactHeight(block.rows * m.cellH)
             .then(if (!swipes.any) Modifier else Modifier.pointerInput(entry.id, swipes) {
                 // Only a side that does something on this line takes the drag; any other goes to the pager.
                 fun does(act: LineSwipe) = currentCalls.swipeDoes(current.model.entry, act)
@@ -753,7 +751,7 @@ private fun TtyLineRow(
                 Modifier
                     // Absolute: the cells are already where a right-to-left layout has them.
                     .absoluteOffset { IntOffset(originX + shift() + r.col * m.cellW, r.row * m.cellH) }
-                    .cellSize(r.cols * m.cellW, r.rows * m.cellH)
+                    .exactSize(r.cols * m.cellW, r.rows * m.cellH)
                     .testTag(
                         when (target) {
                             is Target.Button -> "line-action-${target.index}"
@@ -852,7 +850,7 @@ private fun TtyText(block: CellBlock, grid: TtyGrid, originX: Int, modifier: Mod
     Spacer(
         Modifier
             .fillMaxWidth()
-            .cellHeight(block.rows * grid.metrics.cellH)
+            .exactHeight(block.rows * grid.metrics.cellH)
             .then(modifier)
             .drawBehind { paint(grid, block.grid, originX.toFloat(), clip) },
     )
@@ -864,16 +862,4 @@ private fun DrawScope.paint(grid: TtyGrid, cells: CellBuffer, x: Float, clip: an
     if (!canvas.getClipBounds(clip)) return
     val h = grid.metrics.cellH
     grid.painter.draw(canvas, cells, x, 0f, clip.top / h, (clip.bottom + h - 1) / h)
-}
-
-/** Exactly [px] pixels tall, so rows stay whole cells (no rounding through dp). */
-private fun Modifier.cellHeight(px: Int) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minHeight = px, maxHeight = px))
-    layout(placeable.width, px) { placeable.place(0, 0) }
-}
-
-/** Exactly [width] × [height] pixels. */
-private fun Modifier.cellSize(width: Int, height: Int) = layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints.fixed(width, height))
-    layout(width, height) { placeable.place(0, 0) }
 }
