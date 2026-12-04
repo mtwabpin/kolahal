@@ -208,7 +208,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
         onBack = actions::close,
         large = false,
         snackbar = snackbar,
-        actions = {
+        titleActions = {
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {

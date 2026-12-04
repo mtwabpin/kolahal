@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
@@ -209,6 +210,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val mainPage = open == null && !aboutPage && !crashPage
     // Search results go up from the search field, the first nearest it, as home's suggestions do.
     val searching = mainPage && query.isNotBlank()
+    // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
+    val peekTyping = PEEK_PAGES[open?.id]
     val listState = rememberLazyListState()
     LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
     val importTheme =
@@ -257,8 +260,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 } else null,
                 onBack = { if (open != null || aboutPage || crashPage) closePage() else vm.closeScreen() },
                 snackbar = snackbar,
-                actions = {
-                    PEEK_PAGES[open?.id]?.let { typing ->
+                // The eye is the page's one action: it floats at the bottom end, held there, rather than
+                // taking a bar of its own. It fades with the page, as the top bar does.
+                floatingActionButton = if (peekTyping != null) {
+                    {
+                        val typing: Boolean = peekTyping
                         PeekButton(
                             onHold = { holding ->
                                 vm.peek(
@@ -274,9 +280,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                     snackbar.showSnackbar("Tap and hold the eye to see the home screen")
                                 }
                             },
+                            modifier = Modifier.graphicsLayer { alpha = shown.value },
+                            floating = true,
                         )
                     }
-                },
+                } else null,
                 search = if (mainPage) {
                     {
                         SearchField(
@@ -294,7 +302,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 } else null,
                 fade = { shown.value },
                 top = 0.dp,
-                bottom = if (searching) 8.dp else 32.dp,
+                // Room for the eye under the last row, where it floats.
+                bottom = if (searching) 8.dp else if (peekTyping != null) 72.dp else 32.dp,
                 verticalArrangement = if (searching) Arrangement.Bottom else Arrangement.Top,
                 reverseLayout = searching,
                 state = listState,

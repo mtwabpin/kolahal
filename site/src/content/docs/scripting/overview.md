@@ -123,7 +123,7 @@ A script that draws a [full-screen screen](/scripting/api/#screens) belongs to t
 says **TTY style only** and has no **Run**, and home doesn't suggest its name. Typed in full, the
 name still runs it.
 
-The arrow on a card shows its details. The arrow at the top shows the details of all cards. The
+The arrow on a card shows its details. The arrow in the bar at the bottom, after **Sort**, shows the details of all cards. The
 details are, from the top:
 
 - its status line and description.
@@ -144,7 +144,7 @@ details are, from the top:
 A pill is filled in the theme's color when it is on and faded when it is off. Tap a pill to switch
 it. While the details are open, the pill next to the summary is hidden: the lines have the buttons.
 
-In the bar at the bottom, above the tabs, are the search field, **Filters** and **Sort**. While you
+In the bar at the bottom, above the tabs, are the search field, **Filters**, **Sort** and the arrow for all details. While you
 type, the bar sits on the keyboard.
 
 - **Search** finds a script by its name, title, description, author or tags.
@@ -697,7 +697,7 @@ See [Templates](/scripting/library/#templates).
 ### Your own scripts repository
 
 Get more scripts can also list scripts from other repositories, yours or someone else's. Tap
-**Sources** at the top of Get more scripts to see them:
+**Sources** at the bottom of Get more scripts to see them:
 
 - Each source shows its name, the address Kolahal reads, how many scripts it has, when it was last
   read, and why it couldn't be read, if it couldn't.

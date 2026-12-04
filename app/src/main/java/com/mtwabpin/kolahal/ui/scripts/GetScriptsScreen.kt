@@ -71,7 +71,7 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
  * - Each script has a sheet that shows what it does, what it uses and its code, before install.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
  *   that can't be read says why, and the others still show.
- * - Sources, in the top bar, adds and removes sources.
+ * - Sources, in the bar at the bottom beside Refresh, adds and removes sources.
  */
 @Composable
 fun GetScriptsScreen(vm: TerminalViewModel) {

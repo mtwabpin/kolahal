@@ -429,7 +429,12 @@ this phone.
   not in =TerminalViewModel=, with its messages in =Notices= (shown on its page and written in the
   log). Name it in the =gui= command's help in =CommandCatalog= and in =reference/commands.md=. Notes
   (=ui/notes/=), Todo (=ui/todo/=), Usage (=ui/usage/=) and Feeds (=ui/feeds/FeedReaderScreen.kt=)
-  are four. Controls a thumb reaches go in =CommandScreen='s =bottomBar=, as the Feeds window's do.
+  are four. A page's actions go to =CommandScreen='s =actions=, a short bar at the bottom with the
+  floating button at its end (=PageBar=); only an editor keeps them in the top bar (=titleActions=).
+  Other controls a thumb reaches go in its =bottomBar=, as the Feeds window's do. =GuiListPage= does
+  the same with its =actions=: a page's filters, settings and frequent actions go at the bottom, and
+  the top keeps the title. A single action with nothing else to share a bar takes no bar: it floats
+  (Settings' eye).
 - A screen that a plain command opens, under =gui= too :: an =Entry= in =GuiScreens.ALL= without a
   =GuiWindow=, named as the command. =gui <name>= runs that command with no arguments through
   =CommandProcessor=, the same path as typing it, so the plain word still works and does the same;

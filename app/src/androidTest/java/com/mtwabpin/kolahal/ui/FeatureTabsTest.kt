@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertCountEquals
@@ -177,6 +178,33 @@ class FeatureTabsTest {
                 val box = field.boundsInRoot
                 assertTrue("$label: the search ends at ${box.bottom}, the tabs start at ${tabs.top}", box.bottom <= tabs.top)
                 assertTrue("$label: the search is at ${box.top}", box.top > tabs.top - near)
+            }
+        }
+    }
+
+    /**
+     * The tabs' actions are at the bottom, in the row over the tabs, and none is left in the top bar:
+     * Scripts' Show details, Shaders' eye, and Feeds' Refresh all, Import OPML and Export OPML.
+     */
+    @Test
+    fun theActionsAreInTheBarOverTheTabs() {
+        show(Screen.SETTINGS)
+        val actions = mapOf(
+            Screen.SCRIPTS to listOf("Show details"),
+            Screen.SHADERS to listOf("Hold to see the home screen"),
+            Screen.FEEDS to listOf("Refresh all", "Import OPML", "Export OPML"),
+        )
+        val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
+        for ((label, screen) in labels.zip(FEATURE_TABS)) {
+            open(label, screen)
+            val tabs = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+            for (name in actions[screen].orEmpty()) {
+                val nodes = compose.onAllNodes(hasContentDescription(name) and !hasAnyAncestor(hasTestTag("script-card")))
+                    .fetchSemanticsNodes()
+                assertEquals("$label: $name", 1, nodes.size)
+                compose.onNode(hasContentDescription(name) and hasAnyAncestor(hasTestTag("page-bar"))).assertExists()
+                val box = nodes.single().boundsInRoot
+                assertTrue("$label: $name ends at ${box.bottom}, the tabs start at ${tabs.top}", box.bottom <= tabs.top)
             }
         }
     }

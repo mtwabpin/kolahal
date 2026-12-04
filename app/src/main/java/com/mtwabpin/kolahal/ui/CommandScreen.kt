@@ -4,6 +4,7 @@
 package com.mtwabpin.kolahal.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.imePadding
@@ -28,9 +29,13 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  * - [large]: a large title that shrinks as [content] scrolls, as on Settings' pages: for a list.
  *   Without it, a small bar that stays: for a page of its own, such as an editor.
  * - Back, the bar's or the phone's, calls [onBack].
- * - [bottomBar]: controls at the bottom, within reach of a thumb, as the Feeds window has. A
- *   snackbar shows above them.
- * - The page makes room for the keyboard. [content] gets the bars' padding, the bottom bar's too.
+ * - [actions]: the page's actions, in a short bar at the bottom within reach of a thumb ([PageBar]),
+ *   with [floatingActionButton] at its end. Without actions there is no bar, and the floating
+ *   button floats.
+ * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
+ * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
+ * - The page makes room for the keyboard: the bars at the bottom sit on it. [content] gets the bars'
+ *   padding, the bottom bar's too.
  */
 @Composable
 internal fun CommandScreen(
@@ -39,11 +44,13 @@ internal fun CommandScreen(
     modifier: Modifier = Modifier,
     large: Boolean = true,
     snackbar: SnackbarHostState? = null,
-    actions: @Composable RowScope.() -> Unit = {},
-    floatingActionButton: @Composable () -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    titleActions: @Composable RowScope.() -> Unit = {},
+    floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val fabInBar = actions != null && floatingActionButton != null
     BackHandler(onBack = onBack)
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {
@@ -65,18 +72,23 @@ internal fun CommandScreen(
                 if (large) LargeFlexibleTopAppBar(
                     title = title,
                     navigationIcon = { BackButton(onBack) },
-                    actions = actions,
+                    actions = titleActions,
                     scrollBehavior = scroll,
                 ) else MediumFlexibleTopAppBar(
                     title = title,
                     navigationIcon = { BackButton(onBack) },
-                    actions = actions,
+                    actions = titleActions,
                     scrollBehavior = scroll,
                     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
             },
-            bottomBar = bottomBar,
-            floatingActionButton = floatingActionButton,
+            bottomBar = {
+                Column {
+                    if (actions != null) PageBar(actions = actions, end = if (fabInBar) floatingActionButton else null)
+                    bottomBar()
+                }
+            },
+            floatingActionButton = { if (!fabInBar) floatingActionButton?.invoke() },
             content = content,
         )
     }
