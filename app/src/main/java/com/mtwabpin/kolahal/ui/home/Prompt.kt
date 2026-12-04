@@ -5,6 +5,8 @@ package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -39,9 +41,12 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -118,6 +123,108 @@ internal fun Modifier.promptSwipes(onUp: (() -> Unit)?, onDown: (() -> Unit)?): 
     }
 
 /**
+ * What makes two taps a double tap on the prompt. It is separate from Compose so it can be tested.
+ * The limits are Android's: the long-press time, the touch slop, the double-tap times and the
+ * double-tap slop.
+ */
+internal object PromptTaps {
+    /**
+     * A press is a tap when it is let go before [longPressMs] and never moved more than [touchSlop]
+     * from where it went down ([farthest] is the most it moved). A longer press is a long press, and a
+     * press that moves is a drag.
+     */
+    fun isTap(downMs: Long, upMs: Long, farthest: Float, longPressMs: Long, touchSlop: Float): Boolean =
+        upMs - downMs < longPressMs && farthest <= touchSlop
+
+    /**
+     * A tap that goes down at [downMs], ([x], [y]), makes a double tap with the tap before it, let go
+     * at [lastUpMs] after going down at ([lastX], [lastY]): it comes from [minGapMs] to [maxGapMs]
+     * after that one was let go, and no more than [doubleTapSlop] away from it.
+     */
+    fun isSecondTap(
+        lastUpMs: Long,
+        lastX: Float,
+        lastY: Float,
+        downMs: Long,
+        x: Float,
+        y: Float,
+        minGapMs: Long,
+        maxGapMs: Long,
+        doubleTapSlop: Float,
+    ): Boolean {
+        val gap = downMs - lastUpMs
+        val dx = x - lastX
+        val dy = y - lastY
+        return gap in minGapMs..maxGapMs && dx * dx + dy * dy <= doubleTapSlop * doubleTapSlop
+    }
+}
+
+/**
+ * Android's double-tap slop (ViewConfiguration's DOUBLE_TAP_SLOP): how far apart two taps may be.
+ * Compose's ViewConfiguration has no such value.
+ */
+private val DOUBLE_TAP_SLOP = 100.dp
+
+/**
+ * A double tap on the prompt runs [onDoubleTap] (`gesture.prompt-double-tap`), when [armed] says so
+ * at the second tap (the prompt is empty). A null action means it is set to none: then no detector
+ * is added, so nothing can misfire. Both taps must go down where [within] says (given the place in
+ * what this is put on): the line's own buttons are not the prompt. The detector keeps the first
+ * [armed] and [within] it is given, so they must read what they need as it is then, not a copy
+ * taken when they were made.
+ *
+ * It only watches the touches. It reads them on the Initial pass, before the text field, and
+ * consumes none of them, so the field gets every touch as before: the first tap focuses it and
+ * brings up the keyboard at once, and a long press, a drag or a selection work as they did. The
+ * action runs when the second tap is let go.
+ */
+internal fun Modifier.promptDoubleTap(
+    armed: () -> Boolean,
+    within: (Offset) -> Boolean = { true },
+    onDoubleTap: (() -> Unit)?,
+): Modifier =
+    if (onDoubleTap == null) this else pointerInput(onDoubleTap) {
+        val config = viewConfiguration
+        val doubleTapSlop = DOUBLE_TAP_SLOP.toPx()
+        // The last tap that may be the first of a double tap: when it was let go, and where it went down.
+        var lastUpMs = -1L
+        var lastX = 0f
+        var lastY = 0f
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var farthest = 0f
+            var oneFinger = true
+            var upMs = -1L
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) oneFinger = false
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                farthest = maxOf(farthest, (change.position - down.position).getDistance())
+                if (!change.pressed) {
+                    upMs = change.uptimeMillis
+                    break
+                }
+            }
+            val tap = upMs >= 0 && oneFinger && within(down.position) &&
+                PromptTaps.isTap(down.uptimeMillis, upMs, farthest, config.longPressTimeoutMillis, config.touchSlop)
+            val second = tap && lastUpMs >= 0 && PromptTaps.isSecondTap(
+                lastUpMs, lastX, lastY,
+                down.uptimeMillis, down.position.x, down.position.y,
+                config.doubleTapMinTimeMillis, config.doubleTapTimeoutMillis, doubleTapSlop,
+            )
+            if (second) {
+                // A third tap starts again: it is the first of the next double tap.
+                lastUpMs = -1L
+                if (armed()) onDoubleTap()
+            } else if (tap) {
+                lastUpMs = upMs
+                lastX = down.position.x
+                lastY = down.position.y
+            } else lastUpMs = -1L
+        }
+    }
+
+/**
  * [extra] more pixels of room before the content ([atStart]) or after it, inside what comes before
  * this in the chain, so a tap target there grows by it. [extra] is read when laid out, so a change
  * measures again without composing.
@@ -153,6 +260,8 @@ internal fun Prompt(
     onSwipeUp: (() -> Unit)?,
     /** `gesture.swipe-down` on the line, or null when none is set. */
     onSwipeDown: (() -> Unit)?,
+    /** `gesture.prompt-double-tap` on the empty text field, or null when none is set. */
+    onDoubleTap: (() -> Unit)?,
 ) {
     val promptStyle = Term.promptText.copy(fontSize = (Term.fontSize + 2).sp)
     // Use drawn icons, like the header does. As text, ✕ and ⌨ come from a fallback symbol font
@@ -184,6 +293,8 @@ internal fun Prompt(
             if (rtl) right to left else left to right
         }
     }
+    // The text field's left and right sides on the line, in pixels, once it is placed ([promptDoubleTap]).
+    val fieldSides = remember { floatArrayOf(0f, 0f) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -201,6 +312,15 @@ internal fun Prompt(
             // (as on the header). Only on the line itself: the navigation bar under it is padding
             // outside it. With both set to none the detector is not added at all, so it cannot misfire.
             .promptSwipes(onSwipeUp, onSwipeDown)
+            // A double tap on the empty prompt runs gesture.prompt-double-tap: anywhere on the line's
+            // height, between the text field's sides, so a tap just over or under the text counts and
+            // the `$` and the buttons at the end keep their own taps. It only watches the touches, so
+            // the line's and the field's own taps work as before. Not while Settings previews home.
+            .promptDoubleTap(
+                armed = { vm.input.text.isEmpty() },
+                within = { at -> at.x >= fieldSides[0] && at.x < fieldSides[1] },
+                onDoubleTap = if (previewText == null) onDoubleTap else null,
+            )
             .clickable(onClick = onTapPrompt)
             // The vertical space comes from [height] (centered), so small values really make the line
             // shorter. There is no side padding: the $ and ⌨ targets reach the screen edges and pad
@@ -239,6 +359,11 @@ internal fun Prompt(
             keyboardActions = KeyboardActions(onGo = { vm.submit() }),
             modifier = Modifier
                 .weight(1f)
+                // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
+                .onPlaced {
+                    fieldSides[0] = it.positionInParent().x
+                    fieldSides[1] = fieldSides[0] + it.size.width
+                }
                 .testTag("prompt")
                 .focusRequester(focus)
                 .onFocusChanged { onFocus(it.isFocused) }

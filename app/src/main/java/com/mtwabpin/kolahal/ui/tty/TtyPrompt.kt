@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -72,6 +73,7 @@ import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.PromptCells
+import com.mtwabpin.kolahal.ui.home.promptDoubleTap
 import com.mtwabpin.kolahal.ui.home.promptSwipes
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -117,6 +119,8 @@ internal class PromptKeys(
  * - [height]: `prompt.height`; the row is at least as tall as its cells.
  * - [onSwipeUp], [onSwipeDown]: `gesture.swipe-up` and `gesture.swipe-down` on the row, or null
  *   when none is set ([promptSwipes]).
+ * - [onDoubleTap]: `gesture.prompt-double-tap` on the empty text field, or null when none is set
+ *   ([promptDoubleTap]). Not while [readOnly].
  * Where the screen's rounded bottom corners cut the row (the keyboard down, the row at the screen's
  * bottom), the cells they would cut at its ends stay empty, 4 dp clear included, as the header's do
  * at the top ([LocalBottomCorners], [PromptCells.ends]): the `$` and the buttons move in by whole
@@ -139,6 +143,7 @@ internal fun TtyPrompt(
     onTapPrompt: () -> Unit,
     onSwipeUp: (() -> Unit)?,
     onSwipeDown: (() -> Unit)?,
+    onDoubleTap: (() -> Unit)?,
 ) {
     val frame = LocalTtyFrame.current ?: return
     val grid = frame.grid
@@ -179,6 +184,8 @@ internal fun TtyPrompt(
     }
     val (lead, trail) = ends
     val text = value.text
+    // The text as it is now, for the double tap: its detector keeps the first lambda it was given.
+    val currentText by rememberUpdatedState(text)
     val clear = text.isNotEmpty()
     val width = PromptCells.textCols(frame.cols - lead - trail, clear)
     // The first column of the text that shows: it moves only as far as keeps the cursor in view.
@@ -259,6 +266,8 @@ internal fun TtyPrompt(
             width = width,
             height = rowH,
             first = first,
+            doubleTap = if (readOnly) null else onDoubleTap,
+            armed = { currentText.isEmpty() },
         )
         for (s in on.spots) {
             val a = when (s.id) {
@@ -298,6 +307,8 @@ private fun PromptField(
     first: Int,
     mask: Boolean = false,
     tag: String = "prompt",
+    doubleTap: (() -> Unit)? = null,
+    armed: () -> Boolean = { false },
 ) {
     val m = frame.grid.metrics
     val style = gridTextStyle(frame)
@@ -330,6 +341,9 @@ private fun PromptField(
                 ),
                 keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
                 modifier = Modifier
+                    // A double tap on the empty prompt runs gesture.prompt-double-tap ([promptDoubleTap]).
+                    // It only watches the touches, so the field takes its taps as before.
+                    .promptDoubleTap(armed = armed, onDoubleTap = doubleTap)
                     .layout { measurable, constraints ->
                         val p = measurable.measure(Constraints(minWidth = fieldW, maxWidth = fieldW, maxHeight = height))
                         layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }

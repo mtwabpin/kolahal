@@ -18,14 +18,16 @@ Here are all the touch gestures on the home screen:
 7. **Tap the `$`**: open quick actions.
 8. **Swipe up on the prompt**: does nothing unless you set `gesture.swipe-up`.
 9. **Slide along the edge**: open the [app selector](/getting-started/basics/#app-selector), if it's turned on.
+10. **Double-tap the prompt**: does nothing unless you set `gesture.prompt-double-tap`. It works while nothing is typed.
 
 </GestureMap>
 
-You can change three gestures in **Settings → Gestures** or with `config set`:
+You can change four gestures in **Settings → Gestures** or with `config set`:
 
 | Gesture | Key | Default |
 | --- | --- | --- |
 | Double-tap empty log space | `gesture.double-tap` | `lock` |
+| Double-tap the empty prompt | `gesture.prompt-double-tap` | `none` |
 | Swipe down on the header or the prompt | `gesture.swipe-down` | `shade` |
 | Swipe up on the prompt | `gesture.swipe-up` | `none` (off, because it's easy to do by accident) |
 

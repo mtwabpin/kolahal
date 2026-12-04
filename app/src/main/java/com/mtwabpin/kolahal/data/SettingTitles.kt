@@ -138,6 +138,7 @@ object SettingTitles {
         "search.engine" to "Search engine",
         "search.url" to "Custom search URL",
         "gesture.double-tap" to "Double-tap empty space",
+        "gesture.prompt-double-tap" to "Double-tap the prompt",
         "gesture.swipe-down" to "Swipe down on the header or the prompt",
         "gesture.swipe-up" to "Swipe up on the prompt",
         "feeds.log" to "Show new items in the log",

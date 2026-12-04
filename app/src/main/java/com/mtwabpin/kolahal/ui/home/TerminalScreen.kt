@@ -438,6 +438,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             if (config[Keys.GESTURE_SWIPE_DOWN].trim().lowercase() in setOf("", "none")) null
             else { { vm.onGesture(Keys.GESTURE_SWIPE_DOWN) } }
         }
+        // gesture.prompt-double-tap on the empty prompt. Set to none, the field has no detector for it.
+        val promptDoubleTap: (() -> Unit)? = remember(configVersion) {
+            if (config[Keys.GESTURE_PROMPT_DOUBLE_TAP].trim().lowercase() in setOf("", "none")) null
+            else { { vm.onGesture(Keys.GESTURE_PROMPT_DOUBLE_TAP) } }
+        }
         if (tty) {
             val keys = remember(vm) {
                 PromptKeys(
@@ -465,6 +470,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onTapPrompt = { focusPrompt() },
                 onSwipeUp = swipeUp,
                 onSwipeDown = swipeDown,
+                onDoubleTap = promptDoubleTap,
             )
         } else Prompt(
             vm = vm,
@@ -479,6 +485,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             onTapPrompt = { focusPrompt() },
             onSwipeUp = swipeUp,
             onSwipeDown = swipeDown,
+            onDoubleTap = promptDoubleTap,
         )
     }
     val suggestions: @Composable (Boolean) -> Unit = { always ->

@@ -370,6 +370,7 @@ private val CATEGORIES = listOf(
         listOf(
             null to listOf(
                 Keys.GESTURE_DOUBLE_TAP,
+                Keys.GESTURE_PROMPT_DOUBLE_TAP,
                 Keys.GESTURE_SWIPE_DOWN,
                 Keys.GESTURE_SWIPE_UP
             )
