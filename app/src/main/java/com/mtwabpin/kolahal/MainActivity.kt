@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     override fun onStop() {
         super.onStop()
+        stoppedSinceResume = true
         WidgetHost.get(this).stopListening()
         DeviceStatus.get(this).watchBattery(false)
         HomeClock.release(this)
@@ -510,6 +511,7 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     override fun onResume() {
         super.onResume()
+        stoppedSinceResume = false
         vm.onResume()
         if (hasWindowFocus()) vm.onWindowFocused()
         PackageEvents.get(this).recheck()
@@ -529,13 +531,25 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Same check as Launcher3: only a Home press while home is showing resets the prompt.
-        // Returning from another app keeps what was typed.
-        val alreadyHome = hasWindowFocus() &&
-                (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && alreadyHome) vm.onHomePressed()
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            // Only a Home press while home is showing resets the prompt ([isHomePress]).
+            // Returning from another app keeps what was typed.
+            val press = isHomePress(
+                focused = hasWindowFocus(),
+                broughtToFront = (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != 0,
+                stopped = stoppedSinceResume,
+                ownWindowOpen = vm.homeWindowOpen,
+            )
+            // As a stock launcher closes its menus, every Home intent closes home's sheets, and a
+            // sheet that is still waiting for the keyboard doesn't open.
+            vm.closeSheets()
+            if (press) vm.onHomePressed()
+        }
         openAsked(intent)
     }
+
+    /** Whether home was stopped since it was last resumed: another app or Recents covered it. */
+    private var stoppedSinceResume = false
 
     /** Applies `screen.hide-bars`: none, status (the status bar only) or both (the status and navigation bars). */
     private fun applyBars() {
@@ -670,6 +684,17 @@ private fun HomePager(
         HomePages(vm, widgets, pages, order, terminal)
     }
 }
+
+/**
+ * Whether a Home intent is a Home press while home is in front, which resets home
+ * ([TerminalViewModel.onHomePressed]), rather than a return from another app, which keeps what was
+ * typed. As in Launcher3, home is in front when its window has the focus ([focused]) and Android
+ * didn't bring its task to the front for this intent ([broughtToFront]). A sheet or dialog of home's
+ * own ([ownWindowOpen]) is a window of its own that takes the focus: then home is in front unless it
+ * was stopped since it was last resumed ([stopped]), when another app covered it.
+ */
+internal fun isHomePress(focused: Boolean, broughtToFront: Boolean, stopped: Boolean, ownWindowOpen: Boolean): Boolean =
+    !broughtToFront && (focused || ownWindowOpen && !stopped)
 
 /**
  * The place home's pager opens on. [keptId] is the page it showed last ([TerminalViewModel.homePageShown]),

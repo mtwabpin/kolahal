@@ -4,6 +4,7 @@
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import com.mtwabpin.kolahal.terminal.HeaderTarget
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.LogRow
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.tty.screens.LogDecode
 import com.mtwabpin.kolahal.terminal.tty.screens.ShownLogSource
 import com.mtwabpin.kolahal.ui.ActionMenu
@@ -203,6 +205,18 @@ internal class HomeState(
         }
     }
 
+    /** The sheet [open] waits to show doesn't show: home was left while it waited. */
+    fun cancelOpening() {
+        opening?.cancel()
+        opening = null
+    }
+
+    /** Closes the open sheet, and the one [open] waits to show doesn't show. A Home press does this. */
+    fun closeSheets() {
+        cancelOpening()
+        menu = null
+    }
+
     /**
      * Opens a menu titled [title] ([open]). The menu's actions ask the system for an app's shortcuts,
      * so [build] runs off the main thread, and the menu shows when they are ready.
@@ -239,6 +253,18 @@ internal fun rememberHomeState(
     val folds = rememberFoldState()
     val scope = rememberCoroutineScope()
     return remember(scroll, folds, scope) { HomeState(scroll, folds, scope, keyboardDown) }
+}
+
+/**
+ * Counts a sheet over home as open while this is composed ([TerminalViewModel.sheetShown]). The sheet's
+ * window takes the focus from home's, and MainActivity reads the count to tell a Home press then.
+ */
+@Composable
+internal fun SheetShown(vm: TerminalViewModel) {
+    DisposableEffect(vm) {
+        vm.sheetShown(true)
+        onDispose { vm.sheetShown(false) }
+    }
 }
 
 /**

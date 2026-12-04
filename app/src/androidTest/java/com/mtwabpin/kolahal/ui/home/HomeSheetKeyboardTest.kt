@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -217,6 +218,34 @@ class HomeSheetKeyboardTest {
         val first = recorded.indexOfFirst { it.quickTitles == 1 }
         assertTrue("the quick actions never showed: $recorded", first >= 0)
         assertTrue("the sheet closed and opened again: $recorded", recorded.drop(first).all { it.quickTitles == 1 })
+    }
+
+    /**
+     * The wait for the keyboard, held open by the test: closing the sheets during it, as a Home press
+     * does ([HomeState.closeSheets], through [TerminalViewModel.sheetCloses]), leaves no menu when the
+     * wait ends. Without the close, the menu shows. On the emulator the keyboard is down within a
+     * frame, so the real wait is too short to press Home in.
+     */
+    @Test
+    fun closingDuringTheWaitLeavesNoMenu() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var state: HomeState? = null
+        compose.setContent {
+            state = rememberHomeState(emptyList(), null, {}, {}, {}, keyboardDown = { gate.await() })
+        }
+        compose.waitForIdle()
+        val home = state!!
+        compose.runOnUiThread { home.open { ActionMenu("Waiting", emptyList(), null) } }
+        compose.waitForIdle()
+        compose.runOnUiThread { home.closeSheets() }
+        gate.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(null, compose.runOnUiThread { home.menu })
+
+        val again = kotlinx.coroutines.CompletableDeferred<Unit>()
+        compose.runOnUiThread { home.open { again.await(); ActionMenu("Shown", emptyList(), null) } }
+        again.complete(Unit)
+        compose.waitUntil(5_000) { compose.runOnUiThread { home.menu?.title } == "Shown" }
     }
 
     private companion object {
