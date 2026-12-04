@@ -134,7 +134,7 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The window closes. [saved]: it saved the editor's changes on the way out, and the log says so,
-     * with what saving changed, as it did when the editor was part of home.
+     * with what saving changed.
      */
     fun closed(saved: CodeSave.Done?) {
         val s = _script.value ?: return

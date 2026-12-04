@@ -55,7 +55,7 @@ internal object SelectorMath {
      * - the favorites (if any) as a `★` section at the top;
      * - then every item in alphabetical order, in the sections `#`, A–Z.
      * Items with the same label are sorted by [profileRank] (personal first).
-     * [favoritesLast] puts the `★` section at the end instead (Plan F). When the strip is at the
+     * [favoritesLast] puts the `★` section at the end instead. When the strip is at the
      * bottom of the edge, a resting thumb is there.
      */
     fun <T> build(
@@ -306,7 +306,7 @@ internal object SelectorMath {
     }
 
     /**
-     * `selector.browse apps` (Plan D): shares the strip out between the sections of the list.
+     * `selector.browse apps`: shares the strip out between the sections of the list.
      * [sectionSizes] gives the number of apps in each section, in list order. Each section gets room
      * in proportion to the square root of its size. So a letter with four times the apps gets twice
      * the room, and a letter with one app does not become a thin sliver.
@@ -357,10 +357,10 @@ internal object SelectorMath {
         }
     }
 
-    /** Plan C: a slide along the strip slower than this (dp per second) aims instead of gliding (`selector.aim-speed`). */
+    /** A slide along the strip slower than this (dp per second) aims instead of gliding (`selector.aim-speed`). */
     const val AIM_SPEED = 100
 
-    /** Plan C: while aiming, the list moves one app for every this many dp of slide (`selector.aim`; 0 means it never aims). */
+    /** While aiming, the list moves one app for every this many dp of slide (`selector.aim`; 0 means it never aims). */
     const val AIM_STEP = 10
 
     /** At this many times the aim speed, a slide glides through the whole list again. */
@@ -384,7 +384,7 @@ internal object SelectorMath {
         smoothed + (instant - smoothed) * (dtMs / SPEED_TAU_MS).coerceIn(0f, 1f)
 
     /**
-     * Plan C: returns the list position (rows) after a slide of [dyPx] along the strip, starting at [at].
+     * Returns the list position (rows) after a slide of [dyPx] along the strip, starting at [at].
      * - Glide: the list goes where the strip maps it ([Sections.along]). [glideFrom] is that place
      *   before the move, [glideTo] after it.
      * - Aim ([weight] 1): the list moves one app per [stepPx] of slide, but never faster than the glide.
@@ -479,7 +479,7 @@ internal object SelectorMath {
     /** While picking, if the finger holds still on an app this long, the app launches, as if the finger lifted. */
     const val HOLD_MS = 800L
 
-    /** The held row starts to fill this long into a hold, so the launch is never a surprise (Plan B). */
+    /** The held row starts to fill this long into a hold, so the launch is never a surprise. */
     const val FILL_FROM_MS = 300L
 
     /** When the fill stops rising, it drains away in at most this long (ms, for a full row). */
@@ -512,7 +512,7 @@ internal object SelectorMath {
     /**
      * The feel of a move to [row] in [section], from [lastRow] in [lastSection] (-1 means the first
      * move). [selecting] is true in the list and false along the letters; [wasSelecting] is its value
-     * before the move. When [aiming] along the edge (apps, Plan C), each app passed gives a light
+     * before the move. When [aiming] along the edge (apps), each app passed gives a light
      * tick, as in picking.
      */
     fun feel(

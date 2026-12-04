@@ -77,6 +77,13 @@ object ScreenSaver {
     }
 
     /**
+     * How long home must be quiet: `screen.saver-after` minutes, and half a minute for 0, the least
+     * the setting has. [minuteMs] is a minute's length.
+     */
+    fun waitMs(afterMinutes: Int, minuteMs: Long = 60_000L): Long =
+        if (afterMinutes <= 0) minuteMs / 2 else afterMinutes * minuteMs
+
+    /**
      * What to do at [now] (uptime ms), with [saver] and [afterMinutes] from the settings, when
      * nothing has touched home since [quietSince]: the later of the last touch or key and the
      * moment home became [Home.ready]. [minuteMs] is a minute's length; a test makes it short.
@@ -85,13 +92,6 @@ object ScreenSaver {
      * - Long enough, but the phone doesn't allow it ([Phone.allows]): nothing opens; it asks again
      *   in a minute, as battery saver may end while home stays idle.
      */
-    /**
-     * How long home must be quiet: `screen.saver-after` minutes, and half a minute for 0, the least
-     * the setting has. [minuteMs] is a minute's length.
-     */
-    fun waitMs(afterMinutes: Int, minuteMs: Long = 60_000L): Long =
-        if (afterMinutes <= 0) minuteMs / 2 else afterMinutes * minuteMs
-
     fun next(
         saver: String,
         afterMinutes: Int,

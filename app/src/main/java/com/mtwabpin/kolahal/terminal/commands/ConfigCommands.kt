@@ -113,7 +113,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         when {
             key != null -> {
                 action(key)
-                // Old names (from before 0.3.0) still work. We tell the user the new name.
+                // Names settings had in earlier versions still work. We tell the user the new name.
                 if (name.lowercase() != key.key) info("${name.lowercase()} is now called ${key.key}")
             }
 

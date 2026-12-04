@@ -483,7 +483,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** What the log list shows: entries (with dimming and gutter) and day separators. */
     val rows: StateFlow<List<LogRow>> get() = pager.rows
     /** False until a reload has set [rows] ([LogPager.rowsLoaded]), so an empty list then means an empty log, not "not read yet". */
-    /** False until the first reload has set [rows], so an empty list then means an empty log, not "not read yet". */
     val rowsLoaded: StateFlow<Boolean> get() = pager.rowsLoaded
 
     val apps: StateFlow<List<AppEntry>> = appsRepo.apps
@@ -1542,7 +1541,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         else _events.tryEmit(UiEvent.OpenWindow(GuiWindow.NOTES, note = id))
     }
 
-    /** Settings, Feeds and Scripts are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
+    /** Switches to another tab of the same place ([Navigation.switchTab]). */
     fun switchTab(screen: Screen) = navigation.switchTab(screen)
 
     /** Back from a page: returns to the page it was opened from, or to the terminal. */
