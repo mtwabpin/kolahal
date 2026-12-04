@@ -178,14 +178,7 @@ internal fun ItemRow(
     val toggleSaved by rememberUpdatedState(onToggleSaved)
     // The way the row is pulled, or 0: what is under the row changes with it, not with every pixel.
     val pulled by remember { derivedStateOf { sign(pull.value) } }
-    Box(
-        Modifier.semantics {
-            customActions = listOf(
-                CustomAccessibilityAction(label) { onToggleRead(); true },
-                CustomAccessibilityAction(saveLabel) { onToggleSaved(); true },
-            )
-        },
-    ) {
+    Box {
         // Shows what releasing the row does, on the side it was pulled from: a strip in its own color.
         // At rest nothing is drawn, as under a log line: a pressed row's rounder corners show no
         // color, and a screen reader doesn't read the strip's word with the row.
@@ -227,6 +220,14 @@ internal fun ItemRow(
             shapes = shapes,
             colors = segColors(),
             modifier = Modifier
+                // On the list item's own node, the one a screen reader moves to: the item merges its
+                // content there and is clickable there, and a node offers only its own actions.
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(label) { onToggleRead(); true },
+                        CustomAccessibilityAction(saveLabel) { onToggleSaved(); true },
+                    )
+                }
                 // The pull is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
                 .absoluteOffset { IntOffset(pull.value.roundToInt(), 0) }
                 .pointerInput(Unit) {
