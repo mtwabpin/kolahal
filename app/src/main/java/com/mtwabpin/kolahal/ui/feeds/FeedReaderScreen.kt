@@ -440,7 +440,7 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
 }
 
 /** What the list's last line says a tap and the swipes do. */
-internal const val HINT = "Tap an item to open it, touch and hold to preview it · swipe it left to mark it read, right to save it"
+internal const val HINT = "Tap an item to open it, long-press to preview it · swipe it left to mark it read, right to save it"
 
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
