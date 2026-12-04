@@ -814,6 +814,8 @@ class HomeScreenTest {
         val toggle = bounds("keybar-toggle")
         val keys = icon()
         assertTrue("the text starts at ${field.left}", field.left < 150f)
+        // The `$` takes taps from the screen's edge, as the key bar button does at the other end.
+        assertEquals(0f, quick.left, 1f)
         // Corners of 100 px centered 150 px in from each side, near the window's top: every row lower
         // than 101 px is past their circles, so they hide 150 px at each end of the line.
         val widthPx = with(compose.density) { 360.dp.roundToPx() }
