@@ -75,8 +75,13 @@ internal const val SWIPE_STRIP_TAG = "feed-swipe-strip"
 /** The star on a saved item's grey line. */
 internal const val SAVED_MARK_TAG = "feed-saved-mark"
 
-/** The item that leads [items] as the larger card: the newest unread one with a picture, or null. */
-internal fun leadOf(items: List<FeedItem>): FeedItem? = items.firstOrNull { !it.read && it.image != null }
+/**
+ * The item that leads [items] as the larger card: the one with id [held], the lead shown so far, while
+ * it is still in [items]; otherwise the newest unread one with a picture, or null. Holding the lead
+ * keeps it first once it is read or unsaved on the page, so the next one doesn't jump to the top.
+ */
+internal fun leadOf(items: List<FeedItem>, held: Long? = null): FeedItem? =
+    held?.let { id -> items.firstOrNull { it.id == id } } ?: items.firstOrNull { !it.read && it.image != null }
 
 /**
  * Opens [item] in the browser. True if it is to be marked read: it was opened, or it has no link.
@@ -209,7 +214,8 @@ internal fun ItemRow(
             onLongClickLabel = if (onLongClick != null) "Preview" else null,
             shapes = shapes,
             colors = segColors(),
-            // The larger card is always unread, and its picture spans the row: it has no dot.
+            // The larger card's picture spans the row: it has no dot. Read on the page, it stays the
+            // larger card, and its title shows it is read, as a read row's does.
             leadingContent = if (large) null else {
                 {
                     // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
