@@ -135,12 +135,13 @@ internal fun openItem(
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
  * - A tap opens it; a long press, [onLongClick], previews it ([FeedItemSheet]).
- * - A swipe to the right marks it read, or unread if it is already read; one to the left saves it
- *   for later, or no longer if it is saved ([onToggleSaved]). Right and left are the screen's, as the
- *   finger moves, also in a right-to-left layout, as a log line's swipes are. While the row moves, a
- *   strip under it says what releasing does. Released past a short way ([SHORT_SWIPE_DP]) the row
- *   springs back and then the item changes, so the strip and the row show what was swiped until
- *   the row is in its place: it never slides away.
+ * - A swipe to the right marks it read, or unread if it is already read ([onSetRead]); one to the
+ *   left saves it for later, or no longer if it is saved ([onSetSaved]). Right and left are the
+ *   screen's, as the finger moves, also in a right-to-left layout, as a log line's swipes are. While
+ *   the row moves, a strip under it says what releasing does. Released past a short way
+ *   ([SHORT_SWIPE_DP]) the row springs back and then the item changes, so the strip and the row show
+ *   what was swiped until the row is in its place: it never slides away. What it changes to is
+ *   decided as the finger lifts, so a tap on the row while it moves back doesn't turn it round.
  * - A saved item has a star on its grey line.
  * - Screen readers get both toggles as actions.
  */
@@ -153,8 +154,8 @@ internal fun ItemRow(
     large: Boolean = false,
     feed: FeedInfo? = null,
     onClick: () -> Unit,
-    onToggleRead: () -> Unit,
-    onToggleSaved: () -> Unit = {},
+    onSetRead: (read: Boolean) -> Unit,
+    onSetSaved: (saved: Boolean) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
 ) {
     val date = ageOf(item, now)
@@ -173,8 +174,9 @@ internal fun ItemRow(
     val label = if (item.read) "Mark unread" else "Mark read"
     val saveLabel = if (item.saved) "Unsave" else "Save"
     // The newest of each: the gesture is kept for the whole life of the row.
-    val toggle by rememberUpdatedState(onToggleRead)
-    val toggleSaved by rememberUpdatedState(onToggleSaved)
+    val shown by rememberUpdatedState(item)
+    val setRead by rememberUpdatedState(onSetRead)
+    val setSaved by rememberUpdatedState(onSetSaved)
     // The way the row is pulled, or 0: what is under the row changes with it, not with every pixel.
     val pulled by remember { derivedStateOf { sign(pull.value) } }
     Box {
@@ -224,8 +226,8 @@ internal fun ItemRow(
                 // content there and is clickable there, and a node offers only its own actions.
                 .semantics {
                     customActions = listOf(
-                        CustomAccessibilityAction(label) { onToggleRead(); true },
-                        CustomAccessibilityAction(saveLabel) { onToggleSaved(); true },
+                        CustomAccessibilityAction(label) { onSetRead(!item.read); true },
+                        CustomAccessibilityAction(saveLabel) { onSetSaved(!item.saved); true },
                     )
                 }
                 // The pull is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
@@ -238,6 +240,12 @@ internal fun ItemRow(
                                 val p = pull.value
                                 // Past the short way it acts, and the row springs back: it never slides away.
                                 val acts = abs(p) >= short
+                                // What it sets, and for which item, is decided now, from the item as the row
+                                // shows it as the finger lifts: a tap, Mark all read or the list read again
+                                // while the row moves back can't turn it round.
+                                val saving = p < 0f
+                                val change = if (saving) setSaved else setRead
+                                val to = if (saving) !shown.saved else !shown.read
                                 if (acts) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 try {
                                     pull.animateTo(0f)
@@ -246,9 +254,7 @@ internal fun ItemRow(
                                     // the row show what was swiped, not the new state under a row that still moves.
                                     // In a finally, so it also changes when the row is pulled again or leaves the
                                     // screen before it is back.
-                                    if (acts) {
-                                        if (p < 0f) toggleSaved() else toggle()
-                                    }
+                                    if (acts) change(to)
                                 }
                             }
                         },
