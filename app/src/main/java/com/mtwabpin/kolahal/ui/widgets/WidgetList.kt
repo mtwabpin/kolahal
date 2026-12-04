@@ -743,7 +743,7 @@ internal fun RowCheck(done: Boolean, color: Color, modifier: Modifier = Modifier
             .then(
                 if (done) Modifier.background(color) else Modifier.border(
                     2.dp,
-                    scheme.onSurfaceVariant,
+                    lookColors().muted,
                     shape
                 )
             ),
