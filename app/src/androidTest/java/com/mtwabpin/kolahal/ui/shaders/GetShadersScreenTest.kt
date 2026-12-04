@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
+import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -114,11 +115,6 @@ class GetShadersScreenTest {
         compose.onNode(button).performScrollTo().performClick()
     }
 
-    private fun search(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
-        compose.onNode(hasSetTextAction()).performTextReplacement(text)
-    }
-
     /** Each shared shader by its title, with its file, what it looks like and whether it can be installed. */
     @Test
     fun theListShowsEachShader() {
@@ -167,10 +163,10 @@ class GetShadersScreenTest {
         lists.listed(glow, storm)
         show()
         compose.waitForText("Soft glow")
-        search("weather bo")
+        compose.searchList("weather bo")
         compose.onNodeWithText("Night storm").assertExists()
         compose.onNodeWithText("Soft glow").assertDoesNotExist()
-        search("soft weather")
+        compose.searchList("soft weather")
         compose.onNodeWithText("No shader matches “soft weather”.").assertExists()
     }
 

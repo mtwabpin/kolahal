@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -291,11 +292,6 @@ class GetScriptsScreenTest {
         compose.onNode(button).performScrollTo().performClick()
     }
 
-    private fun search(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
-        compose.onNode(hasSetTextAction()).performTextReplacement(text)
-    }
-
     /** Each shared script by its title, with its file, how it runs, what it does and whether it can be installed. */
     @Test
     fun theListShowsEachScriptAndHowItRuns() {
@@ -357,19 +353,19 @@ class GetScriptsScreenTest {
         listed(tide, joke)
         show()
         compose.waitForText("Tide times")
-        search("sea")
+        compose.searchList("sea")
         compose.onNodeWithText("Tide times").assertExists()
         compose.onNodeWithText("Joke of the day").assertDoesNotExist()
-        search("bo fun")
+        compose.searchList("bo fun")
         compose.onNodeWithText("Joke of the day").assertExists()
         compose.onNodeWithText("Tide times").assertDoesNotExist()
-        search("gstide weather")
+        compose.searchList("gstide weather")
         compose.onNodeWithText("Tide times").assertExists()
-        search("sea fun")
+        compose.searchList("sea fun")
         compose.onNodeWithText("No script matches “sea fun”.").assertExists()
         compose.onNodeWithText("Tide times").assertDoesNotExist()
         compose.onNodeWithText("Joke of the day").assertDoesNotExist()
-        search("zzqx")
+        compose.searchList("zzqx")
         compose.onNodeWithText("No script matches “zzqx”.").assertExists()
     }
 

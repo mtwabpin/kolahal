@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -86,12 +87,6 @@ class WidgetPickerScreenTest {
         }
     }
 
-    /** Types [text] in the search box at the top of the list. */
-    private fun search(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
-        compose.onNode(hasSetTextAction()).performTextReplacement(text)
-    }
-
     /** Every clock widget is listed under the clock app, by name, with its size. */
     @Test
     fun eachWidgetShowsItsNameAndSize() {
@@ -123,7 +118,7 @@ class WidgetPickerScreenTest {
         assumeTrue("every clock widget's name is part of another's", p != null)
         show()
         scrollTo(card(clocks.first()))
-        search(t.label(p!!))
+        compose.searchList(t.label(p!!))
         scrollTo(card(p))
         compose.onAllNodesWithText(appName(p)).onFirst().assertExists()
         (clocks - p).forEach { compose.onAllNodes(card(it)).assertCountEquals(0) }
@@ -141,7 +136,7 @@ class WidgetPickerScreenTest {
         assumeTrue("every clock widget's name holds \"$name\"", onlyByApp.isNotEmpty())
         show()
         scrollTo(card(clocks.first()))
-        search(name)
+        compose.searchList(name)
         onlyByApp.forEach { p -> scrollTo(card(p)) }
         clocks.forEach { p -> scrollTo(card(p)) }
     }
@@ -152,9 +147,9 @@ class WidgetPickerScreenTest {
         val p = t.clocks().first()
         show()
         scrollTo(card(p))
-        search("${t.label(p)} ${appName(p)}")
+        compose.searchList("${t.label(p)} ${appName(p)}")
         scrollTo(card(p))
-        search("${appName(p)}   ${t.label(p).uppercase()}")
+        compose.searchList("${appName(p)}   ${t.label(p).uppercase()}")
         scrollTo(card(p))
     }
 
@@ -164,7 +159,7 @@ class WidgetPickerScreenTest {
         val clock = t.clocks().first()
         show()
         scrollTo(card(clock))
-        search("zzqx kolahal")
+        compose.searchList("zzqx kolahal")
         compose.onNodeWithText("Nothing matches “zzqx kolahal”.").assertExists()
         compose.onAllNodes(card(clock)).assertCountEquals(0)
     }
@@ -267,7 +262,7 @@ class WidgetPickerScreenTest {
         val clock = t.clocks().first()
         val vm = show()
         scrollTo(card(clock))
-        search("zzqx kolahal")
+        compose.searchList("zzqx kolahal")
         compose.onNodeWithText("Nothing matches “zzqx kolahal”.").assertExists()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Nothing matches “zzqx kolahal”.").assertDoesNotExist()

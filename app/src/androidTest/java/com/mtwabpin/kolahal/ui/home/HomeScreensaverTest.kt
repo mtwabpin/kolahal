@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.ScreenSaver
@@ -83,23 +84,9 @@ class HomeScreensaverTest {
                 }
             }
         }
-        if (!keyboardUp) keyboardDown()
+        // As on an idle home: the keyboard up counts as typing, so the screensaver would never come.
+        if (!keyboardUp) compose.keyboardDown(view)
         return vm
-    }
-
-    /**
-     * Puts the keyboard away, as on an idle home: the keyboard up counts as typing, and the test's
-     * home focuses the prompt, so the screensaver would never come.
-     */
-    private fun keyboardDown() {
-        compose.waitForIdle()
-        val v = view ?: return
-        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-        compose.runOnUiThread {
-            val window = (v.context as? android.app.Activity)?.window ?: return@runOnUiThread
-            androidx.core.view.WindowCompat.getInsetsController(window, v).hide(ime)
-        }
-        compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
     }
 
     /** Lets [ms] of real time go by, with frames running. */

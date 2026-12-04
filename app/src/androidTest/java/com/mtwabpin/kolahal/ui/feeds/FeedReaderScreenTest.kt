@@ -35,6 +35,7 @@ import androidx.work.WorkManager
 import com.mtwabpin.kolahal.feeds.Feed
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -533,14 +534,8 @@ class FeedReaderScreenTest {
         assertEquals("A title", bare.getStringExtra(android.content.Intent.EXTRA_TEXT))
     }
 
-    /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
-    private fun pictureFile(url: String): java.io.File {
-        val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return java.io.File(java.io.File(app.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
-
-    private fun picture(url: String, width: Int, height: Int) = pictureFile(url).also { file ->
+    /** A [width] by [height] picture as [url]'s download: put there, nothing is fetched. */
+    private fun picture(url: String, width: Int, height: Int) = downloadedPicture(url).also { file ->
         file.outputStream().use {
             android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

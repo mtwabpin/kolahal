@@ -29,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -134,27 +135,14 @@ class ScriptsTopTest {
         compose.waitUntil(5_000) { vm.scriptList.value.isNotEmpty() }
         query?.let {
             compose.openSearch("Search scripts", "script-search").performTextInput(it)
-            keyboardDown()
+            // With the keyboard up, and the row of chosen chips under the search, a phone has room
+            // for two cards, and the list draws no more: [cards] would miss the third.
+            compose.keyboardDown(view)
         }
     }
 
     /** The page's view, to put the keyboard away ([keyboardDown]). */
     private var view: android.view.View? = null
-
-    /**
-     * Puts the keyboard away after the search was typed. With it up, and the row of chosen chips under the
-     * search, a phone has room for two cards, and the list draws no more: [cards] would miss the third.
-     */
-    private fun keyboardDown() {
-        compose.waitForIdle()
-        val v = view ?: return
-        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-        compose.runOnUiThread {
-            val window = (v.context as? android.app.Activity)?.window ?: return@runOnUiThread
-            androidx.core.view.WindowCompat.getInsetsController(window, v).hide(ime)
-        }
-        compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
-    }
 
     /**
      * Each chip counts the scripts it would show with the chips of the other groups. In a group, any

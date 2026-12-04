@@ -49,6 +49,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogKind
@@ -121,15 +122,7 @@ class TtyHomeTest {
      * Puts the keyboard away, as a person does before sliding on the edge: home focuses the prompt,
      * and the selector's strip shows only while the keyboard is down, in both styles.
      */
-    private fun keyboardDown() {
-        val v = view ?: return
-        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-        compose.runOnUiThread {
-            val window = (v.context as? android.app.Activity)?.window ?: return@runOnUiThread
-            androidx.core.view.WindowCompat.getInsetsController(window, v).hide(ime)
-        }
-        compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
-    }
+    private fun keyboardDown() = compose.keyboardDown(view, idleFirst = false)
 
     /** Puts every part that can be the GUI's on the grid. The tests of the grid's parts start with this. */
     private fun allOnTheGrid() {

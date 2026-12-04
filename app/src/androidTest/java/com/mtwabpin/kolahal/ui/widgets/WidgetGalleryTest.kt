@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.PictureTool
+import com.mtwabpin.kolahal.comic
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -121,18 +123,18 @@ class WidgetGalleryTest {
         Term.palette = Palettes.gruvboxMaterial
         // Shown, not saved: nothing is left behind.
         config.preview(Keys.CLOCK_24H, "on")
-        pictureFile(HILLS).outputStream()
+        downloadedPicture(HILLS).outputStream()
             .use { hills().compress(Bitmap.CompressFormat.PNG, 100, it) }
-        pictureFile(COMIC).outputStream()
-            .use { comic().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        downloadedPicture(COMIC).outputStream()
+            .use { comic(Palettes.gruvboxMaterial).compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @After
     fun tearDown() {
         Term.palette = paletteBefore
         config.preview(Keys.CLOCK_24H, null)
-        pictureFile(HILLS).delete()
-        pictureFile(COMIC).delete()
+        downloadedPicture(HILLS).delete()
+        downloadedPicture(COMIC).delete()
         LogImages.trim()
     }
 
@@ -200,7 +202,7 @@ class WidgetGalleryTest {
     @Test
     fun theGuidesExamplesAreDrawnAndSaved() {
         Term.palette = sitePalette()
-        pictureFile(DocsExamples.PICTURE).outputStream()
+        downloadedPicture(DocsExamples.PICTURE).outputStream()
             .use { hills().compress(Bitmap.CompressFormat.PNG, 100, it) }
         try {
             val shots = DocsExamples.widgets.map { ex ->
@@ -218,7 +220,7 @@ class WidgetGalleryTest {
             // The ready-made cards too, for the library and widgets pages.
             draw((shots + readyMade()).map { it.copy(look = siteLookOf(it)) }, "gallery-docs")
         } finally {
-            pictureFile(DocsExamples.PICTURE).delete()
+            downloadedPicture(DocsExamples.PICTURE).delete()
         }
     }
 
@@ -1452,13 +1454,6 @@ class WidgetGalleryTest {
 
     // ---- the pictures of the image cards ------------------------------------------------------
 
-    /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
-    private fun pictureFile(url: String): File {
-        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
-
     /** Hills at sunrise, in the theme's colors. */
     private fun hills(): Bitmap {
         val p = Palettes.gruvboxMaterial
@@ -1495,32 +1490,6 @@ class WidgetGalleryTest {
         canvas.drawCircle(256f, 256f, 180f, paint)
         paint.color = lerp(p.surface, p.error, 0.8f).toArgb()
         canvas.drawCircle(256f, 256f, 60f, paint)
-        return picture
-    }
-
-    /** A strip with two stick figures, as a comic has them. */
-    private fun comic(): Bitmap {
-        val p = Palettes.gruvboxMaterial
-        val picture = Bitmap.createBitmap(720, 300, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(picture)
-        canvas.drawColor(lerp(p.surface, p.fg, 0.08f).toArgb())
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.fg.toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = 6f
-            strokeCap = Paint.Cap.ROUND
-        }
-        for (x in listOf(230f, 490f)) {
-            canvas.drawCircle(x, 110f, 26f, ink)
-            canvas.drawLine(x, 136f, x, 215f, ink)
-            canvas.drawLine(x - 34f, 172f, x + 34f, 160f, ink)
-            canvas.drawLine(x, 215f, x - 26f, 270f, ink)
-            canvas.drawLine(x, 215f, x + 26f, 270f, ink)
-        }
-        // What one of them says.
-        canvas.drawLine(280f, 50f, 440f, 50f, ink)
-        canvas.drawLine(300f, 72f, 400f, 72f, ink)
-        canvas.drawRect(12f, 12f, 708f, 288f, ink)
         return picture
     }
 

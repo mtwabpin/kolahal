@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.downloadedPicture
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
@@ -169,14 +171,10 @@ class LogLineTest {
     private fun bounds(e: LogEntry) = line(e).getUnclippedBoundsInRoot()
 
     /** Nothing copied or deleted for a second. */
-    private fun staysPut() {
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue("copied $copied", copied.isEmpty())
-            assertTrue("deleted $deleted", deleted.isEmpty())
-            assertTrue("swiped $swiped", swiped.isEmpty())
-            Thread.sleep(100)
-        }
+    private fun staysPut() = holdsFor(every = 100) {
+        assertTrue("copied $copied", copied.isEmpty())
+        assertTrue("deleted $deleted", deleted.isEmpty())
+        assertTrue("swiped $swiped", swiped.isEmpty())
     }
 
     /** Above the first line that came while home was left: how many came. */
@@ -655,14 +653,7 @@ class LogLineTest {
     }
 
     /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
-    private fun download(url: String): File {
-        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(
-            File(context.cacheDir, "log-images").apply { mkdirs() },
-            name
-        ).also { files += it }
-    }
+    private fun download(url: String): File = downloadedPicture(url).also { files += it }
 
     /** A picture shows under its line's text, with the time beside the text, not by the picture; a picture with no text has no empty line above it. */
     @Test

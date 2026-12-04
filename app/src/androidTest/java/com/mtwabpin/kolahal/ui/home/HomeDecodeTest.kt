@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogKind
@@ -94,20 +95,8 @@ class HomeDecodeTest {
                 }
             }
         }
-        keyboardDown()
+        compose.keyboardDown(view)
         return vm
-    }
-
-    /** Puts the keyboard away: the test's home focuses the prompt. */
-    private fun keyboardDown() {
-        compose.waitForIdle()
-        val v = view ?: return
-        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-        compose.runOnUiThread {
-            val window = (v.context as? android.app.Activity)?.window ?: return@runOnUiThread
-            androidx.core.view.WindowCompat.getInsetsController(window, v).hide(ime)
-        }
-        compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
     }
 
     private fun waitForLine(id: Long) = compose.waitUntil(5_000) {

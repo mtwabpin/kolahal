@@ -41,6 +41,8 @@ import com.mtwabpin.kolahal.feeds.FeedWorker
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SentEvents
+import com.mtwabpin.kolahal.downloadedPicture
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
@@ -139,15 +141,6 @@ class FeedsScreenTest {
     /** How often the screen asked the activity for the permission to post notifications. */
     private fun notificationsAsked() =
         sent.all.count { it == UiEvent.RequestNotificationPermission }
-
-    /** [check] holds for a second: what a wrong change, still on its way, would undo. */
-    private fun stays(what: String, check: () -> Boolean) {
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue(what, check())
-            Thread.sleep(50)
-        }
-    }
 
     /** How often [f] is fetched, as its row says it. */
     private fun every(f: Feed) = "every " + CommandParsing.formatInterval(f.intervalMin)
@@ -453,18 +446,11 @@ class FeedsScreenTest {
         stays("added once") { repo.all().count { it.url == f.url } == 1 }
     }
 
-    /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */
-    private fun pictureFile(url: String): java.io.File {
-        val name = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return java.io.File(java.io.File(app.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
-
     /** A feed with an icon shows it before its title; one without shows its first letter. */
     @Test
     fun aFeedShowsItsIconOrItsLetter() {
         val icon = "https://example.com/kt-icon-${System.nanoTime()}.png"
-        val file = pictureFile(icon)
+        val file = downloadedPicture(icon)
         file.outputStream().use {
             android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

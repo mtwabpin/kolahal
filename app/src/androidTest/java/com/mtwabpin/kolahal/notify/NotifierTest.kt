@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -193,11 +194,7 @@ class NotifierTest {
         )!!.notification.actions[2].actionIntent.send()
         waitUntil("it goes") { shown(Notifier.CHANNEL_REMINDERS, REMINDER_IDS[1]) == null }
         // A Done that wrongly snoozed would set it again after the notification went.
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue("set again", reminders.all().none { it.text == "kn done" })
-            Thread.sleep(50)
-        }
+        stays("set again") { reminders.all().none { it.text == "kn done" } }
     }
 
     /** Snooze 1 hour takes it away and sets it again an hour from now, saying so in the log. */

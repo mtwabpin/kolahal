@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.settingsApp
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.Completer
 import com.mtwabpin.kolahal.terminal.LogLineActions
@@ -50,14 +51,6 @@ class ActivityCommandsTest {
         shell("am force-stop $SETTINGS")
     }
 
-    /** The personal Settings app, which every test phone has. */
-    private fun settings(): AppEntry {
-        val s =
-            apps.apps.value.firstOrNull { it.pkg == SETTINGS && it.profile.kind == ProfileKind.PERSONAL }
-        assumeTrue("Settings is installed", s != null)
-        assumeTrue("Settings is called Settings", s!!.label == "Settings")
-        return s
-    }
 
     /** Every line [line] printed; Settings has hundreds of activities, more than [CommandRunner] reads. */
     private fun run(line: String): List<LogEntry> {
@@ -68,7 +61,7 @@ class ActivityCommandsTest {
 
     @Test
     fun listsTheActivitiesOtherAppsMayOpen() {
-        val app = settings()
+        val app = settingsApp()
         val lines = run("activity settings")
         val summary = lines.last()
         val items = lines.dropLast(1)
@@ -110,7 +103,7 @@ class ActivityCommandsTest {
 
     @Test
     fun opensOneByName() {
-        val app = settings()
+        val app = settingsApp()
         val items = ActivityCommands.activities(context, app)
         assumeTrue("Settings has $WIFI", items.any { it.className == WIFI })
         val lines = run("activity Settings WifiSettingsActivity")
@@ -143,7 +136,7 @@ class ActivityCommandsTest {
 
     @Test
     fun severalMatchesAreListed() {
-        settings()
+        settingsApp()
         val lines = run("activity settings wifi")
         val summary = lines.last()
         assertTrue(
@@ -157,7 +150,7 @@ class ActivityCommandsTest {
 
     @Test
     fun saysWhatWentWrong() {
-        settings()
+        settingsApp()
         assertEquals(listOf("No app matches 'zzqqxx'"), run("activity zzqqxx").map { it.text })
         val none = run("activity settings zzqqxx").single()
         assertEquals("Settings has no activity matching 'zzqqxx'\n'activity Settings' lists them", none.text)
@@ -185,7 +178,7 @@ class ActivityCommandsTest {
     /** A tap on a listed activity opens it; a long-press offers to open it and to copy its command. */
     @Test
     fun aLineOpensOnTapAndOffersItsCommand() {
-        settings()
+        settingsApp()
         val line = run("activity settings").first { it.ctx.values[LogContext.ACTIVITY] == WIFI }
         val host = object : LogLineActions.Host {
             override val entries get() = emptyList<LogEntry>()
@@ -216,7 +209,7 @@ class ActivityCommandsTest {
     /** `activity sett` offers apps; after the app and a space, its activities. */
     @Test
     fun completesAppsThenActivities() {
-        settings()
+        settingsApp()
         val completer = Completer(context, object : Completer.Data {
             override val history = emptyList<String>()
             override val scripts = emptyList<com.mtwabpin.kolahal.data.Script>()

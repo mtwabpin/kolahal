@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
@@ -578,15 +579,7 @@ class TtyShaderTest {
     private var view: android.view.View? = null
 
     /** Puts the keyboard away, as a person does before sliding on the edge: the selector's strip shows only then. */
-    private fun keyboardDown() {
-        val v = view ?: return
-        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-        compose.runOnUiThread {
-            val window = (v.context as? android.app.Activity)?.window ?: return@runOnUiThread
-            androidx.core.view.WindowCompat.getInsetsController(window, v).hide(ime)
-        }
-        compose.waitUntil(5_000) { androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
-    }
+    private fun keyboardDown() = compose.keyboardDown(view, idleFirst = false)
 
     /**
      * A still shader that paints all of home magenta, a color no app icon has in its middle: one for text

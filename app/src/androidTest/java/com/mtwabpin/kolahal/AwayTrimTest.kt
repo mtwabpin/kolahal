@@ -26,11 +26,7 @@ class AwayTrimTest {
     private val width = 300
 
     /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
-    private fun download(): File {
-        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
+    private fun download(): File = downloadedPicture(url)
 
     @Before
     fun setUp() {

@@ -34,6 +34,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -301,11 +302,7 @@ class LogSearchResultsTest {
 
         val newer = entry("zq line 61")
         compose.runOnIdle { search = found(listOf("zq"), *rows, row(newer)) }
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue("the place was lost", displayed(oldest))
-            Thread.sleep(100)
-        }
+        stays("the place was lost", every = 100) { displayed(oldest) }
 
         compose.runOnIdle { search = found(listOf("zq", "line"), *rows, row(newer)) }
         compose.waitUntil(5_000) { displayed(newer) }
