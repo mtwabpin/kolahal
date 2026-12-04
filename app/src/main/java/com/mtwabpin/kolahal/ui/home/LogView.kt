@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -981,6 +982,8 @@ private fun AppChip(
             .heightIn(min = Term.chipHeight.dp)
             .alpha(if (quiet) 0.45f else 1f)
             .background(color.copy(alpha = 0.10f), RoundedCornerShape(4.dp))
+            // The press ripple keeps to the chip's rounded corners.
+            .clip(RoundedCornerShape(4.dp))
             .combinedClickable(
                 onClick = { onTap(app) },
                 onLongClick = {
