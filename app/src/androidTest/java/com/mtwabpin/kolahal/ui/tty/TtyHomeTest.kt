@@ -20,7 +20,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -99,11 +102,15 @@ class TtyHomeTest {
     /** The view home is drawn in, for putting the keyboard away ([keyboardDown]). */
     private var view: android.view.View? = null
 
+    /** Home's focus, for taking it from the prompt. */
+    private var focusManager: androidx.compose.ui.focus.FocusManager? = null
+
     private fun show(): TerminalViewModel {
         config.set(Keys.HOME_STYLE, "tty")
         val vm = vms.terminal(app)
         compose.setContent {
             view = androidx.compose.ui.platform.LocalView.current
+            focusManager = androidx.compose.ui.platform.LocalFocusManager.current
             KolahalTheme {
                 Box(
                     Modifier
@@ -554,6 +561,54 @@ class TtyHomeTest {
         compose.waitForIdle()
         Thread.sleep(500)
         assertEquals(1, count(down))
+    }
+
+    /**
+     * gesture.prompt-double-tap on the grid's prompt, as on the GUI's: none runs nothing; set to an
+     * action, two taps on the empty prompt run it once and the first still focuses the prompt; one tap
+     * doesn't run it, nor two with text typed.
+     */
+    @Test
+    fun aDoubleTapOnTheEmptyPromptRunsItsAction() {
+        val mark = "grid prompt double-tapped ${System.nanoTime()}"
+        val vm = show()
+        fun count() = logs.recent(50).count { it.text == mark }
+        fun prompt() = compose.onNodeWithTag("prompt")
+        fun settle() {
+            compose.waitForIdle()
+            Thread.sleep(500)
+        }
+
+        // None: nothing at all runs.
+        val before = logs.maxId()
+        prompt().performTouchInput { doubleClick() }
+        settle()
+        assertFalse(
+            "a double tap on the prompt ran something while it was none",
+            logs.recent(20).any { it.id > before && (it.kind == LogKind.COMMAND || it.kind == LogKind.ERROR) },
+        )
+
+        // An action: from a prompt without the focus, the first tap focuses it and the second runs it.
+        compose.runOnIdle { config.set(Keys.GESTURE_PROMPT_DOUBLE_TAP, "echo $mark") }
+        compose.waitForIdle()
+        compose.runOnIdle { focusManager?.clearFocus() }
+        prompt().assertIsNotFocused()
+        prompt().performTouchInput { doubleClick() }
+        compose.waitUntil(5_000) { count() == 1 }
+        prompt().assertIsFocused()
+
+        // One tap runs nothing.
+        settle()
+        prompt().performTouchInput { click() }
+        settle()
+        assertEquals(1, count())
+
+        // With text typed, a double tap is the field's alone: the action doesn't run, and the text stays.
+        type(vm, "ab")
+        prompt().performTouchInput { doubleClick() }
+        settle()
+        assertEquals(1, count())
+        compose.runOnIdle { assertEquals("ab", vm.input.text) }
     }
 
     /**

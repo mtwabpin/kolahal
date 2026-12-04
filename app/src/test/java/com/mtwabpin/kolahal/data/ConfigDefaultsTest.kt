@@ -12,6 +12,8 @@ class ConfigDefaultsTest {
         assertEquals(false, Keys.SUGGESTIONS_WRAP.default)
         // Swiping up is off until it is given an action: it fires by accident easily.
         assertEquals("none", Keys.GESTURE_SWIPE_UP.default)
+        // A double tap on the prompt does nothing until it is given an action, so nothing changes for anyone.
+        assertEquals("none", Keys.GESTURE_PROMPT_DOUBLE_TAP.default)
         // From 0.4.16: the header's sides, as the line was in 0.4.14 (the alarm and todos beside the battery).
         assertEquals("time,date", Keys.HEADER_LEFT.default)
         assertEquals("alarm,todo,battery", Keys.HEADER_RIGHT.default)

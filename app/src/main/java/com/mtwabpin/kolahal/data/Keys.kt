@@ -988,6 +988,11 @@ object Keys {
         if (com.mtwabpin.kolahal.BuildConfig.LOCK_SERVICE) "lock" else "none",
         "Double-tap empty log space: $GESTURE_ACTIONS, quick (quick actions) or none"
     )
+    val GESTURE_PROMPT_DOUBLE_TAP = ConfigKey.Text(
+        "gesture.prompt-double-tap",
+        "none",
+        "Double-tap the empty prompt: $GESTURE_ACTIONS, quick or none"
+    )
     val GESTURE_SWIPE_DOWN = ConfigKey.Text(
         "gesture.swipe-down",
         "shade",
@@ -1086,6 +1091,7 @@ object Keys {
         BACKUP_AUTO,
         BACKUP_KEEP,
         GESTURE_DOUBLE_TAP,
+        GESTURE_PROMPT_DOUBLE_TAP,
         GESTURE_SWIPE_DOWN,
         GESTURE_SWIPE_UP,
         FEEDS_LOG,
