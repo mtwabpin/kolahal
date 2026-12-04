@@ -20,11 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -54,8 +56,15 @@ fun FontChoices(selected: String, onPick: (String) -> Unit, onImport: () -> Unit
         FontFiles.names.filter { it != FontFiles.CUSTOM || custom != null || selected == FontFiles.CUSTOM }
     // A plain scrolling row, not a lazy one. A lazy row inside a Settings row crashed Compose when
     // Settings measured that row early while scrolling ("LayoutNode … not found in RectList").
+    val scroll = rememberScrollState()
+    val step = with(LocalDensity.current) { (148 + 10).dp.roundToPx() }
+    // Open at the font in use, not at the start of the row, as the theme row does. Half of the card before it shows.
+    LaunchedEffect(Unit) {
+        val at = names.indexOf(selected)
+        if (at > 0) scroll.scrollTo(at * step - step / 2)
+    }
     Row(
-        Modifier.horizontalScroll(rememberScrollState()),
+        Modifier.horizontalScroll(scroll),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         names.forEach { name ->
