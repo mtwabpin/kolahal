@@ -2,7 +2,7 @@
 # Draws every still of the app's scenes that the project uses, from the shaders in
 # app/src/main/assets/shaders/, with the renderer in tools/scenes/ and the theme's colors from
 # site/src/data/themes.json:
-#   site/src/assets/scenes/          the website's cover, cards, gallery and drawn phone
+#   site/src/assets/scenes/          the website's cover, cards and gallery
 #   docs/release/graphics/scenes/    the store's screenshot frames (the others take the website's)
 #   docs/discord/src/scenes/         the Discord server's banners and stickers
 #
@@ -42,7 +42,7 @@ command -v magick >/dev/null || { echo "Needs ImageMagick (magick) on the PATH."
 #   path       where it goes
 # Every scene is drawn as a wallpaper (no page of text over it), on 23 November 2026 at 12 s.
 SCENES=(
-  # The website: wide for the cover (Hero.astro, Scenes.astro), tall for the drawn phone and the gallery.
+  # The website: wide for the cover (Hero.astro, Scenes.astro), tall for the gallery.
   "mountains  2560x1240  18  light  birds=0  jpg:88   site/src/assets/scenes/mountains-wide.jpg"
   "mountains  2560x1240  18  dark   birds=0  jpg:88   site/src/assets/scenes/mountains-dark-wide.jpg"
   "pond       2560x1240  19  dark   -        jpg:88   site/src/assets/scenes/pond-wide.jpg"
@@ -50,11 +50,8 @@ SCENES=(
   "dunes      2560x1240  17  light  -        jpg:88   site/src/assets/scenes/dunes-wide.jpg"
   "dunes      2560x1240  18  dark   -        jpg:88   site/src/assets/scenes/dunes-dark-wide.jpg"
   "mountains  1080x2340  18  light  -        webp:88  site/src/assets/scenes/mountains.webp"
-  "mountains  1080x2340  18  dark   -        webp:88  site/src/assets/scenes/mountains-dark.webp"
   "pond       1080x2340  19  dark   -        webp:88  site/src/assets/scenes/pond.webp"
-  "pond       1080x2340  18  light  -        webp:88  site/src/assets/scenes/pond-light.webp"
   "dunes      1080x2340  17  light  -        webp:88  site/src/assets/scenes/dunes.webp"
-  "dunes      1080x2340  18  dark   -        webp:88  site/src/assets/scenes/dunes-dark.webp"
   "lanterns   1080x2340  18  dark   -        webp:88  site/src/assets/scenes/lanterns.webp"
   "candle     1080x2340  18  dark   -        webp:88  site/src/assets/scenes/candle.webp"
   # The store: the light pond behind screenshot.html's frames.

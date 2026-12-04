@@ -812,7 +812,7 @@ footer .meta a:hover {
 /*
  * Kolahal's rose-pine theme in its dark and light versions (ui/theme/Theme.kt, Palettes), from
  * src/data/themes.json by tools/site-palette.mjs: the theme the site's captures of the app are in.
- * Only pictures of the app read these: the drawn phone, the gesture map, the selector's drawings and
+ * Only pictures of the app read these: the gesture map, the selector's drawings and
  * the like. Nothing in the site's own chrome uses them, and the theme cards have each theme's own
  * colors, from the same file.
  */

@@ -34,7 +34,7 @@ site/
     ├── lib/rules.mjs       kolahal-scripts' rules, copied (scripts/copy-rules.mjs), with rules.source.json
     ├── gallery.ts          the gallery's pictures, one line each
     ├── links.ts            links that leave the site open in a new tab
-    ├── shots.ts            pictures by name, with a stand-in until the capture is there
+    ├── shots.ts            pictures by name, and their light-theme twins
     ├── tools/              the Shader preview's parts: shader-meta.js (the app's ShaderMeta in JavaScript), canvaskit.mjs
     └── styles/
         ├── tokens.css      the site's colors and type, light and dark (--s-*)
@@ -55,9 +55,8 @@ what a phone shows. A phone's screen and the theme cards keep the app's own colo
 
 The tour (`/tour/`) is a page of short parts, each with screenshots, a command to try and a link to
 the guide. Its pictures, the gallery's and the hero's phone are taken by name from
-`src/assets/shots/` (`src/shots.ts`): until a capture is there, an older picture stands in, or the
-page shows one picture fewer. `CAPTURES.md` lists every capture, how to take it, and which are still
-stand-ins.
+`src/assets/shots/` (`src/shots.ts`): until a capture is there, the page shows one picture fewer.
+`CAPTURES.md` lists every capture and how to take it.
 
 ## Adding a picture to the gallery
 

@@ -6,10 +6,10 @@
  */
 import { Image } from 'astro:assets';
 import HomeSection from './HomeSection.astro';
-import { shot } from '../shots';
+import { asset } from '../shots';
 
-/** The capture of the selector (CAPTURES.md), else the older one. */
-const selectorPick = shot('shots/home/selector.png', 'parts/selector-pick.png')!;
+/** The capture of the selector (CAPTURES.md). */
+const selectorPick = asset('shots/home/selector.png')!;
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 type Item = { title: string; text: string };

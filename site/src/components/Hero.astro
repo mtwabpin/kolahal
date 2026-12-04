@@ -13,8 +13,7 @@
  * - Without JavaScript: the first scene of each theme, and no buttons.
  * - The scenes after the first load once the page has loaded (`data-later`).
  *
- * The phone: the capture `shots/hero/<scene>-<light|dark>.png` (CAPTURES.md) in a phone's frame;
- * until it is there, the drawn stand-in (ScenePhone).
+ * The phone: the capture `shots/hero/<scene>-<light|dark>.png` (CAPTURES.md) in a phone's frame.
  *
  * - The first button: the Play Store page once Kolahal is public there, else the APK while the site offers it,
  *   else the test on Google Play (release.ts).
@@ -25,7 +24,6 @@
  *   `:root:has(.s-hero) header.header`.
  */
 import { getImage, Image } from 'astro:assets';
-import ScenePhone from './ScenePhone.astro';
 import SceneButton from './SceneButton.astro';
 import mountainsWide from '../assets/scenes/mountains-wide.jpg';
 import pondLightWide from '../assets/scenes/pond-light-wide.jpg';
@@ -33,12 +31,6 @@ import dunesWide from '../assets/scenes/dunes-wide.jpg';
 import pondWide from '../assets/scenes/pond-wide.jpg';
 import mountainsDarkWide from '../assets/scenes/mountains-dark-wide.jpg';
 import dunesDarkWide from '../assets/scenes/dunes-dark-wide.jpg';
-import mountainsTall from '../assets/scenes/mountains.webp';
-import pondLightTall from '../assets/scenes/pond-light.webp';
-import dunesTall from '../assets/scenes/dunes.webp';
-import pondTall from '../assets/scenes/pond.webp';
-import mountainsDarkTall from '../assets/scenes/mountains-dark.webp';
-import dunesDarkTall from '../assets/scenes/dunes-dark.webp';
 import { asset } from '../shots';
 import { APK, DIRECT_DOWNLOADS, PLAY_APK, PLAY_PUBLIC, PLAY_STORE, VERSION } from '../release';
 import { external } from '../links';
@@ -53,23 +45,22 @@ const withBase = (href: string) => (href.startsWith('/') && !href.startsWith('//
 const VARIANT = { primary: 'filled', secondary: 'outline', minimal: 'plain' } as const;
 
 /**
- * A cover scene: the shader's name, its wide render (the page's top) and tall one (the stand-in
- * phone's screen), and where the wide one is anchored: `pos` keeps its sun or moon right of the
- * headline and the phone on a wide screen, `narrow` past the right edge on a phone's, where the
- * headline is as wide as the screen. Both themes have the same number of scenes: the buttons go
- * by place.
+ * A cover scene: the shader's name, its wide render (the page's top), and where that render is
+ * anchored: `pos` keeps its sun or moon right of the headline and the phone on a wide screen,
+ * `narrow` past the right edge on a phone's, where the headline is as wide as the screen. Both
+ * themes have the same number of scenes: the buttons go by place.
  */
-type Cover = { name: string; wide: ImageMetadata; tall: ImageMetadata; pos: string; narrow: string };
+type Cover = { name: string; wide: ImageMetadata; pos: string; narrow: string };
 const COVERS: Record<'light' | 'dark', Cover[]> = {
 	light: [
-		{ name: 'mountains', wide: mountainsWide, tall: mountainsTall, pos: '68% 100%', narrow: '66% 100%' },
-		{ name: 'pond', wide: pondLightWide, tall: pondLightTall, pos: '70% 100%', narrow: '66% 100%' },
-		{ name: 'dunes', wide: dunesWide, tall: dunesTall, pos: '40% 100%', narrow: '48% 100%' },
+		{ name: 'mountains', wide: mountainsWide, pos: '68% 100%', narrow: '66% 100%' },
+		{ name: 'pond', wide: pondLightWide, pos: '70% 100%', narrow: '66% 100%' },
+		{ name: 'dunes', wide: dunesWide, pos: '40% 100%', narrow: '48% 100%' },
 	],
 	dark: [
-		{ name: 'pond', wide: pondWide, tall: pondTall, pos: '68% 100%', narrow: '66% 100%' },
-		{ name: 'mountains', wide: mountainsDarkWide, tall: mountainsDarkTall, pos: '68% 100%', narrow: '66% 100%' },
-		{ name: 'dunes', wide: dunesDarkWide, tall: dunesDarkTall, pos: '45% 100%', narrow: '54% 100%' },
+		{ name: 'pond', wide: pondWide, pos: '68% 100%', narrow: '66% 100%' },
+		{ name: 'mountains', wide: mountainsDarkWide, pos: '68% 100%', narrow: '66% 100%' },
+		{ name: 'dunes', wide: dunesDarkWide, pos: '45% 100%', narrow: '54% 100%' },
 	],
 };
 const THEMES = ['light', 'dark'] as const;
@@ -143,12 +134,10 @@ const layers = await Promise.all(
 						const capture = asset(`shots/hero/${c.name}-${theme}.png`);
 						return (
 							<div class:list={['s-slot', `for-${theme}`, { on: i === 0 }]} data-i={i}>
-								{capture ? (
+								{capture && (
 									<figure class="s-frame">
 										<Image src={capture} alt={`Kolahal's home screen over the ${c.name} scene`} width={280} densities={[1, 2]} />
 									</figure>
-								) : (
-									<ScenePhone scene={c.tall} name={c.name} light={theme === 'light'} />
 								)}
 							</div>
 						);
