@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
+import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.CoroutineScope
@@ -129,7 +130,7 @@ internal fun openItem(
  *   right saves it for later, or no longer if it is saved ([onToggleSaved]). These follow a log
  *   line's swipes, left to delete and right to keep a copy: the left one clears an item away, the
  *   right one keeps it. While the row moves, a strip under it says what releasing does. The row
- *   moves back when released.
+ *   moves back when released. A short swipe is enough ([SHORT_SWIPE_DP]).
  * - A saved item has a star on its grey line.
  * - Screen readers get both toggles as actions.
  */
@@ -153,7 +154,9 @@ internal fun ItemRow(
     }
     val lengthOnLine = item.durationS?.takeIf { item.image == null || picture?.isFailure == true }
     val shapes = segShapes(index, count)
-    val swipe = rememberSwipeToDismissBoxState()
+    // Both swipes are taken back by swiping again, so a short one is enough: as a log line's copy.
+    val short = with(LocalDensity.current) { SHORT_SWIPE_DP.dp.toPx() }
+    val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { short })
     val scope = rememberCoroutineScope()
     val label = if (item.read) "Mark unread" else "Mark read"
     val saveLabel = if (item.saved) "Unsave" else "Save"
