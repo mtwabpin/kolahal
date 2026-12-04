@@ -66,9 +66,13 @@ internal fun ReadOnlyCode(code: String, syntax: Syntax, modifier: Modifier = Mod
 }
 
 /** How a script runs, read from its code: `command · every 1h · daily 06:00 · on unlock`. This is what installing it sets up. */
-internal fun scriptRuns(code: String): String = buildList {
-    if (ScriptMeta.isCommand(code)) add("command")
-    ScriptMeta.every(code)?.let { add("every ${CommandParsing.formatInterval(it)}") }
-    ScriptMeta.at(code).takeIf { it.isNotEmpty() }?.let { add("daily ${it.joinToString(", ")}") }
-    ScriptMeta.eventsText(code).takeIf { it.isNotEmpty() }?.let { add("on ${it.joinToString(", ")}") }
+internal fun scriptRuns(code: String): String =
+    runsLine(ScriptMeta.isCommand(code), ScriptMeta.every(code), ScriptMeta.at(code), ScriptMeta.eventsText(code))
+
+/** The line [scriptRuns] makes, from a command flag, an interval in minutes, daily times and events. */
+internal fun runsLine(command: Boolean, every: Int?, at: List<String>, on: List<String>): String = buildList {
+    if (command) add("command")
+    every?.let { add("every ${CommandParsing.formatInterval(it)}") }
+    if (at.isNotEmpty()) add("daily ${at.joinToString(", ")}")
+    if (on.isNotEmpty()) add("on ${on.joinToString(", ")}")
 }.joinToString(" · ")
