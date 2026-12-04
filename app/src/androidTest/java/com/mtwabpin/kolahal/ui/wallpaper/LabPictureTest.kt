@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -134,7 +135,22 @@ class LabPictureTest {
         compose.waitForText("Code")
     }
 
-    private fun pictureRows() = compose.onAllNodesWithTag("make-picture").fetchSemanticsNodes().size
+    /**
+     * Scrolls the list on until [row] is above the bar at the bottom (the search and the tabs): a scroll
+     * to a row stops once it is in the list, which runs on under the bar, where a tap lands on the bar.
+     */
+    private fun aboveTheBar(row: SemanticsNodeInteraction): SemanticsNodeInteraction {
+        val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
+        // The tag is inside the bar's 8 dp padding: its top edge is that much higher.
+        val barTop = bar.top - with(compose.density) { 8.dp.toPx() }
+        val over = row.fetchSemanticsNode().boundsInRoot.bottom - barTop
+        if (over > 0f) compose.onNode(hasScrollToKeyAction())
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over) }
+        compose.waitForIdle()
+        return row
+    }
+
+    private fun pictureRows() =compose.onAllNodesWithTag("make-picture").fetchSemanticsNodes().size
 
     /**
      * 8 taps on Version turn Lab on; Settings then has a Lab page, last. Every tap reaches the row: the countdown is a
@@ -156,7 +172,7 @@ class LabPictureTest {
         assertTrue(config[Keys.LAB_ON])
         compose.runOnUiThread { vm.settingsCategory.value = null }
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("categories")
-        compose.onNodeWithText("Lab").performScrollTo().performClick()
+        aboveTheBar(compose.onNodeWithText("Lab").performScrollTo()).performClick()
         compose.waitForText("Make a picture from a shader")
         // Off again: the page closes and Lab is hidden.
         compose.runOnUiThread { config.set(Keys.LAB_ON, "off") }
