@@ -151,7 +151,7 @@ class ScriptFixesTest {
 
     /**
      * Closing the editor with unsaved text saves it as Save does, timers and all, and the log says
-     * what saving changed, as the page under the editor did when the editor was part of home.
+     * what saving changed.
      */
     @Test
     fun closingTheEditorAppliesItsTimers() {

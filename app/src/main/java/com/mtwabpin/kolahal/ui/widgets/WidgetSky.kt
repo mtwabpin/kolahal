@@ -135,7 +135,7 @@ internal fun SkyBody(spec: WidgetSpec.Sky, box: WidgetSizes.Box) {
 /**
  * The sky's title ([SkyTitle]) on a line that holds the card's [badge] too ([BadgedLine]): at the
  * line's end, or with [end] false right after the title, where the line's end has what comes next.
- * [modifier] is the line's. Without a badge, the title as it always was.
+ * [modifier] is the line's. Without a badge, the title alone.
  */
 @Composable
 private fun BadgedSkyTitle(

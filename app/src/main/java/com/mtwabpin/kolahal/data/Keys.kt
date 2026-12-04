@@ -551,7 +551,10 @@ object Keys {
     )
     val LOG_DIM = ConfigKey.Bool("log.dim", true, "Dim output older than the latest command")
 
-    /** Only `config` sets it: TTY is opt-in, and never a switch in Settings (docs/tty.org, Decided). */
+    /**
+     * Only `config` sets it: TTY is opt-in, and never a switch in Settings (docs/tty-architecture.md,
+     * the maintainer's decisions).
+     */
     val HOME_STYLE = ConfigKey.Choice(
         "home.style",
         "gui",

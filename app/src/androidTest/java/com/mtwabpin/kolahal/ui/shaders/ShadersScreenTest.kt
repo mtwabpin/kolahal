@@ -1058,7 +1058,7 @@ class ShadersScreenTest {
             compose.waitFor("it isn't saved") { Shaders.own(app, "lcd") == "$bundled\n// mine" }
             assertTrue("lcd" in Shaders.userNames)
             assertEquals("$bundled\n// mine", Shaders.source(app, "lcd"))
-            // The window closed: the log says so, as the page under the editor did when it was part of home.
+            // The window closed: the log says so.
             compose.waitFor("the log says so") {
                 com.mtwabpin.kolahal.data.LogRepository.get(app).recent(20).any { it.text.startsWith("Saved lcd.agsl") }
             }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SelectorMathTest {
-    /** Plan B: the held row stays empty for 300 ms, then fills until the actions open at 800 ms. */
+    /** The held row stays empty for 300 ms, then fills until the actions open at 800 ms. */
     @Test
     fun theHoldFillsAsItCounts() {
         assertEquals(0f, SelectorMath.holdFill(0), 0f)
@@ -39,7 +39,7 @@ class SelectorMathTest {
         assertFalse(SelectorMath.farSide(200f, 108f, 252f, SelectorEdge.LEFT))
     }
 
-    /** Plan A: with gesture navigation a touch starts only in the middle 200dp; otherwise anywhere on the strip. */
+    /** With gesture navigation a touch starts only in the middle 200dp; otherwise anywhere on the strip. */
     @Test
     fun aTouchStartsInTheMiddleWhenTheEdgeSwipesBack() {
         assertEquals(75f to 200f, SelectorMath.startZone(350f, 200f, backGesture = true))
@@ -107,7 +107,7 @@ class SelectorMathTest {
         assertTrue(build(emptyList()).isEmpty())
     }
 
-    /** Plan F: with the strip at the bottom of the edge, the favorites come last, under the thumb. */
+    /** With the strip at the bottom of the edge, the favorites come last, under the thumb. */
     @Test
     fun favoritesCanComeLast() {
         val list = SelectorMath.build(
@@ -157,7 +157,7 @@ class SelectorMathTest {
         assertEquals(0, SelectorMath.letterMiddles(0).size)
     }
 
-    /** Plan C: under the aim speed a slide aims; from two and a half times it, it glides; between, a blend. */
+    /** Under the aim speed a slide aims; from two and a half times it, it glides; between, a blend. */
     @Test
     fun slowSlidesAimAndFastOnesGlide() {
         assertEquals(1f, SelectorMath.aimWeight(0f, 100f), 0f)
@@ -169,7 +169,7 @@ class SelectorMathTest {
         assertEquals(0f, SelectorMath.aimWeight(10f, 0f), 0f)
     }
 
-    /** Plan C: aiming moves an app per step, never faster than the glide; a glide goes where the strip maps it. */
+    /** Aiming moves an app per step, never faster than the glide; a glide goes where the strip maps it. */
     @Test
     fun aimingMovesAnAppPerStep() {
         // The glide would move 4 apps for this 20px slide; aiming at 10px an app moves 2.
@@ -220,7 +220,7 @@ class SelectorMathTest {
         )
     }
 
-    /** Plan C: the measured speed follows the thumb over about 60 ms, so one jittery move doesn't flip it. */
+    /** The measured speed follows the thumb over about 60 ms, so one jittery move doesn't flip it. */
     @Test
     fun theSpeedIsSmoothed() {
         assertEquals(50f, SelectorMath.smoothSpeed(0f, 200f, 15), 0.001f)
@@ -228,7 +228,7 @@ class SelectorMathTest {
         assertEquals(200f, SelectorMath.smoothSpeed(0f, 200f, 500), 0.001f)
     }
 
-    /** Plan D: each section's room goes by the square root of its size: four times the apps, twice the room. */
+    /** Each section's room goes by the square root of its size: four times the apps, twice the room. */
     @Test
     fun everyLetterGetsRoom() {
         val sections = SelectorMath.Sections(listOf(1, 4, 16))
@@ -556,7 +556,7 @@ class SelectorMathTest {
         assertEquals(SelectorMath.Feel.APP, SelectorMath.feel(true, true, 8, 7, 4, 4))
     }
 
-    /** Plan C: aiming along the edge ticks once per app, as picking does; a new letter still ticks as a letter. */
+    /** Aiming along the edge ticks once per app, as picking does; a new letter still ticks as a letter. */
     @Test
     fun aimingTicksPerApp() {
         assertEquals(
