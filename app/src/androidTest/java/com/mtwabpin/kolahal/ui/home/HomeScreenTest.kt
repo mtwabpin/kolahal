@@ -872,6 +872,32 @@ class HomeScreenTest {
         compose.waitUntil(5_000) { count() == 1 }
     }
 
+    /**
+     * The `$` is not the prompt: two quick taps on it open quick actions and run no
+     * gesture.prompt-double-tap, while two on the prompt beside it do.
+     */
+    @Test
+    fun aDoubleTapOnTheDollarRunsNoGesture() {
+        val logs = LogRepository.get(app)
+        val mark = "prompt double-tapped ${System.nanoTime()}"
+        config.set(Keys.GESTURE_PROMPT_DOUBLE_TAP, "echo $mark")
+        show(360.dp, 700.dp)
+        fun count() = logs.recent(50).count { it.text == mark }
+
+        // The action is set: two taps on the prompt run it.
+        compose.onNodeWithTag("prompt").performTouchInput { doubleClick() }
+        compose.waitUntil(5_000) { count() == 1 }
+        compose.waitForIdle()
+        Thread.sleep(500)
+
+        // Two on the `$` open quick actions and run nothing more.
+        compose.onNodeWithTag("prompt-quick").performTouchInput { doubleClick() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Quick actions").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(1, count())
+    }
+
     /** Pinching the log sets the font size and keeps it (the toast saying so can't be seen from here). */
     @Test
     fun pinchingTheLogSetsAndSavesTheFontSize() {
