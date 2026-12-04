@@ -111,6 +111,9 @@ class NotesScreenTest {
 
         compose.onNodeWithTag("notes-search").performTextReplacement("$MARK nowhere-to-be-found")
         compose.waitForText("No notes match", substring = true)
+
+        compose.onNodeWithContentDescription("Clear the search").performClick()
+        compose.waitForText("$MARK books")
     }
 
     /**
