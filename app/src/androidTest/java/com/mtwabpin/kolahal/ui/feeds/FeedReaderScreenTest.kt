@@ -761,6 +761,129 @@ class FeedReaderScreenTest {
         row("KR previewed").assertIsDisplayed()
     }
 
+    /** What says [text] on the preview's page. */
+    private fun inPreview(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(PREVIEW_PAGER_TAG))
+
+    /** The button of the preview's foot that says [label], in words or by its icon alone. */
+    private fun footButton(label: String) =
+        (hasText(label) or hasContentDescription(label)) and hasClickAction() and hasAnyAncestor(hasTestTag(com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG))
+
+    /** Swipes the preview to the left (to the next item) or to the right (to the one before). */
+    private fun swipePreview(left: Boolean) {
+        compose.onNode(hasTestTag(PREVIEW_PAGER_TAG)).performTouchInput { if (left) swipeLeft() else swipeRight() }
+        compose.waitForIdle()
+    }
+
+    /** The item of the feed [feed] titled [title], as stored. */
+    private fun stored(feed: Long, title: String) = repo.items(feedId = feed).single { it.title == title }
+
+    /**
+     * In the preview a swipe left shows the next item and where it is in the list, and the foot then
+     * acts on that item. A swipe right goes back, and the first has none before it. Previewing marks
+     * nothing read.
+     */
+    @Test
+    fun aSwipeInThePreviewShowsTheNextItem() {
+        val f = feed("KR Kilo", unread = 3)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Kilo 3")
+        row("KR Kilo 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 3"))
+        compose.onNode(inPreview("KR Kilo 1")).assertIsDisplayed()
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("2 of 3"))
+        compose.onNode(inPreview("KR Kilo 2")).assertIsDisplayed()
+        assertEquals("nothing read by previewing", 3, repo.unreadCount(f.id))
+        compose.onNode(footButton("Mark read")).performClick()
+        compose.waitFor("the second read") { stored(f.id, "KR Kilo 2").read }
+        assertTrue("the first still unread", !stored(f.id, "KR Kilo 1").read)
+        compose.waitForNode(footButton("Mark unread"))
+        swipePreview(left = false)
+        compose.waitForNode(inPreview("1 of 3"))
+        compose.onNode(inPreview("KR Kilo 1")).assertIsDisplayed()
+        // The foot is the first item's again, and it is unread.
+        compose.waitForNode(footButton("Mark read"))
+        // Nothing comes before the first.
+        swipePreview(left = false)
+        Thread.sleep(500)
+        compose.onNode(inPreview("1 of 3")).assertIsDisplayed()
+        compose.onNode(inPreview("KR Kilo 1")).assertIsDisplayed()
+    }
+
+    /**
+     * The preview is as tall as the sheet can be whatever the item: for a short item it fills the
+     * screen down to its buttons, and it is no taller or shorter after a swipe to a long one and back.
+     */
+    @Test
+    fun thePreviewIsAsTallWhateverTheItem() {
+        val f = repo.add("http://127.0.0.1:9/$MARK/${System.nanoTime()}.xml", "KR Mike")
+        repo.insertItems(
+            f.id,
+            listOf(
+                FeedRepository.NewItem("g1", "KR Mike short", null, null, null),
+                FeedRepository.NewItem("g2", "KR Mike long", null, null, "A long summary of the item. ".repeat(30)),
+            )
+        )
+        repo.recordFetch(f.id, "ok")
+        show(FeedPick(f.id))
+        compose.waitForText("KR Mike long")
+        row("KR Mike short").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 2"))
+        compose.waitForIdle()
+        fun pager() = compose.onNode(hasTestTag(PREVIEW_PAGER_TAG)).fetchSemanticsNode()
+        val short = pager().boundsInRoot
+        val window = pager().root!!.semanticsOwner.rootSemanticsNode.boundsInRoot.height
+        assertTrue("a short item's preview fills the sheet: ${short.height} of $window px", short.height > window * 0.6f)
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("2 of 2"))
+        assertEquals("as tall with a long item", short, pager().boundsInRoot)
+        swipePreview(left = false)
+        compose.waitForNode(inPreview("1 of 2"))
+        assertEquals("and with the short one again", short, pager().boundsInRoot)
+    }
+
+    /**
+     * Closed, the preview leaves the row of the item it showed last on the screen: the list stays as
+     * it is when that row is on it, and scrolls to it when it isn't.
+     */
+    @Test
+    fun closingThePreviewShowsTheLastItemsRow() {
+        val f = feed("KR Lima", unread = 40)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Lima 1")
+        val device =
+            androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        fun closed() = compose.waitFor("the preview closed") {
+            compose.onAllNodes(hasTestTag(PREVIEW_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
+        }
+        fun rows(title: String) =
+            compose.onAllNodes(hasText(title) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-items"))).fetchSemanticsNodes()
+
+        val first = top("KR Lima 1")
+        row("KR Lima 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 40"))
+        device.pressBack()
+        closed()
+        Thread.sleep(500)
+        assertEquals("the list didn't move", first, top("KR Lima 1"))
+
+        row("KR Lima 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 40"))
+        for (n in 2..20) {
+            swipePreview(left = true)
+            compose.waitForNode(inPreview("$n of 40"))
+        }
+        compose.onNode(inPreview("KR Lima 20")).assertIsDisplayed()
+        assertTrue("its row off the screen", rows("KR Lima 20").isEmpty())
+        device.pressBack()
+        closed()
+        val chips = compose.onNode(hasTestTag("feed-chips")).fetchSemanticsNode().boundsInRoot.top
+        compose.waitFor("its row on the screen") {
+            rows("KR Lima 20").singleOrNull()?.boundsInRoot?.let { it.top >= area().top && it.bottom <= chips } == true
+        }
+        row("KR Lima 20").assertIsDisplayed()
+    }
+
     /** Share hands Android's share sheet the item's title and its link. */
     @Test
     fun shareGivesTheTitleAndTheLink() {

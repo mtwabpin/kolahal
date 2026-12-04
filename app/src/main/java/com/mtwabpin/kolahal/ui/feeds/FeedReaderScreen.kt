@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomAppBarDefaults
@@ -111,8 +112,10 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  *   stays the lead, read or not, until the pick or the filter changes or the window closes, or it
  *   leaves the list (read elsewhere, with Unread); items a fetch brings come in under it.
  * - A tap on an item opens it and marks it read. A long press previews it in a sheet ([FeedItemSheet]),
- *   with Open, Share, Mark read and Save at its foot. A swipe to the right marks it read or unread, one to
- *   the left saves it for later or no longer.
+ *   with Open, Share, Mark read and Save at its foot; a swipe there shows the next item of the list or
+ *   the one before, and reads more items near the list's end, as scrolling does. Closed, the sheet
+ *   leaves the row of the item it showed last on the screen. A swipe to the right on a row marks it
+ *   read or unread, one to the left saves it for later or no longer.
  * - A drag down at the top of the list brings the list down until its first item is at the middle,
  *   within a thumb's reach, and it stays there ([ListReach]). A drag down from there, or one that
  *   goes on past the middle, refreshes what is shown: every feed, or the picked one. Opening the
@@ -210,6 +213,21 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // where it is, and items that come after one start at the top.
     val showsItems = feeds != null && (show == Show.SAVED || !on.isNullOrEmpty()) && !items.isNullOrEmpty()
     SideEffect { reach.enabled = showsItems }
+    // The list's rows, in its order: the lead first.
+    val listRows = items?.let { all -> if (lead == null) all else listOf(lead) + all.filter { it.id != lead.id } }
+
+    // The item previewed in the sheet, by its id: the sheet shows it as the list has it now.
+    var preview by rememberSaveable { mutableStateOf<Long?>(null) }
+    // As last seen, and its row's place then, for while the list is read again or if it leaves the list.
+    var previewed by remember { mutableStateOf<FeedItem?>(null) }
+    var previewAt by remember { mutableIntStateOf(0) }
+    val previewRow = listRows?.indexOfFirst { it.id == preview } ?: -1
+    if (listRows != null && previewRow >= 0) {
+        previewed = listRows[previewRow]
+        previewAt = previewRow
+    }
+    // Swiping through the previews near the list's end reads more, as scrolling there does.
+    val previewNearEnd = preview != null && listRows != null && previewAt >= listRows.size - LOAD_AHEAD
     val nearEnd by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -218,7 +236,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         }
     }
     val more = loaded?.let { it.pick == pick && it.show == show && it.items.size >= limit } == true
-    LaunchedEffect(nearEnd, more) { if (nearEnd && more) limit += PAGE }
+    val wantsMore = nearEnd || previewNearEnd
+    LaunchedEffect(wantsMore, more) { if (wantsMore && more) limit += PAGE }
 
     // The items' ages ("12 min") move on while the page is open.
     val now by produceState(System.currentTimeMillis()) {
@@ -282,11 +301,17 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         }
     }
 
-    // The item previewed in the sheet, by its id: the sheet shows it as the list has it now.
-    var preview by rememberSaveable { mutableStateOf<Long?>(null) }
-    // As last seen, for while the list is read again.
-    var previewed by remember { mutableStateOf<FeedItem?>(null) }
-    items?.firstOrNull { it.id == preview }?.let { previewed = it }
+    /**
+     * Closes the preview. The row of the item it showed last comes on the screen: the list scrolls to
+     * it when it isn't whole there, and stays as it is when it is.
+     */
+    fun closePreview() {
+        val id = preview
+        preview = null
+        previewed = null
+        val at = listRows?.indexOfFirst { it.id == id } ?: -1
+        if (id != null && at >= 0 && !listState.showsWhole(id)) scope.launch { listState.animateScrollToItem(at) }
+    }
 
     /** Opens [item] in the browser and marks it read, as a tap on its row does. */
     fun open(item: FeedItem) {
@@ -347,20 +372,21 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     ) { padding ->
         previewed?.takeIf { preview != null }?.let { item ->
             FeedItemSheet(
-                item,
-                byId[item.feedId],
+                previewItems(listRows.orEmpty(), item, previewAt),
+                item.id,
+                byId,
                 now,
-                onDismiss = {
-                    preview = null
-                    previewed = null
+                onShow = {
+                    preview = it.id
+                    previewed = it
                 },
+                onDismiss = { closePreview() },
                 onOpen = {
-                    preview = null
-                    previewed = null
-                    open(item)
+                    closePreview()
+                    open(it)
                 },
-                onToggleRead = { toggleRead(item) },
-                onToggleSaved = { toggleSaved(item) },
+                onToggleRead = { toggleRead(it) },
+                onToggleSaved = { toggleSaved(it) },
             )
         }
         PullToRefreshBox(
@@ -418,7 +444,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     }
 
                     else -> {
-                        val rows = if (lead == null) items else listOf(lead) + items.filter { it.id != lead.id }
+                        val rows = listRows.orEmpty()
                         itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
                             ItemRow(
                                 item,
@@ -457,6 +483,16 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
         EmptyNote(text, bottom = 16.dp)
         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text(action) }
     }
+}
+
+/**
+ * Whether the row keyed [key] is whole on the list's screen: laid out, below the list's top, and
+ * above its bottom padding, where the chips are.
+ */
+private fun LazyListState.showsWhole(key: Any): Boolean {
+    val info = layoutInfo
+    val row = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return false
+    return row.offset >= info.viewportStartOffset && row.offset + row.size <= info.viewportEndOffset - info.afterContentPadding
 }
 
 /** What the list's last line says a tap and the swipes do. */
