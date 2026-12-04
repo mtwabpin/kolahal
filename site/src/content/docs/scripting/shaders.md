@@ -18,6 +18,8 @@ on stays, and its row says why. **None** turns shaders off.
 The search button, over **Add shader**, opens a search field at the bottom that looks in names, descriptions and tags. The chips
 at the top of the list keep the shaders that work well in a
 [dark theme, a light one or over a wallpaper](#what-it-works-well-over), are still or animated, use tilt, can be adjusted, are one-off or are yours.
+Yours, the ones that come with Kolahal and the one-offs are in alphabetical order. **Sort by**, before the chips, switches
+between **Name** and **Kolahal's order**. **Show all** clears the search and the chips, and keeps the order.
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
@@ -155,7 +157,8 @@ To see it behind the log, use [`log.wallpaper`](/reference/config/#log).
 
 A one-off shader runs once for some seconds, over the shader that is on, and goes. It draws over everything on the
 screen, text and the shader that is on included. Tap one under **One-off** in the **Shaders** tab, or its **Play**, and it plays
-right there, over the tab; **Play** in its details does the same. On home, type `shader play hearts`. It can't be turned on to stay.
+right there, over the tab, at once: one that was playing ends. **Play** in its details does the same. On home, type
+`shader play hearts`. It can't be turned on to stay.
 
 **On a notification.** In its details, under **Plays on a notification**, type words with commas between, such as a name. It
 plays when a notification's title or text has one of them: whole words, in any case. Kolahal needs notification access for
@@ -165,7 +168,8 @@ typed come back once it is allowed. Notifications from the private space don't c
 
 A script can play one too, with [`shader.play`](/scripting/api/#shaderplayname-seconds).
 
-- One plays at a time. Another that comes meanwhile is left out.
+- One plays at a time. Another that comes meanwhile, from `shader play`, a notification or a script, is left out. Only a
+  tap on the **Shaders** tab takes the place of the one that plays.
 - It waits for home, or the Shaders screen, to be in front, for half an hour at most.
 - It isn't played in battery saver, with **Remove animations** on, when the phone is hot or nearly out of battery, or with a
   screen reader on.

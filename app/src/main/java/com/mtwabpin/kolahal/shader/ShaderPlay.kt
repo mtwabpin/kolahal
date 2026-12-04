@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.update
 /**
  * One-off shaders (`@once`): they run once for some seconds over home or the Shaders screen, on top of the
  * shader that is on, and go. `shader play hearts` starts one, and so does a script's `shader.play` ([request]).
- * - One plays at a time: another that comes meanwhile is left out.
+ * - One plays at a time: another that comes meanwhile is left out. Only a tap on the Shaders screen takes the place of
+ *   the one that plays ([play]'s `replace`).
  * - It waits for home or the Shaders screen to be in front, for [WAIT_MS] at most.
  * - It keeps how far it has played ([Playing.elapsed]): when the screen that draws it changes, it goes on.
  */
@@ -35,7 +36,7 @@ object ShaderPlay {
     const val MIN_SECONDS = 1f
     const val MAX_SECONDS = 10f
 
-    /** What is said when one comes while another plays, and is left out. */
+    /** What `shader play` says when another plays, and its own is left out. */
     const val PLAYING = "A shader is playing"
 
     /** How long one waits for home to be in front. */
@@ -55,18 +56,33 @@ object ShaderPlay {
 
     fun cover(on: Boolean) = _covered.update { (it + if (on) 1 else -1).coerceAtLeast(0) }
 
+    /** The latest [Playing.at] that started. One that takes another's place starts after it ([play]). */
+    private var latest = 0L
+
     /**
      * Plays [name], unless one plays already. Main process. False when one does.
-     * [first] runs just before it starts, and only when it does: no other can start in between.
+     * - [replace]: it takes the place of the one that plays, which ends, and it starts from its beginning. True then.
+     * - [first] runs just before it starts, and only when it does: no other can start in between.
      */
     @Synchronized
-    fun play(name: String, seconds: Float?, at: Long = System.currentTimeMillis(), first: () -> Unit = {}): Boolean {
-        val next = Playing(name, seconds?.coerceIn(MIN_SECONDS, MAX_SECONDS), at)
+    fun play(
+        name: String,
+        seconds: Float?,
+        at: Long = System.currentTimeMillis(),
+        replace: Boolean = false,
+        first: () -> Unit = {},
+    ): Boolean {
         // One that home never got to show doesn't keep others out.
         _current.value?.let { if (stale(it, at)) _current.compareAndSet(it, null) }
         // Only this, under the lock, starts one: [done] only ends one, so none can start between the look and the set.
-        if (_current.value != null) return false
+        val playing = _current.value
+        if (playing != null && !replace) return false
+        // [done] compares plays by what they equal. One that takes another's place is later than every one started
+        // before it, so it equals none of them: the end of one it replaced can't end it, even of the same shader.
+        val start = if (playing != null) maxOf(at, latest + 1) else at
+        val next = Playing(name, seconds?.coerceIn(MIN_SECONDS, MAX_SECONDS), start)
         first()
+        latest = maxOf(latest, start)
         _current.value = next
         return true
     }

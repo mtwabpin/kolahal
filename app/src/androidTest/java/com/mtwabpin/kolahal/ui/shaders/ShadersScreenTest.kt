@@ -261,16 +261,28 @@ class ShadersScreenTest {
             assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
             compose.waitFor("it doesn't end", 30_000) { ShaderPlay.current.value == null && "hearts" !in ActiveShaders.names.value }
             row("hearts").assertExists()
-            // Pressed while another plays, it is left out and the page says so, as `shader play` does.
+            // Pressed while another plays, it plays at once in its place, and nothing is said.
             // The clock stands still, or waiting for the page to be idle would play the other to its end.
             compose.mainClock.autoAdvance = false
             assertTrue(ShaderPlay.play("pulse", ShaderPlay.MAX_SECONDS))
+            val pulse = ShaderPlay.current.value!!
             compose.onNodeWithContentDescription("Play Hearts").performClick()
+            compose.waitFor("it doesn't take the place of pulse") { ShaderPlay.current.value?.name == "hearts" }
+            val hearts = ShaderPlay.current.value!!
+            // The end of the one it replaced doesn't end it.
+            ShaderPlay.done(pulse)
+            assertEquals(hearts, ShaderPlay.current.value)
+            // A tap on the one that plays starts it again.
+            compose.onNodeWithContentDescription("Play Hearts").performClick()
+            compose.waitFor("it doesn't start again") { ShaderPlay.current.value.let { it != null && it != hearts } }
+            assertEquals("hearts", ShaderPlay.current.value?.name)
             val logs = com.mtwabpin.kolahal.data.LogRepository.get(app)
-            compose.waitFor("not said") {
-                logs.recent(20).any { it.id > lines.start && it.text == ShaderPlay.PLAYING }
-            }
-            assertEquals("pulse", ShaderPlay.current.value?.name)
+            assertFalse(logs.recent(20).any { it.id > lines.start && it.text == ShaderPlay.PLAYING })
+            compose.onNodeWithText(ShaderPlay.PLAYING).assertDoesNotExist()
+            // `shader play` still leaves another out while one plays, and says so.
+            val said = CommandRunner(app, vm).run("shader play pulse")
+            assertTrue("$said", ShaderPlay.PLAYING in said)
+            assertEquals("hearts", ShaderPlay.current.value?.name)
         } finally {
             compose.mainClock.autoAdvance = true
             ShaderPlay.current.value?.let(ShaderPlay::done)
@@ -542,10 +554,13 @@ class ShadersScreenTest {
     fun oneTapTurnsItOn() {
         needsAndroid13()
         show()
+        // By name, Pocket LCD is far down the list.
+        scrollTo("lcd")
         row("lcd").performClick()
         compose.waitFor("lcd isn't on") { config[Keys.SCREEN_SHADER] == "lcd" }
         compose.waitForNode(hasTestTag("shader lcd") and hasText("In use"))
         row("lcd").assertIsSelected()
+        scrollTo(ShaderCatalog.OFF)
         row(ShaderCatalog.OFF).assertIsNotSelected().performClick()
         compose.waitFor("it is still on") { config[Keys.SCREEN_SHADER] == ShaderCatalog.OFF }
         compose.waitForIdle()
@@ -575,6 +590,7 @@ class ShadersScreenTest {
         ShaderSafety.get(app)
             .trip(ShaderSafety.id("lcd", Shaders.bundled(app, "lcd")), "the GPU takes 60 ms")
         show()
+        scrollTo("lcd")
         compose.waitForNode(
             hasTestTag("shader lcd") and hasText("Turned off: the GPU takes 60 ms", substring = true)
         )
@@ -677,16 +693,48 @@ class ShadersScreenTest {
         assertEquals(fine, Shaders.own(app, "zz-fine"))
     }
 
-    /** A swipe on the sheet goes to the next shader, and back, in the list's order. */
+    /** A swipe on the sheet goes to the next shader, and back, in the page's order: by name, where Aura is the first. */
     @Test
     fun aSwipeShowsTheNextOne() {
         show()
-        openSheet("crt", "CRT")
+        openSheet("aura", "Aura")
         compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
         compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeRight() }
         compose.waitForText("1 of ${ShaderCatalog.BUNDLED.size}")
+    }
+
+    /**
+     * Each group is in alphabetical order at first, and Sort by says so. Its menu checks the order in use and puts
+     * Kolahal's order back, which the sheet's swipes then follow. Show all leaves the order as it is.
+     */
+    @Test
+    fun sortByNameOrKolahalsOrder() {
+        show()
+        fun top(name: String) = row(name).fetchSemanticsNode().boundsInRoot.top
+        val sort = hasTestTag("shader-sort")
+        compose.onNode(sort and hasText("Sort by: Name")).assertExists()
+        // By name, Aura and Aurora come first.
+        assertTrue(top("aura") < top("aurora"))
+        compose.onNode(sort).performClick()
+        compose.onNodeWithTag("shader-sort NAME").assertIsSelected()
+        compose.onNodeWithTag("shader-sort KOLAHAL").assertIsNotSelected().performClick()
+        compose.waitForNode(sort and hasText("Sort by: Kolahal's order"))
+        // In Kolahal's order, CRT and Pocket LCD come first.
+        compose.waitForNode(hasTestTag("shader lcd"))
+        assertTrue(top("crt") < top("lcd"))
+        compose.onNode(sort).performClick()
+        compose.onNodeWithTag("shader-sort KOLAHAL").assertIsSelected()
+        compose.onNodeWithTag("shader-sort NAME").assertIsNotSelected()
+        compose.onNodeWithTag("shader-sort KOLAHAL").performClick()
+        compose.openSearch("Search shaders", "shader-search").performTextInput("zz-nothing")
+        compose.waitForText("No shader matches")
+        compose.onNodeWithText("Show all").performClick()
+        compose.waitForNode(hasTestTag("shader off"))
+        compose.onNode(sort and hasText("Sort by: Kolahal's order")).assertExists()
+        openSheet("crt", "CRT")
+        compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
     }
 
     /** A slider changes what is set at once and keeps it, also through a new read; Reset puts it back. */

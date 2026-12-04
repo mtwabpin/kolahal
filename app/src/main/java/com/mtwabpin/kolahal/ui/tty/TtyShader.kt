@@ -362,6 +362,10 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
  * that one. Nothing while none plays, when [on] is false, with a screen reader on, in battery saver, with
  * animations off, when the phone is hot or nearly out of battery, and on an Android older than 13.
  *
+ * What it draws, its clock and its end are kept by the play ([ShaderPlay.Playing]): one that takes another's place
+ * ([ShaderPlay.play]'s `replace`) is a new play, which starts from 0. Another shader's is no longer drawn; the same
+ * shader's code, compiled for the play before, draws the new one until its own is ready.
+ *
  * It is marked in [ShaderSafety] while it plays, as the shader on home is: one that was playing when Kolahal
  * crashed or hung is turned off, and doesn't play again at the next word or request until its file changes
  * or a shader is turned on ([ShaderSafety.turnedOn]).
@@ -432,7 +436,10 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader)
     val corner = rememberWindowCorner()
-    val inputs = remember(shader, grid, cols, left, seconds) { ShaderInputs(shader, grid, cols, left, params, seconds) { ShaderPlay.done(playing) } }
+    // Made again for each play, so an error while it draws ends this play, not one it took the place of.
+    val inputs = remember(shader, grid, cols, left, seconds, playing) {
+        ShaderInputs(shader, grid, cols, left, params, seconds) { ShaderPlay.done(playing) }
+    }
     return Modifier.shaderEffect(inputs, clock, touch, battery, corner)
 }
 
