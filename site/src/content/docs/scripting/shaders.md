@@ -87,6 +87,7 @@ nothing while the screen is still.
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
 | `meadow` | a meadow of tall grass under low hills and a line of trees, at dusk, with fireflies that rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun. It moves |
 | `woods` | tall trunks at a wood's edge in mist, with leaves in the top corners and grass below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun. It moves |
+| `trails` | fireflies over a dark hill and tall grass as a long exposure shows them: looping trails of soft dashes that travel slowly along their paths; on a light theme, a pale morning with seeds drifting over the land. It moves |
 | `contour` | the contour lines of a map, slowly changing; a touch raises a hill. It moves |
 | `hearts` | a [one-off](#one-off-shaders): hearts rise from the bottom of the screen, sway and fade. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-fountain` | a [one-off](#one-off-shaders): hearts burst from one point at the bottom, fan up and out, slow under gravity and fade near the top of their arcs. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
