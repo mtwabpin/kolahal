@@ -189,7 +189,7 @@ class ScriptLibraryScreenTest {
         // No chip is on, so the × of the field is enough: no Show all.
         compose.onNodeWithText("Show all").assertDoesNotExist()
         compose.onNodeWithText("Get more scripts").assertExists()
-        compose.onNodeWithContentDescription("Clear").performClick()
+        compose.onNodeWithContentDescription("Clear the search").performClick()
         compose.onNodeWithText("Air quality").assertIsDisplayed()
         compose.onNodeWithText("Countdowns").assertIsDisplayed()
         chip(LibraryTag.WIDGET).assert(hasText("Widget ${count(LibraryTag.WIDGET)}"))
