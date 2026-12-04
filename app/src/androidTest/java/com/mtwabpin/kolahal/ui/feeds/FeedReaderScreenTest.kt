@@ -501,6 +501,24 @@ class FeedReaderScreenTest {
         assertTrue("as tall as its content: $sizes", height <= maxOf(content + 20f, 72f) + 2f)
     }
 
+    /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */
+    @Test
+    fun noFeedIconOnARowOrAChip() {
+        val icon = "https://example.com/kr-icon-${System.nanoTime()}.png"
+        val file = picture(icon, 32, 32)
+        try {
+            val f = feed("KR Echo", unread = 1)
+            repo.recordFetch(f.id, "ok", icon = icon)
+            feed("KR Foxtrot", unread = 1)
+            show()
+            compose.waitForText("KR Echo 1")
+            chip("KR Echo", substring = true).assertExists()
+            assertEquals(0, count("feed-icon"))
+        } finally {
+            file.delete()
+        }
+    }
+
     /**
      * A long press previews an item in a sheet: its title, its feed and its whole summary, with Open,
      * Share, Mark read and Save at its foot. Its buttons act on the item and say what they would do
