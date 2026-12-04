@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.PictureTool
+import com.mtwabpin.kolahal.comic
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogEntry
@@ -85,14 +87,14 @@ class LogGalleryTest {
     @Before
     fun setUp() {
         Term.palette = palette
-        pictureFile(DocsExamples.COMIC).outputStream()
-            .use { comic().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        downloadedPicture(DocsExamples.COMIC).outputStream()
+            .use { comic(palette).compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @After
     fun tearDown() {
         Term.palette = paletteBefore
-        pictureFile(DocsExamples.COMIC).delete()
+        downloadedPicture(DocsExamples.COMIC).delete()
         lines().forEach { logs.delete(it.id) }
         KvStore(context, ScriptRepository.scopeOf(id)).let { s ->
             s.all().keys.forEach {
@@ -207,38 +209,6 @@ class LogGalleryTest {
             out,
             "manifest.json"
         ).writeText("""{"density":$density,"lines":[${pictures.joinToString(",")}]}""")
-    }
-
-    /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
-    private fun pictureFile(url: String): File {
-        val hash = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "log-images").apply { mkdirs() }, hash)
-    }
-
-    /** A strip with two stick figures, as a comic has them: a stand-in for the xkcd picture. */
-    private fun comic(): Bitmap {
-        val p = palette
-        val picture = Bitmap.createBitmap(720, 300, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(picture)
-        canvas.drawColor(lerp(p.surface, p.fg, 0.08f).toArgb())
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.fg.toArgb()
-            style = Paint.Style.STROKE
-            strokeWidth = 6f
-            strokeCap = Paint.Cap.ROUND
-        }
-        for (x in listOf(230f, 490f)) {
-            canvas.drawCircle(x, 110f, 26f, ink)
-            canvas.drawLine(x, 136f, x, 215f, ink)
-            canvas.drawLine(x - 34f, 172f, x + 34f, 160f, ink)
-            canvas.drawLine(x, 215f, x - 26f, 270f, ink)
-            canvas.drawLine(x, 215f, x + 26f, 270f, ink)
-        }
-        canvas.drawLine(280f, 50f, 440f, 50f, ink)
-        canvas.drawLine(300f, 72f, 400f, 72f, ink)
-        canvas.drawRect(12f, 12f, 708f, 288f, ink)
-        return picture
     }
 
     private companion object {

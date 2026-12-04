@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationStore
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.settingsApp
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
 import com.mtwabpin.kolahal.waitUntil
@@ -198,14 +199,6 @@ class LogLineActionsTest {
     private fun action(e: LogEntry, label: String) =
         actions.actionsFor(e).single { it.label == label }
 
-    /** The personal Settings app, which every test phone has. */
-    private fun settings(): AppEntry {
-        val s =
-            apps.apps.value.firstOrNull { it.pkg == SETTINGS && it.profile.kind == ProfileKind.PERSONAL }
-        assumeTrue("Settings is installed", s != null)
-        assumeTrue("Settings is called Settings", s!!.label == "Settings")
-        return s
-    }
 
     private fun appCtx(app: AppEntry) = arrayOf(
         LogContext.PKG to app.pkg,
@@ -364,7 +357,7 @@ class LogLineActionsTest {
     /** A tap on an app's line launches it; on a shortcut that can't start, it says so. */
     @Test
     fun tappingAnAppLineLaunchesIt() {
-        val s = settings()
+        val s = settingsApp()
         val before = logs.maxId()
         actions.onTap(line(LogKind.INFO, "Llat app", *appCtx(s)))
         assertTrue(
@@ -385,7 +378,7 @@ class LogLineActionsTest {
         // With access, Android is asked for the notification, and this one isn't there. A listener
         // still bound just after access went can't ask, so the tap kept in the store is used.
         access.set(false)
-        val s = settings()
+        val s = settingsApp()
         val action = "com.mtwabpin.kolahal.test.LLAT_TAP"
         val tapped = CountDownLatch(2)
         val receiver = object : BroadcastReceiver() {
@@ -565,7 +558,7 @@ class LogLineActionsTest {
     /** An app line's long-press launches, pins, hides, copies or uninstalls it; each label says which way it toggles. */
     @Test
     fun anAppLinesLongPressOffersTheAppsActions() {
-        val s = settings()
+        val s = settingsApp()
         prefs.setPinned(s.key, false)
         val launched = line(LogKind.INFO, "Llat launched Settings", *appCtx(s))
         fun shown() = labels(launched).filterNot { it.startsWith("Settings › ") }
@@ -615,7 +608,7 @@ class LogLineActionsTest {
      */
     @Test
     fun aNotificationsLongPressOffersOpenMuteAndDismiss() {
-        val s = settings()
+        val s = settingsApp()
         prefs.setPinned(s.key, false)
         val n = line(
             LogKind.SCRIPT,
@@ -860,7 +853,7 @@ class LogLineActionsTest {
     /** A grid line stands for its apps, the ones still installed; a chip of one has its app's actions and nothing to copy or delete. */
     @Test
     fun aGridLineNamesItsApps() {
-        val s = settings()
+        val s = settingsApp()
         val other =
             apps.apps.value.first { !it.hidden && it.pkg != SETTINGS && it.profile.kind == ProfileKind.PERSONAL }
         val refs = listOf(s, other).map {
@@ -911,7 +904,7 @@ class LogLineActionsTest {
      */
     @Test
     fun everyActionHasOnePlaceOnTheSheet() {
-        val s = settings()
+        val s = settingsApp()
         val script = scripts.create(SCRIPT, ScriptLang.LUA, "status('x')\nlog('llat ran')")
         home.scriptList = listOf(script)
         // The command last: a line logged soon after a command is taken as its output.

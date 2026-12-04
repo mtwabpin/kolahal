@@ -4,7 +4,9 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.setUsageAccess
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.usageAccess
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -20,14 +22,11 @@ class UnlockCountTest {
     private val context = instrumentation.targetContext
 
     /** Usage access as it was, put back after: `allow`, `ignore`, … or `default`. */
-    private val accessBefore =
-        Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-            1
-        ) ?: "default"
+    private val accessBefore = usageAccess()
 
     @After
     fun tearDown() {
-        shell("appops set ${context.packageName} GET_USAGE_STATS $accessBefore")
+        setUsageAccess(accessBefore)
     }
 
     /** Every unlock today, read one event at a time. */
@@ -47,7 +46,7 @@ class UnlockCountTest {
 
     @Test
     fun todaysCountIsEveryUnlockOfTheDay() {
-        shell("appops set ${context.packageName} GET_USAGE_STATS allow")
+        setUsageAccess("allow")
         val before = unlocksToday()
         // A lock screen to dismiss (a swipe, no PIN): test phones often have it off.
         val lockOff = shell("locksettings get-disabled").trim() == "true"

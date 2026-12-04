@@ -1,22 +1,38 @@
 package com.mtwabpin.kolahal
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.apps.AppEntry
+import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -25,11 +41,16 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
+import com.mtwabpin.kolahal.ui.theme.Palette
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import java.io.File
+import java.security.MessageDigest
 
 /*
- * What many device tests need, written once: waiting for something to happen, the shell, a
- * terminal with no screen, and command lines run as typed. The rules are in TestRules.kt.
+ * What many device tests need, written once: waiting for something to happen or not, the shell,
+ * usage access, the keyboard, pictures that need no fetch, a terminal with no screen, and command
+ * lines run as typed. The rules are in TestRules.kt.
  */
 
 /**
@@ -57,6 +78,22 @@ fun eventually(ms: Long = 10_000, check: () -> Boolean): Boolean {
 /** Waits up to [ms] for [check] to hold ([eventually]); fails with [what] if it doesn't. */
 fun waitUntil(what: String, ms: Long = 10_000, check: () -> Boolean) =
     assertTrue(what, eventually(ms, check))
+
+/**
+ * Runs [check], which asserts, every [every] ms for [ms]: for what must not happen, such as a
+ * wrong change still on its way.
+ */
+fun holdsFor(ms: Long = 1_000, every: Long = 50, check: () -> Unit) {
+    val until = System.currentTimeMillis() + ms
+    while (System.currentTimeMillis() < until) {
+        check()
+        Thread.sleep(every)
+    }
+}
+
+/** [check] holds for a second ([holdsFor]); fails with [what] if it stops holding. */
+fun stays(what: String, every: Long = 50, check: () -> Boolean) =
+    holdsFor(every = every) { assertTrue(what, check()) }
 
 /** Waits up to [ms] for [find] to find something, and returns it; fails with [what] if it doesn't. */
 fun <T : Any> waitForValue(what: String, ms: Long = 10_000, find: () -> T?): T {
@@ -130,6 +167,101 @@ fun shell(command: String, errors: Boolean = false): String {
         ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
     return text + ParcelFileDescriptor.AutoCloseInputStream(err)
         .use { it.readBytes().decodeToString() }
+}
+
+/** The app's usage access, as Android's GET_USAGE_STATS app op has it: `allow`, `ignore`, … or `default`. */
+fun usageAccess(): String {
+    val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+    return Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get $pkg GET_USAGE_STATS"))
+        ?.groupValues?.get(1) ?: "default"
+}
+
+/** Sets the app's usage access to [mode] (allow, ignore, default). */
+fun setUsageAccess(mode: String) {
+    val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+    shell("appops set $pkg GET_USAGE_STATS $mode")
+}
+
+/** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */
+fun withUsageAccess(mode: String, block: () -> Unit) {
+    val before = usageAccess()
+    try {
+        setUsageAccess(mode)
+        block()
+    } finally {
+        setUsageAccess(before)
+    }
+}
+
+/**
+ * Puts the keyboard away from [view]'s window and waits until its insets say so. With [idleFirst],
+ * after Compose is idle. A test's home focuses the prompt, so the keyboard comes up.
+ */
+fun ComposeTestRule.keyboardDown(view: View?, idleFirst: Boolean = true) {
+    if (idleFirst) waitForIdle()
+    val v = view ?: return
+    val ime = WindowInsetsCompat.Type.ime()
+    runOnUiThread {
+        val window = (v.context as? Activity)?.window ?: return@runOnUiThread
+        WindowCompat.getInsetsController(window, v).hide(ime)
+    }
+    waitUntil(5_000) { ViewCompat.getRootWindowInsets(v)?.isVisible(ime) != true }
+}
+
+/**
+ * The file where LogImages keeps [url]'s download (`log-images` in the cache, named by the url's
+ * SHA-256): a picture a test puts there is shown without a fetch.
+ */
+fun downloadedPicture(url: String): File {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
+}
+
+/** A strip with two stick figures in [p]'s colors, as a comic has them: a stand-in for the xkcd picture. */
+fun comic(p: Palette): Bitmap {
+    val picture = Bitmap.createBitmap(720, 300, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(picture)
+    canvas.drawColor(lerp(p.surface, p.fg, 0.08f).toArgb())
+    val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.fg.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+        strokeCap = Paint.Cap.ROUND
+    }
+    for (x in listOf(230f, 490f)) {
+        canvas.drawCircle(x, 110f, 26f, ink)
+        canvas.drawLine(x, 136f, x, 215f, ink)
+        canvas.drawLine(x - 34f, 172f, x + 34f, 160f, ink)
+        canvas.drawLine(x, 215f, x - 26f, 270f, ink)
+        canvas.drawLine(x, 215f, x + 26f, 270f, ink)
+    }
+    // What one of them says.
+    canvas.drawLine(280f, 50f, 440f, 50f, ink)
+    canvas.drawLine(300f, 72f, 400f, 72f, ink)
+    canvas.drawRect(12f, 12f, 708f, 288f, ink)
+    return picture
+}
+
+/**
+ * The personal Settings app, which every test phone has. The test is skipped where it is missing
+ * or has another name.
+ */
+fun settingsApp(): AppEntry {
+    val apps = AppRepository.get(InstrumentationRegistry.getInstrumentation().targetContext)
+    val s = apps.apps.value.firstOrNull {
+        it.pkg == "com.android.settings" && it.profile.kind == ProfileKind.PERSONAL
+    }
+    assumeTrue("Settings is installed", s != null)
+    assumeTrue("Settings is called Settings", s!!.label == "Settings")
+    return s
+}
+
+/** Types [text] into a list page's search field, scrolled to the top where the field is. */
+fun ComposeTestRule.searchList(text: String) {
+    onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+    onNode(hasSetTextAction()).performTextReplacement(text)
 }
 
 /** A terminal with no screen: what commands ask of it is ignored. Override what a test wants to see. */

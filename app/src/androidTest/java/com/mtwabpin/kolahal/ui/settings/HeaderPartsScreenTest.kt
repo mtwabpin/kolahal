@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
@@ -147,18 +148,6 @@ class HeaderPartsScreenTest {
         compose.onNodeWithTag("header-preview").assertExists()
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("part:battery")
         compose.waitUntil(5_000) { previewWords("battery")?.contains("%") == true }
-    }
-
-    /** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */
-    private fun withUsageAccess(mode: String, block: () -> Unit) {
-        val before = Regex("GET_USAGE_STATS: (\\w+)")
-            .find(shell("appops get ${app.packageName} GET_USAGE_STATS"))?.groupValues?.get(1) ?: "default"
-        try {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $mode")
-            block()
-        } finally {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $before")
-        }
     }
 
     /** Without usage access, Unlocks says what it needs, and while it isn't shown it has no handle to put it on. */

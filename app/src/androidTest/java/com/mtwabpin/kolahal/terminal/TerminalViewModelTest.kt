@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -94,15 +95,6 @@ class TerminalViewModelTest {
     private fun home() = vms.terminal(app)
 
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
-
-    /** [check] holds for about a second. */
-    private fun staysTrue(what: String, check: () -> Boolean) {
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue(what, check())
-            Thread.sleep(50)
-        }
-    }
 
     /** Lines logged since the test began. */
     private fun added(): List<LogEntry> = logs.recent(400).filter { it.id > before }
@@ -182,7 +174,7 @@ class TerminalViewModelTest {
         val reported = line(text)
         assertEquals(LogKind.ERROR, reported.kind)
         assertEquals("font import", reported.ctx.values[LogContext.RUN])
-        staysTrue("reported twice") { added().count { it.text == text } == 1 }
+        stays("reported twice") { added().count { it.text == text } == 1 }
     }
 
     /** Not now on the notification-access question closes it and leaves a line to ask again. */
@@ -340,7 +332,7 @@ class TerminalViewModelTest {
                     .putExtra(com.mtwabpin.kolahal.script.HostApi.EXTRA_COMMAND, "${token}wipe"),
             )
             waitUntil("refused") { added().any { it.text == "launcher.run refused '${token}wipe'\nSensitive commands must be typed" } }
-            staysTrue("it didn't run") { added().none { it.kind == LogKind.COMMAND && it.text == "${token}wipe" } }
+            stays("it didn't run") { added().none { it.kind == LogKind.COMMAND && it.text == "${token}wipe" } }
         } finally {
             prefs.setAlias("${token}wipe", null)
         }
@@ -519,7 +511,7 @@ class TerminalViewModelTest {
         }
         fun errors() = added().count { it.kind == LogKind.ERROR }
         waitUntil("the explanation") { errors() == 1 }
-        staysTrue("explained twice") { errors() == 1 }
+        stays("explained twice") { errors() == 1 }
     }
 
     /** The touch key bar's arrows, Home, End, space and backspace edit the prompt as a keyboard does. */
@@ -660,7 +652,7 @@ class TerminalViewModelTest {
         main { vm.onKeyBar(KeyBarKey.ENTER) }
         assertEquals("/$token", vm.input.text)
         waitUntil("the keyboard hidden") { UiEvent.HideKeyboard in seen }
-        staysTrue("a command ran") { added().none { it.kind == LogKind.COMMAND } }
+        stays("a command ran") { added().none { it.kind == LogKind.COMMAND } }
     }
 
     /** A swiped-away line goes from the log and comes back with Undo. */

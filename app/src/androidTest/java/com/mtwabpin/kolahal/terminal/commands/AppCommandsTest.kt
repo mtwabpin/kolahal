@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -623,19 +624,6 @@ class AppCommandsTest {
             assertEquals(1, opened.size)
         } finally {
             instrumentation.removeMonitor(monitor)
-        }
-    }
-
-    /** Runs [block] with usage access set to [mode], then puts it back as it was. */
-    private fun withUsageAccess(mode: String, block: () -> Unit) {
-        val op = "appops get ${context.packageName} GET_USAGE_STATS"
-        val accessBefore =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell(op))?.groupValues?.get(1) ?: "default"
-        try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $mode")
-            block()
-        } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $accessBefore")
         }
     }
 

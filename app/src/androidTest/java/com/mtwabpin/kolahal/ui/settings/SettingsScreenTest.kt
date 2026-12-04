@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -410,18 +411,6 @@ class SettingsScreenTest {
         show("header")
         compose.onNodeWithText("Arrange the header").performClick()
         compose.waitUntil(5_000) { vm.screen.value == com.mtwabpin.kolahal.terminal.Screen.HEADER_PARTS }
-    }
-
-    /** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */
-    private fun withUsageAccess(mode: String, block: () -> Unit) {
-        val before = Regex("GET_USAGE_STATS: (\\w+)")
-            .find(shell("appops get ${app.packageName} GET_USAGE_STATS"))?.groupValues?.get(1) ?: "default"
-        try {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $mode")
-            block()
-        } finally {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $before")
-        }
     }
 
     /**

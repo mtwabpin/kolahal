@@ -71,6 +71,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -318,18 +319,6 @@ class ShadersScreenTest {
             assertEquals("Alex", ShaderWords.words.value["hearts"])
         } finally {
             ShaderWords.set(app, "hearts", "")
-        }
-    }
-
-    /** Runs [block] with usage access [mode] (allow, ignore), and puts it back as it was after. */
-    private fun withUsageAccess(mode: String, block: () -> Unit) {
-        val before = Regex("GET_USAGE_STATS: (\\w+)")
-            .find(shell("appops get ${app.packageName} GET_USAGE_STATS"))?.groupValues?.get(1) ?: "default"
-        try {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $mode")
-            block()
-        } finally {
-            shell("appops set ${app.packageName} GET_USAGE_STATS $before")
         }
     }
 

@@ -2,6 +2,7 @@ package com.mtwabpin.kolahal.feeds
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.RssParser
 import kotlinx.coroutines.Dispatchers
@@ -410,11 +411,7 @@ class FeedFetcherTest {
         }
         assertNull("it threw the cancellation rather than return a result", returned)
         assertTrue("the connection was closed", hungUp.await(10, TimeUnit.SECONDS))
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertNull(status())
-            Thread.sleep(100)
-        }
+        holdsFor(every = 100) { assertNull(status()) }
     }
 
     companion object {

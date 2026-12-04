@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -123,13 +124,11 @@ class ScriptWidgetCardTest {
     /**
      * A link no test used before, whose picture is already downloaded: a [width] by [height] picture
      * in [color], or with [broken] a file that is no picture. Nothing asks the web: [LogImages] finds
-     * the file where it keeps its downloads, as ImageWidgetCardTest has it.
+     * the file where it keeps its downloads ([downloadedPicture]).
      */
     private fun downloaded(color: Int, broken: Boolean = false, width: Int = 120, height: Int = 90): String {
         val url = "https://example.com/row-picture-${System.nanoTime()}.png"
-        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        val file = File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
+        val file = downloadedPicture(url)
         pictures += file
         file.outputStream().use { out ->
             if (broken) out.write("<html>not a picture</html>".toByteArray())

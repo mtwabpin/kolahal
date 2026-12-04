@@ -39,7 +39,9 @@ import com.mtwabpin.kolahal.gesture.LockService
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.setUsageAccess
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.usageAccess
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.TestWidgets
@@ -405,10 +407,7 @@ class BuiltInCommandsTest {
     /** `unlocks 3` is a line a day, oldest first, counts lined up; without usage access it says it counts only while it runs. */
     @Test
     fun unlocksPerDay() {
-        val op =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-                1
-            ) ?: "default"
+        val op = usageAccess()
         val today = LocalDate.now()
         val days = listOf(
             DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
@@ -441,7 +440,7 @@ class BuiltInCommandsTest {
         val counted = (1L..2L).map { "d:${today.minusDays(it)}" }.associateWith { kept.get(it) }
         counted.forEach { (key, was) -> if (was == null) kept.set(key, "0") }
         try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS ignore")
+            setUsageAccess("ignore")
             val without = run("unlocks 3")
             assertEquals(
                 listOf(
@@ -462,7 +461,7 @@ class BuiltInCommandsTest {
             )
             check(without.drop(3))
 
-            shell("appops set ${context.packageName} GET_USAGE_STATS allow")
+            setUsageAccess("allow")
             check(run("unlocks 3").drop(1))
             assertEquals(31, run("unlocks 99").size)
             // One day: its count, large, and no bar.
@@ -474,7 +473,7 @@ class BuiltInCommandsTest {
                 )
             )
         } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $op")
+            setUsageAccess(op)
             com.mtwabpin.kolahal.usage.UsageHistory.firstDayForTests = null
             counted.forEach { (key, was) -> kept.set(key, was) }
             forgetSavedUnlocks()
@@ -489,10 +488,7 @@ class BuiltInCommandsTest {
      */
     @Test
     fun unlocksAgainstTheDailyLimit() {
-        val op =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-                1
-            ) ?: "default"
+        val op = usageAccess()
         val kept =
             com.mtwabpin.kolahal.data.KvStore(context, com.mtwabpin.kolahal.data.Stores.UNLOCKS)
         val key = "d:${LocalDate.now()}"
@@ -501,7 +497,7 @@ class BuiltInCommandsTest {
         fun color(lines: List<String>) =
             com.mtwabpin.kolahal.data.StyledText.lines(lines[2]).single().stats!!.first().value.single().color
         try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS ignore")
+            setUsageAccess("ignore")
             kept.set(key, "12")
             config.set(Keys.USAGE_UNLOCK_LIMIT, "13")
             val under = run("unlocks")
@@ -533,7 +529,7 @@ class BuiltInCommandsTest {
             assertEquals(3, none.size)
             assertEquals(null, color(none))
         } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $op")
+            setUsageAccess(op)
             kept.set(key, was)
         }
     }
@@ -544,15 +540,12 @@ class BuiltInCommandsTest {
      */
     @Test
     fun unlocksLeavesOutDaysWithNoData() {
-        val op =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-                1
-            ) ?: "default"
+        val op = usageAccess()
         val today = LocalDate.now()
         forgetSavedUnlocks()
         com.mtwabpin.kolahal.usage.UsageHistory.firstDayForTests = { today.minusDays(1) }
         try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS allow")
+            setUsageAccess("allow")
             val lines = run("unlocks 7")
             assertTrue(
                 lines[0],
@@ -568,7 +561,7 @@ class BuiltInCommandsTest {
             // Scripts get the same days.
             assertEquals(2, com.mtwabpin.kolahal.unlock.UnlockCounter.get(context).history(7).size)
         } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $op")
+            setUsageAccess(op)
             com.mtwabpin.kolahal.usage.UsageHistory.firstDayForTests = null
         }
     }
@@ -579,13 +572,10 @@ class BuiltInCommandsTest {
      */
     @Test
     fun unlocksMonthIsAChart() {
-        val op =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-                1
-            ) ?: "default"
+        val op = usageAccess()
         val today = LocalDate.now()
         try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS allow")
+            setUsageAccess("allow")
             forgetSavedUnlocks()
             com.mtwabpin.kolahal.usage.UsageHistory.firstDayForTests = { today.minusDays(40) }
             val month = run("unlocks month")
@@ -611,7 +601,7 @@ class BuiltInCommandsTest {
             assertTrue(short[0], short[0].endsWith("In 9 days"))
             assertEquals("9 of 30 days", short.last())
         } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $op")
+            setUsageAccess(op)
             com.mtwabpin.kolahal.usage.UsageHistory.firstDayForTests = null
             forgetSavedUnlocks()
         }

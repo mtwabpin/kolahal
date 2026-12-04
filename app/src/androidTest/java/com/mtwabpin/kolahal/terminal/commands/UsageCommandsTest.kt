@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,19 +29,6 @@ class UsageCommandsTest {
         val apps = AppRepository.get(context)
         apps.refresh()
         waitUntil("the app list") { apps.apps.value.isNotEmpty() }
-    }
-
-    private fun withUsageAccess(mode: String, block: () -> Unit) {
-        val before =
-            Regex("GET_USAGE_STATS: (\\w+)").find(shell("appops get ${context.packageName} GET_USAGE_STATS"))?.groupValues?.get(
-                1
-            ) ?: "default"
-        try {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $mode")
-            block()
-        } finally {
-            shell("appops set ${context.packageName} GET_USAGE_STATS $before")
-        }
     }
 
     private fun lines(line: String) = commands.ownLines(line)

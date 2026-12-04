@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SetupCheck
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -204,11 +205,9 @@ class SetupScreenTest {
             scrollTo(check)
             row(check).performClick()
         }
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
+        holdsFor(every = 100) {
             assertTrue("opened ${opened.map { it.action }}", opened.isEmpty())
             assertTrue("ran ${commands()}", commands().isEmpty())
-            Thread.sleep(100)
         }
     }
 

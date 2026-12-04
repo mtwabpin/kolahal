@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SentEvents
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -128,15 +129,6 @@ class ScriptSheetTest {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card)
         compose.onNode(card).performClick()
         compose.waitForText("Runs every")
-    }
-
-    /** [check] holds for a second: what a wrong change, still on its way, would undo. */
-    private fun stays(what: String, check: () -> Boolean) {
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue(what, check())
-            Thread.sleep(50)
-        }
     }
 
     /**

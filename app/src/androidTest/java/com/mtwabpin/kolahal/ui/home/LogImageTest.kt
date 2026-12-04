@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -43,11 +44,7 @@ class LogImageTest {
     }
 
     /** Where [LogImages] keeps [url]'s download: put there, nothing is fetched. */
-    private fun download(): File {
-        val name = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "log-images").apply { mkdirs() }, name)
-    }
+    private fun download(): File = downloadedPicture(url)
 
     /**
      * Dark lines with nothing behind them, on the dark theme: the picture is on a light backdrop.

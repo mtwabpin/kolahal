@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -105,13 +106,7 @@ class DeletingANotificationsLineTest {
     private fun deleteLine(vm: TerminalViewModel, line: LogEntry) = vm.actionsFor(line).single { it.label == "Delete line" }
 
     /** [tag] still shows for about a second. */
-    private fun staysShowing(tag: String) {
-        val until = System.currentTimeMillis() + 1_000
-        while (System.currentTimeMillis() < until) {
-            assertTrue("$tag was dismissed", showing(tag))
-            Thread.sleep(100)
-        }
-    }
+    private fun staysShowing(tag: String) = stays("$tag was dismissed", every = 100) { showing(tag) }
 
     /** A swipe dismisses nothing while Undo is offered; once another delete takes its place, the notification goes. */
     @Test

@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -106,12 +107,6 @@ class WidgetPickerScriptsTest {
         }
     }
 
-    /** Types [text] in the search box at the top of the picker's list. */
-    private fun search(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
-        compose.onNode(hasSetTextAction()).performTextReplacement(text)
-    }
-
     /**
      * The picker's first section has a row for a script with a `@widget` line. A tap places the
      * widget at once and hands over to the Widgets screen. From then on the row says "Added", and
@@ -137,16 +132,16 @@ class WidgetPickerScriptsTest {
         compose.onAllNodesWithText("Wpick Plain").assertCountEquals(0)
 
         // The search finds it by its script's name too, and leaves the others out.
-        search(s.name)
+        compose.searchList(s.name)
         compose.waitForNode(row)
         compose.onAllNodesWithText("Nothing matches “${s.name}”.").assertCountEquals(0)
         // The script with a status line has no row, and no row is a Status card.
         for (q in listOf(line.name, "Wpick Line", "status card")) {
-            search(q)
+            compose.searchList(q)
             compose.waitForText("Nothing matches “$q”.")
         }
         compose.onAllNodesWithText("Status card", substring = true).assertCountEquals(0)
-        search("")
+        compose.searchList("")
         scrollTo(row)
 
         compose.onNode(row).performClick()
