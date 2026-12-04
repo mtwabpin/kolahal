@@ -144,7 +144,8 @@ details are, from the top:
 A pill is filled in the theme's color when it is on and faded when it is off. Tap a pill to switch
 it. While the details are open, the pill next to the summary is hidden: the lines have the buttons.
 
-Above the cards:
+In the bar at the bottom, above the tabs, are the search field, **Filters** and **Sort**. While you
+type, the bar sits on the keyboard.
 
 - **Search** finds a script by its name, title, description, author or tags.
 - **Filters** (the sliders) opens the filter chips, in groups:
@@ -160,12 +161,12 @@ Above the cards:
   In a group, any chip may match: Library *or* Shared. Across groups, all must: Command *and*
   (Library or Shared). Each chip shows how many scripts it would show with the chips of the other
   groups. A chip with 0 is gray, but it still works. **Show N scripts** closes the sheet.
-- The chips that are on show under the search, each with ×. **Clear** turns them all off. The
+- The chips that are on show above the cards, each with ×. **Clear** turns them all off. The
   badge on Filters counts them.
 - **Sort**: by name, last run, or recently changed (the latest change to a script's code or name
   first). Name is the default: the name a card shows, its title or else its file name, with case
   and accents ignored. Scripts that never ran or never changed come last. Another sort shows as a
-  chip under the search, such as "Sorted by last run"; tap it to sort by name again. **Clear**
+  chip above the cards, such as "Sorted by last run"; tap it to sort by name again. **Clear**
   leaves the sort as it is.
 - A line says how many scripts show, for example "4 of 11 scripts", and the sort while it is Name.
 - The search, the filters and the sort stay while you open a script, the editor or another page.

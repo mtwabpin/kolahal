@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -120,7 +118,7 @@ import kotlinx.coroutines.launch
  *   so its details and previews show them even when it isn't in use.
  *
  * Without the view model: it needs its [actions], the page's [notice], and the way to other screens
- * ([open]) and [onBack]. [tabs] is the tab row above the list (com.mtwabpin.kolahal.ui.FeatureTabs).
+ * ([open]) and [onBack]. [tabs] is the tab row in the bar at the bottom, under the search (com.mtwabpin.kolahal.ui.FeatureTabs).
  */
 @Composable
 fun ShadersScreen(
@@ -221,10 +219,21 @@ fun ShadersScreen(
                     text = { Text("Add shader") },
                 )
             },
+            search = {
+                SearchField(
+                    query,
+                    { query = it },
+                    "Search shaders",
+                    Modifier
+                        .weight(1f)
+                        .testTag("shader-search"),
+                    clear = "Clear the search",
+                )
+            },
+            tabs = tabs,
             top = 0.dp,
             bottom = 96.dp,
         ) {
-            if (tabs != null) item(key = "tabs") { tabs() }
             if (!Shaders.supported) item(key = "needs") {
                 Text(
                     "${Shaders.NEEDS}. This phone has Android ${Build.VERSION.RELEASE}, so no shader is drawn.",
@@ -234,10 +243,9 @@ fun ShadersScreen(
                 )
             }
             if (all == null) return@GuiListPage
-            item(key = "search") {
+            // The filter chips stay over the list; the search is in the bar at the bottom.
+            item(key = "filters") {
                 Column(Modifier.padding(bottom = 8.dp)) {
-                    SearchField(query, { query = it }, "Search shaders", Modifier.fillMaxWidth().testTag("shader-search"), clear = "Clear the search")
-                    Spacer(Modifier.height(8.dp))
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

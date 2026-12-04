@@ -61,13 +61,13 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.rememberExpandedSheetState
 
 /*
- * The controls above the script cards in the Scripts tab: search, Filters and Sort, the chips that
- * are on (and the sort, when it isn't Name), the note about scripts Kolahal updated, the banner about
- * copies that differ, and the count.
+ * The controls of the Scripts tab: search, Filters and Sort (in the bar at the bottom), and above the
+ * script cards the chips that are on (and the sort, when it isn't Name), the note about scripts
+ * Kolahal updated, the banner about copies that differ, and the count.
  */
 
 /**
- * The search field, with Filters and Sort beside it.
+ * The search field, with Filters and Sort beside it, in the page's bar at the bottom.
  * - Filters opens the filter sheet. Its badge counts the chips that are on.
  * - Sort opens a menu: Name, Last run, Recently changed.
  */
@@ -78,10 +78,11 @@ internal fun SearchRow(
     filters: Int,
     onFilters: () -> Unit,
     sort: ScriptSort,
+    modifier: Modifier = Modifier,
     onSort: (ScriptSort) -> Unit
 ) {
     var sorting by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SearchField(
             query,
             onQuery,

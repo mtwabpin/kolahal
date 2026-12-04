@@ -234,10 +234,15 @@ fun BackButton(onClick: () -> Unit) {
 /**
  * A Material screen page with a large top bar and a list. The top bar has [title], [subtitle],
  * Back (calls [onBack]) and [actions]. It collapses as the list scrolls.
+ * - [search] and [tabs] go in a bar at the bottom ([PageBar]): the search row, and the tab row
+ *   under it. A page with neither has no bar. The floating button sits above the bar.
  * - The list keeps the page's side margins, adds [top] and [bottom] padding beyond the bars, and
  *   spaces its rows with [verticalArrangement].
- * - Without [imePadding], the page stays full screen height while a keyboard shows.
- * - [fade] (1 to 0) fades the page background, top bar and navigation bar scrim. Settings uses it
+ * - [reverseLayout]: the list's first row is at the bottom, nearest the bar's search, and the rest
+ *   go up from it, as home's suggestions do. For search results.
+ * - Without [imePadding], the page stays full screen height while a keyboard shows. With it, the
+ *   bottom bar sits on the keyboard.
+ * - [fade] (1 to 0) fades the page background, its bars and navigation bar scrim. Settings uses it
  *   while home shows through.
  * - [pinned] stays between the top bar and the list. The list scrolls under it.
  * - [state] and [listModifier] go to the list. A page uses them to follow its rows, for example
@@ -252,6 +257,8 @@ internal fun GuiListPage(
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    search: (@Composable RowScope.() -> Unit)? = null,
+    tabs: (@Composable () -> Unit)? = null,
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     imePadding: Boolean = true,
@@ -259,6 +266,7 @@ internal fun GuiListPage(
     top: Dp = 8.dp,
     bottom: Dp = 32.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    reverseLayout: Boolean = false,
     pinned: (@Composable () -> Unit)? = null,
     state: LazyListState? = null,
     listModifier: Modifier = Modifier,
@@ -288,7 +296,12 @@ internal fun GuiListPage(
                 } else Modifier,
             )
         },
-        bottomBar = bottomBar,
+        bottomBar = {
+            Column(if (fade != null) Modifier.graphicsLayer { alpha = fade() } else Modifier) {
+                if (search != null || tabs != null) PageBar(field = search, tabs = tabs)
+                bottomBar()
+            }
+        },
         floatingActionButton = floatingActionButton,
     ) { padding ->
         Column(Modifier.fillMaxSize()) {
@@ -301,6 +314,7 @@ internal fun GuiListPage(
                     top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
                     bottom = padding.calculateBottomPadding() + bottom,
                 ),
+                reverseLayout = reverseLayout,
                 verticalArrangement = verticalArrangement,
                 modifier = Modifier
                     .fillMaxWidth()

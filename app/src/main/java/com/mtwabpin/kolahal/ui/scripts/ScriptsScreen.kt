@@ -390,22 +390,23 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     text = { Text("Add script") },
                 )
             },
-            top = 0.dp,
-            bottom = 96.dp,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "tabs") { FeatureTabs(vm, Screen.SCRIPTS) }
-            if (scripts.isNotEmpty()) {
-                item(key = "search") {
+            search = if (scripts.isNotEmpty()) {
+                {
                     SearchRow(
                         query,
                         { query = it },
                         chosen.size,
                         onFilters = { filtering = true },
-                        sort
+                        sort,
+                        Modifier.weight(1f),
                     ) { sortName = it.name }
                 }
-            }
+            } else null,
+            tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
+            top = 0.dp,
+            bottom = 96.dp,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.
             if (chosen.isNotEmpty() || (scripts.isNotEmpty() && sort != ScriptSort.NAME)) {
                 item(key = "chosen") {

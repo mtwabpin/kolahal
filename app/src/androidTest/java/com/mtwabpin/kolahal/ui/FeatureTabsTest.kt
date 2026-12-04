@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -52,6 +53,7 @@ import com.mtwabpin.kolahal.waitForNode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -148,6 +150,34 @@ class FeatureTabsTest {
                 listOf(label),
                 tabs.filter { it.config.getOrNull(SemanticsProperties.Selected) == true }
                     .map { it.label() })
+        }
+    }
+
+    /**
+     * On each of the four screens the tabs are at the bottom, and the search, where the page has one, is
+     * right above them. The title stays at the top.
+     */
+    @Test
+    fun theTabsAndTheSearchAreAtTheBottom() {
+        show(Screen.SETTINGS)
+        val (frame, near) = with(compose.density) { 700.dp.toPx() to 80.dp.toPx() }
+        val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
+        for ((label, screen) in labels.zip(FEATURE_TABS)) {
+            open(label, screen)
+            val tabs = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
+            assertTrue("$label: the tabs end at ${tabs.bottom} of $frame", tabs.bottom > frame - near / 2)
+            val title = compose.onAllNodes(hasText(label) and !hasAnyAncestor(hasTestTag("page-bar")))
+                .fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+            assertTrue("$label: the title is at $title", title < frame / 3)
+            val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            // Scripts has a search once there is a script; Feeds has none.
+            if (screen == Screen.SETTINGS || screen == Screen.SHADERS) assertEquals(label, 1, search.size)
+            if (screen == Screen.FEEDS) assertEquals(label, 0, search.size)
+            for (field in search) {
+                val box = field.boundsInRoot
+                assertTrue("$label: the search ends at ${box.bottom}, the tabs start at ${tabs.top}", box.bottom <= tabs.top)
+                assertTrue("$label: the search is at ${box.top}", box.top > tabs.top - near)
+            }
         }
     }
 
