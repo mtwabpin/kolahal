@@ -10,6 +10,10 @@ import com.mtwabpin.kolahal.data.Singleton
 
 /**
  * Feed subscriptions and their fetched items.
+ * - A feed removed while it has items saved for later keeps its row, marked `removed`, with only
+ *   those items: they keep their feed's name and icon, and the cascade can't delete them. Such a
+ *   feed is no subscription: [FeedRepository] leaves it out of everything but the saved items, and
+ *   deletes its row once its last item is unsaved. Subscribing to its address again brings it back.
  * - This database is separate from `kolahal.db`, so the feed schema can change without touching
  *   the log and script database.
  * - WAL lets one writer work while others read. The fetch worker's thread writes while home reads,
@@ -46,7 +50,8 @@ class FeedDb private constructor(context: Context) :
                 notify INTEGER NOT NULL DEFAULT 0,
                 interval_min INTEGER NOT NULL DEFAULT 60,
                 enabled INTEGER NOT NULL DEFAULT 1,
-                icon TEXT
+                icon TEXT,
+                removed INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -81,12 +86,14 @@ class FeedDb private constructor(context: Context) :
     /**
      * A database from a newer Kolahal is kept as it is, as [com.mtwabpin.kolahal.data.Db] does. Android's
      * default would throw at every open. Its number goes down to this one's, so the next update runs [upgrade] again.
+     * An older Kolahal doesn't know `removed` (version 4): it shows such a feed as a subscription again,
+     * with its saved items, and nothing is lost.
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
         private const val NAME = "feeds.db"
-        private const val VERSION = 3
+        private const val VERSION = 4
 
         /**
          * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
@@ -104,6 +111,10 @@ class FeedDb private constructor(context: Context) :
             // Version 3: an item saved for later, kept past the item limit.
             if (oldVersion < 3 && !hasColumn(db, "items", "saved")) {
                 db.execSQL("ALTER TABLE items ADD COLUMN saved INTEGER NOT NULL DEFAULT 0")
+            }
+            // Version 4: a feed removed while it has saved items stays, marked removed, to hold and name them.
+            if (oldVersion < 4 && !hasColumn(db, "feeds", "removed")) {
+                db.execSQL("ALTER TABLE feeds ADD COLUMN removed INTEGER NOT NULL DEFAULT 0")
             }
         }
 

@@ -69,7 +69,11 @@ class FeedCommandsTest {
 
     @After
     fun tearDown() {
-        feeds.feeds().filter { it.url.startsWith(BASE) }.forEach { feeds.remove(it.id) }
+        feeds.all(withRemoved = true).filter { it.url.startsWith(BASE) }.forEach { f ->
+            // Unsaved first, or removing would keep the saved items.
+            feeds.items(f.id, limit = 1000, savedOnly = true).forEach { feeds.setSaved(it.id, false) }
+            feeds.remove(f.id)
+        }
         FeedScheduler.sync(context)
         (notifPrefs.muted.value - mutedBefore).forEach(notifPrefs::unmute)
         notifPrefs.logToTerminal = logToTerminalBefore
@@ -410,6 +414,23 @@ class FeedCommandsTest {
             listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]"),
             run("feed bogus")
         )
+    }
+
+    /**
+     * `feed rm` keeps a feed's saved items and says so. The feed is gone from `feed`, and its
+     * items, unread as they are, from `feed read`.
+     */
+    @Test
+    fun feedRmKeepsSavedItems() {
+        val f = feed("rm-saved")
+        items(f, 3)
+        feeds.items(feedId = f.id).filter { it.title != "Llat item 3" }.forEach { feeds.setSaved(it.id, true) }
+        assertEquals(listOf("Removed feed #${f.id}\nIts 2 saved items are kept"), run("feed rm ${f.id}"))
+        assertNull(feeds.byId(f.id))
+        assertEquals(2, feeds.itemCount(f.id))
+        assertTrue(run("feed").none { "rm-saved" in it })
+        assertEquals(listOf("Nothing unread"), run("feed read ${f.id}"))
+        assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed rm ${f.id}"))
     }
 
     /**

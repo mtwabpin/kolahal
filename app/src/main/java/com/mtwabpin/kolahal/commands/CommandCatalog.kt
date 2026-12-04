@@ -240,7 +240,7 @@ object CommandCatalog {
                 "feed" to "your feeds, with unread counts",
                 "feed add <url> [<2h>]" to "subscribe, and fetch it now (then every hour, or as given)",
                 "feed url <id> <url>" to "change a feed's address",
-                "feed rm <id>" to "unsubscribe, and delete its items",
+                "feed rm <id>" to "unsubscribe, and delete its unsaved items",
                 "feed fetch [<id>]" to "check for new items now",
                 "feed read [<id>]" to "unread items, then mark them read",
                 "feed all [<id>]" to "the newest items, read or not",

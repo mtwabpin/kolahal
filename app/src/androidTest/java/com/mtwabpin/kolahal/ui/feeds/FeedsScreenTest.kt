@@ -82,11 +82,13 @@ class FeedsScreenTest {
     @After
     fun tearDown() {
         val wm = WorkManager.getInstance(app)
-        val mine = repo.all().filter { MARK in it.url }.map { it.id }
+        val mine = repo.all(withRemoved = true).filter { MARK in it.url }.map { it.id }
         // A fetch Add feed started and still to run doesn't run after the test. (The test that
         // starts one waits for it to end: a canceled fetch already running can't be waited for.)
         mine.forEach { wm.cancelUniqueWork("feeds-now-$it").result.get() }
-        mine.forEach(repo::remove)
+        // Unsaved first, or removing would keep the saved items.
+        mine.forEach { id -> repo.items(id, limit = 1000, savedOnly = true).forEach { repo.setSaved(it.id, false) } }
+        mine.forEach { repo.remove(it) }
         FeedScheduler.sync(app)
         val ids = mine.mapTo(HashSet()) { it.toString() }
         logs.recent(200).filter { it.id > logStart && it.ctx.values[FeedWorker.CTX_FEED] in ids }
@@ -328,6 +330,30 @@ class FeedsScreenTest {
         compose.waitFor("removed") { repo.byId(f.id) == null }
         compose.waitForText("Removed KT Alpha")
         compose.onNodeWithText("Remove feed").assertDoesNotExist()
+    }
+
+    /**
+     * A feed with saved items: Remove says they are kept, and keeps them, deleting the rest; the
+     * feed leaves the list.
+     */
+    @Test
+    fun removeKeepsSavedItems() {
+        val f = feed("KT Alpha", unread = 3)
+        repo.items(feedId = f.id).filter { it.title == "KT Alpha 1" }.forEach { repo.setSaved(it.id, true) }
+        show()
+        openSheet("KT Alpha")
+        compose.onNodeWithText("Remove feed").performClick()
+        compose.onNodeWithText(
+            "Unsubscribes and deletes its 2 stored items. Its saved item is kept. Export OPML first to keep your list."
+        ).assertExists()
+        inDialog("Remove").performClick()
+        compose.waitFor("removed") { repo.byId(f.id) == null }
+        compose.waitForText("Removed KT Alpha")
+        assertEquals(listOf("KT Alpha 1"), repo.items(feedId = f.id, savedOnly = true).map { it.title })
+        val kept = repo.all(withRemoved = true).single { it.id == f.id }
+        assertTrue("kept as removed", kept.removed)
+        assertEquals("the others deleted", 1, kept.total)
+        compose.waitFor("gone from the list") { compose.onAllNodesWithText("KT Alpha").fetchSemanticsNodes().isEmpty() }
     }
 
     /** Edit address in a feed's sheet: the address filled in, changed, and the feed keeps its items. */

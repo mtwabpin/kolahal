@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedUrl
+import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.feeds.exportOpml
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.GuiWindow
@@ -576,7 +577,7 @@ private fun FeedSheet(
     if (confirmRemove) {
         ConfirmDialog(
             "Remove ${feed.displayTitle()}?",
-            "Unsubscribes and deletes its ${feed.total} stored items. Export OPML first to keep your list.",
+            FeedWords.removeNote(feed.total, feed.saved),
             "Remove",
             icon = R.drawable.ic_delete,
             onDismiss = { confirmRemove = false },

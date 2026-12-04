@@ -50,6 +50,11 @@ data class FeedInfo(
     val icon: String? = null,
     /** Its items saved for later ([FeedItem.saved]). */
     val saved: Int = 0,
+    /**
+     * Removed while it had saved items ([FeedRepository.remove]): no subscription, kept only to hold
+     * and name those. Only [FeedRepository.all] with `withRemoved` gives such a feed.
+     */
+    val removed: Boolean = false,
 )
 
 /**
@@ -89,6 +94,10 @@ class FeedRepository private constructor(private val context: Context) {
      * Subscribes to [url], after normalizing it, fetched every [intervalMin] minutes (at least
      * [FeedScheduler.MIN_INTERVAL_MIN], as [setInterval] keeps it). Adding an existing URL returns the
      * existing feed, as it is.
+     *
+     * A feed removed while it had saved items ([remove]) comes back: the same feed, on, with the
+     * settings of a new subscription, and its saved items its own again. Its title and icon stay
+     * unless [title] is given, and it is fetched again in full.
      * @throws IllegalArgumentException when the address isn't an http(s) URL.
      */
     fun add(
@@ -99,9 +108,9 @@ class FeedRepository private constructor(private val context: Context) {
         val normalized =
             FeedUrl.normalize(url) ?: throw IllegalArgumentException("Not an http(s) URL: $url")
         byUrl(normalized)?.let { return it }
-        db.writableDatabase.insertWithOnConflict("feeds", null, ContentValues().apply {
+        val values = ContentValues().apply {
             put("url", normalized)
-            put("title", title?.trim()?.takeIf { it.isNotEmpty() })
+            title?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
             put("added_at", System.currentTimeMillis())
             put(
                 "interval_min",
@@ -110,7 +119,19 @@ class FeedRepository private constructor(private val context: Context) {
             // New subscriptions notify or not as the Feeds setting says (feeds.notify).
             val config = com.mtwabpin.kolahal.data.Config.get(context)
             put("notify", if (config[com.mtwabpin.kolahal.data.Keys.FEEDS_NOTIFY]) 1 else 0)
-        }, SQLiteDatabase.CONFLICT_IGNORE)
+        }
+        val w = db.writableDatabase
+        val back = w.update(
+            "feeds",
+            ContentValues(values).apply {
+                put("removed", 0)
+                put("enabled", 1)
+                FETCH_STATE.forEach { putNull(it) }
+            },
+            "url = ? AND removed = 1",
+            arrayOf(normalized),
+        )
+        if (back == 0) w.insertWithOnConflict("feeds", null, values, SQLiteDatabase.CONFLICT_IGNORE)
         changed()
         return byUrl(normalized) ?: error("Couldn't add the feed")
     }
@@ -128,42 +149,87 @@ class FeedRepository private constructor(private val context: Context) {
         val feed = byId(id) ?: throw IllegalArgumentException("No feed #$id")
         if (normalized == feed.url) return feed
         if (byUrl(normalized) != null) throw IllegalArgumentException("Already subscribed to $normalized")
-        updateFeed(id) {
-            put("url", normalized)
-            putNull("etag")
-            putNull("last_modified")
-            putNull("last_fetch")
-            putNull("last_status")
+        val w = db.writableDatabase
+        w.transaction {
+            // A feed removed with saved items at that address gives them to this one, and goes.
+            val gone = w.number("SELECT id FROM feeds WHERE url = ? AND removed = 1", normalized)
+            if (gone != 0L) {
+                val (to, from) = id.toString() to gone.toString()
+                w.execSQL("UPDATE OR IGNORE items SET feed_id = ? WHERE feed_id = ?", arrayOf(to, from))
+                // Those this feed has already are saved here instead.
+                w.execSQL(
+                    "UPDATE items SET saved = 1 WHERE feed_id = ? AND guid IN (SELECT guid FROM items WHERE feed_id = ? AND saved = 1)",
+                    arrayOf(to, from),
+                )
+                w.delete("items", "feed_id = ?", arrayOf(from))
+                w.delete("feeds", "id = ?", arrayOf(from))
+            }
+            w.update(
+                "feeds",
+                ContentValues().apply {
+                    put("url", normalized)
+                    FETCH_STATE.forEach { putNull(it) }
+                },
+                "id = ?",
+                arrayOf(id.toString()),
+            )
         }
+        changed()
         return byId(id) ?: error("Couldn't change the feed's address")
     }
 
-    fun remove(id: Long) {
+    /**
+     * Unsubscribes from feed [id] and deletes its items, but not those saved for later. A feed with
+     * saved items keeps its row, marked removed, with only them: it isn't fetched, listed, exported
+     * or counted, and only the Saved list shows its items, by its name. Unsaving the last one
+     * deletes it ([setSaved]); subscribing to its address again brings it back ([add]).
+     * Returns how many saved items were kept.
+     */
+    fun remove(id: Long): Int {
         val w = db.writableDatabase
+        val args = arrayOf(id.toString())
+        var kept = 0
         w.transaction {
-            // Delete items explicitly as well as by the cascade, in case foreign keys were off for this connection.
-            w.delete("items", "feed_id = ?", arrayOf(id.toString()))
-            w.delete("feeds", "id = ?", arrayOf(id.toString()))
+            // Delete items explicitly rather than by the cascade, in case foreign keys were off for this connection.
+            w.delete("items", "feed_id = ? AND saved = 0", args)
+            kept = w.number("SELECT COUNT(*) FROM items WHERE feed_id = ?", id.toString()).toInt()
+            if (kept == 0) w.delete("feeds", "id = ?", args)
+            else w.update(
+                "feeds",
+                ContentValues().apply {
+                    put("removed", 1)
+                    FETCH_STATE.forEach { putNull(it) }
+                },
+                "id = ?",
+                args,
+            )
         }
         changed()
+        return kept
     }
 
+    /** The subscription [id]; null for a removed feed ([remove]), as for one that doesn't exist. */
     fun byId(id: Long): Feed? = queryFeeds("id = ?", arrayOf(id.toString())).firstOrNull()
 
+    /** The subscription at [url]; null for a removed feed ([remove]). */
     fun byUrl(url: String): Feed? = queryFeeds("url = ?", arrayOf(url)).firstOrNull()
 
-    /** Returns every subscription (raw rows), oldest first. */
+    /** Returns every subscription (raw rows), oldest first. Removed feeds ([remove]) are no subscriptions. */
     fun feeds(): List<Feed> = queryFeeds(null, null)
 
-    /** Returns subscriptions with unread and total counts, oldest first. */
-    fun all(): List<FeedInfo> {
+    /**
+     * Returns subscriptions with unread and total counts, oldest first. [withRemoved]: also the feeds
+     * removed with saved items ([remove], [FeedInfo.removed]), for the Saved list to name them.
+     */
+    fun all(withRemoved: Boolean = false): List<FeedInfo> {
         val out = ArrayList<FeedInfo>()
         db.readableDatabase.rawQuery(
             """
             SELECT f.id, f.url, f.title, f.last_fetch, f.last_status, f.notify, f.interval_min, f.enabled,
                    COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon,
-                   COALESCE(SUM(i.saved), 0)
+                   COALESCE(SUM(i.saved), 0), f.removed
             FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
+            ${if (withRemoved) "" else "WHERE f.removed = 0"}
             GROUP BY f.id ORDER BY f.id
             """.trimIndent(),
             null,
@@ -182,6 +248,7 @@ class FeedRepository private constructor(private val context: Context) {
                     total = c.getInt(9),
                     icon = c.getString(10),
                     saved = c.getInt(11),
+                    removed = c.getInt(12) != 0,
                 )
             }
         }
@@ -206,7 +273,8 @@ class FeedRepository private constructor(private val context: Context) {
     /**
      * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
      * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]).
-     * - [savedOnly]: only the items saved for later.
+     * - [savedOnly]: only the items saved for later, those of removed feeds ([remove]) too. Without
+     *   it, a removed feed's items are left out.
      * - [keep]: with [unreadOnly] or [savedOnly], items that no longer match but are still given, so a
      *   list doesn't lose them under the thumb (the feed page keeps what changed on it until its
      *   filter changes).
@@ -228,7 +296,8 @@ class FeedRepository private constructor(private val context: Context) {
         val kept = if (keep.isEmpty()) "" else " OR id IN (${keep.joinToString(",")})"
         if (unreadOnly) where += "(read = 0$kept)"
         if (savedOnly) where += "(saved = 1$kept)"
-        if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1)"
+        if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1 AND removed = 0)"
+        else if (!savedOnly) where += "feed_id IN ($SUBSCRIBED)"
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
         args += limit.toString()
         val out = ArrayList<FeedItem>()
@@ -277,14 +346,27 @@ class FeedRepository private constructor(private val context: Context) {
         if (n > 0) changed()
     }
 
-    /** Saves item [itemId] for later, or no longer ([saved] false). */
+    /**
+     * Saves item [itemId] for later, or no longer ([saved] false). An item of a removed feed
+     * ([remove]) that is no longer saved is deleted, as nothing else holds it, and the feed's row
+     * with it once it holds no item.
+     */
     fun setSaved(itemId: Long, saved: Boolean) {
-        val n = db.writableDatabase.update(
-            "items",
-            ContentValues().apply { put("saved", if (saved) 1 else 0) },
-            "id = ? AND saved = ?",
-            arrayOf(itemId.toString(), if (saved) "0" else "1"),
-        )
+        val w = db.writableDatabase
+        val id = itemId.toString()
+        var n = 0
+        w.transaction {
+            if (!saved) {
+                n = w.delete("items", "id = ? AND saved = 1 AND feed_id NOT IN ($SUBSCRIBED)", arrayOf(id))
+                if (n > 0) w.delete("feeds", "removed = 1 AND id NOT IN (SELECT feed_id FROM items)", null)
+            }
+            if (n == 0) n = w.update(
+                "items",
+                ContentValues().apply { put("saved", if (saved) 1 else 0) },
+                "id = ? AND saved = ?",
+                arrayOf(id, if (saved) "0" else "1"),
+            )
+        }
         if (n > 0) changed()
     }
 
@@ -293,15 +375,17 @@ class FeedRepository private constructor(private val context: Context) {
         val (clause, args) = if (feedId == null) "" to emptyArray() else " AND feed_id = ?" to arrayOf(
             feedId.toString()
         )
-        return db.readableDatabase.number("SELECT COUNT(*) FROM items WHERE read = 0$clause", *args)
-            .toInt()
+        return db.readableDatabase.number(
+            "SELECT COUNT(*) FROM items WHERE read = 0 AND feed_id IN ($SUBSCRIBED)$clause",
+            *args
+        ).toInt()
     }
 
-    /** Marks every item read, or only those of [feedId]. */
+    /** Marks every item read, or only those of [feedId]. A removed feed's ([remove]) are left as they are. */
     fun markAllRead(feedId: Long? = null) {
         val values = ContentValues().apply { put("read", 1) }
         val n = if (feedId == null) {
-            db.writableDatabase.update("items", values, "read = 0", null)
+            db.writableDatabase.update("items", values, "read = 0 AND feed_id IN ($SUBSCRIBED)", null)
         } else {
             db.writableDatabase.update(
                 "items",
@@ -378,6 +462,8 @@ class FeedRepository private constructor(private val context: Context) {
         var filled = 0
         val w = db.writableDatabase
         w.transaction {
+            // A feed removed while it was fetched ([remove]) stores nothing.
+            if (w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND removed = 1", feedId.toString()) > 0L) return@transaction
             val fill = w.compileStatement(FILL)
             for (item in items.asReversed()) {
                 val rowId = w.insertWithOnConflict("items", null, ContentValues().apply {
@@ -502,16 +588,18 @@ class FeedRepository private constructor(private val context: Context) {
         )
     }
 
+    /** Changes subscription [id]; a removed feed ([remove]) is left as it is, a fetch's record too. */
     private fun updateFeed(id: Long, block: ContentValues.() -> Unit) {
         val n = db.writableDatabase.update(
             "feeds",
             ContentValues().apply(block),
-            "id = ?",
+            "id = ? AND removed = 0",
             arrayOf(id.toString())
         )
         if (n > 0) changed()
     }
 
+    /** The subscriptions that match [where]: never a removed feed ([remove]). */
     private fun queryFeeds(where: String?, args: Array<String>?): List<Feed> {
         val out = ArrayList<Feed>()
         db.readableDatabase.query(
@@ -520,7 +608,7 @@ class FeedRepository private constructor(private val context: Context) {
                 "id", "url", "title", "last_fetch",
                 "etag", "last_modified", "notify", "interval_min", "enabled", "icon",
             ),
-            where, args, null, null, "id",
+            if (where == null) "removed = 0" else "($where) AND removed = 0", args, null, null, "id",
         ).use { c ->
             while (c.moveToNext()) {
                 out += Feed(
@@ -563,6 +651,12 @@ class FeedRepository private constructor(private val context: Context) {
     private fun changed() = _version.update { it + 1 }
 
     companion object : Singleton<FeedRepository>(::FeedRepository) {
+        /** The ids of the subscriptions: every feed but those removed with saved items ([remove]). */
+        private const val SUBSCRIBED = "SELECT id FROM feeds WHERE removed = 0"
+
+        /** What a feed learnt from its fetches: cleared when its address changes, or it is removed or comes back. */
+        private val FETCH_STATE = listOf("etag", "last_modified", "last_fetch", "last_status")
+
         private const val ITEM_COLUMNS =
             "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published, saved"
 

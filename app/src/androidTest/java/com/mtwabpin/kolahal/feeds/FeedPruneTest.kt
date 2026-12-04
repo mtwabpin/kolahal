@@ -18,8 +18,12 @@ class FeedPruneTest {
     private val feed = repo.add("https://example.com/prune-test-${System.nanoTime()}.xml")
         .also { repo.setEnabled(it.id, false) }
 
+    /** Unsaved first, so removing deletes every item and the feed, not a removed feed holding them. */
     @After
-    fun tearDown() = repo.remove(feed.id)
+    fun tearDown() {
+        repo.items(feed.id, limit = 1000, savedOnly = true).forEach { repo.setSaved(it.id, false) }
+        repo.remove(feed.id)
+    }
 
     private fun items(range: IntRange) = range.map {
         FeedRepository.NewItem(
