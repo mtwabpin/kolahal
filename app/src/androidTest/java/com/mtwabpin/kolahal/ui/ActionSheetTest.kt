@@ -8,10 +8,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +33,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.sheetAction
+import com.mtwabpin.kolahal.terminal.ActionPlace
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.MenuLayout
 import com.mtwabpin.kolahal.terminal.LogLineActions
@@ -50,8 +54,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The long-press sheet of a line and of an app: the row of icons in fixed places, a group under a
- * heading for each thing the line names, chips that take touches over 48 dp.
+ * The long-press sheet of a line and of an app: a group under a heading for each thing the line names,
+ * then, last, the row of icons in fixed places; chips that take touches over 48 dp.
  */
 @RunWith(AndroidJUnit4::class)
 class ActionSheetTest {
@@ -141,9 +145,9 @@ class ActionSheetTest {
         val onCommand = row.map { bounds(it) }
         assertEquals(onPlain.map { it.left }, onCommand.map { it.left })
         assertTrue(onPlain.zipWithNext().all { (a, b) -> a.right <= b.left && a.top == b.top })
-        // The command's own actions are chips under its heading, below the row.
-        assertTrue(heading("Command").top >= onCommand.first().bottom)
+        // The command's own actions are chips under its heading, above the row: the row is the sheet's last.
         assertTrue(bounds("Copy output").top > heading("Command").top)
+        assertTrue(onCommand.first().top >= bounds("Copy output").bottom)
         // A tap closes the sheet and runs the action.
         compose.sheetAction("Show only commands").performClick()
         compose.runOnIdle { assertEquals(1, dismissed); assertEquals(1, home.ran) }
@@ -167,6 +171,31 @@ class ActionSheetTest {
         assertTrue(bounds("Uninstall").bottom <= named.top)
         assertTrue(named.bottom <= bounds("Run $SCRIPT now").top)
         assertTrue(named.bottom <= bounds("Turn off $SCRIPT").top)
+        // The row comes last, under both groups.
+        assertTrue(bounds("Turn off $SCRIPT").bottom <= bounds("Copy text").top)
+        assertTrue(bounds("Uninstall").bottom <= bounds("Delete line").top)
+    }
+
+    /**
+     * A sheet taller than the screen keeps the line at the top and opens showing its end: the row, in
+     * view, under the last group; the first group is scrolled out of view.
+     */
+    @Test
+    fun aTallSheetOpensShowingTheRow() {
+        val e = line(LogKind.INFO, "Llsheet tall")
+        home.lines = listOf(e)
+        val groups = (1..30).map { i ->
+            LogAction("Lltall $i", short = "Lltall $i", place = ActionPlace.Group("lltall $i", "Llgroup $i")) {}
+        }
+        show(e.text, groups + actions.actionsFor(e))
+        compose.onNodeWithText(e.text).assertIsDisplayed()
+        compose.sheetAction("Copy text").assertIsDisplayed()
+        compose.sheetAction("Delete line").assertIsDisplayed()
+        compose.sheetAction("Lltall 30").assertIsDisplayed()
+        compose.sheetAction("Lltall 1").assertIsNotDisplayed()
+        assertTrue(bounds("Lltall 30").bottom <= bounds("Copy text").top)
+        // The line stays above what scrolls.
+        assertTrue(compose.onNodeWithText(e.text).fetchSemanticsNode().boundsInRoot.bottom <= bounds("Lltall 30").top)
     }
 
     /**
@@ -212,6 +241,8 @@ class ActionSheetTest {
         assertTrue(five.zipWithNext().all { (a, b) -> a.right <= b.left && a.top == b.top })
         assertEquals(1, compose.onAllNodesWithContentDescription("Copy package name").fetchSemanticsNodes().size)
         assertTrue(heading("More").bottom <= bounds("Copy package name").top)
+        // The row is the sheet's last, under More.
+        assertTrue(bounds("Copy package name").bottom <= five.first().top)
     }
 
     /**

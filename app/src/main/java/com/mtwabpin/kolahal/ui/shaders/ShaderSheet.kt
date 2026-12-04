@@ -104,8 +104,9 @@ import kotlinx.coroutines.launch
 /**
  * The sheet for one shader on the Shaders screen ([name] of [rows]). Left and right swipe to the others,
  * in the list's order, as the preview is what one looks for.
- * - A preview, which stays in place over the rest where there is room, then Use or Turn off (Play for a one-off, which plays it over the
- *   page: [ShaderPage.play]), Edit (its code in the editor, [onEdit]), Check (does it
+ * - At its foot, pinned near the thumb ([ShaderFoot]): Use or Turn off (Play for a one-off, which plays it over the
+ *   page: [ShaderPage.play]) and Edit (its code in the editor, [onEdit]). They are the shown shader's.
+ * - A preview, which stays in place over the rest where there is room, then Check (does it
  *   compile, and which uniforms Kolahal sets), Share, and Save to folder (a copy in the script folder). Holding the eye shows home with the shader, in
  *   use or not ([onPeek]).
  * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
@@ -136,8 +137,13 @@ internal fun ShaderSheet(
     onDismiss: () -> Unit,
     onPicture: ((String) -> Unit)? = null,
 ) {
-    GuiSheet(onDismiss, alpha = shown, sides = 0.dp) {
-        val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { rows.size }
+    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { rows.size }
+    // The shown shader's Use (Turn off, Play) and Edit are pinned at the sheet's foot, near the thumb.
+    GuiSheet(onDismiss, alpha = shown, sides = 0.dp, foot = {
+        rows.getOrNull(pager.currentPage)?.let { row ->
+            ShaderFoot(row, inUse, problems[row.name], actions, onPlay, onEdit, onDismiss)
+        }
+    }) {
         val current by rememberUpdatedState(rows)
         // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
         val opened = remember { mutableStateMapOf<String, Boolean>() }
@@ -155,9 +161,69 @@ internal fun ShaderSheet(
                 .testTag("shader-pager"),
         ) { page ->
             ShaderDetails(
-                rows[page], "${page + 1} of ${rows.size}", inUse, wallpaper, problems[rows[page].name], actions,
-                front = page == pager.settledPage, shown, onPlay, onAskNotifications, onPeek, onEdit, onDismiss, opened, onPicture,
+                rows[page], "${page + 1} of ${rows.size}", wallpaper, problems[rows[page].name], actions,
+                front = page == pager.settledPage, shown, onAskNotifications, onPeek, onDismiss, opened, onPicture,
             )
+        }
+    }
+}
+
+/**
+ * The foot of a shader's sheet, pinned near the thumb: Use, or Turn off for the one in use ([inUse]), or Play for a
+ * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play), then Edit
+ * (its code in the editor; the sheet closes, as a script's sheet does). One that comes with Kolahal becomes yours
+ * when it is saved.
+ */
+@Composable
+private fun ShaderFoot(
+    row: ShaderRow,
+    inUse: String,
+    problem: String?,
+    actions: ShaderActions,
+    onPlay: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val on = row.name == inUse && !row.turnedOff
+    val play = ShaderPage.play(row, problem, Shaders.supported, rememberScreenReader())
+    val size = ButtonDefaults.MediumContainerHeight
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val wide = Modifier
+            .weight(1f)
+            .heightIn(size)
+        if (row.meta.once != null) { if (play != null) Button(
+            onClick = { onDismiss(); onPlay(row.name) },
+            shapes = ButtonDefaults.shapesFor(size),
+            enabled = play,
+            contentPadding = ButtonDefaults.contentPaddingFor(size),
+            modifier = wide,
+        ) {
+            Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+            Text("Play", style = ButtonDefaults.textStyleFor(size))
+        } }
+        else if (on) FilledTonalButton(
+            onClick = { actions.off() },
+            shapes = ButtonDefaults.shapesFor(size),
+            contentPadding = ButtonDefaults.contentPaddingFor(size),
+            modifier = wide,
+        ) { Text("Turn off", style = ButtonDefaults.textStyleFor(size)) }
+        else Button(
+            onClick = { actions.use(row.name) },
+            shapes = ButtonDefaults.shapesFor(size),
+            enabled = Shaders.supported,
+            contentPadding = ButtonDefaults.contentPaddingFor(size),
+            modifier = wide,
+        ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
+        FilledTonalButton(
+            onClick = { onDismiss(); onEdit(row.name) },
+            shapes = ButtonDefaults.shapesFor(size),
+            contentPadding = ButtonDefaults.contentPaddingFor(size),
+            modifier = wide,
+        ) {
+            Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+            Text("Edit", style = ButtonDefaults.textStyleFor(size))
         }
     }
 }
@@ -167,16 +233,13 @@ internal fun ShaderSheet(
 private fun ShaderDetails(
     row: ShaderRow,
     place: String,
-    inUse: String,
     wallpaper: String?,
     problem: String?,
     actions: ShaderActions,
     front: Boolean,
     shown: () -> Float,
-    onPlay: (String) -> Unit,
     onAskNotifications: () -> Unit,
     onPeek: (String?) -> Unit,
-    onEdit: (String) -> Unit,
     onDismiss: () -> Unit,
     opened: MutableMap<String, Boolean>,
     onPicture: ((String) -> Unit)?,
@@ -186,9 +249,7 @@ private fun ShaderDetails(
     var check by remember(row.name, row.code) { mutableStateOf<Shaders.Check?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val on = row.name == inUse && !row.turnedOff
     val drawable = Shaders.supported && !row.turnedOff && problem == null
-    val play = ShaderPage.play(row, problem, Shaders.supported, rememberScreenReader())
 
     // The preview stays in place while what is under it scrolls: what one changes there shows in it. Where the
     // sheet hasn't room for both, such as on a phone on its side, it scrolls too. The room without the keyboard
@@ -252,49 +313,25 @@ private fun ShaderDetails(
         ShaderActions.wallpaperWarning(row.meta, row.name, actions.wallpaper())?.let { SheetError(it) }
         if (!Shaders.supported) SheetError(Shaders.NEEDS)
 
-        Spacer(Modifier.height(16.dp))
+        // Use (Turn off, Play) and Edit are at the sheet's foot ([ShaderFoot]); a newer version is offered here.
         val size = ButtonDefaults.MediumContainerHeight
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val wide = Modifier
-                .weight(1f)
-                .heightIn(size)
-            // The sheet closes, and it plays over the page. With a screen reader on, nothing plays: no Play.
-            if (row.meta.once != null) { if (play != null) Button(
-                onClick = { onDismiss(); onPlay(row.name) },
-                shapes = ButtonDefaults.shapesFor(size),
-                enabled = play,
-                contentPadding = ButtonDefaults.contentPaddingFor(size),
-                modifier = wide,
-            ) {
-                Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
-                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-                Text("Play", style = ButtonDefaults.textStyleFor(size))
-            } }
-            else if (on) FilledTonalButton(
-                onClick = { actions.off() },
-                shapes = ButtonDefaults.shapesFor(size),
-                contentPadding = ButtonDefaults.contentPaddingFor(size),
-                modifier = wide,
-            ) { Text("Turn off", style = ButtonDefaults.textStyleFor(size)) }
-            else Button(
-                onClick = { actions.use(row.name) },
-                shapes = ButtonDefaults.shapesFor(size),
-                enabled = Shaders.supported,
-                contentPadding = ButtonDefaults.contentPaddingFor(size),
-                modifier = wide,
-            ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
-            if (row.origin?.newer == true) FilledTonalButton(
+        if (row.origin?.newer == true) {
+            Spacer(Modifier.height(16.dp))
+            FilledTonalButton(
                 onClick = {
                     if (row.origin.edited) confirmReplace = true
                     else row.latest?.let { actions.install(it) }
                 },
                 shapes = ButtonDefaults.shapesFor(size),
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
-                modifier = wide,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(size),
             ) { Text(ShaderPage.update(row), style = ButtonDefaults.textStyleFor(size)) }
         }
-        if (drawable && WallpaperChoice.problem(row.name, row.meta) == null) {
-            Spacer(Modifier.height(8.dp))
+        val wallpaperButton = drawable && WallpaperChoice.problem(row.name, row.meta) == null
+        if (wallpaperButton) {
+            Spacer(Modifier.height(if (row.origin?.newer == true) 8.dp else 16.dp))
             FilledTonalButton(
                 onClick = { actions.setWallpaper(row.name) },
                 shapes = ButtonDefaults.shapes(),
@@ -322,11 +359,9 @@ private fun ShaderDetails(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (wallpaperButton || row.origin?.newer == true) 8.dp else 16.dp))
         SheetActions(
             buildList {
-                // As a script's sheet does, Edit closes the sheet. One that comes with Kolahal becomes yours when it is saved.
-                add(SheetAction("Edit", R.drawable.ic_edit) { onDismiss(); onEdit(row.name) })
                 add(SheetAction("Check", R.drawable.ic_rule) { scope.launch { check = actions.check(row.name) } })
                 add(SheetAction("Share", R.drawable.ic_share) { share(context, row) })
                 // Its message is on the page, behind the sheet.
@@ -372,8 +407,11 @@ private fun ShaderDetails(
     }
 }
 
-/** The height a shader's details need to keep the preview in place over the rest: about a third for it, the rest for what scrolls. */
-private val PINNED_ROOM = 520.dp
+/**
+ * The height a shader's details need to keep the preview in place over the rest: about a third for it, the rest for what
+ * scrolls. The sheet's foot ([ShaderFoot]) is not part of it, so the phones that kept it in place before the foot still do.
+ */
+private val PINNED_ROOM = 440.dp
 
 private fun from(row: ShaderRow): String = when {
     row.origin != null -> row.origin.source
@@ -520,7 +558,7 @@ internal fun wordsFit(room: Float, widest: Float, count: Int, gap: Float, grows:
 
 /**
  * [actions] in an Expressive button group: the pressed one widens, and its neighbors give way. Each has
- * its icon and its word. Where the words don't fit on the line ([wordsFit]: four or five of them on a phone),
+ * its icon and its word. Where the words don't fit on the line ([wordsFit]: four of them on a phone),
  * each is its icon alone, and says its word in a bubble on a long-press and to a screen reader.
  */
 @Composable

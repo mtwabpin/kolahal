@@ -817,8 +817,9 @@ the uniforms it declares, draws a still one only when something changes, and dra
 screen reader on. =corner= is the window's rounded corner and =cutout= the camera's cutout at its
 top when the surface fills the window. Two fingers held still for a second turn it off.
 
-The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=), shown over home so
-the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
+The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whose Use and Edit
+are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
+=ScriptSheet=), shown over home so the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
 own (see [[*Three processes][Three processes]]); =WallpaperChoice= is the shader it draws.
 
@@ -1038,7 +1039,9 @@ Notice that the ViewModel never "receives" =hi=. Steps 3 to 5 write to the datab
    off the main thread, and the View draws them as an =ActionSheet= (or a =TtySheet= on the grid).
    The ViewModel decides /what/ actions exist and where each belongs (the row every line has, or
    the group of the script, app or link it is about: =ActionPlace=); the View decides /how/ they
-   look (=MenuLayout=: the row of icons, a heading and chips for each group).
+   look (=MenuLayout=: a heading and chips for each group, then the row of icons last, nearest the
+   thumb; the line stays at the top and a tall sheet opens showing its end, as the quick actions do.
+   The grid's box lists them in the same order, =MenuLayout.listed=).
 
 This is why the =LogContext= written in step 5 of Trace 1 matters: it is how a line remembers
 what it's about, long after the command that wrote it has finished.

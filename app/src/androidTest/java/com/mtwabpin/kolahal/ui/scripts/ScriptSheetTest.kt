@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.filterToOne
@@ -48,6 +49,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
+import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SentEvents
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -612,6 +614,28 @@ class ScriptSheetTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Reset to library version").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    /**
+     * Run, Edit and Export are pinned at the sheet's foot, under its name and facts: in view when the sheet
+     * opens, and still in view once the rest is scrolled to its end, where Delete is, above them.
+     */
+    @Test
+    fun theActionsArePinnedAtTheFoot() {
+        create((1..20).joinToString("\n") { "-- @option llopt$it $it Option $it" } + "\nlocal x = 1")
+        openSheet()
+        val foot = compose.onNodeWithTag(SHEET_FOOT_TAG)
+        foot.assertIsDisplayed()
+        fun footTop() = foot.fetchSemanticsNode().boundsInRoot.top
+        fun top(label: String) = action(label).fetchSemanticsNode().boundsInRoot.top
+        for (label in listOf("Run", "Edit", "Export")) {
+            action(label).assertIsDisplayed()
+            assertTrue(label, top(label) >= footTop())
+        }
+        assertTrue(compose.onNodeWithText("Never run").fetchSemanticsNode().boundsInRoot.bottom <= footTop())
+        compose.onNodeWithText("Delete").performScrollTo()
+        action("Run").assertIsDisplayed()
+        assertTrue(compose.onNodeWithText("Delete").fetchSemanticsNode().boundsInRoot.bottom <= footTop() + 1f)
     }
 
     /** Export hands the script to the file picker, and Edit opens it in the editor's window. */

@@ -21,15 +21,14 @@ class SheetActionsTest {
     }
 
     /**
-     * With Edit, a shader that comes with Kolahal has four buttons and one of the user's five: on a phone both are
-     * icons. A wide screen has room for five short words.
+     * Edit is at the sheet's foot, beside Use: a shader that comes with Kolahal has three buttons here (Check, Share,
+     * Save), which keep their words on a phone, and one of the user's four (with Remove), which are icons there. A
+     * wide screen has room for five short words.
      */
     @Test
-    fun withEditFourAndFiveAreIconsOnAPhone() {
-        // "Edit" as a button is about 70 dp wide, so "Share" is still the widest of a bundled one's four.
-        assertFalse(fit(4, 80f))
-        assertFalse(fit(5, 92f))
-        assertFalse(fit(5, 70f))
+    fun threeOfABundledOneKeepTheirWords() {
+        assertTrue(fit(3, 80f))
+        assertFalse(fit(4, 92f))
         // Five in 600 dp have 110 dp each, 94 beside a pressed one.
         assertTrue(fit(5, 92f, room = 600f))
     }

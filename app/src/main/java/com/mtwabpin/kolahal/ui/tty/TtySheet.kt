@@ -49,6 +49,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.terminal.Ink
+import com.mtwabpin.kolahal.terminal.LogAction
+import com.mtwabpin.kolahal.terminal.MenuLayout
 import com.mtwabpin.kolahal.terminal.tty.CellBuffer
 import com.mtwabpin.kolahal.terminal.tty.CellStyle
 import com.mtwabpin.kolahal.terminal.tty.HomeCells
@@ -68,57 +70,84 @@ private val ACTION_HEIGHT = 48.dp
  * It is a dialog, so Back, focus and TalkBack treat it as one. A tap outside it closes it. Keys:
  * ↑ and ↓ move between the actions (the one focused is inverse), Enter runs it, Esc closes.
  *
- * The quick actions ([ActionMenu.quick]) keep the top border, with the title, in place and open
- * showing the end of the box, where the most used actions are; ↑ with none focused starts there.
+ * A line's or an app's actions come in the GUI sheet's order ([MenuLayout.listed]): the things the
+ * line names first, then what every line (or app) has, the most used, near the thumb. Such a box
+ * and the quick actions ([ActionMenu.quick]) keep the top border, with the title, and the line's
+ * details in place, and open showing the end of the box, where the most used actions are; ↑ with
+ * none focused starts there.
  */
 @Composable
 internal fun TtySheet(menu: ActionMenu, onDismiss: () -> Unit) {
     var focused by remember(menu) { mutableIntStateOf(-1) }
+    val layout = remember(menu.actions) { MenuLayout.of(menu.actions) }
+    val actions = remember(layout) { layout.listed }
+    val fromEnd = menu.quick || layout.row != null
     TtyDialog(onDismiss, onKey = { key ->
-        val n = menu.actions.size
+        val n = actions.size
         when (key) {
             Key.DirectionDown -> focused = if (n == 0) -1 else (focused + 1).coerceAtMost(n - 1)
             Key.DirectionUp -> focused = when {
                 n == 0 -> -1
-                menu.quick && focused < 0 -> n - 1
+                fromEnd && focused < 0 -> n - 1
                 else -> (focused - 1).coerceAtLeast(0)
             }
-            Key.Enter, Key.NumPadEnter -> menu.actions.getOrNull(focused)?.let { onDismiss(); it.run() } ?: return@TtyDialog false
+            Key.Enter, Key.NumPadEnter -> actions.getOrNull(focused)?.let { onDismiss(); it.run() } ?: return@TtyDialog false
             else -> return@TtyDialog false
         }
         true
-    }, pinned = { frame -> if (menu.quick) TitleBorder(menu.title, frame) }, fromBottom = menu.quick) { frame ->
-        val all = remember(menu, frame, focused) {
-            SheetCells.sheet(menu.title, menu.detail, menu.url, menu.actions.map { it.label to it.destructive }, frame.cols, focused)
+    }, pinned = { frame ->
+        // The top border, where the line came from and its link stay above the rows that scroll.
+        if (fromEnd) {
+            val all = rememberSheetRows(menu, actions, frame, focused)
+            SheetRows(menu, actions, all, all.take(SheetCells.headRows(all)), frame, onDismiss)
         }
-        // The quick actions' top border is pinned above.
-        val rows = if (menu.quick) all.drop(1) else all
-        val actionHeight = with(LocalDensity.current) { ACTION_HEIGHT.roundToPx() }
-        var detailShown = false
-        for (row in rows) when (row.kind) {
-            SheetCells.Kind.ACTION -> {
-                val action = menu.actions[row.action]
-                TtyBand(row.cells, actionHeight) {
-                    SpotAction(onClick = { onDismiss(); action.run() }, text = action.label)
-                }
-            }
+    }, fromBottom = fromEnd) { frame ->
+        val all = rememberSheetRows(menu, actions, frame, focused)
+        SheetRows(menu, actions, all, if (fromEnd) all.drop(SheetCells.headRows(all)) else all, frame, onDismiss)
+    }
+}
 
-            SheetCells.Kind.TEXT -> {
-                // The first text is where the line came from; the GUI's tag for it is menu-detail.
-                val isDetail = !detailShown && !menu.detail.isNullOrBlank()
-                detailShown = true
-                val words = if (isDetail) menu.detail.orEmpty() else menu.url.orEmpty()
-                TtyBand(
-                    row.cells, row.cells.rows * frame.cellH,
-                    Modifier
-                        .then(if (isDetail) Modifier.testTag("menu-detail") else Modifier)
-                        .semantics { text = AnnotatedString(words) },
-                )
-            }
+/** The box's rows for [menu] with its [actions] in their order ([SheetCells.sheet]). */
+@Composable
+private fun rememberSheetRows(menu: ActionMenu, actions: List<LogAction>, frame: TtyFrame, focused: Int) =
+    remember(menu, actions, frame, focused) {
+        SheetCells.sheet(menu.title, menu.detail, menu.url, actions.map { it.label to it.destructive }, frame.cols, focused)
+    }
 
-            SheetCells.Kind.BORDER -> if (row === all.first()) TitleBorder(menu.title, frame)
-            else TtyBand(row.cells, frame.cellH)
+/** The [rows] of the box (some of [all]), each as the grid draws it; an action's row runs [actions]' one. */
+@Composable
+private fun SheetRows(
+    menu: ActionMenu,
+    actions: List<LogAction>,
+    all: List<SheetCells.Row>,
+    rows: List<SheetCells.Row>,
+    frame: TtyFrame,
+    onDismiss: () -> Unit,
+) {
+    val actionHeight = with(LocalDensity.current) { ACTION_HEIGHT.roundToPx() }
+    // The first text is where the line came from; the GUI's tag for it is menu-detail.
+    val detailRow = all.firstOrNull { it.kind == SheetCells.Kind.TEXT }?.takeIf { !menu.detail.isNullOrBlank() }
+    for (row in rows) when (row.kind) {
+        SheetCells.Kind.ACTION -> {
+            val action = actions[row.action]
+            TtyBand(row.cells, actionHeight) {
+                SpotAction(onClick = { onDismiss(); action.run() }, text = action.label)
+            }
         }
+
+        SheetCells.Kind.TEXT -> {
+            val isDetail = row === detailRow
+            val words = if (isDetail) menu.detail.orEmpty() else menu.url.orEmpty()
+            TtyBand(
+                row.cells, row.cells.rows * frame.cellH,
+                Modifier
+                    .then(if (isDetail) Modifier.testTag("menu-detail") else Modifier)
+                    .semantics { text = AnnotatedString(words) },
+            )
+        }
+
+        SheetCells.Kind.BORDER -> if (row === all.first()) TitleBorder(menu.title, frame)
+        else TtyBand(row.cells, frame.cellH)
     }
 }
 

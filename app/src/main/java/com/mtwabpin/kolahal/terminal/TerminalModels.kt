@@ -140,7 +140,7 @@ data class LogAction(
 /** Where a line's or an app's sheet (ActionSheet) puts an action. */
 sealed interface ActionPlace {
     /**
-     * In the row of icons at the top, at [slot] (0 to [SLOTS] - 1). A slot is the same on every
+     * In the row of icons at the foot of the sheet, at [slot] (0 to [SLOTS] - 1). A slot is the same on every
      * line, and stays empty when the line hasn't its action, so the thumb learns the row.
      */
     data class Row(val slot: Int) : ActionPlace

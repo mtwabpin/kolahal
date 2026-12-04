@@ -355,6 +355,10 @@ internal fun rememberExpandedSheetState(): SheetState =
  * home hides ([DialogBars]).
  * - [scroll]: the column scrolls. For a sheet that can be taller than the screen.
  * - [scrimColor]: what dims the page behind it. Transparent leaves the page as it is.
+ * - [foot]: the sheet's main actions, pinned at its bottom edge, near the thumb, with 24 dp at each
+ *   side ([SHEET_FOOT_TAG]). The content above it takes the rest of the room and scrolls there
+ *   (with [scroll]), so the foot stays in view; on a short sheet it sits right under the content.
+ *   It comes last for keys, D-pad and a screen reader too.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -366,6 +370,7 @@ internal fun GuiSheet(
     alpha: () -> Float = { 1f },
     /** The space at the sides: 0 for content that goes from edge to edge. */
     sides: Dp = 24.dp,
+    foot: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shown = alpha()
@@ -377,14 +382,34 @@ internal fun GuiSheet(
         dragHandle = { Box(Modifier.graphicsLayer { this.alpha = shown }) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
-        Column(
+        if (foot == null) Column(
             (if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .navigationBarsPadding()
                 .padding(start = sides, end = sides, bottom = 16.dp),
             content = content,
-        )
+        ) else {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(start = sides, end = sides),
+                content = content,
+            )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { this.alpha = alpha() }
+                    .navigationBarsPadding()
+                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
+                    .testTag(SHEET_FOOT_TAG),
+                content = foot,
+            )
+        }
     }
 }
+
+/** The test tag of a [GuiSheet]'s pinned foot. */
+internal const val SHEET_FOOT_TAG = "sheet-foot"
 
 /**
  * Asks for confirmation before an action that cannot be undone.
