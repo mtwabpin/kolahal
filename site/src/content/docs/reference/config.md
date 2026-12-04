@@ -131,7 +131,7 @@ three settings of the log differ here:
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `log.time` | choice: `off` `commands` `groups` | `groups` | times on the right of log lines. `groups`: on the first line of each group and when the minute changes. `commands`: on the lines you type |
-| `log.dim` | bool | `on` | dim output older than the latest command |
+| `log.dim` | bool | `off` | dim output older than the latest command |
 | `log.spacing` | number 0–40 | `5` | gap (dp) above each output group. A group is a command and its output, or a background batch (feeds, scripts). With `home.style tty` any value but 0 is one empty line |
 | `log.item-spacing` | number 0–40 | `5` | gap (dp) between the items of a list in one group, such as stories, contacts or feed items. The color bar runs through it. The default home style only: with `home.style tty` there is no gap |
 | `log.gutter` | bool | `on` | thin color bar at the left of each log line: the accent color for commands, the script's color for background output, red for errors |
