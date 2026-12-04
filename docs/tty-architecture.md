@@ -171,7 +171,7 @@ One dense form for everything:
   code points (at most 4,096 kept; unused ones are dropped). It has `put` (a code point or text),
   `fill`, `clear`, `resize`, `copyRow`, `rowText`, `dump`, the `dirty` rows, and the `shaped` runs
   of joining scripts (`ShapedRun`).
-- `CellBlock(grid: CellBuffer, targets: List<CellTarget>, foldedRows)` is a log row: `targetAt`,
+- `CellBlock(grid: CellBuffer, targets: List<CellTarget>, foldedRows)` is a log row:
   `hit(x, y, cellW, cellH, slop)` and `dump`. `BlockWriter` builds it and mirrors it for a
   right-to-left frame. There are no images (by the decisions) and no selection (§3.4).
 - Home's parts are `HomeCells(grid, spots)`: a `CellBuffer` and its tappable `Spot`s.

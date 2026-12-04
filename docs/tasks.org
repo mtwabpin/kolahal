@@ -673,7 +673,7 @@ was seen to go wrong on a device.
   =ScriptCardState= with JVM tests would cover several items above (=ui/widgets/ScriptWidgets.kt=,
   =ScriptWidget=).
 - =WidgetHost= does five jobs; the picker holds the rules for placing a script's widget; the two
-  codecs repeat one rule; =WidgetOrder.move= is only used by tests.
+  codecs repeat one rule.
 - Some parts skip the look's colours (the image caption, an open checkbox), and =rememberClock24=,
   which the clock and the countdown read too, sits at the top of =ui/widgets/WidgetAgenda.kt= (the other
   time helpers are in =ui/widgets/WidgetTime.kt=).

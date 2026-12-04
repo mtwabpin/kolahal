@@ -1224,8 +1224,8 @@ Some JVM tests read the source and fail on a rule, not on behavior. You will mee
 - =ApiDocsTest=: the editor's reference (=ApiDocs=) lists every function the Lua and JavaScript
   engines bind and every directive the editor accepts.
 - The script library: =LibraryFilesTest= reads every bundled script as the editor does,
-  =LibraryTagsTest= checks their tags, =LibraryWidgetsTest= passes what each hands to =widget.show=
-  through the real parser, =LibraryHistoryTest= checks =assets/library-history.txt=; on a device,
+  =LibraryTagsTest= checks their tags, =LibraryWidgetsTest= passes what some hand to =widget.show=
+  through the real parser (the ones the device tests don't run that far), =LibraryHistoryTest= checks =assets/library-history.txt=; on a device,
   =LibraryScriptsTest= runs the ones that need no network, and =LibraryScreensTest= runs the screen
   scripts (=template-screen=, =template-screen-js= and =tty-*=) on a made-up home at two sizes.
 - The catalogs: =DispatchNamesTest= (every name =execute= dispatches is in =CommandCatalog=),
