@@ -514,7 +514,7 @@ internal fun feedRow(item: FeedItem, feed: String): Map<String, Any?> = mapOf(
     "title" to rowText(item.title),
     "link" to item.link?.let(::rowText),
     "date" to item.publishedText?.let(::rowText),
-    "summary" to item.summary?.let(::rowText),
+    "summary" to RssParser.shortSummary(item.summary)?.let(::rowText),
     "image" to item.image?.let(::rowText),
     "author" to item.author?.let(::rowText),
     "duration" to item.durationS,

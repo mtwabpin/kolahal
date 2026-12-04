@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -448,6 +450,53 @@ class FeedReaderScreenTest {
         assertTrue("no band under the line: $sizes", kotlin.math.abs(below - above) <= 3f)
         // 10 dp of padding above and below, and at most Material's two-line height.
         assertTrue("as tall as its content: $sizes", height <= maxOf(content + 20f, 72f) + 2f)
+    }
+
+    /**
+     * A long press previews an item in a sheet: its title, its feed and its whole summary, with Open,
+     * Share, Mark read and Save at its foot. Its buttons act on the item and say what they would do
+     * next; Open does what a tap does.
+     */
+    @Test
+    fun aLongPressPreviewsTheItem() {
+        val f = feed("KR Alpha")
+        val summary = (1..120).joinToString(" ") { "word$it" }
+        repo.insertItems(f.id, listOf(FeedRepository.NewItem("p1", "KR previewed", null, null, summary)))
+        show(FeedPick(f.id))
+        compose.waitForText("KR previewed")
+        row("KR previewed").performTouchInput { longClick() }
+        compose.waitForNode(hasTestTag(PREVIEW_SUMMARY_TAG))
+        compose.onNode(hasTestTag(PREVIEW_SUMMARY_TAG)).assertTextEquals(summary)
+        fun button(label: String) = compose.onNode(
+            (hasText(label) or hasContentDescription(label)) and hasClickAction() and hasAnyAncestor(hasTestTag(com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG))
+        )
+        for (b in listOf("Open", "Share", "Mark read", "Save")) button(b).assertExists()
+        button("Save").performClick()
+        compose.waitFor("saved") { repo.items(feedId = f.id).single().saved }
+        compose.waitForNode((hasText("Unsave") or hasContentDescription("Unsave")) and hasClickAction())
+        button("Mark read").performClick()
+        compose.waitFor("read") { repo.items(feedId = f.id).single().read }
+        compose.waitForNode((hasText("Mark unread") or hasContentDescription("Mark unread")) and hasClickAction())
+        button("Open").performClick()
+        compose.waitForText("This item has no link")
+        compose.onAllNodes(hasTestTag(PREVIEW_SUMMARY_TAG)).assertCountEquals(0)
+        // Read and saved on the page, it is still in the unread list.
+        row("KR previewed").assertIsDisplayed()
+    }
+
+    /** Share hands Android's share sheet the item's title and its link. */
+    @Test
+    fun shareGivesTheTitleAndTheLink() {
+        val item = com.mtwabpin.kolahal.feeds.FeedItem(
+            1, 1, "g", "A title", "https://example.com/a", null, null, 0, false,
+        )
+        @Suppress("DEPRECATION")
+        val sent = shareIntent(item).getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        assertEquals(android.content.Intent.ACTION_SEND, sent.action)
+        assertEquals("A title\nhttps://example.com/a", sent.getStringExtra(android.content.Intent.EXTRA_TEXT))
+        assertEquals("A title", sent.getStringExtra(android.content.Intent.EXTRA_SUBJECT))
+        val bare = shareIntent(item.copy(link = null)).getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        assertEquals("A title", bare.getStringExtra(android.content.Intent.EXTRA_TEXT))
     }
 
     /** Where the app keeps the download of the picture at [url]: put there, nothing is fetched. */

@@ -38,7 +38,7 @@ object RssParser {
     ) {
         /** The item for a script: [published] as `time`, in seconds, as the other times scripts get. */
         fun toMap(): Map<String, Any?> = mapOf(
-            "title" to title, "link" to link, "id" to id, "date" to date, "summary" to summary,
+            "title" to title, "link" to link, "id" to id, "date" to date, "summary" to shortSummary(summary),
             "image" to image, "author" to author, "duration" to duration, "comments" to comments,
             "time" to published?.let { it / 1000 },
         )
@@ -56,7 +56,19 @@ object RssParser {
         )
     }
 
-    private const val SUMMARY_MAX = 280
+    /**
+     * The most characters kept of an item's summary: enough for the feed page's preview sheet, which
+     * shows it whole. Scripts get [SHORT_SUMMARY_MAX] of it ([shortSummary]).
+     */
+    private const val SUMMARY_MAX = 1000
+
+    /** The most characters of a summary a script gets, as before the preview kept more. */
+    const val SHORT_SUMMARY_MAX = 280
+
+    /** [summary] cut to [SHORT_SUMMARY_MAX] characters, with "…" where it is cut: what scripts get. */
+    fun shortSummary(summary: String?): String? =
+        if (summary == null || summary.length <= SHORT_SUMMARY_MAX) summary
+        else summary.take(SHORT_SUMMARY_MAX - 1).trimEnd() + "…"
 
     /** The most items read from one feed. The rest of a huge feed is not parsed, because feeds list the newest items first. */
     const val MAX_ITEMS = 300

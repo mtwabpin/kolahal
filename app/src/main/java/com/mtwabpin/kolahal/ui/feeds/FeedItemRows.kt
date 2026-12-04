@@ -118,7 +118,7 @@ internal fun openItem(
  * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
- * - A tap opens it.
+ * - A tap opens it; a long press, [onLongClick], previews it ([FeedItemSheet]).
  * - A swipe to the left (end to start) marks it read, or unread if it is already read; one to the
  *   right saves it for later, or no longer if it is saved ([onToggleSaved]). These follow a log
  *   line's swipes, left to delete and right to keep a copy: the left one clears an item away, the
@@ -138,10 +138,9 @@ internal fun ItemRow(
     onClick: () -> Unit,
     onToggleRead: () -> Unit,
     onToggleSaved: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
 ) {
-    val date = item.published?.let { TimeFormats.age(it, now) }
-        ?: item.publishedText?.takeIf { it.isNotBlank() }
-        ?: TimeFormats.age(item.fetchedAt, now)
+    val date = ageOf(item, now)
     val across = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val picture = item.image?.let {
         if (large) rememberFeedPicture(it, across, HERO) else rememberFeedPicture(it, THUMBNAIL)
@@ -206,6 +205,8 @@ internal fun ItemRow(
     ) {
         SegmentedListItem(
             onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = if (onLongClick != null) "Preview" else null,
             shapes = shapes,
             colors = segColors(),
             // The larger card is always unread, and its picture spans the row: it has no dot.
@@ -253,6 +254,15 @@ internal fun ItemRow(
 }
 
 /**
+ * An item's age at [now]: from when it was published, or else the feed's own date text when it can't
+ * be read, or else from when it was fetched.
+ */
+internal fun ageOf(item: FeedItem, now: Long): String =
+    item.published?.let { TimeFormats.age(it, now) }
+        ?: item.publishedText?.takeIf { it.isNotBlank() }
+        ?: TimeFormats.age(item.fetchedAt, now)
+
+/**
  * Gives a one-line row a single baseline, its first. A list item takes a first and a last baseline
  * that differ for two lines of text, and then keeps the row three lines tall with its content at the
  * top. The feed icon's letter is smaller than the line's text, so its baseline differs, and every
@@ -272,7 +282,7 @@ private fun Modifier.oneBaseline() = layout { measurable, constraints ->
  * is in color while the item is unread.
  */
 @Composable
-private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean, saved: Boolean = false) {
+internal fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean, saved: Boolean = false) {
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
