@@ -787,6 +787,46 @@ class FeedReaderScreenTest {
         assertEquals(0, count(SWIPE_STRIP_TAG))
     }
 
+    /**
+     * What a swipe sets is decided as the finger lifts: an item swiped read, then opened by a tap
+     * while the row still moves back (which marks it read too), stays read once the row is back.
+     */
+    @Test
+    fun aTapWhileTheRowMovesBackDoesNotTurnTheSwipeRound() {
+        val f = feed("KR Romeo", unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Romeo 1")
+        fun showsRead() = compose.onNode(
+            hasClickAction() and hasAnyDescendant(hasText("KR Romeo 1")) and hasAnyAncestor(hasTestTag("feed-items")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == "Mark unread" }
+        compose.mainClock.autoAdvance = false
+        row("KR Romeo 1").performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop + 60.dp.toPx(), 0f))
+            up()
+        }
+        compose.mainClock.advanceTimeBy(48)
+        assertEquals("still unread while the row moves back", 1, repo.unreadCount(f.id))
+        // It has no link: the tap only marks it read.
+        row("KR Romeo 1").performClick()
+        // A frame at a time, with time for the reads between: the row shows the item read while it
+        // still moves back.
+        compose.waitFor("the row shows the item read") {
+            showsRead().also { read ->
+                if (!read) {
+                    Thread.sleep(50)
+                    compose.mainClock.advanceTimeByFrame()
+                }
+            }
+        }
+        assertEquals("the row still moving back", 1, count(SWIPE_STRIP_TAG))
+        compose.mainClock.autoAdvance = true
+        compose.waitFor("the row back in its place") { count(SWIPE_STRIP_TAG) == 0 }
+        Thread.sleep(500)
+        assertEquals("read, as the swipe said", 0, repo.unreadCount(f.id))
+    }
+
     /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */
     @Test
     fun noFeedIconOnARowOrAChip() {

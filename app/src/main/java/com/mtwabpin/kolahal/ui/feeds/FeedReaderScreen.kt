@@ -323,15 +323,24 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         }
     }
 
-    fun toggleRead(item: FeedItem) {
+    /**
+     * Marks [item] read or unread ([read]). A row's swipe sets what it decided as the finger lifted,
+     * so a change in the meantime (a tap that opened it) doesn't turn it round.
+     */
+    fun setRead(item: FeedItem, read: Boolean) {
         keep(listOf(item.id))
-        io("Mark read") { if (item.read) repo.markUnread(item.id) else repo.markRead(item.id) }
+        io("Mark read") { if (read) repo.markRead(item.id) else repo.markUnread(item.id) }
     }
 
-    fun toggleSaved(item: FeedItem) {
+    /** Saves [item] for later, or no longer ([saved]). */
+    fun setSaved(item: FeedItem, saved: Boolean) {
         keep(listOf(item.id))
-        io("Save") { repo.setSaved(item.id, !item.saved) }
+        io("Save") { repo.setSaved(item.id, saved) }
     }
+
+    fun toggleRead(item: FeedItem) = setRead(item, !item.read)
+
+    fun toggleSaved(item: FeedItem) = setSaved(item, !item.saved)
 
     val allUnread = on.orEmpty().sumOf { it.unread }
     // Every item of what is shown, read or not: the picked feed's, or every feed's that is on.
@@ -461,8 +470,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 large = item.id == lead?.id,
                                 feed = byId[item.feedId],
                                 onClick = { open(item) },
-                                onToggleRead = { toggleRead(item) },
-                                onToggleSaved = { toggleSaved(item) },
+                                onSetRead = { setRead(item, it) },
+                                onSetSaved = { setSaved(item, it) },
                                 onLongClick = {
                                     preview = item.id
                                     previewed = item
