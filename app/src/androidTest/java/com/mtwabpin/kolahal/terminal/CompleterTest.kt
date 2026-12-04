@@ -481,7 +481,7 @@ class CompleterTest {
     }
 }
 
-/** The completions review (0.4.3): synonyms, ordering, case, what each argument offers, icons. */
+/** Completions: synonyms, ordering, case, what each argument offers, icons. */
 @RunWith(AndroidJUnit4::class)
 class CompleterReviewTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

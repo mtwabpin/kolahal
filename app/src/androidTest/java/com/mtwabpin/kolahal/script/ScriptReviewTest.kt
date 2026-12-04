@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** What the engines make of values that aren't strings, and a few log details, from the 0.4.3 review. */
+/** What the engines make of values that aren't strings, and a few log details. */
 @RunWith(AndroidJUnit4::class)
 class ScriptReviewTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
