@@ -726,7 +726,7 @@ class SettingsScreenTest {
     /** A changed setting shows a reset icon right after its name; a switch has none (switching it resets it). */
     @Test
     fun resetIconFollowsAChangedSettingsName() {
-        config.set(Keys.LOG_DIM, "off")
+        config.set(Keys.LOG_DIM, "on")
         show("log")
         scrollTo(Keys.LOG_SPACING)
         val reset = compose.onNodeWithContentDescription("Reset to default")

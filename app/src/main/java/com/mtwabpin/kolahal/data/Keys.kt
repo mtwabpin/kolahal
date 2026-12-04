@@ -549,7 +549,7 @@ object Keys {
             "groups" to "A time on each group's first line and when the minute changes",
         ),
     )
-    val LOG_DIM = ConfigKey.Bool("log.dim", true, "Dim output older than the latest command")
+    val LOG_DIM = ConfigKey.Bool("log.dim", false, "Dim output older than the latest command")
 
     /**
      * Only `config` sets it: TTY is opt-in, and never a switch in Settings (docs/tty-architecture.md,
