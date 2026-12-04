@@ -171,12 +171,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
 }
 
 /** How a shared script runs: `command · every 1h · daily 06:00 · on unlock`. */
-private fun runs(e: ScriptCatalog.Entry): String = buildList {
-    if (e.command) add("command")
-    e.every?.let { add("every ${CommandParsing.formatInterval(it)}") }
-    if (e.at.isNotEmpty()) add("daily ${e.at.joinToString(", ")}")
-    if (e.on.isNotEmpty()) add("on ${e.on.joinToString(", ")}")
-}.joinToString(" · ")
+private fun runs(e: ScriptCatalog.Entry): String = runsLine(e.command, e.every, e.at, e.on)
 
 /** What a shared script's or shader's row says of where it stands. [version] and [requires] are its entry's. */
 internal fun stateLabel(state: SharedState?, version: String, requires: String?): String? =
