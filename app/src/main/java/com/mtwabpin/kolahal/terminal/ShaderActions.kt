@@ -199,6 +199,11 @@ class ShaderActions(
     /** Whether Kolahal may see notifications. */
     fun seesNotifications(): Boolean = NotificationActions.isEnabled(context)
 
+    /** Whether a touch reaches shaders (`screen.shader-touch`). */
+    fun touch(): Boolean = config[Keys.SHADER_TOUCH]
+
+    fun setTouch(on: Boolean) = host.io { config.set(Keys.SHADER_TOUCH, if (on) "on" else "off") }
+
     /** Whether this build, this Android and this phone can play a one-off shader over other apps ([ShaderOverApps.offered]). */
     val overAppsOffered: Boolean get() = ShaderOverApps.offered(context)
 

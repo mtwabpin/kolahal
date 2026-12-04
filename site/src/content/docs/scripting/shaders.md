@@ -21,6 +21,10 @@ at the top of the list keep the shaders that work well in a
 Yours, the ones that come with Kolahal and the one-offs are in alphabetical order. **Sort by**, before the chips, switches
 between **Name** and **Kolahal's order**. **Show all** clears the search and the chips, and keeps the order.
 
+**React to touch**, under the chips, is on at first: ripples start where you tap, and lights gather near your finger.
+Turn it off and no shader changes with a touch, on home, the screens or the
+[live wallpaper](#as-a-live-wallpaper). `config set screen.shader-touch off` does the same.
+
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
 or with an update. Tap ⓘ for its details: a preview, its version and author, its code, and what you can do with it.
@@ -521,6 +525,11 @@ of another name stays 0. `shader check` lists both.
 
 `half` and `float` are both fine for the numbers; `half2` and `float2` as well. The types have to match:
 a `time` declared as `float2` is an error, and so is an array.
+
+A person can turn touch off with **React to touch** on the **Shaders** tab (`screen.shader-touch`). Then no shader
+gets a touch, on home, the screens or the live wallpaper: `touch` stays `-1, -1`, `touchAge` 1000 and `pressed` 0, as
+before the first touch, and a touch doesn't draw a shader again. A shader whose only clock is `touchAge`, with
+`@settles`, stands still. So draw something worth seeing before the first touch too.
 
 A shader that isn't `@animated` and declares `battery` or `charging` is drawn again when they change. `corner`
 stays the same while the screen does.

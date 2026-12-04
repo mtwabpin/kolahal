@@ -2,6 +2,8 @@ package com.mtwabpin.kolahal.ui.wallpaper
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -58,6 +60,22 @@ class WallpaperWriterTest {
         waitFor("not the default") { it.name == WallpaperChoice.DEFAULT }
         assertEquals(WallpaperChoice.DEFAULT, WallpaperState.read(context)?.name)
         assertFalse(WallpaperChoice.isWallpaper(context))
+    }
+
+    /** `screen.shader-touch` goes over at once, so the wallpaper's shader stops reacting to touch without a restart. */
+    @Test
+    fun itFollowsTheTouchSetting() {
+        val config = Config.get(context)
+        scope.launch { WallpaperWriter.run(context) }
+        WallpaperChoice.set(context, "dunes")
+        try {
+            config.set(Keys.SHADER_TOUCH, "off")
+            waitFor("touch isn't off") { it.name == "dunes" && !it.touch }
+            config.set(Keys.SHADER_TOUCH, "on")
+            waitFor("touch isn't on") { it.touch }
+        } finally {
+            config.reset(Keys.SHADER_TOUCH)
+        }
     }
 
     /**

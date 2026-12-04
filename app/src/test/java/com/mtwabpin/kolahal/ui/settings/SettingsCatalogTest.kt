@@ -102,12 +102,17 @@ class SettingsCatalogTest {
         assertEquals("Shaders", row.title)
         assertTrue(Screen.SHADERS in FEATURE_TABS)
         assertNull(row.after)
-        for (q in listOf("shaders", "shader", "CRT", "effect", "paper effect", "screen.shader", "screen.shader-over-apps", "over other apps")) {
+        for (q in listOf(
+            "shaders", "shader", "CRT", "effect", "paper effect", "screen.shader", "screen.shader-over-apps", "over other apps",
+            "screen.shader-touch", "react to touch", "shader touch",
+        )) {
             assertTrue(q, row.matches(q))
         }
         assertFalse(row.matches("weather"))
-        // The screen sets it, so no page has it.
+        // The screen sets them, so no page has them.
         assertTrue(Keys.SCREEN_SHADER in Keys.CONFIG_ONLY)
+        assertTrue(Keys.SHADER_TOUCH in Keys.CONFIG_ONLY)
+        assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
     }
 
     /** The full build has a page for the Assistant with all its settings, each with a title; search finds them by service. */

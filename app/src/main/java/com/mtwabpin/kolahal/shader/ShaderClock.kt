@@ -6,7 +6,8 @@ package com.mtwabpin.kolahal.shader
 /**
  * When an `@animated` shader's time moves, so a frame loop costs power only when someone watches:
  * not in battery saver, with "Remove animations" on, when the phone is hot or nearly out of battery,
- * and not after a minute without a touch (unless it is charging).
+ * and not after a minute without a touch (unless it is charging). A touch counts there also with `screen.shader-touch`
+ * off: the shader gets nothing of it, but it says that someone is looking.
  *
  * While it moves, how often it is drawn ([frameMs]): `@fps` times a second, or [FPS] for a while after a
  * touch on a shader that reads the touch (`@settles`, [Pace]).
@@ -50,21 +51,30 @@ object ShaderClock {
          * touch settles: it is drawn only for [settlesMs] after a touch.
          */
         val onlyAfterTouch: Boolean = false,
+        /**
+         * A touch reaches the shader (`screen.shader-touch`). Off, no touch changes how often it is drawn: it keeps
+         * [fps], and one whose only clock is the touch never moves ([stands]).
+         */
+        val touch: Boolean = true,
     ) {
+        /** Its only clock is the touch, and no touch reaches it: it is drawn once and never moves, so nothing runs for it. */
+        val stands: Boolean get() = onlyAfterTouch && !touch
+
         companion object {
             /** A shader without `@fps` and `@settles`. */
             val DEFAULT = Pace()
 
-            /** [meta]'s pace. A one-off shader (`@once`) keeps the default. */
-            fun of(meta: ShaderMeta): Pace {
+            /** [meta]'s pace. A one-off shader (`@once`) keeps the default. [touch]: as [Pace.touch]. */
+            fun of(meta: ShaderMeta, touch: Boolean = true): Pace {
                 if (meta.once != null) return DEFAULT
                 val reads = meta.uses("touch") || meta.uses("touchAge") || meta.uses(ShaderMeta.PRESSED)
                 val touchClock = meta.animated && meta.uses("touchAge") && !meta.uses("time") && !meta.uses(ShaderMeta.PROGRESS)
                 return Pace(
                     fps = meta.fps ?: FPS,
                     settlesMs = meta.settles?.let { (it * 1000f).toLong() } ?: IDLE_MS,
-                    readsTouch = reads,
+                    readsTouch = reads && touch,
                     onlyAfterTouch = touchClock && meta.settles != null,
+                    touch = touch,
                 )
             }
         }
@@ -73,10 +83,10 @@ object ShaderClock {
     /**
      * The time from one frame to the next, in ms, for a shader whose time moves ([moves]); null when it stands
      * still until the next touch ([Pace.onlyAfterTouch]). [sinceTouchMs]: since the last touch on it, null
-     * before the first (turning the shader on isn't one).
+     * before the first (turning the shader on isn't one). With [Pace.touch] off a touch counts for nothing here.
      */
     fun frameMs(pace: Pace, sinceTouchMs: Long?): Long? {
-        val settling = sinceTouchMs != null && sinceTouchMs < pace.settlesMs
+        val settling = pace.touch && sinceTouchMs != null && sinceTouchMs < pace.settlesMs
         if (pace.onlyAfterTouch && !settling) return null
         return 1_000L / (if (pace.readsTouch && settling) FPS else pace.fps)
     }

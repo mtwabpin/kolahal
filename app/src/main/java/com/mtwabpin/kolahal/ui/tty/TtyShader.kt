@@ -47,6 +47,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
@@ -93,6 +95,25 @@ internal object ActiveShaders {
 
     fun add(name: String) = _names.update { it + name }
     fun remove(name: String) = _names.update { it - name }
+
+    private val _moving = MutableStateFlow<List<String>>(emptyList())
+
+    /** The shaders whose clock moves now, by name, once for each surface: they are drawn frame after frame ([AnimateShader]). */
+    val moving: StateFlow<List<String>> = _moving.asStateFlow()
+
+    fun moving(name: String, on: Boolean) = _moving.update { if (on) it + name else it - name }
+}
+
+/**
+ * Whether a touch reaches the shaders drawn here (`screen.shader-touch`), read again when a setting changes. Off,
+ * home's shader and a screen's are drawn as before the first touch, and a touch starts no frames for them.
+ */
+@Composable
+private fun rememberShaderTouch(): Boolean {
+    val context = LocalContext.current.applicationContext
+    val config = remember(context) { Config.get(context) }
+    val version by config.version.collectAsStateWithLifecycle()
+    return remember(config, version) { config[Keys.SHADER_TOUCH] }
 }
 
 /** What a shader's drawing asks of the phone: its [phone] state for [ShaderClock], and where its [gravity] comes from. A test has its own. */
@@ -127,6 +148,10 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  *   cutout at the top of the window the same way.
  * - [ShaderSafety] turns one off that Kolahal crashed with. A slow one is the user's to turn off.
  * - Two fingers held still for a second turn the shader off, whatever it does to the screen.
+ * - With `screen.shader-touch` off ([rememberShaderTouch]) the shader gets no touch: it is drawn as before the first
+ *   one ([ShaderFrame.untouched]), a touch doesn't draw it again or hurry its frames, and one whose only clock is the
+ *   touch never moves ([ShaderClock.Pace.stands]). A touch still says that someone is looking ([ShaderClock.moves]),
+ *   and the hold with two fingers still works. A change takes effect at once.
  * - A shader loaded before is kept ([ShaderCache]): composed again, the surface doesn't read and compile
  *   it again, and has it in its first frame once it has been proven in this process.
  *
@@ -193,12 +218,15 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val touch = remember(shader) { ShaderTouch() }
     val clock = remember(shader) { ShaderTime() }
+    val touchOn = rememberShaderTouch()
+    // Turned off, the last touch goes: turned on again, the shader starts as if never touched.
+    LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // Under a full-screen screen home isn't seen: its shader stands still there, and the screen draws its own.
     val hidden = home && ShaderPlay.covered.collectAsStateWithLifecycle().value > 0
     ActiveMark(shader.name)
     ArmWhileShown(shader.id, safety, lifecycle)
     ProveWhenShown(shader.id, safety, lifecycle)
-    if (shader.meta.animated) AnimateShader(shader, clock, touch, hidden)
+    if (shader.meta.animated) AnimateShader(shader, clock, touch, hidden, touchOn)
     val day = remember(shader) { ShaderDay() }
     if (!shader.meta.animated && shader.meta.uses(ShaderDate.NAME)) FollowDate(shader, day, hidden)
     if (shader.meta.tilt) FollowTilt(shader, touch)
@@ -211,25 +239,26 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     }
     if (over != null) DrawOverShader(over, shader.meta)
     return (over?.surface ?: Modifier)
-        .shaderEffect(inputs, clock, touch, battery, corner, day, hidden)
-        .pointerInput(shader) {
+        .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn)
+        .pointerInput(shader, touchOn) {
             watchTouches(
-                onTouch = { touch.at(it, clock.seconds) },
-                onPress = { touch.pressed = it },
+                // Off, a touch only says that someone is looking: the shader gets neither where nor when.
+                onTouch = { if (touchOn) touch.at(it, clock.seconds) else touch.seen() },
+                onPress = { if (touchOn) touch.pressed = it },
                 onHold = { Shaders.offByHand(context) },
             )
         }
 }
 
-/** The effect of [inputs] over what this modifier is on. [hidden]: as [ShaderInputs.effect]. */
+/** The effect of [inputs] over what this modifier is on. [hidden] and [touchOn]: as [ShaderInputs.effect]. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun Modifier.shaderEffect(
     inputs: ShaderInputs, clock: ShaderTime, touch: ShaderTouch, battery: ShaderBattery, corner: WindowCorner,
-    day: ShaderDay? = null, hidden: Boolean = false,
+    day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true,
 ): Modifier =
     graphicsLayer {
         renderEffect = if (size.width > 0f && size.height > 0f) {
-            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden)
+            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden, touchOn)
         } else null
         clip = true
     }
@@ -497,18 +526,20 @@ private fun ProveWhenShown(id: String, safety: ShaderSafety, lifecycle: Lifecycl
  * Moves the shader's [clock] while home is in front, when the phone's state allows it ([ShaderClock.moves]).
  * Not while the surface is [hidden] under a full-screen screen. As often as its header asks ([ShaderClock.frameMs]):
  * a touch on one that reads it brings the next frame at once, and one whose only clock is the touch waits for one.
+ * With [touchOn] off no touch hurries it, and one whose only clock is the touch never moves: nothing runs for it.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: ShaderTouch, hidden: Boolean = false) {
+private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: ShaderTouch, hidden: Boolean = false, touchOn: Boolean = true) {
     val context = LocalContext.current
     val sources = LocalShaderSources.current
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(shader, shown, focused, hidden) {
+    LaunchedEffect(shader, shown, focused, hidden, touchOn) {
         if (!shown || !focused || hidden) return@LaunchedEffect
-        val pace = ShaderClock.Pace.of(shader.meta)
+        val pace = ShaderClock.Pace.of(shader.meta, touchOn)
+        if (pace.stands) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var last = -1L
             var checkedAt = -1L
@@ -521,7 +552,7 @@ private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: Shader
                         checkedAt = now
                     }
                     val frameMs = if (allowed) ShaderClock.frameMs(pace, touch.sinceMs()) else null
-                    clock.moving = frameMs != null
+                    moving(shader, clock, frameMs != null)
                     if (frameMs != null) {
                         // A long gap (a pause) counts as one frame, so nothing jumps.
                         val delta = if (last < 0) frameMs else ShaderClock.step(now - last, frameMs)
@@ -544,10 +575,18 @@ private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: Shader
                     }
                 }
             } finally {
-                clock.moving = false
+                moving(shader, clock, false)
             }
         }
     }
+}
+
+/** Says whether [shader]'s [clock] moves now, there and in [ActiveShaders.moving]. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun moving(shader: LoadedShader, clock: ShaderTime, on: Boolean) {
+    if (clock.moving == on) return
+    clock.moving = on
+    ActiveShaders.moving(shader.name, on)
 }
 
 /** Waits for the next touch on the surface, or [ms] at most (null: as long as it takes). */
@@ -839,6 +878,19 @@ private class ShaderTouch {
         atSeconds = seconds
         uptime = SystemClock.uptimeMillis()
     }
+
+    /** A touch that doesn't reach the shader (`screen.shader-touch` off): only when it came, so a moving shader goes on. */
+    fun seen() {
+        uptime = SystemClock.uptimeMillis()
+    }
+
+    /** As if there was no touch: no place and no finger down. When the last touch came stays. */
+    fun forget() {
+        x = -1f
+        y = -1f
+        atSeconds = -1f
+        pressed = false
+    }
 }
 
 /** A shader ready to draw: compiled, with the uniforms it declares. */
@@ -956,23 +1008,23 @@ private class ShaderInputs(
      * The effect for a surface [w] × [h] px. Null when a uniform can't be set. Only a shader that declares the
      * clock or the touch reads them, so a frame or a touch that can't change a still shader doesn't draw it again.
      * A [hidden] surface (home under a full-screen screen) takes the lean as it is, and isn't drawn again when it changes.
+     * With [touchOn] off (`screen.shader-touch`) the touch isn't read at all: the shader gets what it has before the first
+     * one ([ShaderFrame.untouched]), and a touch doesn't draw it again.
      */
     fun effect(
         w: Float, h: Float, clock: ShaderTime, touch: ShaderTouch, battery: ShaderBattery, corner: WindowCorner,
-        day: ShaderDay? = null, hidden: Boolean = false,
+        day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true,
     ): androidx.compose.ui.graphics.RenderEffect? {
         if (failed) return null
         val seconds = if (uniforms.usesClock) clock.seconds else 0f
-        val touched = uniforms.usesTouch && touch.atSeconds >= 0f
+        val touched = touchOn && uniforms.usesTouch && touch.atSeconds >= 0f
         return try {
             frame.width = w
             frame.height = h
             frame.seconds = seconds
-            frame.touchX = if (touched) touch.x else -1f
-            frame.touchY = if (touched) touch.y else -1f
-            // A still shader is drawn at the touch, and then not again: its age stays 0.
-            frame.touchAge = if (!touched) ShaderFrame.NEVER else if (animated) (seconds - touch.atSeconds).coerceAtLeast(0f) else 0f
-            if (uniforms.usesPressed) frame.pressed = touch.pressed
+            frame.untouched()
+            if (touched) frame.touched(touch.x, touch.y, touch.atSeconds, animated)
+            if (touchOn && uniforms.usesPressed) frame.pressed = touch.pressed
             if (uniforms.usesBattery) frame.battery = battery.level
             if (uniforms.usesCharging) frame.charging = battery.charging
             if (uniforms.usesCorner) frame.corner = corner.of(w, h)

@@ -66,6 +66,7 @@ object WallpaperWriter {
             alwaysDark = config[Keys.THEME_ALWAYS_DARK],
             cellW = cellW,
             cellH = cellH,
+            touch = config[Keys.SHADER_TOUCH],
         )
         if (state == last) return
         // In a new process: the file may hold it already, and then it isn't written and synced again.

@@ -676,6 +676,16 @@ object Keys {
             "northern-lights" to "A one-off: a curtain of colored light falls from the top, once",
         ),
     )
+    /**
+     * Whether a touch reaches shaders: on home, the full-screen screens and the live wallpaper. Off, each is drawn as
+     * before the first touch, and a touch starts no frames for it (ui/tty/TtyShader.kt, ui/wallpaper/ShaderWallpaper.kt).
+     * The Shaders tab sets it.
+     */
+    val SHADER_TOUCH = ConfigKey.Bool(
+        "screen.shader-touch",
+        true,
+        "Shaders react to touch, such as a ripple where you tap.\nOff: a touch changes nothing in a shader"
+    )
     /** A one-off shader that a notification's word plays is drawn over the app in front (shader/ShaderOverApps.kt). Only in a build that has it ([ALL]). The Shaders tab sets it. */
     val SHADER_OVER_APPS = ConfigKey.Bool(
         "screen.shader-over-apps",
@@ -1046,6 +1056,7 @@ object Keys {
         LOG_DIM,
         HOME_STYLE,
         SCREEN_SHADER,
+        SHADER_TOUCH,
         // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) has no setting for it.
         *listOfNotNull(SHADER_OVER_APPS.takeIf { com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS }).toTypedArray(),
         LOG_SPACING,
@@ -1107,7 +1118,7 @@ object Keys {
     /**
      * Settings that the pages of the Settings screen leave out. Only `config` changes them, or a screen
      * of their own (the header's sides: Settings → Header → Arrange the header; a header module's options: its page, a tap on it there; the order of home's pages:
-     * Settings → Widgets → Page order; the shader and where a one-off plays: the Shaders tab).
+     * Settings → Widgets → Page order; the shader, whether shaders react to touch and where a one-off plays: the Shaders tab).
      */
     val CONFIG_ONLY: Set<ConfigKey<*>> = setOf(
         LOG_KEEP_LINES,
@@ -1137,6 +1148,7 @@ object Keys {
         TTY_QUICK_ACTIONS,
         TTY_MENU,
         SCREEN_SHADER,
+        SHADER_TOUCH,
         SHADER_OVER_APPS,
     )
 

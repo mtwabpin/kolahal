@@ -346,6 +346,39 @@ class ShadersScreenTest {
         }
     }
 
+    private fun touchSwitch() = hasTestTag("shader-touch") and isToggleable()
+
+    /**
+     * React to touch is over the list, before None and the groups: on at first, and one tap turns it off and on. It
+     * says what it does and its setting's name. While the search narrows the list it goes, as None does.
+     */
+    @Test
+    fun reactToTouchIsASwitchOverTheList() {
+        needsAndroid13()
+        show()
+        val touch = compose.onNode(touchSwitch())
+        touch.assertIsDisplayed().assertIsOn()
+        compose.onNode(hasTestTag("shader-touch") and hasText("React to touch")).assertExists()
+        compose.onNode(hasTestTag("shader-touch") and hasText(Keys.SHADER_TOUCH.key)).assertExists()
+        compose.onNode(hasTestTag("shader-touch") and hasText("a touch changes nothing in a shader", substring = true)).assertExists()
+        // Over None, and not in the one-off group.
+        val top = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y }
+        assertTrue(top("shader-touch") < top("shader off"))
+        touch.performClick()
+        compose.waitFor("the setting isn't off") { !config[Keys.SHADER_TOUCH] }
+        compose.onNode(touchSwitch()).assertIsOff().performClick()
+        compose.waitFor("the setting isn't on") { config[Keys.SHADER_TOUCH] }
+        compose.onNode(touchSwitch()).assertIsOn()
+        // `config set` changes it too, and the switch follows.
+        config.set(Keys.SHADER_TOUCH, "off")
+        compose.waitFor("the switch doesn't follow") {
+            compose.onAllNodes(touchSwitch()).fetchSemanticsNodes().singleOrNull()
+                ?.config?.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.Off
+        }
+        compose.openSearch("Search shaders", "shader-search").performTextInput("rain")
+        compose.waitFor("it shows while the search narrows the list") { compose.onAllNodes(touchSwitch()).fetchSemanticsNodes().isEmpty() }
+    }
+
     private fun overApps() = hasTestTag("shader-over-apps")
 
     /** Scrolls the list to Play over other apps, under the one-off shaders. */

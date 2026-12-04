@@ -57,6 +57,9 @@ import kotlin.math.exp
  *   still, when something it shows changes.
  * - A touch draws it again only when it reads the touch, at most once a frame; while it moves, its next
  *   frame shows the touch, at once when it waited longer than a touch wants ([WallpaperDraws]).
+ * - With `screen.shader-touch` off ([WallpaperState.touch]) no touch reaches it: it is drawn as before the first one,
+ *   and a touch neither draws it nor hurries or starts its frames. A touch still keeps a moving shader going, as on
+ *   home; a still one that doesn't lean asks Android for no touches ([WallpaperDraws.wantsTouches]).
  * - A shader that crashed it [WallpaperGuard.MAX_TRIES] times in a row isn't tried again until its code
  *   changes: then the page shows alone.
  */
@@ -135,6 +138,17 @@ class ShaderWallpaper : WallpaperService() {
         /** When the last touch came, on the shader's clock; below 0 when there was none. */
         private var touchSeconds = -1f
 
+        /** Where the last touch was, in px, and whether a finger is down. */
+        private var touchX = -1f
+        private var touchY = -1f
+        private var down = false
+
+        /** Whether it asks Android for touches now ([WallpaperDraws.wantsTouches]); null before it first says. */
+        private var touches: Boolean? = null
+
+        /** A touch reaches the shader (`screen.shader-touch`, [WallpaperState.touch]). */
+        private val reaches: Boolean get() = state?.touch != false
+
         private var params = FloatArray(0)
         private var aims = FloatArray(0)
         private var gliding = false
@@ -182,7 +196,6 @@ class ShaderWallpaper : WallpaperService() {
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
             engines += this
-            setTouchEventsEnabled(true)
             load()
         }
 
@@ -205,7 +218,12 @@ class ShaderWallpaper : WallpaperService() {
                 ShaderValues.restore(next.given)
                 if (next.code != before?.code || runtime == null) compile(next)
                 prepare(next)
+                // The setting may change without the code: how often it is drawn goes with it.
+                pace = meta?.let { ShaderClock.Pace.of(it, next.touch) } ?: ShaderClock.Pace.DEFAULT
             }
+            // Turned off, the last touch goes: turned on again, the shader starts as if never touched.
+            if (!reaches) forgetTouch()
+            askForTouches()
             aim(now = next?.name != before?.name)
             if (WallpaperDraws.colorsChange(before, wasDark, next, dark)) notifyColorsChanged()
             if (seen) restart() else draw()
@@ -225,12 +243,33 @@ class ShaderWallpaper : WallpaperService() {
                 guard.proven()
                 return
             }
-            meta = ShaderMeta.parse(next.code).also { pace = ShaderClock.Pace.of(it) }
+            meta = ShaderMeta.parse(next.code).also { pace = ShaderClock.Pace.of(it, next.touch) }
             main.removeCallbacks(proven)
             main.postDelayed(proven, PROVEN_MS)
         }
 
         private val proven = Runnable { guard.proven() }
+
+        /** As if there was no touch: no place, no age and no finger down. When the last touch came, for [allowed], stays. */
+        private fun forgetTouch() {
+            lastTouch = -1L
+            touchSeconds = -1f
+            touchX = -1f
+            touchY = -1f
+            down = false
+        }
+
+        /**
+         * Asks Android for touches only while one can change something ([WallpaperDraws.wantsTouches]): with
+         * `screen.shader-touch` off, a still shader that doesn't lean gets none.
+         */
+        private fun askForTouches() {
+            val set = uniforms
+            val wants = WallpaperDraws.wantsTouches(reaches, set?.usesClock == true && !pace.stands, set?.usesTilt == true)
+            if (touches == wants) return
+            touches = wants
+            setTouchEventsEnabled(wants)
+        }
 
         private fun prepare(next: WallpaperState) {
             val shader = runtime ?: return
@@ -346,9 +385,9 @@ class ShaderWallpaper : WallpaperService() {
             val set = uniforms ?: return
             if (!seen) return
             val ok = (set.usesClock || set.usesTilt) && allowed()
-            // One that moves only with the touch waits for one.
+            // One that moves only with the touch waits for one; with no touch reaching it, it never moves.
             val paced = set.usesClock && ok && ShaderClock.frameMs(pace, sinceTouch()) != null
-            settled = set.usesClock && ok && !paced
+            settled = set.usesClock && ok && !paced && !pace.stands
             if ((paced || gliding) && !moving) loop(drawn = true)
             if (set.usesTilt && ok) startTilt()
         }
@@ -397,7 +436,7 @@ class ShaderWallpaper : WallpaperService() {
             draw()
             if (!gliding && next == null) {
                 moving = false
-                settled = going && uniforms?.usesClock == true
+                settled = going && uniforms?.usesClock == true && !pace.stands
                 return
             }
             frameEvery = every
@@ -414,31 +453,37 @@ class ShaderWallpaper : WallpaperService() {
 
         override fun onTouchEvent(event: MotionEvent) {
             val uptime = SystemClock.uptimeMillis()
+            // A touch says that someone is looking ([allowed]), also when it doesn't reach the shader.
             touchedAt = uptime
-            lastTouch = uptime
-            frame.touchX = event.x
-            frame.touchY = event.y
-            frame.pressed = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
-            touchSeconds = frame.seconds
+            if (reaches) {
+                lastTouch = uptime
+                touchX = event.x
+                touchY = event.y
+                down = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+                touchSeconds = frame.seconds
+            }
             val set = uniforms ?: return
             if (!seen) return
             // A shader that stopped moving, or a sensor that stopped, starts again at a touch, if the phone allows it.
-            if (WallpaperDraws.touchAsks(set.usesClock, set.usesTilt, gravity != null, moving, uptime - askedAt, settled)) {
+            // One that never moves without a touch reaching it isn't started.
+            val clocked = set.usesClock && !pace.stands
+            if (WallpaperDraws.touchAsks(clocked, set.usesTilt, gravity != null, moving, uptime - askedAt, settled)) {
                 askedAt = uptime
                 settled = false
                 if (allowed()) {
-                    if (set.usesClock && !moving) loop(drawn = false)
+                    if (clocked && !moving) loop(drawn = false)
                     if (set.usesTilt) startTilt()
                 }
             }
-            // A loop that sleeps longer than a touch wants draws its next frame at the screen's next one.
+            // A loop that sleeps longer than a touch wants draws its next frame at the screen's next one. Never when
+            // no touch reaches it ([ShaderClock.Pace.touch]).
             if (WallpaperDraws.touchHurries(pace, moving, frameEvery)) {
                 frameEvery = ShaderClock.frameMs(pace, 0L) ?: FRAME_MS
                 val choreographer = Choreographer.getInstance()
                 choreographer.removeFrameCallback(this)
                 choreographer.postFrameCallback(this)
             }
-            if (WallpaperDraws.touchDraws(set.usesTouch, set.usesPressed, moving) && !drawPending) {
+            if (WallpaperDraws.touchDraws(set.usesTouch, set.usesPressed, moving, reaches) && !drawPending) {
                 drawPending = true
                 Choreographer.getInstance().postFrameCallback(drawNext)
             }
@@ -506,11 +551,10 @@ class ShaderWallpaper : WallpaperService() {
             frame.charging = if (charging) 1f else 0f
             frame.tiltX = tilt.x
             frame.tiltY = tilt.y
-            frame.touchAge = when {
-                touchSeconds < 0f -> ShaderFrame.NEVER
-                meta?.animated == true -> (frame.seconds - touchSeconds).coerceAtLeast(0f)
-                else -> 0f
-            }
+            // As before the first touch, also whenever no touch reaches it (`screen.shader-touch` off).
+            frame.untouched()
+            if (reaches && touchSeconds >= 0f) frame.touched(touchX, touchY, touchSeconds, meta?.animated == true)
+            frame.pressed = reaches && down
             val drawn = runCatching {
                 set.set(frame) { params.getOrElse(it) { 0f } }
                 canvas.drawRect(0f, 0f, w, h, paint)
@@ -639,9 +683,19 @@ internal object WallpaperDraws {
 
     /**
      * A touch draws it again when it reads the touch ([readsTouch]: `touch` or `touchAge`) or the finger
-     * ([readsPressed]). While it is [moving], its next frame shows the touch, and the touch draws nothing.
+     * ([readsPressed]). While it is [moving], its next frame shows the touch, and the touch draws nothing. Nor does
+     * a touch that doesn't reach it ([reaches] false: `screen.shader-touch` off).
      */
-    fun touchDraws(readsTouch: Boolean, readsPressed: Boolean, moving: Boolean): Boolean = !moving && (readsTouch || readsPressed)
+    fun touchDraws(readsTouch: Boolean, readsPressed: Boolean, moving: Boolean, reaches: Boolean = true): Boolean =
+        reaches && !moving && (readsTouch || readsPressed)
+
+    /**
+     * Whether the wallpaper asks Android for touches: while a touch [reaches] the shader (`screen.shader-touch`), as it
+     * always did; otherwise only for what a touch still does, saying that someone is looking ([ShaderClock.moves]), so a
+     * shader that moves with the clock ([movesWithClock]) or one that [leans] goes on. A still shader that doesn't lean
+     * gets none.
+     */
+    fun wantsTouches(reaches: Boolean, movesWithClock: Boolean, leans: Boolean): Boolean = reaches || movesWithClock || leans
 
     /**
      * A touch asks the phone whether it may move ([ShaderClock.moves]) when a shader that moves with the clock

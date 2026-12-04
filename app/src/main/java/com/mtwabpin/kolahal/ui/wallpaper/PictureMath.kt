@@ -137,10 +137,7 @@ object PictureMath {
         cols = 0
         left = 0
         seconds = look.time
-        touchX = -1f
-        touchY = -1f
-        touchAge = ShaderFrame.NEVER
-        pressed = false
+        untouched()
         battery = look.battery
         charging = if (look.charging) 1f else 0f
         tiltX = 0f

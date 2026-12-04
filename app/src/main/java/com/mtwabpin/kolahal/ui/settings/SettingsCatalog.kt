@@ -407,7 +407,7 @@ internal val SCREEN_ROWS = listOf(
         R.drawable.ic_shader,
         Screen.SHADERS,
         after = null,
-        words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps",
+        words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_TOUCH.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps react to touch",
     ),
 ) + headerModuleRows()
 
