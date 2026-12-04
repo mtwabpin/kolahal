@@ -494,7 +494,8 @@ this phone.
   on a =TextField= or =SecureTextField= without =TextFieldDefaults.roundedShape= and =fieldColors()=;
   a row or tab bar of your own is left to review. A page's frequent actions go at the bottom, within
   reach of a thumb, and the top keeps the title: a =FlexibleBottomAppBar= as in the Feeds window
-  and Arrange widgets (Close gaps and Add widget; the Remove target takes its place during a drag).
+  and Arrange widgets (Close gaps and Add widget; the Remove target takes its place during a drag),
+  or a row of the page's buttons as in the tour (Back and Skip at the start, Next at the end).
 
 ** Keeping a pull request out of others' way
 

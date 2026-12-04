@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -91,6 +91,8 @@ internal val TOUR_CHECKS =
  * - A page with settings shows a small home screen above them that follows each choice
  *   (TourPreviews.kt).
  * - Everything it sets is also in Settings. The other permissions are in the setup checklist.
+ * - Its buttons are at the bottom, within reach of a thumb ([TourBar]): Back and Skip at the start
+ *   (Skip alone on the first page, none on the last), Next at the end.
  */
 @Composable
 fun OnboardingScreen(vm: TerminalViewModel) {
@@ -117,45 +119,38 @@ fun OnboardingScreen(vm: TerminalViewModel) {
     GuiTheme {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 32.dp, end = 8.dp)
-                        .heightIn(min = 48.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    if (!last) TextButton(
-                        shapes = ButtonDefaults.shapes(),
-                        onClick = vm::closeScreen,
-                        modifier = Modifier.testTag("tour-skip")
-                    ) { Text("Skip") }
-                }
-            },
+            // The room the top had when Skip was there: the pages start where they did.
+            topBar = { Spacer(Modifier.fillMaxWidth().height(80.dp)) },
             bottomBar = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
+                TourBar(
+                    Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 16.dp),
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (pager.currentPage > 0) TextButton(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = { go(pager.currentPage - 1) },
-                            modifier = Modifier.testTag("tour-back")
-                        ) { Text("Back") }
-                    }
-                    PageDots(pager.currentPage, pages.size)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    start = {
+                        // Back, then Skip beside it; on the first page Skip has Back's place. No Skip on the last.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (pager.currentPage > 0) TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { go(pager.currentPage - 1) },
+                                modifier = Modifier.testTag("tour-back")
+                            ) { Text("Back") }
+                            if (!last) TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = vm::closeScreen,
+                                modifier = Modifier.testTag("tour-skip")
+                            ) { Text("Skip") }
+                        }
+                    },
+                    dots = { PageDots(pager.currentPage, pages.size) },
+                    end = {
                         Button(
                             shapes = ButtonDefaults.shapes(),
                             onClick = { if (last) vm.closeScreen() else go(pager.currentPage + 1) },
                             modifier = Modifier.testTag("tour-next"),
                         ) { Text(if (last) "Start" else "Next") }
-                    }
-                }
+                    },
+                )
             },
         ) { padding ->
             // Pages change only with Next and Back. The previews use swipes (the log's lines, the
@@ -180,6 +175,36 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                     TourPage.DONE -> Done(vm)
                 }
             }
+        }
+    }
+}
+
+/**
+ * The tour's bottom bar: [start] (Back and Skip) at the start, [end] (Next) at the end, and [dots]
+ * in the middle of the screen, so they stay put from page to page. When Back and Skip are too wide
+ * for that (a narrow screen, large text), the dots move along to just after them.
+ */
+@Composable
+private fun TourBar(
+    modifier: Modifier,
+    start: @Composable () -> Unit,
+    dots: @Composable () -> Unit,
+    end: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(start, dots, end), modifier = modifier) { (s, d, e), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        val next = e.first().measure(loose)
+        val page = d.first().measure(loose)
+        val left = s.first().measure(loose.copy(maxWidth = (width - next.width - page.width).coerceAtLeast(0)))
+        val height = maxOf(left.height, page.height, next.height).coerceAtLeast(constraints.minHeight)
+        layout(width, height) {
+            val room = width - next.width - left.width - page.width
+            val x = if (room < 0) left.width
+            else ((width - page.width) / 2).coerceIn(left.width, left.width + room)
+            left.placeRelative(0, (height - left.height) / 2)
+            page.placeRelative(x, (height - page.height) / 2)
+            next.placeRelative(width - next.width, (height - next.height) / 2)
         }
     }
 }
