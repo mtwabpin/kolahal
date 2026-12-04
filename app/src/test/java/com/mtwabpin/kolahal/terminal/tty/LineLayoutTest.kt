@@ -598,3 +598,9 @@ class LineLayoutTest {
         const val MIN = LineLayout.MIN_COLS
     }
 }
+
+/** The target on the cell [col], [row] (the first that covers it), else the line. */
+internal fun CellBlock.hitAt(col: Int, row: Int): Target =
+    targets.firstOrNull { t ->
+        t.rects.any { col >= it.col && col < it.col + it.cols && row >= it.row && row < it.row + it.rows }
+    }?.target ?: Target.Line

@@ -163,23 +163,4 @@ object PromptCells {
     /** The cells a cluster takes in the prompt: a tab or a character that takes none still takes one, so the cursor can be on it. */
     private fun shown(text: String, start: Int, end: Int): Int =
         if (text[start] == '\t') 1 else CellWidth.width(text, start, end).coerceAtLeast(1)
-
-    /**
-     * The character index a tap on column [col] of the text area means, with the text scrolled to
-     * [first]: the cluster under it, or the end of the text past it. A tap on a cluster's right
-     * half goes after it, as in a text field.
-     */
-    fun offsetAt(text: String, col: Int, first: Int, half: Boolean = false): Int {
-        val target = col + first
-        var at = 0
-        var i = 0
-        while (i < text.length) {
-            val e = CellWidth.clusterEnd(text, i)
-            val cells = shown(text, i, e)
-            if (target < at + cells) return if (half && cells == 1) e else i
-            at += cells
-            i = e
-        }
-        return text.length
-    }
 }

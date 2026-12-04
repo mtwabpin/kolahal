@@ -270,7 +270,6 @@ data class Scramble(val seed: Long) {
         const val SOURCE = 2L
         const val TIME = 3L
         const val APP = 4L
-        const val FOUND = 5L
         const val COUNT = 7L
         const val DAY = 8L
 

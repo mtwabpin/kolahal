@@ -263,9 +263,6 @@ class HomeCellsTest {
         val first = PromptCells.scroll(text, text.length, width, 0)
         val cells = PromptCells.row(text, text.length, text.length, cursor = true, first = first, cols = 20, keyBarOn = false)
         assertTrue(cells.text(), cells.text().startsWith("$ " + text.substring(first)))
-        // A tap's column back to the text.
-        assertEquals(first + 2, PromptCells.offsetAt(text, 2, first))
-        assertEquals(text.length, PromptCells.offsetAt(text, 40, first))
     }
 
     @Test

@@ -8,9 +8,6 @@ import kotlin.math.max
 
 /** Something on a block that can be tapped, and the cells it covers: one rectangle, or one per row of a link that wraps. */
 class CellTarget(val target: Target, val rects: List<CellRect>) {
-    fun contains(col: Int, row: Int): Boolean =
-        rects.any { col >= it.col && col < it.col + it.cols && row >= it.row && row < it.row + it.rows }
-
     override fun toString() = "$target at $rects"
 }
 
@@ -26,12 +23,6 @@ class CellTarget(val target: Target, val rects: List<CellRect>) {
 class CellBlock(val grid: CellBuffer, val targets: List<CellTarget>, val foldedRows: Int = 0, val foldedApps: Int = 0) {
     val cols: Int get() = grid.cols
     val rows: Int get() = grid.rows
-
-    /** The target in the cell [col], [row], or null for the line itself. */
-    fun targetAt(col: Int, row: Int): CellTarget? = targets.firstOrNull { it.contains(col, row) }
-
-    /** What a tap on the cell [col], [row] does: its target, else the line. */
-    fun hitAt(col: Int, row: Int): Target = targetAt(col, row)?.target ?: Target.Line
 
     /**
      * What a tap at [x], [y] (pixels from the block's first cell) does, on cells [cellW] × [cellH]
