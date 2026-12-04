@@ -40,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -722,6 +723,44 @@ class HomeScreenTest {
         compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_UP, "echo $mark") }
         swipe()
         compose.waitUntil(5_000) { ran() }
+    }
+
+    /**
+     * gesture.swipe-down runs on the prompt line too, as on the header: a swipe down runs it, a swipe
+     * up does not, the typed text stays, and none turns it off.
+     */
+    @Test
+    fun swipeDownOnThePromptRunsTheSwipeDownGesture() {
+        val logs = LogRepository.get(app)
+        val mark = "swiped down ${System.nanoTime()}"
+        // A command, not the shade: the test can't see the shade, and must not leave it open.
+        config.set(Keys.GESTURE_SWIPE_DOWN, "echo $mark")
+        val vm = show(360.dp, 700.dp)
+        fun count() = logs.recent(50).count { it.text == mark }
+        fun swipe(down: Boolean) = compose.onNodeWithTag("prompt-quick").performTouchInput {
+            if (down) swipeDown(startY = 1f, endY = 1f + 120.dp.toPx(), durationMillis = 200)
+            else swipeUp(startY = height - 1f, endY = height - 1f - 120.dp.toPx(), durationMillis = 200)
+        }
+
+        // A swipe up is gesture.swipe-up's (none here), not this one's.
+        swipe(down = false)
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(0, count())
+
+        // With text typed, the swipe runs it, and the text stays.
+        type(vm, "ab")
+        swipe(down = true)
+        compose.waitUntil(5_000) { count() == 1 }
+        compose.runOnIdle { assertEquals("ab", vm.input.text) }
+
+        // None: the line has no detector for it, and nothing runs.
+        compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_DOWN, "none") }
+        compose.waitForIdle()
+        swipe(down = true)
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(1, count())
     }
 
     /** Pinching the log sets the font size and keeps it (the toast saying so can't be seen from here). */

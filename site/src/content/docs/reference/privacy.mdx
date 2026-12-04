@@ -200,7 +200,7 @@ Permissions declared in the manifest:
 | `FOREGROUND_SERVICE` | a script runs at its daily time in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
 | `POST_NOTIFICATIONS` | notifications from scripts and feeds. Android 13 and newer asks for this when the app runs |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
-| `EXPAND_STATUS_BAR` | swiping down on the header (or `shade`) pulls down the notification shade |
+| `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
 | `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it |
 | `PACKAGE_USAGE_STATS` | Usage Access, which you grant in Settings: accurate unlock counts, `usage` screen time, the screen time that [shaders can follow](/scripting/shaders/#values-to-follow) and `tty top` |
 | `ACCESS_NOTIFICATION_POLICY` | lists Kolahal on the Do Not Disturb access page, for `dnd`, `ring silent` and scripts with `@uses dnd`. You still have to grant it |

@@ -54,7 +54,7 @@ notifs log off         # stop logging notifications at all; notifs log on to res
 notifs clear           # dismiss everything and clear the list
 ```
 
-To open the notification shade, swipe down on the header (see [Gestures](/guides/gestures/)).
+To open the notification shade, swipe down on the header or the prompt (see [Gestures](/guides/gestures/)).
 
 While Kolahal has access, scripts can read recent notifications with
 [`notifications.recent(n)`](/scripting/api/#notificationsrecentn). A script can also run when a

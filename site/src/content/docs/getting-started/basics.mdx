@@ -451,7 +451,7 @@ In the TTY style they read `mem 67%`, `disk 41G`, `↓1.2M ↑40K` and `34°C`. 
 If the modules don't fit, Kolahal leaves some out, starting from the middle: first the left side's last module, then the right side's
 first module. So the outermost modules (by default, the time and the battery) stay longest.
 
-Swipe down on the header to pull down the notification shade. This is a [gesture](/guides/gestures/) you can change.
+Swipe down on the header or the prompt to pull down the notification shade. This is a [gesture](/guides/gestures/) you can change.
 
 The header is off at first. Turn on **Show the header** (`header.show`) in **Settings → Header**, which shows a preview of the top of
 the home screen while you change it. When the header is off, the pinned header and the log start at the top, and you open
@@ -527,6 +527,7 @@ config reset keybar.row1      # back to the default row
   when you press Home, come back from an app or unlock the phone.
 - Pinch the log to change the text size (`font.size`, 10–24). When you let go, a short message shows the new size.
 - Double-tap empty log space to lock the screen, once you turn on the screen lock (`allow lock`). See [Gestures](/guides/gestures/#locking-needs-an-accessibility-service).
+- Swipe down on the prompt to pull down the notification shade, as on the header (`gesture.swipe-down`).
 - Swiping up on the prompt does nothing until you set it. For example, `config set gesture.swipe-up apps` opens the app grid.
   See [Gestures](/guides/gestures/).
 

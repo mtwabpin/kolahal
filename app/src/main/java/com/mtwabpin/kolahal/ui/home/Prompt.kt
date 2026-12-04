@@ -63,9 +63,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
@@ -96,6 +94,28 @@ internal object PromptEnds {
     fun extra(hidden: Int, pad: Int, gap: Int): Int =
         if (hidden > 0) (hidden + gap - pad).coerceAtLeast(0) else 0
 }
+
+/**
+ * The prompt line's vertical swipes, in both styles: one that ends more than 48 dp up runs [onUp]
+ * (`gesture.swipe-up`), one that ends more than 48 dp down runs [onDown] (`gesture.swipe-down`).
+ * A null action means it is set to none; with both null no detector is added, so nothing can misfire. The
+ * line's taps, and dragging along the text to move the cursor or select, are not vertical drags,
+ * so they work as before.
+ */
+internal fun Modifier.promptSwipes(onUp: (() -> Unit)?, onDown: (() -> Unit)?): Modifier =
+    if (onUp == null && onDown == null) this else pointerInput(onUp, onDown) {
+        var total = 0f
+        detectVerticalDragGestures(
+            onDragStart = { total = 0f },
+            onDragEnd = {
+                val swipe = 48.dp.toPx()
+                when {
+                    total < -swipe -> onUp?.invoke()
+                    total > swipe -> onDown?.invoke()
+                }
+            },
+        ) { _, dy -> total += dy }
+    }
 
 /**
  * [extra] more pixels of room before the content ([atStart]) or after it, inside what comes before
@@ -129,14 +149,11 @@ internal fun Prompt(
     onQuick: () -> Unit,
     onToggleKeyBar: () -> Unit,
     onTapPrompt: () -> Unit,
+    /** `gesture.swipe-up` on the line, or null when none is set. */
+    onSwipeUp: (() -> Unit)?,
+    /** `gesture.swipe-down` on the line, or null when none is set. */
+    onSwipeDown: (() -> Unit)?,
 ) {
-    val configVersion by vm.config.version.collectAsStateWithLifecycle()
-    val swipeUpOn = remember(configVersion) {
-        vm.config[Keys.GESTURE_SWIPE_UP].trim().lowercase() !in setOf(
-            "",
-            "none"
-        )
-    }
     val promptStyle = Term.promptText.copy(fontSize = (Term.fontSize + 2).sp)
     // Use drawn icons, like the header does. As text, ✕ and ⌨ come from a fallback symbol font
     // and look hand-drawn.
@@ -180,17 +197,10 @@ internal fun Prompt(
                 val y = it.positionInWindow().y.roundToInt()
                 placed = IntRect(x, y, x + it.size.width, y + it.size.height)
             }
-            // Swipe up on the prompt line runs gesture.swipe-up. When it is none (the default), the
-            // detector is not added at all, so it cannot misfire.
-            .then(
-                if (!swipeUpOn) Modifier else Modifier.pointerInput(Unit) {
-                    var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = { if (total < -48.dp.toPx()) vm.onGesture(Keys.GESTURE_SWIPE_UP) },
-                    ) { _, dy -> total += dy }
-                },
-            )
+            // A swipe up on the prompt line runs gesture.swipe-up, a swipe down gesture.swipe-down
+            // (as on the header). Only on the line itself: the navigation bar under it is padding
+            // outside it. With both set to none the detector is not added at all, so it cannot misfire.
+            .promptSwipes(onSwipeUp, onSwipeDown)
             .clickable(onClick = onTapPrompt)
             // The vertical space comes from [height] (centered), so small values really make the line
             // shorter. There is no end padding: the ⌨ target reaches the screen edge and pads its own icon.
