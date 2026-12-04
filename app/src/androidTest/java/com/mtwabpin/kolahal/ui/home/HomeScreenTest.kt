@@ -438,6 +438,12 @@ class HomeScreenTest {
         compose.onNodeWithTag("prompt-quick").performClick()
         compose.onNodeWithText("Quick actions").assertIsDisplayed()
         compose.onNodeWithText("Unlocks this week").assertIsDisplayed()
+        // The most used rows are at the bottom, nearest the thumb, and show at once: Settings last.
+        compose.onNodeWithText("Notifications").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        val notifications = compose.onNodeWithText("Notifications").getUnclippedBoundsInRoot()
+        val settings = compose.onNodeWithText("Settings").getUnclippedBoundsInRoot()
+        assertTrue("Settings at ${settings.top}, Notifications at ${notifications.top}", settings.top > notifications.top)
     }
 
     /** A tap on a quick action runs it and closes the sheet: Unlocks this week runs `unlocks 7`. */

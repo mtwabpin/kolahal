@@ -67,6 +67,9 @@ private val ACTION_HEIGHT = 48.dp
  *
  * It is a dialog, so Back, focus and TalkBack treat it as one. A tap outside it closes it. Keys:
  * ↑ and ↓ move between the actions (the one focused is inverse), Enter runs it, Esc closes.
+ *
+ * The quick actions ([ActionMenu.quick]) keep the top border, with the title, in place and open
+ * showing the end of the box, where the most used actions are; ↑ with none focused starts there.
  */
 @Composable
 internal fun TtySheet(menu: ActionMenu, onDismiss: () -> Unit) {
@@ -75,15 +78,21 @@ internal fun TtySheet(menu: ActionMenu, onDismiss: () -> Unit) {
         val n = menu.actions.size
         when (key) {
             Key.DirectionDown -> focused = if (n == 0) -1 else (focused + 1).coerceAtMost(n - 1)
-            Key.DirectionUp -> focused = if (n == 0) -1 else (focused - 1).coerceAtLeast(0)
+            Key.DirectionUp -> focused = when {
+                n == 0 -> -1
+                menu.quick && focused < 0 -> n - 1
+                else -> (focused - 1).coerceAtLeast(0)
+            }
             Key.Enter, Key.NumPadEnter -> menu.actions.getOrNull(focused)?.let { onDismiss(); it.run() } ?: return@TtyDialog false
             else -> return@TtyDialog false
         }
         true
-    }) { frame ->
-        val rows = remember(menu, frame, focused) {
+    }, pinned = { frame -> if (menu.quick) TitleBorder(menu.title, frame) }, fromBottom = menu.quick) { frame ->
+        val all = remember(menu, frame, focused) {
             SheetCells.sheet(menu.title, menu.detail, menu.url, menu.actions.map { it.label to it.destructive }, frame.cols, focused)
         }
+        // The quick actions' top border is pinned above.
+        val rows = if (menu.quick) all.drop(1) else all
         val actionHeight = with(LocalDensity.current) { ACTION_HEIGHT.roundToPx() }
         var detailShown = false
         for (row in rows) when (row.kind) {
@@ -107,14 +116,20 @@ internal fun TtySheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 )
             }
 
-            SheetCells.Kind.BORDER -> if (row === rows.first()) {
-                TtyBand(row.cells, frame.cellH, Modifier.semantics {
-                    heading()
-                    text = AnnotatedString(menu.title)
-                })
-            } else TtyBand(row.cells, frame.cellH)
+            SheetCells.Kind.BORDER -> if (row === all.first()) TitleBorder(menu.title, frame)
+            else TtyBand(row.cells, frame.cellH)
         }
     }
+}
+
+/** A sheet's top border with its [title] ([SheetCells.top]), read as the sheet's heading. */
+@Composable
+private fun TitleBorder(title: String, frame: TtyFrame) {
+    val top = remember(title, frame) { SheetCells.top(title, frame.cols) }
+    TtyBand(top, frame.cellH, Modifier.semantics {
+        heading()
+        text = AnnotatedString(title)
+    })
 }
 
 /**
@@ -202,9 +217,17 @@ internal fun TtySecretSheet(
  * A dialog of the grid's parts at the bottom of the screen, on the theme's background, at most 90 %
  * of the screen tall (its rows scroll past that). A tap outside it, Back or Esc closes it; [onKey]
  * gets the other keys first and says whether it used them. It hides the bars that home hides ([DialogBars]).
+ * [pinned] stays at the top of the box while the rest scrolls; with [fromBottom] the rest opens
+ * showing its end.
  */
 @Composable
-private fun TtyDialog(onDismiss: () -> Unit, onKey: (Key) -> Boolean, content: @Composable ColumnScope.(TtyFrame) -> Unit) {
+private fun TtyDialog(
+    onDismiss: () -> Unit,
+    onKey: (Key) -> Boolean,
+    pinned: @Composable ColumnScope.(TtyFrame) -> Unit = {},
+    fromBottom: Boolean = false,
+    content: @Composable ColumnScope.(TtyFrame) -> Unit,
+) {
     val grid = rememberTtyGrid()
     val keyFocus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -238,7 +261,6 @@ private fun TtyDialog(onDismiss: () -> Unit, onKey: (Key) -> Boolean, content: @
                                 }
                             }
                         }
-                        .verticalScroll(rememberScrollState())
                         .focusRequester(keyFocus)
                         .onKeyEvent { e ->
                             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -249,7 +271,15 @@ private fun TtyDialog(onDismiss: () -> Unit, onKey: (Key) -> Boolean, content: @
                         }
                         .focusable(),
                 ) {
-                    content(frame)
+                    pinned(frame)
+                    // The rows under [pinned] scroll; with [fromBottom] they open showing their end.
+                    Column(
+                        Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState(), reverseScrolling = fromBottom),
+                    ) {
+                        content(frame)
+                    }
                 }
             }
         }

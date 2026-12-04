@@ -95,45 +95,41 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
         if (taps.allow("pin:$name")) host.runScriptNamed(name)
     }
 
-    /** Everything the header offers, as a list at the bottom of the screen. */
+    /**
+     * Everything the header offers, as a list at the bottom of the screen, top to bottom. The most
+     * used rows come last, nearest the thumb: Settings right above the navigation bar, Notifications
+     * above it. The sheet opens showing this end of the list.
+     */
     fun quickActions(): List<LogAction> = buildList {
         // Use the header's icons where it has them (battery and network as the header shows them now).
         fun icon(id: Int) = ActionIcon.Drawable(id)
         val s = host.status
-        add(
-            LogAction(
-                "Settings",
-                icon = icon(R.drawable.ic_settings)
-            ) { host.openScreen(Screen.SETTINGS) })
-        add(
-            LogAction(
-                "Notifications",
-                icon = icon(R.drawable.ic_notifications)
-            ) { host.expandNotifications() })
-        add(
-            LogAction(
-                "Alarms & clock",
-                icon = icon(R.drawable.ic_alarm)
-            ) { onHeaderTap(HeaderTarget.ALARM) })
-        add(
-            LogAction(
-                "Battery",
-                icon = s.batteryPct?.let { ActionIcon.Battery(it, s.charging) }) {
-                onHeaderTap(
-                    HeaderTarget.BATTERY
-                )
-            })
-        val net = when (s.network) {
-            "wifi" -> icon(R.drawable.ic_wifi)
-            "offline" -> ActionIcon.Drawable(R.drawable.ic_cloud_off, alert = true)
-            else -> icon(R.drawable.ic_signal)
+        if (com.mtwabpin.kolahal.BuildConfig.LOCK_SERVICE) {
+            add(
+                LogAction(
+                    "Lock screen",
+                    icon = icon(R.drawable.ic_lock)
+                ) { if (!com.mtwabpin.kolahal.gesture.LockService.lock()) host.runCommand("lock") })
         }
-        add(LogAction("Network", icon = net) { onHeaderTap(HeaderTarget.NETWORK) })
-        add(LogAction("Unlocks this week", icon = icon(R.drawable.ic_lock_open)) {
-            onHeaderTap(
-                HeaderTarget.UNLOCKS
-            )
-        })
+        add(
+            LogAction(
+                "Scripts",
+                icon = icon(R.drawable.ic_code)
+            ) { host.openScreen(Screen.SCRIPTS) })
+        // Every feed's items, as `gui feeds` shows them; the subscriptions are in its Settings.
+        add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openWindow(GuiWindow.FEEDS) })
+        // Turns home to the widgets page itself, as `widgets page` does; Widgets below arranges them.
+        if (host.widgetsPage) add(
+            LogAction(
+                "Widgets page",
+                icon = icon(R.drawable.ic_widgets)
+            ) { host.showWidgetsPage() })
+        add(
+            LogAction(
+                "Widgets",
+                icon = icon(R.drawable.ic_widgets)
+            ) { host.openScreen(Screen.WIDGETS) })
+        add(LogAction("Apps", icon = icon(R.drawable.ic_apps)) { host.runCommand("apps") })
         host.profiles.filter { (it.kind == ProfileKind.WORK || it.kind == ProfileKind.PRIVATE) && com.mtwabpin.kolahal.apps.PrivateSpace.shows(it) }
             .forEach { p ->
                 val cmd = if (p.kind == ProfileKind.PRIVATE) "private" else "work"
@@ -148,32 +144,40 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
                     },
                 )
             }
-        add(LogAction("Apps", icon = icon(R.drawable.ic_apps)) { host.runCommand("apps") })
-        add(
-            LogAction(
-                "Widgets",
-                icon = icon(R.drawable.ic_widgets)
-            ) { host.openScreen(Screen.WIDGETS) })
-        // Arrange widgets above; this one turns home to the page itself, as `widgets page` does.
-        if (host.widgetsPage) add(
-            LogAction(
-                "Widgets page",
-                icon = icon(R.drawable.ic_widgets)
-            ) { host.showWidgetsPage() })
-        // Every feed's items, as `gui feeds` shows them; the subscriptions are in its Settings.
-        add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openWindow(GuiWindow.FEEDS) })
-        add(
-            LogAction(
-                "Scripts",
-                icon = icon(R.drawable.ic_code)
-            ) { host.openScreen(Screen.SCRIPTS) })
-        if (com.mtwabpin.kolahal.BuildConfig.LOCK_SERVICE) {
-            add(
-                LogAction(
-                    "Lock screen",
-                    icon = icon(R.drawable.ic_lock)
-                ) { if (!com.mtwabpin.kolahal.gesture.LockService.lock()) host.runCommand("lock") })
+        add(LogAction("Unlocks this week", icon = icon(R.drawable.ic_lock_open)) {
+            onHeaderTap(
+                HeaderTarget.UNLOCKS
+            )
+        })
+        val net = when (s.network) {
+            "wifi" -> icon(R.drawable.ic_wifi)
+            "offline" -> ActionIcon.Drawable(R.drawable.ic_cloud_off, alert = true)
+            else -> icon(R.drawable.ic_signal)
         }
+        add(LogAction("Network", icon = net) { onHeaderTap(HeaderTarget.NETWORK) })
+        add(
+            LogAction(
+                "Battery",
+                icon = s.batteryPct?.let { ActionIcon.Battery(it, s.charging) }) {
+                onHeaderTap(
+                    HeaderTarget.BATTERY
+                )
+            })
+        add(
+            LogAction(
+                "Alarms & clock",
+                icon = icon(R.drawable.ic_alarm)
+            ) { onHeaderTap(HeaderTarget.ALARM) })
+        add(
+            LogAction(
+                "Notifications",
+                icon = icon(R.drawable.ic_notifications)
+            ) { host.expandNotifications() })
+        add(
+            LogAction(
+                "Settings",
+                icon = icon(R.drawable.ic_settings)
+            ) { host.openScreen(Screen.SETTINGS) })
     }
 
     /** Resuming is harmless, so it runs at once. Pausing needs a second tap, on the logged line. */
