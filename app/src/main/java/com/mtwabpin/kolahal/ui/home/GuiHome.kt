@@ -155,11 +155,6 @@ internal fun GuiHome(
     selector: @Composable () -> Unit,
     /** The key bar's rows; home shows and hides them under the prompt (`keybar.show`, `keybar.auto`). */
     keyBar: @Composable () -> Unit,
-    /**
-     * Draws the log in place of the list here, or null for this one. Home on the grid has a body
-     * of its own ([com.mtwabpin.kolahal.ui.tty.TtyHome]), so none passes one now.
-     */
-    logArea: LogArea? = null,
 ) {
     val density = LocalDensity.current
     val indents = rememberLineIndents()
@@ -348,8 +343,7 @@ internal fun GuiHome(
                     .graphicsLayer {
                         alpha = 1f - selectorFade.floatValue
                     }
-                if (logArea != null) logArea(results, swipes, logModifier, resultsModifier)
-                else CompositionLocalProvider(LocalUriHandler provides linkOpener, LocalLogDecode provides (decode ?: scrambleWaves)) {
+                CompositionLocalProvider(LocalUriHandler provides linkOpener, LocalLogDecode provides (decode ?: scrambleWaves)) {
                     if (results != null) LogSearchResults(
                         search = results,
                         timeFormat = timeFormat,
