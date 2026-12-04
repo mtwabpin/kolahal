@@ -9,10 +9,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -357,6 +359,12 @@ class ScriptLibraryScreenTest {
                 )
             ).fetchSemanticsNodes().isNotEmpty()
         }
+        // As on a shared script's sheet, installed is a dimmed button.
+        compose.onNode(
+            hasText("Installed") and hasClickAction() and hasAnyAncestor(
+                hasTestTag("library-sheet-install")
+            )
+        ).assertIsNotEnabled()
         assertEquals(library.code(entry), scripts.byName("countdown")!!.code)
     }
 
