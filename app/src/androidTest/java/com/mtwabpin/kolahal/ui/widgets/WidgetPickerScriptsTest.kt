@@ -134,11 +134,11 @@ class WidgetPickerScriptsTest {
         // The search finds it by its script's name too, and leaves the others out.
         compose.searchList(s.name)
         compose.waitForNode(row)
-        compose.onAllNodesWithText("Nothing matches “${s.name}”.").assertCountEquals(0)
+        compose.onAllNodesWithText("No widget matches “${s.name}”").assertCountEquals(0)
         // The script with a status line has no row, and no row is a Status card.
         for (q in listOf(line.name, "Wpick Line", "status card")) {
             compose.searchList(q)
-            compose.waitForText("Nothing matches “$q”.")
+            compose.waitForText("No widget matches “$q”")
         }
         compose.onAllNodesWithText("Status card", substring = true).assertCountEquals(0)
         compose.searchList("")

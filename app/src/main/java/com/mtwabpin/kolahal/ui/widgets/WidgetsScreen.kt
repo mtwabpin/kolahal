@@ -555,7 +555,7 @@ fun WidgetsScreen(
                     )
                 } else if (panel.isEmpty() && pending.isEmpty()) {
                     EmptyNote(
-                        if (pageOff) "No widgets yet." else "No widgets yet. They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.",
+                        if (pageOff) "No widgets yet" else "No widgets yet. They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.",
                         inset,
                     )
                     Box(inset) {
