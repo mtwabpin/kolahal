@@ -121,6 +121,24 @@ internal class EditorState(
     }
 
     /**
+     * The stored copy of [file] is now [stored], changed elsewhere. One that is the editor's text is its
+     * own save, read back before the save has answered: nothing to say. Without unsaved text the editor
+     * shows the stored copy; with it, the message line says that saving asks.
+     */
+    fun storedChanged(stored: String, file: String) {
+        when {
+            stored == saved -> Unit
+            stored == value.text -> saved = stored
+            !dirty -> {
+                replaceWithStored(stored)
+                message = EditorMessage("$file changed elsewhere: this is how it is now", EditorMessage.Kind.NOTE)
+            }
+
+            else -> message = EditorMessage(CHANGED_NOTE.format(file), EditorMessage.Kind.NOTE)
+        }
+    }
+
+    /**
      * Sets the text and cursor after a change by the user. A changed text becomes an undo step.
      * A change that makes the text grow past the [limit] is not made, and the message line says why.
      */
