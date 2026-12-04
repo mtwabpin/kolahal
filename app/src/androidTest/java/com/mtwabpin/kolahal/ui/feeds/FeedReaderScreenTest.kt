@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -576,6 +579,37 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Alpha 2")
         action("KR Alpha 2", "Save")
         compose.waitFor("saved by its action") { repo.items(feedId = f.id).first { it.title == "KR Alpha 2" }.saved }
+    }
+
+    /**
+     * In a right-to-left layout a swipe right still marks an item read and a swipe left saves it, as
+     * the page's words and a log line's swipes say: right and left are the screen's. The strip's
+     * words are on the side the row moves away from.
+     */
+    @Test
+    fun theSwipesAreTheSameRightToLeft() {
+        val f = feed("KR Quebec", unread = 2)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {})
+            }
+        }
+        compose.waitForText("KR Quebec 2")
+        val place = row("KR Quebec 1").fetchSemanticsNode().boundsInRoot
+        row("KR Quebec 1").performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop + 60.dp.toPx(), 0f))
+        }
+        // Held to the right: the strip says Read, on the left, where the row moved away from.
+        val says = compose.onNode(hasText("Read") and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true)
+        says.assertExists()
+        assertTrue("the strip's words on the left", says.fetchSemanticsNode().boundsInRoot.right < place.center.x)
+        row("KR Quebec 1").performTouchInput { up() }
+        compose.waitFor("read by a swipe right") { stored(f.id, "KR Quebec 1").read }
+        assertTrue("not saved", !stored(f.id, "KR Quebec 1").saved)
+        row("KR Quebec 2").performTouchInput { swipeLeft() }
+        compose.waitFor("saved by a swipe left") { stored(f.id, "KR Quebec 2").saved }
+        assertTrue("still unread", !stored(f.id, "KR Quebec 2").read)
     }
 
     /**

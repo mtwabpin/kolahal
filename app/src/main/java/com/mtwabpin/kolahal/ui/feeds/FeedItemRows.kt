@@ -38,7 +38,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -136,8 +135,9 @@ internal fun openItem(
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
  * - A tap opens it; a long press, [onLongClick], previews it ([FeedItemSheet]).
- * - A swipe to the right (start to end) marks it read, or unread if it is already read; one to the
- *   left saves it for later, or no longer if it is saved ([onToggleSaved]). While the row moves, a
+ * - A swipe to the right marks it read, or unread if it is already read; one to the left saves it
+ *   for later, or no longer if it is saved ([onToggleSaved]). Right and left are the screen's, as the
+ *   finger moves, also in a right-to-left layout, as a log line's swipes are. While the row moves, a
  *   strip under it says what releasing does. Released past a short way ([SHORT_SWIPE_DP]) the row
  *   springs back and then the item changes, so the strip and the row show what was swiped until
  *   the row is in its place: it never slides away.
@@ -170,7 +170,6 @@ internal fun ItemRow(
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val label = if (item.read) "Mark unread" else "Mark read"
     val saveLabel = if (item.saved) "Unsave" else "Save"
     // The newest of each: the gesture is kept for the whole life of the row.
@@ -183,13 +182,14 @@ internal fun ItemRow(
         // At rest nothing is drawn, as under a log line: a pressed row's rounder corners show no
         // color, and a screen reader doesn't read the strip's word with the row.
         if (pulled != 0f) {
-            // Toward the end it marks the item read or unread; toward the start it saves it or no longer.
-            val saving = (pulled < 0f) != rtl
+            // To the right it marks the item read or unread; to the left it saves it or no longer.
+            // The strip's words are on the side the row left uncovered, in either layout direction.
+            val saving = pulled < 0f
             val colors = MaterialTheme.colorScheme
             val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
             else colors.secondaryContainer to colors.onSecondaryContainer
             Row(
-                horizontalArrangement = if (saving) Arrangement.End else Arrangement.Start,
+                horizontalArrangement = if (saving) Arrangement.Absolute.Right else Arrangement.Absolute.Left,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .matchParentSize()
@@ -247,7 +247,7 @@ internal fun ItemRow(
                                     // In a finally, so it also changes when the row is pulled again or leaves the
                                     // screen before it is back.
                                     if (acts) {
-                                        if ((p < 0f) != rtl) toggleSaved() else toggle()
+                                        if (p < 0f) toggleSaved() else toggle()
                                     }
                                 }
                             }
