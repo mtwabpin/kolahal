@@ -85,6 +85,7 @@ nothing while the screen is still.
 | `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
+| `woods` | tall trunks at a wood's edge in mist, with leaves in the top corners and grass below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun. It moves |
 | `contour` | the contour lines of a map, slowly changing; a touch raises a hill. It moves |
 | `hearts` | a [one-off](#one-off-shaders): hearts rise from the bottom of the screen, sway and fade. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-fountain` | a [one-off](#one-off-shaders): hearts burst from one point at the bottom, fan up and out, slow under gravity and fade near the top of their arcs. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
