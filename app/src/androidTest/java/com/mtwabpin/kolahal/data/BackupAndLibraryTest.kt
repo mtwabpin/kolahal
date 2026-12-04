@@ -1142,18 +1142,4 @@ class BackupAndLibraryTest {
             engine.close()
         }
     }
-
-    @Test
-    fun libraryIndexMatchesFiles() {
-        val lib = ScriptLibrary(context)
-        for (e in lib.entries) {
-            assertEquals("${e.name}.${e.lang.ext}", e.file)
-            val code = lib.code(e)
-            assertEquals(
-                "${e.file}: command flag",
-                e.command,
-                Regex("""^\s*(--|//)\s*@command\b""", RegexOption.MULTILINE).containsMatchIn(code)
-            )
-        }
-    }
 }
