@@ -286,9 +286,6 @@ private val CATEGORIES = listOf(
                 Keys.FEEDS_BACKLOG_READ,
             ),
             "Refreshing" to listOf(Keys.FEEDS_WIFI),
-            "New subscriptions" to listOf(
-                Keys.FEEDS_NOTIFY,
-            ),
         ),
     ),
     Category(

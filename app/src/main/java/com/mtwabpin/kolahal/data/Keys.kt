@@ -852,8 +852,6 @@ object Keys {
         false,
         "When you subscribe, the posts already in the feed count as read. Only newer ones are unread"
     )
-    val FEEDS_NOTIFY =
-        ConfigKey.Bool("feeds.notify", false, "Newly added feeds notify about new items")
     val FEEDS_WIFI = ConfigKey.Bool(
         "feeds.wifi",
         false,
@@ -1093,7 +1091,6 @@ object Keys {
         FEEDS_LOG_LINES,
         FEEDS_READ_SHOWN,
         FEEDS_BACKLOG_READ,
-        FEEDS_NOTIFY,
         FEEDS_WIFI,
         WIDGETS_SHOW,
         HOME_PAGES,
@@ -1198,6 +1195,8 @@ object Keys {
         "widgets.height" to "widgets are on the widgets page (widgets.show)",
         "theme.paper" to "the home screen's background is the theme's color; the phone's wallpaper can show behind it (log.wallpaper)",
         "header.media-always" to "what's playing always shows in the pinned header, under the header",
+        // 0.5.32: a feed's own Notifications switch is the one choice.
+        "feeds.notify" to "each feed has its own choice: feed notify <id> on, or Notifications on the feed's sheet",
         // 0.4.16: always on.
         "header.media" to "what's playing always shows in the pinned header, with notification access",
         // 0.4.14: the header is one line, next to the camera.
