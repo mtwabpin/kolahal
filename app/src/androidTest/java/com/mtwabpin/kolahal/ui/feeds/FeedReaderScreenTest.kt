@@ -319,6 +319,18 @@ class FeedReaderScreenTest {
         assertTrue("$hint clear of $chips", hint.bottom <= chips.top)
     }
 
+    /** A feed with a long name has a chip no wider than the screen: its name ends in "…". */
+    @Test
+    fun aLongFeedNameFitsInItsChip() {
+        val title = "KR " + "A long feed name ".repeat(10).trim()
+        val f = feed(title, unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("$title 1")
+        val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val bounds = chip(title).fetchSemanticsNode().boundsInRoot
+        assertTrue("$bounds within $width", bounds.width < width)
+    }
+
     /** Settings opens the Feeds tab ([FeedReaderScreen]'s onSettings), at once. */
     @Test
     fun settingsOpensTheFeedsTab() {

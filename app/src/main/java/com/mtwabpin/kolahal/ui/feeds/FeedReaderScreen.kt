@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -513,7 +514,16 @@ private fun FeedChips(
                     FilterChip(
                         selected = pick == f.id,
                         onClick = { onPick(if (pick == f.id) null else f.id) },
-                        label = { Text(f.displayTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        // A lazy row doesn't limit its items' width: the label has its own limit, so a
+                        // long name ends in "…" and the chip fits on the screen.
+                        label = {
+                            Text(
+                                f.displayTitle(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 200.dp),
+                            )
+                        },
                         shapes = FilterChipDefaults.shapes(),
                         colors = FilterChipDefaults.filterChipColors(),
                         leadingIcon = { FeedIcon(f.icon, f.displayTitle(), FilterChipDefaults.IconSize) },
