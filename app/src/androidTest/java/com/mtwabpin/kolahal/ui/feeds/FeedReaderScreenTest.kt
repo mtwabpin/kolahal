@@ -976,6 +976,29 @@ class FeedReaderScreenTest {
     }
 
     /**
+     * Unsave in the preview, on an item of a removed feed, deletes the item, as unsaving it does
+     * anywhere, and the preview closes: nothing is left to show.
+     */
+    @Test
+    fun unsavingARemovedFeedsItemInThePreviewClosesIt() {
+        val gone = feed("KR Tango", unread = 1)
+        repo.setSaved(stored(gone.id, "KR Tango 1").id, true)
+        assertEquals(1, repo.remove(gone.id))
+        show()
+        val saved = hasText("Saved", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips"))
+        compose.waitForNode(saved)
+        compose.onNode(saved).performClick()
+        compose.waitForText("KR Tango 1")
+        row("KR Tango 1").performTouchInput { longClick() }
+        compose.waitForNode(footButton("Unsave"))
+        compose.onNode(footButton("Unsave")).performClick()
+        compose.waitFor("deleted, with its feed") { repo.all(withRemoved = true).none { it.id == gone.id } }
+        compose.waitFor("the preview closed") {
+            compose.onAllNodes(hasTestTag(PREVIEW_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /**
      * The preview is as tall as the sheet can be whatever the item: for a short item it fills the
      * screen down to its buttons, and it is no taller or shorter after a swipe to a long one and back.
      */

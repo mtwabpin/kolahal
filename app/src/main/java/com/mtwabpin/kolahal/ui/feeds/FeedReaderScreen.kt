@@ -399,7 +399,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     open(it)
                 },
                 onToggleRead = { toggleRead(it) },
-                onToggleSaved = { toggleSaved(it) },
+                onToggleSaved = {
+                    toggleSaved(it)
+                    // Unsaved, an item of a removed feed is deleted: nothing is left to preview.
+                    if (it.saved && byId[it.feedId]?.removed == true) closePreview()
+                },
             )
         }
         PullToRefreshBox(
