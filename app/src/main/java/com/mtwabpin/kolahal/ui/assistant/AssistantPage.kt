@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -49,7 +47,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -139,7 +136,7 @@ internal fun choiceLabel(service: Service, model: String) = "${service.name} · 
 /**
  * The Assistant's page (`assistant.page`, full build only): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
- * written as text. An icon in the title row opens the picker of the service and model.
+ * written as text. A button in the title row names the service and model and opens their picker (TitleRow).
  * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. [mail]
  * opens a report's draft (subject, text) and says whether it could: by default in the mail app
  * ([emailDeveloper]); tests keep it.
@@ -211,15 +208,14 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
             ) {
                 // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed, the
                 // picker too. "Waiting for" says who will answer.
-                if (!(typing && WindowInsets.isImeVisible)) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Assistant", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (!(typing && WindowInsets.isImeVisible)) TitleRow(service, model, icons = if (keep) 3 else 2, onPick = { s, m ->
+                    config.set(Keys.ASSISTANT_SERVICE, s.id)
+                    config.set(Keys.ASSISTANT_MODEL, m)
+                }) { picker ->
                     // Not while a question waits: its answer belongs to the conversation shown.
                     if (keep) LabeledIconButton(R.drawable.ic_schedule, "Earlier conversations", { history = true }, enabled = !session.busy)
                     LabeledIconButton(R.drawable.ic_add, "New conversation", { session.newConversation() }, enabled = !session.busy)
-                    ServicePicker(service, model) { s, m ->
-                        config.set(Keys.ASSISTANT_SERVICE, s.id)
-                        config.set(Keys.ASSISTANT_MODEL, m)
-                    }
+                    picker()
                     LabeledIconButton(R.drawable.ic_settings, "Assistant settings", onSettings)
                 }
 
@@ -343,47 +339,6 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
     }
 }
 
-/**
- * An icon button, "Service and model", that opens the picker of the service and model a question goes
- * to: one group for each service, with its models, the one in use checked. A model of another service
- * switches both. A service with no key is listed too: the page asks for its key once it is chosen. A
- * model typed in Settings shows as one more choice of its service.
- */
-@Composable
-private fun ServicePicker(service: Service, model: String, onPick: (Service, String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        LabeledIconButton(R.drawable.ic_auto_awesome, "Service and model", { open = !open })
-        // Three services of up to five models are taller than a small screen at a large font: it scrolls.
-        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.verticalScroll(rememberScrollState())) {
-            // The theme's accent, as in IntervalSelector.
-            val colors = MenuDefaults.selectableItemColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                selectedTextColor = MaterialTheme.colorScheme.onPrimary,
-            )
-            Services.ALL.forEachIndexed { g, s ->
-                if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                DropdownMenuGroup(shapes = MenuDefaults.groupShape(g, Services.ALL.size)) {
-                    MenuDefaults.DropdownMenuGroupLabel { Text(s.name) }
-                    val ids = s.models.map { it.id }.let { if (s === service && model !in it) it + model else it }
-                    ids.forEachIndexed { i, id ->
-                        SelectableDropdownMenuItem(
-                            selected = s === service && id == model,
-                            onClick = {
-                                open = false
-                                onPick(s, id)
-                            },
-                            text = { Text(s.modelName(id)) },
-                            shapes = MenuDefaults.itemShape(i, ids.size),
-                            colors = colors,
-                            modifier = Modifier.testTag("model ${s.id} $id"),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun ThreadItem(

@@ -44,11 +44,13 @@ At the top of the page:
 
 - **Earlier conversations** (the clock) lists the conversations kept on the phone.
 - **New conversation** (+) starts an empty thread.
-- **Service and model** (the sparkles) lists each service's models, the one that answers checked. Picking a
-  model of another service switches both. A conversation can go on with another service: an answer from another
-  service or model than the one before it says which above it, for example **Gemini · Flash**. Each service's
-  first model is its default: fast and inexpensive. A service without a key is listed too, and the page asks for
-  its key once you pick it.
+- The service and model in use, for example **Claude · Sonnet ▾** (only **Sonnet ▾** on a narrow screen), opens
+  a card with a column for each service and its models under it, the one that answers filled. Picking a model of
+  another service switches both. With a large font, where the columns don't fit, it opens a short menu instead:
+  the services in a row at its top, then the models of one; tap a service to see its models, then a model to pick
+  it. A conversation can go on with another service: an answer from another service or model than the one before
+  it says which above it, for example **Gemini · Flash**. Each service's first model is its default: fast and
+  inexpensive. A service without a key is listed too, and the page asks for its key once you pick it.
 - **Assistant settings** (the gear) opens Settings → Assistant.
 
 While you type a question, the row with the title and these buttons is hidden, so the thread has more room. It

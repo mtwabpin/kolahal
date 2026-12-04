@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -19,6 +22,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
@@ -33,10 +38,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,20 +112,26 @@ class AssistantPageTest {
 
     // Without the keyboard's inset: the keyboard comes up in an animation, which moves the key card's Save
     // as a click lands, and the click is missed.
-    // [visible] false takes the page away, as leaving it does.
-    private fun show(asker: FakeAsker, visible: () -> Boolean = { true }) {
+    // [visible] false takes the page away, as leaving it does. [width] and [fontScale]: a wider phone, a
+    // larger font.
+    private fun show(asker: FakeAsker, width: Dp = 360.dp, fontScale: Float? = null, visible: () -> Boolean = { true }) {
         compose.setContent {
             focusManager = androidx.compose.ui.platform.LocalFocusManager.current
             KolahalTheme {
-                Box(Modifier.size(360.dp, 720.dp).consumeWindowInsets(WindowInsets.ime)) {
-                    if (visible()) AssistantPage(config, onSettings = { settingsOpened++ }, asker = asker, mail = { subject, body ->
-                        mailed += subject to body
-                        true
-                    })
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
+                    Box(Modifier.size(width, 720.dp).consumeWindowInsets(WindowInsets.ime)) {
+                        if (visible()) AssistantPage(config, onSettings = { settingsOpened++ }, asker = asker, mail = { subject, body ->
+                            mailed += subject to body
+                            true
+                        })
+                    }
                 }
             }
         }
     }
+
+    private val picker get() = compose.onNodeWithTag("assistant-picker")
 
     private val thread get() = compose.onNodeWithTag("assistant-thread")
 
@@ -380,9 +395,42 @@ class AssistantPageTest {
         compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
     }
 
+    /** The title row's button names the service and model in use, in full where there is room. */
+    @Test
+    fun theButtonNamesTheServiceAndModel() {
+        config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
+        show(FakeAsker(), width = 600.dp)
+        picker.assertTextEquals("Claude · Opus")
+        picker.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Claude · Opus"))
+        picker.assert(hasContentDescription(PICKER_LABEL))
+        assertTitleWhole()
+    }
+
     /**
-     * The title row's Service and model icon opens the picker, the one in use checked; a model of
-     * another service switches both, and the next question goes to it.
+     * At 360 dp, with the three icons beside it, the button names the model alone: the full words
+     * would crowd the title. A screen reader hears both still.
+     */
+    @Test
+    fun atThreeSixtyTheButtonNamesTheModel() {
+        config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
+        show(FakeAsker())
+        compose.onNodeWithContentDescription("Earlier conversations").assertExists()
+        picker.assertTextEquals("Opus")
+        picker.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Claude · Opus"))
+        assertTitleWhole()
+    }
+
+    /** The title on one line, whole. */
+    private fun assertTitleWhole() {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Assistant").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        assertFalse(layouts.single().hasVisualOverflow)
+    }
+
+    /**
+     * The title row's button opens one card with every service's models at once, in columns, the one
+     * in use selected; a model of another service switches both, and the next question goes to it.
      */
     @Test
     fun thePickerSwitchesServiceAndModel() {
@@ -390,16 +438,24 @@ class AssistantPageTest {
         val asker = FakeAsker({ Answers.DASHBOARD })
         config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
         show(asker)
-        compose.onNodeWithContentDescription("Service and model").performClick()
-        // Every service's models are listed, the one in use selected.
-        for (s in Services.ALL) for (m in s.models) compose.waitForNode(hasTestTag("model ${s.id} ${m.id}"))
+        picker.performClick()
+        // Every service's models are shown, side by side, without scrolling; the one in use selected.
+        compose.waitForNode(hasTestTag("assistant-models"))
+        for (s in Services.ALL) {
+            compose.onNodeWithText(s.name).assertIsDisplayed()
+            for (m in s.models) compose.onNodeWithTag("model ${s.id} ${m.id}").assertIsDisplayed()
+        }
+        compose.onAllNodesWithTag("service anthropic").assertCountEquals(0)
+        val claude = compose.onNodeWithTag("model anthropic claude-opus-5-5").fetchSemanticsNode().boundsInRoot
+        val gemini = compose.onNodeWithTag("model google ${Google.models[0].id}").fetchSemanticsNode().boundsInRoot
+        assertTrue("not in columns: $claude, $gemini", gemini.left >= claude.right - 1f)
         compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsSelected()
         val flash = Google.models[1]
         compose.onNodeWithTag("model google ${flash.id}").performClick()
         compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "google" }
         assertEquals(flash.id, config[Keys.ASSISTANT_MODEL])
         compose.waitFor("the picker stays open") { compose.onAllNodesWithTag("model google ${flash.id}").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithContentDescription("Service and model").performClick()
+        picker.performClick()
         compose.waitForNode(hasTestTag("model google ${flash.id}"))
         compose.onNodeWithTag("model google ${flash.id}").assertIsSelected()
         compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsNotSelected()
@@ -428,7 +484,7 @@ class AssistantPageTest {
         compose.waitForText("One", ms = 10_000)
         compose.onNodeWithTag("assistant-by").assertDoesNotExist()
 
-        compose.onNodeWithContentDescription("Service and model").performClick()
+        picker.performClick()
         val flash = Google.models[1]
         compose.waitForNode(hasTestTag("model google ${flash.id}"))
         compose.onNodeWithTag("model google ${flash.id}").performClick()
@@ -461,7 +517,7 @@ class AssistantPageTest {
     @Test
     fun aServiceWithoutAKeyIsPickedAndAsksForOne() {
         show(FakeAsker())
-        compose.onNodeWithContentDescription("Service and model").performClick()
+        picker.performClick()
         compose.waitForNode(hasTestTag("model openai ${OpenAi.default}"))
         compose.onNodeWithTag("model openai ${OpenAi.default}").performClick()
         compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "openai" }
@@ -474,9 +530,66 @@ class AssistantPageTest {
     fun aTypedModelIsOneMoreChoice() {
         config.set(Keys.ASSISTANT_MODEL, "claude-newer-9")
         show(FakeAsker())
-        compose.onNodeWithContentDescription("Service and model").performClick()
+        picker.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Claude · claude-newer-9"))
+        picker.performClick()
         compose.waitForNode(hasTestTag("model anthropic claude-newer-9"))
-        compose.onNodeWithTag("model anthropic claude-newer-9").assertIsSelected()
+        compose.onNodeWithTag("model anthropic claude-newer-9").assertIsSelected().assertIsDisplayed()
+        // Under Claude's own models, in its column: the card is not the short menu.
+        compose.waitForNode(hasTestTag("assistant-models"))
+        val typed = compose.onNodeWithTag("model anthropic claude-newer-9").fetchSemanticsNode().boundsInRoot
+        val haiku = compose.onNodeWithTag("model anthropic claude-haiku-5-5").fetchSemanticsNode().boundsInRoot
+        assertTrue("not under Haiku: $typed, $haiku", typed.top >= haiku.bottom - 1f && typed.left == haiku.left)
+    }
+
+    /**
+     * When the columns won't fit, here at a larger font (1.5), the button opens the short menu: the
+     * services as a connected row, the one in use on, and only its models.
+     */
+    @Test
+    fun aLargerFontGetsTheShortMenu() {
+        config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
+        show(FakeAsker(), fontScale = 1.5f)
+        picker.performClick()
+        compose.waitForNode(hasTestTag("assistant-services"))
+        compose.onAllNodesWithTag("assistant-models").assertCountEquals(0)
+        compose.onNodeWithTag("service anthropic").assertIsOn()
+        compose.onNodeWithTag("service google").assertIsOff()
+        compose.onNodeWithTag("service openai").assertIsOff()
+        for (m in Anthropic.models) compose.onNodeWithTag("model anthropic ${m.id}").assertIsDisplayed()
+        compose.onNodeWithTag("model anthropic claude-opus-5-5").assertIsSelected()
+        for (m in Google.models) compose.onNodeWithTag("model google ${m.id}").assertDoesNotExist()
+    }
+
+    /**
+     * In the short menu a service tap only changes the list, and the menu stays; a model tap picks it,
+     * switching both, and closes it. Opened again, it is on the service in use.
+     */
+    @Test
+    fun inTheShortMenuAServiceShowsItsModelsAndAModelPicks() {
+        keys.set(Google, "test-key-google")
+        config.set(Keys.ASSISTANT_MODEL, "claude-opus-5-5")
+        show(FakeAsker(), fontScale = 1.5f)
+        picker.performClick()
+        compose.waitForNode(hasTestTag("service google"))
+        compose.onNodeWithTag("service google").performClick()
+        val flash = Google.models[1]
+        compose.waitForNode(hasTestTag("model google ${flash.id}"))
+        compose.onNodeWithTag("service google").assertIsOn()
+        compose.onNodeWithTag("service anthropic").assertIsOff()
+        for (m in Anthropic.models) compose.onNodeWithTag("model anthropic ${m.id}").assertDoesNotExist()
+        for (m in Google.models) compose.onNodeWithTag("model google ${m.id}").assertIsNotSelected()
+        assertEquals("anthropic", config[Keys.ASSISTANT_SERVICE])
+        assertEquals("claude-opus-5-5", config[Keys.ASSISTANT_MODEL])
+
+        compose.onNodeWithTag("model google ${flash.id}").performClick()
+        compose.waitFor("not switched") { config[Keys.ASSISTANT_SERVICE] == "google" }
+        assertEquals(flash.id, config[Keys.ASSISTANT_MODEL])
+        compose.waitFor("the menu stays open") { compose.onAllNodesWithTag("assistant-services").fetchSemanticsNodes().isEmpty() }
+
+        picker.performClick()
+        compose.waitForNode(hasTestTag("model google ${flash.id}"))
+        compose.onNodeWithTag("service google").assertIsOn()
+        compose.onNodeWithTag("model google ${flash.id}").assertIsSelected()
     }
 
     /**
@@ -512,7 +625,7 @@ class AssistantPageTest {
 
     /**
      * While a question is typed, with the keyboard up, the title row makes room for the thread, the
-     * service and model icon with it. It comes back when the field lets go of the keyboard.
+     * service and model button with it. It comes back when the field lets go of the keyboard.
      */
     @Test
     fun theTitleRowMakesRoomWhileTyping() {
@@ -522,7 +635,7 @@ class AssistantPageTest {
         compose.waitFor("the title row stays", ms = 10_000) {
             compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithContentDescription("Service and model").assertDoesNotExist()
+        picker.assertDoesNotExist()
         compose.runOnUiThread { focusManager.clearFocus() }
         compose.waitFor("the title row isn't back", ms = 10_000) {
             compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()

@@ -874,7 +874,9 @@ Everything that offers a service or a model reads =Services.ALL=: the setting's 
 rows, =KeyRule= and the tests. *To add a model*, add one =Model(name, id)= line to its service's =models=; a model
 not in the list already works by its name typed in Settings. *To add a service*, add an object beside the others
 (its host, its key's name, its models and default, =call= and =answer=) and put it in =Services.ALL=;
-=ServicesTest= checks every entry is complete and its own.
+=ServicesTest= checks every entry is complete and its own. The page's picker ([[src:ui/assistant/ServicePicker.kt::internal fun TitleRow(][TitleRow]]) shows a column for each
+service while three fit; a fourth service, or a model name wider than its column at the font size in use,
+turns it into a short menu with the services in a row at its top.
 
 ** Navigation without a navigation library
 
