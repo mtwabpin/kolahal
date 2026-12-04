@@ -734,7 +734,7 @@ class ScriptWidgetCardTest {
         }
     }
 
-    /** A month of spending: a chart with no marks and no goal, as before 0.5.28. */
+    /** A month of spending: a chart with no marks and no goal. */
     private val spending = WidgetSpec.Chart(
         WidgetBase(title = "Spending"),
         listOf(0f, 40f, 95f, 120f, 610f, 640f, 690f, 720f, 760f, 830f, 870f, 905f, 960f, 1010f, 1060f, 1100f, 1150f, 1240f),
@@ -1015,7 +1015,7 @@ class ScriptWidgetCardTest {
     @Test
     fun noPicturesInSmallOrWideShape() = noPicturesInSmallOrWide(WidgetLook.SHAPE)
 
-    /** A week of steps: a chart of one series, as before 0.5.28. */
+    /** A week of steps: a chart of one series. */
     private val steps = WidgetSpec.Chart(
         WidgetBase(title = "Steps"),
         listOf(6100f, 7400f, 5200f, 9100f, 8800f, 4300f, 8210f),

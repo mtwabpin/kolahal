@@ -113,7 +113,7 @@ class WidgetPickerScriptsTest {
      * a second tap places another one.
      *
      * A script that only sets a status line has no row: the line shows at the top of home, and
-     * there are no Status cards since 0.5.9.
+     * there are no Status cards.
      */
     @Test
     fun thePickerListsAScriptsWidgetAndSaysWhenItIsAdded() {

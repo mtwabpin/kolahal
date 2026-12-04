@@ -98,7 +98,6 @@ class BackupAndLibraryTest {
         }
     }
 
-    /** A backup from before 0.3.0 has the old setting names; they land on today's settings. */
     /** On the phone: the full header's items become the right side once, and its other settings go. */
     @Test
     fun theOldHeaderItemsCarryOnce() {
@@ -148,6 +147,7 @@ class BackupAndLibraryTest {
         }
     }
 
+    /** A backup from before 0.3.0 has the old setting names; they land on today's settings. */
     @Test
     fun oldBackupNamesImport() {
         val file = File(context.cacheDir, "kolahal-backup-old-names.json")
