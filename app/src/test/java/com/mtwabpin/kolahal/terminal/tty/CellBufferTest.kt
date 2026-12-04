@@ -112,13 +112,12 @@ class CellBufferTest {
     }
 
     @Test
-    fun fillClearAndScroll() {
+    fun fillAndClear() {
         val b = CellBuffer(4, 3)
         b.fill(0, 0, 2, 2, '#'.code, plain)
         assertEquals("##  \n##  \n    ", b.dump())
         b.put(0, 2, "abcd", plain)
-        b.scrollUp(1)
-        assertEquals("##  \nabcd\n    ", b.dump())
+        assertEquals("##  \n##  \nabcd", b.dump())
         b.clear()
         assertEquals("    \n    \n    ", b.dump())
         b.put(0, 0, 'z'.code, plain)

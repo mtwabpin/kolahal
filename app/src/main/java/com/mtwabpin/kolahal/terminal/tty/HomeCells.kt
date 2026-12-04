@@ -7,10 +7,7 @@ import com.mtwabpin.kolahal.terminal.Ink
 import kotlin.math.roundToInt
 
 /** Something on one of home's parts that takes a tap: [id] names it (each layout says what its ids are), [rect] is where it is. */
-data class Spot(val id: Int, val rect: CellRect) {
-    fun contains(col: Int, row: Int) =
-        col >= rect.col && col < rect.col + rect.cols && row >= rect.row && row < rect.row + rect.rows
-}
+data class Spot(val id: Int, val rect: CellRect)
 
 /**
  * One of home's parts on the grid: the header, the pinned line, the prompt, a suggestion, a row of
@@ -33,9 +30,6 @@ class HomeCells(val grid: CellBuffer, val spots: List<Spot> = emptyList()) {
 
     /** The spot named [id], or null when it isn't shown. */
     fun spot(id: Int): Spot? = spots.firstOrNull { it.id == id }
-
-    /** The spot on the cell [col], [row], or null. */
-    fun spotAt(col: Int, row: Int): Spot? = spots.firstOrNull { it.contains(col, row) }
 
     /** Row [row] as text, trailing spaces cut. */
     fun text(row: Int = 0): String = grid.rowText(row).trimEnd()

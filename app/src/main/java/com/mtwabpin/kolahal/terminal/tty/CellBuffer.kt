@@ -169,17 +169,6 @@ class CellBuffer(cols: Int, rows: Int) {
         return true
     }
 
-    /** Moves every row up by [n]; the rows that come in at the bottom are blank in [style]. */
-    fun scrollUp(n: Int, style: CellStyle = CellStyle.PLAIN) {
-        if (n <= 0) return
-        if (n >= rows) return clear(style)
-        System.arraycopy(glyphs, n * cols, glyphs, 0, (rows - n) * cols)
-        System.arraycopy(styles, n * cols, styles, 0, (rows - n) * cols)
-        glyphs.fill(EMPTY, (rows - n) * cols, rows * cols)
-        styles.fill(style.bits, (rows - n) * cols, rows * cols)
-        dirty.set(0, rows)
-    }
-
     /** Row [row] as text: blank cells as spaces, a wide cluster once. For tests and copy. */
     fun rowText(row: Int): String = buildString {
         for (c in 0 until cols) {
