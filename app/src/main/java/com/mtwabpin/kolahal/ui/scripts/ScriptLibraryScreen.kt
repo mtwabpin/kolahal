@@ -151,7 +151,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
-                    clear = "Clear",
+                    clear = "Clear the search",
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 )
             }
