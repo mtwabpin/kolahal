@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,7 @@ import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import kotlin.math.abs
@@ -312,6 +315,30 @@ class FeatureTabsTest {
         compose.waitForNode(hasTestTag("feature-tabs"))
         back()
         compose.waitFor("Back doesn't go home") { vm.screen.value == Screen.TERMINAL }
+    }
+
+    /**
+     * Shaders' eye, held while the thumb drifts sideways past the touch slop but less than a swipe,
+     * shows home until it is let go, and the tab stays: the drift is no swipe.
+     */
+    @Test
+    fun theEyeHoldsWhileTheThumbDrifts() {
+        show(Screen.SHADERS)
+        val label = "Hold to see the home screen"
+        compose.waitForNode(hasContentDescription(label))
+        val eye = compose.onNodeWithContentDescription(label)
+        eye.performTouchInput {
+            down(center)
+            // Toward the end, within the button, at once: a swipe that way would go to Feeds.
+            val step = (viewConfiguration.touchSlop + 4.dp.toPx()) / 4
+            repeat(4) { moveBy(Offset(step, 0f)) }
+            advanceEventTime(1_000)
+        }
+        compose.waitFor("home isn't shown") { vm.peek.value != null }
+        stays("home stopped showing while the eye is held") { vm.peek.value != null }
+        eye.performTouchInput { up() }
+        compose.waitFor("home is still shown") { vm.peek.value == null }
+        assertEquals(Screen.SHADERS, vm.screen.value)
     }
 
     /**
