@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -149,7 +150,7 @@ class SetupScreenTest {
         compose.onAllNodesWithText("Checking…").assertCountEquals(0)
     }
 
-    /** Each check says what it is for, with a tick when done, Fix when it can be, and a dash when there's nothing to do. */
+    /** Each check says what it is for, with a tick when done, Fix when it can be, and a dash when there's nothing to do; each is read as a word. */
     @Test
     fun eachCheckShowsWhereItStands() {
         show()
@@ -163,12 +164,12 @@ class SetupScreenTest {
                 }
 
                 check.fix == null -> {
-                    row.assert(hasText("–"))
+                    row.assert(hasContentDescription("Nothing to do"))
                     fixButton(check).assertDoesNotExist()
                 }
 
                 else -> {
-                    row.assert(hasText("!"))
+                    row.assert(hasContentDescription("Not done"))
                     fixButton(check).assertIsDisplayed()
                 }
             }
@@ -192,7 +193,7 @@ class SetupScreenTest {
         assertEquals(Screen.SETUP, vm.screen.value)
     }
 
-    /** A check with nothing to fix, or one that's done, runs nothing when tapped. */
+    /** A check with nothing to fix, or one that's done, is not a button, and runs nothing when tapped. */
     @Test
     fun aCheckWithNothingToFixDoesNothing() {
         show()
@@ -203,7 +204,7 @@ class SetupScreenTest {
             checks.firstOrNull { it.ok && it.fix != null })
         for (check in tapped) {
             scrollTo(check)
-            row(check).performClick()
+            row(check).assert(hasNoClickAction()).performClick()
         }
         holdsFor(every = 100) {
             assertTrue("opened ${opened.map { it.action }}", opened.isEmpty())

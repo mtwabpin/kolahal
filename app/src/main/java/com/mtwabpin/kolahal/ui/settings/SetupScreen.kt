@@ -24,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -35,7 +37,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 
 /**
  * The setup checklist (`setup`, or Settings → Setup checklist).
- * Each unchecked item opens the matching system page.
+ * Each unchecked item opens the matching system page. A done item, or one with nothing to do, takes no tap.
  * The list refreshes when the user comes back.
  */
 @Composable
@@ -68,20 +70,26 @@ fun SetupScreen(vm: TerminalViewModel) {
         ) {
             itemsIndexed(checks, key = { _, c -> c.title }) { i, c ->
                 val fixable = !c.ok && c.fix != null
-                SegmentedListItem(
-                    onClick = { if (fixable) vm.fixSetup(c) },
-                    enabled = true,
+                val dot: @Composable () -> Unit = { StatusDot(c.ok, c.fix == null) }
+                val detail: @Composable () -> Unit = { Text(c.detail) }
+                // Only a row with something to fix takes a tap. A done row, or one with nothing to do, is not a button.
+                if (fixable) SegmentedListItem(
+                    onClick = { vm.fixSetup(c) },
                     shapes = segShapes(i, checks.size),
                     colors = segColors(),
-                    leadingContent = { StatusDot(c.ok, c.fix == null) },
-                    supportingContent = { Text(c.detail) },
-                    trailingContent = if (fixable) {
-                        {
-                            FilledTonalButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = { vm.fixSetup(c) }) { Text("Fix") }
-                        }
-                    } else null,
+                    leadingContent = dot,
+                    supportingContent = detail,
+                    trailingContent = {
+                        FilledTonalButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = { vm.fixSetup(c) }) { Text("Fix") }
+                    },
+                ) { Text(c.title) }
+                else SegmentedListItem(
+                    shapes = segShapes(i, checks.size),
+                    colors = segColors(),
+                    leadingContent = dot,
+                    supportingContent = detail,
                 ) { Text(c.title) }
             }
         }
@@ -109,10 +117,14 @@ internal fun StatusDot(ok: Boolean, informational: Boolean) {
                 modifier = Modifier.size(20.dp)
             )
         } else {
+            // A screen reader reads the status as words, as it reads the tick as "Done".
             Text(
                 if (informational) "–" else "!",
                 color = color,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = if (informational) "Nothing to do" else "Not done"
+                },
             )
         }
     }
