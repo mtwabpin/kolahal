@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -53,6 +52,7 @@ import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -228,14 +228,19 @@ class FeedReaderScreenTest {
     /** Marks the row titled [title] read by its screen reader action, as a swipe does. */
     private fun markReadByAction(title: String) = action(title, "Mark read")
 
-    /** Runs the screen reader action [label] of the row titled [title]. */
+    /**
+     * Runs the screen reader action [label] of the row titled [title]. The action must be on the
+     * row's own node, the clickable one a screen reader moves to, as Android reads it: unmerged, not
+     * on a node around the row or inside it.
+     */
     private fun action(title: String, label: String) {
         val node = compose.onNode(
-            SemanticsMatcher("has $label") { n ->
-                n.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
-            } and (hasText(title) or hasAnyDescendant(hasText(title)))
+            hasClickAction() and hasAnyDescendant(hasText(title)) and hasAnyAncestor(hasTestTag("feed-items")),
+            useUnmergedTree = true,
         ).fetchSemanticsNode()
-        compose.runOnIdle { node.config[SemanticsActions.CustomActions].first { it.label == label }.action() }
+        val action = node.config.getOrNull(SemanticsActions.CustomActions)?.firstOrNull { it.label == label }
+        assertNotNull("$label on the row of $title", action)
+        compose.runOnIdle { action!!.action() }
     }
 
     /** Opened on a feed (a feed's row on the Feeds tab), its chip is picked and only its items show. */
