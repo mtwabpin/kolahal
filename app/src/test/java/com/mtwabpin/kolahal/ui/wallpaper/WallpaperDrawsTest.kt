@@ -1,6 +1,7 @@
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderValues
 import org.junit.Assert.assertEquals
@@ -99,6 +100,47 @@ class WallpaperDrawsTest {
         assertTrue(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = true, leans = false))
         assertTrue(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = false, leans = true))
         assertFalse(WallpaperDraws.wantsTouches(reaches = false, movesWithClock = false, leans = false))
+    }
+
+    /**
+     * A frame gets the last touch, with its age on the shader's clock, only while a touch reaches the shader: with
+     * `screen.shader-touch` off it gets no place, an age of never and no finger down, whatever came before.
+     */
+    @Test
+    fun aFrameGetsTheTouchOnlyWhileOneReachesIt() {
+        val frame = ShaderFrame().apply { seconds = 12f }
+        WallpaperDraws.fillTouch(frame, reaches = true, x = 100f, y = 200f, atSeconds = 10f, down = true, animated = true)
+        assertEquals(100f, frame.touchX)
+        assertEquals(200f, frame.touchY)
+        assertEquals(2f, frame.touchAge)
+        assertTrue(frame.pressed)
+        // A still shader is drawn at the touch.
+        WallpaperDraws.fillTouch(frame, reaches = true, x = 100f, y = 200f, atSeconds = 10f, down = false, animated = false)
+        assertEquals(0f, frame.touchAge)
+        assertFalse(frame.pressed)
+        // Off: as before the first touch, also right after a frame that had one.
+        WallpaperDraws.fillTouch(frame, reaches = true, x = 100f, y = 200f, atSeconds = 10f, down = true, animated = true)
+        WallpaperDraws.fillTouch(frame, reaches = false, x = 100f, y = 200f, atSeconds = 10f, down = true, animated = true)
+        assertEquals(-1f, frame.touchX)
+        assertEquals(-1f, frame.touchY)
+        assertEquals(ShaderFrame.NEVER, frame.touchAge)
+        assertFalse(frame.pressed)
+        // None yet: as before the first touch, though one reaches it.
+        WallpaperDraws.fillTouch(frame, reaches = true, x = -1f, y = -1f, atSeconds = -1f, down = false, animated = true)
+        assertEquals(-1f, frame.touchX)
+        assertEquals(ShaderFrame.NEVER, frame.touchAge)
+    }
+
+    /**
+     * The last touch goes when the setting is off, so turned on again the shader starts as if never touched, and when
+     * another shader is compiled, whose clock starts at 0. Otherwise it stays.
+     */
+    @Test
+    fun theLastTouchGoesWithTheSettingOffAndWithAnotherShader() {
+        assertTrue(WallpaperDraws.keepsTouch(reaches = true, compiled = false))
+        assertFalse(WallpaperDraws.keepsTouch(reaches = false, compiled = false))
+        assertFalse(WallpaperDraws.keepsTouch(reaches = true, compiled = true))
+        assertFalse(WallpaperDraws.keepsTouch(reaches = false, compiled = true))
     }
 
     @Test
