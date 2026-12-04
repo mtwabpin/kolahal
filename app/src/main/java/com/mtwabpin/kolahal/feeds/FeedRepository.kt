@@ -381,24 +381,8 @@ class FeedRepository private constructor(private val context: Context) {
         ).toInt()
     }
 
-    /** Marks every item read, or only those of [feedId]. A removed feed's ([remove]) are left as they are. */
-    fun markAllRead(feedId: Long? = null) {
-        val values = ContentValues().apply { put("read", 1) }
-        val n = if (feedId == null) {
-            db.writableDatabase.update("items", values, "read = 0 AND feed_id IN ($SUBSCRIBED)", null)
-        } else {
-            db.writableDatabase.update(
-                "items",
-                values,
-                "feed_id = ? AND read = 0",
-                arrayOf(feedId.toString())
-            )
-        }
-        if (n > 0) changed()
-    }
-
     /**
-     * Marks the unread items of [feedId] read, as [markAllRead] does, and returns their ids, so
+     * Marks the unread items of [feedId] read ([markFeedsRead]), and returns their ids, so
      * [markUnread] with them can undo it.
      */
     fun markFeedRead(feedId: Long): List<Long> = markFeedsRead(listOf(feedId))

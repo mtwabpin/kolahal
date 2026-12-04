@@ -486,7 +486,7 @@ class ScriptListsTest {
         assertEquals("$mark unread: new-$mark/New $mark/A summary", lineOf(s, "$mark unread:"))
         // The main process still reads and writes its database after that.
         val feedId = madeFeeds.single()
-        feeds.markAllRead(feedId)
+        feeds.markFeedsRead(listOf(feedId))
         assertEquals(0, feeds.unreadCount(feedId))
     }
 
