@@ -88,6 +88,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
@@ -298,6 +299,9 @@ fun BackButton(onClick: () -> Unit) {
  *   until its first row is at the middle of the list's area, for one hand ([ListReach]). A drag up
  *   takes that room away before the top bar collapses. Each list starts at rest: a page opened, or
  *   the page come back to. While the search is open the list doesn't come down. Settings uses it.
+ * - [onTabSwipe] (with [tabs]): a sideways swipe over the page that none of its parts takes goes to
+ *   the tab beside it ([tabSwipes]): next true toward the start side. Not while the search is open,
+ *   where the tabs are hidden.
  */
 // [listModifier] goes to the list, not the page, so it isn't named `modifier`.
 @Suppress("ModifierParameter")
@@ -322,6 +326,7 @@ internal fun GuiListPage(
     listModifier: Modifier = Modifier,
     page: ListPage? = null,
     reach: Boolean = false,
+    onTabSwipe: ((next: Boolean) -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     // What each page draws, kept for while it moves out ([PageParts]). Only with [page], and only
@@ -368,6 +373,11 @@ internal fun GuiListPage(
     val density = LocalDensity.current
     val comesDown = if (reach && state != null) remember(state, density, top) { ListReach(state, density, top) } else null
     SideEffect { comesDown?.enabled = !searching }
+    // A swipe to the tab beside, only where the tabs show. The newest one is read when a swipe acts,
+    // so the gesture isn't started again on each composition.
+    val tabSwipe = rememberUpdatedState(if (tabs != null && !searching) onTabSwipe else null)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val swipes = if (tabs != null && onTabSwipe != null) remember(tabSwipe, rtl) { Modifier.tabSwipes(rtl) { tabSwipe.value } } else Modifier
     // A large bar that collapses as the list scrolls, or on a tab page a medium one kept collapsed, at a small bar's height.
     val large = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val fold = with(LocalDensity.current) {
@@ -413,7 +423,8 @@ internal fun GuiListPage(
             // bar opens before the list comes down; a drag up reaches it before the child, so the list
             // goes back up before the bar collapses.
             .then(if (comesDown != null) Modifier.nestedScroll(comesDown) else Modifier)
-            .nestedScroll(scroll.nestedScrollConnection),
+            .nestedScroll(scroll.nestedScrollConnection)
+            .then(swipes),
         // When fading, the page draws its own background. A transparent container has no content color, so set it here.
         containerColor = if (fade != null) Color.Transparent else surface,
         contentColor = if (fade != null) MaterialTheme.colorScheme.onSurface else contentColorFor(

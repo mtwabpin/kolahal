@@ -1,6 +1,7 @@
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,6 +28,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -38,6 +42,7 @@ import com.mtwabpin.kolahal.feeds.Feed
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.FeedWorker
+import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SentEvents
@@ -487,6 +492,32 @@ class FeedsScreenTest {
         assertFalse(config[Keys.FEEDS_BACKLOG_READ])
         compose.onNodeWithText(title).performClick()
         compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+    }
+
+    /** A sideways swipe along the title line, from past Back across the title: toward the start side ([toStart], leftward here) or the end. */
+    private fun swipeOverTitle(toStart: Boolean) {
+        compose.onNodeWithContentDescription("Back").performTouchInput {
+            val near = Offset(centerX + 48.dp.toPx(), centerY)
+            val far = Offset(centerX + 220.dp.toPx(), centerY)
+            if (toStart) swipe(far, near, 300) else swipe(near, far, 300)
+        }
+        compose.waitForIdle()
+    }
+
+    /** Feeds is the last tab: a swipe toward the start does nothing, and one toward the end goes to Shaders. */
+    @Test
+    fun onTheLastTabASwipeGoesOnlyBack() {
+        show()
+        compose.runOnIdle { vm.openScreen(Screen.FEEDS) }
+        // The button's label is a node of its own, unmerged.
+        compose.waitFor("the Feeds tab is shown") {
+            compose.onAllNodesWithText("Add feed", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        swipeOverTitle(toStart = true)
+        Thread.sleep(300)
+        assertEquals(Screen.FEEDS, vm.screen.value)
+        swipeOverTitle(toStart = false)
+        compose.waitFor("on Shaders") { vm.screen.value == Screen.SHADERS }
     }
 
     private companion object {

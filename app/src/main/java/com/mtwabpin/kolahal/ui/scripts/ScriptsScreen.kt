@@ -391,6 +391,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             },
             search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search scripts", "script-search") else null,
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
+            onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
             top = 0.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

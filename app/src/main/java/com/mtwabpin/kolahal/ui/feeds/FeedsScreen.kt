@@ -386,6 +386,7 @@ private fun FeedListPage(
             )
         },
         tabs = { FeatureTabs(vm, Screen.FEEDS) },
+        onTabSwipe = { next -> vm.swipeTab(Screen.FEEDS, next) },
     ) {
         // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
         // be the list's first row, and the list keeps its first row in place as rows come in above it,

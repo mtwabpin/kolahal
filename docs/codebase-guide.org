@@ -890,7 +890,9 @@ turns it into a short menu with the services in a row at its top.
 - Each page installs a =BackHandler= that calls =vm.closeScreen()=. On the terminal, Back
   does nothing: a launcher never "goes back" off home.
 - Between two pages that aren't home, the page moves: forward for =openScreen=, back for
-  =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). =Navigation.move= says which,
+  =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). A sideways swipe on a tab
+  page (=swipeTab=, from =GuiListPage='s =onTabSwipe=) moves forward to the next tab and back to the one
+  before. =Navigation.move= says which,
   set before the page changes. Settings' own pages move the same way inside one =GuiListPage=
   (its =page= parameter). Home comes and goes at once, and so does everything with Android's
   animations off.

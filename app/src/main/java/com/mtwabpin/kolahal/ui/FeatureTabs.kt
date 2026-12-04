@@ -3,6 +3,10 @@
  */
 package com.mtwabpin.kolahal.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -12,18 +16,60 @@ import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.TAB_ORDER
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import kotlin.math.abs
 
-/** The screens behind the gear, in tab order. */
-internal val FEATURE_TABS = listOf(Screen.SETTINGS, Screen.SCRIPTS, Screen.SHADERS, Screen.FEEDS)
+/** The screens behind the gear, in tab order. A swipe goes by the same order ([tabSwipes]). */
+internal val FEATURE_TABS = TAB_ORDER
+
+/**
+ * A sideways swipe over a tab page goes to the tab beside it: [onSwipe] gets next true for a swipe
+ * toward the start side (leftward in a left-to-right layout), false for one toward the end side.
+ * - It acts when the finger lifts, once the finger moved sideways [SHORT_SWIPE_DP] past the touch
+ *   slop, and more sideways than up or down. The page doesn't follow the finger.
+ * - It sees each move after the page's children, and gives up on a drag one of them took: the
+ *   list's scroll, chips that scroll sideways, a slider, a row's own swipe, a long press. Of a
+ *   list and this, the one whose way the finger went first past the touch slop takes the drag.
+ * - [onSwipe] is read when the swipe acts, so it may change without the gesture starting again.
+ *   Null then means a swipe does nothing (a tab page with its search open).
+ * - [rtl]: the layout is right to left, where the start side is on the right.
+ */
+internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) -> Unit)?): Modifier = pointerInput(rtl) {
+    awaitEachGesture {
+        // A row that can be tapped may consume the press: a drag that starts on a row is still seen.
+        val down = awaitFirstDown(requireUnconsumed = false)
+        // Null when a child took the drag before it went past the slop, or the finger lifted. Past the
+        // slop it is taken only while it went more sideways than up or down: until then the list can
+        // still take it as a scroll. Once taken, a tap under it is not a tap.
+        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+            val so = change.position - down.position
+            if (abs(so.x) > abs(so.y)) change.consume()
+        } ?: return@awaitEachGesture
+        var at = drag.position
+        // False when something else takes the drag on the way, or it is cancelled.
+        val ended = horizontalDrag(drag.id) {
+            at = it.position
+            it.consume()
+        }
+        if (!ended) return@awaitEachGesture
+        val moved = at - down.position
+        val far = viewConfiguration.touchSlop + SHORT_SWIPE_DP.dp.toPx()
+        if (abs(moved.x) < far || abs(moved.x) <= abs(moved.y)) return@awaitEachGesture
+        onSwipe()?.invoke((moved.x < 0f) != rtl)
+    }
+}
 
 /**
  * The Settings | Scripts | Shaders | Feeds navigation bar at the bottom of each of these four screens

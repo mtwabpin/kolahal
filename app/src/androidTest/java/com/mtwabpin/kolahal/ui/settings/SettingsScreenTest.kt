@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +42,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -1036,6 +1040,118 @@ class SettingsScreenTest {
         }
         compose.waitForIdle()
         assertEquals("let go, the list stays", rest, topOf("Look & feel"), 1f)
+    }
+
+    /**
+     * The Settings tab open on [page] (null: the main page), as [show] draws it, but drawn as the open
+     * screen: Scripts once a swipe went there.
+     */
+    private fun showTabs(page: String?) {
+        compose.runOnUiThread {
+            vm = vms.terminal(app)
+            vm.openScreen(Screen.SETTINGS)
+            vm.settingsCategory.value = page
+        }
+        compose.setContent {
+            KolahalTheme {
+                Box(
+                    Modifier
+                        .size(360.dp, 700.dp)
+                        .consumeWindowInsets(WindowInsets.safeDrawing)
+                ) {
+                    val screen by vm.screen.collectAsState()
+                    if (screen == Screen.SCRIPTS) com.mtwabpin.kolahal.ui.scripts.ScriptsScreen(vm) else SettingsOverHome(vm)
+                }
+            }
+        }
+    }
+
+    /**
+     * A sideways swipe over the open page's list, across most of its width, toward the start side
+     * ([toStart], leftward here) or the end side, at the list's middle height.
+     */
+    private fun swipeSideways(toStart: Boolean) {
+        // The page's list: the first, outermost one, should a row hold a list of its own.
+        compose.onAllNodes(hasScrollToKeyAction()).onFirst().performTouchInput {
+            val left = Offset(width * 0.2f, centerY)
+            val right = Offset(width * 0.8f, centerY)
+            if (toStart) swipe(right, left, 300) else swipe(left, right, 300)
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * A sideways swipe along the title line, from past Back across the title, for a page whose rows'
+     * middle may hold something that takes a sideways drag itself (Scripts' cards).
+     */
+    private fun swipeOverTitle(toStart: Boolean) {
+        compose.onNodeWithContentDescription("Back").performTouchInput {
+            val near = Offset(centerX + 48.dp.toPx(), centerY)
+            val far = Offset(centerX + 220.dp.toPx(), centerY)
+            if (toStart) swipe(far, near, 300) else swipe(near, far, 300)
+        }
+        compose.waitForIdle()
+    }
+
+    /** On Settings' main page a swipe toward the start goes to Scripts, and one back from there returns. */
+    @Test
+    fun aSwipeGoesToTheNextTabAndBack() {
+        showTabs(null)
+        compose.waitForText("Look & feel")
+        swipeSideways(toStart = true)
+        compose.waitUntil(5_000) { vm.screen.value == Screen.SCRIPTS }
+        // The Scripts tab is drawn: its button's label is a node of its own, unmerged.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Add script", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        swipeOverTitle(toStart = false)
+        compose.waitUntil(5_000) { vm.screen.value == Screen.SETTINGS }
+        compose.waitForText("Look & feel")
+    }
+
+    /** Settings is the first tab: a swipe toward the end does nothing. */
+    @Test
+    fun aSwipeBeforeTheFirstTabDoesNothing() {
+        showTabs(null)
+        compose.waitForText("Look & feel")
+        swipeSideways(toStart = false)
+        Thread.sleep(300)
+        assertEquals(Screen.SETTINGS, vm.screen.value)
+        assertNull(vm.settingsCategory.value)
+        compose.onNodeWithText("Look & feel").assertIsDisplayed()
+    }
+
+    /** Inside a category the tabs don't show, and a swipe either way does nothing. */
+    @Test
+    fun insideACategoryASwipeDoesNothing() {
+        showTabs("look")
+        compose.waitForText("Terminal")
+        compose.onNodeWithTag("feature-tabs").assertDoesNotExist()
+        // Along the title line: across the rows, a sideways drag that nothing takes would tap the row under it.
+        swipeOverTitle(toStart = true)
+        swipeOverTitle(toStart = false)
+        Thread.sleep(300)
+        assertEquals(Screen.SETTINGS, vm.screen.value)
+        assertEquals("look", vm.settingsCategory.value)
+    }
+
+    /** A drag down that drifts sideways is the list's: it comes down, and the tab stays. */
+    @Test
+    fun aVerticalDragStillMovesTheList() {
+        showTabs(null)
+        compose.waitForText("Look & feel")
+        val list = compose.onNode(hasScrollToKeyAction()).fetchSemanticsNode().boundsInRoot
+        val rest = topOf("Look & feel")
+        compose.onNode(hasScrollToKeyAction()).performTouchInput {
+            down(Offset(centerX, rest - list.top + 20.dp.toPx()))
+            // 240 dp down, 48 dp toward the start on the way: more than a swipe's distance sideways.
+            repeat(30) { moveBy(Offset(-1.6.dp.toPx(), 8.dp.toPx())) }
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("the list came down", topOf("Look & feel") > rest + px(100.dp))
+        assertEquals(Screen.SETTINGS, vm.screen.value)
     }
 
     /**

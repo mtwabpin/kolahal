@@ -91,7 +91,7 @@ fun SettingsOverHome(vm: TerminalViewModel) {
 fun ShadersOverHome(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
         HomeUnder(vm)
-        ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor, tabs = {
+        ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor, onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) }, tabs = {
             FeatureTabs(vm, Screen.SHADERS)
         })
     }
@@ -305,6 +305,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     "Search settings",
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 ) else null,
+                onTabSwipe = { next -> vm.swipeTab(Screen.SETTINGS, next) },
                 tabs = if (mainPage) {
                     { FeatureTabs(vm, Screen.SETTINGS) }
                 } else null,

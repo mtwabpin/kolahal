@@ -67,14 +67,29 @@ class Navigation(private val host: Host) {
     }
 
     /** Settings, Scripts, Shaders and Feeds are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
-    fun switchTab(screen: Screen) {
+    fun switchTab(screen: Screen) = switchTo(screen, ScreenMove.TAB)
+
+    /**
+     * A sideways swipe on tab [from]: switches to the tab beside it, the next one in the bar's order
+     * when [next], else the one before ([tabBeside]). At either end it does nothing. The move says
+     * which way, so the new page comes in from the side the finger came from.
+     * - A swipe on a tab that is no longer the open screen (one still moving out) does nothing.
+     */
+    fun swipeTab(from: Screen, next: Boolean) {
+        if (_screen.value != from) return
+        val to = tabBeside(from, next) ?: return
+        switchTo(to, if (next) ScreenMove.NEXT_TAB else ScreenMove.TAB_BEFORE)
+    }
+
+    /** [switchTab], with [way] as the move. */
+    private fun switchTo(screen: Screen, way: ScreenMove) {
         host.clearNotice()
         host.clearPeek()
         // Next time, Settings opens on its main page, not on the category that was open when the tab changed.
         settingsCategory.value = null
         // A tab opened from a page (Settings → Look & feel → Wallpaper → Shader) leaves that page behind it.
         synchronized(backStack) { backStack.clear() }
-        move = moveTo(screen, ScreenMove.TAB)
+        move = moveTo(screen, way)
         _screen.value = screen
         if (screen == Screen.SCRIPTS) host.refreshScripts()
     }
@@ -125,6 +140,19 @@ class Navigation(private val host: Host) {
     }
 }
 
+/** The tabs of one place, in the order of the bar at their bottom. */
+internal val TAB_ORDER = listOf(Screen.SETTINGS, Screen.SCRIPTS, Screen.SHADERS, Screen.FEEDS)
+
+/**
+ * The tab beside [screen] in [TAB_ORDER]: the next one when [next], else the one before. Null past
+ * either end (no wrap-around), and for a screen that is no tab.
+ */
+internal fun tabBeside(screen: Screen, next: Boolean): Screen? {
+    val at = TAB_ORDER.indexOf(screen)
+    if (at < 0) return null
+    return TAB_ORDER.getOrNull(if (next) at + 1 else at - 1)
+}
+
 /** How the open screen last changed ([Navigation.move]). The transition between two screens follows it. */
 enum class ScreenMove {
     /** A screen opened from another one ([Navigation.openScreen]): it comes in forward. */
@@ -135,6 +163,12 @@ enum class ScreenMove {
 
     /** Another of the tabs Settings, Scripts, Shaders and Feeds ([Navigation.switchTab]). */
     TAB,
+
+    /** The next tab in the bar's order, by a swipe ([Navigation.swipeTab]): it comes in forward. */
+    NEXT_TAB,
+
+    /** The tab before, by a swipe ([Navigation.swipeTab]): it comes in as Back does. */
+    TAB_BEFORE,
 
     /** Home, by any of the three. Home comes and goes without a transition. */
     HOME,
