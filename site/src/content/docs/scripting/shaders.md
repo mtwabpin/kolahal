@@ -179,7 +179,7 @@ A script can play one too, with [`shader.play`](/scripting/api/#shaderplayname-s
   tap on the **Shaders** tab takes the place of the one that plays.
 - It waits for home, or the Shaders screen, to be in front, for half an hour at most.
 - It isn't played in battery saver, with **Remove animations** on, when the phone is hot or nearly out of battery, or with a
-  screen reader on.
+  screen reader on. A tap on the **Shaders** tab then says why.
 
 To write one, say for how many seconds it runs, from 1 to 10, with `// @once 6`. Its `progress` uniform goes from 0 to 1
 meanwhile: start and end with nothing.

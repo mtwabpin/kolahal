@@ -4,6 +4,7 @@
 package com.mtwabpin.kolahal.ui.shaders
 
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSurface
@@ -112,13 +113,39 @@ internal object ShaderPage {
     /**
      * Whether a tap on a one-off's row plays it, over the page: where its [play] can be pressed, and also for one that was
      * turned off, which plays and is on again, as a tap on any other turns it on again. Not with a screen reader on, where
-     * shaders aren't drawn, or for one that couldn't be used: the page says why ([NO_PLAY_WITH_SCREEN_READER]).
+     * shaders aren't drawn, or for one that couldn't be used: the page says why ([NO_PLAY_WITH_SCREEN_READER]). Where it
+     * plays, the phone may still keep it from playing ([noPlay]).
      */
     fun rowPlays(row: ShaderRow, play: Boolean?, problem: String?, supported: Boolean): Boolean =
         play == true || (play == false && row.turnedOff && supported && problem == null)
 
     /** What a tap on a one-off's row says with a screen reader on, where it doesn't play. */
     const val NO_PLAY_WITH_SCREEN_READER = "One-off shaders don't play while a screen reader is on"
+
+    /** What a tap that plays a one-off says in battery saver, where it doesn't play. */
+    const val NO_PLAY_IN_BATTERY_SAVER = "One-off shaders don't play in battery saver"
+
+    /** What it says with Android's Remove animations on. */
+    const val NO_PLAY_WITHOUT_ANIMATIONS = "One-off shaders don't play with Remove animations on"
+
+    /** What it says when the phone is hot. */
+    const val NO_PLAY_WHEN_HOT = "One-off shaders don't play when the phone is hot"
+
+    /** What it says when the phone is nearly out of battery and not charging. */
+    const val NO_PLAY_ON_LOW_BATTERY = "One-off shaders don't play when the phone is nearly out of battery"
+
+    /**
+     * What a tap that would play a one-off (its row, its Play, the Play in its sheet) says instead where [phone] keeps it
+     * from playing ([ShaderClock.moves] at a touch), so the page doesn't stay silent while nothing plays; null where it
+     * plays. The first reason that holds is said.
+     */
+    fun noPlay(phone: ShaderClock.Phone): String? = when {
+        ShaderClock.moves(phone, 0L) -> null
+        phone.batterySaver -> NO_PLAY_IN_BATTERY_SAVER
+        phone.animationsOff -> NO_PLAY_WITHOUT_ANIMATIONS
+        phone.hot -> NO_PLAY_WHEN_HOT
+        else -> NO_PLAY_ON_LOW_BATTERY
+    }
 
     /** That the safe mode turned it off, with the reason when it is known. */
     fun turnedOff(row: ShaderRow): String = row.why?.let { "Turned off: $it" } ?: "Turned off"

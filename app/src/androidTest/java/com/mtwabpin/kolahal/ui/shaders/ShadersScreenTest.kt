@@ -289,6 +289,32 @@ class ShadersScreenTest {
         }
     }
 
+    /** In battery saver a one-off doesn't play: a tap on its row, or its Play, says why, and nothing plays. */
+    @Test
+    fun inBatterySaverATapSaysWhyItDoesntPlay() {
+        needsAndroid13()
+        val vm = vms.terminal(app)
+        compose.setContent {
+            CompositionLocalProvider(LocalShaderSources provides ShaderSources(phone = { ShaderClock.Phone(true, false, false, true, 100) })) {
+                ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+            }
+        }
+        compose.waitForNode(hasTestTag("shader off"))
+        compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
+        compose.waitForNode(hasTestTag("shader hearts"))
+        try {
+            row("hearts").performClick()
+            compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
+            assertNull(ShaderPlay.current.value)
+            compose.onNodeWithContentDescription("Play Hearts").performClick()
+            compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
+            assertNull(ShaderPlay.current.value)
+            assertFalse("hearts" in ActiveShaders.names.value)
+        } finally {
+            ShaderPlay.current.value?.let(ShaderPlay::done)
+        }
+    }
+
     /** A one-off shader's words are kept as they are typed, and its row says them. */
     @Test
     fun itsWordsAreKept() {
