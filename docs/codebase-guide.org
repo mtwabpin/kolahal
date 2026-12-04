@@ -882,6 +882,8 @@ not in the list already works by its name typed in Settings. *To add a service*,
   showing.
 - =openScreen(x)= pushes the current page on a small =backStack=; =closeScreen()= pops it.
   Settings, Scripts, Shaders and Feeds are tabs of one place: =switchTab= replaces the page instead.
+  Their tab row ([[src:ui/FeatureTabs.kt::fun FeatureTabs][FeatureTabs]]) is in the bar at the bottom of each, under the
+  search ([[src:ui/PageBar.kt::fun PageBar][PageBar]]).
 - Each page installs a =BackHandler= that calls =vm.closeScreen()=. On the terminal, Back
   does nothing: a launcher never "goes back" off home.
 - The script editor and the shader editor aren't pages of home: each script and each shader opens in

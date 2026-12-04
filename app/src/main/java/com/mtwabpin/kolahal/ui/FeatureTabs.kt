@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -35,7 +34,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 internal val FEATURE_TABS = listOf(Screen.SETTINGS, Screen.SCRIPTS, Screen.SHADERS, Screen.FEEDS)
 
 /**
- * The Settings | Scripts | Shaders | Feeds tab row at the top of each of these four screens.
+ * The Settings | Scripts | Shaders | Feeds tab row at the bottom of each of these four screens, in
+ * their bar ([PageBar]), under the search.
  * - A connected button group, as [ConnectedChoices]: the open screen's button is filled with the
  *   accent and fully round; the others are in the rows' color.
  * - Each button is a tab to a screen reader: "Selected" on the open one, "1 of 4" and so on.
@@ -53,7 +53,6 @@ internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modif
     Row(
         modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
             .selectableGroup()
             .testTag("feature-tabs"),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),

@@ -492,6 +492,36 @@ class SettingsScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
     }
 
+    /**
+     * The search field is at the bottom, and its results go up from it, as home's suggestions do: the
+     * first one (the Shaders row, for "shaders") nearest the field, and a group's title over its rows.
+     */
+    @Test
+    fun searchResultsGoUpFromTheFieldAtTheBottom() {
+        show(null)
+        val near = with(compose.density) { 40.dp.toPx() }
+        val field = compose.onNode(hasSetTextAction())
+        val box = field.fetchSemanticsNode().boundsInRoot
+        assertTrue("the search is at ${box.top}", box.top > with(compose.density) { 700.dp.toPx() } / 2)
+        field.performTextInput("shaders")
+        compose.waitForIdle()
+        // Where the field is now: a keyboard may have lifted the bar.
+        val typing = field.fetchSemanticsNode().boundsInRoot
+        val first = compose.onNode(hasText("Shaders") and hasText("Effects over home", substring = true))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("the first result ends at ${first.bottom}, the field starts at ${typing.top}", first.bottom <= typing.top)
+        assertTrue("the first result ends at ${first.bottom}, far from ${typing.top}", first.bottom > typing.top - near)
+
+        field.performTextReplacement(Keys.BACKUP_AUTO.key)
+        compose.waitForIdle()
+        val row = compose.onNode(hasText(Keys.BACKUP_AUTO.key) and !hasSetTextAction(), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNode(hasText("Backup") and !hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the group's title ends at ${title.bottom}, its row starts at ${row.top}", title.bottom <= row.top)
+        val now = field.fetchSemanticsNode().boundsInRoot
+        assertTrue("the row ends at ${row.bottom}, the field starts at ${now.top}", row.bottom <= now.top)
+    }
+
     /** Backup has its own page: automatic backups, their folder and Back up now; search finds backup.auto from the main page. */
     @Test
     fun backupsOnTheirOwn() {

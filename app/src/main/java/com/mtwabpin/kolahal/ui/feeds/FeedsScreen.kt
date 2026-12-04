@@ -366,9 +366,9 @@ private fun FeedListPage(
                 text = { Text("Add feed") },
             )
         },
+        tabs = { FeatureTabs(vm, Screen.FEEDS) },
         bottom = 96.dp,
     ) {
-        item(key = "tabs") { FeatureTabs(vm, Screen.FEEDS) }
         when {
             feeds == null -> Unit // first load; the list appears within a frame or two
             feeds.isEmpty() -> {
