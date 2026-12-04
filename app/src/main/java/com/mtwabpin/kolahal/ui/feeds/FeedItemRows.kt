@@ -138,8 +138,9 @@ internal fun openItem(
  * - A tap opens it; a long press, [onLongClick], previews it ([FeedItemSheet]).
  * - A swipe to the right (start to end) marks it read, or unread if it is already read; one to the
  *   left saves it for later, or no longer if it is saved ([onToggleSaved]). While the row moves, a
- *   strip under it says what releasing does. Released past a short way ([SHORT_SWIPE_DP]) it acts
- *   at once and the row springs back, as a log line does for a copy: it never slides away.
+ *   strip under it says what releasing does. Released past a short way ([SHORT_SWIPE_DP]) the row
+ *   springs back and then the item changes, so the strip and the row show what was swiped until
+ *   the row is in its place: it never slides away.
  * - A saved item has a star on its grey line.
  * - Screen readers get both toggles as actions.
  */
@@ -234,12 +235,20 @@ internal fun ItemRow(
                         onDragEnd = {
                             scope.launch {
                                 val p = pull.value
-                                // Past the short way it acts at once, and the row springs back: it never slides away.
-                                if (abs(p) >= short) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if ((p < 0f) != rtl) toggleSaved() else toggle()
+                                // Past the short way it acts, and the row springs back: it never slides away.
+                                val acts = abs(p) >= short
+                                if (acts) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                try {
+                                    pull.animateTo(0f)
+                                } finally {
+                                    // The item changes once the row is back in its place: until then the strip and
+                                    // the row show what was swiped, not the new state under a row that still moves.
+                                    // In a finally, so it also changes when the row is pulled again or leaves the
+                                    // screen before it is back.
+                                    if (acts) {
+                                        if ((p < 0f) != rtl) toggleSaved() else toggle()
+                                    }
                                 }
-                                pull.animateTo(0f)
                             }
                         },
                         onDragCancel = { scope.launch { pull.animateTo(0f) } },

@@ -687,6 +687,30 @@ class FeedReaderScreenTest {
         assertEquals(1, repo.unreadCount(f.id))
     }
 
+    /**
+     * A swipe changes the item only once the row is back in its place: while it moves back, the strip
+     * still says what was swiped and the item is as it was.
+     */
+    @Test
+    fun theItemChangesOnceTheRowIsBack() {
+        val f = feed("KR India", unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR India 1")
+        compose.mainClock.autoAdvance = false
+        row("KR India 1").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + 60.dp.toPx(), 0f))
+            up()
+        }
+        compose.mainClock.advanceTimeBy(48)
+        compose.onNode(hasText("Read") and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true)
+            .assertExists()
+        assertEquals("still unread while the row moves back", 1, repo.unreadCount(f.id))
+        compose.mainClock.autoAdvance = true
+        compose.waitFor("read once the row is back") { repo.unreadCount(f.id) == 0 }
+        assertEquals(0, count(SWIPE_STRIP_TAG))
+    }
+
     /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */
     @Test
     fun noFeedIconOnARowOrAChip() {
