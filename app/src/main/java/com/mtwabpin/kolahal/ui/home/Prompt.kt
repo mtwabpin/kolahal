@@ -203,8 +203,9 @@ internal fun Prompt(
             .promptSwipes(onSwipeUp, onSwipeDown)
             .clickable(onClick = onTapPrompt)
             // The vertical space comes from [height] (centered), so small values really make the line
-            // shorter. There is no end padding: the ⌨ target reaches the screen edge and pads its own icon.
-            .padding(start = PROMPT_PAD, top = 2.dp, bottom = 2.dp),
+            // shorter. There is no side padding: the $ and ⌨ targets reach the screen edges and pad
+            // their own text and icon.
+            .padding(top = 2.dp, bottom = 2.dp),
     ) {
         // A tap on `$` opens quick actions (settings, battery, profiles, …), within thumb reach.
         // A screen reader hears "Quick actions", not "dollar".
@@ -215,10 +216,10 @@ internal fun Prompt(
                 .testTag("prompt-quick")
                 .semantics { contentDescription = "Quick actions" }
                 .clickable(onClickLabel = "Open", onClick = onQuick)
-                // Past a rounded corner, the `$` moves in and its target grows to reach it.
+                // Past a rounded corner, the `$` moves in; the target still reaches the screen edge.
                 .room(atStart = true) { ends.first }
                 .fillMaxHeight()
-                .padding(end = 2.dp)
+                .padding(start = PROMPT_PAD, end = 2.dp)
                 .wrapContentHeight(),
         )
         BasicTextField(
