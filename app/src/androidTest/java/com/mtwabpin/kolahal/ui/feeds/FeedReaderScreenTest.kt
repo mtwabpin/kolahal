@@ -756,11 +756,13 @@ class FeedReaderScreenTest {
         compose.waitFor("saved by a short swipe") {
             repo.items(f.id, limit = 10, savedOnly = true).size == 1
         }
-        // Less than the short way does nothing.
+        // Less than the short way does nothing. A change would be written after the row is back, off
+        // the main thread, which the idle wait doesn't cover: the count is read after a while.
         row("KR Hotel 2").performTouchInput {
             down(center); moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + 12.dp.toPx(), 0f)); up()
         }
         compose.waitForIdle()
+        Thread.sleep(500)
         assertEquals(1, repo.unreadCount(f.id))
     }
 
@@ -828,7 +830,11 @@ class FeedReaderScreenTest {
         assertEquals("read, as the swipe said", 0, repo.unreadCount(f.id))
     }
 
-    /** The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip. */
+    /**
+     * The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip, not
+     * in the preview. A feed's icon is its first letter until its picture is read, and for good when
+     * it has none: both are counted, so an icon put back shows from the first frame.
+     */
     @Test
     fun noFeedIconOnARowOrAChip() {
         val icon = "https://example.com/kr-icon-${System.nanoTime()}.png"
@@ -840,7 +846,10 @@ class FeedReaderScreenTest {
             show()
             compose.waitForText("KR Echo 1")
             chip("KR Echo", substring = true).assertExists()
-            assertEquals(0, count("feed-icon"))
+            assertEquals(0, count("feed-icon") + count("feed-letter"))
+            row("KR Echo 1").performTouchInput { longClick() }
+            compose.waitForNode(inPreview("KR Echo 1"))
+            assertEquals("none in the preview", 0, count("feed-icon") + count("feed-letter"))
         } finally {
             file.delete()
         }
