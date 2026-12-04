@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.home.HomeAppSelector
+import com.mtwabpin.kolahal.ui.home.SheetShown
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.page
@@ -72,6 +73,8 @@ import com.mtwabpin.kolahal.widgets.WidgetOrder
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -342,7 +345,17 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
                     },
                 )
             }
-            menu?.let { ActionSheet(it, onDismiss = { menu = null }) }
+            menu?.let {
+                SheetShown(vm)
+                ActionSheet(it, onDismiss = { menu = null })
+            }
+        }
+    }
+    // A Home press closes the app's menu, and one still being made doesn't open.
+    LaunchedEffect(Unit) {
+        vm.sheetCloses.drop(1).collect {
+            menuScope.coroutineContext.cancelChildren()
+            menu = null
         }
     }
 }

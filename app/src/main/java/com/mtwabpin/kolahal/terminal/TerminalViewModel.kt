@@ -1758,6 +1758,43 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Goes up by one on every Home press while already home. Then the widgets pager returns to the terminal. */
     val homePresses: StateFlow<Int> = _homePresses.asStateFlow()
 
+    private val _sheetCloses = MutableStateFlow(0)
+
+    /**
+     * Goes up by one on every Home intent ([closeSheets]). Home's sheets close then, and a sheet that
+     * is still waiting for the keyboard doesn't open.
+     */
+    val sheetCloses: StateFlow<Int> = _sheetCloses.asStateFlow()
+
+    fun closeSheets() {
+        _sheetCloses.value++
+    }
+
+    /** How many of home's sheets are open ([sheetShown]). */
+    private val sheetsOpen = java.util.concurrent.atomic.AtomicInteger()
+
+    /** A sheet over home opened ([open] true) or closed. */
+    fun sheetShown(open: Boolean) {
+        if (open) sheetsOpen.incrementAndGet() else sheetsOpen.decrementAndGet()
+    }
+
+    /**
+     * Whether one of home's sheets or questions is open. Each is a window of its own that takes the
+     * focus from home's window, so a Home press then can't be told by the focus alone (MainActivity).
+     */
+    val homeWindowOpen: Boolean
+        get() = sheetsOpen.get() > 0 || notificationAccessAsk.value || overlayAccessAsk.value ||
+                lockAccessAsk.value || resumeAsk.value != null || scriptActions.secretPrompt.value != null
+
+    /** Closes home's questions as their Not now or Cancel would. A Home press does it ([onHomePressed]). */
+    private fun closeQuestions() {
+        if (notificationAccessAsk.value) answerNotificationAccess(false)
+        if (overlayAccessAsk.value) answerOverlayAccess(false)
+        if (lockAccessAsk.value) answerLockAccess(false)
+        answerResume(false)
+        scriptActions.closeSecretPrompt()
+    }
+
     /**
      * Settings shows home through itself, so you can see a look setting while you change it:
      * - while a slider is dragged ([key] stays visible);
@@ -1832,8 +1869,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         else if (config[Keys.FOCUS_ON_HOME]) _events.tryEmit(UiEvent.FocusPrompt)
     }
 
-    /** Pressing Home while already home resets the prompt. */
+    /** Pressing Home while already home closes home's questions and resets the prompt. */
     fun onHomePressed() {
+        closeQuestions()
         settingsCategory.value = null
         homePageShown = null
         // Home is laid out again only when it comes from another screen; then its widgets page starts at the top.

@@ -530,8 +530,10 @@ wallpaper can show behind home), then calls three named steps:
 
 It also forwards lifecycle callbacks: =onStart= / =onStop= → =vm.onStarted(on)=, =onResume= →
 =vm.onResume()=, =onPause= → =vm.onPause()=, each touch or key (=onUserInteraction=) →
-=vm.onUserInput()= for the screensaver, and a Home press while already home (=onNewIntent=) →
-=vm.onHomePressed()=. The add-a-widget flow (=WidgetBinder=) lives here too, because binding a
+=vm.onUserInput()= for the screensaver, and every Home intent (=onNewIntent=) → =vm.closeSheets()=,
+which closes home's sheets, and a Home press while home is in front → =vm.onHomePressed()=. A
+sheet or question of home's own holds the focus in a window of its own, so =isHomePress= counts
+home as in front then, unless home was stopped since it was last resumed. The add-a-widget flow (=WidgetBinder=) lives here too, because binding a
 widget needs an Activity.
 
 *** The screens

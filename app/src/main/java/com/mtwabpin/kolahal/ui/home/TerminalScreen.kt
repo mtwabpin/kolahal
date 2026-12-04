@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.Keys
@@ -55,6 +57,7 @@ import com.mtwabpin.kolahal.ui.tty.TtySheet
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionList
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionStrip
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -296,7 +299,12 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val shownMenu = remember(menu, scramble) {
         menu?.let { m -> if (scramble == null || m.quick) m else scrambledMenu(m, scramble) }
     }
+    // A Home press closes the open sheet, and a sheet that is still waiting for the keyboard never
+    // opens. Nor does one asked for just before home is left for another app.
+    if (preview == null) LaunchedEffect(Unit) { vm.sheetCloses.drop(1).collect { state.closeSheets() } }
+    if (preview == null) LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.cancelOpening() }
     shownMenu?.let {
+        if (preview == null) SheetShown(vm)
         val onGrid = if (it.quick) parts.quickActions else parts.menu
         if (onGrid) TtySheet(it, onDismiss = { state.menu = null })
         else ActionSheet(it, onDismiss = { state.menu = null })
