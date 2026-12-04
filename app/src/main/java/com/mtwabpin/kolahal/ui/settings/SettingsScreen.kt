@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -212,7 +213,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val searching = mainPage && query.isNotBlank()
     // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
     val peekTyping = PEEK_PAGES[open?.id]
-    val listState = rememberLazyListState()
+    // Each page has its own scroll place: a category opens at its top, and Back finds the main list
+    // where it was. Both places are kept through a rotation.
+    val mainListState = rememberLazyListState()
+    val pageListState = androidx.compose.runtime.saveable.rememberSaveable(openId, saver = LazyListState.Saver) {
+        LazyListState()
+    }
+    val listState = if (mainPage) mainListState else pageListState
     LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
     val importTheme =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importTheme)

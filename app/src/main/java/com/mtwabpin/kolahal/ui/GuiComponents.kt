@@ -324,8 +324,13 @@ internal fun GuiListPage(
     val scroll = if (tabPage) small else large
     val surface = MaterialTheme.colorScheme.surface
     val faded = if (fade != null) Modifier.graphicsLayer { alpha = fade() } else Modifier
-    // How tall the floating buttons are, for the room the list leaves under its last row.
-    var fabHeight by remember { mutableIntStateOf(0) }
+    // How tall the floating buttons are, for the room the list leaves under its last row. A tab page
+    // and a page without tabs each keep their own: one screen may show both in turn (Settings and its
+    // categories), and coming back, the list has its room from the first frame. Without it a list
+    // at its end would be pushed back by that much.
+    val tabFabHeight = remember { mutableIntStateOf(0) }
+    val pageFabHeight = remember { mutableIntStateOf(0) }
+    var fabHeight by (if (tabPage) tabFabHeight else pageFabHeight)
     val fabRoom = with(LocalDensity.current) {
         if (!searching && !fabInBar && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
     }

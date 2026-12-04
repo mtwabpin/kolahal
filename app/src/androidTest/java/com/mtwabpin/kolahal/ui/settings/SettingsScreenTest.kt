@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -895,5 +897,34 @@ class SettingsScreenTest {
         assertEquals("only asked", before, wallpapers.getWallpaperId(system))
         compose.onNodeWithText("Shader").performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
+    }
+
+    /**
+     * Each page has its own scroll place: a category opened from far down the main list opens at its top, and Back
+     * finds the main list where it was, with the category's row in the same place.
+     */
+    @Test
+    fun aCategoryOpensAtItsTopAndBackKeepsTheMainListsPlace() {
+        show(null)
+        val list = compose.onNode(hasScrollToKeyAction())
+        fun scrolled() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        // Down to the main list's end, then to the row, near the end of the categories.
+        list.performScrollToKey("more")
+        val row = compose.onNodeWithText("Launching & search").performScrollTo()
+        compose.waitForIdle()
+        assertTrue("the main list didn't scroll", scrolled() > 0f)
+        val where = row.getUnclippedBoundsInRoot().top
+        // By its action, not a touch: the row may be under the navigation bar at the bottom.
+        row.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { vm.settingsCategory.value == "launch" }
+        compose.waitForText("Launching")
+        assertEquals("the page's list is scrolled", 0f, scrolled(), 0.5f)
+        compose.onNodeWithText("Launching").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { vm.settingsCategory.value == null }
+        compose.waitForIdle()
+        val back = compose.onNodeWithText("Launching & search").assertIsDisplayed().getUnclippedBoundsInRoot().top
+        assertEquals("where the row is", where.value, back.value, 1f)
     }
 }
