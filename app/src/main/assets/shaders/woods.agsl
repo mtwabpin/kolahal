@@ -1,0 +1,465 @@
+// @name Woods
+// @description Tall trunks at a wood's edge in mist, with leaves in the top corners and grass and ferns below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun
+// @suits dark good, light good, wallpaper poor
+// @animated
+// @fps 20
+//
+// Looking out between the trunks at the edge of a wood. Nine tall trunks stand in three depths, each a little
+// curved and narrower toward the top, running up out of the picture: the near ones dark with a lighter side
+// toward the clearing, the far ones pale in the mist. Low between them is the soft glow of a clearing. Leaves
+// hang in the two top corners in soft clumps with broken edges; the top middle is open. Grass and a few low
+// ferns stand at the foot. At night fireflies drift between the trunks at three depths, behind and in front of
+// them, each flashing in its own rhythm and lighting the mist, the bark and the grass near it. By day it is a
+// pale morning: shafts of sun slant down between the trunks and motes of dust shine in them. Only the lights
+// and the motes move.
+//
+// How it is drawn: everything is measured in screen heights from the middle of the screen, so a wide screen
+// shows more of the wood. Each depth of trunks repeats every half a screen height or so, its trunks placed by
+// hand in the middle period and shifted a little in the others, so a pixel looks at the one trunk of each depth
+// whose foot is nearest, and only works it out inside its box. The leaves are pinned to the top corners: clumps on a grid,
+// a pixel looking at its cell and the eight around it, and only in the corners. The lights are a grid of cells
+// for each depth, one light at most to a cell, wandering well inside it. The grass is three rows of blades, one
+// to a narrow cell, a pixel looking at three. The lower part of the page is the theme's own, where the newest
+// lines are.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float dark;
+uniform float wallpaper;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// Where the clearing glows, across from the middle of the screen, in screen heights.
+const float GLOW_X = -0.02;
+
+// A number from 0 to 1 that looks random for each n or p (Dave Hoskins' hashes without sine).
+float hash(float n) {
+    float p = fract(n * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Value noise, 0 to 1, along a line and over a plane.
+float noise(float x) {
+    float i = floor(x);
+    float f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(hash(i), hash(i + 1.0), f);
+}
+
+float noise2(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x), mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// A color of the night, on a dark theme, or of the morning, on a light one.
+float3 pick(float3 night, float3 day) {
+    return dark > 0.5 ? night : day;
+}
+
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
+// live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The trunks of each depth, 0 the far one and 2 the near one: how often they repeat across, and where the foot of
+// each of the three in the middle period stands, and half its width there.
+float period(float layer) {
+    return layer < 0.5 ? 0.46 : (layer < 1.5 ? 0.50 : 0.60);
+}
+
+float foot(float layer, float i) {
+    if (layer < 0.5) return i < 0.5 ? -0.090 : (i < 1.5 ? 0.092 : 0.163);
+    if (layer < 1.5) return i < 0.5 ? -0.145 : (i < 1.5 ? -0.032 : 0.128);
+    return i < 0.5 ? -0.214 : (i < 1.5 ? 0.052 : 0.206);
+}
+
+float girth(float layer, float i) {
+    if (layer < 0.5) return i < 0.5 ? 0.0060 : (i < 1.5 ? 0.0068 : 0.0055);
+    if (layer < 1.5) return i < 0.5 ? 0.0092 : (i < 1.5 ? 0.0100 : 0.0088);
+    return i < 0.5 ? 0.0215 : (i < 1.5 ? 0.0235 : 0.0200);
+}
+
+// The trunks of one depth laid over color at p. Each bends gently in two slow waves and leans a little, is a
+// little more than half as wide at the top of the screen as at its foot, and flares where it meets the ground g.
+// Its side toward the clearing is lit, and long streaks run down its bark. light is what the fireflies or the sun
+// add to the bark, and fog how much of the mist, veil, lies in front of it.
+float3 trunks(float2 p, float3 color, float layer, float g, float px, float3 shade, float3 lit, float3 veil, float fog, float3 light) {
+    float P = period(layer);
+    float k = floor(p.x / P + 0.5);
+    float x = p.x - k * P;
+    float other = k == 0.0 ? 0.0 : 1.0;
+    // The trunks of a depth stand far enough apart that only the one whose foot is nearest can cover p.
+    float f1 = foot(layer, 1.0);
+    float fi = x < 0.5 * (foot(layer, 0.0) + f1) ? 0.0 : (x < 0.5 * (f1 + foot(layer, 2.0)) ? 1.0 : 2.0);
+    float s = layer * 13.0 + fi * 3.0 + k * 41.0;
+    float x0 = foot(layer, fi);
+    float hw = girth(layer, fi);
+    // Outside the middle period each trunk is shifted and sized a little.
+    if (other > 0.0) {
+        x0 += (hash(s + 0.5) - 0.5) * (layer > 1.5 ? 0.024 : 0.04);
+        hw *= 0.85 + 0.3 * hash(s + 1.7);
+    }
+    float bend = 0.004 + 0.3 * hw;
+    // A trunk is never farther from its foot than this: a pixel outside works out nothing of it.
+    if (abs(x - x0) > 2.0 * hw + 1.6 * bend + 0.012 + px) return color;
+    float t = clamp(p.y / g, 0.0, 1.0);
+    float mid = x0 + bend * (0.75 * sin(p.y * 4.3 + 6.2832 * hash(s + 2.3)) + 0.35 * sin(p.y * 10.1 + 6.2832 * hash(s + 3.7)))
+        + (hash(s + 4.1) - 0.5) * 0.024 * (1.0 - t);
+    float w = hw * (0.55 + 0.45 * pow(t, 0.7)) * (1.0 + 0.8 * exp(-max(g - p.y, 0.0) / 0.012));
+    float cover = clamp((w - abs(x - mid)) / px + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) return color;
+    float a = (x - mid) / w;
+    float toward = k * P + x0 < GLOW_X ? a : -a;
+    float3 c = mix(shade, lit, smoothstep(0.05, 0.95, toward));
+    c *= 1.0 - 0.18 * smoothstep(0.35, 1.0, -toward);
+    c *= 1.0 + (0.08 + 0.06 * layer) * (noise(a * 3.5 + p.y * 2.0 + s * 7.1) - 0.5);
+    c += light * (0.7 + 0.3 * toward);
+    return mix(color, mix(c, veil, fog), cover);
+}
+
+// One depth of lights at p: a grid of cells `cell` across, a light in some of them, wandering slowly on a loop of
+// its own well inside its cell. They are fewer high up, and none are far below the ground g. r is the size of a
+// light's core; a part of them, blur, are out of focus, a soft disc instead of a core. Returns the core, the halo,
+// the light it throws on the mist and what is near, and the out-of-focus disc, each as bright as the light is now.
+float4 lights(float2 p, float cell, float salt, float chance, float g, float band, float r, float blur, float px, float t) {
+    float2 uv = p / cell + float2(0.37, 0.61) * salt;
+    float2 id = floor(uv);
+    float cy = (id.y + 0.5 - 0.61 * salt) * cell;
+    float want = chance * smoothstep(g - band, g - 0.55 * band, cy) * (1.0 - smoothstep(g, g + 0.05, cy));
+    if (hash2(id + salt * 7.3) >= want) return float4(0.0);
+    float r1 = hash2(id + salt * 7.3 + 1.7);
+    float r2 = hash2(id + salt * 7.3 + 4.9);
+    float r3 = hash2(id + salt * 7.3 + 8.3);
+    float2 c = 0.5 + 0.22 * float2(
+        sin(t * (0.10 + 0.08 * r1) + 6.2832 * r2) + 0.35 * sin(t * (0.37 + 0.2 * r3) + 6.2832 * r1),
+        cos(t * (0.08 + 0.07 * r2) + 6.2832 * r1) + 0.35 * sin(t * (0.31 + 0.2 * r1) + 6.2832 * r3)) / 1.35;
+    float d = length(fract(uv) - c) * cell;
+    // Its light ends before the cell does.
+    float reach = 0.26 * cell;
+    if (d >= reach) return float4(0.0);
+    // A firefly flashes for a second or two and rests longer, each at its own pace; a mote glints slowly.
+    float ph = fract(t / (3.5 + 4.0 * r1) + r3);
+    float b = dark > 0.5 ? 0.10 + 0.90 * smoothstep(0.0, 0.10, ph) * (1.0 - smoothstep(0.18, 0.55, ph))
+        : 0.55 + 0.45 * sin(t * (0.5 + 0.5 * r1) + 6.2832 * r3);
+    float pool = b * exp(-d * d / (reach * reach * 0.12)) * (1.0 - smoothstep(0.6 * reach, reach, d));
+    float halo = b * exp(-d * d / (r * r * 14.0));
+    if (r2 < blur) {
+        float R = 5.0 * r;
+        float disc = 1.0 - smoothstep(R - px, R + px, d);
+        return float4(0.0, 0.3 * halo, pool, b * disc * (0.55 + 0.45 * smoothstep(0.6 * R, R, d)));
+    }
+    float core = (0.25 + 0.75 * b) * (1.0 - smoothstep(0.35 * r, r + px, d));
+    return float4(core, halo, pool, 0.0);
+}
+
+// The leaves in a top corner. q is measured in from the screen's side and down from its top, in screen heights.
+// They are clumps on a grid, larger toward the corner and none past about 0.2 from it, their edges broken into
+// small leaves. The front clump at a pixel, the lowest, is paler on its top and on its side toward the middle,
+// and the edges are thinner, letting some of the sky, air, through. Returns their color and how much of q they cover.
+float4 leaves(float2 q, float px, float seed, float3 shade, float3 lit, float3 air) {
+    if (q.x > 0.21 || q.y > 0.27) return float4(0.0);
+    float cs = 0.060;
+    float2 id = floor(q / cs);
+    float fine = noise2(q * 150.0 + seed * 2.0) - 0.5;
+    float rough = 0.0110 * (noise2(q * 40.0 + seed) - 0.5) + 0.0060 * fine;
+    // A deep mass fills the corner itself, so the clumps hang from it.
+    float edge = (length(q / float2(0.085, 0.12)) - 1.0) * 0.085 + rough;
+    float cover = clamp(0.5 - edge / (2.0 * px), 0.0, 1.0);
+    float front = -1.0;
+    float3 color = mix(shade, lit, 0.15);
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            float2 cid = id + float2(float(i), float(j));
+            // One number for the clump, and four more drawn from it: its place, size, width and order.
+            float n = hash2(cid + seed);
+            float2 c = (cid + 0.5 + 0.6 * (float2(n, fract(n * 13.7)) - 0.5)) * cs;
+            float e = 1.0 - length(c / float2(0.11, 0.17));
+            if (e < -0.10) continue;
+            float r = cs * (0.35 + 0.40 * clamp(e * 1.8 + 0.2, 0.0, 1.0)) * (0.85 + 0.2 * fract(n * 29.3));
+            float d = length((q - c) / float2(1.0 + 0.3 * fract(n * 47.1), 0.80)) - r + rough;
+            edge = min(edge, d);
+            float cv = clamp(0.5 - d / (2.0 * px), 0.0, 1.0);
+            if (cv <= 0.0) continue;
+            cover = max(cover, cv);
+            float order = c.y + 0.4 * cs * fract(n * 71.9);
+            if (order > front) {
+                front = order;
+                float2 v = (q - c) / r;
+                float tone = clamp(0.55 - 0.5 * v.y + 0.3 * v.x, 0.0, 1.0);
+                color = mix(shade, lit, tone * tone);
+                // The clump's own rim, where it lies over another, is a little deeper.
+                color = mix(color, shade, 0.35 * (1.0 - smoothstep(0.0, 0.006, -d)) * step(0.0, v.y));
+                color = mix(color, shade, 0.35 * clamp(e, 0.0, 1.0));
+            }
+        }
+    }
+    // Single small leaves loose around the edge.
+    float2 lid = floor(q / 0.012);
+    if (edge > -0.002 && edge < 0.022 && hash2(lid + seed + 31.0) < 0.55 * (1.0 - edge / 0.022)) {
+        float2 lc = (lid + 0.3 + 0.4 * float2(hash2(lid + seed + 33.0), hash2(lid + seed + 35.0))) * 0.012;
+        float ang = 6.2832 * hash2(lid + seed + 37.0);
+        float2 d = q - lc;
+        float2 l = float2(d.x * cos(ang) + d.y * sin(ang), d.y * cos(ang) - d.x * sin(ang));
+        float leaf = (length(l / float2(0.0034, 0.0015)) - 1.0) * 0.0015;
+        float cv = clamp(0.5 - leaf / px, 0.0, 1.0);
+        if (cv > cover) {
+            color = mix(shade, lit, 0.4 + 0.4 * hash2(lid + seed + 39.0));
+            cover = cv;
+        }
+    }
+    if (cover <= 0.0) return float4(0.0);
+    color *= 1.0 + 0.16 * fine;
+    color = mix(color, air, 0.35 * (1.0 - smoothstep(0.0, 0.012, -edge)));
+    return float4(color, cover);
+}
+
+// One row of grass laid over color at p: blades rooted along root, from lo to hi tall and w0 wide at the foot,
+// one to a cell cw wide. A slow lean runs along the row, so a blade is found from the pixel's cell and the two
+// beside it. A few, heads of them, carry a seed head. light is what the fireflies or the sun add toward the tips.
+float3 grassRow(float2 p, float3 color, float root, float cw, float lo, float hi, float w0, float salt, float px, float3 foot1, float3 tip, float3 light, float heads) {
+    float up = root + 0.004 - p.y;
+    if (up < 0.0 || up > hi + 0.02) return color;
+    float lean = 0.5 * (noise(p.x * 7.0 + salt) - 0.5);
+    float xs = p.x - lean * up * up / hi;
+    float k = floor(xs / cw);
+    for (int i = -1; i <= 1; i++) {
+        float c = k + float(i);
+        // One number for the blade, and more drawn from it.
+        float n = hash(c * 1.37 + salt);
+        float ry = root + (fract(n * 17.3) - 0.5) * 0.006;
+        float h1 = n;
+        float h = mix(lo, hi, h1);
+        float head = fract(n * 31.7) < heads ? 1.0 : 0.0;
+        float tt = (ry - p.y) / h;
+        if (tt < 0.0 || tt > 1.0 + head * 0.016 / h) continue;
+        float rx = (c + 0.1 + 0.8 * fract(n * 43.1)) * cw;
+        float e = (fract(n * 59.9) - 0.5) * 1.2 * cw;
+        float hwid = 0.5 * w0 * (1.0 - 0.85 * min(tt, 1.0));
+        float cov = clamp((hwid - abs(xs - rx - e * tt * tt)) / px + 0.5, 0.0, 1.0);
+        float3 col = mix(foot1, tip, min(tt, 1.0)) * (0.88 + 0.24 * fract(n * 73.3));
+        if (head > 0.0) {
+            float2 hd = float2(xs - rx - e, (p.y - (ry - h - 0.007)) / 3.2);
+            float hc = clamp((0.0019 - length(hd)) / px + 0.5, 0.0, 1.0);
+            col = mix(col, foot1 * 1.1, hc);
+            cov = max(cov, hc);
+        }
+        col += light * min(tt, 1.0);
+        color = mix(color, col, cov);
+    }
+    return color;
+}
+
+// A frond of a fern rooted at R, leaning by a from upright and drooping toward its tip, L long. Its leaflets stand
+// out on both sides, longest low down, slanting toward the tip. Returns how far out on its leaflet q is (0 at the
+// stem, 1 at the leaflet's tip) and how much of q it covers.
+float2 frond(float2 q, float2 R, float a, float L, float px) {
+    float2 dir = float2(sin(a), -cos(a));
+    float droop = 0.25 + 0.6 * abs(dir.x);
+    float s = clamp(dot(q - R, dir) / L, 0.0, 1.0);
+    float2 at = R + L * (dir * s + float2(0.0, droop * s * s));
+    float2 tg = L * (dir + float2(0.0, 2.0 * droop * s));
+    s = clamp(s + dot(q - at, tg) / dot(tg, tg), 0.0, 1.0);
+    at = R + L * (dir * s + float2(0.0, droop * s * s));
+    tg = normalize(dir + float2(0.0, 2.0 * droop * s));
+    float side = abs((q.x - at.x) * tg.y - (q.y - at.y) * tg.x);
+    float l = L * (0.17 * pow(1.0 - s, 0.8) * smoothstep(0.0, 0.2, s) + 0.012);
+    if (side > l + px || abs(dot(q - at, tg)) > 0.5 * l) return float2(0.0);
+    float v = side / l;
+    float f = abs(fract(s * 13.0 - v * 1.1) - 0.5);
+    float cov = clamp(((0.40 * (1.0 - v * v)) - f) * L / 13.0 / px + 0.5, 0.0, 1.0) * clamp((l - side) / px + 0.5, 0.0, 1.0);
+    cov = max(cov, clamp((0.0006 - side) / px + 0.5, 0.0, 1.0));
+    return float2(v, cov);
+}
+
+// Three low ferns in each period of the near trunks, along the ground g, laid over color at p.
+float3 ferns(float2 p, float3 color, float g, float px, float3 deep, float3 pale, float3 light) {
+    float k = floor(p.x / 0.60 + 0.5);
+    float x = p.x - k * 0.60;
+    for (int f = 0; f < 3; f++) {
+        float ff = float(f);
+        float s = ff * 5.0 + k * 17.0;
+        float fx = (ff < 0.5 ? -0.140 : (ff < 1.5 ? -0.012 : 0.138)) + (k == 0.0 ? 0.0 : (hash(s) - 0.5) * 0.04);
+        float fy = g + 0.040 + 0.010 * hash(s + 1.0);
+        float size = 0.85 + 0.35 * hash(s + 2.0);
+        if (abs(x - fx) > 0.11 * size || p.y < fy - 0.11 * size || p.y > fy + 0.03) continue;
+        for (int j = 0; j < 5; j++) {
+            float fj = float(j);
+            float a = (fj - 2.0) * 0.55 + (hash(s + fj * 3.1) - 0.5) * 0.3;
+            float L = size * (0.065 + 0.020 * hash(s + fj * 7.3)) * (1.0 - 0.15 * abs(fj - 2.0));
+            float2 fr = frond(float2(x, p.y), float2(fx, fy), a, L, px);
+            if (fr.y > 0.0) color = mix(color, mix(deep, pale, 0.45 * fr.x) + light * (0.5 + 0.5 * fr.x), fr.y);
+        }
+    }
+    return color;
+}
+
+// The shafts of sun by day: three soft bands slanting down to the left from the gap in the leaves, fading in below
+// the leaves and out above the grass. They repeat across a wide screen.
+float shafts(float2 p, float g) {
+    float x = p.x + 0.35 * (p.y - 0.18);
+    x -= 0.60 * floor(x / 0.60 + 0.5);
+    float a = (x + 0.053) / 0.020;
+    float b = (x - 0.047) / 0.013;
+    float c = (x - 0.136) / 0.026;
+    float s = exp(-0.5 * a * a) + 0.7 * exp(-0.5 * b * b) + 0.85 * exp(-0.5 * c * c);
+    return s * smoothstep(0.06, 0.30, p.y) * (1.0 - smoothstep(g - 0.24, g + 0.02, p.y));
+}
+
+half4 main(float2 xy) {
+    float2 res = float2(resolution.x, resolution.y);
+    float4 here = float4(content.eval(xy));
+    float y = xy.y / res.y;
+    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
+    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    // Over the log the scene fades into the page from where its lines stand; as a wallpaper it fills the screen,
+    // its ground lower down.
+    float under = ground(y) * (1.0 - wallpaper);
+    float3 color = float3(bg.rgb);
+    if (under < 1.0) {
+        float2 p = float2((xy.x - 0.5 * res.x) / res.y, y);
+        float px = 1.0 / res.y;
+        float g = mix(0.60, 0.86, wallpaper);
+        float night = dark > 0.5 ? 1.0 : 0.0;
+        // Time, wrapped so it stays exact for days.
+        float t = mod(time, 6283.1853);
+
+        // The air: the sky, paler and bluer low down, the mist that thickens toward the ground, and the glow of the
+        // clearing low between the trunks.
+        float3 mist = pick(float3(0.247, 0.275, 0.392), float3(0.945, 0.910, 0.860));
+        float3 glowColor = pick(float3(0.420, 0.440, 0.660), float3(1.000, 0.965, 0.870));
+        float haze = smoothstep(g - 0.50, g + 0.02, y);
+        float2 gd = float2((p.x - GLOW_X) / 0.17, (y - g + 0.10) / 0.10);
+        float glow = exp(-dot(gd, gd));
+        float3 veil = mix(mist, glowColor, 0.8 * glow);
+        float3 sky = mix(pick(float3(0.118, 0.118, 0.215), float3(0.875, 0.858, 0.840)), pick(float3(0.150, 0.160, 0.300), float3(0.900, 0.880, 0.850)), smoothstep(0.0, 0.65 * g, y));
+        sky = mix(sky, pick(float3(0.205, 0.220, 0.380), float3(0.925, 0.890, 0.840)), smoothstep(0.45 * g, g, y));
+        sky = mix(sky, mist, 0.5 * haze);
+        color = mix(sky, glowColor, glow * mix(0.70, 0.75, night));
+
+        // The lights, in three depths. At night they are fireflies; by day motes, which shine where a shaft is.
+        float band = mix(mix(0.50, 0.70, wallpaper), mix(0.36, 0.52, wallpaper), night);
+        float4 farL = float4(0.0);
+        float4 midL = float4(0.0);
+        float4 nearL = float4(0.0);
+        if (y > g - band && y < g + 0.06) {
+            farL = lights(p, 0.062, 1.0, 0.55, g, band, 0.0011, 0.0, px, t);
+            midL = lights(p, 0.095, 2.0, 0.55, g, band, 0.0018, 0.0, px, t);
+            nearL = lights(p, 0.150, 3.0, 0.50, g, band, 0.0026, 0.4, px, t);
+        }
+        float sun = night > 0.5 ? 0.0 : shafts(p, g);
+        float3 sunlight = float3(1.000, 0.957, 0.839) * sun;
+        float seen = night > 0.5 ? 1.0 : 0.15 + 0.85 * clamp(sun, 0.0, 1.0);
+        float3 fly = pick(float3(0.930, 0.858, 0.508), float3(1.000, 0.960, 0.860)) * seen;
+        float3 spark = pick(float3(1.000, 0.980, 0.880), float3(1.000, 1.000, 0.970)) * seen;
+        // The light a firefly throws on the mist and on what is near it.
+        float3 thrown = mix(mist * 1.6, float3(0.930, 0.858, 0.508), 0.35) * night;
+        float3 onBark = float3(0.930, 0.858, 0.508) * night;
+
+        // The far trunks, pale in the mist, then the far lights.
+        color = trunks(p, color, 0.0, g, px, pick(float3(0.212, 0.196, 0.310), float3(0.780, 0.735, 0.745)), pick(float3(0.290, 0.270, 0.425), float3(0.905, 0.870, 0.840)),
+            veil, 0.20 + 0.60 * haze, onBark * 0.08 * farL.z + sunlight * 0.15);
+        color += fly * 0.35 * farL.y + spark * 0.85 * farL.x + thrown * 0.20 * farL.z;
+        color += sunlight * 0.10;
+
+        // The middle trunks, then the middle lights, and the shafts of sun in front of them.
+        color = trunks(p, color, 1.0, g, px, pick(float3(0.141, 0.125, 0.212), float3(0.640, 0.590, 0.615)), pick(float3(0.215, 0.195, 0.325), float3(0.815, 0.765, 0.735)),
+            veil, 0.06 + 0.38 * haze, onBark * (0.10 * midL.z + 0.04 * farL.z) + sunlight * 0.22);
+        color += fly * 0.40 * midL.y + spark * 0.90 * midL.x + thrown * 0.25 * midL.z;
+        color += sunlight * 0.08;
+
+        // The near trunks, dark, with a faintly lighter side.
+        color = trunks(p, color, 2.0, g, px, pick(float3(0.060, 0.053, 0.088), float3(0.440, 0.395, 0.425)), pick(float3(0.160, 0.145, 0.228), float3(0.650, 0.585, 0.590)),
+            veil, 0.03 + 0.10 * haze, onBark * (0.12 * nearL.z + 0.06 * midL.z) + sunlight * 0.25);
+
+        // The leaves in the two top corners, a little darker than the sky.
+        if (y < 0.29) {
+            float3 shade = pick(float3(0.045, 0.042, 0.075), float3(0.560, 0.575, 0.505));
+            float3 lit = pick(float3(0.088, 0.085, 0.145), float3(0.790, 0.790, 0.700));
+            float4 l = leaves(float2(xy.x / res.y, y), px, 3.1, shade, lit, sky);
+            color = mix(color, l.rgb, l.a);
+            float4 r = leaves(float2((res.x - xy.x) / res.y, y), px, 7.7, shade, lit, sky);
+            color = mix(color, r.rgb, r.a);
+        }
+
+        // The undergrowth: grass far back in the mist, the dark mass of low growth, grass on it, the ferns and the
+        // tall grass in front.
+        if (y > g - 0.15) {
+            float3 tipLight = onBark * 0.30 * (nearL.z + 0.6 * midL.z) + sunlight * 0.10;
+            color = grassRow(p, color, g - 0.004, 0.0022, 0.020, 0.050, 0.0009, 11.0, px,
+                mix(pick(float3(0.100, 0.095, 0.160), float3(0.640, 0.650, 0.540)), veil, 0.30), mix(pick(float3(0.165, 0.155, 0.255), float3(0.780, 0.770, 0.650)), veil, 0.30), tipLight * 0.5, 0.0);
+            float top = g + 0.006 - 0.010 * noise(p.x * 48.0 + 3.0) - 0.008 * noise(p.x * 15.0);
+            float low = clamp((y - top) / (1.5 * px) + 0.5, 0.0, 1.0);
+            if (low > 0.0) {
+                float3 mass = mix(pick(float3(0.062, 0.058, 0.092), float3(0.520, 0.540, 0.420)), pick(float3(0.032, 0.030, 0.048), float3(0.420, 0.440, 0.340)), smoothstep(top, top + 0.05, y));
+                mass *= 0.88 + 0.24 * noise2(p * float2(300.0, 60.0));
+                color = mix(color, mass + tipLight * 0.4 * (1.0 - smoothstep(top, top + 0.03, y)), low);
+            }
+            color = grassRow(p, color, g + 0.016, 0.0032, 0.030, 0.080, 0.0013, 23.0, px,
+                pick(float3(0.070, 0.066, 0.108), float3(0.540, 0.565, 0.430)), pick(float3(0.140, 0.130, 0.210), float3(0.740, 0.720, 0.550)), tipLight, 0.0);
+            color = ferns(p, color, g, px, pick(float3(0.055, 0.052, 0.085), float3(0.440, 0.495, 0.355)), pick(float3(0.110, 0.105, 0.165), float3(0.640, 0.680, 0.490)), tipLight);
+            color = grassRow(p, color, g + 0.070, 0.0050, 0.060, 0.160, 0.0022, 37.0, px,
+                pick(float3(0.040, 0.038, 0.062), float3(0.425, 0.455, 0.335)), pick(float3(0.105, 0.098, 0.155), float3(0.660, 0.640, 0.470)), tipLight * 1.2, 0.08);
+        }
+
+        // The near lights, in front of everything.
+        color += fly * (0.45 * nearL.y + 0.30 * nearL.w) + spark * nearL.x + thrown * 0.22 * nearL.z;
+        float sparkle = max(max(farL.x, midL.x), nearL.x);
+
+        // Over the log the scene stays something the theme's text reads on. In a dark theme what is brighter than
+        // that rises a third as fast, but the small cores of the lights keep their brightness. In a light theme what
+        // is dark, as the near bark, goes toward the page.
+        if (wallpaper < 0.5) {
+            float lum = dot(color, float3(0.299, 0.587, 0.114));
+            if (dark > 0.5 && lum > 0.30) color *= mix((0.30 + (lum - 0.30) * 0.35) / lum, 1.0, clamp(sparkle, 0.0, 1.0));
+            if (dark < 0.5 && lum < 0.68) {
+                float want = 0.58 + 0.10 * exp(-(0.68 - lum) / 0.10);
+                float lumPage = dot(float3(bg.rgb), float3(0.299, 0.587, 0.114));
+                color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
+            }
+        }
+        color = mix(clamp(color, 0.0, 1.0), float3(bg.rgb), under);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+
+    return half4(float4(mix(letters, color, amount), mix(here.a, 1.0, amount)));
+}

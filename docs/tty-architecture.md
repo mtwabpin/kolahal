@@ -638,10 +638,10 @@ Screens, is the reference).
   `ShaderSafety` are there, and the Android side is `shader/Shaders.kt` (compiling, the user's
   files, turning one on and off, the log lines). The user's files are in `files/shaders/`, kept in
   step with the script folder by `script import` / `script export` and `shader reload` /
-  `shader save`, so a shader is found by name without the folder. Bundled: the 46 of
+  `shader save`, so a shader is found by name without the folder. Bundled: the 47 of
   `ShaderCatalog.BUNDLED`, in `assets/shaders/`: `crt`, `lcd`, `eink`, `paper`, `riso`, `graph`,
   `foil`, `lamp`, `dusk`, `frost`, `mountains`, `pond`, `dunes`, `blossom`, `rain`, `snowfall`,
-  `grove-snow`, `grove-autumn`, `aurora`, `night`, `fireflies`, `contour`, `ink`, `aura`,
+  `grove-snow`, `grove-autumn`, `aurora`, `night`, `fireflies`, `woods`, `contour`, `ink`, `aura`,
   `day-ring`, `lanterns`, `kintsugi`, `record`, `candle`, `hourglass`, `windows`, `seismograph`,
   `hearts`, `hearts-fountain`, `hearts-falling`, `hearts-stream`, `hearts-poppers`,
   `hearts-fireworks`, `hearts-bounce`, `pulse`, `comet`, `breath`, `scan-line`, `spill`, `trace` and
