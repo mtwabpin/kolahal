@@ -31,6 +31,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -221,7 +225,21 @@ internal fun ItemRow(
 }
 
 /**
- * An item's grey line: `Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
+ * Gives a one-line row a single baseline, its first. A list item takes a first and a last baseline
+ * that differ for two lines of text, and then keeps the row three lines tall with its content at the
+ * top. The feed icon's letter is smaller than the line's text, so its baseline differs, and every
+ * row of the feed page had an empty band below its line.
+ */
+private fun Modifier.oneBaseline() = layout { measurable, constraints ->
+    val line = measurable.measure(constraints)
+    val baseline = line[FirstBaseline]
+    val lines: Map<AlignmentLine, Int> = if (baseline == AlignmentLine.Unspecified) emptyMap()
+    else mapOf(FirstBaseline to baseline, LastBaseline to baseline)
+    layout(line.width, line.height, lines) { line.place(0, 0) }
+}
+
+/**
+ * An item's grey line:`Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
  * it: `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
  * is in color while the item is unread.
  */
@@ -230,7 +248,7 @@ private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.oneBaseline()) {
         if (feed != null) {
             FeedIcon(feed.icon, feed.displayTitle(), 16.dp)
             Spacer(Modifier.width(6.dp))
