@@ -250,7 +250,7 @@ class WidgetsScreenTest {
         }
         compose.onNodeWithTag("size 2×2").assertIsOn()
         compose.onNodeWithText("2×2 · Plain").assertExists()
-        compose.onNodeWithText("Drag to move. Drag an edge to resize.").assertExists()
+        compose.onNodeWithText("Long-press and drag to move. Drag a handle to resize.").assertExists()
         compose.onNodeWithText("Square").assertDoesNotExist()
         compose.onNodeWithContentDescription("Increase height").assertDoesNotExist()
         // Its Settings opens its page; color and shape are there, not in the toolbar.

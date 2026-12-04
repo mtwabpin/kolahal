@@ -236,7 +236,7 @@ internal fun WidgetToolbar(
             // Under the rows of buttons, so it splits none of them.
             if (own) {
                 Text(
-                    "Drag to move. Drag an edge to resize.",
+                    "Long-press and drag to move. Drag a handle to resize.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
