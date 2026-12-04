@@ -77,7 +77,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 internal object HeaderModuleWords {
     const val PREVIEW = "As on the header"
     const val NOTHING = "Nothing to show now"
-    const val RESET = "Reset to defaults"
+    const val RESET = "Reset to default"
     const val RESET_LINE = "Every option on this page goes back to its default."
     const val TAP = "A tap runs"
     const val TAP_DEFAULT = "Default"
@@ -231,7 +231,7 @@ internal object HeaderModuleWords {
  * - A tap runs: the module's own (Default) or Command. The command's field shows only once Command is
  *   chosen; the command runs as if typed at the prompt.
  * - The TTY style's label fields show only while home is in the TTY style.
- * - Reset to defaults, while an option is changed. The snackbar offers Undo, which puts them back.
+ * - Reset to default, while an option is changed. The snackbar offers Undo, which puts them back.
  */
 @Composable
 internal fun HeaderModuleScreen(vm: TerminalViewModel) {
@@ -509,7 +509,7 @@ private fun OptionField(vm: TerminalViewModel, key: ConfigKey<String>, version: 
 }
 
 /**
- * Reset to defaults: every option of [module], while one is changed. Then [undo] shows "Reset “[title]”"
+ * Reset to default: every option of [module], while one is changed. Then [undo] shows "Reset “[title]”"
  * with Undo, which sets them as they were. [onReset]: the page forgets that A command was chosen.
  */
 @Composable
