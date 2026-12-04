@@ -132,7 +132,7 @@ details are, from the top:
 - a line for each problem, with its button at the right end:
   - **Failed 10:42** and the error (the run's time and message are said only here).
   - **API_KEY is not set** · **Add key**.
-  - **Edited by you** · **Compare**, **Reset to library**.
+  - **Edited by you** · **Compare**, **Reset to library version**.
   - **Newer version in the library** · **Update** (and **Compare** when you edited it; then
     updating replaces your edits).
 - lines with a small icon in front:

@@ -414,7 +414,7 @@ private fun ScriptDetails(
             } else {
                 ProblemLine(R.drawable.ic_edit, warn, AnnotatedString("Edited by you")) {
                     if (library) TextAction("Compare", onCompare)
-                    TextAction(if (library) "Reset to library" else "Reset to shared", onRestore)
+                    TextAction(if (library) "Reset to library version" else "Reset to shared version", onRestore)
                 }
             }
         }
