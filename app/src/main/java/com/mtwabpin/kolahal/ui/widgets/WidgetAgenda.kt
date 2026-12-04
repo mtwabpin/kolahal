@@ -125,7 +125,7 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         )
     }
     if (days.isEmpty()) {
-        QuietLine(spec.empty ?: WidgetWords.NO_EVENTS)
+        QuietLine(spec.empty ?: WidgetWords.NO_EVENTS, small = box == WidgetSizes.Box.SMALL)
         return
     }
     val look = LocalWidgetLook.current
