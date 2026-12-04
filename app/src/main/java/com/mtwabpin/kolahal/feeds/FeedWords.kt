@@ -35,6 +35,23 @@ object FeedWords {
         put(LogContext.PUBLISHED, (item.published ?: item.fetchedAt).toString())
     }
 
+    /** That a removed feed's [n] saved items stay ([FeedRepository.remove]): `Its 3 saved items are kept`. */
+    fun savedKept(n: Int): String = if (n == 1) "Its saved item is kept" else "Its $n saved items are kept"
+
+    /**
+     * What removing a feed of [total] stored items, [saved] of them saved for later, deletes and
+     * keeps, as the Remove dialog says it.
+     */
+    fun removeNote(total: Int, saved: Int): String {
+        val deleted = total - saved
+        val what = when {
+            saved == 0 -> "Unsubscribes and deletes its $deleted stored ${if (deleted == 1) "item" else "items"}."
+            deleted == 0 -> "Unsubscribes. ${savedKept(saved)}."
+            else -> "Unsubscribes and deletes its $deleted stored ${if (deleted == 1) "item" else "items"}. ${savedKept(saved)}."
+        }
+        return "$what Export OPML first to keep your list."
+    }
+
     /** A length as a clock shows it: `1:04:20`, `12:48`, `0:45`. */
     fun clock(seconds: Long): String {
         val h = seconds / 3600

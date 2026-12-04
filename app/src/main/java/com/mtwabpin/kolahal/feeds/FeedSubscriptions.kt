@@ -35,10 +35,9 @@ class FeedSubscriptions(private val context: Context) {
     fun moveTo(id: Long, url: String): Feed =
         repo.setUrl(id, url).also { FeedScheduler.fetchNow(context, it.id) }
 
-    fun remove(id: Long) {
-        repo.remove(id)
-        FeedScheduler.sync(context)
-    }
+    /** Unsubscribes from feed [id] ([FeedRepository.remove]). Returns how many saved items were kept. */
+    fun remove(id: Long): Int =
+        repo.remove(id).also { FeedScheduler.sync(context) }
 
     fun setEnabled(id: Long, on: Boolean) {
         repo.setEnabled(id, on)

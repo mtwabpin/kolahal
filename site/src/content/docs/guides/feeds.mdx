@@ -88,7 +88,8 @@ window of its own, with its own card in Recents, so going home doesn't close it.
 - Swipe an item left to mark it read, or unread again if it's already read. Swipe it right to save
   it for later, or to unsave it. While the item moves, a coloured strip says what letting go does.
   A saved item has a star.
-- Saved items are kept when the feed drops them, and don't count toward its 300 items.
+- Saved items are kept when the feed drops them, and don't count toward its 300 items. They are
+  kept when you remove the feed too: then they still show its name, and unsaving one deletes it.
 - Pull down to refresh.
 
 The chips at the bottom, within reach of your thumb, choose what the list shows:
@@ -96,7 +97,8 @@ The chips at the bottom, within reach of your thumb, choose what the list shows:
 - **Unread**, with the number of unread items, shows only unread items. It's on each time the
   window opens. At the end, the list says "All caught up" and how many read items it hides.
 - **All** shows read items too.
-- **Saved**, with the number of saved items, shows the items you saved.
+- **Saved**, with the number of saved items, shows the items you saved, also those of a feed that
+  is turned off or removed.
 - A feed's chip shows that feed alone, with Unread or All. Tap it again to see every feed. Scroll
   the chips sideways to see every feed.
 
@@ -124,6 +126,8 @@ opens it.
 - Tap a feed to open its settings: refresh it, mark it read, turn notifications on, change how often
   it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
   **Edit address** to fix a typo or follow a feed that moved. The feed's items and settings stay.
+- Removing a feed deletes its items, except the saved ones, which stay under Saved. If you subscribe
+  to the same address again, they are the feed's own again.
 - **Refresh all**, at the top beside the title, refreshes all feeds. The menu (⋮) beside it has **Import OPML** and
   **Export OPML**. OPML lets you move subscriptions from or to another feed reader.
 - The feeds settings are under the subscriptions.
@@ -146,7 +150,7 @@ feed every 2 2h          # check feed #2 every 2 hours (minimum 15m)
 feed notify 2 on         # one notification per fetch with new items (off to stop)
 feed off 2               # pause a feed; feed on 2 resumes it
 feed url 2 lwn.net/headlines/newrss   # a new address (a typo fixed): its items stay
-feed rm 2                # unsubscribe and delete its items
+feed rm 2                # unsubscribe and delete its items; saved items stay
 ```
 
 ## How fetching works

@@ -130,8 +130,9 @@ class FeedCommands(
             "rm", "remove" -> {
                 id ?: return error("Usage: feed rm <id>")
                 if (!exists(id)) return
-                subscriptions.remove(id)
-                info("Removed feed #$id")
+                val kept = subscriptions.remove(id)
+                // Saved items stay, under Saved in the Feeds window.
+                info("Removed feed #$id" + if (kept > 0) "\n" + com.mtwabpin.kolahal.feeds.FeedWords.savedKept(kept) else "")
             }
 
             "fetch", "refresh" -> {

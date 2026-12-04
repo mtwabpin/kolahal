@@ -109,7 +109,7 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
  *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
  *   of either; tapped again, every feed shows again. Saved ("Saved · 3"), after All, shows the items
- *   saved for later.
+ *   saved for later, also those of feeds turned off or removed ([FeedRepository.remove]).
  * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
  *   pick or the filter changes or the window closes, so nothing moves under the thumb. The
  *   list ends with "All caught up" and how many read items it hides.
@@ -133,9 +133,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
-    val feeds by produceIo<List<FeedInfo>?>(null, version, what = "Reading the feeds") { repo.all() }
+    // With the feeds removed while they had saved items: they name those items under Saved.
+    val listed by produceIo<List<FeedInfo>?>(null, version, what = "Reading the feeds") { repo.all(withRemoved = true) }
+    val feeds = listed?.filter { !it.removed }
     val on = feeds?.filter { it.enabled }
-    val byId = remember(feeds) { feeds.orEmpty().associateBy { it.id } }
+    val byId = remember(listed) { listed.orEmpty().associateBy { it.id } }
     // The picked feed's id; null: All.
     var picked by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(asked) {
@@ -171,7 +173,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 feedId = pick,
                 unreadOnly = show == Show.UNREAD,
                 limit = limit,
-                enabledOnly = pick == null,
+                // Saved lists every saved item: also those of a feed that is off or removed.
+                enabledOnly = pick == null && show != Show.SAVED,
                 keep = kept,
                 savedOnly = show == Show.SAVED,
             ),
@@ -237,7 +240,12 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
      * Undo, which marks those same items unread again.
      */
     fun markShownRead() {
-        val ids = if (pick != null) listOf(pick) else on.orEmpty().map { it.id }
+        val ids = when {
+            pick != null -> listOf(pick)
+            // What Saved shows: the saved items of every feed, on, off or removed.
+            show == Show.SAVED -> listed.orEmpty().map { it.id }
+            else -> on.orEmpty().map { it.id }
+        }
         // What the list shows stays in it, read now.
         keep(items.orEmpty().map { it.id })
         scope.launch {
@@ -303,7 +311,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 pick = pick,
                 show = show,
                 unread = feed?.unread ?: allUnread,
-                saved = feed?.saved ?: on.orEmpty().sumOf { it.saved },
+                saved = feed?.saved ?: listed.orEmpty().sumOf { it.saved },
                 onShow = {
                     show = it
                     scope.launch { listState.scrollToItem(0) }
@@ -365,11 +373,12 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             ) {
                 when {
                     feeds == null -> Unit // the first read; the list appears within a frame or two
-                    feeds.isNullOrEmpty() -> item(key = "no-feeds") {
+                    // Saved still lists what was saved from feeds since turned off or removed.
+                    show != Show.SAVED && feeds.isEmpty() -> item(key = "no-feeds") {
                         NoFeeds("No feeds yet", "Add a feed", onSettings)
                     }
 
-                    on.isNullOrEmpty() -> item(key = "all-off") {
+                    show != Show.SAVED && on.isNullOrEmpty() -> item(key = "all-off") {
                         NoFeeds("Your feeds are all turned off", "Manage feeds", onSettings)
                     }
 

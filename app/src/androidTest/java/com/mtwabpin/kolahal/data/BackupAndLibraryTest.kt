@@ -48,10 +48,21 @@ class BackupAndLibraryTest {
         todos.all().filter { it.text == "bk todo" }.forEach { todos.remove(it.id) }
         val notes = com.mtwabpin.kolahal.productivity.NoteStore.get(context)
         notes.all().filter { it.text == "bk note" }.forEach { notes.remove(it.id) }
-        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
-        feeds.all().filter { it.url.contains("bk-feed") }.forEach { feeds.remove(it.id) }
+        dropFeeds("bk-feed")
         prefs.setPinned("bk/pin#0", false)
         java.io.File(context.cacheDir, "kolahal-full-backup-test.json").delete()
+    }
+
+    /**
+     * Deletes the test's feeds whose address has [part], removed ones too, with every item: saved
+     * items are unsaved first, or removing would keep them.
+     */
+    private fun dropFeeds(part: String) {
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        feeds.all(withRemoved = true).filter { it.url.contains(part) }.forEach { f ->
+            feeds.items(f.id, limit = 1000, savedOnly = true).forEach { feeds.setSaved(it.id, false) }
+            feeds.remove(f.id)
+        }
     }
 
     /** The path that broke in release builds: a set() must bump the version immediately. */
@@ -366,7 +377,7 @@ class BackupAndLibraryTest {
             val links = feeds.items(feed.id).associate { it.guid to it.link }
             assertEquals(mapOf("bk-web" to "https://example.com/a", "bk-tel" to null), links)
         } finally {
-            feeds.all().filter { it.url.contains("bk-feed-links") }.forEach { feeds.remove(it.id) }
+            dropFeeds("bk-feed-links")
         }
     }
 
@@ -421,7 +432,53 @@ class BackupAndLibraryTest {
             assertEquals("https://example.com/favicon.ico", feeds.byId(kept.id)!!.icon)
             assertNull(feeds.byId(plain.id)!!.icon)
         } finally {
-            feeds.all().filter { it.url.contains("bk-feed-p") }.forEach { feeds.remove(it.id) }
+            dropFeeds("bk-feed-p")
+        }
+    }
+
+    /**
+     * A feed removed with a saved item comes back from a backup as it was: removed, its saved item
+     * listed under Saved, no subscription. A backup from before feeds could be removed this way
+     * (no `removed` column) gives subscriptions.
+     */
+    @Test
+    fun aRemovedFeedsSavedItemsComeBack() {
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        val gone = feeds.add("https://example.com/bk-feed-removed.xml")
+        val older = feeds.add("https://example.com/bk-feed-older.xml")
+        try {
+            feeds.setEnabled(gone.id, false)
+            feeds.setEnabled(older.id, false)
+            feeds.insertItems(
+                gone.id, listOf(
+                    com.mtwabpin.kolahal.feeds.FeedRepository.NewItem("bk-keep", "Kept", null, null, null),
+                    com.mtwabpin.kolahal.feeds.FeedRepository.NewItem("bk-drop", "Dropped", null, null, null),
+                )
+            )
+            feeds.setSaved(feeds.items(gone.id).single { it.guid == "bk-keep" }.id, true)
+            assertEquals(1, feeds.remove(gone.id))
+
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables =
+                (data["tables"] as Map<String, Any?>).toMutableMap()
+            // The other feed as the version before wrote it: without the column.
+            @Suppress("UNCHECKED_CAST") val feedRows = tables["feeds"] as List<Map<String, Any?>>
+            tables["feeds"] = feedRows.map { if (it["url"] == older.url) it - "removed" else it }
+            data["tables"] = tables
+            dropFeeds("bk-feed-removed")
+            assertTrue(feeds.all(withRemoved = true).none { it.url == gone.url })
+            FullBackup.importRaw(context, data)
+
+            assertTrue("no subscription", feeds.all().none { it.url == gone.url })
+            assertNull(feeds.byUrl(gone.url))
+            val back = feeds.all(withRemoved = true).single { it.url == gone.url }
+            assertTrue(back.removed)
+            assertEquals(1, back.saved)
+            assertEquals(listOf("bk-keep"), feeds.items(savedOnly = true, limit = 1000).filter { it.feedId == back.id }.map { it.guid })
+            assertTrue("a subscription", feeds.all().any { it.url == older.url })
+        } finally {
+            dropFeeds("bk-feed-removed")
+            dropFeeds("bk-feed-older")
         }
     }
 
@@ -460,7 +517,7 @@ class BackupAndLibraryTest {
 
         todos.all().filter { it.text == "bk todo" }.forEach { todos.remove(it.id) }
         notes.all().filter { it.text == "bk note" }.forEach { notes.remove(it.id) }
-        feeds.all().filter { it.url.contains("bk-feed") }.forEach { feeds.remove(it.id) }
+        dropFeeds("bk-feed")
         prefs.setPinned("bk/pin#0", false)
         file.delete()
     }

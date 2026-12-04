@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 /**
  * The feed database from version 1 to 2: its rows stay, and items and feeds get the columns for
  * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
- * lack at the next fetch. From 2 to 3, items get `saved`.
+ * lack at the next fetch. From 2 to 3, items get `saved`; from 3 to 4, feeds get `removed`.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedDbUpgradeTest {
@@ -108,6 +108,74 @@ class FeedDbUpgradeTest {
                 assertTrue("saved" in columns(v1, "items"))
             } finally {
                 v1.close()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** From version 3 to 4: every feed and item stays as it was, and feeds get `removed`, off. */
+    @Test
+    fun version3KeepsEveryRowAndGetsRemovedOff() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            // The tables of version 3, as onCreate made them.
+            db.execSQL(
+                "CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, title TEXT, added_at INTEGER NOT NULL, " +
+                        "last_fetch INTEGER, last_status TEXT, etag TEXT, last_modified TEXT, notify INTEGER NOT NULL DEFAULT 0, " +
+                        "interval_min INTEGER NOT NULL DEFAULT 60, enabled INTEGER NOT NULL DEFAULT 1, icon TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE, " +
+                        "guid TEXT NOT NULL, title TEXT NOT NULL, link TEXT, published_text TEXT, summary TEXT, fetched_at INTEGER NOT NULL, " +
+                        "read INTEGER NOT NULL DEFAULT 0, image TEXT, author TEXT, duration_s INTEGER, comments INTEGER, published INTEGER, " +
+                        "saved INTEGER NOT NULL DEFAULT 0, UNIQUE (feed_id, guid))",
+            )
+            db.execSQL(
+                "INSERT INTO feeds (id, url, title, added_at, last_fetch, last_status, etag, notify, interval_min, enabled, icon) " +
+                        "VALUES (1, 'https://example.com/feed', 'Example', 1000, 5000, 'ok', '\"v3\"', 1, 120, 0, 'https://example.com/i.png')",
+            )
+            db.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (2, 'https://example.com/other', 1100)")
+            db.execSQL("INSERT INTO items (feed_id, guid, title, fetched_at, read, saved) VALUES (1, 'g1', 'One', 2000, 1, 1)")
+            db.execSQL("INSERT INTO items (feed_id, guid, title, fetched_at, read, saved, image) VALUES (1, 'g2', 'Two', 2100, 0, 0, 'https://p.example/2.jpg')")
+            db.execSQL("INSERT INTO items (feed_id, guid, title, fetched_at) VALUES (2, 'g1', 'Other', 2200)")
+            FeedDb.upgrade(db, 3)
+            FeedDb.upgrade(db, 3)
+            assertTrue("removed" in columns(db, "feeds"))
+            db.rawQuery(
+                "SELECT id, url, title, added_at, last_fetch, last_status, etag, notify, interval_min, enabled, icon, removed FROM feeds ORDER BY id",
+                null,
+            ).use { c ->
+                assertTrue(c.moveToNext())
+                assertEquals(1L, c.getLong(0))
+                assertEquals("https://example.com/feed", c.getString(1))
+                assertEquals("Example", c.getString(2))
+                assertEquals(1000L, c.getLong(3))
+                assertEquals(5000L, c.getLong(4))
+                assertEquals("ok", c.getString(5))
+                assertEquals("\"v3\"", c.getString(6))
+                assertEquals(1, c.getInt(7))
+                assertEquals(120, c.getInt(8))
+                assertEquals(0, c.getInt(9))
+                assertEquals("https://example.com/i.png", c.getString(10))
+                assertEquals(0, c.getInt(11))
+                assertTrue(c.moveToNext())
+                assertEquals(2L, c.getLong(0))
+                assertEquals(0, c.getInt(11))
+                assertTrue("two feeds", !c.moveToNext())
+            }
+            db.rawQuery("SELECT feed_id, guid, title, fetched_at, read, saved, image FROM items ORDER BY id", null).use { c ->
+                val rows = buildList<List<Any?>> {
+                    while (c.moveToNext()) add(listOf(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4), c.getInt(5), c.getString(6)))
+                }
+                assertEquals(
+                    listOf(
+                        listOf(1L, "g1", "One", 2000L, 1, 1, null),
+                        listOf(1L, "g2", "Two", 2100L, 0, 0, "https://p.example/2.jpg"),
+                        listOf(2L, "g1", "Other", 2200L, 0, 0, null),
+                    ),
+                    rows,
+                )
             }
         } finally {
             db.close()

@@ -65,10 +65,12 @@ class FeedReaderScreenTest {
     @After
     fun tearDown() {
         val wm = WorkManager.getInstance(app)
-        val mine = repo.all().filter { MARK in it.url }.map { it.id }
+        val mine = repo.all(withRemoved = true).filter { MARK in it.url }.map { it.id }
         // A fetch a pull started and still to run doesn't run after the test.
         mine.forEach { wm.cancelUniqueWork("feeds-now-$it").result.get() }
-        mine.forEach(repo::remove)
+        // Unsaved first, or removing would keep the saved items.
+        mine.forEach { id -> repo.items(id, limit = 1000, savedOnly = true).forEach { repo.setSaved(it.id, false) } }
+        mine.forEach { repo.remove(it) }
         FeedScheduler.sync(app)
     }
 
@@ -401,6 +403,38 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Alpha 2")
         action("KR Alpha 2", "Save")
         compose.waitFor("saved by its action") { repo.items(feedId = f.id).first { it.title == "KR Alpha 2" }.saved }
+    }
+
+    /**
+     * Saved lists every saved item: also those of a feed turned off and of a feed removed, which
+     * still names its feed; the chip counts them all. The removed feed has no chip. Unsaving its item
+     * deletes it, and the feed with it.
+     */
+    @Test
+    fun savedListsItemsOfFeedsOffAndRemoved() {
+        val on = feed("KR Alpha", unread = 1)
+        val off = feed("KR Bravo", unread = 1)
+        val gone = feed("KR Charlie", unread = 2)
+        for ((f, title) in listOf(on to "KR Alpha 1", off to "KR Bravo 1", gone to "KR Charlie 1")) {
+            repo.setSaved(repo.items(feedId = f.id).single { it.title == title }.id, true)
+        }
+        repo.setEnabled(off.id, false)
+        assertEquals(1, repo.remove(gone.id))
+        val saved = repo.all(withRemoved = true).sumOf { it.saved }
+        show()
+        compose.waitForText("KR Alpha 1")
+        compose.onAllNodes(hasText("KR Charlie") and hasAnyAncestor(hasTestTag("feed-chips"))).assertCountEquals(0)
+        chip("Saved · $saved").performClick()
+        compose.waitForText("KR Bravo 1")
+        compose.waitForText("KR Charlie 1")
+        row("KR Alpha 1").assertIsDisplayed()
+        compose.onAllNodes(hasText("KR Charlie 2")).assertCountEquals(0)
+        // The removed feed's item says where it came from.
+        val texts = row("KR Charlie 1").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertTrue(texts.toString(), "KR Charlie" in texts)
+        action("KR Charlie 1", "Unsave")
+        compose.waitFor("deleted, with its feed") { repo.all(withRemoved = true).none { it.id == gone.id } }
+        compose.waitForNode(hasText("Saved · ${saved - 1}") and hasAnyAncestor(hasTestTag("feed-chips")))
     }
 
     /**

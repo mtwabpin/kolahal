@@ -44,4 +44,27 @@ class FeedWordsTest {
         assertEquals("1:04:20", FeedWords.clock(3860))
         assertEquals("24:38", FeedWords.clock(1478))
     }
+
+    /** The Remove dialog names what goes and, when there are any, the saved items that stay. */
+    @Test
+    fun removingSaysWhatIsKept() {
+        assertEquals(
+            "Unsubscribes and deletes its 42 stored items. Export OPML first to keep your list.",
+            FeedWords.removeNote(42, 0),
+        )
+        assertEquals(
+            "Unsubscribes and deletes its 42 stored items. Its 3 saved items are kept. Export OPML first to keep your list.",
+            FeedWords.removeNote(45, 3),
+        )
+        assertEquals(
+            "Unsubscribes and deletes its 1 stored item. Its saved item is kept. Export OPML first to keep your list.",
+            FeedWords.removeNote(2, 1),
+        )
+        assertEquals(
+            "Unsubscribes. Its 2 saved items are kept. Export OPML first to keep your list.",
+            FeedWords.removeNote(2, 2),
+        )
+        assertEquals("Its saved item is kept", FeedWords.savedKept(1))
+        assertEquals("Its 3 saved items are kept", FeedWords.savedKept(3))
+    }
 }

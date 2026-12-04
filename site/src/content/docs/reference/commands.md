@@ -76,7 +76,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed`, `feed ls` | list subscriptions with unread counts, check interval and status |
 | `feed add <url> [30m\|2h\|…]` | subscribe to a feed and fetch it now; then every hour, or as often as given |
 | `feed url <id> <url>` | change a feed's address (for a typo, or a feed that moved); its items and settings stay |
-| `feed rm <id>` | unsubscribe and delete the feed's items |
+| `feed rm <id>` | unsubscribe and delete the feed's items; its saved items stay, under Saved in the Feeds window |
 | `feed fetch [id]` | refresh now (alias `refresh`) |
 | `feed read [id]` | show unread items, then mark them as read |
 | `feed all [id]` | show the 40 newest stored items, read or unread |
