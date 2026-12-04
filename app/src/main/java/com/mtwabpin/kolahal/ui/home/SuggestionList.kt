@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -162,6 +163,9 @@ private fun SuggestionRow(
         is Suggestion.Completion -> Term.prompt
     }
     val badged = rememberIconBadge(s, icons)
+    // The room at the row's end: the ⏎ mark with its padding on the row Enter takes, a space on the others.
+    val markSize = (Term.fontSize + 3).dp
+    val endRoom = if (first) markSize + 24.dp else 12.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -255,6 +259,8 @@ private fun SuggestionRow(
                             .padding(vertical = 4.dp)
                     )
                 } else {
+                    // The label is measured with the room at the row's end held back, so one too
+                    // long for the row ends in "…" and the ⏎ mark stays in place.
                     Text(
                         taggedLabel(s.label, badged = badged.shown && s.app != null),
                         style = Term.text.copy(
@@ -262,7 +268,18 @@ private fun SuggestionRow(
                             fontWeight = if (first) FontWeight.Bold else FontWeight.Normal
                         ),
                         maxLines = 1,
-                        modifier = firstLine,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = firstLine.layout { measurable, constraints ->
+                            val room = if (constraints.hasBoundedWidth) {
+                                (constraints.maxWidth - endRoom.roundToPx()).coerceAtLeast(0)
+                            } else {
+                                constraints.maxWidth
+                            }
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = minOf(constraints.minWidth, room), maxWidth = room)
+                            )
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        },
                     )
                     val help = s.help ?: completionHelp(s.label, s.replacement)
                     Text(
@@ -291,7 +308,7 @@ private fun SuggestionRow(
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Term.dim),
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
-                    .size((Term.fontSize + 3).dp),
+                    .size(markSize),
             )
         } else {
             Spacer(Modifier.width(12.dp))
