@@ -99,8 +99,8 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
 
 /**
  * Feeds (`gui feeds`), in its window of its own ([FeedReaderActivity]): the items of every feed that
- * is on, newest first, in the rows of a feed's page ([ItemRow]), each line led by its feed's icon and
- * name. Back closes the window ([onClose]).
+ * is on, newest first, in the rows of a feed's page ([ItemRow]), each line led by its feed's name.
+ * Back closes the window ([onClose]).
  * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown. It
  *   stays the lead, read or not, until the pick or the filter changes or the window closes, or it
  *   leaves the list (read elsewhere, with Unread); items a fetch brings come in under it.
@@ -449,7 +449,7 @@ private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden re
  * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways.
  * - Unread, with the [unread] count of what is shown, All, and Saved with the [saved] count: one of
  *   them is picked, [show].
- * - Each of [feeds] with its icon and name, [pick] picked. A tap on the picked one shows every feed again.
+ * - Each of [feeds] by its name, [pick] picked. A tap on the picked one shows every feed again.
  *
  * [CHIPS_HEIGHT] high.
  */
@@ -528,7 +528,6 @@ private fun FeedChips(
                         },
                         shapes = FilterChipDefaults.shapes(),
                         colors = FilterChipDefaults.filterChipColors(),
-                        leadingIcon = { FeedIcon(f.icon, f.displayTitle(), FilterChipDefaults.IconSize) },
                     )
                 }
             }

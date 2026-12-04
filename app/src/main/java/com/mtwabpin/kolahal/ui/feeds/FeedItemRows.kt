@@ -31,10 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.LastBaseline
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -118,7 +114,7 @@ internal fun openItem(
  * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
  * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
  *   the picture loads its place stays empty; when it can't be loaded, the card has none.
- * - [feed]: its line starts with that feed's icon and name, for a list of several feeds' items. A
+ * - [feed]: its line starts with that feed's name, for a list of several feeds' items. A
  *   screen reader then reads the title, the feed and the age.
  * - The age is at [now] ([TimeFormats.age]): from when it was published, or else the feed's own
  *   date text when it can't be read, or else from when it was fetched.
@@ -247,6 +243,8 @@ internal fun ItemRow(
                     item.comments,
                     item.read,
                     item.saved,
+                    // A little room between the title and its line.
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             },
             trailingContent = if (item.image == null || large) null else {
@@ -274,34 +272,25 @@ internal fun ageOf(item: FeedItem, now: Long): String =
         ?: TimeFormats.age(item.fetchedAt, now)
 
 /**
- * Gives a one-line row a single baseline, its first. A list item takes a first and a last baseline
- * that differ for two lines of text, and then keeps the row three lines tall with its content at the
- * top. The feed icon's letter is smaller than the line's text, so its baseline differs, and every
- * row of the feed page had an empty band below its line.
- */
-private fun Modifier.oneBaseline() = layout { measurable, constraints ->
-    val line = measurable.measure(constraints)
-    val baseline = line[FirstBaseline]
-    val lines: Map<AlignmentLine, Int> = if (baseline == AlignmentLine.Unspecified) emptyMap()
-    else mapOf(FirstBaseline to baseline, LastBaseline to baseline)
-    layout(line.width, line.height, lines) { line.place(0, 0) }
-}
-
-/**
- * An item's grey line:`Jane Doe · 2 h · 214 comments`. With [feed], the feed's icon and name lead
- * it: `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
- * is in color while the item is unread.
+ * An item's grey line:`Jane Doe · 2 h · 214 comments`. With [feed], the feed's name leads it:
+ * `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
+ * is in color while the item is unread. Its texts share one style, so the line has one baseline:
+ * a list item with two would keep the row three lines tall.
  */
 @Composable
-internal fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean, saved: Boolean = false) {
+internal fun ItemDetails(
+    feed: FeedInfo?,
+    author: String?,
+    time: String,
+    comments: Int?,
+    read: Boolean,
+    saved: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.oneBaseline()) {
-        if (feed != null) {
-            FeedIcon(feed.icon, feed.displayTitle(), 16.dp)
-            Spacer(Modifier.width(6.dp))
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         if (who != null) Text(
             who,
             style = style,
