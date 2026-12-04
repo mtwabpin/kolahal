@@ -3,6 +3,8 @@
  */
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.R
+
 /**
  * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage and
  * Feeds (every feed's items on one page).
@@ -37,22 +39,24 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS }
  */
 object GuiScreens {
     /**
-     * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [window]
-     * is the window only `gui` opens; null when the plain command [name] opens it, and `gui` runs it.
+     * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [icon] is
+     * its own picture beside its name in the suggestions, a drawable, so the screens are told apart
+     * at a glance. [window] is the window only `gui` opens; null when the plain command [name] opens
+     * it, and `gui` runs it.
      */
-    data class Entry(val name: String, val what: String, val window: GuiWindow? = null)
+    data class Entry(val name: String, val what: String, val icon: Int, val window: GuiWindow? = null)
 
     val ALL: List<Entry> = listOf(
-        Entry("notes", "Your notes, to read, search and edit", GuiWindow.NOTES),
-        Entry("todo", "Your todo list, to tick, add and edit", GuiWindow.TODO),
-        Entry("usage", "Android's usage buckets, as Android keeps them", GuiWindow.USAGE),
-        Entry("feeds", "Every feed's items, newest first", GuiWindow.FEEDS),
-        Entry("settings", "Kolahal settings"),
-        Entry("scripts", "Script manager: import files, timers"),
-        Entry("shaders", "Shaders: use one, add your own, get more"),
-        Entry("widgets", "Arrange widgets: add, resize and arrange them"),
-        Entry("setup", "Setup checklist"),
-        Entry("tour", "How Kolahal works, a page at a time"),
+        Entry("notes", "Your notes, to read, search and edit", R.drawable.ic_edit, GuiWindow.NOTES),
+        Entry("todo", "Your todo list, to tick, add and edit", R.drawable.ic_done_all, GuiWindow.TODO),
+        Entry("usage", "Android's usage buckets, as Android keeps them", R.drawable.ic_schedule, GuiWindow.USAGE),
+        Entry("feeds", "Every feed's items, newest first", R.drawable.ic_rss, GuiWindow.FEEDS),
+        Entry("settings", "Kolahal settings", R.drawable.ic_settings),
+        Entry("scripts", "Script manager: import files, timers", R.drawable.ic_code),
+        Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
+        Entry("widgets", "Arrange widgets: add, resize and arrange them", R.drawable.ic_widgets),
+        Entry("setup", "Setup checklist", R.drawable.ic_rule),
+        Entry("tour", "How Kolahal works, a page at a time", R.drawable.ic_book),
     )
 
     /** The names, in order: the four windows, then the screens that have a plain word. */

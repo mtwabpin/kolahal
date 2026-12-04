@@ -36,6 +36,20 @@ class GuiScreensTest {
         assertTrue(GuiScreens.names.all { it == it.lowercase() && ' ' !in it })
     }
 
+    /**
+     * Each screen has an icon of its own, and none is the terminal's, which every other suggestion
+     * without an icon gets: the screens are told apart at a glance.
+     */
+    @Test
+    fun eachScreenHasItsOwnIcon() {
+        val icons = GuiScreens.ALL.map { it.icon }
+        assertEquals(icons, icons.distinct())
+        assertFalse(com.mtwabpin.kolahal.R.drawable.ic_terminal in icons)
+        // The completer passes it on: what `gui n` offers carries the screen's icon.
+        val completer = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/Completer.kt").readText()
+        assertTrue("icon = it.icon" in completer.substringAfter("\"gui\" -> GuiScreens.offered").substringBefore("\"tty\" ->"))
+    }
+
     /** Every entry resolves: to its own window, or to a command of the catalog that CommandProcessor runs. */
     @Test
     fun everyEntryResolves() {

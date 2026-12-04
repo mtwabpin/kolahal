@@ -852,10 +852,11 @@ class Completer(private val context: Context, private val data: Data) {
                 }
             }
 
-            // `gui n`: offer the screens' names, as `gui` lists them: a plain word turned off isn't one.
+            // `gui n`: offer the screens' names, as `gui` lists them, each with its own icon: a plain word
+            // turned off isn't one.
             "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty()))
-                .map { it.name }.filter { it.starts(arg) }
-                .map { Suggestion.Completion(it, "$head $it") }
+                .filter { it.name.starts(arg) }
+                .map { Suggestion.Completion(it.name, "$head ${it.name}", icon = it.icon) }
 
             // `tty m`: offer the screens' names.
             "tty" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }
