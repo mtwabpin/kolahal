@@ -42,7 +42,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 
 ### Runs
 
-A script runs when it is typed as a command, by `script run`, on its timer or daily times, on an `@on` event, when its widget asks, on a tap on its widget or a button under its line, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
+A script runs when typed as a command or by `script run`, on its timer or daily times, on an `@on` event, for its widget, on a tap on its widget or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
 
 `event` says what started the run; `nil` / `null` for a run typed at the prompt or by `script run`.
 
@@ -55,6 +55,7 @@ A script runs when it is typed as a command, by `script run`, on its timer or da
 | `boot` | `uptime` (seconds) |
 | `unlock`, `offline` | none |
 | `at` | `time`, the daily time that started it (`"07:30"`) |
+| `every` | none: its timer |
 | `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; the tap's words are in `args` |
 | `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |

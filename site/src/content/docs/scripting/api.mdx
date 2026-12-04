@@ -4606,6 +4606,8 @@ Other runs:
 - A run at one of the script's [daily times](/scripting/overview/#running-scripts) gets
   `event.name` `"at"` and `event.time`, the scheduled time (`"23:00"`). This is true even when the
   run is late. A script with two times can tell them apart.
+- A run on the script's [timer](/scripting/overview/#running-scripts) gets `event.name` `"every"`.
+  A script can stay quiet on its timer when nothing changed, and still answer when you type it.
 - A run that a [status line](#statustext-opts) asks for with `refresh` gets `event.name`
   `"refresh"`.
 - A run that a [button](#buttons) under one of the script's lines starts gets `event.name`

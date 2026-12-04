@@ -227,7 +227,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, app, title, text, level…); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, app, title, text, level…); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(

@@ -85,6 +85,8 @@ Timer rules:
 - Setting a timer turns a disabled script back on.
 - `script off <name>` disables a script but keeps its timers.
 - A run on an interval waits for a network only if the script goes online (`http`, `rss`).
+- The script can tell a run on its interval from one you typed
+  ([`event.name`](/scripting/api/#event) is `"every"`).
 
 Daily times are alarms:
 

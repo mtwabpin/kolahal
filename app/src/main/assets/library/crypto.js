@@ -5,7 +5,7 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.9
 // @widget list 2x2
 // @every 30m
@@ -17,7 +17,9 @@
 //   crypto solana dogecoin       other coins (CoinGecko ids)
 //   crypto bitcoin --vs eur      in another currency
 //
-// On a timer (no arguments) its status line is a compact price line, e.g. "BTC 67.1k ▲ 1.2% · ETH 3.1k ▼ 0.4%".
+// On its timer it logs nothing, as prices move all the time: it sets its status line, a compact price
+// line such as "BTC 67.1k ▲ 1.2% · ETH 3.1k ▼ 0.4%", and fills its widget. A failure waits for the
+// next run. Typed with no arguments, it logs its coins and sets the same line.
 // Its widget, once you placed it on the widgets page, lists the same coins with their prices. A
 // second or later widget can have coins of its own: its runs fill that widget only, and leave the
 // status line to the script's own coins.
@@ -28,11 +30,15 @@ const SYMBOLS = { bitcoin: "BTC", ethereum: "ETH", solana: "SOL", dogecoin: "DOG
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
+// A run on its timer has event.name "every" (from Kolahal 0.5.31). It logs nothing either.
+const onTimer = !!event && event.name === "every";
 
 // A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
-// widget it is an error instead, so the run counts as failed.
+// widget it is an error instead, so the run counts as failed. On the timer it says nothing: the
+// next run tries again.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
+  if (onTimer) return;
   return log(fmt.color("bad", what), why);
 };
 
@@ -55,7 +61,7 @@ try {
 } catch (e) {
   return fail("No prices", `Network error: ${e.message || e}`);
 }
-if (r.status === 429 && quiet) return fail("CoinGecko says wait", "too many requests");
+if (r.status === 429 && (quiet || onTimer)) return fail("CoinGecko says wait", "too many requests");
 if (r.status === 429) return log(fmt.color("warn", "CoinGecko says wait"), "Too many requests: try again in a minute");
 if (!r.ok) return fail("No prices", `CoinGecko answered HTTP ${r.status}`);
 
@@ -112,8 +118,8 @@ if (typeof widget !== "undefined" && words.length === 0) {
     tap: { args: "", page: "log" },
   });
 }
-if (quiet) {
-  // A run for the widget logs nothing.
+if (quiet || onTimer) {
+  // A run for the widget or on the timer logs nothing.
 } else if (rows.length > 1) {
   log(`Prices in ${vs.toUpperCase()}`, fmt.table([["Coin", "Price", "24h"], ...rows.map((r) => [r.sym, r.price, moves(r)])], { header: true, align: "lrr" }), {
     url: "https://www.coingecko.com/",

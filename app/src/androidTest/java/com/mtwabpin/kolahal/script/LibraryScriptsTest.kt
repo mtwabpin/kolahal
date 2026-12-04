@@ -746,6 +746,53 @@ class LibraryScriptsTest {
         assertEquals("https://www.coingecko.com/en/coins/bitcoin", e.ctx.url)
     }
 
+    /** The event of a run on the script's timer. */
+    private val onTimer = mapOf("name" to ScriptScheduler.EVERY)
+
+    /**
+     * crypto on its timer logs nothing, a failure included: its status line has the prices. Typed,
+     * it logs them.
+     */
+    @Test
+    fun cryptoLogsNothingOnItsTimer() {
+        val body = """{"bitcoin":{"usd":67120.4,"usd_24h_change":-1.234},"ethereum":{"usd":3100.5,"usd_24h_change":0.4}}"""
+        run("crypto.js", event = onTimer, before = standIns(body))
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals("BTC 67.1k ▼ 1.2% · ETH 3.1k ▲ 0.4%", status.get(name))
+        val offline = "const http = { get: async () => { throw new Error('offline'); } };\n"
+        run("crypto.js", event = onTimer, before = offline)
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("crypto.js", before = standIns(body))
+        assertEquals("Prices in USD", lines().single().text)
+        run("crypto.js", before = offline)
+        assertEquals("No prices", only().first)
+    }
+
+    /**
+     * ip, typed, logs the address. On its timer it logs and notifies only when the address changed,
+     * and says nothing on its first run or when there is no network.
+     */
+    @Test
+    fun ipLogsOnItsTimerOnlyWhenTheAddressChanges() {
+        fun answer(ip: String) = luaStandIns("""{"ip":"$ip"}""")
+        val offline = "http = { get = function() error('offline') end }\n"
+        run("ip.lua", event = onTimer, before = answer("203.0.113.1"))
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("ip.lua", event = onTimer, before = answer("203.0.113.1"))
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("ip.lua", before = answer("203.0.113.1"))
+        assertEquals("203.0.113.1", lines().single().text)
+        run("ip.lua", event = onTimer, before = answer("203.0.113.2"))
+        assertEquals(
+            setOf("notified Public IP changed", "IP changed"),
+            lines().map { StyledText.plain(it.text) }.toSet()
+        )
+        run("ip.lua", event = onTimer, before = offline)
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("ip.lua", before = offline)
+        assertEquals("No IP address", only().first)
+    }
+
     /** One currency: the value large, then the rate; the line copies the value. */
     @Test
     fun exchangeOneCurrencyShowsBigNumbers() {
