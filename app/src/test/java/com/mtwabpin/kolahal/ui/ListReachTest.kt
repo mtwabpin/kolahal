@@ -1,9 +1,9 @@
-package com.mtwabpin.kolahal.ui.feeds
+package com.mtwabpin.kolahal.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** How far the Feeds list comes down at its top for one hand ([reachAfter]). */
+/** How far a list comes down at its top for one hand ([reachAfter]), on Feeds and in Settings. */
 class ListReachTest {
     /** Down, the list comes down with the finger, as far as the middle and no further. */
     @Test

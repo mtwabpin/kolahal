@@ -1,7 +1,7 @@
 /**
  * Manual Review - Pending
  */
-package com.mtwabpin.kolahal.ui.feeds
+package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -14,26 +14,29 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 
 /**
  * Lets a list come down at its top, for one hand: a drag down with the list at its first item moves
  * the list down until that item's top is at the middle of the list's area, so the top items are
- * within a thumb's reach. The list stays where it is left.
+ * within a thumb's reach. The list stays where it is left. The Feeds page and Settings use it.
  * - It is room above the first item, in the list's top padding ([padding]): the upper half is the
  *   page's background, with nothing drawn and nothing to tap. Dragged there, the list scrolls.
- * - As a [NestedScrollConnection] on the list, it takes what the list doesn't use of a drag down at
- *   its top. What is left past the middle goes on to the parent: pull to refresh, in the same drag.
+ * - As a [NestedScrollConnection] around the list, it takes what the list and the connections under
+ *   it leave of a drag down. What it leaves past the middle goes on to the connections above it: on
+ *   Feeds, pull to refresh, in the same drag.
  * - A drag or a fling up takes the room away first, then the list scrolls on through its items.
  * - A fling down stops at the first item, as in any list: only a drag brings the list down.
  *
- * [list] is the list's state, for its height; [top] is the list's own top padding.
+ * [list] is the list's state, for its height; [top] is the room above the first item at rest, inside
+ * the list's area.
  */
 internal class ListReach(private val list: LazyListState, private val density: Density, private val top: Dp) :
     NestedScrollConnection {
     /** How far the list is down, in pixels: 0 at rest. */
     private var px by mutableFloatStateOf(0f)
 
-    /** False while the page shows a note and no items: then the list doesn't come down. */
+    /** False while the page shows a note and no items, or a search: then the list doesn't come down. */
     var enabled = true
         set(value) {
             field = value
@@ -45,8 +48,16 @@ internal class ListReach(private val list: LazyListState, private val density: D
         px = 0f
     }
 
-    /** As far as the list comes down: its first item's top at the middle of the list's area. */
-    private fun farthest(): Float = with(density) { list.layoutInfo.viewportSize.height / 2f - top.toPx() }
+    /**
+     * As far as the list comes down: its first item's top at the middle of the list's area. The area
+     * starts under what covers the list's top (a top bar: the `frame` of [padding]), which the list's
+     * top padding holds with [top] and the room.
+     */
+    private fun farthest(): Float = with(density) {
+        val info = list.layoutInfo
+        val frame = (info.beforeContentPadding - top.toPx() - px).coerceAtLeast(0f)
+        (info.viewportSize.height - frame) / 2f - top.toPx()
+    }
 
     // Up, by a drag or a fling: the room goes before the list scrolls.
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -57,7 +68,7 @@ internal class ListReach(private val list: LazyListState, private val density: D
         return Offset(0f, used)
     }
 
-    // Down, by a drag, with the list at its top: what the list left. What this leaves goes to pull to refresh.
+    // Down, by a drag, with the list at its top: what the list and the connections under this one left.
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (available.y <= 0f || !enabled || source != NestedScrollSource.UserInput) return Offset.Zero
         val next = reachAfter(px, available.y, farthest())
@@ -67,11 +78,12 @@ internal class ListReach(private val list: LazyListState, private val density: D
     }
 
     /**
-     * The list's padding, [top] at its top with the room above its first item added. The room is read
-     * as the list is measured, so a drag measures the list again but composes nothing.
+     * The list's padding: [frame] (what covers the list's top, as a top bar) and [top] at its top, with
+     * the room above its first item added. The room is read as the list is measured, so a drag
+     * measures the list again but composes nothing.
      */
-    fun padding(start: Dp, end: Dp, bottom: Dp): PaddingValues = object : PaddingValues {
-        override fun calculateTopPadding(): Dp = top + with(density) { px.toDp() }
+    fun padding(start: Dp, end: Dp, bottom: Dp, frame: Dp = 0.dp): PaddingValues = object : PaddingValues {
+        override fun calculateTopPadding(): Dp = frame + top + with(density) { px.toDp() }
 
         override fun calculateBottomPadding(): Dp = bottom
 

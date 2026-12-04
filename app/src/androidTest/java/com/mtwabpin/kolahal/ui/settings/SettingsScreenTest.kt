@@ -934,6 +934,110 @@ class SettingsScreenTest {
         assertEquals("where the row is", where.value, back.value, 1f)
     }
 
+    /** The top of the first node that says [text]. */
+    private fun topOf(text: String) = compose.onAllNodesWithText(text)[0].fetchSemanticsNode().boundsInRoot.top
+
+    private fun px(dp: androidx.compose.ui.unit.Dp) = with(compose.density) { dp.toPx() }
+
+    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    /**
+     * Drags Settings' list by [dy] pixels, down when more than 0, from [fromY] in the list, slowly, and
+     * holds still before lifting so nothing flings. The touch slop is added: the list is dragged by [dy].
+     */
+    private fun dragList(dy: Float, fromY: Float) {
+        compose.onNode(hasScrollToKeyAction()).performTouchInput {
+            val way = dy + kotlin.math.sign(dy) * viewConfiguration.touchSlop
+            val steps = (kotlin.math.abs(way) / 8.dp.toPx()).toInt().coerceAtLeast(1)
+            down(Offset(centerX, fromY))
+            repeat(steps) { moveBy(Offset(0f, way / steps)) }
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * At rest the first row is right under the title. A drag down at the top brings the list down until
+     * its first row is at the middle of the list's area under the bar, and no further; it stays there.
+     * A drag up takes it back.
+     */
+    @Test
+    fun aDragDownBringsTheListToTheMiddle() {
+        show(null)
+        compose.waitForText("Look & feel")
+        val list = compose.onNode(hasScrollToKeyAction()).fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val rest = topOf("Look & feel")
+        assertTrue("the first row at $rest, under the title at ${title.bottom}", rest >= title.bottom && rest < title.bottom + px(48.dp))
+        // The main list starts with 12 dp of room above the categories, under the bar.
+        val room = px(12.dp)
+        val bar = rest - room - list.top
+        val middle = list.top + bar + (list.height - bar) / 2 + room
+        // Past the middle: the first row stops there.
+        dragList(middle - rest + px(60.dp), fromY = rest - list.top + px(20.dp))
+        assertEquals("at the middle", middle, topOf("Look & feel"), 2f)
+        Thread.sleep(500)
+        assertEquals("it stays", middle, topOf("Look & feel"), 2f)
+        dragList(-(middle - rest), fromY = list.height * 0.6f)
+        assertEquals("back at the top", rest, topOf("Look & feel"), 2f)
+    }
+
+    /** Opening a page and going back leave both lists at the top, also when the list was left down. */
+    @Test
+    fun aPageOpenedOrLeftIsAtTheTop() {
+        show(null)
+        compose.waitForText("Look & feel")
+        val list = compose.onNode(hasScrollToKeyAction()).fetchSemanticsNode().boundsInRoot
+        val main = topOf("Look & feel")
+        compose.onNodeWithText("Look & feel").performClick()
+        compose.waitUntil(5_000) { vm.settingsCategory.value == "look" }
+        compose.waitForText("Terminal")
+        val look = topOf("Terminal")
+        back()
+        compose.waitUntil(5_000) { vm.settingsCategory.value == null }
+        compose.waitForIdle()
+        assertEquals("the main page as it was", main, topOf("Look & feel"), 1f)
+
+        // Down, then the page: the page opens at its top.
+        dragList(list.height / 2, fromY = main - list.top + px(20.dp))
+        assertTrue("the main list down", topOf("Look & feel") > main + px(100.dp))
+        compose.onNodeWithText("Look & feel").performClick()
+        compose.waitUntil(5_000) { vm.settingsCategory.value == "look" }
+        compose.waitForText("Terminal")
+        assertEquals("the page at its top", look, topOf("Terminal"), 1f)
+
+        // Down there too, then Back: the main page is at its top.
+        dragList(list.height / 2, fromY = look - list.top + px(20.dp))
+        assertTrue("the page's list down", topOf("Terminal") > look + px(100.dp))
+        back()
+        compose.waitUntil(5_000) { vm.settingsCategory.value == null }
+        compose.waitForIdle()
+        assertEquals("the main page at its top", main, topOf("Look & feel"), 1f)
+    }
+
+    /** With the search open, the list doesn't come down. */
+    @Test
+    fun withTheSearchOpenTheListStaysUp() {
+        show(null)
+        compose.waitForText("Look & feel")
+        compose.openSearch("Search settings")
+        compose.waitForIdle()
+        val list = compose.onNode(hasScrollToKeyAction()).fetchSemanticsNode().boundsInRoot
+        val rest = topOf("Look & feel")
+        compose.onNode(hasScrollToKeyAction()).performTouchInput {
+            down(Offset(centerX, rest - list.top + 20.dp.toPx()))
+            repeat(15) { moveBy(Offset(0f, 10.dp.toPx())) }
+        }
+        assertEquals("held, the list stays", rest, topOf("Look & feel"), 1f)
+        compose.onNode(hasScrollToKeyAction()).performTouchInput {
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals("let go, the list stays", rest, topOf("Look & feel"), 1f)
+    }
+
     /**
      * Runs [block] with Android's animations on (the animator duration scale at 1), as on a phone, whatever the
      * test run set. The scale is put back after.
