@@ -14,9 +14,8 @@ details are in the files beside this one. (This folder is for the maintainer; th
   run does, and what to do when one fails.
 - [[file:google-play.org][google-play.org]]: Google Play: the Play build, the policy behind it, setting up Play
   Console, and each Play release.
-- [[file:video.org][video.org]]: the plan for the preview video on the Play listing (not recorded yet):
-  Play's rules for it, the frame, the shot list with the exact commands and scripts, the data to
-  prepare on the emulator, and how to record and put it together.
+- [[file:video.org][video.org]]: the preview video on the Play listing, recorded in November 2026:
+  Play's rules for it, its chapters, and how to record it and put it together again.
 - [[file:graphics/][graphics/]]: the store icon, feature graphic and screenshots, with the sources they are
   rendered from (=tools/play-graphics.sh=; google-play.org → Graphics).
   =graphics/icon-ideas/= keeps four drawings for a launcher icon, chosen

@@ -32,8 +32,7 @@
 				"text": "A home screen for touch and typing."
 			},
 			"full": { "seconds": 4, "cuts": [] },
-			"short": { "seconds": 3, "segments": [{ "from": 0, "to": 3 }] },
-			"stills": ["typing-home", "home-pond-dark"]
+			"short": { "seconds": 3, "segments": [{ "from": 0, "to": 3 }] }
 		},
 		{
 			"id": "01-typing",
@@ -66,8 +65,7 @@
 					{ "at": 6.5, "text": "When the letters fit only one app, it opens without Enter." },
 					{ "at": 10.4, "text": "Commands come up under other words too: `flash` finds `torch`." }
 				]
-			},
-			"stills": ["typing-home", "typing-suggestions", "parts-typing"]
+			}
 		},
 		{
 			"id": "02-suggestions",
@@ -85,8 +83,7 @@
 					{ "at": 10.2, "text": "After a command, what can come next." }
 				]
 			},
-			"short": null,
-			"stills": ["suggestions-empty", "suggestions-flash", "suggestions-theme"]
+			"short": null
 		},
 		{
 			"id": "03-selector",
@@ -113,8 +110,7 @@
 					{ "at": 8.8, "text": "Slide onto the list and lift to open it." },
 					{ "at": 13, "text": "Or hold still until its row fills.", "note": "Turn it on in Settings → App selector." }
 				]
-			},
-			"stills": ["selector-open", "selector-slide", "selector-thumb-g", "selector-pick-filling"]
+			}
 		},
 		{
 			"id": "04-log",
@@ -156,8 +152,7 @@
 					{ "at": 7.8, "text": "Swipe a line right to copy it…" },
 					{ "at": 10.8, "text": "Long-press it for all of its actions." }
 				]
-			},
-			"stills": ["answers-dark", "action-sheet-line", "log-fresh"]
+			}
 		},
 		{
 			"id": "05-scripts",
@@ -189,8 +184,7 @@
 					{ "at": 0, "text": "A script in Lua or JavaScript can be a command." },
 					{ "at": 6, "text": "They also run on a timer or when something happens." }
 				]
-			},
-			"stills": ["parts-scripts", "scripts-forecast", "editor-script"]
+			}
 		},
 		{
 			"id": "06-permissions",
@@ -212,8 +206,7 @@
 					{ "at": 19, "text": "A script that never goes online gets no internet." }
 				]
 			},
-			"short": null,
-			"stills": ["library", "script-sheet-switches", "scripts-list"]
+			"short": null
 		},
 		{
 			"id": "07-scheduling",
@@ -235,8 +228,7 @@
 					{ "at": 15.7, "text": "…or when something happens, such as plugging in the charger." }
 				]
 			},
-			"short": null,
-			"stills": ["schedule-times", "schedule-charger"]
+			"short": null
 		},
 		{
 			"id": "08-pinning",
@@ -270,8 +262,7 @@
 					{ "at": 0, "text": "A script can keep one line of status. Pin it to the top of home." },
 					{ "at": 4.4, "text": "A line can carry a bar that shows how far along it is." }
 				]
-			},
-			"stills": ["pinning-pin", "pinning-pinned", "pinning-bar"]
+			}
 		},
 		{
 			"id": "09-widgets",
@@ -299,8 +290,7 @@
 					{ "at": 3.4, "text": "A tap runs the script again: one more glass." },
 					{ "at": 8, "text": "Five looks: Plain, Tonal, Bold, Split and Shape." }
 				]
-			},
-			"stills": ["widgets-page-looks", "widgets-page-water", "widgets-add-picker"]
+			}
 		},
 		{
 			"id": "10-widget-options",
@@ -325,8 +315,7 @@
 					{ "at": 12.6, "text": "A script's options set what it shows: a second card for another city." }
 				]
 			},
-			"short": null,
-			"stills": ["arrange-widgets", "arrange-widgets-look", "widget-options-cities"]
+			"short": null
 		},
 		{
 			"id": "11-shaders",
@@ -365,8 +354,7 @@
 					{ "at": 7, "text": "Some shaders have parameters." },
 					{ "at": 10, "text": "Drag a slider and the preview follows." }
 				]
-			},
-			"stills": ["shaders-list", "home-mountains-dark", "home-dunes-dark"]
+			}
 		},
 		{
 			"id": "12-parameters",
@@ -391,8 +379,7 @@
 					{ "at": 17, "text": "Here the battery sets the number of camels." }
 				]
 			},
-			"short": null,
-			"stills": ["shader-details-slider", "shader-details-follows", "home-dunes-dark"]
+			"short": null
 		},
 		{
 			"id": "13-wallpaper",
@@ -425,8 +412,7 @@
 					{ "at": 0, "text": "A shader can be your phone's wallpaper." },
 					{ "at": 4, "text": "On the lock screen too." }
 				]
-			},
-			"stills": ["wallpaper-preview", "wallpaper-lock", "wallpaper-log"]
+			}
 		},
 		{
 			"id": "14-tty",
@@ -449,8 +435,7 @@
 					{ "at": 14.5, "text": "…and `sl`." }
 				]
 			},
-			"short": null,
-			"stills": ["tty-home", "tty-clock", "tty-matrix"]
+			"short": null
 		},
 		{
 			"id": "15-closing",
@@ -463,8 +448,7 @@
 				"line": "On Google Play · mtwabpin.github.io/kolahal"
 			},
 			"full": { "seconds": 5, "cuts": [] },
-			"short": { "seconds": 4, "segments": [{ "from": 0, "to": 4 }] },
-			"stills": ["typing-home"]
+			"short": { "seconds": 4, "segments": [{ "from": 0, "to": 4 }] }
 		}
 	]
 }
