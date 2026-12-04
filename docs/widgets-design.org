@@ -610,7 +610,7 @@ view model read the log again. Widgets get their own message and their own count
 
 | Trigger                    | How                                                                                             | =event.name=            |
 |----------------------------+-------------------------------------------------------------------------------------------------+-------------------------|
-| The script's timer         | =@every=. 15 minutes at the fastest.                                                            | none                    |
+| The script's timer         | =@every=. 15 minutes at the fastest.                                                            | ="every"=               |
 | A daily time               | =@at=.                                                                                          | ="at"=                  |
 | A device event             | =@on=. At most once in 30 seconds for each event.                                               | the event               |
 | The widget was just placed | One run at once.                                                                                | ="widget"=              |

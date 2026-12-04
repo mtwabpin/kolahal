@@ -141,4 +141,16 @@ class ScheduleTest {
         )
         assertEquals(null, CommandParsing.dailyTimes(typed(",")))
     }
+
+    /**
+     * A run on the timer has `event.name` "every", so a script tells it from a typed run (no event).
+     * It is no `@on` event, so no switch can stop it, and no widget's run.
+     */
+    @Test
+    fun aTimersRunHasItsOwnEvent() {
+        val event = Json.parse(ScriptScheduler.everyEvent()) as Map<*, *>
+        assertEquals(mapOf("name" to "every"), event)
+        assertFalse(ScriptScheduler.EVERY in ScriptMeta.EVENTS)
+        assertNull(ScriptRun.widgetOf(event))
+    }
 }

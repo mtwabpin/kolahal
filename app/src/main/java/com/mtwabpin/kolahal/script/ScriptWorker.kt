@@ -44,7 +44,7 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
         /** Set when another script started this run, by sending a command with launcher.run. */
         const val KEY_BY_SCRIPT = "by_script"
 
-        /** A JSON object for the script's `event` global (only for event and daily-time runs). */
+        /** A JSON object for the script's `event` global (only for event, timer and daily-time runs). */
         const val KEY_EVENT = "event"
 
         /** The line of the typed command that started this run ([LogContext.FROM]). */

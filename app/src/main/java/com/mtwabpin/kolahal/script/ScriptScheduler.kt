@@ -57,6 +57,7 @@ object ScriptScheduler {
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
+                putString(ScriptWorker.KEY_EVENT, everyEvent())
             })
             .addTag("script")
             .build()
@@ -91,6 +92,15 @@ object ScriptScheduler {
      * run was set for, even when it runs late, so a script with two times can tell them apart.
      */
     fun atEvent(time: String): String = Json.stringify(mapOf("name" to "at", "time" to time))
+
+    /** The `event.name` of a run on the script's timer (`@every`). */
+    const val EVERY = "every"
+
+    /**
+     * The `event` of a run on the script's timer: `{ name = "every" }`. A script can tell such a run
+     * from one you typed (no event), and stay quiet on its timer when it has nothing new to say.
+     */
+    fun everyEvent(): String = Json.stringify(mapOf("name" to EVERY))
 
     /**
      * Queues the run for a daily [time] when it can't run in the foreground. Like a timer's run, it
