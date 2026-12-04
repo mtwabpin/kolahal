@@ -26,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -234,6 +236,30 @@ class OnboardingTest {
         caption("Tap: runs cal again.")
         compose.onNodeWithTag("tour-try-line 0").performTouchInput { longClick() }
         caption("Long-press: run again, edit in the prompt, copy, delete, and when it ran.")
+    }
+
+    /**
+     * The log's lines in the tour act at the distances of home's lines (LineSwipe.limit): a short
+     * swipe right copies, a shorter one does nothing, and the same short swipe left is not a delete,
+     * which needs a third of the line's width.
+     */
+    @Test
+    fun theLogsLinesSwipeAsFarAsHomesDo() {
+        show()
+        next(); next()
+        val line = compose.onNodeWithTag("tour-try-line 0")
+        // 20 dp, of which the touch slop takes 8: the line springs back.
+        line.performTouchInput { swipeRight(startX = centerX, endX = centerX + 20.dp.toPx()) }
+        compose.waitForIdle()
+        caption("Try them: tap a line, long-press it, or swipe it sideways.")
+        // 64 dp: past the short distance, well short of a third of the line.
+        line.performTouchInput { swipeRight(startX = centerX, endX = centerX + 64.dp.toPx()) }
+        compose.waitForIdle()
+        caption("Swiped right: copied.")
+        line.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 64.dp.toPx()) }
+        compose.waitForIdle()
+        caption("Swiped right: copied.")
+        line.assertIsDisplayed()
     }
 
     /** The look preview's clock follows the clock setting. */

@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.terminal.LineSwipe
 import com.mtwabpin.kolahal.terminal.Suggestion
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.AppIcon
@@ -85,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -687,26 +689,30 @@ internal fun LogTryPreview() {
                             .pointerInput(i) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
-                                        val w = size.width
+                                        val w = size.width.toFloat()
                                         val x = offset.value
+                                        // Left deletes and right copies, each past the distance a log
+                                        // line on home needs for it (LineSwipe.limit).
+                                        val act = if (x < 0f) LineSwipe.DELETE else LineSwipe.COPY
+                                        val acts = abs(x) > act.limit(w, 1.dp.toPx())
                                         scope.launch {
                                             when {
-                                                x < -w / 3f -> {
+                                                !acts -> offset.animateTo(0f)
+
+                                                act == LineSwipe.DELETE -> {
                                                     caption =
                                                         "Swiped left: deleted. Undo shows for a moment."
-                                                    offset.animateTo(-w.toFloat())
+                                                    offset.animateTo(-w)
                                                     gone += i
                                                     delay(1800.milliseconds)
                                                     offset.snapTo(0f)
                                                     gone -= i
                                                 }
 
-                                                x > w / 3f -> {
+                                                else -> {
                                                     caption = "Swiped right: copied."
                                                     offset.animateTo(0f)
                                                 }
-
-                                                else -> offset.animateTo(0f)
                                             }
                                         }
                                     },
