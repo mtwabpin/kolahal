@@ -194,6 +194,29 @@ fun withUsageAccess(mode: String, block: () -> Unit) {
 }
 
 /**
+ * Runs [block] with Android's animations on (the animator duration scale at 1), as on a phone, whatever the
+ * test run set. The scale is put back after.
+ */
+fun withAnimations(block: () -> Unit) {
+    val key = "animator_duration_scale"
+    val before = shell("settings get global $key").trim()
+    val wasOn = android.animation.ValueAnimator.areAnimatorsEnabled()
+    shell("settings put global $key 1")
+    try {
+        waitUntil("Android's animations didn't turn on") {
+            android.animation.ValueAnimator.areAnimatorsEnabled()
+        }
+        block()
+    } finally {
+        shell(
+            if (before == "null" || before.isEmpty()) "settings delete global $key"
+            else "settings put global $key $before"
+        )
+        eventually { android.animation.ValueAnimator.areAnimatorsEnabled() == wasOn }
+    }
+}
+
+/**
  * Puts the keyboard away from [view]'s window and waits until its insets say so. With [idleFirst],
  * after Compose is idle. A test's home focuses the prompt, so the keyboard comes up.
  */

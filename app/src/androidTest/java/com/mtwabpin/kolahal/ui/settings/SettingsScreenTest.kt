@@ -65,7 +65,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.openSearch
-import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.withAnimations
 import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
@@ -1173,29 +1173,6 @@ class SettingsScreenTest {
         compose.waitForIdle()
         assertTrue("the list came down", topOf("Look & feel") > rest + px(100.dp))
         assertEquals(Screen.SETTINGS, vm.screen.value)
-    }
-
-    /**
-     * Runs [block] with Android's animations on (the animator duration scale at 1), as on a phone, whatever the
-     * test run set. The scale is put back after.
-     */
-    private fun withAnimations(block: () -> Unit) {
-        val key = "animator_duration_scale"
-        val before = shell("settings get global $key").trim()
-        val wasOn = android.animation.ValueAnimator.areAnimatorsEnabled()
-        shell("settings put global $key 1")
-        try {
-            com.mtwabpin.kolahal.waitUntil("Android's animations didn't turn on") {
-                android.animation.ValueAnimator.areAnimatorsEnabled()
-            }
-            block()
-        } finally {
-            shell(
-                if (before == "null" || before.isEmpty()) "settings delete global $key"
-                else "settings put global $key $before"
-            )
-            com.mtwabpin.kolahal.eventually { android.animation.ValueAnimator.areAnimatorsEnabled() == wasOn }
-        }
     }
 
     /**

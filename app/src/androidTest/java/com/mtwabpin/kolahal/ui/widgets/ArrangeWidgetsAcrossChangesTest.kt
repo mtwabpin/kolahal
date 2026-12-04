@@ -1,11 +1,17 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.content.res.Configuration
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,8 +21,10 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.withAnimations
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +32,8 @@ import org.junit.runner.RunWith
 /**
  * Arrange widgets in home's own activity: closed with its back arrow, it stays closed through a dark
  * mode change, a change of home style and a recreated activity (as a rotation would make one, if
- * Android made one); open, it stays open through them.
+ * Android made one); open, it stays open through them. With Android's animations on, it moves in
+ * over Settings and out again, and Settings is as it was.
  */
 @RunWith(AndroidJUnit4::class)
 class ArrangeWidgetsAcrossChangesTest {
@@ -128,5 +137,58 @@ class ArrangeWidgetsAcrossChangesTest {
             compose.onNodeWithContentDescription("Back").performClick()
             assertHome(scenario, "after the back arrow")
         }
+    }
+
+    /** Settings' row that opens Arrange widgets, on its Widgets page: drawn while Settings is. */
+    private fun settingsShown() = runCatching {
+        compose.onAllNodesWithText(ARRANGE_ROW).fetchSemanticsNodes().isNotEmpty()
+    }.getOrDefault(false)
+
+    /**
+     * With Android's animations on, Arrange widgets opened from Settings' Widgets page moves in over it:
+     * for a moment both are drawn, each a screen of its own. Once it is in, Settings is gone; Back moves
+     * it out, and Settings is on its Widgets page with the row where it was.
+     */
+    @Test
+    fun openedFromSettingsItMovesInAndBackFindsSettingsAsItWas() = withAnimations {
+        launch().use { scenario ->
+            assertHome(scenario, "at start")
+            val model = vm(scenario)
+            instrumentation.runOnMainSync {
+                model.settingsCategory.value = "widgets"
+                model.openScreen(Screen.SETTINGS)
+            }
+            compose.waitUntil(10_000) { settingsShown() }
+            val row = compose.onNodeWithText(ARRANGE_ROW).performScrollTo()
+            compose.waitForIdle()
+            val where = row.getUnclippedBoundsInRoot().top
+
+            // By its action, not a touch, as Settings' own test of a page's move does.
+            compose.mainClock.autoAdvance = false
+            try {
+                row.performSemanticsAction(SemanticsActions.OnClick)
+                // A frame at a time until Arrange widgets is drawn: the move takes far longer than this.
+                repeat(10) { if (!arrangeShown()) compose.mainClock.advanceTimeByFrame() }
+                assertTrue("Arrange widgets isn't drawn as it comes in", arrangeShown())
+                assertTrue("Settings isn't drawn while Arrange widgets comes in", settingsShown())
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            assertArrange(scenario, "opened from Settings")
+            compose.waitUntil(10_000) { !settingsShown() }
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitUntil(10_000) { settingsShown() && !arrangeShown() }
+            assertEquals(Screen.SETTINGS, model.screen.value)
+            assertEquals("widgets", model.settingsCategory.value)
+            compose.waitForIdle()
+            val back = compose.onNodeWithText(ARRANGE_ROW).getUnclippedBoundsInRoot().top
+            assertEquals("where the row is", where.value, back.value, 1f)
+        }
+    }
+
+    private companion object {
+        /** The words under Arrange widgets on Settings' Widgets page: Arrange widgets' own title is the same as the row's. */
+        const val ARRANGE_ROW = "Add, resize and reorder widgets"
     }
 }
