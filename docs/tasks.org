@@ -377,17 +377,13 @@ ships (the release notes then say what changed).
   nearest part, since Compose widens each to 48 dp.
 - Remark:
 
-** TODO [#C] Three of home's own lines are unclear  :home:
+** TODO [#C] Two of home's own lines are unclear  :home:
 - =ui/home/GuiHome.kt= (=GuiHome=) and =ui/home/LivePreviewBand.kt= (=DefaultHomeBand=); the TTY style has the
-  same three in =ui/tty/TtyLog.kt= (=EMPTY_HINT=, =hiddenLinesText=) and =ui/tty/TtyBands.kt=
-  (=TtyDefaultHomeBand=):
+  same two in =ui/tty/TtyLog.kt= (=EMPTY_HINT=) and =ui/tty/TtyBands.kt= (=TtyDefaultHomeBand=):
   - the empty log's tips end in "⚙ settings", and the default header has no ⚙;
-  - "▴ 1 earlier lines · tap to show";
   - "Kolahal isn't your home app · Tap to make it".
-- Fix: "Tap $ for quick actions and Settings"; "1 earlier line"; "Kolahal isn't the default home
-  app · Tap to set it".
-- To decide: the words for the first and the third. The second's plural ("1 earlier line") needs
-  no answer.
+- Fix: "Tap $ for quick actions and Settings"; "Kolahal isn't the default home app · Tap to set it".
+- To decide: the words for both.
 - Remark:
 
 ** TODO [#C] A waiting tap can't be called back  :home:
@@ -429,22 +425,19 @@ ships (the release notes then say what changed).
 - Remark:
 
 ** TODO [#C] "Library" is said of shared copies too  :screens:
-- =ui/scripts/ScriptsTop.kt= (=CopiesBanner=); =ui/scripts/ScriptFilters.kt= (=FilterGroup.VERSION=,
-  =ScriptPage.differing=): the count includes copies from Get more scripts.
-- What you'd see: "2 scripts differ from the library" when both came from Get more scripts.
-- Fix: "2 scripts differ from their source", and a "Version" filter group, not "Library version".
+- =ui/scripts/ScriptFilters.kt= (=FilterGroup.VERSION=, =ScriptPage.differing=): the filter counts
+  copies from Get more scripts too.
+- What you'd see: the Scripts tab's filter group is named "Library version", and its chips also
+  pick copies that came from Get more scripts.
+- Fix: a "Version" filter group, not "Library version".
 - Remark:
 
-** TODO [#C] Removing a shortcut, and deleting all crash reports, act at once  :screens:
-- =ui/widgets/ShortcutsEditor.kt= (=ShortcutsEditor='s =onRemove=, =ShortcutRow=); =ui/settings/About.kt=
-  (=crashReportsPage=) with =ui/settings/SettingsScreen.kt= (=SettingsScreen='s =onDeleteAll=): one tap removes
-  a shortcut, or every crash report, with no question and no Undo. The bin sits beside the move
-  arrows on each shortcut row.
-- Fix: a snackbar with Undo for the shortcut, as Sources has (=terminal/ScriptActions.kt=,
-  =removeSource=); a question for Delete all.
-- To decide: for Delete all, a dialog to confirm or an Undo. Undo for a removed shortcut needs no
-  answer, but it needs a place to show: the editor is a sheet, and the Widgets screen has no
-  snackbar of its own.
+** TODO [#C] Removing a shortcut acts at once  :screens:
+- =ui/widgets/ShortcutsEditor.kt= (=ShortcutsEditor='s =onRemove=, =ShortcutRow=): one tap removes a
+  shortcut, with no question and no Undo. The bin sits beside the move arrows on each shortcut row.
+- Fix: a snackbar with Undo, as Sources has (=terminal/ScriptActions.kt=, =removeSource=).
+- To decide: where the Undo shows: the editor is a sheet, and the Widgets screen has no snackbar of
+  its own.
 - Remark:
 
 ** TODO [#C] A number setting's slider is as wide as its value leaves it  :screens:
