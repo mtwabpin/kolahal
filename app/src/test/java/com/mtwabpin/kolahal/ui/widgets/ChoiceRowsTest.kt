@@ -40,6 +40,21 @@ class ChoiceRowsTest {
         assertEquals(4, choicesPerRow(7, widthDp = 379f, needDp = 70f, gapDp = gap))
     }
 
+    /**
+     * Short words don't make buttons under 48 dp: on a 360 dp phone (331 dp of toolbar) seven or eight
+     * pages, whose names fit 40 dp, are two rows of four, not one row of 45 or 40 dp buttons.
+     */
+    @Test
+    fun noButtonUnder48Dp() {
+        assertEquals(4, choicesPerRow(7, widthDp = 331f, needDp = 40f, gapDp = gap))
+        assertEquals(4, choicesPerRow(8, widthDp = 331f, needDp = 38f, gapDp = gap))
+        // Just 48 dp each: one row.
+        assertEquals(6, choicesPerRow(6, widthDp = 6 * 48f + 5 * gap, needDp = 30f, gapDp = gap))
+        assertEquals(3, choicesPerRow(6, widthDp = 6 * 48f + 5 * gap - 1f, needDp = 30f, gapDp = gap))
+        // Ten pages: two rows of five, as before.
+        assertEquals(5, choicesPerRow(10, widthDp = 331f, needDp = 40f, gapDp = gap))
+    }
+
     /** A word wider than the space has a row to itself, and one choice or none is one row. */
     @Test
     fun atLeastOneToARow() {

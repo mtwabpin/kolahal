@@ -320,17 +320,22 @@ private const val CHOICE_MIN_SP = 10
 /** The room at each side of a choice's word inside its button, in dp. */
 private const val CHOICE_PAD_DP = 4
 
+/** The narrowest a choice's button gets, in dp: a touch target's least, as its height. */
+private const val CHOICE_MIN_DP = 48f
+
 /**
  * How many of [count] choices go in each row, in a space [widthDp] wide, where the widest word at its
  * smallest size needs a button [needDp] wide and [gapDp] is between two buttons.
- * - All in one row when each button then holds that word.
- * - Else the fewest rows whose buttons hold it, with the same count in each: six are three and three,
+ * - All in one row when each button then holds that word and is at least [CHOICE_MIN_DP] wide.
+ * - Else the fewest rows whose buttons do, with the same count in each: six are three and three,
  *   never five and one. With a count that doesn't divide, the last row has fewer.
  * At least one to a row: a word wider than the space is cut.
  */
 internal fun choicesPerRow(count: Int, widthDp: Float, needDp: Float, gapDp: Float): Int {
     if (count <= 1) return 1
-    val fit = ((widthDp + gapDp) / (needDp + gapDp)).toInt().coerceIn(1, count)
+    // Short words (Page 1 … Page 8) would fit narrower buttons than a finger needs.
+    val button = maxOf(needDp, CHOICE_MIN_DP)
+    val fit = ((widthDp + gapDp) / (button + gapDp)).toInt().coerceIn(1, count)
     val rows = (count + fit - 1) / fit
     return (count + rows - 1) / rows
 }
@@ -340,8 +345,9 @@ internal fun choicesPerRow(count: Int, widthDp: Float, needDp: Float, gapDp: Flo
  * A tap picks one ([onPick] with its index). Each is tagged [tagPrefix] and its text.
  * - One row at the usual font size. With a larger font a word that doesn't fit its button shrinks to fit,
  *   as a page tab's does, down to [CHOICE_MIN_SP] sp.
- * - Where the widest word doesn't fit even then, the buttons are in rows of the same count
- *   ([choicesPerRow]), each row connected by itself: every word stays whole, and each choice is one tap.
+ * - Where the widest word doesn't fit even then, or a button would be under 48 dp wide (many pages
+ *   on a narrow phone), the buttons are in rows of the same count ([choicesPerRow]), each row
+ *   connected by itself: every word stays whole, and each choice is one tap.
  */
 @Composable
 private fun ChoiceRow(
