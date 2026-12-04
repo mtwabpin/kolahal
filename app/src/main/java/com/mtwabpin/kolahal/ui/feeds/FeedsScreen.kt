@@ -214,14 +214,14 @@ fun FeedsScreen(
 
     val importOpml =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) io("import") {
+            if (uri != null) io("Import") {
                 val added = subscriptions.importOpml(Files.readText(context, uri))
                 if (added == 0) "No new feeds in that file" else "Imported $added new feed${if (added == 1) "" else "s"} — fetching…"
             }
         }
     val exportOpml =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
-            if (uri != null) io("export") {
+            if (uri != null) io("Export") {
                 Files.writeText(context, uri, repo.exportOpml())
                 val n = repo.feeds().size
                 "Exported $n feed${if (n == 1) "" else "s"}"
@@ -237,12 +237,12 @@ fun FeedsScreen(
             snackbar = snackbar,
             onBack = vm::closeScreen,
             onAdd = { adding = true },
-            onRefreshAll = { io("refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
+            onRefreshAll = { io("Refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
             onImport = { importOpml.launch(arrayOf("*/*")) },
             onExport = { exportOpml.launch("kolahal-feeds.opml") },
             onOpenFeeds = { showFeeds(null) },
             onFeed = { sheetFeedId = it.id },
-            onEnabled = { f, on -> io("update") { subscriptions.setEnabled(f.id, on); null } },
+            onEnabled = { f, on -> io("Update") { subscriptions.setEnabled(f.id, on); null } },
         )
 
         val sheetFeed = sheetFeedId?.let { id -> feeds?.firstOrNull { it.id == id } }
@@ -251,7 +251,7 @@ fun FeedsScreen(
                 feed = sheetFeed,
                 onDismiss = { sheetFeedId = null },
                 onRefresh = {
-                    io("refresh") {
+                    io("Refresh") {
                         FeedScheduler.fetchNow(
                             context,
                             sheetFeed.id
@@ -260,13 +260,13 @@ fun FeedsScreen(
                 },
                 onNotify = { on ->
                     if (on) vm.requestNotificationPermission()
-                    io("notifications") { repo.setNotify(sheetFeed.id, on); null }
+                    io("Notifications") { repo.setNotify(sheetFeed.id, on); null }
                 },
                 onEnabled = { on ->
-                    io("update") { subscriptions.setEnabled(sheetFeed.id, on); null }
+                    io("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }
                 },
                 onInterval = { minutes ->
-                    io("update") {
+                    io("Update") {
                         subscriptions.setInterval(
                             sheetFeed.id,
                             minutes
@@ -278,7 +278,7 @@ fun FeedsScreen(
                 onEditAddress = { editingFeedId = sheetFeed.id },
                 onRemove = {
                     sheetFeedId = null
-                    io("remove") { subscriptions.remove(sheetFeed.id); "Removed ${sheetFeed.displayTitle()}" }
+                    io("Remove") { subscriptions.remove(sheetFeed.id); "Removed ${sheetFeed.displayTitle()}" }
                 },
             )
         }
