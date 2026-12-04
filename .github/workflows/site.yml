@@ -2,7 +2,7 @@ name: Website
 
 on:
   push:
-    branches: [main, master]
+    branches: [master]
     # The shader preview and the shader check read the app's shaders when the site is built.
     paths:
       - 'site/**'
