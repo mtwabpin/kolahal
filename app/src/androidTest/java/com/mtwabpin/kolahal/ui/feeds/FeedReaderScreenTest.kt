@@ -308,8 +308,8 @@ class FeedReaderScreenTest {
         // The list ends above the controls once it is scrolled to its end.
         val list = compose.onNode(hasTestTag("feed-items"))
         list.performTouchInput { swipeUp() }
-        compose.waitForText("Tap an item to open it · swipe it to mark it read or unread")
-        val hint = compose.onNodeWithText("Tap an item to open it · swipe it to mark it read or unread")
+        compose.waitForText(HINT)
+        val hint = compose.onNodeWithText(HINT)
             .fetchSemanticsNode().boundsInRoot
         assertTrue("$hint clear of $chips", hint.bottom <= chips.top)
     }
@@ -339,27 +339,66 @@ class FeedReaderScreenTest {
         }
     }
 
-    /** A swipe either way marks an item read, and a read one unread again; a screen reader has the same. */
+    /** A swipe to the left marks an item read, and a read one unread again; a screen reader has the same. */
     @Test
-    fun aSwipeMarksAnItemReadOrUnread() {
+    fun aSwipeLeftMarksAnItemReadOrUnread() {
         val f = feed("KR Alpha", unread = 2)
         show(FeedPick(f.id))
         compose.waitForText("KR Alpha 1")
         val newest = repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }
-        row("KR Alpha 1").performTouchInput { swipeRight() }
+        row("KR Alpha 1").performTouchInput { swipeLeft() }
         compose.waitFor("read") { repo.items(feedId = f.id).first { it.id == newest.id }.read }
+        // Read on the page, it stays in the unread list.
         row("KR Alpha 1").performTouchInput { swipeLeft() }
         compose.waitFor("unread again") { !repo.items(feedId = f.id).first { it.id == newest.id }.read }
+        assertTrue("not saved", !repo.items(feedId = f.id).first { it.id == newest.id }.saved)
         // The row is back where it was, and the hint says how.
         row("KR Alpha 1").assertIsDisplayed()
-        compose.onNodeWithText("Tap an item to open it · swipe it to mark it read or unread").assertExists()
-        val unread = compose.onAllNodes(SemanticsMatcher("can be marked read") { node ->
-            node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Mark read" } == true
-        }).fetchSemanticsNodes()
-        compose.runOnIdle {
-            unread.first().config[SemanticsActions.CustomActions].first { it.label == "Mark read" }.action()
-        }
+        compose.onNodeWithText(HINT).assertExists()
+        action("KR Alpha 2", "Mark read")
         compose.waitFor("read by its action") { repo.unreadCount(f.id) == 1 }
+    }
+
+    /**
+     * A swipe to the right saves an item: a strip says so while the row moves, the row gets its star,
+     * and Saved counts and lists it. Another swipe to the right, or the screen reader's action, unsaves it.
+     */
+    @Test
+    fun aSwipeRightSavesAnItem() {
+        val f = feed("KR Alpha", unread = 2)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 2")
+        val width = row("KR Alpha 1").fetchSemanticsNode().boundsInRoot.width
+        row("KR Alpha 1").performTouchInput {
+            down(centerLeft + androidx.compose.ui.geometry.Offset(20f, 0f))
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width / 30f, 0f)) }
+        }
+        // Mid-swipe, the strip under the row says what releasing it does.
+        compose.onNode(hasText("Saved") and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true).assertExists()
+        row("KR Alpha 1").performTouchInput {
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width / 30f, 0f)) }
+            up()
+        }
+        compose.waitFor("saved") { repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
+        assertTrue("still unread", !repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.read)
+        compose.waitFor("its star") { count(SAVED_MARK_TAG) == 1 }
+        compose.waitForNode(hasText("Saved · 1") and hasAnyAncestor(hasTestTag("feed-chips")))
+        chip("Saved · 1").performClick()
+        compose.waitFor("only the saved one") {
+            compose.onAllNodes(hasText("KR Alpha 2")).fetchSemanticsNodes().isEmpty()
+        }
+        row("KR Alpha 1").assertIsDisplayed()
+        // Unsaved on the Saved list, it stays there until the filter changes.
+        row("KR Alpha 1").performTouchInput { swipeRight() }
+        compose.waitFor("unsaved") { !repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
+        row("KR Alpha 1").assertIsDisplayed()
+        chip("All").performClick()
+        chip("Saved").performClick()
+        compose.waitForText("Nothing saved. Swipe an item to the right to save it.")
+        chip("All").performClick()
+        compose.waitForText("KR Alpha 2")
+        action("KR Alpha 2", "Save")
+        compose.waitFor("saved by its action") { repo.items(feedId = f.id).first { it.title == "KR Alpha 2" }.saved }
     }
 
     /**

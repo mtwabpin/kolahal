@@ -48,6 +48,8 @@ data class FeedInfo(
     val enabled: Boolean,
     /** The feed's icon, as [Feed.icon]. */
     val icon: String? = null,
+    /** Its items saved for later ([FeedItem.saved]). */
+    val saved: Int = 0,
 )
 
 /**
@@ -70,6 +72,8 @@ data class FeedItem(
     val durationS: Long? = null,
     val comments: Int? = null,
     val published: Long? = null,
+    /** Saved for later: kept past the feed's item limit, and listed under Saved on the feed page. */
+    val saved: Boolean = false,
 )
 
 /** Subscriptions and items. Every write increases [version], so screens can query again. */
@@ -157,7 +161,8 @@ class FeedRepository private constructor(private val context: Context) {
         db.readableDatabase.rawQuery(
             """
             SELECT f.id, f.url, f.title, f.last_fetch, f.last_status, f.notify, f.interval_min, f.enabled,
-                   COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon
+                   COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon,
+                   COALESCE(SUM(i.saved), 0)
             FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
             GROUP BY f.id ORDER BY f.id
             """.trimIndent(),
@@ -176,6 +181,7 @@ class FeedRepository private constructor(private val context: Context) {
                     unread = c.getInt(8),
                     total = c.getInt(9),
                     icon = c.getString(10),
+                    saved = c.getInt(11),
                 )
             }
         }
@@ -200,8 +206,10 @@ class FeedRepository private constructor(private val context: Context) {
     /**
      * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
      * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]).
-     * - [keep]: with [unreadOnly], items read since that are still given, so a list doesn't lose
-     *   them under the thumb (the feed page keeps what was read on it until its filter changes).
+     * - [savedOnly]: only the items saved for later.
+     * - [keep]: with [unreadOnly] or [savedOnly], items that no longer match but are still given, so a
+     *   list doesn't lose them under the thumb (the feed page keeps what changed on it until its
+     *   filter changes).
      */
     fun items(
         feedId: Long? = null,
@@ -209,6 +217,7 @@ class FeedRepository private constructor(private val context: Context) {
         limit: Int = 100,
         enabledOnly: Boolean = false,
         keep: Collection<Long> = emptyList(),
+        savedOnly: Boolean = false,
     ): List<FeedItem> {
         val where = ArrayList<String>()
         val args = ArrayList<String>()
@@ -216,7 +225,9 @@ class FeedRepository private constructor(private val context: Context) {
             where += "feed_id = ?"; args += feedId.toString()
         }
         // Ids are numbers, written in the query: a long list would pass the limit on arguments.
-        if (unreadOnly) where += if (keep.isEmpty()) "read = 0" else "(read = 0 OR id IN (${keep.joinToString(",")}))"
+        val kept = if (keep.isEmpty()) "" else " OR id IN (${keep.joinToString(",")})"
+        if (unreadOnly) where += "(read = 0$kept)"
+        if (savedOnly) where += "(saved = 1$kept)"
         if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1)"
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
         args += limit.toString()
@@ -266,6 +277,17 @@ class FeedRepository private constructor(private val context: Context) {
         if (n > 0) changed()
     }
 
+    /** Saves item [itemId] for later, or no longer ([saved] false). */
+    fun setSaved(itemId: Long, saved: Boolean) {
+        val n = db.writableDatabase.update(
+            "items",
+            ContentValues().apply { put("saved", if (saved) 1 else 0) },
+            "id = ? AND saved = ?",
+            arrayOf(itemId.toString(), if (saved) "0" else "1"),
+        )
+        if (n > 0) changed()
+    }
+
     /** Counts unread items, of all feeds or of one feed (the same scope as [items] with unreadOnly). */
     fun unreadCount(feedId: Long?): Int {
         val (clause, args) = if (feedId == null) "" to emptyArray() else " AND feed_id = ?" to arrayOf(
@@ -301,11 +323,11 @@ class FeedRepository private constructor(private val context: Context) {
      * Marks the unread items of every feed in [feedIds] read, in one transaction, and returns their
      * ids, so [markUnread] with them can undo it.
      */
-    fun markFeedsRead(feedIds: Collection<Long>): List<Long> {
+    fun markFeedsRead(feedIds: Collection<Long>, savedOnly: Boolean = false): List<Long> {
         if (feedIds.isEmpty()) return emptyList()
         val w = db.writableDatabase
         val ids = ArrayList<Long>()
-        val within = "feed_id IN (${feedIds.joinToString(",") { "?" }}) AND read = 0"
+        val within = "feed_id IN (${feedIds.joinToString(",") { "?" }}) AND read = 0" + if (savedOnly) " AND saved = 1" else ""
         val args = feedIds.map { it.toString() }.toTypedArray()
         w.transaction {
             w.rawQuery("SELECT id FROM items WHERE $within", args).use { c ->
@@ -460,7 +482,8 @@ class FeedRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Keeps [FeedDb.MAX_ITEMS_PER_FEED] items: unread before read, newer before older.
+     * Keeps [FeedDb.MAX_ITEMS_PER_FEED] items: unread before read, newer before older. Saved items
+     * are never deleted, and don't count.
      * It never deletes an item that the feed still [listed] (at most
      * [com.mtwabpin.kolahal.script.RssParser.MAX_ITEMS]). If it did, the next fetch would find the
      * item missing and add it again as new, even though it was read.
@@ -468,8 +491,8 @@ class FeedRepository private constructor(private val context: Context) {
     private fun prune(w: SQLiteDatabase, feedId: Long, listed: List<String>) {
         w.execSQL(
             """
-            DELETE FROM items WHERE feed_id = ? AND guid NOT IN (${listed.joinToString(",") { "?" }}) AND id NOT IN (
-                SELECT id FROM items WHERE feed_id = ? ORDER BY read ASC, id DESC LIMIT ?
+            DELETE FROM items WHERE feed_id = ? AND saved = 0 AND guid NOT IN (${listed.joinToString(",") { "?" }}) AND id NOT IN (
+                SELECT id FROM items WHERE feed_id = ? AND saved = 0 ORDER BY read ASC, id DESC LIMIT ?
             )
             """.trimIndent(),
             (listOf<Any>(feedId) + listed + listOf(
@@ -532,6 +555,7 @@ class FeedRepository private constructor(private val context: Context) {
         durationS = if (isNull(11)) null else getLong(11),
         comments = if (isNull(12)) null else getInt(12),
         published = if (isNull(13)) null else getLong(13),
+        saved = getInt(14) != 0,
     )
 
     private fun Cursor.lastFetch(): Long? = if (isNull(3)) null else getLong(3)
@@ -540,7 +564,7 @@ class FeedRepository private constructor(private val context: Context) {
 
     companion object : Singleton<FeedRepository>(::FeedRepository) {
         private const val ITEM_COLUMNS =
-            "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published"
+            "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published, saved"
 
         /**
          * An item's time, for the order of [items]: when it was published, or else when Kolahal first

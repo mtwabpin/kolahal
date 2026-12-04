@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -67,6 +68,12 @@ internal fun hostOf(url: String): String =
 
 /** The feed's title, or its address's host while it has none. */
 internal fun FeedInfo.displayTitle(): String = title?.takeIf { it.isNotBlank() } ?: hostOf(url)
+
+/** The strip under a row while it is swiped: what releasing it does. */
+internal const val SWIPE_STRIP_TAG = "feed-swipe-strip"
+
+/** The star on a saved item's grey line. */
+internal const val SAVED_MARK_TAG = "feed-saved-mark"
 
 /** The item that leads [items] as the larger card: the newest unread one with a picture, or null. */
 internal fun leadOf(items: List<FeedItem>): FeedItem? = items.firstOrNull { !it.read && it.image != null }
@@ -112,9 +119,13 @@ internal fun openItem(
  *   date text when it can't be read, or else from when it was fetched.
  * - With no picture to show, the length is on the line instead.
  * - A tap opens it.
- * - A swipe in either direction marks it read, or unread if it is already read. The row moves
- *   back when released.
- * - Screen readers get the same toggle as an action.
+ * - A swipe to the left (end to start) marks it read, or unread if it is already read; one to the
+ *   right saves it for later, or no longer if it is saved ([onToggleSaved]). These follow a log
+ *   line's swipes, left to delete and right to keep a copy: the left one clears an item away, the
+ *   right one keeps it. While the row moves, a strip under it says what releasing does. The row
+ *   moves back when released.
+ * - A saved item has a star on its grey line.
+ * - Screen readers get both toggles as actions.
  */
 @Composable
 internal fun ItemRow(
@@ -125,7 +136,8 @@ internal fun ItemRow(
     large: Boolean = false,
     feed: FeedInfo? = null,
     onClick: () -> Unit,
-    onToggleRead: () -> Unit
+    onToggleRead: () -> Unit,
+    onToggleSaved: () -> Unit = {},
 ) {
     val date = item.published?.let { TimeFormats.age(it, now) }
         ?: item.publishedText?.takeIf { it.isNotBlank() }
@@ -139,12 +151,14 @@ internal fun ItemRow(
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
     val label = if (item.read) "Mark unread" else "Mark read"
+    val saveLabel = if (item.saved) "Unsave" else "Save"
     // Keep one callback for the whole life of the row. The box runs the callback again each time it
     // changes while the row is still swiped out, and each run would toggle the item again.
     val toggle by rememberUpdatedState(onToggleRead)
+    val toggleSaved by rememberUpdatedState(onToggleSaved)
     val dismissed = remember(swipe, scope) {
-        { _: SwipeToDismissBoxValue ->
-            toggle()
+        { value: SwipeToDismissBoxValue ->
+            if (value == SwipeToDismissBoxValue.StartToEnd) toggleSaved() else toggle()
             scope.launch { swipe.reset() }
             Unit
         }
@@ -152,29 +166,42 @@ internal fun ItemRow(
     SwipeToDismissBox(
         state = swipe,
         backgroundContent = {
-            // Shows what releasing the row does, on the side it was pulled from.
+            // Shows what releasing the row does, on the side it was pulled from: a strip in its own color.
+            val saving = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val colors = MaterialTheme.colorScheme
+            val (strip, color) = if (saving) colors.tertiaryContainer to colors.onTertiaryContainer
+            else colors.secondaryContainer to colors.onSecondaryContainer
             Row(
-                horizontalArrangement = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Arrangement.End else Arrangement.Start,
+                horizontalArrangement = if (saving) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shapes.shape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 24.dp),
+                    .background(strip)
+                    .padding(horizontal = 24.dp)
+                    .testTag(SWIPE_STRIP_TAG),
             ) {
-                val color = MaterialTheme.colorScheme.onSecondaryContainer
-                Icon(
-                    painterResource(if (item.read) R.drawable.ic_mail else R.drawable.ic_done_all),
-                    null,
-                    tint = color
-                )
+                val icon = when {
+                    saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
+                    item.read -> R.drawable.ic_mail
+                    else -> R.drawable.ic_done_all
+                }
+                val says = when {
+                    saving -> if (item.saved) "Unsaved" else "Saved"
+                    item.read -> "Unread"
+                    else -> "Read"
+                }
+                Icon(painterResource(icon), null, tint = color)
                 Spacer(Modifier.width(8.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = color)
+                Text(says, style = MaterialTheme.typography.labelLarge, color = color)
             }
         },
         onDismiss = dismissed,
         modifier = Modifier.semantics {
-            customActions = listOf(CustomAccessibilityAction(label) { onToggleRead(); true })
+            customActions = listOf(
+                CustomAccessibilityAction(label) { onToggleRead(); true },
+                CustomAccessibilityAction(saveLabel) { onToggleSaved(); true },
+            )
         },
     ) {
         SegmentedListItem(
@@ -207,6 +234,7 @@ internal fun ItemRow(
                     listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
                     item.comments,
                     item.read,
+                    item.saved,
                 )
             },
             trailingContent = if (item.image == null || large) null else {
@@ -244,7 +272,7 @@ private fun Modifier.oneBaseline() = layout { measurable, constraints ->
  * is in color while the item is unread.
  */
 @Composable
-private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean) {
+private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments: Int?, read: Boolean, saved: Boolean = false) {
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
@@ -273,5 +301,16 @@ private fun ItemDetails(feed: FeedInfo?, author: String?, time: String, comments
             color = if (read) grey else MaterialTheme.colorScheme.tertiary,
             maxLines = 1,
         )
+        if (saved) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                painterResource(R.drawable.ic_star),
+                "Saved",
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier
+                    .size(14.dp)
+                    .testTag(SAVED_MARK_TAG),
+            )
+        }
     }
 }

@@ -371,7 +371,7 @@ class BackupAndLibraryTest {
     }
 
     /**
-     * A feed item's picture, author, duration, comment count and time, and a feed's icon, survive a
+     * A feed item's picture, author, duration, comment count, time and saved flag, and a feed's icon, survive a
      * full backup. A picture or an icon comes back only when it is https: it loads by itself when it shows.
      */
     @Test
@@ -395,6 +395,7 @@ class BackupAndLibraryTest {
                     ),
                 )
             )
+            feeds.setSaved(feeds.items(kept.id).single { it.guid == "bk-pic" }.id, true)
             @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
             @Suppress("UNCHECKED_CAST") val tables =
                 (data["tables"] as Map<String, Any?>).toMutableMap()
@@ -413,8 +414,10 @@ class BackupAndLibraryTest {
                 assertEquals(1478L, durationS)
                 assertEquals(12, comments)
                 assertEquals(1796226999000L, published)
+                assertTrue("saved", saved)
             }
             assertNull(byGuid.getValue("bk-plain").image)
+            assertTrue("not saved", !byGuid.getValue("bk-plain").saved)
             assertEquals("https://example.com/favicon.ico", feeds.byId(kept.id)!!.icon)
             assertNull(feeds.byId(plain.id)!!.icon)
         } finally {

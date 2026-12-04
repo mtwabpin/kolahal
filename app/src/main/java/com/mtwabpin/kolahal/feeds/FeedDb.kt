@@ -67,6 +67,7 @@ class FeedDb private constructor(context: Context) :
                 duration_s INTEGER,
                 comments INTEGER,
                 published INTEGER,
+                saved INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (feed_id, guid)
             )
             """.trimIndent()
@@ -85,7 +86,7 @@ class FeedDb private constructor(context: Context) :
 
     companion object : Singleton<FeedDb>(::FeedDb) {
         private const val NAME = "feeds.db"
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         /**
          * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
@@ -99,6 +100,10 @@ class FeedDb private constructor(context: Context) :
                     if (!hasColumn(db, "items", column)) db.execSQL("ALTER TABLE items ADD COLUMN $column $type")
                 }
                 if (!hasColumn(db, "feeds", "icon")) db.execSQL("ALTER TABLE feeds ADD COLUMN icon TEXT")
+            }
+            // Version 3: an item saved for later, kept past the item limit.
+            if (oldVersion < 3 && !hasColumn(db, "items", "saved")) {
+                db.execSQL("ALTER TABLE items ADD COLUMN saved INTEGER NOT NULL DEFAULT 0")
             }
         }
 
@@ -116,7 +121,7 @@ class FeedDb private constructor(context: Context) :
                 generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
             }
 
-        /** Items kept per feed. The oldest read items are deleted first. */
+        /** Items kept per feed, saved ones not counted. The oldest read items are deleted first; saved ones never. */
         const val MAX_ITEMS_PER_FEED = 300
     }
 }
