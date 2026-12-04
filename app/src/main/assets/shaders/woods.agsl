@@ -359,8 +359,9 @@ half4 main(float2 xy) {
         float px = 1.0 / res.y;
         float g = mix(0.60, 0.86, wallpaper);
         float night = dark > 0.5 ? 1.0 : 0.0;
-        // Time, wrapped so it stays exact for days.
-        float t = mod(time, 6283.1853);
+        // Time as it is, not wrapped: the lights' rates don't repeat at a wrap, so every light would jump
+        // to another place at once there. A float keeps these slow drifts smooth for weeks of movement.
+        float t = time;
 
         // The air: the sky, paler and bluer low down, the mist that thickens toward the ground, and the glow of the
         // clearing low between the trunks.
