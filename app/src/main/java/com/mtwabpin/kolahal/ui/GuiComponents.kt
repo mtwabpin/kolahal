@@ -3,12 +3,16 @@
  */
 package com.mtwabpin.kolahal.ui
 
+import android.animation.ValueAnimator
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -74,15 +78,18 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -93,6 +100,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -105,6 +113,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -279,6 +288,11 @@ fun BackButton(onClick: () -> Unit) {
  * - [pinned] stays between the top bar and the list. The list scrolls under it.
  * - [state] and [listModifier] go to the list. A page uses them to follow its rows, for example
  *   while the user drags one.
+ * - [page]: which of the pages that this one GuiListPage shows in turn is open (Settings' main page,
+ *   its categories, About). When it changes, the title, the subtitle, [pinned] and the list move:
+ *   the open page's come in and the last page's go out ([PageMotion]). The rest of the page stays
+ *   still. The title and subtitle are then [ListPage.title] and [ListPage.subtitle] in a [Text].
+ *   With Android's animations off, or without [page], the page changes at once.
  */
 // [listModifier] goes to the list, not the page, so it isn't named `modifier`.
 @Suppress("ModifierParameter")
@@ -301,8 +315,32 @@ internal fun GuiListPage(
     pinned: (@Composable () -> Unit)? = null,
     state: LazyListState? = null,
     listModifier: Modifier = Modifier,
+    page: ListPage? = null,
     content: LazyListScope.() -> Unit,
 ) {
+    // What each page draws, kept for while it moves out ([PageParts]). Only with [page], and only
+    // while Android's animations are on.
+    val pages = remember { HashMap<Any?, PageParts>() }
+    val openPage = page?.takeIf { ValueAnimator.areAnimatorsEnabled() }?.let { p ->
+        pages.getOrPut(p.key, ::PageParts).also {
+            it.depth = p.depth
+            it.pageTitle = p.title
+            it.pageSubtitle = p.subtitle
+            it.pinned = pinned
+            it.state = state
+            it.content = content
+        }
+    }
+    val turn = if (page != null && openPage != null) updateTransition(page.key, label = "page") else null
+    val motion = rememberPageMotion()
+    // Forward to a deeper page, back to a shallower one.
+    val pageSpec: AnimatedContentTransitionScope<Any?>.() -> ContentTransform = {
+        val from = pages[initialState]?.depth ?: 0
+        val to = pages[targetState]?.depth ?: 0
+        motion.transform(if (to < from) PageWay.BACK else PageWay.FORWARD)
+    }
+    // The title and subtitle line up with the bar's start, also while two of them are drawn.
+    val start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.TopEnd else Alignment.TopStart
     // A tab page; a page with a search (the Shaders tab in a test, without the tabs) is laid out as one.
     val tabPage = tabs != null || search != null
     // Only actions in the bar: the floating button joins their row, at its end.
@@ -342,6 +380,21 @@ internal fun GuiListPage(
     }
     // Something at the bottom: the tabs or the open search, the actions, or the caller's bar.
     val hasBar = tabPage || actions != null || bottomBar != null
+    // While pages change, each title and subtitle is drawn for its own page.
+    val barTitle: @Composable () -> Unit = if (turn == null) title else {
+        {
+            turn.AnimatedContent(transitionSpec = pageSpec, contentAlignment = start) { shown ->
+                pages[shown]?.let { Text(it.pageTitle) }
+            }
+        }
+    }
+    val barSubtitle: (@Composable () -> Unit)? = if (turn == null) subtitle else if (openPage?.pageSubtitle == null) null else {
+        {
+            turn.AnimatedContent(transitionSpec = pageSpec, contentAlignment = start) { shown ->
+                pages[shown]?.pageSubtitle?.let { Text(it) }
+            }
+        }
+    }
     Scaffold(
         modifier = (if (imePadding) Modifier.imePadding() else Modifier)
             .then(if (fade != null) Modifier.drawBehind { drawRect(surface.copy(alpha = fade())) } else Modifier)
@@ -354,15 +407,15 @@ internal fun GuiListPage(
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
         topBar = {
             if (tabPage) MediumFlexibleTopAppBar(
-                title = title,
+                title = barTitle,
                 navigationIcon = { BackButton(onBack) },
                 actions = actions ?: {},
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = surface),
                 modifier = faded,
             ) else LargeFlexibleTopAppBar(
-                title = title,
-                subtitle = subtitle,
+                title = barTitle,
+                subtitle = barSubtitle,
                 navigationIcon = { BackButton(onBack) },
                 scrollBehavior = scroll,
                 modifier = faded,
@@ -415,7 +468,38 @@ internal fun GuiListPage(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize()) {
+        if (turn != null && openPage != null) {
+            // The open page's room, as the list below works it out. A page going out keeps the room it had.
+            openPage.pinnedTop = padding.calculateTopPadding()
+            openPage.listPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = (if (pinned != null) 0.dp else padding.calculateTopPadding()) + top,
+                bottom = padding.calculateBottomPadding() + fabRoom + bottom,
+            )
+            // The bar scrim is the page's frame: it stays still while the lists move under it.
+            turn.AnimatedContent(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarScrim(fade ?: { 1f }),
+                transitionSpec = pageSpec,
+            ) { shown ->
+                val parts = pages[shown] ?: return@AnimatedContent
+                Column(Modifier.fillMaxSize()) {
+                    val pinnedPart = parts.pinned
+                    if (pinnedPart != null) Box(Modifier.padding(top = parts.pinnedTop)) { pinnedPart() }
+                    LazyColumn(
+                        state = parts.state ?: rememberLazyListState(),
+                        contentPadding = parts.listPadding,
+                        verticalArrangement = verticalArrangement,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .then(listModifier),
+                        content = parts.content,
+                    )
+                }
+            }
+        } else Column(Modifier.fillMaxSize()) {
             // With a pinned item, the bar padding goes above that item instead of inside the list.
             if (pinned != null) Box(Modifier.padding(top = padding.calculateTopPadding())) { pinned() }
             LazyColumn(
@@ -436,6 +520,42 @@ internal fun GuiListPage(
             )
         }
     }
+}
+
+/**
+ * One of the pages that a [GuiListPage] shows in turn, as Settings shows its main page, its
+ * categories and About. [key] tells the pages apart. [depth] is how deep the page is: Settings' main
+ * page 0, a category 1. Going to a deeper page goes forward, to a shallower one back.
+ *
+ * [title] and [subtitle] are the page's, as text. The page's title slot can't be kept for the page
+ * going out: Compose keeps one instance of a composable lambda where it is written and updates it in
+ * place, so the page going out would show the new page's title.
+ */
+@Immutable
+internal class ListPage(val key: Any?, val depth: Int, val title: String, val subtitle: String?)
+
+/**
+ * What one [ListPage] draws in a [GuiListPage]. The open page's parts are set each time the page is
+ * composed; once another page is open, they stay as they were, so the page going out still draws
+ * what it showed, with its own scroll position.
+ * - Each lambda is kept by identity: a new one holds the caller's values of its time, even where it
+ *   equals the one before.
+ * - [content] is a plain lambda, so the one kept holds the values of the page it was made for.
+ *   [pinned] is a composable lambda, which Compose updates in place (see [ListPage]): it draws what
+ *   its caller drew there last. Settings pins one item on one page, so that is the page's own.
+ */
+@Stable
+private class PageParts {
+    var depth by mutableIntStateOf(0)
+    var pageTitle by mutableStateOf("")
+    var pageSubtitle by mutableStateOf<String?>(null)
+    var pinned by mutableStateOf<(@Composable () -> Unit)?>(null, referentialEqualityPolicy())
+    var state by mutableStateOf<LazyListState?>(null, referentialEqualityPolicy())
+    var content by mutableStateOf<LazyListScope.() -> Unit>({}, referentialEqualityPolicy())
+
+    /** The list's padding, and the top of the pinned item: as they were while the page was open. */
+    var listPadding by mutableStateOf(PaddingValues(0.dp))
+    var pinnedTop by mutableStateOf(0.dp)
 }
 
 /** How far a floating button sits above the bar under it, as Material's scaffold places it. */

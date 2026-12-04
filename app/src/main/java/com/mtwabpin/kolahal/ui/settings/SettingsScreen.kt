@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.ListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
@@ -258,16 +259,19 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
             }
 
+            val pageTitle = open?.title ?: if (crashPage) "Crash reports" else if (aboutPage) "About" else "Settings"
             GuiListPage(
-                title = {
-                    Text(
-                        open?.title
-                            ?: if (crashPage) "Crash reports" else if (aboutPage) "About" else "Settings"
-                    )
-                },
+                title = { Text(pageTitle) },
                 subtitle = if (pageSubtitle != null) {
                     { Text(pageSubtitle) }
                 } else null,
+                // Opening a page moves it in, and Back moves it out (GuiListPage). Crash reports open from About.
+                page = ListPage(
+                    key = if (mainPage) null else openId,
+                    depth = if (mainPage) 0 else if (crashPage) 2 else 1,
+                    title = pageTitle,
+                    subtitle = pageSubtitle,
+                ),
                 onBack = { if (open != null || aboutPage || crashPage) closePage() else vm.closeScreen() },
                 snackbar = snackbar,
                 // The eye is the page's one action: it floats at the bottom end, held there, rather than

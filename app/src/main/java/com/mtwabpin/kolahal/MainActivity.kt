@@ -398,67 +398,9 @@ class MainActivity : ComponentActivity(), HidesBars {
                         // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
                         HomeScreenOverlay(vm)
                     }
-                } else saved.SaveableStateProvider(screen.name) {
-                    androidx.compose.foundation.layout.Box(
-                        // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
-                        // through them while you hold the eye button.
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (screen == Screen.SETTINGS || screen == Screen.SHADERS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
-                                    Term.bg
-                                ),
-                            ),
-                    ) {
-                        when (screen) {
-                            // A screen asks for a picker or a permission through vm.events (above). Only the
-                            // widget screens get a callback, because adding a widget needs this activity.
-                            Screen.SETTINGS -> SettingsOverHome(vm)
-                            Screen.SCRIPTS -> ScriptsScreen(vm)
-                            Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
-                            Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(
-                                vm
-                            )
-
-                            Screen.SHADERS -> ShadersOverHome(vm)
-
-                            Screen.GET_SHADERS -> GetShadersScreen(
-                                vm.shaderActions,
-                                vm.notice,
-                                open = vm::openScreen,
-                                onBack = vm::closeScreen
-                            )
-
-                            Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(
-                                vm
-                            )
-
-                            Screen.FEEDS -> FeedsScreen(vm)
-                            Screen.SETUP -> SetupScreen(vm)
-                            Screen.ONBOARDING -> OnboardingScreen(vm)
-                            Screen.WIDGETS -> WidgetsScreen(
-                                vm,
-                                onSettings = { widgetBinder.reconfigure(it) },
-                                onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
-
-                            Screen.WIDGET_PICKER -> WidgetPickerScreen(
-                                vm,
-                                onPick = { widgetBinder.add(it) })
-
-                            Screen.WIDGET_SETTINGS -> WidgetSettingsScreen(vm)
-
-                            Screen.THEME_BUILDER -> ThemeBuilderScreen(
-                                vm
-                            )
-
-                            Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
-                            Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
-                            Screen.HOME_PAGES -> HomePagesScreen(vm)
-                            // Lab's picture composer (data/Lab.kt).
-                            Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
-                            Screen.TERMINAL -> Unit
-                        }
-                    }
+                } else com.mtwabpin.kolahal.ui.ScreenTransition(screen, move = { vm.screenMove }) { shown ->
+                    // Each screen keeps its state under its own name, also while it moves out.
+                    saved.SaveableStateProvider(shown.name) { ScreenPage(shown) }
                 }
                 // `api`: the script editor's reference over home, in either style. Each language keeps
                 // where its page was, as the editor does for a script.
@@ -500,6 +442,71 @@ class MainActivity : ComponentActivity(), HidesBars {
                         onResume = { vm.answerResume(true) },
                         onDismiss = { vm.answerResume(false) })
                 }
+            }
+        }
+    }
+
+    /** One of the screens over home ([screen], not home itself), as [setHomeContent] shows it. */
+    @androidx.compose.runtime.Composable
+    private fun ScreenPage(screen: Screen) {
+        androidx.compose.foundation.layout.Box(
+            // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
+            // through them while you hold the eye button.
+            androidx.compose.ui.Modifier
+                .fillMaxSize()
+                .then(
+                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
+                        Term.bg
+                    ),
+                ),
+        ) {
+            when (screen) {
+                // A screen asks for a picker or a permission through vm.events ([handleEvents]). Only the
+                // widget screens get a callback, because adding a widget needs this activity.
+                Screen.SETTINGS -> SettingsOverHome(vm)
+                Screen.SCRIPTS -> ScriptsScreen(vm)
+                Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
+                Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(
+                    vm
+                )
+
+                Screen.SHADERS -> ShadersOverHome(vm)
+
+                Screen.GET_SHADERS -> GetShadersScreen(
+                    vm.shaderActions,
+                    vm.notice,
+                    open = vm::openScreen,
+                    onBack = vm::closeScreen
+                )
+
+                Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(
+                    vm
+                )
+
+                Screen.FEEDS -> FeedsScreen(vm)
+                Screen.SETUP -> SetupScreen(vm)
+                Screen.ONBOARDING -> OnboardingScreen(vm)
+                Screen.WIDGETS -> WidgetsScreen(
+                    vm,
+                    onSettings = { widgetBinder.reconfigure(it) },
+                    onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
+
+                Screen.WIDGET_PICKER -> WidgetPickerScreen(
+                    vm,
+                    onPick = { widgetBinder.add(it) })
+
+                Screen.WIDGET_SETTINGS -> WidgetSettingsScreen(vm)
+
+                Screen.THEME_BUILDER -> ThemeBuilderScreen(
+                    vm
+                )
+
+                Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
+                Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
+                Screen.HOME_PAGES -> HomePagesScreen(vm)
+                // Lab's picture composer (data/Lab.kt).
+                Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
+                Screen.TERMINAL -> Unit
             }
         }
     }

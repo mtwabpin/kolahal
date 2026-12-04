@@ -933,4 +933,75 @@ class SettingsScreenTest {
         val back = compose.onNodeWithText("Launching & search").assertIsDisplayed().getUnclippedBoundsInRoot().top
         assertEquals("where the row is", where.value, back.value, 1f)
     }
+
+    /**
+     * Runs [block] with Android's animations on (the animator duration scale at 1), as on a phone, whatever the
+     * test run set. The scale is put back after.
+     */
+    private fun withAnimations(block: () -> Unit) {
+        val key = "animator_duration_scale"
+        val before = shell("settings get global $key").trim()
+        val wasOn = android.animation.ValueAnimator.areAnimatorsEnabled()
+        shell("settings put global $key 1")
+        try {
+            com.mtwabpin.kolahal.waitUntil("Android's animations didn't turn on") {
+                android.animation.ValueAnimator.areAnimatorsEnabled()
+            }
+            block()
+        } finally {
+            shell(
+                if (before == "null" || before.isEmpty()) "settings delete global $key"
+                else "settings put global $key $before"
+            )
+            com.mtwabpin.kolahal.eventually { android.animation.ValueAnimator.areAnimatorsEnabled() == wasOn }
+        }
+    }
+
+    /**
+     * With Android's animations on, a category moves in over the main page and Back moves it out: for a moment
+     * both pages are drawn. Each move ends with one page, the right one, and Back finds the main list where it was.
+     */
+    @Test
+    fun aCategoryMovesInAndBackMovesItOut() = withAnimations {
+        show(null)
+        val lists = hasScrollToKeyAction()
+        fun pages() = compose.onAllNodes(lists).fetchSemanticsNodes().size
+        compose.onNode(lists).performScrollToKey("more")
+        val row = compose.onNodeWithText("Launching & search").performScrollTo()
+        compose.waitForIdle()
+        val where = row.getUnclippedBoundsInRoot().top
+
+        // By its action, not a touch: the row may be under the navigation bar at the bottom.
+        compose.mainClock.autoAdvance = false
+        try {
+            row.performSemanticsAction(SemanticsActions.OnClick)
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeBy(32)
+            assertEquals("the pages drawn while the category comes in", 2, pages())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        assertEquals("the pages drawn once it is in", 1, pages())
+        assertEquals("launch", vm.settingsCategory.value)
+        compose.onNodeWithText("Launching").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search settings").assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeBy(32)
+            assertEquals("the pages drawn while it goes back", 2, pages())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        assertEquals("the pages drawn once it is back", 1, pages())
+        assertNull(vm.settingsCategory.value)
+        compose.onNodeWithText("Launching").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search settings").assertExists()
+        val back = compose.onNodeWithText("Launching & search").assertIsDisplayed().getUnclippedBoundsInRoot().top
+        assertEquals("where the row is", where.value, back.value, 1f)
+    }
 }
