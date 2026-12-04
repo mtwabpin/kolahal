@@ -83,11 +83,17 @@ private const val LOAD_AHEAD = 20
 /** How long the refresh indicator waits for a fetch, at most: a fetch waiting for a network waits on. */
 private const val REFRESH_WAIT_MS = 30_000L
 
+/** The chips before the feeds' own: Unread and All. */
+private const val FIXED_CHIPS = 2
+
 /** The height of the row of feed chips: a chip's touch target. */
 private val CHIPS_HEIGHT = 48.dp
 
-/** What was read for [pick] (null: every feed that is on): its [items], newest first. */
-private class Loaded(val pick: Long?, val items: List<FeedItem>)
+/** Which items the page shows, by the pair of chips at the head of the chip line. */
+internal enum class Show { UNREAD, ALL }
+
+/** What was read for [pick] (null: every feed that is on) and [show]: its [items], newest first. */
+private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
 
 /**
  * Feeds (`gui feeds`), in its window of its own ([FeedReaderActivity]): the items of every feed that
@@ -96,8 +102,12 @@ private class Loaded(val pick: Long?, val items: List<FeedItem>)
  * - The newest unread item with a picture leads, as a larger card ([leadOf]), from what is shown.
  * - A tap on an item opens it and marks it read; a swipe either way marks it read or unread.
  * - Pull down refreshes what is shown: every feed, or the picked one.
- * - At the bottom, within reach of a thumb, the one line: the feed chips ("All · 12", then each feed
- *   that is on), one picked at a time.
+ * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
+ *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
+ *   of either; tapped again, every feed shows again.
+ * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
+ *   pick or the filter changes or the window closes, so nothing moves under the thumb. The
+ *   list ends with "All caught up" and how many read items it hides.
  * - In the title row, after the title: Refresh, Mark all read (with Undo) and Settings ([onSettings]:
  *   the Feeds tab in home), as the Settings tabs have their actions.
  * - [asked]: a feed to show alone, its chip picked (a feed's row on the Feeds tab). A feed turned off
@@ -133,12 +143,32 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // Until the feeds are read, the picked one is taken as it is.
     val pick = if (on == null) picked else feed?.id
 
-    var limit by rememberSaveable(pick) { mutableIntStateOf(PAGE) }
-    val loaded by produceIo<Loaded?>(null, pick, limit, version, what = "Reading the feeds' items") {
-        Loaded(pick, repo.items(feedId = pick, limit = limit, enabledOnly = pick == null))
+    // Unread or All. Kept while the window is open, as the picked feed is; Unread at each open.
+    var show by rememberSaveable { mutableStateOf(Show.UNREAD) }
+    // Items read on the page while Unread shows: they stay in the list until the pick or the filter changes.
+    var kept by remember(show, pick) { mutableStateOf(emptySet<Long>()) }
+
+    /** Keeps [ids] in the list though they are read now. */
+    fun keep(ids: Collection<Long>) {
+        if (show == Show.UNREAD) kept = kept + ids
     }
-    // While another pick is read, a feed's own items are already in what All read.
-    val items = loaded?.let { l ->
+
+    var limit by rememberSaveable(pick, show) { mutableIntStateOf(PAGE) }
+    val loaded by produceIo<Loaded?>(null, pick, show, limit, kept, version, what = "Reading the feeds' items") {
+        Loaded(
+            pick,
+            show,
+            repo.items(
+                feedId = pick,
+                unreadOnly = show == Show.UNREAD,
+                limit = limit,
+                enabledOnly = pick == null,
+                keep = kept,
+            ),
+        )
+    }
+    // While another pick is read, a feed's own items are already in what every feed's read.
+    val items = loaded?.takeIf { it.show == show }?.let { l ->
         when {
             l.pick == pick -> l.items
             pick != null -> l.items.filter { it.feedId == pick }
@@ -152,7 +182,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
         }
     }
-    val more = loaded?.let { it.pick == pick && it.items.size >= limit } == true
+    val more = loaded?.let { it.pick == pick && it.show == show && it.items.size >= limit } == true
     LaunchedEffect(nearEnd, more) { if (nearEnd && more) limit += PAGE }
 
     // The items' ages ("12 min") move on while the page is open.
@@ -196,6 +226,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
      */
     fun markShownRead() {
         val ids = if (pick != null) listOf(pick) else on.orEmpty().map { it.id }
+        // What the list shows stays in it, read now.
+        keep(items.orEmpty().map { it.id })
         scope.launch {
             val marked = withContext(Dispatchers.IO) { runCatching { repo.markFeedsRead(ids) } }.getOrElse {
                 snackbar.showSnackbar("Mark all read failed: ${it.message ?: it.javaClass.simpleName}")
@@ -211,6 +243,8 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
 
     val allUnread = on.orEmpty().sumOf { it.unread }
+    // Every item of what is shown, read or not: the picked feed's, or every feed's that is on.
+    val total = feed?.total ?: on.orEmpty().sumOf { it.total }
     val pullState = rememberPullToRefreshState()
     CommandScreen(
         title = { Text("Feeds") },
@@ -231,7 +265,12 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             FeedChips(
                 feeds = on.orEmpty(),
                 pick = pick,
-                allUnread = allUnread,
+                show = show,
+                unread = feed?.unread ?: allUnread,
+                onShow = {
+                    show = it
+                    scope.launch { listState.scrollToItem(0) }
+                },
                 onPick = {
                     picked = it
                     scope.launch { listState.scrollToItem(0) }
@@ -283,6 +322,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     items.isEmpty() -> item(key = "empty") {
                         EmptyNote(
                             when {
+                                show == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
                                 feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
                                 else -> "No items in this feed."
@@ -303,13 +343,19 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 feed = byId[item.feedId],
                                 onClick = {
                                     if (openItem(context, scope, item, snackbar) && !item.read) {
+                                        keep(listOf(item.id))
                                         io("Mark read") { repo.markRead(item.id) }
                                     }
                                 },
                                 onToggleRead = {
+                                    keep(listOf(item.id))
                                     io("Mark read") { if (item.read) repo.markUnread(item.id) else repo.markRead(item.id) }
                                 },
                             )
+                        }
+                        // At the end of the unread items: how many read ones the filter hides.
+                        if (show == Show.UNREAD && !more) item(key = "caught-up") {
+                            PageHint(caughtUp(total - items.size), Modifier.testTag("feed-caught-up"))
                         }
                         item(key = "hint") {
                             PageHint("Tap an item to open it · swipe it to mark it read or unread")
@@ -330,22 +376,30 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
     }
 }
 
+/** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
+private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
+
 /**
- * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways,
- * All with [allUnread] and each of [feeds] with its icon and name, [pick] picked. [CHIPS_HEIGHT] high.
+ * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways.
+ * - Unread, with the [unread] count of what is shown, and All: a pair, [show] picked.
+ * - Each of [feeds] with its icon and name, [pick] picked. A tap on the picked one shows every feed again.
+ *
+ * [CHIPS_HEIGHT] high.
  */
 @Composable
 private fun FeedChips(
     feeds: List<FeedInfo>,
     pick: Long?,
-    allUnread: Int,
+    show: Show,
+    unread: Int,
+    onShow: (Show) -> Unit,
     onPick: (Long?) -> Unit,
 ) {
     val chips = rememberLazyListState()
     // A feed picked from elsewhere (its row on the Feeds tab) has its chip brought into view.
     LaunchedEffect(pick, feeds.size) {
         val i = feeds.indexOfFirst { it.id == pick }
-        if (i >= 0) chips.animateScrollToItem(i + 1)
+        if (i >= 0) chips.animateScrollToItem(i + FIXED_CHIPS)
     }
     Column {
         Surface(color = BottomAppBarDefaults.containerColor) {
@@ -362,11 +416,20 @@ private fun FeedChips(
                     .height(CHIPS_HEIGHT)
                     .testTag("feed-chips"),
             ) {
+                item(key = "unread") {
+                    FilterChip(
+                        selected = show == Show.UNREAD,
+                        onClick = { onShow(Show.UNREAD) },
+                        label = { Text(if (unread > 0) "Unread · $unread" else "Unread") },
+                        shapes = FilterChipDefaults.shapes(),
+                        colors = FilterChipDefaults.filterChipColors(),
+                    )
+                }
                 item(key = "all") {
                     FilterChip(
-                        selected = pick == null,
-                        onClick = { onPick(null) },
-                        label = { Text(if (allUnread > 0) "All · $allUnread" else "All") },
+                        selected = show == Show.ALL,
+                        onClick = { onShow(Show.ALL) },
+                        label = { Text("All") },
                         shapes = FilterChipDefaults.shapes(),
                         colors = FilterChipDefaults.filterChipColors(),
                     )
@@ -374,7 +437,7 @@ private fun FeedChips(
                 items(feeds, key = { it.id }) { f ->
                     FilterChip(
                         selected = pick == f.id,
-                        onClick = { onPick(f.id) },
+                        onClick = { onPick(if (pick == f.id) null else f.id) },
                         label = { Text(f.displayTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         shapes = FilterChipDefaults.shapes(),
                         colors = FilterChipDefaults.filterChipColors(),
