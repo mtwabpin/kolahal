@@ -573,6 +573,23 @@ class SettingsScreenTest {
         compose.onNodeWithText("first sttest", substring = true).assertExists()
     }
 
+    /** "Delete all" on the crash reports asks first: Cancel keeps them, Delete deletes them all. */
+    @Test
+    fun deleteAllCrashReportsAsksFirst() {
+        crashReport("20261022-090000", "IllegalStateException: first sttest")
+        crashReport("20261022-100000", "IllegalStateException: second sttest")
+        show(CRASHES_PAGE)
+        compose.waitForText("Delete the 2 reports from this phone")
+        compose.onNodeWithText("Delete all").performClick()
+        compose.onNodeWithText("Delete all crash reports?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(2, CrashReports.list(app).size)
+
+        compose.onNodeWithText("Delete all").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(5_000) { CrashReports.list(app).isEmpty() }
+    }
+
     /** The main page leads to About and About to the crash reports; Back returns the same way. */
     @Test
     fun crashReportsGoBackToAbout() {

@@ -345,7 +345,7 @@ internal fun LazyListScope.crashReportsPage(
                 Action(
                     R.drawable.ic_delete,
                     "Delete all",
-                    "Remove $what from this phone",
+                    "Delete $what from this phone",
                     onClick = onDeleteAll
                 )
             )
