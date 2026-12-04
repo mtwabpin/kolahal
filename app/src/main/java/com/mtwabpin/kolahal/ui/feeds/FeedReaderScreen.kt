@@ -392,7 +392,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 show == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
                                 feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
-                                else -> "No items in this feed."
+                                else -> "No items in this feed"
                             }
                         )
                     }
