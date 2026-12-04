@@ -7,14 +7,12 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -31,6 +29,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.mtwabpin.kolahal.R
@@ -110,8 +113,10 @@ internal fun openItem(
 }
 
 /**
- * One feed item: its unread dot, its title, and a line with its author, its age and its comment
- * count; its picture, when it has one, as a thumbnail with the length of an episode or a video.
+ * One feed item: its title, and a line with its author, its age and its comment count; its
+ * picture, when it has one, as a thumbnail with the length of an episode or a video.
+ * - An unread item has a bar down its card's start edge ([unreadBar]) and its title in semi-bold;
+ *   a read one has no bar and a dimmer title. Every title starts at the card's padding.
  * - [large]: a card with its picture across the row, [HERO] high, over its title and line. While
  *   the picture loads its place stays empty; when it can't be loaded, the card has none.
  * - [feed]: its line starts with that feed's name, for a list of several feeds' items. A
@@ -214,24 +219,8 @@ internal fun ItemRow(
             onLongClickLabel = if (onLongClick != null) "Preview" else null,
             shapes = shapes,
             colors = segColors(),
-            // The larger card's picture spans the row: it has no dot. Read on the page, it stays the
-            // larger card, and its title shows it is read, as a read row's does. When its picture
-            // can't be loaded, it has the dot, so its title lines up with the rows under it.
-            leadingContent = if (large && picture?.isFailure != true) null else {
-                {
-                    // Unread dot. Its slot has a fixed size, so titles stay aligned when the dot is hidden.
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .then(
-                                if (!item.read) Modifier.background(
-                                    MaterialTheme.colorScheme.primary,
-                                    CircleShape
-                                ) else Modifier
-                            )
-                    )
-                }
-            },
+            // The larger card's picture spans the row. Read on the page, it stays the larger card, and
+            // its title shows it is read, as a read row's does.
             overlineContent = if (large && picture?.isFailure != true) {
                 { LeadPicture(picture?.getOrNull(), item.durationS) }
             } else null,
@@ -257,9 +246,33 @@ internal fun ItemRow(
                 color = if (item.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+                // The theme's quiet accent: the accent mixed toward the background.
+                modifier = if (item.read) Modifier else Modifier.unreadBar(MaterialTheme.colorScheme.inversePrimary),
             )
         }
     }
+}
+
+/** How wide an unread item's bar is. */
+internal val UNREAD_BAR = 3.dp
+
+/** A list item's padding before its text: how far a title starts from its card's edge. */
+private val ITEM_START_PADDING = 16.dp
+
+/** Far more than any card's height, in pixels. */
+private const val PAST_THE_CARD = 8000f
+
+/**
+ * An unread item's bar, drawn from the item's title: [UNREAD_BAR] wide in [color], down the card's
+ * start edge ([ITEM_START_PADDING] before the title), and far taller than the card. The card cuts
+ * what is in it to its shape, so the bar shows as tall as the card and follows its corners, also
+ * while a press rounds them.
+ */
+private fun Modifier.unreadBar(color: Color) = drawBehind {
+    val width = UNREAD_BAR.toPx()
+    val edge = ITEM_START_PADDING.toPx()
+    val x = if (layoutDirection == LayoutDirection.Rtl) size.width + edge - width else -edge
+    drawRect(color, topLeft = Offset(x, -PAST_THE_CARD), size = Size(width, size.height + 2 * PAST_THE_CARD))
 }
 
 /**
