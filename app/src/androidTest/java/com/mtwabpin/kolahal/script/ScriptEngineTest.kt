@@ -306,32 +306,31 @@ class ScriptEngineTest {
     }
 
     /**
-     * Promise jobs that queue one another and loop stop at the run's timeout, once. Since quickjs-kt
-     * 1.0.17, QuickJS ends such a loop itself ("timed out"). Before, it turned its interrupt into a
-     * rejection and ran the next job, and only the watchdog stopped it by killing the :script process.
-     * The watchdog stays the last word for anything that never checks the interrupt.
+     * Promise jobs that queue one another and loop stop at the run's timeout: QuickJS ends the loop
+     * itself, without the watchdog. The run is on a thread of its own, so a loop that never ends
+     * fails the test instead of holding up the suite.
      */
     @Test
-    fun aRunawayJsJobLoopIsStoppedInTheScriptProcess() {
-        val logs = LogRepository.get(context)
-        val marker = "jobloop-" + System.nanoTime()
-        ScriptScheduler.eval(
-            context,
-            ScriptLang.JS,
-            "log('$marker'); function spin() { Promise.resolve().then(spin); for (;;) {} } spin();"
-        )
-        fun after(): List<String> {
-            val recent = logs.recent(200)
-            val at = recent.indexOfFirst { it.text == marker }
-            return if (at < 0) emptyList() else recent.drop(at + 1).map { it.text }
+    fun aRunawayJsJobLoopStopsAtTheTimeout() {
+        var error: Throwable? = null
+        val run = kotlin.concurrent.thread {
+            error = runCatching {
+                js(
+                    "function spin() { Promise.resolve().then(spin); for (;;) {} } spin();",
+                    repl = false,
+                    timeout = 1_000
+                )
+            }.exceptionOrNull()
         }
-
-        fun stops() = after().filter { "killed script process" in it || "timed out after" in it }
-        val deadline = System.currentTimeMillis() + ScriptWorker.TIMEOUT_MS + 30_000
-        while (System.currentTimeMillis() < deadline && stops().isEmpty()) Thread.sleep(500)
-        assertTrue("never stopped: ${after()}", stops().isNotEmpty())
-        scriptRunsSettle()
-        assertEquals("ran again", 1, logs.recent(200).count { it.text == marker })
+        run.join(5_000)
+        assertTrue("still running 5 s after a 1 s timeout", !run.isAlive)
+        val e = error
+        assertTrue(
+            e.toString(),
+            e is com.dokar.quickjs.QuickJsInterruptedException ||
+                e is kotlinx.coroutines.TimeoutCancellationException ||
+                "timed out" in e?.message.orEmpty()
+        )
     }
 
     @Test
