@@ -155,7 +155,7 @@ class GetShadersScreenTest {
     fun aListWithoutShadersSaysSo() {
         lists.listed()
         show()
-        compose.waitForText("No shaders shared yet.")
+        compose.waitForText("No shaders shared yet")
     }
 
     @Test
@@ -167,7 +167,7 @@ class GetShadersScreenTest {
         compose.onNodeWithText("Night storm").assertExists()
         compose.onNodeWithText("Soft glow").assertDoesNotExist()
         compose.searchList("soft weather")
-        compose.onNodeWithText("No shader matches “soft weather”.").assertExists()
+        compose.onNodeWithText("No shader matches “soft weather”").assertExists()
     }
 
     /** The sheet shows the code before Install; installing doesn't turn it on, and then offers Use. */

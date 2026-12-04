@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -145,12 +146,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
             }
             if (!shared.loading && shown.isEmpty() && shared.failed.isEmpty()) {
                 item(key = "none") {
-                    Text(
-                        if (query.isBlank()) "No scripts shared yet." else "No script matches “$query”.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    NoMatchNote(if (query.isBlank()) "No scripts shared yet" else "No script matches “$query”")
                 }
             }
             item(key = "about") {
