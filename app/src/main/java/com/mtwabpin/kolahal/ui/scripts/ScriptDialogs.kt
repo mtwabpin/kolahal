@@ -208,7 +208,7 @@ internal fun UpdateAllDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_refresh), null) },
-        title = { DialogBars(); Text("Update from the library") },
+        title = { DialogBars(); Text("Update scripts") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(

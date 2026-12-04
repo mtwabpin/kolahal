@@ -269,7 +269,7 @@ class ScriptsTopTest {
     }
 
     /**
-     * When copies differ from the library, a banner says so. Review turns on New version and Edited.
+     * When copies differ from their source, a banner says so. Review turns on New version and Edited.
      * Update all ticks the new versions, not an edited copy with nothing newer; Update N updates the
      * ticked ones, with Undo. × hides the banner while the same copies differ.
      */
@@ -286,7 +286,7 @@ class ScriptsTopTest {
         show()
         val banner = hasTestTag("copies-banner")
         compose.waitForNode(
-            hasText("differ from the library", substring = true) and hasAnyAncestor(
+            hasText("differ from their source", substring = true) and hasAnyAncestor(
                 banner
             )
         )
@@ -299,7 +299,7 @@ class ScriptsTopTest {
 
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(banner)
         compose.onNode(hasText("Update all…") and hasAnyAncestor(banner)).performClick()
-        compose.onNodeWithText("Update from the library").assertExists()
+        compose.onNodeWithText("Update scripts").assertExists()
         compose.onNodeWithTag("update:charge-reminder").assertIsOn()
         compose.onNodeWithTag("update:countdown").assertIsOff()
         // Only the test's copies: any other copy on this phone is left as it is.
