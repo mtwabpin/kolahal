@@ -205,7 +205,7 @@ export default defineConfig({
 				{
 					label: 'Blog',
 					// The feed stays last; Starlight adds the base to the link.
-					items: [{ slug: 'blog/how-usage-counts' }, { slug: 'blog/0-5-17' }, { label: 'RSS feed', link: '/blog/rss.xml' }],
+					items: [{ slug: 'blog/kolahal-on-google-play' }, { slug: 'blog/how-usage-counts' }, { slug: 'blog/0-5-17' }, { label: 'RSS feed', link: '/blog/rss.xml' }],
 				},
 			],
 		}),
