@@ -1,0 +1,9 @@
+What's new:
+• Four new scenes: Blossom, Woods, Meadow and Light trails.
+• A switch to stop shaders reacting to touch.
+• Swipe between Settings, Scripts, Shaders and Feeds.
+• On Feeds and in Settings, drag down at the top to bring the list within thumb reach.
+• A double tap on the empty prompt can run an action.
+• Up to ten widgets pages, and twelve new widgets in Get more scripts.
+• Feeds: swipe right marks read, left saves; swipe the preview for the next item.
+• log.dim is off by default.
