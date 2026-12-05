@@ -111,7 +111,8 @@ internal fun TermSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
  * Long-press actions in a compact bottom sheet. The line is on top, with its details and link. Then,
  * for a line's or an app's actions (each with its [ActionPlace], [MenuLayout]):
  * - a group of chips for each thing the line names, under a heading that names it: the script, the
- *   app, the link. A group's destructive actions are red chips at its end.
+ *   app, the link. A group's destructive actions are red chips at its end. A group with an empty
+ *   heading has none: a widget's menu, whose title already names what was pressed.
  * - last, nearest the thumb, the row of icons, a word under each, in fixed places: what every line
  *   has (Copy, Fresh, Star, Only this, Delete), or what every app has, held in a list (Open, App
  *   info, Favorite, Hide, Uninstall).
@@ -177,7 +178,8 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
             if (!fromEnd) { title(); facts() }
             val run = { action: LogAction -> onDismiss(); action.run() }
             layout.groups.forEach { (group, actions) ->
-                Text(
+                // A group without a heading (a widget's menu) is its chips alone: the title above names the thing.
+                if (group.heading.isNotEmpty()) Text(
                     group.heading,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = (Term.fontSize - 1).sp),
                     color = Term.prompt,
@@ -191,7 +193,7 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 // two chips' touch areas never overlap.
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (group.heading.isEmpty()) 4.dp else 0.dp),
                 ) {
                     actions.forEach { ActionChip(it, run) }
                 }

@@ -42,6 +42,8 @@ import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.script.FormRequest
+import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -54,6 +56,7 @@ import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.unlock.UnlockCounter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -1028,6 +1031,17 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         val name = entry.ctx.script ?: return
         if (entry.ctx.values[LogContext.ACTION_DONE] != null) return
         val (label, args) = LogContext.actionsOf(entry.ctx).getOrNull(index) ?: return
+        // A button with a form opens its sheet over the log. The script runs on Save, with the values,
+        // and the line then shows the button as done, as after a tap.
+        val button = LogContext.buttonsOf(entry.ctx).getOrNull(index)
+        val form = button?.form
+        if (form != null) {
+            val event = mapOf("name" to "action", "label" to label)
+            openForm(FormRequest(name, args, label, form, danger = button.danger, event = event)) {
+                io { logs.update(entry.id, entry.text, entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())) }
+            }
+            return
+        }
         if (!itemTaps.allow("action:${entry.id}")) return
         io {
             val script = scripts.byName(name) ?: return@io run {
@@ -1422,7 +1436,45 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
             override fun requestCalendar() = requestCalendarPermission()
             override fun requestNotificationAccess() = askNotificationAccess()
+            override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
         })
+
+    private val _form = MutableStateFlow<FormRequest?>(null)
+
+    /**
+     * The form open over home, or null: a widget's action with a form, or a log line's button with
+     * one ([openForm]). Home shows its sheet over the widgets pages and the log alike.
+     */
+    val form: StateFlow<FormRequest?> = _form.asStateFlow()
+
+    /** What the open form's run does after it ran, beside closing the sheet: a log line marks its button. */
+    private var formRan: (() -> Unit)? = null
+
+    /** Opens [request]'s sheet. Nothing runs until Save ([runForm]); after a run that ran, [ran] is called. */
+    fun openForm(request: FormRequest, ran: (() -> Unit)? = null) {
+        formRan = ran
+        _form.value = request
+    }
+
+    /** Closes the form's sheet: Back, a tap above it, a Home press, or its run is over. A run that goes on isn't stopped. */
+    fun closeForm() {
+        _form.value = null
+        formRan = null
+    }
+
+    /**
+     * Runs [request]'s script with the form's [values], off the main thread, and waits for its
+     * answer ([FormRuns.run]). A run that ended, or that goes on past the sheet's wait, counts as run.
+     * The run is the view model's, not the sheet's: a sheet closed while it waits doesn't stop it.
+     */
+    suspend fun runForm(request: FormRequest, values: Map<String, Any>): FormRuns.Outcome {
+        val ran = formRan
+        return viewModelScope.async(Dispatchers.IO) {
+            FormRuns.run(context, request, values).also {
+                if (it == FormRuns.Outcome.Done || it == FormRuns.Outcome.Late) ran?.invoke()
+            }
+        }.await()
+    }
 
     /**
      * Quick actions (tap `$` on the prompt, or the `quick` gesture): everything the header offers,

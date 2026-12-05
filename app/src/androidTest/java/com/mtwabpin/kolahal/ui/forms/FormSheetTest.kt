@@ -1,0 +1,119 @@
+package com.mtwabpin.kolahal.ui.forms
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.script.FormRequest
+import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.widgets.FormField
+import com.mtwabpin.kolahal.widgets.WidgetForm
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * A form's sheet ([FormSheet]) with a run that answers at once: the checks as you type, a choice
+ * that saves on a tap, a refusal under its field with the values kept, and a run that ends closing
+ * the sheet.
+ */
+@RunWith(AndroidJUnit4::class)
+class FormSheetTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** The values of each run, in order. */
+    private val runs = CopyOnWriteArrayList<Map<String, Any>>()
+    private var open by mutableStateOf(true)
+
+    private val what = FormField.Text("what", label = "What", notIn = listOf("Watered the plants", "Haircut"))
+    private val addForm = WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what))
+
+    /** The sheet of [form], whose run answers [outcome]. It shows until it closes. */
+    private fun show(form: WidgetForm, outcome: FormRuns.Outcome = FormRuns.Outcome.Done) {
+        val request = FormRequest("days-since", "add", "Add", form, widget = "days-since")
+        compose.setContent {
+            GuiTheme {
+                if (open) FormSheet(
+                    request,
+                    run = { values -> runs += values; outcome },
+                    onClose = { open = false },
+                )
+            }
+        }
+        compose.waitForText(form.title ?: "Add")
+    }
+
+    private fun field(name: String) = compose.onNodeWithTag(formFieldTag(name))
+    private fun save() = compose.onNodeWithTag(FORM_SAVE_TAG)
+
+    /** A thing already in the list says so as it is typed, in other capitals, and Add stays off. */
+    @Test
+    fun alreadyInTheListAsYouType() {
+        show(addForm)
+        save().assertIsNotEnabled()
+        field("what").performTextInput("haircut")
+        compose.waitForText("Already in the list", substring = true)
+        save().assertIsNotEnabled()
+        field("what").performTextInput(" at noon")
+        compose.waitFor("Add turns on") { runCatching { save().assertIsEnabled() }.isSuccess }
+        assertTrue(runs.isEmpty())
+    }
+
+    /** A form of one choice has no button: a tap on a choice saves it, and the sheet closes. */
+    @Test
+    fun aSingleChoiceSavesOnPick() {
+        val mood = FormField.Choice(
+            "mood",
+            label = "Mood",
+            choices = listOf(FormField.Choice.Option("good", "Good"), FormField.Choice.Option("bad", "Bad")),
+        )
+        show(WidgetForm(title = "Today's mood", fields = listOf(mood)))
+        compose.onAllNodes(hasTestTag(FORM_SAVE_TAG)).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        compose.onNodeWithText("Good").performClick()
+        compose.waitFor("the sheet closes") { !open }
+        assertEquals(listOf(mapOf<String, Any>("mood" to "good")), runs.toList())
+    }
+
+    /** The script refused the value: its message is under the field, the value stays, and Add is on again. */
+    @Test
+    fun refusedShowsUnderItsField() {
+        show(addForm, FormRuns.Outcome.Refused("Names are 3 words at most", "what"))
+        field("what").performTextInput("Fed the cat twice")
+        save().performClick()
+        compose.waitForText("Names are 3 words at most")
+        assertTrue(open)
+        field("what").assertTextContains("Fed the cat twice")
+        save().assertIsEnabled()
+        assertEquals(1, runs.size)
+    }
+
+    /** A run that ends closes the sheet, with the values the script got. */
+    @Test
+    fun doneCloses() {
+        show(addForm)
+        field("what").performTextInput("  Fed the cat ")
+        compose.waitFor("Add turns on") { runCatching { save().assertIsEnabled() }.isSuccess }
+        save().performClick()
+        compose.waitFor("the sheet closes") { !open }
+        compose.onAllNodes(hasText("Add a thing")).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        assertEquals(listOf(mapOf<String, Any>("what" to "Fed the cat")), runs.toList())
+    }
+}

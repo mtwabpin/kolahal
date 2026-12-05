@@ -6,7 +6,6 @@ package com.mtwabpin.kolahal.ui.widgets
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.widgetText
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -81,7 +81,8 @@ private const val MORE_DP = 20
  * - A narrow list (under 200 dp) leaves the second lines out.
  * - Rows with a range have a bar between their words and their trailing text ([RangeBars]).
  * - "+3 more" is the line under the rows.
- * - A large list has the card's name over its rows ([CardName]): "Groceries".
+ * - A large list has the card's name over its rows ([CardName]): "Groceries". The card's button
+ *   is at the end of that line ([NameLine]); a list without the line has no button.
  * - The lead: in a large box, the big value and its label over the rows. A small or a wide box
  *   has room for the lead alone.
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
@@ -98,7 +99,7 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         lead == null && spec.items.isEmpty() && box == WidgetSizes.Box.LARGE -> SplitWhole {
             Column(Modifier.fillMaxSize()) {
                 // An empty large list says which list it is over its words ("All read"), as it does over its rows.
-                BadgedLine(badge, role) { CardName() }
+                NameLine(badge, role)
                 Box(
                     Modifier
                         .weight(1f)
@@ -114,8 +115,7 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         lead == null && spec.items.isEmpty() -> QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
         look.untitled() -> RowsLook(spec, box, onTap, look)
         lead == null && box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-            if (badge != null) BadgedLine(badge, role, Modifier.padding(bottom = 8.dp)) { CardName() }
-            else CardName(Modifier.padding(bottom = 8.dp))
+            NameLine(badge, role, Modifier.padding(bottom = 8.dp))
             Box(
                 Modifier
                     .weight(1f)
@@ -233,7 +233,7 @@ private fun RowList(
         val details = maxWidth >= 200.dp && items.any { it.detail != null }
         val rowDp = when {
             details -> WidgetWords.textRowDp(TAP_ROW_DP, twoLinesDp)
-            items.any { it.tap != null } -> WidgetWords.textRowDp(TAP_ROW_DP, titleDp)
+            items.any { it.tap != null || it.menu.isNotEmpty() } -> WidgetWords.textRowDp(TAP_ROW_DP, titleDp)
             else -> WidgetWords.textRowDp(32, titleDp)
         }
         val heightDp = maxHeight.value.toInt()
@@ -694,26 +694,26 @@ internal fun RangeBar(
 }
 
 /**
- * The press of a list's [row] with a tap: its own tap, and the card's long-press handed on
- * ([LocalCardLongPress]). A row with `done` is a checkbox for a screen reader, with its state. A
- * row whose range has no trailing text beside it says the range in words ([WidgetWords.rowRange]).
- * No press for a row without a tap, or where nothing takes taps.
+ * The press of a list's [row] with a tap or a menu ([partPress]): its own tap, and a long-press
+ * that opens its menu, or else is the card's, handed on ([LocalCardLongPress]). A row with `done`
+ * is a checkbox for a screen reader, with its state. A row whose range has no trailing text beside
+ * it says the range in words ([WidgetWords.rowRange]). No press for a row with neither, or where
+ * nothing takes taps.
  */
 @Composable
 internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modifier {
     val tap = row.tap
     val done = row.done
-    val longPress = LocalCardLongPress.current
     val range = WidgetWords.rowRange(row)
-    return if (tap != null && onTap != null) {
+    // The menu's title and detail are the row's words, without their styles.
+    val menu = if (row.menu.isEmpty()) null else CardMenu(
+        cardText(row.title).text,
+        row.detail?.let { cardText(it).text },
+        row.menu,
+    )
+    return if ((tap != null || menu != null) && onTap != null) {
         Modifier
-            .combinedClickable(
-                onClickLabel = tap.label,
-                role = if (done != null) Role.Checkbox else Role.Button,
-                onLongClickLabel = if (longPress != null) "arrange widgets" else null,
-                onLongClick = longPress,
-                onClick = { onTap(tap) },
-            )
+            .partPress(tap, menu, onTap, role = if (done != null) Role.Checkbox else Role.Button)
             .then(
                 if (done == null && range == null) Modifier
                 else Modifier.semantics {

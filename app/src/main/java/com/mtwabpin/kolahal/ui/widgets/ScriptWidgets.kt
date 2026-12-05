@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
+import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.WidgetAge
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
@@ -281,6 +282,9 @@ internal fun rememberCardCorners(): CardCorners? {
  * - [onClick] is a tap on the card and [onLongClick] a long-press. With a long-press and no tap, a
  *   tap that misses the card's own items does nothing. [onTap] gets the own action of a
  *   row, a button, a switch or an event. With all three null the card takes no touches (the Widgets screen).
+ * - [menus] opens menus ([CardMenus]): with it, a long-press on a card whose spec has a menu
+ *   ([WidgetBase.menu]) opens that, and so does one on a row or an event with its own. The card's
+ *   button ([WidgetBase.button]) goes to the content's name line ([NameLine]), and taps through [onTap].
  * - [stamp] is a number that changes when the content was filled again, also with the same
  *   description: a script's card gives the time of its last run. A switch that waits for its script
  *   watches it ([KindBody]).
@@ -304,6 +308,7 @@ internal fun WidgetCard(
     onClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     onTap: ((WidgetTap) -> Unit)? = null,
+    menus: CardMenus? = null,
     stamp: Long = 0,
     body: (@Composable (box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) -> Unit)? = null,
 ) {
@@ -315,22 +320,39 @@ internal fun WidgetCard(
         val widthDp = maxWidth.value.toInt()
         val heightDp = maxHeight.value.toInt()
         val box = WidgetSizes.box(widthDp, heightDp)
+        // The card's menu ([WidgetBase.menu]): a long-press opens it, with Arrange widgets last, where
+        // a card without one arranges the widgets at once. A card with a note shows no content, and no menu.
+        // The card's button ([WidgetBase.button]) leads the menu too, so a size or a look that draws no
+        // name line, where the button sits, still reaches its action.
+        val cardMenu = remember(spec, note, title, menus) {
+            val base = spec?.base
+            val entries = base?.let { b ->
+                listOfNotNull(b.button?.tap?.takeIf { t -> b.menu.none { it.args == t.args } }) + b.menu
+            }.orEmpty()
+            entries.takeIf { it.isNotEmpty() && note == null && menus != null }?.let { CardMenu(title, null, it) }
+        }
+        val held: (() -> Unit)? = remember(cardMenu, menus, onLongClick) {
+            if (cardMenu != null && menus != null && onLongClick != null) {
+                { menus.open(cardMenu) }
+            } else onLongClick
+        }
+        val heldLabel = if (cardMenu != null) WidgetMenus.OPEN_LABEL else WidgetMenus.ARRANGE_LABEL
         // The tap and the description are on one node, so a screen reader finds one item.
         val press = if (onClick != null) {
             Modifier.combinedClickable(
                 onClickLabel = onClickLabel,
-                onLongClickLabel = if (onLongClick != null) "arrange widgets" else null,
-                onLongClick = onLongClick,
+                onLongClickLabel = if (held != null) heldLabel else null,
+                onLongClick = held,
                 onClick = onClick,
             )
-        } else if (onLongClick != null) {
+        } else if (held != null) {
             // No tap of its own (Todos, Shortcuts with buttons): a tap that misses a row or a button
-            // does nothing, and the long-press still arranges the widgets.
+            // does nothing, and the long-press still arranges the widgets, or opens the card's menu.
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-            val longPress: () -> Unit = onLongClick
+            val longPress: () -> Unit = held
             Modifier
                 .semantics(mergeDescendants = true) {
-                    this.onLongClick(label = "arrange widgets") { longPress(); true }
+                    this.onLongClick(label = heldLabel) { longPress(); true }
                 }
                 .pointerInput(longPress) {
                     detectTapGestures(onLongPress = {
@@ -403,6 +425,7 @@ internal fun WidgetCard(
                     Modifier
                         .fillMaxSize()
                         .then(press)
+                        .then(if (cardMenu != null && menus != null) Modifier.menuActions(cardMenu, menus) else Modifier)
                         .semantics { contentDescription = description }) {
                     // A scene is the card's ground, under its body ([CardScene]).
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
@@ -411,8 +434,14 @@ internal fun WidgetCard(
                     // With album art as Background, the track's cover is the Now playing card's ground ([MediaArtGround]).
                     if (shown is WidgetSpec.Media && note == null && polygon == null) MediaArtGround(shown, look, box, colors.card)
                     // The bodies inside draw in the look the card has, which may be plainer than the one chosen.
+                    // The card's button, for the name line of the content that has one ([NameLine]).
+                    val button = shown?.base?.button?.takeIf { note == null }
+                    val buttonSlot = remember(button, onTap) { button?.let { CardButtonSlot(it, onTap) } }
                     CompositionLocalProvider(
-                        LocalCardLongPress provides onLongClick,
+                        LocalCardLongPress provides held,
+                        LocalCardMenus provides menus,
+                        LocalCardTap provides onClick,
+                        LocalCardButton provides buttonSlot,
                         LocalWidgetLook provides look,
                         LocalCardShape provides shape,
                         LocalCardColor provides shown?.base?.color,
@@ -1321,6 +1350,10 @@ private fun ScriptWidget(
     val onLongClick: (() -> Unit)? = remember(actions) { actions?.let { a -> { a.longPress() } } }
     val onTap: ((WidgetTap) -> Unit)? =
         remember(actions, key) { actions?.let { a -> { t: WidgetTap -> a.tap(key, t) } } }
+    // A menu of the card, a row or an event opens in the page's long-press sheet; its entries are taps.
+    val menus: CardMenus? = remember(actions, key) {
+        actions?.let { a -> CardMenus(open = { m -> a.menu(key, m) }, arrange = { a.longPress() }, run = { t -> a.tap(key, t) }) }
+    }
     CompositionLocalProvider(LocalContentSetAt provides (s?.setAt ?: 0L)) {
         WidgetCard(
             title = title,
@@ -1341,6 +1374,7 @@ private fun ScriptWidget(
             },
             onLongClick = onLongClick,
             onTap = onTap,
+            menus = menus,
             // The time of the last run that ended, whether it showed something or failed. A switch that
             // waits for its script stops waiting when this moves.
             stamp = s?.let { WidgetAge.last(it.setAt, it.triedAt) } ?: 0L,

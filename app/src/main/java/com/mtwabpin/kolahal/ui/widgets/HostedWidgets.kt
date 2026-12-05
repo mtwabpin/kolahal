@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
@@ -135,10 +136,21 @@ internal fun pendingTitle(label: String, kind: ProfileKind?): String = when {
 internal fun List<Profile>.isRunning(serial: Long): Boolean =
     any { it.serial == serial && !it.quiet }
 
-/** What one card on the widgets page can ask for: as [actions], but a long-press calls [arrange], which knows the card. */
-private class ArrangeOnLongPress(actions: WidgetCardActions, private val arrange: () -> Unit) :
-    WidgetCardActions by actions {
+/**
+ * What one card on the widgets page can ask for: as [actions], but a long-press calls [arrange],
+ * which knows the card, and a menu ([CardMenu]) goes to [show] as the page's long-press sheet: its
+ * entries, each a tap on the card, then Arrange widgets ([WidgetMenus.actions]).
+ */
+private class ArrangeOnLongPress(
+    actions: WidgetCardActions,
+    private val arrange: () -> Unit,
+    private val show: (ActionMenu) -> Unit,
+) : WidgetCardActions by actions {
     override fun longPress() = arrange()
+
+    override fun menu(widget: String, menu: CardMenu) = show(
+        ActionMenu(menu.title, WidgetMenus.actions(menu, { tap(widget, it) }, arrange), null, detail = menu.detail)
+    )
 }
 
 /**
@@ -282,7 +294,8 @@ internal fun WidgetGrid(gap: Dp, modifier: Modifier = Modifier, content: @Compos
  * no widgets shows [EmptyWidgetsPage]. A long-press on
  * a widget opens Arrange widgets with that widget chosen, and so does one on the line that stands for
  * a widget of a paused profile, a locked private space or a gone app. A long-press on the page where no
- * widget is opens Arrange widgets on this page, with nothing chosen.
+ * widget is opens Arrange widgets on this page, with nothing chosen. A long-press on a script's card,
+ * row or event that has a menu opens that menu in the long-press sheet, with Arrange widgets last.
  */
 @Composable
 fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) {
@@ -304,6 +317,8 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
     val version by vm.config.version.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf<ActionMenu?>(null) }
     val menuScope = rememberCoroutineScope()
+    // A widget's menu (a card's, a row's, an event's) shows in the same sheet as an app's.
+    val showMenu = remember { { shown: ActionMenu -> menu = shown } }
     Box(
         Modifier
             .fillMaxSize()
@@ -316,7 +331,7 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = 1f - vm.widgetsSelectorFade.floatValue }) {
-            WidgetPanelContent(vm, widgets, panel, profiles, density, location = location)
+            WidgetPanelContent(vm, widgets, panel, profiles, density, location = location, onMenu = showMenu)
         }
         // The app selector is on this page too, whenever it is on (selector.rail): HomeAppSelector shows nothing otherwise.
         run {
@@ -374,6 +389,7 @@ private fun WidgetPanelContent(
     profiles: List<Profile>,
     density: Density,
     location: String,
+    onMenu: (ActionMenu) -> Unit,
 ) {
     // Home is laid out again when a screen closes: the page opens scrolled where it was (vm.widgetsScroll).
     val scroll = rememberScrollState(vm.widgetsScroll[location] ?: 0)
@@ -433,13 +449,14 @@ private fun WidgetPanelContent(
             ) {
                 panel.forEach { w ->
                     key(w.key) {
-                        // A long-press opens the Widgets screen with this widget chosen.
+                        // A long-press opens the Widgets screen with this widget chosen, or its menu where it has one.
                         val arrange =
                             remember(w.key) { { widgets.choose(w.key); vm.openScreen(Screen.WIDGETS) } }
-                        val actions = remember(w.key, vm.widgetActions) {
+                        val actions = remember(w.key, vm.widgetActions, onMenu) {
                             ArrangeOnLongPress(
                                 vm.widgetActions,
-                                arrange
+                                arrange,
+                                onMenu
                             )
                         }
                         // Give the grid exactly one child per widget, whatever HostedWidget shows.
