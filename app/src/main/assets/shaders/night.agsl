@@ -24,6 +24,11 @@ layout(color) uniform half4 dim;
 layout(color) uniform half4 info;
 layout(color) uniform half4 warn;
 
+// A rate in radians a second, made a whole number of thousandths so it repeats at the time's wrap.
+float thousandths(float rate) {
+    return floor(rate * 1000.0 + 0.5) * 0.001;
+}
+
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
@@ -160,7 +165,9 @@ float4 chart(float2 xy, float t) {
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
-    // Time, wrapped where every twinkle repeats, so it stays exact when the shader is on for days.
+    // Time, wrapped so it stays exact when the shader is on for days. The wrap is 2 pi times 1000 s;
+    // every rate is a whole number of thousandths of a radian a second, and the meteors come a whole
+    // number of times in it, so every motion repeats at the wrap and nothing jumps there.
     float t = mod(time, 6283.1853);
 
     // Not over text: a pixel that differs from the page is text or a line. Where it differs clearly,
@@ -226,7 +233,7 @@ half4 main(float2 xy) {
         float star = 1.0 - smoothstep(radius * 0.45, radius, d);
 
         // Each twinkles at its own pace, never going out.
-        float twinkle = 0.70 + 0.30 * sin(t * (0.6 + 1.6 * r3) + r1 * 6.28);
+        float twinkle = 0.70 + 0.30 * sin(t * thousandths(0.6 + 1.6 * r3) + r1 * 6.28);
         float bright = star * twinkle * mix(0.55, 1.0, r2 * r2);
         lit += bright;
         // Most are white, some a little blue or yellow.
@@ -234,11 +241,12 @@ half4 main(float2 xy) {
     }
 
     // A meteor in the top of the sky, for the first second of every eleven: a short streak whose
-    // head runs down and to the left.
-    float age = fract(t / 11.0) * 11.0;
+    // head runs down and to the left. Eleven seconds and a little, so 571 of them fill the wrap.
+    float every = 6283.1853 / 571.0;
+    float age = fract(t / every) * every;
     float meteor = 0.0;
     if (age < 0.9) {
-        float turn = floor(t / 11.0);
+        float turn = floor(t / every);
         float2 start = resolution * float2(0.35 + 0.6 * hash(float2(turn, 1.0)), 0.04 + 0.22 * hash(float2(turn, 2.0)));
         float2 way = normalize(float2(-0.80, 0.60));
         float2 rel = xy - start - way * age * resolution.x * 0.55;
