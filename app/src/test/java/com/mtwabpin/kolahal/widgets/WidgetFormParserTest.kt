@@ -113,7 +113,7 @@ class WidgetFormParserTest {
     @Test
     fun eachKindTakesItsOwnSettings() {
         assertEquals(
-            "widget: tap: form: item 1 of fields: a number field has no field 'hint'; use name, kind, label, value, optional, min, max, decimals, unit",
+            "widget: tap: form: item 1 of fields: a number field has no field 'hint'; use name, kind, label, value, optional, default, min, max, decimals, unit",
             fieldRefused(mapOf("name" to "n", "kind" to "number", "hint" to "kg")),
         )
         assertEquals(
@@ -138,6 +138,58 @@ class WidgetFormParserTest {
         assertTrue(fieldRefused(mapOf("name" to "c", "kind" to "choice", "value" to "z", "choices" to listOf("a")))!!.endsWith("Not one of the choices"))
         // A day against "today" is only checked when the sheet opens.
         assertEquals("2020-01-01", (formOf(mapOf("name" to "d", "kind" to "date", "value" to "2020-01-01", "min" to "today")).fields[0] as FormField.Date).value)
+    }
+
+    /** An optional field of every kind but a switch takes a default, in its kind's form. */
+    @Test
+    fun anOptionalFieldTakesADefault() {
+        val choices = listOf("market", "web")
+        val fields = formOf(
+            mapOf("name" to "t", "kind" to "text", "optional" to true, "default" to "Milk"),
+            mapOf("name" to "n", "kind" to "number", "optional" to true, "default" to 30, "min" to 1, "max" to 3650, "unit" to "days"),
+            mapOf("name" to "d", "kind" to "date", "optional" to true, "default" to "Today", "max" to "today"),
+            mapOf("name" to "at", "kind" to "time", "optional" to true, "default" to "07:30"),
+            mapOf("name" to "c", "kind" to "choice", "optional" to true, "default" to "web", "choices" to choices),
+            mapOf("name" to "app", "kind" to "app", "optional" to true, "default" to "org.example.maps"),
+        ).fields
+        assertEquals(
+            listOf(
+                FormField.Text("t", optional = true, default = "Milk"),
+                FormField.Number("n", min = 1.0, max = 3650.0, unit = "days", optional = true, default = 30.0),
+                FormField.Date("d", max = "today", optional = true, default = "today"),
+                FormField.Time("at", optional = true, default = "07:30"),
+                FormField.Choice(
+                    "c",
+                    choices = listOf(FormField.Choice.Option("market", "Market"), FormField.Choice.Option("web", "Web")),
+                    optional = true, default = "web",
+                ),
+                FormField.App("app", optional = true, default = "org.example.maps"),
+            ),
+            fields,
+        )
+    }
+
+    /** A default goes only on an optional field, not on a switch, and passes the checks a value passes. */
+    @Test
+    fun aDefaultIsRefusedWhereItCantBe() {
+        assertEquals(
+            "widget: tap: form: item 1 of fields: default needs optional = true: the script gets it when the field is left empty",
+            fieldRefused(mapOf("name" to "n", "kind" to "number", "default" to 30)),
+        )
+        assertEquals(
+            "widget: tap: form: item 1 of fields: a switch field has no field 'default'; use name, kind, label, value",
+            fieldRefused(mapOf("name" to "s", "kind" to "switch", "default" to true)),
+        )
+        assertEquals(
+            "widget: tap: form: item 1 of fields: default '9' doesn't pass the field's own check: From 1 to 5",
+            fieldRefused(mapOf("name" to "n", "kind" to "number", "optional" to true, "default" to 9, "min" to 1, "max" to 5)),
+        )
+        assertTrue(fieldRefused(mapOf("name" to "n", "kind" to "number", "optional" to true, "default" to 1.5))!!.endsWith("Whole numbers only"))
+        assertTrue(fieldRefused(mapOf("name" to "c", "kind" to "choice", "optional" to true, "default" to "z", "choices" to listOf("a")))!!.endsWith("Not one of the choices"))
+        assertTrue(fieldRefused(mapOf("name" to "d", "kind" to "date", "optional" to true, "default" to "2030-02-30"))!!.contains("default must be a day such as"))
+        assertTrue(fieldRefused(mapOf("name" to "d", "kind" to "date", "optional" to true, "default" to "2030-01-01", "max" to "2029-12-31"))!!.endsWith("Not after 31 Dec 2029"))
+        assertTrue(fieldRefused(mapOf("name" to "t", "kind" to "time", "optional" to true, "default" to "7:30"))!!.endsWith("Not a valid time"))
+        assertTrue(fieldRefused(mapOf("name" to "t", "kind" to "text", "optional" to true, "default" to "x".repeat(81)))!!.endsWith("At most 80 characters"))
     }
 
     @Test

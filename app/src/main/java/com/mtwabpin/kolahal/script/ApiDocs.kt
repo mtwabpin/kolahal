@@ -233,7 +233,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(

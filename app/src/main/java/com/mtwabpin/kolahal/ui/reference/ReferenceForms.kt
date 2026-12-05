@@ -70,7 +70,9 @@ internal object ReferenceForms {
         Entry(FIELD, "value", "value = \"today\"", "value: \"today\"",
             "What the field starts with"),
         Entry(FIELD, "optional", "optional = true", "optional: true",
-            "Fields are needed unless it says so. Empty and optional: absent from event.values"),
+            "Fields are needed unless it says so. Its label ends with (optional). Empty and optional: absent from event.values"),
+        Entry(FIELD, "default", "default = 30", "default: 30",
+            "With optional, not on a switch: what event.values gets when the field is left empty. Its label shows it"),
 
         Entry(KINDS, "text",
             "{ name = \"what\", kind = \"text\", max = 80, hint = \"Watered the plants\", notIn = names }",

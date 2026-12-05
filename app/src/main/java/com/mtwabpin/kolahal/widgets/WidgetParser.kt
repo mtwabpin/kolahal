@@ -1308,7 +1308,9 @@ object WidgetParser {
          * One field of a form. `name` and `kind` are needed and never cut. Each kind takes its own
          * settings ([WidgetFields.formFieldOf]); another is an error that lists them. A setting out of
          * its range is an error, and so is a `value` that its own checks refuse ([FormChecks.error]),
-         * but for a date's bound that is "today", which is only known when the sheet opens.
+         * but for a date's bound that is "today", which is only known when the sheet opens. A
+         * `default` is checked as `value` is, and goes only with `optional`: a needed field is never
+         * left empty.
          */
         private fun formField(): FormField {
             val name = formName()
@@ -1321,6 +1323,9 @@ object WidgetParser {
             }
             val label = label("label", FormField.MAX_LABEL)
             val optional = flag("optional")
+            if (!stored && has("default") && !optional) {
+                fail("default needs optional = true: the script gets it when the field is left empty")
+            }
             val field = when (kind) {
                 "text" -> {
                     val notIn = list("notIn", "texts")?.let { all ->
@@ -1334,6 +1339,7 @@ object WidgetParser {
                         max = whole("max", 1, FormField.MAX_TEXT) ?: FormField.DEFAULT_TEXT,
                         notIn = notIn,
                         optional = optional,
+                        default = text("default", WidgetJson.MAX_TEXT),
                     )
                 }
 
@@ -1349,6 +1355,7 @@ object WidgetParser {
                         decimals = whole("decimals", 0, FormField.MAX_DECIMALS) ?: 0,
                         unit = text("unit", FormField.MAX_UNIT),
                         optional = optional,
+                        default = exact("default", "a number"),
                     )
                 }
 
@@ -1358,21 +1365,32 @@ object WidgetParser {
                     val low = min?.let { FormChecks.day(it, ANY_DAY) }?.takeIf { min != FormChecks.TODAY }
                     val high = max?.let { FormChecks.day(it, ANY_DAY) }?.takeIf { max != FormChecks.TODAY }
                     if (low != null && high != null && low > high) failOnShow("min must not be after max")
-                    FormField.Date(name, label, value = day("value"), min = min, max = max, optional = optional)
+                    FormField.Date(name, label, value = day("value"), min = min, max = max, optional = optional, default = day("default"))
                 }
 
-                "time" -> FormField.Time(name, label, value = text("value", MAX_SHORT), optional = optional)
+                "time" -> FormField.Time(name, label, value = text("value", MAX_SHORT), optional = optional, default = text("default", MAX_SHORT))
                 "choice" -> FormField.Choice(
                     name, label,
                     choices = choices(),
                     value = text("value", FormField.MAX_TEXT),
                     optional = optional,
+                    default = text("default", FormField.MAX_TEXT),
                 )
 
                 "switch" -> FormField.Switch(name, label, value = flag("value"))
-                else -> FormField.App(name, label, value = text("value", WidgetJson.MAX_TEXT), optional = optional)
+                else -> FormField.App(
+                    name, label,
+                    value = text("value", WidgetJson.MAX_TEXT),
+                    optional = optional,
+                    default = text("default", WidgetJson.MAX_TEXT),
+                )
             }
-            if (!stored) ownValue(field)
+            if (!stored) {
+                val date = field as? FormField.Date
+                val value = FormChecks.initial(WidgetForm(fields = listOf(field)), ANY_DAY)[field.name]
+                ownCheck(field, "value", value, today = date?.value == FormChecks.TODAY)
+                ownCheck(field, "default", FormChecks.defaultOf(field, ANY_DAY), today = date?.default == FormChecks.TODAY)
+            }
             return field
         }
 
@@ -1391,16 +1409,17 @@ object WidgetParser {
         }
 
         /**
-         * Fails when [field]'s own `value` doesn't pass its checks ([FormChecks.error]). An empty value passes: the field starts empty.
-         * A text's `notIn` isn't checked here: a script compares names in its own way (Lua's lower() leaves "Ä" as it is),
-         * and a match shouldn't take the card away. The sheet says "Already in the list" under the field instead.
+         * Fails when [field]'s own [key], `value` or `default`, raw as [raw], doesn't pass its checks
+         * ([FormChecks.error]). An empty one passes: the field starts empty, or has no default. A day
+         * that is "today" ([today]) is only checked when the sheet opens. A text's `notIn` isn't checked
+         * here: a script compares names in its own way (Lua's lower() leaves "Ä" as it is), and a match
+         * shouldn't take the card away. The sheet says "Already in the list" under the field instead.
          */
-        private fun ownValue(field: FormField) {
-            val raw = FormChecks.initial(WidgetForm(fields = listOf(field)), ANY_DAY)[field.name]
+        private fun ownCheck(field: FormField, key: String, raw: String?, today: Boolean) {
             if (raw.isNullOrBlank()) return
             val checked = when (field) {
-                // "today" is the day the sheet opens: only then is a value checked against it.
-                is FormField.Date -> if (field.value == FormChecks.TODAY) return else field.copy(
+                // "today" is the day the sheet opens: only then is a day checked against it.
+                is FormField.Date -> if (today) return else field.copy(
                     min = field.min?.takeUnless { it == FormChecks.TODAY },
                     max = field.max?.takeUnless { it == FormChecks.TODAY },
                 )
@@ -1408,7 +1427,7 @@ object WidgetParser {
                 is FormField.Text -> field.copy(notIn = emptyList())
                 else -> field
             }
-            FormChecks.error(checked, raw, ANY_DAY)?.let { fail("value ${shown(raw)} doesn't pass the field's own check: $it") }
+            FormChecks.error(checked, raw, ANY_DAY)?.let { fail("$key ${shown(raw)} doesn't pass the field's own check: $it") }
         }
 
         /**

@@ -16,7 +16,7 @@ import java.util.Locale
 /**
  * A form's sheet apart from drawing it ([FormFill], [FormDays], [FormTimes]): when a field says what
  * is wrong, what each outcome of the run does to the sheet, the title and button words, the date
- * chips and the day on Pick a day….
+ * chips and the day on Pick a day…, and what a label ends with: "(optional)" or the default.
  */
 class FormFillTest {
     private val today = LocalDate.of(2026, 12, 5)
@@ -173,28 +173,68 @@ class FormFillTest {
         assertNull(FormTimes.time(null))
     }
 
-    /** With an optional field in the form, the required fields are marked with an asterisk; the optional one isn't. */
-    @Test
-    fun requiredFieldsAreMarkedBesideOptionalOnes() {
-        val last = FormField.Date("last", value = "today")
-        val mixed = WidgetForm(fields = listOf(what, last, days))
-        assertEquals(setOf("what", "last"), FormFill.marked(mixed))
-        assertEquals("What *", FormFill.label("What", marked = true))
-        assertEquals("Due every", FormFill.label("Due every", marked = false))
+    private fun suffix(field: FormField) = FormFill.suffix(field, today, clock24 = true, Locale.UK) { pkg ->
+        if (pkg == "org.example.maps") "Maps" else null
     }
 
-    /** When every field is required, none is marked. */
+    /** An optional field's label ends with "(optional)"; a needed field's and a switch's end with nothing. */
     @Test
-    fun allRequiredMarksNone() {
-        val all = WidgetForm(fields = listOf(what, FormField.Date("last")))
-        assertEquals(emptySet<String>(), FormFill.marked(all))
+    fun optionalFieldsSaySo() {
+        val every = FormField.Number("every", label = "Due every", unit = "days", optional = true)
+        assertEquals(" (optional)", suffix(every))
+        assertEquals("Due every (optional)", FormFill.label(every, today, clock24 = true))
+        assertEquals("What", FormFill.label(FormField.Text("what", label = "What"), today, clock24 = true))
+        assertEquals("days (optional)", FormFill.label(days, today, clock24 = true))
+        assertEquals("", suffix(what))
+        assertEquals("", suffix(FormField.Date("last", value = "today")))
+        assertEquals("", suffix(FormField.Switch("done", label = "Done")))
+        assertEquals(" (optional)", suffix(FormField.App("app", optional = true)))
     }
 
-    /** A switch is never marked, and doesn't make the other fields marked: it is never empty. */
+    /** With a default, the label ends with it as the field shows it, in each kind's form. */
     @Test
-    fun switchesAreNeverMarked() {
-        val done = FormField.Switch("done")
-        assertEquals(emptySet<String>(), FormFill.marked(WidgetForm(fields = listOf(what, done))))
-        assertEquals(setOf("what"), FormFill.marked(WidgetForm(fields = listOf(what, done, days))))
+    fun aDefaultShowsInTheLabel() {
+        val every = FormField.Number("every", label = "Due every", unit = "days", optional = true, default = 30.0)
+        assertEquals("Due every (default: 30 days)", FormFill.label(every, today, clock24 = true))
+        assertEquals(" (default: 2.5)", suffix(FormField.Number("n", decimals = 1, optional = true, default = 2.5)))
+        assertEquals(" (default: Today)", suffix(FormField.Date("d", optional = true, default = "today")))
+        assertEquals(" (default: Today)", suffix(FormField.Date("d", optional = true, default = "2026-12-05")))
+        assertEquals(" (default: Yesterday)", suffix(FormField.Date("d", optional = true, default = "2026-12-04")))
+        assertEquals(" (default: 2 Dec)", suffix(FormField.Date("d", optional = true, default = "2026-12-02")))
+        assertEquals(" (default: 07:30)", suffix(FormField.Time("t", optional = true, default = "07:30")))
+        val shop = FormField.Choice(
+            "shop",
+            choices = listOf(FormField.Choice.Option("market", "Market"), FormField.Choice.Option("web", "On the web")),
+            optional = true, default = "web",
+        )
+        assertEquals(" (default: On the web)", suffix(shop))
+        assertEquals(" (default: Milk)", suffix(FormField.Text("t", optional = true, default = "Milk")))
+        assertEquals(
+            " (default: Watered the pla…)",
+            suffix(FormField.Text("t", optional = true, default = "Watered the plants")),
+        )
+        assertEquals(" (default: Maps)", suffix(FormField.App("app", optional = true, default = "org.example.maps")))
+        assertEquals(" (default: org.example.x)", suffix(FormField.App("app", optional = true, default = "org.example.x")))
+    }
+
+    /** An optional field left empty sends its default, typed as its kind's value; without one it is absent. */
+    @Test
+    fun anEmptyOptionalFieldSendsItsDefault() {
+        val every = FormField.Number("every", unit = "days", optional = true, default = 30.0)
+        val since = FormField.Date("since", optional = true, default = "today")
+        val note = FormField.Text("note", optional = true)
+        val added = WidgetForm(fields = listOf(what, every, since, note))
+        val empty = FormFill.start(added, today).set("what", "Haircuts")
+        assertEquals(
+            mapOf<String, Any>("what" to "Haircuts", "every" to 30L, "since" to "2026-12-05"),
+            empty.values,
+        )
+        val filled = empty.set("every", "14").set("since", "2026-12-01").set("note", "x")
+        assertEquals(
+            mapOf<String, Any>("what" to "Haircuts", "every" to 14L, "since" to "2026-12-01", "note" to "x"),
+            filled.values,
+        )
+        // The field starts empty: a default is not a value.
+        assertNull(FormFill.start(added, today).raw["every"])
     }
 }
