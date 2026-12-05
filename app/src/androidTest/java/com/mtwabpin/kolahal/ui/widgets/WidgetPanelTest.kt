@@ -1,10 +1,18 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onNodeWithTag
+import com.mtwabpin.kolahal.widgets.WidgetLocation
+import com.mtwabpin.kolahal.widgets.WidgetPages
+import org.junit.Assert.assertNull
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -32,7 +40,8 @@ import org.junit.runner.RunWith
 
 /**
  * The widgets page beside the log ([WidgetPanel]): a hold on any widget opens Arrange widgets with it
- * chosen, on the line that stands for a widget that can't show too, and a screen reader has it. A page
+ * chosen, on the line that stands for a widget that can't show too, and a screen reader has it. A hold
+ * where no widget is opens Arrange widgets on the page with nothing chosen. A page
  * with widgets ends with its last card; one without shows the empty page and its Add a widget.
  */
 @RunWith(AndroidJUnit4::class)
@@ -115,6 +124,85 @@ class WidgetPanelTest {
         compose.runOnIdle {
             assertEquals(Screen.WIDGETS, vm.screen.value)
             assertEquals(w.key, widgets.toChoose.value)
+        }
+    }
+
+    /** The clock's view on the page, found among the window's views by its widget id. */
+    private fun viewOf(id: Int): KolahalWidgetView = checkNotNull(compose.runOnUiThread {
+        fun find(v: View): KolahalWidgetView? = when {
+            v is KolahalWidgetView && v.appWidgetId == id -> v
+            v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        find(compose.activity.window.decorView)
+    }) { "the widget's view isn't shown" }
+
+    /**
+     * A hold on the page where no widget is opens Arrange widgets on this page, with nothing chosen: below the
+     * cards, and on a page with none.
+     */
+    @Test
+    fun aHoldWhereNoWidgetIsOpensArrangeWidgets() {
+        val clock = t.clocks().first()
+        t.allowBinding(clock)
+        t.place(clock)
+        widgets.addTo = "elsewhere"
+        val vm = show()
+        compose.waitForIdle()
+        compose.onNodeWithTag("widgets-page").performTouchInput { longClick(Offset(centerX, height * 0.9f)) }
+        compose.runOnIdle {
+            assertEquals(Screen.WIDGETS, vm.screen.value)
+            assertEquals(WidgetLocation.PANEL, widgets.addTo)
+            assertNull(widgets.toChoose.value)
+        }
+    }
+
+    /** On an added page with no widgets, a hold away from its buttons opens Arrange widgets on that page. */
+    @Test
+    fun aHoldOnAnEmptyPageOpensArrangeWidgetsOnIt() {
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        try {
+            val vm = show(location!!)
+            compose.onNodeWithText("No widgets yet").assertExists()
+            val tag = "widgets-page-${WidgetPages.indexOf(widgets.pages.value, location) + 1}"
+            compose.onNodeWithTag(tag).performTouchInput { longClick(Offset(centerX, height * 0.95f)) }
+            compose.runOnIdle {
+                assertEquals(Screen.WIDGETS, vm.screen.value)
+                assertEquals(location, widgets.addTo)
+                assertNull(widgets.toChoose.value)
+            }
+        } finally {
+            widgets.removePage(location!!)
+        }
+    }
+
+    /**
+     * A hold on a widget is the widget's: Arrange widgets opens with it chosen, and the page's own hold doesn't run.
+     * The widget's view times its hold on the real clock, so the hold is a real one, sent as the screen sends it.
+     */
+    @Test
+    fun aHoldOnAWidgetIsTheWidgets() {
+        val clock = t.clocks().first()
+        t.allowBinding(clock)
+        val w = t.place(clock)
+        widgets.addTo = "elsewhere"
+        val vm = show()
+        compose.waitForIdle()
+        val view = viewOf(w.id!!)
+        val (x, y) = compose.runOnUiThread {
+            val at = IntArray(2).also { view.getLocationOnScreen(it) }
+            at[0] + view.width / 2f to at[1] + view.height / 2f
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val start = SystemClock.uptimeMillis()
+        instrumentation.sendPointerSync(MotionEvent.obtain(start, start, MotionEvent.ACTION_DOWN, x, y, 0))
+        Thread.sleep(ViewConfiguration.getLongPressTimeout() + 400L)
+        instrumentation.sendPointerSync(MotionEvent.obtain(start, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
+        compose.runOnIdle {
+            assertEquals(Screen.WIDGETS, vm.screen.value)
+            assertEquals(w.key, widgets.toChoose.value)
+            assertEquals("elsewhere", widgets.addTo)
         }
     }
 
