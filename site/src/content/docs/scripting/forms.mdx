@@ -98,12 +98,12 @@ Every field has these:
 | `kind` | `text`, `number`, `date`, `time`, `choice`, `switch` or `app` | Needed. What the field is. |
 | `label` | text, up to 24 | The words over the field. Without it: the name. |
 | `value` | as the kind takes | What the field starts with. |
-| `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". |
+| `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". When a form has optional fields, the needed ones show an asterisk after their label: "What *". |
 
 | Kind | What you see | What the script gets | Settings |
 | --- | --- | --- | --- |
 | `text` | one line, the keyboard up | the text, without spaces around it | `max` (up to 200, 80 without it), `hint` (up to 60), `notIn` |
-| `number` | the number keyboard, the unit after the field | a number | `min`, `max`, `decimals` (0 to 6, 0 without it), `unit` (up to 8) |
+| `number` | the number keyboard, the unit at the end of the field | a number | `min`, `max`, `decimals` (0 to 6, 0 without it), `unit` (up to 8) |
 | `date` | Today and Yesterday as chips, and Pick a day… for the calendar | `"2026-12-05"` | `min`, `max` |
 | `time` | the time picker, in the clock's 12 or 24-hour form | `"07:30"` | none |
 | `choice` | chips, one picked; in the GUI style each may have an icon | the picked choice's value | `choices` |
@@ -123,7 +123,7 @@ Every field has these:
 - `decimals` is how many digits may follow the point. With 0, the script gets a whole number, and
   the field says "Whole numbers only" for "2.5".
 - `min` and `max` hold the range: "From 1 to 3650", "At least 1", "At most 3650".
-- `unit` shows after the field: `"kg"`, `"days"`.
+- `unit` shows at the end of the field from the start, before anything is typed: `"kg"`, `"days"`.
 
 ### date
 

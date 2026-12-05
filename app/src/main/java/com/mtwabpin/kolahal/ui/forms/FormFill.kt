@@ -116,6 +116,23 @@ internal data class FormFill(
         fun typed(form: WidgetForm): List<FormField> =
             form.fields.filter { it is FormField.Text || it is FormField.Number }
 
+        /** What a required field's label ends with: Material's asterisk. */
+        const val REQUIRED_MARK = " *"
+
+        /**
+         * The fields whose label gets the asterisk ([REQUIRED_MARK]): the required ones, but only in
+         * a form that also has an optional field. When every field is required, none is marked. A
+         * switch is never empty, so it is never marked and doesn't count as optional.
+         */
+        fun marked(form: WidgetForm): Set<String> {
+            val fields = form.fields.filter { it !is FormField.Switch }
+            if (fields.none { it.optional }) return emptySet()
+            return fields.filterNot { it.optional }.map { it.name }.toSet()
+        }
+
+        /** [label] as the sheet shows it: with the asterisk when it is [marked]. */
+        fun label(label: String, marked: Boolean): String = if (marked) label + REQUIRED_MARK else label
+
         /** Shows a counter under a text field from this many characters before its limit. */
         const val COUNT_FROM = 10
 

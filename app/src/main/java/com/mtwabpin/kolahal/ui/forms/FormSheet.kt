@@ -132,6 +132,8 @@ fun FormHost(vm: TerminalViewModel) {
  * - The title is the form's, else the action's label, else "Save". The button is the form's word,
  *   else "Save", red for an action that removes something ([FormRequest.danger]). A form whose
  *   only field is a choice has no button: picking a choice saves it.
+ * - When the form has optional fields, each required field's label ends with an asterisk
+ *   ([FormFill.marked]); a form whose fields are all required marks none.
  * - Each field says what is wrong under it as it is filled in ([FormFill.message]); Save is off
  *   until every field is right.
  * - The first text or number field has the focus and the keyboard; Enter on the last one saves.
@@ -174,6 +176,7 @@ fun FormSheet(
         }
     }
     val typed = remember(form) { FormFill.typed(form) }
+    val marked = remember(form) { FormFill.marked(form) }
     val focus = remember { FocusRequester() }
     val foot: (@Composable ColumnScope.() -> Unit)? = if (form.savesOnPick) null else {
         {
@@ -201,7 +204,7 @@ fun FormSheet(
             Spacer(Modifier.height(16.dp))
             val raw = fill.raw[field.name]
             val message = fill.message(field)
-            val label = field.label ?: field.name
+            val label = FormFill.label(field.label ?: field.name, field.name in marked)
             val set = { value: String? -> fill = fill.set(field.name, value) }
             when (field) {
                 is FormField.Text, is FormField.Number -> {
@@ -293,9 +296,9 @@ private fun Picked() {
 
 /**
  * A text or a number field: one line, its label inside it, the hint while it is empty, a number's
- * unit after it. A text says its length near its limit ([FormFill.counter]). [ime] is Next, or Done
- * on the last such field, where it saves ([onDone]). [focus], on the first, takes the focus and so
- * the keyboard when the sheet opens.
+ * unit at its end from the start. A text says its length near its limit ([FormFill.counter]).
+ * [ime] is Next, or Done on the last such field, where it saves ([onDone]). [focus], on the first,
+ * takes the focus and so the keyboard when the sheet opens.
  */
 @Composable
 private fun TypedField(
@@ -332,8 +335,18 @@ private fun TypedField(
         placeholder = if (hint != null) {
             { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         } else null,
-        suffix = if (unit != null) {
-            { Text(unit) }
+        // A suffix shows only while the label is up, so the unit sits in the trailing slot: it
+        // shows from the start, at the field's end, in the suffix's style.
+        trailingIcon = if (unit != null) {
+            {
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    modifier = Modifier.padding(start = 4.dp, end = 16.dp),
+                )
+            }
         } else null,
         isError = message != null,
         supportingText = if (below != null) {
@@ -410,7 +423,7 @@ private fun DateField(
         }
         FieldMessage(message)
     }
-    if (picking) DayPicker(field, label, day, today, onDismiss = { picking = false }) {
+    if (picking) DayPicker(field, field.label ?: field.name, day, today, onDismiss = { picking = false }) {
         picking = false
         onChange(it.toString())
     }
@@ -531,7 +544,7 @@ private fun TimeField(
         ) {
             DialogBars()
             Text(
-                label,
+                field.label ?: field.name,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(bottom = 20.dp),
             )
