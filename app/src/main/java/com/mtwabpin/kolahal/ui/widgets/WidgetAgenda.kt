@@ -4,7 +4,6 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +38,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -48,6 +46,7 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -157,7 +156,7 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         val places = maxWidth >= AGENDA_PLACES
         val textDp = if (narrow) narrowLinesDp else lineDp
         val rowDp = WidgetWords.textRowDp(
-            if (days.any { day -> day.lines.any { it.event.tap != null } }) TAP_ROW_DP else 32,
+            if (days.any { day -> day.lines.any { it.event.tap != null || it.event.menu.isNotEmpty() } }) TAP_ROW_DP else 32,
             textDp
         )
         // A day's first row has its heading at its top.
@@ -266,7 +265,7 @@ private fun AgendaRow(
     val scheme = MaterialTheme.colorScheme
     val event = line.event
     val color = event.color?.let { colorOf(it) }
-    val press = Modifier.eventPress(event.tap, onTap)
+    val press = Modifier.eventPress(event, onTap)
     // Small corners: a larger one would cut the first letter of a heading at the row's top.
     val back = if (tile != null) {
         Modifier
@@ -352,23 +351,14 @@ private fun AgendaRow(
 }
 
 /**
- * The tap of an event with an action of its own: it takes the press before the card does, so it
- * hands a long-press on to the card, as a list's row does. Nothing without an action or an [onTap].
+ * The press of an [event] with an action or a menu of its own ([partPress]): it takes the press
+ * before the card does. A long-press opens its menu, under its title and place; without one it
+ * hands the long-press on to the card, as a list's row does. Nothing without either, or without an [onTap].
  */
 @Composable
-internal fun Modifier.eventPress(tap: WidgetTap?, onTap: ((WidgetTap) -> Unit)?): Modifier {
-    val longPress = LocalCardLongPress.current
-    return if (tap != null && onTap != null) {
-        combinedClickable(
-            onClickLabel = tap.label,
-            role = Role.Button,
-            onLongClickLabel = if (longPress != null) "arrange widgets" else null,
-            onLongClick = longPress,
-            onClick = { onTap(tap) },
-        )
-    } else {
-        this
-    }
+internal fun Modifier.eventPress(event: WidgetSpec.Event?, onTap: ((WidgetTap) -> Unit)?): Modifier {
+    val menu = event?.takeIf { it.menu.isNotEmpty() }?.let { CardMenu(it.title, it.where, it.menu) }
+    return partPress(event?.tap, menu, onTap)
 }
 
 /** One event of a dated agenda ([DatedAgenda]), with its day: [today] or the day's [label] ("Tomorrow"). */
@@ -640,7 +630,7 @@ private fun DatedRows(
                         .fillMaxWidth()
                         .height(DATED_ROW_DP.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .eventPress(d.line.event.tap, onTap),
+                        .eventPress(d.line.event, onTap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -836,7 +826,7 @@ private fun SplitEvent(
             .fillMaxWidth()
             .clip(shape)
             .background(looks.tile)
-            .eventPress(d?.line?.event?.tap, onTap)
+            .eventPress(d?.line?.event, onTap)
             .padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

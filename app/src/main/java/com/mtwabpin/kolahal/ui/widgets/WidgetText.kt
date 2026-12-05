@@ -20,7 +20,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 /**
  * `text`: a few lines, cut with "…" where the box ends, and a caption under them. A small box has no
  * caption. A large box has the text in bold, as the mockup has it: there it is the card's main thing.
- * A large box has the card's name over the text ([CardName]): "Word of the day".
+ * A large box has the card's name over the text ([CardName]): "Word of the day", with the card's
+ * button at the end of that line ([NameLine]).
  * The card's badge ([shownBadge]) is at the end of the name line; a wide box, with no name line,
  * has it at the top end beside the text, where the whole text still fits in the width it leaves
  * ([BadgedBlock]).
@@ -42,8 +43,7 @@ internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
     val role = roleColor(spec.base)
     Column(Modifier.fillMaxSize()) {
         if (box == WidgetSizes.Box.LARGE) {
-            if (badge != null) BadgedLine(badge, role, Modifier.padding(bottom = 4.dp)) { CardName() }
-            else CardName(Modifier.padding(bottom = 4.dp))
+            NameLine(badge, role, Modifier.padding(bottom = 4.dp))
         }
         // The text gets the height that is left, and its last line that fits ends in "…".
         val text: @Composable (Modifier) -> Unit = { modifier ->

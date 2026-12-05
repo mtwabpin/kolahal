@@ -141,7 +141,7 @@ private fun NowRow(moment: AgendaFree.Moment, c: LookColors, onTap: ((WidgetTap)
                 .weight(1f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(12.dp))
-                .eventPress(next?.event?.tap, onTap),
+                .eventPress(next?.event, onTap),
             verticalArrangement = Arrangement.Center
         ) {
             if (next != null) {
@@ -173,16 +173,16 @@ private fun FirstPlace(moment: AgendaFree.Moment, c: LookColors, onTap: ((Widget
     val free = moment.free
     val next = moment.next
     val first = moment.first
-    // A tap opens the event the place is about: the free time's is the next one.
-    val tap = when {
-        on != null -> on.event.tap
-        free != null -> next?.event?.tap
-        else -> first?.event?.tap
+    // A tap opens the event the place is about, and a long-press its menu: the free time's is the next one.
+    val pressed = when {
+        on != null -> on.event
+        free != null -> next?.event
+        else -> first?.event
     }
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .eventPress(tap, onTap),
+            .eventPress(pressed, onTap),
         verticalArrangement = Arrangement.Center
     ) {
         when {
@@ -282,7 +282,7 @@ private fun NowDay(
     // line needs, no more: at 28 dp a 4x2 card, about 163 dp inside, missed the day's third event by 1 dp.
     val firstHeadDp = WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.titleSmall))
     val headDp = WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.labelMedium))
-    val taps = spec.events.any { it.tap != null }
+    val taps = spec.events.any { it.tap != null || it.menu.isNotEmpty() }
     val eventDp = WidgetWords.textRowDp(if (taps) TAP_ROW_DP else NOW_EVENT_DP, linesDp(type.bodyLarge))
     val freeDp = WidgetWords.textRowDp(NOW_FREE_DP, linesDp(type.labelMedium))
     val moreDp = WidgetWords.textRowDp(NOW_MORE_DP, linesDp(type.labelMedium))
@@ -371,7 +371,7 @@ private fun DayEvent(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(8.dp))
-            .eventPress(event.tap, onTap),
+            .eventPress(event, onTap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(DOT_COLUMN)) {

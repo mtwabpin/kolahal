@@ -402,6 +402,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                     // Each screen keeps its state under its own name, also while it moves out.
                     saved.SaveableStateProvider(shown.name) { ScreenPage(shown) }
                 }
+                // A widget's or a log line's form, over the widgets pages and the log alike, in either style.
+                if (screen == Screen.TERMINAL) com.mtwabpin.kolahal.ui.forms.FormHost(vm)
                 // `api`: the script editor's reference over home, in either style. Each language keeps
                 // where its page was, as the editor does for a script.
                 val referenceLang by vm.reference.collectAsStateWithLifecycle()

@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
+import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -98,6 +99,13 @@ interface WidgetCardActions {
     fun longPress()
 
     /**
+     * A long-press on a part of the widget [widget] (its key, as for [refresh]) that has a menu: a
+     * row, an event, or the card itself ([CardMenu]). Opens the menu, with Arrange widgets last.
+     * Where no menu can show, it does what [longPress] does.
+     */
+    fun menu(widget: String, menu: CardMenu) = longPress()
+
+    /**
      * A tap inside the card of the built-in widget [id] (`todos`, `media`). [what] is one of that
      * widget's few words ([OwnTaps]): `open`, `done #12`, `next`. Other words do nothing. A command
      * is never among them.
@@ -110,6 +118,15 @@ interface WidgetCardActions {
      */
     fun ownShown(id: String) {}
 }
+
+/**
+ * A menu that a long-press opens: a card's ([com.mtwabpin.kolahal.widgets.WidgetBase.menu]), a
+ * row's or an event's. [title] and [detail] are the words of what was pressed, shown on top: a
+ * row's title and detail, an event's title and place, or the card's title. [entries] are its
+ * actions, each with a label; a tap on one is a tap on the widget ([WidgetCardActions.tap]), so one
+ * with a form opens its sheet. Arrange widgets comes after them.
+ */
+data class CardMenu(val title: String, val detail: String?, val entries: List<WidgetTap>)
 
 /**
  * Which widgets are old, and so worth one quiet run when the page shows them. Pure, like
@@ -161,6 +178,9 @@ internal object WidgetAge {
  *   and one script's runs go one after another.
  * - A tap with arguments runs the same script again, as a button under a log line does. It counts
  *   as a run the user started.
+ * - A tap with a form ([WidgetTap.form]) opens the form's sheet instead ([Host.openForm]). The
+ *   script runs on Save, with the values, and the sheet can't be saved twice, so the 2-second gate
+ *   doesn't hold it.
  * - A tap with a link opens it, as a link in a log line does.
  * - A tap on the Battery and network card opens Android's battery screen.
  * - A tap inside a built-in card ([own]) does one of the few things in [OwnTaps]. None of them runs a script.
@@ -205,6 +225,9 @@ class WidgetActions internal constructor(
 
         /** Asks whether to open Android's Notification access screen, as `allow read-notifications` does. */
         fun requestNotificationAccess()
+
+        /** Opens the sheet of [request]'s form over home. Nothing runs until it is saved. */
+        fun openForm(request: FormRequest)
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -224,8 +247,14 @@ class WidgetActions internal constructor(
         val script = ref.script
         val url = tap.url
         val args = tap.args
+        val form = tap.form
         when {
             url != null -> host.openUrl(url)
+            // The values come first: the run starts on Save, with the same event a tap gives.
+            args != null && form != null -> host.openForm(
+                FormRequest(script, args, tap.label, form, tap.danger, widget, event(tap.label, ref.id))
+            )
+
             args != null -> {
                 // The gate is by widget: the same button on two widgets of one script starts a run for each.
                 // A quick second tap waits for the first one's 2 seconds, then runs: it is meant (a counter's +).

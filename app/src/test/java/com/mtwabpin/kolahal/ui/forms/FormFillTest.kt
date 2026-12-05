@@ -1,0 +1,175 @@
+package com.mtwabpin.kolahal.ui.forms
+
+import com.mtwabpin.kolahal.script.FormRequest
+import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.widgets.FormField
+import com.mtwabpin.kolahal.widgets.WidgetForm
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * A form's sheet apart from drawing it ([FormFill], [FormDays], [FormTimes]): when a field says what
+ * is wrong, what each outcome of the run does to the sheet, the title and button words, the date
+ * chips and the day on Pick a day….
+ */
+class FormFillTest {
+    private val today = LocalDate.of(2026, 12, 5)
+    private val what = FormField.Text("what", notIn = listOf("Watered the plants", "Haircut"))
+    private val days = FormField.Number("days", optional = true)
+    private val form = WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, days))
+
+    private fun fill() = FormFill(form, today, mapOf("what" to null, "days" to null))
+
+    /** A field that is needed and empty says nothing until it was changed or Save was asked for. */
+    @Test
+    fun anEmptyFieldWaitsUntilTouchedOrTried() {
+        val start = fill()
+        assertNull(start.message(what))
+        assertNotNull(start.set("what", "").message(what))
+        assertNotNull(start.tried().message(what))
+        assertNull(start.values)
+        assertFalse(start.canSave)
+    }
+
+    /** A thing already in the list says so at once, in any capitals and spacing, and Save is off. */
+    @Test
+    fun alreadyInTheListShowsAtOnce() {
+        val typed = fill().copy(raw = mapOf("what" to "  haircut ", "days" to null))
+        assertTrue(FormFill.soon(what, "  haircut "))
+        assertTrue(FormFill.soon(what, "watered   THE plants"))
+        assertFalse(FormFill.soon(what, "Hair"))
+        assertTrue(typed.message(what)!!.startsWith("Already in the list"))
+        assertFalse(typed.canSave)
+    }
+
+    /** A text over its length says so at once; one at its length doesn't. */
+    @Test
+    fun tooLongShowsAtOnce() {
+        val short = FormField.Text("t", max = 5)
+        assertTrue(FormFill.soon(short, "abcdef"))
+        assertFalse(FormFill.soon(short, " abcde "))
+        assertFalse(FormFill.soon(short, null))
+        assertFalse(FormFill.soon(days, "123456789"))
+    }
+
+    /** Right values turn Save on; a run waiting turns it off. */
+    @Test
+    fun saveFollowsTheValues() {
+        val right = fill().set("what", "Watered the roses")
+        assertEquals("Watered the roses", right.values!!["what"])
+        assertFalse("days" in right.values!!)
+        assertTrue(right.canSave)
+        assertFalse(right.saving().canSave)
+    }
+
+    /** It ran, or goes on past the wait: the sheet closes. */
+    @Test
+    fun doneAndLateClose() {
+        val saving = fill().set("what", "x").saving()
+        assertNull(saving.answered(FormRuns.Outcome.Done))
+        assertNull(saving.answered(FormRuns.Outcome.Late))
+    }
+
+    /** The script refused a field: its message is under that field, the values stay, Save is on again. */
+    @Test
+    fun refusedGoesUnderItsField() {
+        val saving = fill().set("what", "Haircut2").saving()
+        val back = saving.answered(FormRuns.Outcome.Refused("Not on Sundays", "what"))!!
+        assertFalse(back.running)
+        assertEquals("Haircut2", back.raw["what"])
+        assertEquals("Not on Sundays", back.message(what))
+        assertNull(back.top)
+        assertTrue(back.canSave)
+        // A change to the field takes the message away.
+        assertNull(back.set("what", "Haircut3").message(what))
+    }
+
+    /** A refusal for no field, or one the form doesn't have, goes under the title. */
+    @Test
+    fun refusedWithoutAFieldGoesUnderTheTitle() {
+        val saving = fill().set("what", "x").saving()
+        assertEquals("Full", saving.answered(FormRuns.Outcome.Refused("Full", null))!!.top)
+        assertEquals("Full", saving.answered(FormRuns.Outcome.Refused("Full", "nope"))!!.top)
+    }
+
+    /** A failed run says "Failed:" and the error's first line; a run that didn't start says why. */
+    @Test
+    fun failedAndNotRunGoUnderTheTitle() {
+        val saving = fill().set("what", "x").saving()
+        assertEquals("Failed: boom", saving.answered(FormRuns.Outcome.Failed("boom"))!!.top)
+        assertEquals("Script not found", saving.answered(FormRuns.Outcome.NotRun("Script not found"))!!.top)
+        // Save again: the message goes.
+        assertNull(saving.answered(FormRuns.Outcome.Failed("boom"))!!.saving().top)
+    }
+
+    /** The title is the form's, else the action's label, else Save; the button is the form's, else Save. */
+    @Test
+    fun titleAndButton() {
+        val bare = WidgetForm(fields = listOf(what))
+        assertEquals("Add a thing", FormFill.title(FormRequest("s", "add", "Add", form)))
+        assertEquals("Add", FormFill.title(FormRequest("s", "add", "Add", bare)))
+        assertEquals("Save", FormFill.title(FormRequest("s", "add", null, bare)))
+        assertEquals("Add", FormFill.button(form))
+        assertEquals("Save", FormFill.button(bare))
+    }
+
+    /** The first text or number field takes the keyboard; Enter on the last one saves. */
+    @Test
+    fun typedFields() {
+        val mixed = WidgetForm(fields = listOf(FormField.Date("d"), what, FormField.Switch("s"), days))
+        assertEquals(listOf(what, days), FormFill.typed(mixed))
+    }
+
+    /** The counter shows near the limit only. */
+    @Test
+    fun counter() {
+        assertNull(FormFill.counter(69, 80))
+        assertEquals("70/80", FormFill.counter(70, 80))
+        assertEquals("81/80", FormFill.counter(81, 80))
+    }
+
+    /** Today and Yesterday show where the limits allow them. */
+    @Test
+    fun dateChipsInsideTheLimits() {
+        assertEquals(listOf("Today", "Yesterday"), FormDays.chips(FormField.Date("d"), today).map { it.first })
+        assertEquals(listOf("Today"), FormDays.chips(FormField.Date("d", min = "today"), today).map { it.first })
+        assertEquals(listOf("Yesterday"), FormDays.chips(FormField.Date("d", max = "2026-12-04"), today).map { it.first })
+        assertEquals(emptyList<String>(), FormDays.chips(FormField.Date("d", min = "2027-01-01"), today).map { it.first })
+    }
+
+    /** A day no chip stands for shows on Pick a day…'s chip, short. */
+    @Test
+    fun pickedDay() {
+        val field = FormField.Date("d")
+        assertNull(FormDays.picked(field, "2026-12-05", today))
+        assertNull(FormDays.picked(field, "today", today))
+        assertEquals(LocalDate.of(2026, 12, 2), FormDays.picked(field, "2026-12-02", today))
+        assertEquals("2 Dec", FormDays.short(LocalDate.of(2026, 12, 2), today, Locale.UK))
+        assertEquals("2 Dec 2025", FormDays.short(LocalDate.of(2025, 12, 2), today, Locale.UK))
+    }
+
+    /** The calendar's milliseconds are the day's start in UTC, both ways; its years follow the limits. */
+    @Test
+    fun calendarDays() {
+        val day = LocalDate.of(2026, 12, 2)
+        assertEquals(day, FormDays.of(FormDays.millis(day)))
+        assertEquals(1_796_169_600_000L, FormDays.millis(day))
+        assertEquals(2026..2100, FormDays.years(FormField.Date("d", min = "today"), today))
+        assertEquals(1900..2026, FormDays.years(FormField.Date("d", max = "today"), today))
+    }
+
+    /** Times are raw "07:30", shown in the clock's form. */
+    @Test
+    fun times() {
+        assertEquals("07:05", FormTimes.raw(7, 5))
+        assertEquals("19:30", FormTimes.shown("19:30", clock24 = true, Locale.UK))
+        assertNull(FormTimes.shown("soon", clock24 = true, Locale.UK))
+        assertNull(FormTimes.time(null))
+    }
+}

@@ -1,0 +1,220 @@
+/**
+ * Manual Review - Pending
+ */
+package com.mtwabpin.kolahal.ui.widgets
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.ActionIcon
+import com.mtwabpin.kolahal.terminal.ActionPlace
+import com.mtwabpin.kolahal.terminal.CardMenu
+import com.mtwabpin.kolahal.terminal.LogAction
+import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.widgets.WidgetButton
+import com.mtwabpin.kolahal.widgets.WidgetTap
+
+/**
+ * What a card's menus need ([CardMenu]): [open] shows a menu in the long-press sheet, [arrange]
+ * opens Arrange widgets with the card chosen, and [run] does an entry as a tap on the card does
+ * (one with a form opens its sheet). The card gives them to its content ([LocalCardMenus]); where
+ * the card takes no touches (the Widgets screen) there are none.
+ */
+@Immutable
+internal class CardMenus(
+    val open: (CardMenu) -> Unit,
+    val arrange: () -> Unit,
+    val run: (WidgetTap) -> Unit,
+)
+
+/** The card's menus ([CardMenus]), for a row or an event with a menu of its own. Null where the card takes no touches. */
+internal val LocalCardMenus = compositionLocalOf<CardMenus?> { null }
+
+/**
+ * The card's own tap, for a part of it that takes the press for its menu but has no tap of its own
+ * (a row with a menu and no tap): a tap there is a tap on the card. Null where the card has none.
+ */
+internal val LocalCardTap = compositionLocalOf<(() -> Unit)?> { null }
+
+/** A menu's words and what it does. Pure, so the unit tests check it. */
+internal object WidgetMenus {
+    /** The last action of every menu: what a long-press on the card does without one. */
+    const val ARRANGE = "Arrange widgets"
+
+    /** What a screen reader hears a long-press on a part with a menu do. */
+    const val OPEN_LABEL = "open menu"
+
+    /** What a screen reader hears a long-press without a menu do, as it always did. */
+    const val ARRANGE_LABEL = "arrange widgets"
+
+    /** The group the entries are chips in, in the long-press sheet: no heading, as the title names what was pressed. */
+    private val GROUP = ActionPlace.Group("menu", "")
+
+    /**
+     * [entry]'s words in a menu: its label (else its arguments), with "…" after it when its form
+     * asks for values first ("Rename…"), as menus say it. A confirmation (a form with no fields)
+     * and an entry without a form keep their label as it is.
+     */
+    fun words(entry: WidgetTap): String {
+        val label = entry.label?.takeIf { it.isNotBlank() } ?: entry.args ?: entry.url.orEmpty()
+        val asks = entry.form?.fields?.isNotEmpty() == true
+        return if (asks && !label.endsWith("…") && !label.endsWith("...")) "$label…" else label
+    }
+
+    /**
+     * The long-press sheet's actions for [menu]: its entries as chips, those with `danger` red and
+     * last ([com.mtwabpin.kolahal.terminal.MenuLayout]), then [ARRANGE] on a line of its own. A tap on an entry
+     * gives it to [run]; Arrange widgets calls [arrange].
+     */
+    fun actions(menu: CardMenu, run: (WidgetTap) -> Unit, arrange: () -> Unit): List<LogAction> =
+        menu.entries.map { entry ->
+            LogAction(words(entry), destructive = entry.danger, place = GROUP) { run(entry) }
+        } + LogAction(ARRANGE, icon = ActionIcon.Drawable(R.drawable.ic_widgets), run = arrange)
+
+    /**
+     * What a screen reader offers on a part with [menu], in the sheet's order: each entry's words
+     * with the entry, then [ARRANGE] with null.
+     */
+    fun spoken(menu: CardMenu): List<Pair<String, WidgetTap?>> {
+        val (danger, rest) = menu.entries.partition { it.danger }
+        return (rest + danger).map { words(it) to it } + (ARRANGE to null)
+    }
+}
+
+/** A custom action for a screen reader for each entry of [menu] and Arrange widgets ([WidgetMenus.spoken]). */
+internal fun Modifier.menuActions(menu: CardMenu, menus: CardMenus): Modifier = semantics {
+    customActions = WidgetMenus.spoken(menu).map { (words, entry) ->
+        CustomAccessibilityAction(words) {
+            if (entry != null) menus.run(entry) else menus.arrange()
+            true
+        }
+    }
+}
+
+/**
+ * The press of a part of a card that has its own [tap], a [menu], or both: a row or an event. It
+ * takes the press before the card does.
+ * - A tap is its [tap], else the card's ([LocalCardTap]).
+ * - A long-press opens its menu ([CardMenus.open]). Without one, it hands the long-press on to the
+ *   card ([LocalCardLongPress]): Arrange widgets, or the card's own menu.
+ * - A screen reader has the menu's entries and Arrange widgets as actions ([menuActions]).
+ * Nothing for a part with neither, or where nothing takes taps ([onTap] null).
+ */
+@Composable
+internal fun Modifier.partPress(
+    tap: WidgetTap?,
+    menu: CardMenu?,
+    onTap: ((WidgetTap) -> Unit)?,
+    role: Role = Role.Button,
+): Modifier {
+    val cardLongPress = LocalCardLongPress.current
+    val menus = LocalCardMenus.current
+    val cardTap = LocalCardTap.current
+    val shown = menu?.takeIf { it.entries.isNotEmpty() && menus != null }
+    if (onTap == null || (tap == null && shown == null)) return this
+    val longPress: (() -> Unit)? = if (shown != null && menus != null) {
+        { menus.open(shown) }
+    } else cardLongPress
+    return this
+        .combinedClickable(
+            onClickLabel = tap?.label,
+            role = role,
+            onLongClickLabel = when {
+                shown != null -> WidgetMenus.OPEN_LABEL
+                longPress != null -> WidgetMenus.ARRANGE_LABEL
+                else -> null
+            },
+            onLongClick = longPress,
+            onClick = { if (tap != null) onTap(tap) else cardTap?.invoke() },
+        )
+        .then(if (shown != null && menus != null) Modifier.menuActions(shown, menus) else Modifier)
+}
+
+/**
+ * The card's button ([com.mtwabpin.kolahal.widgets.WidgetBase.button]) and what a tap on it does: the
+ * card's [onTap], which runs its action as any tap does. Null [onTap] where the card takes no taps
+ * (the Widgets screen): the button is drawn and does nothing.
+ */
+@Immutable
+internal class CardButtonSlot(val button: WidgetButton, val onTap: ((WidgetTap) -> Unit)?)
+
+/** The card's button, for the content's name line ([NameLine]). Null on a card without one. */
+internal val LocalCardButton = compositionLocalOf<CardButtonSlot?> { null }
+
+/** The test tag of the card's button. */
+internal const val CARD_BUTTON_TAG = "card-button"
+
+/**
+ * The card's button: a round tonal icon button, 40 dp, that takes touches over 48 dp. Its icon is
+ * drawn as the card draws icons ([WidgetIconText]); a screen reader hears its action's label. Where
+ * the card takes no taps it is the same circle, without the button.
+ */
+@Composable
+internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
+    val tap = slot.button.tap
+    val onTap = slot.onTap
+    val colors = IconButtonDefaults.filledTonalIconButtonColors()
+    val icon = @Composable {
+        WidgetIconText(slot.button.icon, MaterialTheme.typography.titleMedium, colors.contentColor, size = 24.dp)
+    }
+    if (onTap == null) Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(colors.containerColor),
+        contentAlignment = Alignment.Center,
+    ) { icon() }
+    // Its label shows above it on a long-press, as the app's other icon buttons' do.
+    else Labeled(tap.label.orEmpty(), modifier) {
+        FilledTonalIconButton(
+            onClick = { onTap(tap) },
+            shapes = IconButtonDefaults.shapes(),
+            colors = colors,
+            modifier = Modifier
+                .semantics { contentDescription = tap.label.orEmpty() }
+                .testTag(CARD_BUTTON_TAG),
+        ) { icon() }
+    }
+}
+
+/**
+ * The card's name over a large list or text ([CardName]), with the card's [badge] ([BadgedLine],
+ * in [role]) and, at the line's end, the card's button ([CardButton]) when it has one. With the
+ * button the badge follows the name, and the line is as tall as the button.
+ */
+@Composable
+internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier) {
+    val button = LocalCardButton.current
+    if (button == null) {
+        if (badge != null) BadgedLine(badge, role, modifier) { CardName() } else CardName(modifier)
+        return
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            if (badge != null) BadgedLine(badge, role, end = false) { CardName() } else CardName()
+        }
+        CardButton(button)
+    }
+}
