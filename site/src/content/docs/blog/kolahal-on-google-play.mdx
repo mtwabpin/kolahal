@@ -1,0 +1,167 @@
+---
+title: "Kolahal is on Google Play"
+description: "Kolahal, a touch optimized terminal style launcher extensible with scripts and shaders, is on Google Play for everyone. A walk through the app: typing to open apps, the app selector, commands, scripts, widgets, widgets from scripts and shaders."
+date: 2026-12-07
+prev: false
+next: false
+---
+
+import Shots from '../../../components/Shots.astro';
+
+[Kolahal](/) is on Google Play for everyone, as **Kolahal - Terminal Launcher**. It is a touch optimized terminal style launcher, extensible with scripts and shaders. This post walks through it part by part, in the order you meet them: typing to open an app, the app selector, commands, scripts that add commands of your own, widgets, widgets from scripts, and shaders. The [release notes](https://github.com/mtwabpin/kolahal/releases) have every change of every version.
+
+## Type to open an app
+
+Home is a terminal: a log of what you ran, and a prompt at the bottom. To open an app, type part of its name and press Enter. Kolahal opens the best match: an app whose name matches exactly, the only app that matches, or the top match when it starts with what you typed. Otherwise it shows the matching apps, and you tap one.
+
+```sh title="At the prompt"
+maps
+```
+
+While you type, the suggestions sit right above the prompt, the best match nearest your thumb. When Enter would open it, its row is marked with ⏎, so you know what Enter does before you press it. `apps` lists every app as a chip with its icon; long-press one for its shortcuts, **App info**, **Favorite**, **Hide** and **Uninstall**.
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/typing.webp", alt: "Home in the Rose Pine theme with ma typed at the prompt: above it the apps that match and the maps command, Maps at the bottom marked with the Enter sign, and the keyboard up." },
+	]}
+/>
+
+Home can also be drawn on a character grid, like a real terminal: the **TTY** home style, text only, in the font and colors you pick.
+
+## The app selector
+
+Typing isn't the only way. The **app selector** opens apps with one thumb, without the keyboard. Small letters sit along one edge of the log, one for each letter that has apps. Touch them, and a list of all your apps slides in on the other side of the screen. Slide along the edge to a letter, and its apps line up with your thumb; slide onto one and lift to open it. Lift on the edge instead, and the list stays open for a tap.
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/selector.webp", alt: "The app selector while sliding: a bubble with M beside the thumb on the right edge, and on the left the list of apps, with Maps and Messages larger." },
+	]}
+/>
+
+The first-run tour turns it on and picks the edge, right or left. **Settings → App selector** changes it later.
+
+## Commands
+
+The prompt runs commands, and every answer stays in the log as a line. `help` lists them all in sections. A few to start with:
+
+```sh title="At the prompt"
+= 100 usd in eur
+date tokyo new york
+todo call the bank
+remind 6pm water the plants
+```
+
+The prompt is a calculator and a unit and currency converter. `date` shows the time in other places; `todo`, `note` and `remind` keep your lists and reminders; `torch`, `wifi` and `media` control the phone; `usage` shows screen time; `feed` reads RSS. As you type a command, the suggestions show what can come next: its options, app names, contacts, your earlier searches.
+
+A line in the log is something you can use. Tap it for its main action, such as opening a link or ticking a todo; long-press it to copy, share, star it or run it again. Swipe it one way to copy it and the other way to delete it. `alias m = open maps` makes a word of your own, and a [gesture](/guides/gestures/), such as a double tap on the empty prompt, can run any command.
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/commands.webp", alt: "The log with four answers: 100 USD is 92.38 EUR, the time in Tokyo and New York, the todo list with call the bank, and a reminder at 6 PM to water the plants." },
+	]}
+/>
+
+Notes, Todo, Usage and the Feeds page also open as windows of their own (`gui notes`, `gui feeds`), each with its card in Recents, so you can switch between them and home or put one beside another in split screen.
+
+## Scripts: commands of your own
+
+When a command you want isn't there, a script adds it. Scripts are small programs in **Lua 5.4** or **JavaScript**, with the same [API](/scripting/api/) in both. A script marked as a command runs by name, with arguments, like the commands that come with Kolahal. A script can also run on a timer, at set times, when you unlock the phone or when a notification arrives; it can print lines, post notifications, or keep a status line that you pin at the top of home.
+
+```sh title="At the prompt"
+script install weather
+weather Lisbon
+```
+
+The [library](/scripting/library/) has 38 ready-made scripts and 20 templates to start from; `script lib` lists them. [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) shares more, and `script get` lists and installs them. Each script runs in a sandbox, in a process of its own, and asks for what it uses: the internet, notifications, your calendar. Each of those is a switch you turn on.
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/library.webp", alt: "The Library screen: a search field, the chips Template 20, Widget 30 and Command 32, and scripts such as Air quality, Countdowns and Live cricket, each with an Install button." },
+	]}
+/>
+
+To write one, `script new` opens the editor with a template. The editor completes the API as you type and has the whole reference a tap away (`api`). When you save, it points out mistakes, such as a function the API doesn't have or an access the script didn't ask for, and an error in a run opens the editor at the line that failed. To have an AI assistant write it, `skill.md` copies a guide for it: paste that into the chat, say what you want, and paste the script it writes into the editor.
+
+```sh title="At the prompt"
+script new hello --cmd
+```
+
+## Widgets
+
+Swipe sideways from the log to the widgets pages, up to ten of them. They hold Kolahal's own widgets: Battery and network, Shortcuts (buttons for commands you pick), Now playing, Todos, Agenda, Reminders and Notes. Other apps' widgets go there too, and so do cards from your scripts.
+
+```sh title="At the prompt"
+widget add
+```
+
+Each card has its size, as small as a quarter of the page wide, its color and its look: **Plain**, **Tonal**, **Bold**, **Split**, **Shape** and a few that only some widgets have. Hold a widget, or an empty part of the page, to open **Arrange widgets**, where you move, resize and restyle them.
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/widgets-page.webp", alt: "A widgets page: the battery and network, the weather in Lisbon, three todos, Days since with two rows, the next reminders and the newest note." },
+	]}
+/>
+
+## Widgets from scripts
+
+A script can have a widget of its own: it says what to show, and Kolahal draws the card in your theme's colors and looks, like its own widgets. A card can be a number with a trend, a list, a chart, a progress ring, a countdown, a clock, buttons, switches or an agenda. The weather, a forecast, a habit tracker and Hacker News's top stories are in the library; twelve more, such as Days since, App time, Unlock times, Daily mood and Weight trend, are in kolahal-scripts.
+
+A card can also ask for what it needs, so you never type into the prompt to fill it. A tap on an action with a [form](/scripting/forms/) opens a sheet with its fields (text, a number, a date, a time, a choice, a switch or an app), and **Save** runs the script with the values. A card can have a **+** at the end of its title row, and a long-press on a card or a row can show a menu of its own, with **Arrange widgets** always last.
+
+Days since shows a list of things with the days since you last did each. The **+** adds a thing: what it is, the day you last did it and how often it is due. A thing already in the list says so as you type. A tap on a row sets it to today; a long-press on a row offers **Set a day**, **Due every**, **Rename** and **Remove**.
+
+```sh title="At the prompt"
+script get days-since
+```
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/days-since-add.webp", alt: "The Add a thing sheet over the widgets page: What is Went for a run, Last done is Today, Due every is 7 days, and the Add button is on.", caption: "A tap on +" },
+		{ file: "blog/kolahal-on-google-play/days-since-menu.webp", alt: "A long-press on the Haircut row of Days since: a sheet with Set a day, Due every, Rename and Remove in red, and Arrange widgets on a line of its own.", caption: "A long-press on a row" },
+	]}
+/>
+
+`skill.md widgets` copies the guide for writing widgets with an AI assistant, forms included.
+
+## Shaders
+
+On Android 13 and newer, a shader can draw over home and its full-screen screens. 56 come with Kolahal:
+
+- looks for the text, such as an old CRT, e-paper or graph paper;
+- scenes behind it: rain, snowfall, mountains in mist, a pond under a low moon, woods with fireflies at night, a meadow at dusk, cherry blossom;
+- scenes drawn from your day, such as a candle that burns down as you spend today's screen time;
+- one-offs that play once and go, such as hearts, which can also play when a notification has a word you choose.
+
+```sh title="At the prompt"
+shader woods
+```
+
+`shader off`, or two fingers held still on the screen for a second, always turns one off. The **Shaders** tab has them all with previews; `shaders` opens it. A scene can also be your phone's live wallpaper, behind any launcher:
+
+```sh title="At the prompt"
+wallpaper shader pond
+```
+
+<Shots
+	items={[
+		{ file: "blog/kolahal-on-google-play/woods.webp", alt: "Home over the woods scene at night: tall trunks in mist and fireflies between them, over the weather in Lisbon and a reminder." },
+	]}
+/>
+
+Shaders are written in AGSL, Android's shading language. You can edit any of them in the editor, write your own, or get shared ones with `shader get`; `skill.md shaders` copies the guide for writing them with an AI assistant.
+
+## Privacy
+
+Kolahal has no account, no ads and no analytics, and sends nothing to its developer. Your log, notes, todos, scripts and settings stay on your phone, and back up to one file that you keep. Crash reports stay on the phone until you choose to share one.
+
+Kolahal asks for access only when you use what needs it, and says what it is for first: usage access for screen time, notification access for notifications in the log, display over other apps for a one-off shader over the app in front. `allow` lists each permission and whether it is allowed. [Privacy](/reference/privacy/) says what each permission is for and what leaves the device.
+
+## Getting it
+
+Install **Kolahal - Terminal Launcher** from [Google Play](https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal). It needs Android 9 or newer. The Play build leaves out calls in the log, `update` and the Assistant, and finds people with Android's contact picker. [First run & setup](/getting-started/setup/) helps you make it your home app.
+
+Kolahal is free software under the GPL v3, and its [source is on GitHub](https://github.com/mtwabpin/kolahal). It is developed with AI assistance, and the developers review every change except the tests. Keep a [backup](/guides/backup/), and [report](https://github.com/mtwabpin/kolahal/issues/new/choose) what you find.
+
+Thanks to everyone who tested Kolahal on Google Play.
+
+Kolahal works with the work profile and private space too: their apps sit in your list, badged, and `apps work` shows the work apps alone. A locked private space shows nothing of what is in it. [Work profile & private space](/guides/profiles/) has the details.
