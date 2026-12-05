@@ -152,4 +152,35 @@ class WidgetFormsCardTest {
         compose.sheetAction("Rename…").performClick()
         compose.runOnIdle { assertEquals(listOf(rename), ran.toList()) }
     }
+
+    /**
+     * The button keeps the name line 40 dp tall where the card takes taps, as on Arrange widgets: a
+     * 4x2 card 190 dp tall shows two of three rows, then "+1 more". With Material's 48 dp minimum the
+     * line grew, and the widgets page showed one row and "+2 more" over an empty card.
+     */
+    @Test
+    fun theButtonLeavesTheListItsRows() {
+        val three = WidgetSpec.Rows(
+            spec.base,
+            spec.items + WidgetSpec.Row("Called mum", detail = "5 days ago", menu = listOf(rename)),
+        )
+        compose.setContent {
+            KolahalTheme {
+                Box(Modifier.width(320.dp)) {
+                    WidgetCard(
+                        title = "Days since",
+                        height = 190.dp,
+                        spec = three,
+                        note = null,
+                        description = "Days since",
+                        onLongClick = {},
+                        onTap = {},
+                    )
+                }
+            }
+        }
+        compose.waitForNode(hasContentDescription("Add"))
+        compose.onNode(hasText("Haircut"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("+1 more"), useUnmergedTree = true).assertExists()
+    }
 }
