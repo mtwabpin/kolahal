@@ -161,6 +161,9 @@ folder of its own, so nothing reaches an older Kolahal.
 
 Kolahal is in a closed test on Google Play until Google approves it for production. Then, in order:
 
+0.5.33 has steps 3 and 4 done on its branch, with =PUBLISH_APKS= on: push it to master and tag it only after
+step 2, or the website and the release notes send people to a store page they can't install from yet.
+
 1. Google approves production access in Play Console.
 2. In Play Console, promote the closed test's release to production and roll it out. Wait until the
    store page installs it for anyone.

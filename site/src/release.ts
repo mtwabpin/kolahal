@@ -14,15 +14,15 @@ export const PLAY_APK = `${DOWNLOAD}/kolahal-${VERSION}-play.apk`;
 export const RELEASES = `${REPO}/releases`;
 
 /**
- * Whether the site offers the APKs on GitHub. Off while Kolahal is in alpha testing on Google Play: the site
- * offers only the alpha test and the Play Store. Turn it on when Kolahal is public on Google Play, and the site
- * is back as it was: the APK buttons, sideloading, the Play Protect help, the full build next to the Play build,
- * `update` and the other download notes. Pages that change with it: `<name>.alpha.mdx` replaces `<name>.mdx`
+ * Whether the site offers the APKs on GitHub. On from 0.5.33, the release that follows Kolahal going public on
+ * Google Play: the APK buttons, sideloading, the Play Protect help, the full build next to the Play build,
+ * `update` and the other download notes. Off, the site offers only Google Play (as during the alpha test).
+ * Pages that change with it: `<name>.alpha.mdx` replaces `<name>.mdx`
  * while it is off (content.config.ts), and `<Downloads>` shows or hides a part of a page (components/Downloads.astro).
  *
  * To preview the other state without changing this file: `PUBLIC_DIRECT_DOWNLOADS=true pnpm build` (or `=false`).
  */
-const DIRECT_DOWNLOADS_ON = false;
+const DIRECT_DOWNLOADS_ON = true;
 
 const override = import.meta.env.PUBLIC_DIRECT_DOWNLOADS;
 export const DIRECT_DOWNLOADS: boolean = override === 'true' ? true : override === 'false' ? false : DIRECT_DOWNLOADS_ON;
@@ -45,7 +45,7 @@ export const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.mtw
  *
  * To preview the other state without changing this file: `PUBLIC_PLAY_PUBLIC=true pnpm build` (or `=false`).
  */
-const PLAY_PUBLIC_ON = false;
+const PLAY_PUBLIC_ON = true;
 
 // process.env too: astro.config.mjs reads this file as well, and its import.meta.env has no PUBLIC_ values.
 const playOverride = import.meta.env.PUBLIC_PLAY_PUBLIC ?? process.env.PUBLIC_PLAY_PUBLIC;

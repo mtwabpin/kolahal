@@ -30,9 +30,9 @@ permissions:
   id-token: write
 
 env:
-  # Off until Kolahal is public on Google Play: people install it from there. The APKs are still built
-  # and checked. Turn it on together with DIRECT_DOWNLOADS_ON in site/src/release.ts.
-  PUBLISH_APKS: 'false'
+  # On from 0.5.33: the release has both APKs, which the website's buttons point at. Off, the APKs are
+  # still built and checked but not published. It goes with DIRECT_DOWNLOADS_ON in site/src/release.ts.
+  PUBLISH_APKS: 'true'
   # Where the release notes and the Discord post send people for Google Play: the closed test, or the Play
   # Store page once Kolahal is public there. Which one follows PLAY_PUBLIC_ON in site/src/release.ts, the
   # website's switch, read in the first check below: flipping that one line changes both.
