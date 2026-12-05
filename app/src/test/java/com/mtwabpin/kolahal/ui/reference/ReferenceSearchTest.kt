@@ -54,9 +54,57 @@ class ReferenceSearchTest {
         assertTrue(found.widgets.all { it.code(ScriptLang.LUA).contains("store") })
         assertEquals(emptyList<String>(), found.icons)
         assertEquals(
-            found.functions.size + found.directives.size + found.widgets.size + found.logs.size,
+            found.functions.size + found.directives.size + found.widgets.size + found.forms.size + found.logs.size,
             found.count
         )
+    }
+
+    /** The Forms tab follows Widgets, and every entry is under one of its groups, each group with entries. */
+    @Test
+    fun theFormsTabFollowsWidgetsAndEachEntryIsInAGroup() {
+        val tabs = ReferenceSearch.Tab.entries
+        assertEquals(tabs.indexOf(ReferenceSearch.Tab.WIDGETS) + 1, tabs.indexOf(ReferenceSearch.Tab.FORMS))
+        assertEquals("Forms", ReferenceSearch.Tab.FORMS.label)
+        val groups = ReferenceForms.groups.map { it.first }
+        assertEquals(groups.distinct(), groups)
+        assertTrue(ReferenceForms.entries.all { it.group in groups })
+        assertTrue(groups.all { g -> ReferenceForms.entries.any { it.group == g } })
+        assertTrue(ReferenceForms.entries.all { it.doc.isNotBlank() && it.lua.isNotBlank() && it.js.isNotBlank() })
+    }
+
+    /** Each of the seven field kinds has its line, written in both languages with its kind. */
+    @Test
+    fun eachFieldKindHasALine() {
+        val kinds = ReferenceForms.entries.filter { it.group == ReferenceForms.KINDS }
+        assertEquals(com.mtwabpin.kolahal.widgets.FormField.KINDS, kinds.map { it.name })
+        for (k in kinds) {
+            assertTrue(k.name, "kind = \"${k.name}\"" in k.code(ScriptLang.LUA))
+            assertTrue(k.name, "kind: \"${k.name}\"" in k.code(ScriptLang.JS))
+        }
+    }
+
+    /** The tab names the API a form uses: form.error and event.values, a card's button and menu. */
+    @Test
+    fun theFormsTabNamesItsApi() {
+        val names = ReferenceForms.entries.map { "${it.group} ${it.name}" }
+        for (n in listOf("The run form.error", "The run event.values", "Card button", "Card menu", "Action danger", "Action form")) {
+            assertTrue(n, n in names)
+        }
+        for (lang in ScriptLang.entries) {
+            val code = ReferenceForms.example(lang)
+            assertTrue("form.error(" in code && "event.values" in code && "notIn" in code)
+        }
+    }
+
+    /** A search finds a form's entries by their name, code and line, in the script's language. */
+    @Test
+    fun formEntriesAreFound() {
+        assertTrue("notIn" in ReferenceSearch.find("notIn", ScriptLang.LUA).forms.map { it.code(ScriptLang.LUA) }.joinToString())
+        assertEquals(listOf("form.error"), ReferenceSearch.find("form.error message", ScriptLang.JS).forms.map { it.name })
+        assertEquals(listOf("date"), ReferenceSearch.find("pick a day", ScriptLang.LUA).forms.map { it.name })
+        // Lua's `=` and JavaScript's `:`.
+        assertTrue(ReferenceSearch.find("decimals =", ScriptLang.LUA).forms.isNotEmpty())
+        assertTrue(ReferenceSearch.find("decimals:", ScriptLang.JS).forms.isNotEmpty())
     }
 
     /** Every word must be found, in any case, and each can be in another field: the name, the line, the code. */

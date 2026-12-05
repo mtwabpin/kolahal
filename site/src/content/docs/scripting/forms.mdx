@@ -1,0 +1,419 @@
+---
+title: Forms
+description: "Ask for values in a sheet before a script runs: the fields, the card's button, menus, event.values and form.error."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A form is the values an action needs before it runs. You add it to an action as `form`, beside
+`args`. A tap on that action opens a sheet that Kolahal draws, with the form's fields. On **Save**
+the script runs with the action's `args`, as for a tap without a form, and the values in
+[`event.values`](#eventvalues).
+
+The script describes the form; Kolahal draws it. Every form looks and works the same, in both home
+styles: a Material 3 sheet from the bottom of the screen, its button at the bottom. The script
+never draws fields itself.
+
+Forms need Kolahal 0.5.33. A script that uses one has `@requires 0.5.33`.
+
+## Where a form goes
+
+Any action that runs the script can have a form:
+
+- a card's `tap`, a `list` row's `tap`, a button of a `buttons` card, an agenda event's `tap`
+  ([Taps](/scripting/api/#taps));
+- the card's [button](#the-cards-button), at the end of its title row;
+- an entry of a [menu](#menus) on a card, a row or an event;
+- a [button under a log line](/scripting/api/#buttons) (`ctx.actions`): the sheet opens over the log.
+
+A link (`url`) and a switch of a `toggles` card take no form.
+
+Commands you type stay as they are. A form only gives the script the same values without the
+prompt. Keep the code that does the work in one function, and call it from the typed command and
+from the form's run.
+
+## The action
+
+An action with a form has these fields:
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `args` | text, up to 200 | Needed with a form. The script runs with these arguments on Save. |
+| `label` | text, up to 24 | What a screen reader says, the entry's words in a menu, and the sheet's title when the form has none. |
+| `form` | a form | The fields to fill in before the run. |
+| `danger` | true or false | The action removes something: its menu entry and its form's button are in the error color. |
+
+A form is `{ title, button, fields }`. All three are optional.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 40 | The sheet's title. Without it: the action's `label`, else "Save". |
+| `button` | text, up to 16 | The button that saves. Without it: "Save". |
+| `fields` | a list of fields, none to 6 | The fields, in order. |
+
+- A form with no fields is a confirmation: its title and its button, such as "Remove Haircut?" and
+  **Remove**.
+- A form whose only field is a `choice` has no button: a tap on a choice saves it. Five moods on a
+  card are two taps away: one on the card, one on the mood.
+
+## The card's button
+
+`button = { icon, tap }` on a card puts one icon button at the end of its title row. Use it for the
+card's main input: Add a thing, Add a habit.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `icon` | an [icon](/scripting/api/#icons) name, or text up to 4 characters | Needed. What the button shows. |
+| `tap` | an action | Needed. What it does, with or without a form. Its `label` is needed: it is what a screen reader says. |
+
+The button is for the kinds whose card has a title row: `list` and `text`. It shows where the card
+draws that row, on a large card in the Plain and Tonal looks. The button's action is also the first
+entry of the card's long-press menu, so a small card or another look still reaches it. Other kinds,
+such as `stat` or `progress`, use their `tap` for their main input.
+
+A card with nothing in it can say what to do with its `empty` text, such as "Nothing yet. Tap + to
+add one", so a new card never asks you to type.
+
+## Menus
+
+`menu` is a list of up to 6 actions. It can be on the card, on a `list` row or on an `agenda`
+event. Each entry is `{ label, args, form, danger }` or `{ label, url }`; `label` is needed.
+
+- A long-press on a row or an event with a menu opens the long-press sheet with the row's words on
+  top, then its entries, then **Arrange widgets**, always last.
+- A long-press elsewhere on a card with a menu, or with a [button](#the-cards-button), shows the
+  card's menu the same way: the button's action first, then the menu's entries.
+- Without a menu, a long-press opens **Arrange widgets** at once.
+- An entry with `danger = true` is in the error color. Put it last.
+- An entry with `args` runs the script, after its form when it has one. An entry with `url` opens
+  the link.
+
+## The field kinds
+
+Every field has these:
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `name` | letters, digits and `_`, up to 24, starting with a letter or `_` | Needed. The value's name in `event.values`. Each name once in a form. |
+| `kind` | `text`, `number`, `date`, `time`, `choice`, `switch` or `app` | Needed. What the field is. |
+| `label` | text, up to 24 | The words over the field. Without it: the name. |
+| `value` | as the kind takes | What the field starts with. |
+| `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". |
+
+| Kind | What you see | What the script gets | Settings |
+| --- | --- | --- | --- |
+| `text` | one line, the keyboard up | the text, without spaces around it | `max` (up to 200, 80 without it), `hint` (up to 60), `notIn` |
+| `number` | the number keyboard, the unit after the field | a number | `min`, `max`, `decimals` (0 to 6, 0 without it), `unit` (up to 8) |
+| `date` | Today and Yesterday as chips, and Pick a day… for the calendar | `"2026-12-05"` | `min`, `max` |
+| `time` | the time picker, in the clock's 12 or 24-hour form | `"07:30"` | none |
+| `choice` | chips, one picked; in the GUI style each may have an icon | the picked choice's value | `choices` |
+| `switch` | a switch | `true` or `false` | none |
+| `app` | Pick an app: your apps, as the app list shows them | the app's package name | none |
+
+### text
+
+- `hint` shows in the empty field: `"Watered the plants"`.
+- `max` is how many characters the field takes.
+- `notIn` is a list of texts the value must not match, up to 200. The match ignores capitals and
+  extra spaces, so "haircut " matches "Haircut". The field then says "Already in the list". Give it
+  the names in your list, so the same thing can't be added twice.
+
+### number
+
+- `decimals` is how many digits may follow the point. With 0, the script gets a whole number, and
+  the field says "Whole numbers only" for "2.5".
+- `min` and `max` hold the range: "From 1 to 3650", "At least 1", "At most 3650".
+- `unit` shows after the field: `"kg"`, `"days"`.
+
+### date
+
+- `value`, `min` and `max` are a day, `"2026-12-05"`, or `"today"`: the phone's day when the sheet
+  opens. `max = "today"` keeps the future out.
+- The field says "Not a valid date", "Not before 2 Nov 2026" or "Not after today".
+
+### time
+
+- `value` is a time, `"07:30"`. The picker shows the clock's 12 or 24-hour form
+  ([`clock.24h`](/reference/config/)); the script gets 24-hour time.
+
+### choice
+
+- `choices` is 1 to 12 choices: words, `{ "good", "fine", "bad" }`, or tables
+  `{ value, label, icon }`. `value` is what the script gets; `label` (up to 24) is on the chip,
+  `value` without it; `icon` is an [icon](/scripting/api/#icons) name or an emoji, shown in the GUI
+  style.
+- `value` on the field picks a choice to start with.
+
+### switch
+
+- `value` is `true` or `false`, `false` without it. A switch is never empty, so it is never needed.
+
+### app
+
+- The sheet lists your apps as the app list shows them. The script gets the package name you
+  picked, such as `"org.example.maps"`.
+- It needs no access switch: you picked the one app, as a contact picker hands one contact to an
+  app.
+
+## event.values
+
+A form's run is a run that a tap starts: `event.name` is `"action"`, `event.label` is the action's
+`label`, `event.widget` is `true` on a card, and `args` holds the action's arguments.
+`event.values` holds the values by field name:
+
+```lua
+{ what = "Watered the plants", since = "2026-12-05", every = 30 }
+```
+
+- A `text` is the text without spaces around it.
+- A `number` is a number: a whole number when `decimals` is 0.
+- A `date` is `"2026-12-05"`, a `time` `"07:30"`.
+- A `choice` is the picked choice's `value`.
+- A `switch` is `true` or `false`.
+- An `app` is a package name.
+- An optional field left empty is absent: `nil` in Lua, `undefined` in JavaScript.
+
+`event.values` is absent in every other run: a typed command, a tap without a form.
+
+## form.error(message, field?)
+
+Some things only the script can check: the list is full, there is no such repository. `form.error`
+refuses the values:
+
+```lua
+if #list >= 12 then return form.error("The list has 12 things already") end
+if not found then return form.error("No such repository", "repo") end
+```
+
+- In a form's run, the sheet stays open with the message under the field named `field`, or under
+  the title without one, and with the values filled in. Save is on again.
+- In any other run, such as a typed command, it adds the message to the log as an error line. So
+  code that a typed command shares with a form says the same thing either way.
+- Return after it: the rest of the run still runs.
+
+## What happens on Save
+
+1. Kolahal checks the fields: empty, too long, out of range, not a real day, `notIn`. Save stays off
+   until they pass, and each field says what is wrong.
+2. The script runs with the action's `args`, `event.name` `"action"`, `event.label`, and
+   `event.values`.
+3. The button shows it is working. When the run ends, the sheet closes, and the card shows the
+   run's `widget.show`.
+4. If the run calls `form.error(message, field?)`, the sheet stays, with the message under that
+   field (or under the title), and your values. Save is on again.
+5. If the run fails, the sheet stays and says "Failed:" with the error's first line. The log has
+   the rest.
+6. If the run takes more than 10 seconds (a slow network), the sheet closes and the run goes on.
+   The card and the log show its result, as for a tap.
+7. Back, or a tap above the sheet, closes it and runs nothing.
+
+The values reach only this script, as typed arguments do. A form's run isn't held by the 2-second
+gate of taps: the sheet can't be saved twice.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| A form's `title` | 40 characters |
+| A form's `button` | 16 characters |
+| A form's `fields` | 6 |
+| A field's `name` | 24 characters: letters, digits and `_` |
+| A field's `label` | 24 characters |
+| A `text`'s `max` | 200 characters; 80 without it |
+| A `text`'s `hint` | 60 characters |
+| A `text`'s `notIn` | 200 texts |
+| A `number`'s `decimals` | 0 to 6 |
+| A `number`'s `unit` | 8 characters |
+| A `choice`'s `choices` | 1 to 12 |
+| A menu | 6 entries |
+| How long the sheet waits for the run | 10 seconds |
+
+A text over its limit is cut, with "…" at its end, as in the rest of a widget.
+
+## Mistakes
+
+A form that can't work is an error in the script, so the card never has a form that does nothing:
+
+- a `kind` that isn't one of the seven; the error lists them;
+- a field without a `name`, a name with other characters, or two fields with one name;
+- more than 6 fields, more than 12 choices or none, or more than 6 entries in a menu;
+- a `form` on an action with `url`, or on a switch;
+- a menu entry without a `label`;
+- a `button` without an `icon` or a `tap`;
+- a field's `value` that its own checks refuse, such as 9 for a number from 1 to 5. A text's
+  `value` in its own `notIn` is not an error: the sheet says "Already in the list" under it;
+- an unknown field in a form or a field, as for the rest of a description.
+
+## An example
+
+Days since, cut short: a list of things with the days since each. The **+** adds a thing; a
+long-press on a row offers Set a day, Rename and Remove. A tap on a row sets it to today. The typed
+commands `add`, `set`, `rename` and `rm` keep working, and call the same functions.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Days since
+-- @widget list 4x2
+-- @requires 0.5.33
+
+local list = {}   -- { what, since }, kept one to a line as "2026-12-05 Watered the plants"
+for line in (store.get("list") or ""):gmatch("[^\n]+") do
+  list[#list + 1] = { since = line:sub(1, 10), what = line:sub(12) }
+end
+local function save()
+  local lines = {}
+  for i, t in ipairs(list) do lines[i] = t.since .. " " .. t.what end
+  store.set("list", table.concat(lines, "\n"))
+end
+
+local values = event and event.values
+local cmd, n = args[1], tonumber(args[2])
+if cmd == "add" then
+  local what = values and values.what or table.concat(args, " ", 2)
+  if #list >= 12 then return form.error("The list has 12 things already") end
+  list[#list + 1] = { what = what, since = values and values.since or os.date("%Y-%m-%d") }
+elseif cmd == "set" and list[n] then
+  list[n].since = values and values.day or args[3]
+elseif cmd == "tap" and list[n] then
+  list[n].since = os.date("%Y-%m-%d")
+elseif cmd == "rename" and list[n] and values then
+  list[n].what = values.what
+elseif cmd == "rm" and list[n] then
+  table.remove(list, n)
+end
+if cmd then save() end
+
+local names = {}
+for i, t in ipairs(list) do names[i] = t.what end
+
+local rows = {}
+for i, t in ipairs(list) do
+  local y, m, d = t.since:match("(%d+)-(%d+)-(%d+)")
+  local days = math.floor(os.difftime(os.time(), os.time{ year = y, month = m, day = d, hour = 0 }) / 86400)
+  local others = {}
+  for j, name in ipairs(names) do if j ~= i then others[#others + 1] = name end end
+  rows[i] = {
+    title = t.what, detail = "Since " .. t.since, trailing = days .. " d",
+    tap = { args = "tap " .. i, label = "Set to today" },
+    menu = {
+      { label = "Set a day", args = "set " .. i,
+        form = { title = t.what .. ": last done", fields = {
+          { name = "day", kind = "date", value = t.since, max = "today" } } } },
+      { label = "Rename", args = "rename " .. i,
+        form = { fields = { { name = "what", kind = "text", value = t.what, max = 80, notIn = others } } } },
+      { label = "Remove", args = "rm " .. i, danger = true,
+        form = { title = "Remove " .. t.what .. "?", button = "Remove" } },
+    },
+  }
+end
+
+widget.show{
+  title = "Days since", icon = "check", items = rows,
+  empty = "Nothing yet. Tap + to add one",
+  button = { icon = "add", tap = {
+    args = "add", label = "Add a thing",
+    form = { button = "Add", fields = {
+      { name = "what", kind = "text", label = "What", hint = "Watered the plants", max = 80, notIn = names },
+      { name = "since", kind = "date", label = "Last done", value = "today", max = "today" },
+    } },
+  } },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Days since
+// @widget list 4x2
+// @requires 0.5.33
+
+// { what, since }, kept one to a line as "2026-12-05 Watered the plants"
+const list = (store.get("list") || "").split("\n").filter(Boolean)
+  .map((line) => ({ since: line.slice(0, 10), what: line.slice(11) }));
+const save = () => store.set("list", list.map((t) => `${t.since} ${t.what}`).join("\n"));
+const pad = (n) => String(n).padStart(2, "0");
+const now = new Date();
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+const values = event && event.values;
+const [cmd, arg] = args;
+const t = list[Number(arg) - 1];
+if (cmd === "add") {
+  if (list.length >= 12) return form.error("The list has 12 things already");
+  list.push({ what: values ? values.what : args.slice(1).join(" "), since: values ? values.since : today });
+} else if (cmd === "set" && t) {
+  t.since = values ? values.day : args[2];
+} else if (cmd === "tap" && t) {
+  t.since = today;
+} else if (cmd === "rename" && t && values) {
+  t.what = values.what;
+} else if (cmd === "rm" && t) {
+  list.splice(Number(arg) - 1, 1);
+}
+if (cmd) save();
+
+const names = list.map((t) => t.what);
+
+const rows = list.map((t, i) => {
+  const days = Math.floor((Date.parse(today) - Date.parse(t.since)) / 86400000);
+  const others = names.filter((_, j) => j !== i);
+  const n = i + 1;
+  return {
+    title: t.what, detail: `Since ${t.since}`, trailing: `${days} d`,
+    tap: { args: `tap ${n}`, label: "Set to today" },
+    menu: [
+      { label: "Set a day", args: `set ${n}`,
+        form: { title: `${t.what}: last done`, fields: [
+          { name: "day", kind: "date", value: t.since, max: "today" }] } },
+      { label: "Rename", args: `rename ${n}`,
+        form: { fields: [{ name: "what", kind: "text", value: t.what, max: 80, notIn: others }] } },
+      { label: "Remove", args: `rm ${n}`, danger: true,
+        form: { title: `Remove ${t.what}?`, button: "Remove" } },
+    ],
+  };
+});
+
+widget.show({
+  title: "Days since", icon: "check", items: rows,
+  empty: "Nothing yet. Tap + to add one",
+  button: { icon: "add", tap: {
+    args: "add", label: "Add a thing",
+    form: { button: "Add", fields: [
+      { name: "what", kind: "text", label: "What", hint: "Watered the plants", max: 80, notIn: names },
+      { name: "since", kind: "date", label: "Last done", value: "today", max: "today" },
+    ] },
+  } },
+});
+```
+</TabItem>
+</Tabs>
+
+A log line's button takes a form the same way, as a table in `ctx.actions`:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+log("Battery at 92%", "Unplug the charger.", {
+  actions = {
+    { label = "Snooze…", args = "snooze", form = { button = "Snooze", fields = {
+      { name = "minutes", kind = "number", label = "For", unit = "min", min = 5, max = 720, value = 30 },
+    } } },
+  },
+})
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+log("Battery at 92%", "Unplug the charger.", {
+  actions: [
+    { label: "Snooze…", args: "snooze", form: { button: "Snooze", fields: [
+      { name: "minutes", kind: "number", label: "For", unit: "min", min: 5, max: 720, value: 30 },
+    ] } },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+The [library](/scripting/library/#templates) has a starting point in both languages:
+`template-widget-form` and `template-widget-form-js`.

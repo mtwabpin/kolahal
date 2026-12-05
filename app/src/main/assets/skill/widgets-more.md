@@ -45,6 +45,8 @@ The card's settings page also has its color (the script's or a role), its shape,
 
 ### When it runs, and what the card says
 
+Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` run's return value isn't logged: skip `log`. A failed `"widget"` run or tap leaves the content, with "Failed 10:42" on a large card. With no timer it runs only when seen or tapped. A widget can be placed up to 6 times, each with its own options; `@every`, `@at` and `@on` runs fill the first only.
+
 - A `"widget"` run comes only while the widgets page shows the card: when it has no content yet, or content older than `staleAfter` (checked each minute). After a failed run the next try waits `staleAfter` too. `refresh` runs it again every so many seconds while the card shows.
 - A card never runs twice at once; a run asked for meanwhile is dropped.
 - A card with no content yet shows a loading shape, then "Not loaded yet" after 20 s ("Waiting for network" offline).
@@ -55,7 +57,7 @@ The card's settings page also has its color (the script's or a role), its shape,
 
 - A tap with `args` runs the script with `event.name` `"action"`, `event.widget` true, `event.label` when the tap has a `label`, and `event.instance` on a further card. It counts as a run the user started.
 - One run each 2 seconds for a card: a second quick tap waits, then runs. A switch shows it is working and ignores taps meanwhile.
-- A long press on a card opens Arrange widgets, never the script.
+- A long press on a card opens Arrange widgets, never the script; on a card, row or event with a `menu`, it shows the menu, with Arrange widgets last.
 - With the script off, or without its `@widget` line, a tap opens Scripts.
 
 ### Mistakes it refuses
@@ -63,3 +65,7 @@ The card's settings page also has its color (the script's or a role), its shape,
 Each error starts with `widget:` and names the place: `widget: a stat widget has no field 'colour'; use kind, title, …`; `item 2 of items: …`; `… must be a time in seconds, not in milliseconds: divide it by 1000`; `items has 9 buttons: give 8 at most`. Also refused: more than 6 switches, an empty `items` of buttons or switches, `sides` other than 2.
 
 `widget.show` checks the description even when it returns false (no card placed, or access off), so `script run <name>` finds mistakes early. Code typed at the prompt can't fill a card.
+
+### Icons
+
+Kolahal's own names: sun, moon, cloud, rain, snow, storm, wind, fog, temp, drop, alarm, timer, clock, calendar, bell, home, work, lock, unlock, wifi, battery, bolt, torch, phone, dnd, person, people, mail, chat, quote, music, play, pause, news, book, feed, heart, star, check, flag, fire, leaf, trophy, ball, cricket, money, cart, chart, up, down, parcel, gift, car, bus, train, plane, walk, pin, globe, coffee, code, bug, link; or any Material Symbols Rounded name (`name.fill`: filled). Other lowercase words over 4 letters are errors.

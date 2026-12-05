@@ -26,14 +26,18 @@ object SkillText {
     /** The assets folder that holds the guides' pieces, one `.md` file each. */
     const val FOLDER = "skill"
 
-    /** The most characters a guide may have, so an assistant reads it in one go. */
+    /** The most characters the whole guide and the shaders guide may have, so an assistant reads each in one go. */
     const val MAX_CHARS = 40_000
+
+    /** The most characters the widgets guide may have: it holds the whole script API, widgets in depth and forms. */
+    const val MAX_CHARS_WIDGETS = 64_000
 
     /**
      * A guide: the word after `skill.md` that gives it ([word]; none for the whole guide), its
-     * [title], and its [pieces], the names of files in [FOLDER] without `.md`, in order.
+     * [title], and its [pieces], the names of files in [FOLDER] without `.md`, in order. [maxChars]
+     * is the most characters it may have.
      */
-    enum class Guide(val word: String?, val title: String, val pieces: List<String>) {
+    enum class Guide(val word: String?, val title: String, val pieces: List<String>, val maxChars: Int = MAX_CHARS) {
         ALL(
             null,
             "Writing scripts and shaders for Kolahal",
@@ -45,6 +49,7 @@ object SkillText {
                 "install-shader",
                 "scripts",
                 "widgets",
+                "widgets-in-full",
                 "screens",
                 "shaders",
                 "examples",
@@ -80,11 +85,13 @@ object SkillText {
                 "scripts",
                 "widgets",
                 "widgets-more",
+                "forms",
                 "screens",
                 "examples",
                 "examples-scripts",
                 "examples-widgets",
             ),
+            MAX_CHARS_WIDGETS,
         );
 
         /** What the user types for it: `skill.md`, `skill.md shaders`. */

@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -274,7 +275,7 @@ class EditorBarsTest {
         compose.onNodeWithTag("reference").assertExists()
     }
 
-    private fun tab(label: String) = compose.onNodeWithTag("tab $label").performClick()
+    private fun tab(label: String) = compose.onNodeWithTag("tab $label").performScrollTo().performClick()
 
     /** The list of the tab in view. */
     private fun list() = compose.onNodeWithTag("reference-list")
