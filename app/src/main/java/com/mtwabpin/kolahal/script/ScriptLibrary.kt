@@ -141,15 +141,16 @@ class ScriptLibrary(private val context: Context) {
     /**
      * Installs [entry] with its suggested timers, or updates it and keeps its own timers. It remembers
      * the installed text, so a later app update can tell "update available" from "you edited it".
+     * A new copy gets the notifications its header suggests (`@notify`) unless [notifications] is false.
      */
-    fun install(entry: Entry, followTimers: Boolean = false): Script {
+    fun install(entry: Entry, followTimers: Boolean = false, notifications: Boolean = true): Script {
         // A command script with a built-in's name could never run by that name.
         require(entry.name !in com.mtwabpin.kolahal.commands.CommandCatalog.RESERVED_NAMES) { "'${entry.name}' is a built-in command" }
         val repo = ScriptRepository.get(context)
         val code = code(entry)
         val existing = repo.byName(entry.name)
         val script = if (existing == null) {
-            repo.create(entry.name, entry.lang, code).also { s -> repo.applySuggested(s.id, code) }
+            repo.create(entry.name, entry.lang, code).also { s -> repo.applySuggested(s.id, code, notifications) }
         } else {
             if (existing.lang != entry.lang) throw IllegalStateException("a ${existing.lang.ext} script '${entry.name}' already exists")
             repo.saveCode(existing.id, code)
@@ -264,7 +265,8 @@ class ScriptLibrary(private val context: Context) {
 
     /**
      * Installs the scripts a new install starts with ([STARTING_SCRIPTS]), each with [install]: on,
-     * with what its header suggests. A name you already have a script for is left as it is, and a
+     * with the timers its header suggests but its notifications off, since nobody asked for them;
+     * the script's sheet turns them on. A name you already have a script for is left as it is, and a
      * name the library doesn't have is skipped. Home calls it on the first start only, so a script
      * you deleted or switched off stays that way. Returns the names it installed.
      */
@@ -274,7 +276,7 @@ class ScriptLibrary(private val context: Context) {
             val entry = entries.firstOrNull { it.name == name }
             if (entry == null || repo.byName(name) != null) false
             else {
-                install(entry)
+                install(entry, notifications = false)
                 true
             }
         }

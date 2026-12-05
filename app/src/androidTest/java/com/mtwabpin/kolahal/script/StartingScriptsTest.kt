@@ -62,13 +62,17 @@ class StartingScriptsTest {
 
     private fun entry() = library.entries.single { it.name == name }
 
-    /** The starting scripts are each the library's, switched on, with their notifications on and their text recorded. */
+    /**
+     * The starting scripts are each the library's, switched on, with their text recorded and their notifications off:
+     * nobody asked for them, though charge-reminder's header suggests them.
+     */
     @Test
     fun itInstallsChargeReminderSwitchedOn() {
         assertEquals(listOf(name), library.installStartingScripts())
         val s = repo.byName(name)!!
         assertTrue(s.enabled)
-        assertTrue(s.notify)
+        assertTrue(ScriptMeta.notifies(s.code))
+        assertFalse(s.notify)
         assertEquals(library.code(entry()), s.code)
         assertEquals(library.code(entry()), library.recorded(name))
         assertEquals(ScriptLibrary.State.INSTALLED, library.state(entry(), repo.all()))
@@ -109,9 +113,10 @@ class StartingScriptsTest {
         val vm = vms.terminal(app, firstStart = true)
         waitUntil("the tour") { vm.screen.value == Screen.ONBOARDING }
         waitUntil("$name installed, its text recorded") {
-            library.recorded(name) != null && repo.byName(name)?.notify == true
+            library.recorded(name) != null && repo.byName(name) != null
         }
         assertTrue(repo.byName(name)!!.enabled)
+        assertFalse(repo.byName(name)!!.notify)
     }
 
     /** A start that is not the first installs nothing. */

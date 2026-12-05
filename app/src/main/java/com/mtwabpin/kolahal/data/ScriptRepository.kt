@@ -352,12 +352,15 @@ class ScriptRepository private constructor(private val context: Context) {
         }
     }
 
-    /** Applies the timers and notifications that [code] suggests (`@every`, `@at`, `@notify`), for a script just added. */
-    fun applySuggested(id: Long, code: String) {
+    /**
+     * Applies the timers and notifications that [code] suggests (`@every`, `@at`, `@notify`), for a script just added.
+     * With [notifications] false, `@notify` is left out and the script's notifications stay off.
+     */
+    fun applySuggested(id: Long, code: String, notifications: Boolean = true) {
         ScriptMeta.every(code)
             ?.let { setInterval(id, it.coerceAtLeast(ScriptScheduler.MIN_INTERVAL_MIN)) }
         ScriptMeta.at(code).takeIf { it.isNotEmpty() }?.let { setAtTimes(id, it) }
-        if (ScriptMeta.notifies(code)) setNotify(id, true)
+        if (notifications && ScriptMeta.notifies(code)) setNotify(id, true)
     }
 
     /**
