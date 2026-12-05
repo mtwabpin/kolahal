@@ -1,6 +1,6 @@
 ---
 title: Script library
-description: The 56 ready-made Lua and JavaScript scripts bundled with Kolahal.
+description: The 58 ready-made Lua and JavaScript scripts bundled with Kolahal.
 ---
 
 import Cards from "../../../components/Cards.astro";
@@ -24,7 +24,7 @@ import webnumber from "../../../assets/widgets/webnumber-2x1.png";
 import football from "../../../assets/widgets/bold-kind-versus-2x2.png";
 import sun from "../../../assets/widgets/shape-kind-sky-2x2.png";
 
-Kolahal includes 56 ready-made scripts, 18 of them templates to start your own from. You can install one with a single tap in the script manager
+Kolahal includes 58 ready-made scripts, 20 of them templates to start your own from. You can install one with a single tap in the script manager
 (**Add script → From the library**), or from the prompt:
 
 ```sh
@@ -128,7 +128,7 @@ Some scripts keep a status line (weather, countdown, cricket and others). To sho
 pin the script: run `script pin weather`, or long-press the line.
 
 Twenty-four scripts have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and two [templates](#templates), each in Lua and in JavaScript, show how to make your own.
+and three [templates](#templates), each in Lua and in JavaScript, show how to make your own.
 
 None of the network scripts need an API key.
 
@@ -188,6 +188,8 @@ None of the network scripts need an API key.
 | [template-widget-js](#templates) | JS | | | |
 | [template-widget-list](#templates) | Lua | | daily 00:01 | |
 | [template-widget-list-js](#templates) | JS | | daily 00:01 | |
+| [template-widget-form](#templates) | Lua | | | |
+| [template-widget-form-js](#templates) | JS | | | |
 | [template-screen](#templates) | Lua | yes | | |
 | [template-screen-js](#templates) | JS | yes | | |
 
@@ -257,7 +259,8 @@ Twenty-four scripts have a [widget](/scripting/overview/#widgets): a card on the
   failed, the card says "Failed 10:42" and keeps its content.
 - A long-press on a card opens **Arrange widgets**. There you resize, move or remove it.
 - To make a widget of your own, start from a [template](#templates): **template-widget** shows a
-  number from the web, and **template-widget-list** is a checklist you tap.
+  number from the web, **template-widget-list** is a checklist you tap, and
+  **template-widget-form** asks for a row to add in a sheet.
 
 ## hn
 
@@ -817,6 +820,11 @@ and in JavaScript: the JavaScript one has `-js` at the end of its name.
   day, with a checkbox on each row (its `items` option lists the things). A tap on a row runs the
   script again, which ticks the row and fills the card again. Each new day starts with no ticks,
   and each placed widget keeps its own.
+- **template-widget-form** / **template-widget-form-js**: a widget that asks for values with a
+  [form](/scripting/forms/). The **+** in the card's title row opens a sheet with one text field,
+  and **Add** puts a row in the list; the field says "Already in the list" for a row it has. A
+  long-press on a row shows **Remove**, which asks first. The rows are kept in `store`. Needs
+  Kolahal 0.5.33.
 - **template-screen** / **template-screen-js**: a [screen of its own](/scripting/api/#screens),
   drawn with `tty.screen` on the character grid: a line of text, and a block that goes back and
   forth under it. A tap or Space changes the block's color, and Q closes the screen. Its comments

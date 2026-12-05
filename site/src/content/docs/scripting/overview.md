@@ -295,8 +295,8 @@ A script with no timer is a good widget. It runs only when you look at it or tap
 battery in the background.
 
 Widgets need Kolahal 0.5.8 or newer. Many [library](/scripting/library/#widgets) scripts have one,
-for example weather, hn and countdown. Two [templates](/scripting/library/#templates) are a start
-for your own: **template-widget** and **template-widget-list**.
+for example weather, hn and countdown. Three [templates](/scripting/library/#templates) are a start
+for your own: **template-widget**, **template-widget-list** and **template-widget-form**.
 
 ## Command scripts
 

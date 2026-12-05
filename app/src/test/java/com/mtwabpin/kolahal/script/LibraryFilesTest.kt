@@ -17,7 +17,7 @@ class LibraryFilesTest {
 
     @Test
     fun theyAreAllThere() {
-        assertEquals(56, files.size)
+        assertEquals(58, files.size)
     }
 
     /**

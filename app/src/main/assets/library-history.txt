@@ -282,6 +282,8 @@ template-timer-js.js e955a0fec12fc984
 template-timer.lua 0c68e84c129225a4
 template-timer.lua 5145a5c61ecd8c73
 template-timer.lua d9b29f717c37ae2c
+template-widget-form-js.js deeee4e544929cfd
+template-widget-form.lua 6bcea7d4be1ecbbd
 template-widget-js.js 7ff520d60c9bb3ee
 template-widget-js.js 88e92d287c4e4365
 template-widget-js.js 8d65fd8e8b778bad

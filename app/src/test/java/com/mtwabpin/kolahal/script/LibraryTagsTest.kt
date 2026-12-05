@@ -116,13 +116,13 @@ class LibraryTagsTest {
     fun theChipsOfTheLibrary() {
         assertEquals(
             mapOf(
-                TEMPLATE to 18,
-                WIDGET to 28,
+                TEMPLATE to 20,
+                WIDGET to 30,
                 COMMAND to 32,
                 TIMER to 26,
                 EVENT to 4,
                 INTERNET to 30,
-                OFFLINE to 26
+                OFFLINE to 28
             ),
             LibraryTags.counts(library, emptyList()),
         )
@@ -157,7 +157,7 @@ class LibraryTagsTest {
             library.filter { it.title.startsWith("Template") }.map { it.name },
             named(TEMPLATE)
         )
-        assertEquals(18, named(TEMPLATE).size)
+        assertEquals(20, named(TEMPLATE).size)
     }
 
     @Test
@@ -193,6 +193,8 @@ class LibraryTagsTest {
             "template-event",
             "template-screen-js",
             "template-screen",
+            "template-widget-form-js",
+            "template-widget-form",
             "template-widget-list-js",
             "template-widget-list",
             "tty-boot",
