@@ -116,22 +116,78 @@ internal data class FormFill(
         fun typed(form: WidgetForm): List<FormField> =
             form.fields.filter { it is FormField.Text || it is FormField.Number }
 
-        /** What a required field's label ends with: Material's asterisk. */
-        const val REQUIRED_MARK = " *"
+        /** What an optional field's label ends with when it has no default. */
+        const val OPTIONAL = " (optional)"
+
+        /** A text default in a label is cut to this many characters, the last of them "…". */
+        const val DEFAULT_LENGTH = 16
 
         /**
-         * The fields whose label gets the asterisk ([REQUIRED_MARK]): the required ones, but only in
-         * a form that also has an optional field. When every field is required, none is marked. A
-         * switch is never empty, so it is never marked and doesn't count as optional.
+         * [field]'s label as the sheet shows it: its label, else its name, then its [suffix]. A
+         * picker's dialog has the plain label.
          */
-        fun marked(form: WidgetForm): Set<String> {
-            val fields = form.fields.filter { it !is FormField.Switch }
-            if (fields.none { it.optional }) return emptySet()
-            return fields.filterNot { it.optional }.map { it.name }.toSet()
+        fun label(
+            field: FormField,
+            today: LocalDate,
+            clock24: Boolean,
+            locale: Locale = Locale.getDefault(),
+            appName: (String) -> String? = { null },
+        ): String = (field.label ?: field.name) + suffix(field, today, clock24, locale, appName)
+
+        /**
+         * What [field]'s label ends with: " (default: 30 days)" for an optional field with a default
+         * ([shownDefault]), " (optional)" ([OPTIONAL]) for one without, and nothing for a needed field
+         * or a switch, which is never empty.
+         */
+        fun suffix(
+            field: FormField,
+            today: LocalDate,
+            clock24: Boolean,
+            locale: Locale = Locale.getDefault(),
+            appName: (String) -> String? = { null },
+        ): String {
+            if (!field.optional || field is FormField.Switch) return ""
+            val shown = shownDefault(field, today, clock24, locale, appName) ?: return OPTIONAL
+            return " (default: $shown)"
         }
 
-        /** [label] as the sheet shows it: with the asterisk when it is [marked]. */
-        fun label(label: String, marked: Boolean): String = if (marked) label + REQUIRED_MARK else label
+        /**
+         * [field]'s default as the field would show it, or null when it has none: a number with its
+         * unit ("30 days"), a day as its chip says it (Today, Yesterday, "2 Dec"), a time in the
+         * clock's form, a choice by its label, an app by its name ([appName], else its package), a
+         * text as it is, cut at [DEFAULT_LENGTH].
+         */
+        fun shownDefault(
+            field: FormField,
+            today: LocalDate,
+            clock24: Boolean,
+            locale: Locale = Locale.getDefault(),
+            appName: (String) -> String? = { null },
+        ): String? {
+            val raw = FormChecks.defaultOf(field, today)?.trim() ?: return null
+            return when (field) {
+                is FormField.Text -> cut(raw, DEFAULT_LENGTH)
+                is FormField.Number -> field.unit?.let { "$raw $it" } ?: raw
+                is FormField.Date -> FormDays.day(raw, today)?.let { day ->
+                    when (day) {
+                        today -> FormDays.TODAY
+                        today.minusDays(1) -> FormDays.YESTERDAY
+                        else -> FormDays.short(day, today, locale)
+                    }
+                } ?: raw
+
+                is FormField.Time -> FormTimes.shown(raw, clock24, locale) ?: raw
+                is FormField.Choice -> field.choices.firstOrNull { it.value == raw }?.label ?: raw
+                is FormField.App -> appName(raw) ?: raw
+                is FormField.Switch -> null
+            }
+        }
+
+        /** [text] up to [max] characters as they are counted: a longer one ends with "…" at [max]. */
+        private fun cut(text: String, max: Int): String {
+            if (text.codePointCount(0, text.length) <= max) return text
+            return text.substring(0, text.offsetByCodePoints(0, max - 1)).trimEnd() + "…"
+        }
 
         /** Shows a counter under a text field from this many characters before its limit. */
         const val COUNT_FROM = 10

@@ -98,7 +98,8 @@ Every field has these:
 | `kind` | `text`, `number`, `date`, `time`, `choice`, `switch` or `app` | Needed. What the field is. |
 | `label` | text, up to 24 | The words over the field. Without it: the name. |
 | `value` | as the kind takes | What the field starts with. |
-| `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". When a form has optional fields, the needed ones show an asterisk after their label: "What *". |
+| `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". An optional field's label ends with "(optional)": "Due every (optional)". |
+| `default` | as the kind takes | Only with `optional = true`, on any kind but `switch`. What the script gets when the field is left empty. The field still starts empty, and its label ends with the default as the field shows it: "Due every (default: 30 days)". It passes the same checks as `value`. |
 
 | Kind | What you see | What the script gets | Settings |
 | --- | --- | --- | --- |
@@ -127,8 +128,8 @@ Every field has these:
 
 ### date
 
-- `value`, `min` and `max` are a day, `"2026-12-05"`, or `"today"`: the phone's day when the sheet
-  opens. `max = "today"` keeps the future out.
+- `value`, `default`, `min` and `max` are a day, `"2026-12-05"`, or `"today"`: the phone's day when
+  the sheet opens. `max = "today"` keeps the future out.
 - The field says "Not a valid date", "Not before 2 Nov 2026" or "Not after today".
 
 ### time
@@ -171,7 +172,8 @@ A form's run is a run that a tap starts: `event.name` is `"action"`, `event.labe
 - A `choice` is the picked choice's `value`.
 - A `switch` is `true` or `false`.
 - An `app` is a package name.
-- An optional field left empty is absent: `nil` in Lua, `undefined` in JavaScript.
+- An optional field left empty is absent, or its `default` when it has one. Absent is `nil` in
+  Lua, `undefined` in JavaScript.
 
 `event.values` is absent in every other run: a typed command, a tap without a form.
 

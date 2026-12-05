@@ -42,7 +42,7 @@ class WidgetFieldsTest {
                 "max" to 3650, "decimals" to 1, "unit" to "kg", "optional" to false,
             ),
             mapOf("name" to "due", "kind" to "date", "value" to "today", "min" to "today", "max" to "2030-01-31"),
-            mapOf("name" to "at", "kind" to "time", "value" to "09:30", "optional" to true),
+            mapOf("name" to "at", "kind" to "time", "value" to "09:30", "optional" to true, "default" to "08:00"),
             mapOf(
                 "name" to "shop", "kind" to "choice", "value" to "market",
                 "choices" to listOf("market", mapOf("value" to "online", "label" to "On the web", "icon" to "🛒")),

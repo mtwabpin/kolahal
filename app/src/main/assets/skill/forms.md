@@ -7,7 +7,7 @@ A form asks for values before an action runs (0.5.33: `@requires 0.5.33`). Put `
 - `button = { icon, tap }` on a `list` or `text` card: an icon button at the end of its title row (large Plain and Tonal cards), for the main input (Add a thing); `tap.label` needed. Its action also leads the card's long-press menu, so other sizes and looks reach it. Other kinds (stat, progress) use their `tap`.
 - `menu`: up to 6 actions `{ label, args | url, form, danger }` on the card, a list row or an agenda event. A long-press shows them in the long-press sheet with Arrange widgets last; without a menu it opens Arrange widgets. Put `danger` last.
 
-Every field: `name` (needed; letters, digits, `_`; up to 24; unique), `kind` (needed), `label` (24; else the name), `value` (its start), `optional = true` (else needed: empty says "Required").
+Every field: `name` (needed; letters, digits, `_`; up to 24; unique), `kind` (needed), `label` (24; else the name), `value` (its start), `optional = true` (else needed: empty says "Required"; the label ends "(optional)"), `default` (optional fields but `switch`: sent when left empty, shown in the label).
 
 | Kind | Shows | `event.values` gets | Settings |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Every field: `name` (needed; letters, digits, `_`; up to 24; unique), `kind` (ne
 | `switch` | a switch | true or false | never empty |
 | `app` | Pick an app | the package name | no access needed |
 
-The run Save starts: `event.name` `"action"`, `event.label`, `event.widget` on a card, `args` the action's, and `event.values` by field name. An optional field left empty is absent (nil/undefined). `event.values` is absent in every other run.
+The run Save starts: `event.name` `"action"`, `event.label`, `event.widget` on a card, `args` the action's, and `event.values` by field name. An optional field left empty is absent (nil/undefined), or its `default`. `event.values` is absent in every other run.
 
 `form.error(message, field?)`: in a form's run the sheet stays open with the message under `field` (or the title) and the values; Save is on again. Elsewhere it logs an error line. `return` after it.
 

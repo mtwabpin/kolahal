@@ -38,7 +38,9 @@ data class WidgetForm(
 /**
  * One field of a [WidgetForm]. Every field has a [name] (letters, digits and `_`, up to [MAX_NAME]
  * characters, unique in its form), a [label] (up to [MAX_LABEL]; without one, the name) and [optional]
- * (fields are needed unless it says so). Each kind's [value] is what the field starts with.
+ * (fields are needed unless it says so). Each kind's [value] is what the field starts with. An optional
+ * field, but a switch, may have a `default`: what the script gets when the field is left empty
+ * ([FormChecks.defaultOf]). The field starts empty all the same, and its label says the default.
  *
  * What the sheet keeps for a field while you fill it in is text, its raw form ([FormChecks]): the text
  * typed, "78.4", "2026-12-05", "07:30", a choice's value, "true" or "false", a package name.
@@ -62,6 +64,7 @@ sealed interface FormField {
         val max: Int = DEFAULT_TEXT,
         val notIn: List<String> = emptyList(),
         override val optional: Boolean = false,
+        val default: String? = null,
     ) : FormField
 
     /**
@@ -77,6 +80,7 @@ sealed interface FormField {
         val decimals: Int = 0,
         val unit: String? = null,
         override val optional: Boolean = false,
+        val default: Double? = null,
     ) : FormField
 
     /**
@@ -90,6 +94,7 @@ sealed interface FormField {
         val min: String? = null,
         val max: String? = null,
         override val optional: Boolean = false,
+        val default: String? = null,
     ) : FormField
 
     /** A time of day, from the time picker in the clock's 12 or 24-hour form. The script gets "07:30". */
@@ -98,6 +103,7 @@ sealed interface FormField {
         override val label: String? = null,
         val value: String? = null,
         override val optional: Boolean = false,
+        val default: String? = null,
     ) : FormField
 
     /** One of [choices], 1 to [MAX_CHOICES], as chips. The script gets the picked choice's [Option.value]. */
@@ -107,6 +113,7 @@ sealed interface FormField {
         val choices: List<Option>,
         val value: String? = null,
         override val optional: Boolean = false,
+        val default: String? = null,
     ) : FormField {
         /** A choice: the [value] the script gets, the [label] on its chip (up to [MAX_LABEL]), an [icon] name. */
         data class Option(val value: String, val label: String = value, val icon: String? = null)
@@ -130,6 +137,7 @@ sealed interface FormField {
         override val label: String? = null,
         val value: String? = null,
         override val optional: Boolean = false,
+        val default: String? = null,
     ) : FormField
 
     companion object {
@@ -192,6 +200,27 @@ object FormChecks {
     /** What each field starts with, raw, by name: its value, "today" made [today]'s day, a switch "true" or "false". */
     fun initial(form: WidgetForm, today: LocalDate): Map<String, String?> =
         form.fields.associate { it.name to start(it, today) }
+
+    /**
+     * [field]'s `default`, raw as [initial] gives a value ("today" made [today]'s day), or null when it
+     * has none. A switch has none: it is never empty.
+     */
+    fun defaultOf(field: FormField, today: LocalDate): String? = when (field) {
+        is FormField.Text -> field.default
+        is FormField.Number -> field.default?.let(::numberText)
+        is FormField.Date -> field.default?.let { day(it, today)?.toString() ?: it }
+        is FormField.Time -> field.default
+        is FormField.Choice -> field.default
+        is FormField.Switch -> null
+        is FormField.App -> field.default
+    }?.takeIf { it.isNotBlank() }
+
+    /**
+     * What an empty [field] counts as in [values]: its default ([defaultOf]) when that passes the
+     * field's checks on [today] (a day against "today" is only known then), else empty.
+     */
+    private fun fallback(field: FormField, today: LocalDate): String =
+        defaultOf(field, today)?.trim()?.takeIf { error(field, it, today) == null }.orEmpty()
 
     private fun start(field: FormField, today: LocalDate): String? = when (field) {
         is FormField.Text -> field.value
@@ -278,15 +307,16 @@ object FormChecks {
     /**
      * The values the script gets, by field name, when every field passes [error], else null: a text
      * trimmed, a number as a Long with no decimals else a Double, a day or a time as text, a choice's
-     * value, a switch as a Boolean, an app's package. An optional field left empty is left out.
-     * A number field's [FormField.Number.decimals] says which: with 0 a Long, else a Double.
+     * value, a switch as a Boolean, an app's package. An optional field left empty gets its default
+     * ([fallback]) as if it were filled in with it, else it is left out. A number field's
+     * [FormField.Number.decimals] says which: with 0 a Long, else a Double.
      */
     fun values(form: WidgetForm, raw: Map<String, String?>, today: LocalDate): Map<String, Any>? {
         val out = LinkedHashMap<String, Any>()
         for (field in form.fields) {
             val given = raw[field.name]
             if (error(field, given, today) != null) return null
-            val text = given?.trim().orEmpty()
+            val text = given?.trim().orEmpty().ifEmpty { fallback(field, today) }
             if (field is FormField.Switch) {
                 out[field.name] = text == "true"
                 continue

@@ -32,7 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * A form's sheet ([FormSheet]) with a run that answers at once: the checks as you type, a choice
  * that saves on a tap, a refusal under its field with the values kept, and a run that ends closing
- * the sheet, the asterisk on required fields beside optional ones, and a number's unit.
+ * the sheet, "(optional)" or the default after an optional field's label, and a number's unit.
  */
 @RunWith(AndroidJUnit4::class)
 class FormSheetTest {
@@ -121,29 +121,33 @@ class FormSheetTest {
         compose.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().size
 
     /**
-     * Days since's Add a thing: beside the optional Due every, What and Last done are marked with an
-     * asterisk, and the unit shows before anything is typed.
+     * Days since's Add a thing: the optional Due every's label ends with "(optional)", What's and
+     * Last done's with nothing, and the unit shows before anything is typed.
      */
     @Test
-    fun requiredFieldsMarkedAndUnitShown() {
+    fun optionalFieldsSaySoAndUnitShown() {
         val last = FormField.Date("last", label = "Last done", value = "today")
         val every = FormField.Number("every", label = "Due every", unit = "days", optional = true)
         show(WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, last, every)))
-        assertEquals(1, count("What *"))
-        assertEquals(1, count("Last done *"))
-        assertEquals(1, count("Due every"))
-        assertEquals(0, count("Due every *"))
+        assertEquals(1, count("Due every (optional)"))
+        assertEquals(1, count("What"))
+        assertEquals(1, count("Last done"))
+        assertEquals(0, count("What (optional)"))
+        assertEquals(0, count("Last done (optional)"))
         assertEquals(1, count("days"))
     }
 
-    /** When every field is required, no label is marked. */
+    /** With a default, Due every's label says it, and Add left empty sends it. */
     @Test
-    fun allRequiredMarksNone() {
+    fun aDefaultShowsAndIsSent() {
         val last = FormField.Date("last", label = "Last done", value = "today")
-        show(WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, last)))
-        assertEquals(1, count("What"))
-        assertEquals(1, count("Last done"))
-        assertEquals(0, count("What *"))
-        assertEquals(0, count("Last done *"))
+        val every = FormField.Number("every", label = "Due every", unit = "days", optional = true, default = 30.0)
+        show(WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, last, every)))
+        assertEquals(1, count("Due every (default: 30 days)"))
+        field("what").performTextInput("Fed the cat")
+        compose.waitFor("Add turns on") { runCatching { save().assertIsEnabled() }.isSuccess }
+        save().performClick()
+        compose.waitFor("the sheet closes") { !open }
+        assertEquals(30L, runs.single()["every"])
     }
 }

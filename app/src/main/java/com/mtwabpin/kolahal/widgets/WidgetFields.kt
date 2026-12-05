@@ -95,7 +95,7 @@ object WidgetFields {
 
     /**
      * A field of a form ([FormField]): every setting of every kind. Each kind takes `name`, `kind`,
-     * `label`, `value` and (but a switch) `optional`, and its own ([WidgetParser]): a text `hint`,
+     * `label`, `value` and (but a switch) `optional` and `default`, and its own ([WidgetParser]): a text `hint`,
      * `max` and `notIn`; a number `min`, `max`, `decimals` and `unit`; a date `min` and `max`; a
      * choice `choices`. The stored form writes a field with the settings its kind has.
      */
@@ -116,6 +116,17 @@ object WidgetFields {
                 }
             },
             f("optional") { field -> field.optional.takeIf { field !is FormField.Switch } },
+            f("default") { field ->
+                when (field) {
+                    is FormField.Text -> field.default
+                    is FormField.Number -> field.default
+                    is FormField.Date -> field.default
+                    is FormField.Time -> field.default
+                    is FormField.Choice -> field.default
+                    is FormField.Switch -> null
+                    is FormField.App -> field.default
+                }
+            },
             f("hint") { (it as? FormField.Text)?.hint },
             f("min") { field ->
                 when (field) {
@@ -153,7 +164,7 @@ object WidgetFields {
             "choice" -> listOf("choices")
             else -> emptyList()
         }
-        val common = if (kind == "switch") listOf("name", "kind", "label", "value") else listOf("name", "kind", "label", "value", "optional")
+        val common = if (kind == "switch") listOf("name", "kind", "label", "value") else listOf("name", "kind", "label", "value", "optional", "default")
         val all = common + own
         return namesOf(FORM_FIELD).filter { it in all }
     }
