@@ -1000,21 +1000,20 @@ Left over:
   picture on the emulator with the defaults, as the three selector pictures were, and reword the
   mark. The other pictures in that folder are as old; look at each against the app when retaking.
 
-** WAITING [#B] The places outside the repository that still say "terminal launcher"  :project:
-On 24 November 2026 Kolahal's description changed from "a keyboard-first terminal launcher" to "a
-touch and type optimized launcher", with touch as much a part of it as typing. The README, the
-website, the app's first line on a new install ("Kolahal, a touch and type launcher") and the
-READMEs of the two script repositories say so now. Three places can only be changed by the
-maintainer, or need a choice first:
-- The store listing. Its descriptions in [[file:release/google-play.org][release/google-play.org]] ("Store listing text") were
-  rewritten that day: the short description "A home screen for touch and typing that opens apps and
-  runs commands", and a full description with By touch and By typing first, then widgets, scripts
-  and shaders. The name stays "Kolahal - Terminal Launcher": the maintainer keeps it, as it tells the
-  audience the style. Play Console still has the older descriptions: they change when the
-  maintainer pastes the new texts and uploads the new graphics.
-- The repository's description on GitHub (About, at the top of the repository's page).
-- The maintainer's own site: the plate for Kolahal on its home page says "A keyboard-first terminal
-  launcher for Android".
+** WAITING [#B] The places outside the repository that still say the old description  :project:
+On 5 December 2026 Kolahal's description became "a touch optimized terminal style launcher", the
+store's short description, because people care little for the typing (before: "a touch and type
+optimized launcher", and before 24 November "a keyboard-first terminal launcher"). The README, the
+website, the app's first line on a new install, the store texts and graphics' sources, the Discord
+banner's source, the video's cards and both GitHub descriptions say so now. Still to change, by the
+maintainer:
+- Play Console: paste the full description from [[file:release/google-play.org][release/google-play.org]] and upload the feature
+  graphic and the first two screenshots again (only those changed). The short description and the
+  name are as they were.
+- The maintainer's own site: the plate for Kolahal on its home page, and its page description, say
+  "a keyboard-first terminal launcher for Android". Its copy here has diverged from GitHub, so it
+  was left alone.
+- The Discord server's banner and the video, when they are rendered again.
 - Decided on 24 November 2026: the app selector stays off until turned on. The first-run tour's
   page on the selector turns it on when it is opened, and a person who skips the tour finds it in
   Settings.

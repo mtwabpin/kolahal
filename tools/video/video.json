@@ -29,7 +29,7 @@
 			"ground": "mountains",
 			"card": {
 				"heading": "Kolahal - Terminal Launcher",
-				"text": "A home screen for touch and typing."
+				"text": "A touch optimized terminal style launcher, extensible with scripts and shaders."
 			},
 			"full": { "seconds": 4, "cuts": [] },
 			"short": { "seconds": 3, "segments": [{ "from": 0, "to": 3 }] }
@@ -444,7 +444,7 @@
 			"ground": "mountains",
 			"card": {
 				"heading": "Kolahal - Terminal Launcher",
-				"text": "A home screen for touch and typing.",
+				"text": "A touch optimized terminal style launcher, extensible with scripts and shaders.",
 				"line": "On Google Play · mtwabpin.github.io/kolahal"
 			},
 			"full": { "seconds": 5, "cuts": [] },
