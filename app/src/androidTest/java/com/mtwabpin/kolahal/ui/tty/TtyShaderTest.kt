@@ -96,6 +96,9 @@ class TtyShaderTest {
     fun setUp() {
         ShaderSafety.get(app).turnedOn()
         mine.forEach { Shaders.remove(app, it) }
+        // Earlier tests' lines off home: a touch on home (touchHome) could land on one with a link and open the
+        // browser over the test. [lines] puts the marks back after.
+        logs.hideScreen()
     }
 
     @After
