@@ -118,10 +118,10 @@ class LibraryTagsTest {
             mapOf(
                 TEMPLATE to 18,
                 WIDGET to 28,
-                COMMAND to 33,
+                COMMAND to 32,
                 TIMER to 26,
                 EVENT to 4,
-                INTERNET to 31,
+                INTERNET to 30,
                 OFFLINE to 26
             ),
             LibraryTags.counts(library, emptyList()),

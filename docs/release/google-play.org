@@ -300,7 +300,7 @@ SCRIPTS IN LUA OR JAVASCRIPT
 • Run a script on a timer, at set times, or on an unlock, plugging in and more.
 • Make a script into a command of your own that takes arguments.
 • Pin a status line at the top, post a notification, fetch from the web.
-• Start from 39 ready-made scripts, such as weather, live scores and seven terminal screens, in an editor with completion.
+• Start from 38 ready-made scripts, such as weather, live scores and seven terminal screens, in an editor with completion.
 • Each script has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
