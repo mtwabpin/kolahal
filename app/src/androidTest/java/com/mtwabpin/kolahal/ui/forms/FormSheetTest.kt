@@ -32,7 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * A form's sheet ([FormSheet]) with a run that answers at once: the checks as you type, a choice
  * that saves on a tap, a refusal under its field with the values kept, and a run that ends closing
- * the sheet.
+ * the sheet, the asterisk on required fields beside optional ones, and a number's unit.
  */
 @RunWith(AndroidJUnit4::class)
 class FormSheetTest {
@@ -115,5 +115,35 @@ class FormSheetTest {
         compose.waitFor("the sheet closes") { !open }
         compose.onAllNodes(hasText("Add a thing")).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
         assertEquals(listOf(mapOf<String, Any>("what" to "Fed the cat")), runs.toList())
+    }
+
+    private fun count(text: String) =
+        compose.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * Days since's Add a thing: beside the optional Due every, What and Last done are marked with an
+     * asterisk, and the unit shows before anything is typed.
+     */
+    @Test
+    fun requiredFieldsMarkedAndUnitShown() {
+        val last = FormField.Date("last", label = "Last done", value = "today")
+        val every = FormField.Number("every", label = "Due every", unit = "days", optional = true)
+        show(WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, last, every)))
+        assertEquals(1, count("What *"))
+        assertEquals(1, count("Last done *"))
+        assertEquals(1, count("Due every"))
+        assertEquals(0, count("Due every *"))
+        assertEquals(1, count("days"))
+    }
+
+    /** When every field is required, no label is marked. */
+    @Test
+    fun allRequiredMarksNone() {
+        val last = FormField.Date("last", label = "Last done", value = "today")
+        show(WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, last)))
+        assertEquals(1, count("What"))
+        assertEquals(1, count("Last done"))
+        assertEquals(0, count("What *"))
+        assertEquals(0, count("Last done *"))
     }
 }

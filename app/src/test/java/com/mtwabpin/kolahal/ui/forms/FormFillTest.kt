@@ -172,4 +172,29 @@ class FormFillTest {
         assertNull(FormTimes.shown("soon", clock24 = true, Locale.UK))
         assertNull(FormTimes.time(null))
     }
+
+    /** With an optional field in the form, the required fields are marked with an asterisk; the optional one isn't. */
+    @Test
+    fun requiredFieldsAreMarkedBesideOptionalOnes() {
+        val last = FormField.Date("last", value = "today")
+        val mixed = WidgetForm(fields = listOf(what, last, days))
+        assertEquals(setOf("what", "last"), FormFill.marked(mixed))
+        assertEquals("What *", FormFill.label("What", marked = true))
+        assertEquals("Due every", FormFill.label("Due every", marked = false))
+    }
+
+    /** When every field is required, none is marked. */
+    @Test
+    fun allRequiredMarksNone() {
+        val all = WidgetForm(fields = listOf(what, FormField.Date("last")))
+        assertEquals(emptySet<String>(), FormFill.marked(all))
+    }
+
+    /** A switch is never marked, and doesn't make the other fields marked: it is never empty. */
+    @Test
+    fun switchesAreNeverMarked() {
+        val done = FormField.Switch("done")
+        assertEquals(emptySet<String>(), FormFill.marked(WidgetForm(fields = listOf(what, done))))
+        assertEquals(setOf("what"), FormFill.marked(WidgetForm(fields = listOf(what, done, days))))
+    }
 }
