@@ -80,7 +80,7 @@ In a run for the script's second or later widget, `event.instance` is its number
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each a two-item list `{ "Snooze", "snooze 30" }`: label, then the words this script runs with on a tap). Other keys are dropped.
+`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each a two-item list `{ "Snooze", "snooze 30" }`: label, then the words this script runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
 
 A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
 
@@ -168,6 +168,7 @@ The usage calls return nil without usage access. With an `@uses` switch off, the
 | `shader.play(name, seconds?)` | Plays a one-off shader (such as `hearts`) over home once, 1 to 10 s. `@uses effects`. |
 | `widget.show{ kind, title, … }` | Fills this script's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
+| `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
 | `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full-screen screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
 | `args` | The words after the command's name: a table in Lua, an array in JS. Empty in timer runs. |
 | `argline` | The same words joined by spaces. |

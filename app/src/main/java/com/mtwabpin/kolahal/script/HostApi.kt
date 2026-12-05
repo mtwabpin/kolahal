@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -349,9 +350,11 @@ class HostApi(
 
     /**
      * `ctx.actions`, as stored ([LogContext.ACTIONS]): up to [MAX_ACTIONS] buttons, each
-     * `{ label, args }`. A tap runs this script again with the args (and `event.name` "action"),
-     * so they are kept only for a saved script's line; code typed at the prompt has no script to run.
-     * Anything but a list of such pairs is an error that says what to pass.
+     * `{ label, args }`, or with names, `{ label = …, args = …, form = …, danger = … }`. A tap runs
+     * this script again with the args (and `event.name` "action"); with a form, a sheet asks for its
+     * values first, read as a widget's form is ([WidgetParser.lineForm]). So they are kept only for a
+     * saved script's line; code typed at the prompt has no script to run. Anything else is an error
+     * that says what to pass.
      */
     private fun actionsJson(raw: Any?): String? {
         if (raw == null || scriptId == null) return null
@@ -364,13 +367,35 @@ class HostApi(
             else -> v.toString()
         }.replace('\n', ' ').trim()
 
-        val buttons = list.map { b ->
-            val pair = b as? List<*> ?: throw IllegalArgumentException(bad)
-            val label = StyledText.strip(text(pair.getOrNull(0))).takeIf { it.isNotEmpty() }
+        val buttons = list.mapIndexed { i, b ->
+            // A pair, { "Snooze", "snooze 30" }, or a table with names.
+            val named = b as? Map<*, *>
+            val pair = if (named == null) b as? List<*> ?: throw IllegalArgumentException(bad) else null
+            val at = "button ${i + 1}: "
+            if (named != null) {
+                val unknown = named.keys.map { it.toString() }.filter { it !in ACTION_FIELDS }
+                if (unknown.isNotEmpty()) throw IllegalArgumentException(
+                    "ctx.actions: ${at}no field ${unknown.joinToString { "'${it.take(24)}'" }}; use ${ACTION_FIELDS.joinToString()}"
+                )
+            }
+            val label = StyledText.strip(text(named?.get("label") ?: pair?.getOrNull(0))).takeIf { it.isNotEmpty() }
                 ?: throw IllegalArgumentException("ctx.actions: each button needs a label")
-            listOf(label.take(MAX_ACTION_LABEL), text(pair.getOrNull(1)).take(MAX_ACTION_ARGS))
+            val args = text(named?.get("args") ?: pair?.getOrNull(1)).take(MAX_ACTION_ARGS)
+            val form = named?.let { WidgetParser.lineForm(it["form"], at, ::redact) }
+            val danger = named?.get("danger")?.let {
+                it as? Boolean ?: throw IllegalArgumentException("ctx.actions: ${at}danger must be true or false")
+            } ?: false
+            // A plain button stays a pair, as it always was. A form or danger adds two.
+            listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
+                    if (form != null || danger) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()
         }
-        return if (buttons.isEmpty()) null else Json.stringify(buttons)
+        if (buttons.isEmpty()) return null
+        val json = Json.stringify(buttons)
+        // A line's context keeps a quarter of a field ([lineOf]): past that, a form would be cut and lost.
+        if (json.length > LogRepository.MAX_FIELD / 4) throw IllegalArgumentException(
+            "ctx.actions: the buttons and their forms are over ${LogRepository.MAX_FIELD / 4} characters\nKeep notIn lists short"
+        )
+        return json
     }
 
     /**
@@ -421,6 +446,35 @@ class HostApi(
     /** `console.error`, and calls the launcher refuses. They count with the run's other lines. */
     fun logError(text: String) {
         runLog.add(LogKind.ERROR, redact(text), LogContext(baseCtx))
+    }
+
+    /** This run is a form's ([FormRuns]): `form.error` refuses its values ([refusal]). The worker sets it. */
+    internal var formRun = false
+
+    /** What the run's last `form.error` said, in a form's run: the open sheet shows it ([FormRuns.Outcome.Refused]). */
+    @Volatile
+    internal var refusal: FormRuns.Outcome.Refused? = null
+        private set
+
+    /**
+     * `form.error(message, field?)`. In a form's run ([formRun]) it refuses the values: the sheet
+     * stays open with [message] under the field named [field] (or under its title). The last call
+     * wins, and the script goes on unless it returns. In any other run it adds [message] to the log
+     * as an error line, so code that a typed command shares with a form says the same thing.
+     * A [field] that is no field's name ([FormField.NAME]) counts as none.
+     */
+    fun formError(message: String, field: String?) {
+        live()
+        val text = redact(message.trim()).ifEmpty { FORM_REFUSED }
+        if (formRun) {
+            refusal = FormRuns.Outcome.Refused(
+                text.take(MAX_REFUSAL),
+                field?.trim()?.takeIf { FormField.NAME.matches(it) },
+            )
+            return
+        }
+        effects++
+        logError(text)
     }
 
     /** The watchdog's last line before it stops the process. It is written at once, whatever the run logged. */
@@ -1359,6 +1413,15 @@ class HostApi(
         const val MAX_ACTIONS = 3
         const val MAX_ACTION_LABEL = 24
         const val MAX_ACTION_ARGS = 200
+
+        /** The fields of a button written with names, in `ctx.actions`. */
+        val ACTION_FIELDS = listOf("label", "args", "form", "danger")
+
+        /** The longest message `form.error` hands to the sheet; the rest is cut. */
+        const val MAX_REFUSAL = 200
+
+        /** What the sheet says for `form.error` with no message. */
+        const val FORM_REFUSED = "Not saved"
 
         /** The longest text clipboard.set accepts (characters). */
         const val MAX_CLIP = 100_000

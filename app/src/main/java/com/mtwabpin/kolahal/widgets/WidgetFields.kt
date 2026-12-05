@@ -69,9 +69,104 @@ object WidgetFields {
 
     private fun <T : Any> of(fields: Of<T>.() -> List<WidgetField>): List<WidgetField> = Of<T>().fields()
 
-    /** The fields of a `tap`, which every kind and some items take. */
+    /**
+     * The fields of a `tap`, which every kind and some items take. Its `form` is a [WidgetForm]
+     * ([FORM]); the stored form writes it with those fields.
+     */
     val TAP: List<WidgetField> = of<WidgetTap> {
-        listOf(f("args") { it.args }, f("url") { it.url }, f("label") { it.label }, f("page") { t -> "log".takeIf { t.toLog } })
+        listOf(
+            f("args") { it.args }, f("url") { it.url }, f("label") { it.label }, f("page") { t -> "log".takeIf { t.toLog } },
+            f("form") { it.form }, f("danger") { it.danger },
+        )
+    }
+
+    /** One action of a menu ([WidgetBase.menu]): a tap with a label it needs, and no `page`. */
+    val MENU: List<WidgetField> = of<WidgetTap> {
+        listOf(f("label") { it.label }, f("args") { it.args }, f("url") { it.url }, f("form") { it.form }, f("danger") { it.danger })
+    }
+
+    /** The card's button at the end of its title row ([WidgetButton]). */
+    val CARD_BUTTON: List<WidgetField> = of<WidgetButton> { listOf(f("icon") { it.icon }, f("tap") { it.tap }) }
+
+    /** A choice of a form's `choice` field ([FormField.Choice.Option]). */
+    val CHOICE: List<WidgetField> = of<FormField.Choice.Option> {
+        listOf(f("value") { it.value }, f("label") { it.label }, f("icon") { it.icon })
+    }
+
+    /**
+     * A field of a form ([FormField]): every setting of every kind. Each kind takes `name`, `kind`,
+     * `label`, `value` and (but a switch) `optional`, and its own ([WidgetParser]): a text `hint`,
+     * `max` and `notIn`; a number `min`, `max`, `decimals` and `unit`; a date `min` and `max`; a
+     * choice `choices`. The stored form writes a field with the settings its kind has.
+     */
+    val FORM_FIELD: List<WidgetField> = of<FormField> {
+        listOf(
+            f("name") { it.name },
+            f("kind") { formKind(it) },
+            f("label") { it.label },
+            f("value") { field ->
+                when (field) {
+                    is FormField.Text -> field.value
+                    is FormField.Number -> field.value
+                    is FormField.Date -> field.value
+                    is FormField.Time -> field.value
+                    is FormField.Choice -> field.value
+                    is FormField.Switch -> field.value
+                    is FormField.App -> field.value
+                }
+            },
+            f("optional") { field -> field.optional.takeIf { field !is FormField.Switch } },
+            f("hint") { (it as? FormField.Text)?.hint },
+            f("min") { field ->
+                when (field) {
+                    is FormField.Number -> field.min
+                    is FormField.Date -> field.min
+                    else -> null
+                }
+            },
+            f("max") { field ->
+                when (field) {
+                    is FormField.Text -> field.max
+                    is FormField.Number -> field.max
+                    is FormField.Date -> field.max
+                    else -> null
+                }
+            },
+            f("decimals") { (it as? FormField.Number)?.decimals?.takeIf { d -> d != 0 } },
+            f("unit") { (it as? FormField.Number)?.unit },
+            f("notIn") { (it as? FormField.Text)?.notIn },
+            f("choices", inner = CHOICE) { (it as? FormField.Choice)?.choices },
+        )
+    }
+
+    /** A form ([WidgetForm]), on a tap, a menu's action or a log line's button. */
+    val FORM: List<WidgetField> = of<WidgetForm> {
+        listOf(f("title") { it.title }, f("button") { it.button }, f("fields", inner = FORM_FIELD) { it.fields })
+    }
+
+    /** The settings of a form's field of [kind] ([FormField.KINDS]), in the order of [FORM_FIELD]. */
+    fun formFieldOf(kind: String): List<String> {
+        val own = when (kind) {
+            "text" -> listOf("hint", "max", "notIn")
+            "number" -> listOf("min", "max", "decimals", "unit")
+            "date" -> listOf("min", "max")
+            "choice" -> listOf("choices")
+            else -> emptyList()
+        }
+        val common = if (kind == "switch") listOf("name", "kind", "label", "value") else listOf("name", "kind", "label", "value", "optional")
+        val all = common + own
+        return namesOf(FORM_FIELD).filter { it in all }
+    }
+
+    /** The kind word of [field], as a script writes it ([FormField.KINDS]). */
+    fun formKind(field: FormField): String = when (field) {
+        is FormField.Text -> "text"
+        is FormField.Number -> "number"
+        is FormField.Date -> "date"
+        is FormField.Time -> "time"
+        is FormField.Choice -> "choice"
+        is FormField.Switch -> "switch"
+        is FormField.App -> "app"
     }
 
     /** The fields every kind takes. `kind` is first: the reference says it apart from the others. */
@@ -93,6 +188,8 @@ object WidgetFields {
             f("note", "a few words on a large card's last line") { it.note },
             f("badge", "up to ${WidgetParser.MAX_BADGE} characters in a pill at the top; not on buttons or toggles") { it.badge },
             f("footer", "a quiet line at the foot of a large card, such as a source") { it.footer },
+            f("button", "{ icon, tap }: an icon button at the end of the title row, on list and text; its tap needs args and a label") { it.button },
+            f("menu", "up to ${WidgetBase.MAX_MENU} actions, each { label, args or url, form, danger }, a long-press shows them") { it.menu },
         )
     }
 
@@ -127,6 +224,7 @@ object WidgetFields {
             f("done", always = true) { it.done },
             f("range", "drawn as a bar", inner = RANGE, many = false) { it.range },
             f("image", "an https link to a small picture at the row's start, on a large card") { it.image },
+            f("menu", "the row's actions, as the card's menu") { it.menu },
         )
     }
 
@@ -260,7 +358,8 @@ object WidgetFields {
         listOf(
             f("title") { it.title }, f("starts", "a time in seconds") { it.starts },
             f("ends", "a time in seconds") { it.ends }, f("allDay") { it.allDay }, f("where") { it.where },
-            f("color") { it.color }, f("tap") { it.tap }, f("id", "ignored: calendar.events() rows have it"),
+            f("color") { it.color }, f("tap") { it.tap }, f("menu", "the event's actions, as the card's menu") { it.menu },
+            f("id", "ignored: calendar.events() rows have it"),
         )
     }
 

@@ -29,8 +29,17 @@ import kotlinx.coroutines.sync.withLock
 class ScriptWorker(context: Context, params: WorkerParameters) :
     RemoteCoroutineWorker(context, params) {
 
-    override suspend fun doRemoteWork(): Result =
-        if (ScriptRun.runForWorker(applicationContext, inputData)) Result.success() else Result.failure()
+    /**
+     * The work's output is a form's run's answer ([FormAnswer]), and empty for any other run. A run
+     * that ends in an error is a success of its work, as it always was, but for a form's run: its
+     * work fails, with the error's first line.
+     */
+    override suspend fun doRemoteWork(): Result {
+        val answer = FormAnswer()
+        val ran = ScriptRun.runForWorker(applicationContext, inputData, answer)
+        val out = answer.data()
+        return if (ran && answer.failed == null) Result.success(out) else Result.failure(out)
+    }
 
     companion object {
         const val KEY_SCRIPT_ID = "script_id"
@@ -49,6 +58,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** The line of the typed command that started this run ([LogContext.FROM]). */
         const val KEY_FROM = "from"
+
+        /** Set for a form's run ([FormRuns]): `form.error` refuses its values, and the work's output is its answer ([FormAnswer]). */
+        const val KEY_FORM = "form"
         const val TIMEOUT_MS = 60_000L
 
         /** The longest a run may go on when a request asked to wait longer (`timeout`, [HostApi.stretchedTo]). */
@@ -81,8 +93,8 @@ internal object ScriptRun {
      * the screen shows: Android stops a worker after about ten minutes, and the screen may stay open for
      * hours. Until then it is the worker's, like any other run. Every other run is only [run].
      */
-    suspend fun runForWorker(ctx: Context, inputData: Data): Boolean =
-        if (mayOpenScreen(ctx, inputData)) screenRuns.run { run(ctx, inputData, it) } else run(ctx, inputData)
+    suspend fun runForWorker(ctx: Context, inputData: Data, answer: FormAnswer? = null): Boolean =
+        if (mayOpenScreen(ctx, inputData)) screenRuns.run { run(ctx, inputData, it, answer) } else run(ctx, inputData, answer = answer)
 
     /** Whether this run is of a script that declares `@uses tty`, or of typed code that names `tty.screen`. */
     private fun mayOpenScreen(ctx: Context, inputData: Data): Boolean {
@@ -94,16 +106,17 @@ internal object ScriptRun {
 
     /**
      * Runs what [inputData] names ([ScriptWorker]'s keys). Returns false when it names nothing that can run.
-     * Only a run with a [handover] may open a screen.
+     * Only a run with a [handover] may open a screen. A form's run ([ScriptWorker.KEY_FORM]) fills
+     * [answer] when it ends.
      */
-    suspend fun run(ctx: Context, inputData: Data, handover: ScreenHandover? = null): Boolean {
+    suspend fun run(ctx: Context, inputData: Data, handover: ScreenHandover? = null, answer: FormAnswer? = null): Boolean {
         val scriptId = inputData.getLong(ScriptWorker.KEY_SCRIPT_ID, -1L)
-        if (scriptId < 0) return runOne(ctx, inputData, scriptId, handover)
+        if (scriptId < 0) return runOne(ctx, inputData, scriptId, handover, answer)
         return running.getOrPut(scriptId) { kotlinx.coroutines.sync.Mutex() }
-            .withLock { runOne(ctx, inputData, scriptId, handover) }
+            .withLock { runOne(ctx, inputData, scriptId, handover, answer) }
     }
 
-    private suspend fun runOne(ctx: Context, inputData: Data, scriptId: Long, handover: ScreenHandover?): Boolean {
+    private suspend fun runOne(ctx: Context, inputData: Data, scriptId: Long, handover: ScreenHandover?, answer: FormAnswer?): Boolean {
         val logs = LogRepository.get(ctx)
         val scripts = ScriptRepository.get(ctx)
 
@@ -202,6 +215,9 @@ internal object ScriptRun {
         )
         host.handover = handover
         host.screens = handover != null
+        // A form's run: form.error refuses the values, and the run's answer goes back to the sheet.
+        val formRun = script != null && inputData.getBoolean(ScriptWorker.KEY_FORM, false)
+        host.formRun = formRun
         val engine = ScriptEngine.forLang(lang)
         val started = System.currentTimeMillis()
         val errorCtx = LogContext(
@@ -283,6 +299,12 @@ internal object ScriptRun {
                 failed,
                 switchOff
             )
+        }
+        // The sheet's answer: an error that ended the run, else what form.error said last.
+        if (formRun && answer != null) {
+            val error = failed
+            answer.failed = error?.let { FormRuns.failedLine(it, name) }
+            answer.refused = host.refusal.takeIf { error == null }
         }
         // A run you started asked for things nobody has allowed yet, and got empty answers. Offer to allow them.
         if (script != null && host.undecided.isNotEmpty() && inputData.getBoolean(

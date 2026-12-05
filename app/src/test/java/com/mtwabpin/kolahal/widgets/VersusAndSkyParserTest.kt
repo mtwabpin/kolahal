@@ -159,7 +159,7 @@ class VersusAndSkyParserTest {
     @Test
     fun theLastLineIsTheCaption() {
         assertEquals(
-            "widget: a versus widget has no field 'line'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, sides, score, turn, moving, caption",
+            "widget: a versus widget has no field 'line'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, button, menu, sides, score, turn, moving, caption",
             noVersus("line" to "64' Goal")
         )
     }
