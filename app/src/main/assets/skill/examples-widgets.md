@@ -54,6 +54,41 @@ end
 widget.show{ title = "Todo", items = rows, empty = "Nothing open" }
 ```
 
+### Widget: `list` with forms
+
+The + asks for a thing and its day; a long-press on a row offers Remove, with a confirmation.
+
+```lua
+-- @title Days
+-- @widget list 4x2
+-- @requires 0.5.33
+
+local days = {} -- "2026-12-25 Holidays", one to a line
+for line in (store.get("days") or ""):gmatch("[^\n]+") do days[#days + 1] = line end
+local cmd, n, v = args[1], tonumber(args[2]), event and event.values
+if cmd == "add" and v then
+  if #days >= 12 then return form.error("The list has 12 days already") end
+  days[#days + 1] = v.day .. " " .. v.what
+elseif cmd == "rm" and days[n] then
+  table.remove(days, n)
+end
+if cmd then store.set("days", table.concat(days, "\n")) end
+
+local names, rows = {}, {}
+for i, d in ipairs(days) do
+  names[i] = d:sub(12)
+  rows[i] = { title = names[i], trailing = d:sub(1, 10), menu = {
+    { label = "Remove", args = "rm " .. i, danger = true,
+      form = { title = "Remove " .. names[i] .. "?", button = "Remove" } },
+  } }
+end
+local add = { args = "add", label = "Add a day", form = { button = "Add", fields = {
+  { name = "what", kind = "text", label = "What", max = 40, notIn = names },
+  { name = "day", kind = "date", label = "Day", value = "today", min = "today" },
+} } }
+widget.show{ title = "Days", icon = "calendar", items = rows, empty = "Nothing yet. Tap + to add one", button = { icon = "add", tap = add } }
+```
+
 ### Widget: `chart`
 
 ```lua

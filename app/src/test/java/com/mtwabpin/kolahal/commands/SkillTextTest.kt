@@ -10,6 +10,7 @@ import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -80,7 +81,21 @@ class SkillTextTest {
 
     @Test
     fun anAssistantReadsEachInOneGo() {
-        for ((guide, text) in guides) assertTrue("${guide.command}: ${text.length} characters", text.length <= SkillText.MAX_CHARS)
+        for ((guide, text) in guides) assertTrue("${guide.command}: ${text.length} characters", text.length <= guide.maxChars)
+        assertEquals(SkillText.MAX_CHARS, Guide.ALL.maxChars)
+        assertEquals(SkillText.MAX_CHARS, Guide.SHADERS.maxChars)
+        assertEquals(SkillText.MAX_CHARS_WIDGETS, Guide.WIDGETS.maxChars)
+    }
+
+    /** The widgets guide has forms, and the whole guide says where they are. */
+    @Test
+    fun theWidgetsGuideHasForms() {
+        assertEquals(listOf(Guide.WIDGETS), having("### Forms"))
+        val forms = section(Guide.WIDGETS, "### Forms")
+        for (word in listOf("form", "button", "menu", "danger", "event.values", "form.error") + com.mtwabpin.kolahal.widgets.FormField.KINDS) {
+            assertTrue(word, word in spans(forms) || spans(forms).any { it.startsWith("$word(") })
+        }
+        assertTrue("skill.md widgets" in guides.getValue(Guide.ALL))
     }
 
     /** Each piece in assets/skill is in a guide, each guide has a piece once, and the words after `skill.md` pick them. */
@@ -282,10 +297,14 @@ class SkillTextTest {
 
     /**
      * Each script that fills a widget uses only fields its kind has ([WidgetParser.fieldsOf], the
-     * common ones and a tap's), and a word field (`style`, `shape`, …) only with a word it takes.
+     * common ones and a tap's, and those of a form, a menu and the card's button), and a word field
+     * (`style`, `shape`, …) only with a word it takes.
      */
     @Test
     fun everyWidgetExampleUsesFieldsItsKindHas() {
+        val formFields = WidgetFields.namesOf(
+            WidgetFields.FORM + WidgetFields.FORM_FIELD + WidgetFields.CHOICE + WidgetFields.MENU + WidgetFields.CARD_BUTTON
+        )
         val strings = Regex("\"[^\"\n]*\"|'[^'\n]*'|`[^`]*`")
         val word = Regex("""(\w+)\s*(?:=|:)\s*"(\w+)"""")
         var checked = 0
@@ -294,7 +313,7 @@ class SkillTextTest {
             val named = Regex("""kind\s*[=:]\s*"(\w+)"""").find(table)?.groupValues?.get(1)
             val kind = named?.let { WidgetKind.named(it) } ?: ScriptMeta.widget(code)?.kind
             assertTrue(code, kind != null && kind.script)
-            val allowed = WidgetParser.COMMON_FIELDS + WidgetParser.TAP_FIELDS + WidgetParser.fieldsOf(kind!!)
+            val allowed = WidgetParser.COMMON_FIELDS + WidgetParser.TAP_FIELDS + WidgetParser.fieldsOf(kind!!) + formFields
             val bare = table.replace(strings, "\"\"")
             val key = if (lang == ScriptLang.LUA) Regex("""(?<![\w.~=<>!])(\w+)\s*=(?!=)""") else Regex("""(\w+):(?!/)""")
             val keys = key.findAll(bare).map { it.groupValues[1] }.filter { it != "local" }.toSet()

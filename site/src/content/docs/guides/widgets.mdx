@@ -318,8 +318,14 @@ script tells it. For example the weather, a feed's headlines, or your unlocks of
 - The card's labels start with a capital, whatever the script wrote. Units, versions and names
   such as "iOS" stay as written ([Capitals in a widget](/scripting/api/#capitals-in-a-widget)).
 - A tap does what the script chose: it runs the script again, opens a link, or refreshes the card.
+- A card can ask for values first: a tap opens a sheet with fields, such as a name and a day, and
+  **Save** (or the action's own word, such as **Add**) runs the script with them. Back, or a tap
+  above the sheet, closes it and runs nothing. See [Forms](/scripting/forms/).
+- A card may have a button at the end of its title row, such as a **+** that adds a row.
 - A long-press opens **Arrange widgets**. There you move and resize the card like any other widget,
   and choose its [look](#looks). It can be as small as a quarter of the page wide.
+- A row, an event or a card with a menu shows its actions on a long-press instead, with
+  **Arrange widgets** last, such as Rename and Remove for a row.
 - Under old content, a large card says its age ("Updated 2 h ago"); with **Last updated** on, on
   its [settings page](#a-widgets-settings-page), it always does. After a run that failed, it says
   "Failed 10:42" and keeps what it had.

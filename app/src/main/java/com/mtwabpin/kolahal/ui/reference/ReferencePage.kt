@@ -122,6 +122,9 @@ internal class ReferenceState {
  *   keywords follow them.
  * - Widgets and Log lines: a row for each example. A tap opens its view ([WidgetExampleView],
  *   [LogExampleView]); its Insert gives the code to [onExample].
+ * - Forms: a form's fields, an action's, a card's button and menus, the field kinds and the run
+ *   ([ReferenceForms]), in groups, then an example. A tap gives a line's code, or the example's, to
+ *   [onExample].
  * - Icons: a grid by group, then every Material Symbols name A to Z ([MaterialSymbols]); a tap
  *   gives the name to [onIcon], a long press on a Material Symbol its filled form (`name.fill`).
  * - The search looks in every tab at once ([ReferenceSearch.find]) and lists what it finds by tab.
@@ -276,6 +279,18 @@ internal fun ReferencePage(
                                 }
                             }
 
+                            RefTab.FORMS -> RefList(state, bottom) {
+                                item { TabHint("Values an action asks for in a sheet before the script runs. " + if (copying) "A tap copies a line." else "A tap puts a line in.") }
+                                ReferenceForms.groups.forEach { (group, line) ->
+                                    // No keys, as in the Functions tab: two groups have a "button" and a "label".
+                                    item { FormGroupHead(group, line) }
+                                    items(ReferenceForms.entries.filter { it.group == group }) {
+                                        FormEntryRow(it, lang, words, onExample)
+                                    }
+                                }
+                                item { FormExample(lang, onExample) }
+                            }
+
                             RefTab.LOGS -> RefList(state, bottom) {
                                 items(ReferenceExamples.logs, key = { it.name }) { ex ->
                                     LogExampleRow(ex, AnnotatedString(ex.heading), null, tty) {
@@ -312,6 +327,7 @@ internal fun ReferencePage(
                             onPick,
                             onDirective,
                             onIcon,
+                            onExample,
                             openWidget,
                             tty
                         ) { opened = Opened.Log(it) }
@@ -490,6 +506,74 @@ private fun DirectiveRow(
     RowDivider()
 }
 
+/** A group's header in the Forms tab: its name and its line. */
+@Composable
+private fun FormGroupHead(name: String, line: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { heading() }
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(
+            line,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * A line of the Forms tab ([ReferenceForms.Entry]): how it is written in [lang] and what it is, with
+ * [words] marked, as a directive's row. A tap gives its code to [onCode].
+ */
+@Composable
+private fun FormEntryRow(
+    e: ReferenceForms.Entry,
+    lang: ScriptLang,
+    words: List<String>,
+    onCode: (String) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = LocalTapVerb.current) { onCode(e.code(lang)) }
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("form ${e.group} ${e.name}"),
+    ) {
+        Text(marked(e.code(lang), words), style = codeStyle())
+        Text(
+            marked(e.doc, words),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    RowDivider()
+}
+
+/** The Forms tab's example in [lang], at its end. A tap gives the whole of it to [onCode]. */
+@Composable
+private fun FormExample(lang: ScriptLang, onCode: (String) -> Unit) {
+    val code = ReferenceForms.example(lang)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = LocalTapVerb.current) { onCode(code) }
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
+            .testTag("form example"),
+    ) {
+        Text(
+            "Example",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(code, style = codeStyle(), modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
 /** The language's keywords, at the end of the Directives tab. */
 @Composable
 private fun Keywords(lang: ScriptLang) {
@@ -616,6 +700,7 @@ private fun Results(
     onPick: (ApiDoc) -> Unit,
     onDirective: (String) -> Unit,
     onIcon: (String) -> Unit,
+    onForm: (String) -> Unit,
     onWidget: (ReferenceExamples.Widget) -> Unit,
     tty: Boolean,
     onLog: (ReferenceExamples.Log) -> Unit,
@@ -643,6 +728,10 @@ private fun Results(
                 val line = ReferenceSearch.lineWith(w.code(lang), words) ?: w.line
                 WidgetExampleRow(w, marked(name, words), marked(line, words)) { onWidget(w) }
             }
+        }
+        if (found.forms.isNotEmpty()) {
+            item { ResultsHead(RefTab.FORMS, found.forms.size) }
+            items(found.forms) { FormEntryRow(it, lang, words, onForm) }
         }
         if (found.logs.isNotEmpty()) {
             item { ResultsHead(RefTab.LOGS, found.logs.size) }

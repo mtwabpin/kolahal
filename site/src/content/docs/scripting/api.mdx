@@ -74,6 +74,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`fmt.bar(value, opts?)`, `fmt.bars`, `fmt.ranges`](#bars) | bars, for a body |
 | [`fmt.stats(items)`](#big-numbers) | a line of big numbers, for a body |
 | [`ctx.actions`](#buttons) | buttons under a line |
+| [`form.error(message, field?)`](/scripting/forms/#formerrormessage-field) | nothing; refuses a [form](/scripting/forms/)'s values, the sheet stays open |
 | [`line.set(title, body?, ctx?)`](#lineset) | changes a line in place |
 | [`notify(title, body, ctx?)`](#notifytitle-body-ctx) | `true` if a notification was posted |
 | [`status(text, opts?)`](#statustext-opts) | nothing; sets or clears its status line |
@@ -764,6 +765,8 @@ log(
   error that says so.
 - Once tapped, the line shows that button alone, with a ✓, so it can't run twice.
 - If the script is switched off, a tap says so instead of running it.
+- A button written `{ label = …, args = …, form = … }` opens a sheet with the
+  [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -1038,8 +1041,9 @@ the assistant ([more](/scripting/overview/#writing-one-with-an-assistant)).
    widgets in the **Kolahal** group. A script can't place its own widget.
 
 Widgets need Kolahal 0.5.8 or newer. To start from a widget that works, install a template from the
-[library](/scripting/library/#templates): **template-widget** shows a number from the web, and
-**template-widget-list** is a checklist you tap. Each also comes in JavaScript (`-js`).
+[library](/scripting/library/#templates): **template-widget** shows a number from the web,
+**template-widget-list** is a checklist you tap, and **template-widget-form** asks for a row with a
+[form](/scripting/forms/). Each also comes in JavaScript (`-js`).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -1168,6 +1172,8 @@ Every kind takes these fields. All are optional.
 | `color` | a role | The color of the bar, the ring, the chart or the note: `accent` (without it), `link`, `info`, `muted`, `text`, `good`, `warn` or `bad`. The user can choose another for a placed card on its settings page in Arrange widgets; that one then wins, also over a color the script changes with what it shows. |
 | `shape` | `cookie4`, `cookie6`, `cookie9`, `cookie12`, `clover4`, `clover8`, `sun`, `burst`, `circle`, `pixel`, `gem`, `slanted`, `arch`, `ghost` or `pill` | The card's shape in the **Shape** look, until the user chooses one on its settings page: a 4-, 6-, 9- or 12-sided cookie, a 4-leaf or 8-leaf clover, a sun, a burst, a circle, a pixel circle, a gem, a slanted square, an arch, a ghost or a pill. Only for a card that is one shape, or whose main value sits in one: a `stat`, `text`, `progress` (not its bars), `chart` (not a habit's week), `clock` or `image`. A `clock`, a gauge and rings draw a round dial in it, so they take neither `slanted`, `arch`, `ghost` nor `pill`. Without it, or with one the card can't take: the card's own at its size: a 12-sided cookie for a `stat`, a `chart`, rings and an `image` (a 4-leaf clover for an `image` in a 1-row card), a 4-leaf clover for a `progress` and a `text`'s mark (stages beside their words, in a card that isn't square, are a 9-sided cookie), and a 9-sided cookie for a `clock`. Needs Kolahal 0.5.17. |
 | `tap` | an action | What a tap on the card does ([Taps](#taps)). Without it, a tap refreshes the card. |
+| `button` | `{ icon, tap }` | An icon button at the end of the title row, on `list` and `text` cards (its action also leads the card's long-press menu), for the card's main input: Add a thing. `tap` is an action, and needs a `label` ([Forms](/scripting/forms/#the-cards-button)). Needs Kolahal 0.5.33. |
+| `menu` | a list of up to 6 actions | A long-press on the card shows them, each with its `label`, with **Arrange widgets** last ([Menus](/scripting/forms/#menus)). Needs Kolahal 0.5.33. |
 | `staleAfter` | seconds, 60 to 604800 | How long the content counts as current. Without it: one hour, or one minute for `toggles`. |
 | `refresh` | seconds, 10 to 3600 | Run the script again this often while the widget is on screen. A widget scrolled out of sight waits, and runs as soon as it is back if its time has passed. |
 | `note` | text, up to 16 characters | A few words in the card's color on a large card's last line, before the content's age: `Done today`. A wide or small card has no room for that line; a screen reader still says the note. Needs Kolahal 0.5.11. |
@@ -1418,7 +1424,7 @@ When every row fits, the rows grow to fill the card.
 | `lead` | `{ value, unit, label }` | A big line over the rows: `value` (needed, up to 24) big, its `unit` (up to 12) small, and `label` (up to 60) under them: the next reminder, or the total of the rows. A small or a wide card shows the lead alone, and counts the rows as "+3 more". |
 | `avatars` | true or false | With `true`, the rows' pictures (`image`) are round, as people's are. Without it, they are squares with rounded corners. Needs Kolahal 0.5.28. |
 
-Each row is `{ title, detail, trailing, icon, color, tap, done, range, image }`. Only `title` is needed.
+Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, menu }`. Only `title` is needed.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -1428,6 +1434,7 @@ Each row is `{ title, detail, trailing, icon, color, tap, done, range, image }`.
 | `icon` | an icon name, or text up to 4 | An [icon](#icons), an emoji or a letter in front, in the row's color. |
 | `color` | a role | The color of its icon, or of a dot in front when it has no icon. The `trailing` text stays dim. |
 | `tap` | an action | What a tap on the row does ([Taps](#taps)). |
+| `menu` | a list of up to 6 actions | A long-press on the row shows them, with **Arrange widgets** last ([Menus](/scripting/forms/#menus)). Needs Kolahal 0.5.33. |
 | `done` | true or false | The row has a checkbox in front: ticked with `true`, empty with `false`. Without it, the row has none. |
 | `range` | `{ low, high, value }` | A bar from `low` to `high`, between the row's text and its `trailing` text, in the row's color or the card's. `value` is a dot on the bar. Needs Kolahal 0.5.16. |
 | `image` | a link that starts with `https://` | A small picture at the row's start, in its icon's place: a story's thumbnail, a person. Home fetches it, as for an [`image`](#kinds-and-their-fields) card, only while the widgets page shows the card. Needs Kolahal 0.5.28. |
@@ -2224,7 +2231,7 @@ times and the days.
 | `days` | a number, 1 to 14 | How many days to show, from today. Without it: 3. |
 | `empty` | text, up to 60 | What the card says with no events: `Nothing planned`. |
 
-Each event is `{ title, starts, ends, allDay, where, color, tap }`. `title` and `starts` are
+Each event is `{ title, starts, ends, allDay, where, color, tap, menu }`. `title` and `starts` are
 needed.
 
 | Field | Value | What it is |
@@ -2236,6 +2243,7 @@ needed.
 | `where` | text, up to 60 | The place, at the end of the event's line when the card has room. |
 | `color` | a role | The color of a dot in front of the event's title. Without it, no dot. |
 | `tap` | an action | What a tap on the event does ([Taps](#taps)). |
+| `menu` | a list of up to 6 actions | A long-press on the event shows them, with **Arrange widgets** last ([Menus](/scripting/forms/#menus)). Needs Kolahal 0.5.33. |
 | `id` | a number | Not shown, and not kept. An event of [`calendar.events`](#calendareventsdays) has one, so that list can be the `events` as it is. |
 
 - The events are under their day: "Today", "Tomorrow", then the date. The card shows as many as
@@ -3236,12 +3244,19 @@ An action can also have:
 - `label`: what a screen reader says for it, up to 24 characters.
 - `page = "log"`, with `args`: home turns to the log after the tap. Use it for a run that logs
   something.
+- `form`, with `args`: a tap opens a sheet with the form's fields, and the script runs on Save with
+  the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
+- `danger = true`: the action removes something. Its menu entry and its form's button are in the
+  error color. Needs Kolahal 0.5.33.
 
 Where an action goes:
 
 - `tap` in the description: a tap on the card.
 - `tap` in a row of a `list`, a button of `buttons`, a switch of `toggles` or an event of an
   `agenda`: a tap on that item. A button and a switch need one. A switch takes only `{ args }`.
+- `button` on the card: its icon button in the title row ([Forms](/scripting/forms/#the-cards-button)).
+- `menu` on the card, a row of a `list` or an event of an `agenda`: up to 6 actions that a
+  long-press shows ([Menus](/scripting/forms/#menus)).
 
 Rules:
 
@@ -3258,7 +3273,8 @@ Rules:
   a failed [`"widget"` run](#when-a-widgets-script-runs). The next run that works clears that.
 - A card with no `tap` refreshes when you tap it.
 - A script can't put a terminal command behind a tap.
-- A long-press on a card opens **Arrange widgets**.
+- A long-press on a card opens **Arrange widgets**, or its [menu](/scripting/forms/#menus) when it
+  has one.
 
 This widget counts glasses of water. A tap adds one.
 
@@ -4614,6 +4630,8 @@ Other runs:
   `"action"` and `event.label`, the button's label. Its arguments are in `args`.
 - A run that a [tap on the script's widget](#taps) starts gets the same, and `event.widget` is
   `true`. `event.label` is the tap's `label`, when it has one.
+- A run that a [form](/scripting/forms/) starts on Save gets the same, and `event.values`: the
+  values by field name ([event.values](/scripting/forms/#eventvalues)).
 - A run that the widgets page asks for gets `event.name` `"widget"`
   ([when a widget's script runs](#when-a-widgets-script-runs)).
 - A run for a [further widget](#several-widgets-from-one-script) of the script also gets

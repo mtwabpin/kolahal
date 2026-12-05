@@ -22,6 +22,7 @@ internal object ReferenceSearch {
         FUNCTIONS("Functions"),
         DIRECTIVES("Directives"),
         WIDGETS("Widgets"),
+        FORMS("Forms"),
         LOGS("Log lines"),
         ICONS("Icons"),
     }
@@ -57,20 +58,23 @@ internal object ReferenceSearch {
         val functions: List<ApiDoc>,
         val directives: List<ApiDocs.Directive>,
         val widgets: List<ReferenceExamples.Widget>,
+        val forms: List<ReferenceForms.Entry>,
         val logs: List<ReferenceExamples.Log>,
         val icons: List<String>,
     ) {
-        val count: Int get() = functions.size + directives.size + widgets.size + logs.size + icons.size
+        val count: Int get() = functions.size + directives.size + widgets.size + forms.size + logs.size + icons.size
     }
 
     /**
      * Everything in the reference that has every word of [query] ([SearchWords]): an entry's name,
      * signature or line; a directive's name or line; an example's name, variant or code in [lang]; a
-     * log example's lines; an icon's name, Kolahal's or a Material Symbol's. A blank query finds nothing.
+     * form entry's group, name, code in [lang] or line ([ReferenceForms]); a log example's lines; an
+     * icon's name, Kolahal's or a Material Symbol's. A blank query finds nothing.
      */
     fun find(query: String, lang: ScriptLang): Results {
         val words = SearchWords.of(query)
         if (words.isEmpty()) return Results(
+            emptyList(),
             emptyList(),
             emptyList(),
             emptyList(),
@@ -91,6 +95,7 @@ internal object ReferenceSearch {
                     it.code(lang)
                 )
             },
+            forms = ReferenceForms.entries.filter { has(it.group, it.name, it.code(lang), it.doc) },
             logs = ReferenceExamples.logs.filter { ex ->
                 has(
                     ex.heading,
