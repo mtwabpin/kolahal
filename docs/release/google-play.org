@@ -219,8 +219,10 @@ the Play build: no calls in the log, so they aren't mentioned. The screen lock i
 accessibility service (the line under BY TOUCH). Play allows 4000 characters;
 this is 3999. Keep it in step with the app when features change.
 
-Since 24 November 2026 the descriptions present Kolahal as a home screen for touch and typing, with
-touch as much a part of it as typing. On 25 November 2026 the name, both descriptions and the new
+Since 5 December 2026 the descriptions present Kolahal as a touch optimized terminal style launcher,
+the short description's words: people care little for the typing (from 24 November to then, "a home
+screen for touch and typing"). The full description's opening, the feature graphic and the first two
+screenshots changed that day; Play Console has them only once they are pasted and uploaded again. On 25 November 2026 the name, both descriptions and the new
 pictures were pasted into Play Console and sent for review. Seven lines of the full description below
 were corrected after that, the same day (the widgets pages, the limits, the looks, where shaders draw,
 the badge on work and private apps, and American spelling): Play Console has the text as it was sent
@@ -244,7 +246,7 @@ Kolahal - Terminal Launcher
 #+end_example
 
 The name keeps "Terminal Launcher" by the maintainer's choice (24 November 2026): it tells the
-audience the style of the app. The descriptions say what it is made for, touch and typing.
+audience the style of the app. The descriptions say it is touch optimized.
 
 Short description (80 at most; this is 78):
 
@@ -262,7 +264,7 @@ standard punctuation; no capitals for emphasis; no claims ("best", "new", "#1"),
 Full description:
 
 #+begin_example
-Kolahal is a home screen made for touch and typing. Type part of an app's name and press Enter, or turn on the edge selector and slide a thumb to any app. What you run stays in a log you can tap, swipe and long-press, and everything else is a short command away.
+Kolahal is a touch optimized terminal style launcher. Turn on the edge selector and slide a thumb to any app, or type part of its name and press Enter. What you run stays in a log you can tap, swipe and long-press, and everything else is a short command away.
 
 BY TOUCH
 • Turn on the app selector on the screen's edge: slide your thumb through all your apps and lift to open one.

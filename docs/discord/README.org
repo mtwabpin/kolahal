@@ -42,7 +42,7 @@ Discord changes them now and then; the upload screen has the last word.
   dusk in Rosé Pine Dawn, with no words: the avatar sits on its lower left. 680 × 240, at least
   600 × 240; up to 10 MB.
 - [[file:event-cover.png][event-cover.png]]: Event cover (Create Event → Cover Image), for a release: "Release",
-  "Kolahal 0.5.17" and "A home screen for touch and typing." over the mountains at dusk. 800 × 320,
+  "Kolahal 0.5.17" and "A touch optimized terminal style launcher." over the mountains at dusk. 800 × 320,
   5:2; guides give 800 × 320 or 800 × 400, so check the crop on the upload screen. Render it again
   for each release.
 
