@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
@@ -187,15 +189,21 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) { icon() }
     // Its label shows above it on a long-press, as the app's other icon buttons' do.
-    else Labeled(tap.label.orEmpty(), modifier) {
-        FilledTonalIconButton(
-            onClick = { onTap(tap) },
-            shapes = IconButtonDefaults.shapes(),
-            colors = colors,
-            modifier = Modifier
-                .semantics { contentDescription = tap.label.orEmpty() }
-                .testTag(CARD_BUTTON_TAG),
-        ) { icon() }
+    // It takes 40 dp in the line, as where the card takes no taps: Material's 48 dp minimum would make
+    // the name line 8 dp taller on the widgets page than on Arrange widgets, and a list under it would
+    // lose a row. Its touches still reach 48 dp (Compose's minimum touch target).
+    else CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Labeled(tap.label.orEmpty(), modifier) {
+            FilledTonalIconButton(
+                onClick = { onTap(tap) },
+                shapes = IconButtonDefaults.shapes(),
+                colors = colors,
+                modifier = Modifier
+                    .size(40.dp)
+                    .semantics { contentDescription = tap.label.orEmpty() }
+                    .testTag(CARD_BUTTON_TAG),
+            ) { icon() }
+        }
     }
 }
 
