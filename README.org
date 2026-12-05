@@ -22,8 +22,7 @@ between versions, keep a [[https://mtwabpin.github.io/kolahal/guides/backup/][ba
 
 * Get it
 
-Install Kolahal from *Google Play*. It is in a closed test there until it is approved:
-[[https://mtwabpin.github.io/kolahal/getting-started/play-testing/][join the test]], then install it from the Play Store. Or [[https://mtwabpin.github.io/kolahal/getting-started/install/#build-from-source][build it from source]].
+Install Kolahal from [[https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal][Google Play]], or [[https://mtwabpin.github.io/kolahal/getting-started/install/][download the APK]] from GitHub: the full build, or the Play build if Play Protect blocks the full one. Or [[https://mtwabpin.github.io/kolahal/getting-started/install/#build-from-source][build it from source]].
 
 The Google Play build leaves out calls in the log, which Play's policy doesn't allow, =update=, as apps on Play update only through Play, and the [[https://mtwabpin.github.io/kolahal/guides/assistant/][Assistant]]. It has the screen lock, with Play's accessibility declaration: an accessibility service that only locks the screen, and that Kolahal explains before Android's settings open.
 
