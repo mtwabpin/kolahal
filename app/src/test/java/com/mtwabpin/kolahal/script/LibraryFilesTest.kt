@@ -17,7 +17,7 @@ class LibraryFilesTest {
 
     @Test
     fun theyAreAllThere() {
-        assertEquals(57, files.size)
+        assertEquals(56, files.size)
     }
 
     /**
@@ -148,7 +148,6 @@ class LibraryFilesTest {
                 "hn",
                 "lobsters",
                 "night-dnd",
-                "reddit",
                 "template-timer-js",
                 "template-timer",
                 "template-widget-js",
