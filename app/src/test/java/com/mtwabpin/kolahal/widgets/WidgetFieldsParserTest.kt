@@ -43,7 +43,7 @@ class WidgetFieldsParserTest {
         )
         assertTrue(
             refused(WidgetKind.BUTTONS, mapOf("badge" to "3", "items" to listOf(button)))!!
-                .startsWith("widget: a buttons widget has no field 'badge'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, footer, items")
+                .startsWith("widget: a buttons widget has no field 'badge'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, footer, button, menu, items")
         )
         assertTrue(
             refused(WidgetKind.TOGGLES, mapOf("badge" to "3", "items" to listOf(switch)))!!

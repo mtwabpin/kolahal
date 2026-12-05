@@ -720,8 +720,16 @@ class WidgetStoredFormGoldenTest {
         }
     }
 
-    /** What [text] reads back as. */
-    private fun read(text: String): String = escaped(WidgetJson.decode(text)?.toString() ?: "null")
+    /**
+     * What [text] reads back as. The fields that came after 0.5.30 (a tap's form and danger, a card's
+     * button, the menus) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
+     */
+    private fun read(text: String): String = escaped(
+        (WidgetJson.decode(text)?.toString() ?: "null")
+            .replace(", form=null, danger=false)", ")")
+            .replace(", button=null, menu=[])", ")")
+            .replace(", menu=[])", ")")
+    )
 
     /** The lines of the fixture [name], split at tabs; none when it isn't there. */
     private fun fixture(name: String): List<List<String>> {

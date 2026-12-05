@@ -205,6 +205,12 @@ object ApiDocs {
             "widget.clear()",
             "Remove the widget's content; its card then has nothing to show"
         ),
+        ApiDoc("form", "form", "The run of a form that a widget's action or a line's button opened: error", kind = NS),
+        ApiDoc(
+            "form.error",
+            "form.error(message, field?)",
+            "In a form's run, refuse its values: the form stays open with the message under the field named field, or under its title, and your values; the last call counts, and the script goes on unless it returns. In any other run, an error line in the log"
+        ),
         ApiDoc("shader", "shader", "Values that shaders' parameters can follow, and one-off shaders: give, play", kind = NS),
         ApiDoc(
             "shader.give",
@@ -227,7 +233,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, app, title, text, level…); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(

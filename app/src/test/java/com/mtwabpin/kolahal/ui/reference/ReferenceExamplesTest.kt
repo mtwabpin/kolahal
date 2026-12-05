@@ -58,10 +58,10 @@ class ReferenceExamplesTest {
     }
 
     /**
-     * The fields that change nothing a card draws: what a tap does, when the script runs, what a
+     * The fields that change nothing a card draws: what a tap does, a long-press menu, when the script runs, what a
      * screen reader says, and an event's id, which isn't kept. The other fields each change the card.
      */
-    private val notDrawn = setOf("kind", "tap", "staleAfter", "refresh", "summary", "id")
+    private val notDrawn = setOf("kind", "tap", "staleAfter", "refresh", "summary", "id", "menu")
 
     /**
      * Each kind a script can use has an example, but `image`: the reference doesn't draw a picture,

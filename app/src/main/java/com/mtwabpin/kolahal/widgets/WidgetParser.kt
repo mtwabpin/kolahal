@@ -6,6 +6,7 @@ package com.mtwabpin.kolahal.widgets
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeSeen
 import com.mtwabpin.kolahal.script.Json
+import java.time.LocalDate
 
 /**
  * Reads the description a script hands to `widget.show` (a Lua table or a JavaScript object) into
@@ -196,6 +197,24 @@ object WidgetParser {
     private val SIDE = WidgetFields.namesOf(WidgetFields.SIDE)
     private val PHASE = WidgetFields.namesOf(WidgetFields.PHASE)
 
+    // An action's: a menu's actions, the card's button, a form, its fields and a choice's.
+    private val MENU = WidgetFields.namesOf(WidgetFields.MENU)
+    private val CARD_BUTTON = WidgetFields.namesOf(WidgetFields.CARD_BUTTON)
+    private val FORM = WidgetFields.namesOf(WidgetFields.FORM)
+    private val FORM_FIELD = WidgetFields.namesOf(WidgetFields.FORM_FIELD)
+    private val CHOICE = WidgetFields.namesOf(WidgetFields.CHOICE)
+
+    /**
+     * The kinds whose card draws its title in a title row (the card's name over its rows or its
+     * text, in a large box).
+     * Only these take the card's `button` ([WidgetBase.button]), at the end of that row. Any other
+     * kind uses its `tap` for its main input.
+     */
+    val TITLED: List<WidgetKind> = listOf(WidgetKind.LIST, WidgetKind.TEXT)
+
+    /** A day for the checks of a field's own value: a date's bounds that are "today" are not checked then. */
+    private val ANY_DAY = LocalDate.of(1970, 1, 1)
+
     /** The words of the field [name] of a [kind] widget ([WidgetField.choices]). */
     private fun words(kind: WidgetKind, name: String): List<String> =
         WidgetFields.ownOf(kind).first { it.name == name }.choices
@@ -236,9 +255,10 @@ object WidgetParser {
      * Every field name a description can have, at any level. No name may be a Lua keyword (a script
      * writes `{ title = … }`), and none may be `status` or `notify`: those words in a script's code
      * switch on access items ([com.mtwabpin.kolahal.script.ScriptMeta.setsStatus]). A test checks this.
+     * A form's names are among them: its own, its fields' and a choice's.
      */
     val FIELDS: Set<String> =
-        (COMMON_FIELDS + TAP + WidgetKind.forScripts.flatMap { fieldsOf(it) }).toSet()
+        (COMMON_FIELDS + TAP + WidgetKind.forScripts.flatMap { fieldsOf(it) } + MENU + CARD_BUTTON + FORM + FORM_FIELD + CHOICE).toSet()
 
     /** The fields of a [kind] widget, after the common ones. */
     private fun own(kind: WidgetKind): List<String> = when (kind) {
@@ -280,6 +300,21 @@ object WidgetParser {
     internal fun read(stored: Map<*, *>, kind: WidgetKind): WidgetSpec =
         spec(Table(stored, "", "", emptyList(), { it }, { it }, stored = true), kind)
 
+    /**
+     * The `form` of a log line's button (`ctx.actions`), read with the lines that read a widget's
+     * ([Table.form]). Null when [raw] is null. An error starts with "ctx.actions: " and then [at]
+     * ("button 2: "). [text] masks secrets, as `widget.show`'s does.
+     */
+    fun lineForm(raw: Any?, at: String, text: (String) -> String): WidgetForm? {
+        if (raw == null) return null
+        return Table(mapOf("form" to raw), at, "", listOf("form"), text, { it }, prefix = "ctx.actions: ").form()
+    }
+
+    /** A form as the stored form holds it ([WidgetJson.formMap]), read in the stored form's way. Throws for one that isn't. */
+    internal fun readForm(stored: Map<*, *>): WidgetForm =
+        Table(mapOf("form" to stored), "", "", emptyList(), { it }, { it }, stored = true).form()
+            ?: throw IllegalArgumentException("widget: no form")
+
     /** The description [t] holds, of [kind]. */
     private fun spec(t: Table, kind: WidgetKind): WidgetSpec {
         val base = WidgetBase(
@@ -294,6 +329,8 @@ object WidgetParser {
             // Buttons and switches take none. A script can't give one; one stored is read, and dropped.
             badge = t.text("badge", MAX_BADGE).takeIf { kind != WidgetKind.BUTTONS && kind != WidgetKind.TOGGLES },
             footer = t.label("footer", MAX_FOOTER),
+            button = t.cardButton(kind),
+            menu = t.menu(),
         )
         return when (kind) {
             WidgetKind.STAT -> stat(t, base)
@@ -416,7 +453,8 @@ object WidgetParser {
     private const val ALT_IS = "what the picture shows, in words, for a screen reader"
     private const val PICTURE_IS = "a link to a picture that starts with https://"
     private const val SIDE_NAME_IS = "the side's name, such as a player or a team"
-    private const val SCORE_IS = "the score between the sides, as text, such as \"2–1\", or each side's own score or clock"
+    private const val CHOICE_IS = "{ value, label, icon }"
+    private const val SCORE_IS ="the score between the sides, as text, such as \"2–1\", or each side's own score or clock"
 
     /**
      * A picture from the web. The script gives its link, and home fetches it.
@@ -492,6 +530,7 @@ object WidgetParser {
                     done = r.flagOrNull("done"),
                     range = r.table("range", "{ ${RANGE.joinToString()} }", RANGE)?.let(::range),
                     image = r.pictureOrNull("image"),
+                    menu = r.menu(),
                 )
             },
             empty = t.label("empty", MAX_LABEL),
@@ -568,6 +607,7 @@ object WidgetParser {
                 val on = s.flagOrNull("on") ?: s.fail("on is needed: true or false, the state now")
                 val tap = s.tap() ?: s.fail("tap is needed: { args }, the arguments that switch it")
                 if (tap.args == null) s.fail("tap must be { args }, not { url }: a switch runs this script again")
+                if (tap.form != null) s.fail("tap takes no form on a switch: a switch runs this script at once")
                 WidgetSpec.Toggle(label, on, tap, icon = s.icon(), value = s.text("value", MAX_ITEM_VALUE))
             },
         )
@@ -601,7 +641,8 @@ object WidgetParser {
                     allDay = e.flag("allDay"),
                     where = e.text("where", MAX_LABEL),
                     color = e.color(),
-                    tap = e.tap()
+                    tap = e.tap(),
+                    menu = e.menu(),
                 )
             },
             days = t.number("days", "a number of days, from $MIN_DAYS to $MAX_DAYS")?.toInt()
@@ -838,6 +879,7 @@ object WidgetParser {
      *   more than [WidgetJson.MAX_TEXT] units; a word must be one of its words as it is; a list must
      *   be a list; a number must be finite as the card's float. Unknown names are skipped, for a
      *   later version's. The rules `widget.show` added later are not held again ([failOnShow]).
+     * - [prefix] starts every error: "widget: ", or "ctx.actions: " for a log line's button's form.
      */
     private class Table(
         raw: Map<*, *>,
@@ -847,6 +889,7 @@ object WidgetParser {
         private val clean: (String) -> String,
         private val link: (String) -> String,
         val stored: Boolean = false,
+        private val prefix: String = "widget: ",
     ) {
         private val values: Map<String, Any?> =
             raw.entries.associate { (k, v) -> k.toString() to v }
@@ -857,7 +900,7 @@ object WidgetParser {
             if (unknown.isNotEmpty()) fail("$noField ${unknown.joinToString { "'${it.take(MAX_SHORT)}'" }}; use ${known.joinToString()}")
         }
 
-        fun fail(message: String): Nothing = throw IllegalArgumentException("widget: $at$message")
+        fun fail(message: String): Nothing = throw IllegalArgumentException("$prefix$at$message")
 
         /**
          * Fails as [fail] does for a script's description. The stored form passes: what an older
@@ -871,7 +914,7 @@ object WidgetParser {
 
         /** The table [v] as a table of its own, [where] in this one, with the fields [known]. */
         private fun nested(v: Map<*, *>, where: String, known: List<String>) =
-            Table(v, where, "no field", known, clean, link, stored)
+            Table(v, where, "no field", known, clean, link, stored, prefix)
 
         /**
          * A text field, or null when it is left out or empty. A number becomes text. Styles go
@@ -1091,7 +1134,7 @@ object WidgetParser {
             return all.take(keep).mapIndexed { i, item ->
                 val where = "${at}item ${i + 1} of $key: "
                 val map = item as? Map<*, *> ?: throw IllegalArgumentException(
-                    "widget: ${where}must be $shape, not ${
+                    "$prefix${where}must be $shape, not ${
                         shown(
                             item
                         )
@@ -1132,7 +1175,8 @@ object WidgetParser {
          *   home turns to the log after the tap.
          * - `url`: a web link opens. It must pass [link], and have at most [WidgetJson.MAX_LINK]
          *   characters: it is never cut, as a cut link opens another page.
-         * `label` is what a screen reader says for it.
+         * `label` is what a screen reader says for it. With args, `form` ([form]) opens a sheet first;
+         * `danger` (true or false) says the action removes something.
          */
         fun tap(): WidgetTap? {
             val v = values["tap"] ?: return null
@@ -1147,31 +1191,41 @@ object WidgetParser {
                     }"
                 )
             } ?: false
+            return t.action(label, toLog)
+        }
+
+        /**
+         * What this table does, a tap's or a menu action's: exactly one of `args` and `url`, as [tap]
+         * says, with its `form` (only with args) and `danger`.
+         */
+        private fun action(label: String?, toLog: Boolean): WidgetTap {
+            val danger = flag("danger")
             return when {
-                t.has("args") && t.has("url") -> t.fail("give args or url, not both")
-                t.has("args") -> {
+                has("args") && has("url") -> fail("give args or url, not both")
+                has("args") -> {
                     // Never cut, as a link isn't: a cut "open <link>" would run with other args.
-                    val args = t.need("args", Int.MAX_VALUE, "the arguments")
-                    if (args.length > MAX_ARGS) t.fail("args is over $MAX_ARGS characters: keep the long part in store and pass its key")
-                    WidgetTap(args = args, label = label, toLog = toLog)
+                    val args = need("args", Int.MAX_VALUE, "the arguments")
+                    if (args.length > MAX_ARGS) fail("args is over $MAX_ARGS characters: keep the long part in store and pass its key")
+                    WidgetTap(args = args, label = label, toLog = toLog, form = form(), danger = danger)
                 }
 
-                t.has("url") -> {
-                    if (toLog) t.fail("page goes with args, not with url")
-                    val given = t.values["url"]
+                has("url") -> {
+                    if (toLog) fail("page goes with args, not with url")
+                    if (has("form")) fail("form goes with args, not with url: a link opens no form")
+                    val given = values["url"]
                     val url = link(
                         (given as? String
-                            ?: t.fail("url must be a web link, not ${shown(given)}")).trim()
+                            ?: fail("url must be a web link, not ${shown(given)}")).trim()
                     )
-                    if (url.length > WidgetJson.MAX_LINK) t.fail("url is over ${WidgetJson.MAX_LINK} characters")
-                    WidgetTap(url = url, label = label)
+                    if (url.length > WidgetJson.MAX_LINK) fail("url is over ${WidgetJson.MAX_LINK} characters")
+                    WidgetTap(url = url, label = label, danger = danger)
                 }
 
-                else -> t.fail("give args or url")
+                else -> fail("give args or url")
             }
         }
 
-        /** A stored tap: exactly one of `args` and `url`, which must be a web link (https or http). */
+        /** A stored tap: exactly one of `args` and `url`, which must be a web link (https or http). A form goes only with args. */
         private fun storedTap(): WidgetTap {
             val args = text("args", 0)
             val url = text("url", 0)
@@ -1179,7 +1233,251 @@ object WidgetParser {
             if (url != null && (!WidgetJson.isHttps(url) && !url.startsWith("http://", ignoreCase = true) || url.length > WidgetJson.MAX_LINK)) {
                 fail("url must be a web link")
             }
-            return WidgetTap(args, url, text("label", 0), toLog = choice("page", listOf("log")) != null)
+            val form = form()
+            if (form != null && args == null) fail("form goes with args")
+            return WidgetTap(
+                args, url, text("label", 0), toLog = choice("page", listOf("log")) != null,
+                form = form, danger = flag("danger"),
+            )
+        }
+
+        /**
+         * `menu`: 1 to [WidgetBase.MAX_MENU] actions, a card's, a row's or an event's, each
+         * `{ label, args | url, form, danger }` ([action]). Each needs its label, the words in the
+         * menu, up to [MAX_TAP_LABEL] characters. More actions is an error, not a cut: an action that
+         * went missing can't be taken. Empty when it is left out.
+         */
+        fun menu(): List<WidgetTap> {
+            val shape = "{ ${MENU.joinToString()} }"
+            val all = list("menu", "actions, each $shape") ?: return emptyList()
+            if (all.isEmpty()) failOnShow("menu is empty: give 1 to ${WidgetBase.MAX_MENU} actions, each $shape")
+            if (all.size > WidgetBase.MAX_MENU) failOnShow("menu has ${all.size} actions: give ${WidgetBase.MAX_MENU} at most")
+            return items("menu", WidgetBase.MAX_MENU, shape, MENU).map { m ->
+                if (m.stored) m.storedTap()
+                else m.action(
+                    m.label("label", MAX_TAP_LABEL) ?: m.fail("label is needed: the action's words in the menu"),
+                    toLog = false,
+                )
+            }
+        }
+
+        /**
+         * The card's `button` ([WidgetButton]): `{ icon, tap }`, both needed. Its tap runs this script
+         * (args, with or without a form), and its label is what a screen reader says, so it is needed.
+         * Only a [kind] in [TITLED] has the title row it goes in: on another it is an error.
+         */
+        fun cardButton(kind: WidgetKind): WidgetButton? {
+            if (!has("button")) return null
+            if (kind !in TITLED) {
+                failOnShow("button needs a card with a title row (${wordsOf(TITLED.map { it.id })}); use tap")
+                return null
+            }
+            val b = table("button", "{ ${CARD_BUTTON.joinToString()} }", CARD_BUTTON) ?: return null
+            val icon = b.icon() ?: b.fail("icon is needed: an icon name, such as add, or an emoji")
+            val tap = b.tap() ?: b.fail("tap is needed: { args, label }, what the button does")
+            if (!stored) {
+                if (tap.args == null) b.fail("tap must be { args }, not { url }: the button runs this script")
+                if (tap.label == null) b.fail("tap needs a label: what a screen reader says for the button, such as \"Add a thing\"")
+            }
+            return WidgetButton(icon, tap)
+        }
+
+        /**
+         * `form`: `{ title, button, fields }` ([WidgetForm]), or null when it is left out.
+         * - `title` and `button` are cut at their limits, as other texts are.
+         * - `fields`: none to [WidgetForm.MAX_FIELDS], each with a `name` of its own ([formField]).
+         *   More is an error, not a cut: a field that went missing is a value the script needs.
+         */
+        fun form(): WidgetForm? {
+            val f = table("form", "{ ${FORM.joinToString()} }", FORM) ?: return null
+            val shape = "{ name, kind, label, value, … }"
+            val all = f.list("fields", "fields, each $shape").orEmpty()
+            if (all.size > WidgetForm.MAX_FIELDS) f.failOnShow("fields has ${all.size} fields: give ${WidgetForm.MAX_FIELDS} at most")
+            val fields = f.items("fields", WidgetForm.MAX_FIELDS, shape, FORM_FIELD).map { it.formField() }
+            fields.groupBy { it.name }.values.firstOrNull { it.size > 1 }?.let {
+                f.failOnShow("fields has the name '${it[0].name}' twice: each field needs a name of its own")
+            }
+            return WidgetForm(
+                title = f.label("title", WidgetForm.MAX_TITLE),
+                button = f.label("button", WidgetForm.MAX_BUTTON),
+                fields = fields,
+            )
+        }
+
+        /**
+         * One field of a form. `name` and `kind` are needed and never cut. Each kind takes its own
+         * settings ([WidgetFields.formFieldOf]); another is an error that lists them. A setting out of
+         * its range is an error, and so is a `value` that its own checks refuse ([FormChecks.error]),
+         * but for a date's bound that is "today", which is only known when the sheet opens.
+         */
+        private fun formField(): FormField {
+            val name = formName()
+            if (!has("kind")) fail("kind is needed: ${wordsOf(FormField.KINDS)}")
+            val kind = choice("kind", FormField.KINDS) ?: fail("kind is needed: ${wordsOf(FormField.KINDS)}")
+            if (!stored) {
+                val known = WidgetFields.formFieldOf(kind)
+                val unknown = values.keys.filter { it !in known }
+                if (unknown.isNotEmpty()) fail("a $kind field has no field ${unknown.joinToString { "'${it.take(MAX_SHORT)}'" }}; use ${known.joinToString()}")
+            }
+            val label = label("label", FormField.MAX_LABEL)
+            val optional = flag("optional")
+            val field = when (kind) {
+                "text" -> {
+                    val notIn = list("notIn", "texts")?.let { all ->
+                        if (all.size > FormField.MAX_NOT_IN) failOnShow("notIn has ${all.size} texts: give ${FormField.MAX_NOT_IN} at most")
+                        texts("notIn", FormField.MAX_NOT_IN, FormField.MAX_TEXT).filter { stored || it.isNotBlank() }
+                    }.orEmpty()
+                    FormField.Text(
+                        name, label,
+                        value = text("value", WidgetJson.MAX_TEXT),
+                        hint = text("hint", FormField.MAX_HINT),
+                        max = whole("max", 1, FormField.MAX_TEXT) ?: FormField.DEFAULT_TEXT,
+                        notIn = notIn,
+                        optional = optional,
+                    )
+                }
+
+                "number" -> {
+                    val min = exact("min", "a number")
+                    val max = exact("max", "a number")
+                    if (min != null && max != null && min > max) failOnShow("min must not be above max")
+                    FormField.Number(
+                        name, label,
+                        value = exact("value", "a number"),
+                        min = min,
+                        max = max,
+                        decimals = whole("decimals", 0, FormField.MAX_DECIMALS) ?: 0,
+                        unit = text("unit", FormField.MAX_UNIT),
+                        optional = optional,
+                    )
+                }
+
+                "date" -> {
+                    val min = day("min")
+                    val max = day("max")
+                    val low = min?.let { FormChecks.day(it, ANY_DAY) }?.takeIf { min != FormChecks.TODAY }
+                    val high = max?.let { FormChecks.day(it, ANY_DAY) }?.takeIf { max != FormChecks.TODAY }
+                    if (low != null && high != null && low > high) failOnShow("min must not be after max")
+                    FormField.Date(name, label, value = day("value"), min = min, max = max, optional = optional)
+                }
+
+                "time" -> FormField.Time(name, label, value = text("value", MAX_SHORT), optional = optional)
+                "choice" -> FormField.Choice(
+                    name, label,
+                    choices = choices(),
+                    value = text("value", FormField.MAX_TEXT),
+                    optional = optional,
+                )
+
+                "switch" -> FormField.Switch(name, label, value = flag("value"))
+                else -> FormField.App(name, label, value = text("value", WidgetJson.MAX_TEXT), optional = optional)
+            }
+            if (!stored) ownValue(field)
+            return field
+        }
+
+        /**
+         * A field's `name`: what `event.values` calls it ([FormField.NAME]). It is never cut: a name
+         * that isn't one is an error.
+         */
+        private fun formName(): String {
+            val v = values["name"] ?: fail("name is needed: what event.values calls the field, in letters, digits and _")
+            val name = if (stored) textOf("name", v, 0) else (v as? String)?.trim()
+                ?: fail("name must be text, not ${shown(v)}")
+            if (!FormField.NAME.matches(name)) {
+                fail("name must be letters, digits and _, up to ${FormField.MAX_NAME} characters, not starting with a digit, not ${shown(name)}")
+            }
+            return name
+        }
+
+        /**
+         * Fails when [field]'s own `value` doesn't pass its checks ([FormChecks.error]). An empty value passes: the field starts empty.
+         * A text's `notIn` isn't checked here: a script compares names in its own way (Lua's lower() leaves "Ä" as it is),
+         * and a match shouldn't take the card away. The sheet says "Already in the list" under the field instead.
+         */
+        private fun ownValue(field: FormField) {
+            val raw = FormChecks.initial(WidgetForm(fields = listOf(field)), ANY_DAY)[field.name]
+            if (raw.isNullOrBlank()) return
+            val checked = when (field) {
+                // "today" is the day the sheet opens: only then is a value checked against it.
+                is FormField.Date -> if (field.value == FormChecks.TODAY) return else field.copy(
+                    min = field.min?.takeUnless { it == FormChecks.TODAY },
+                    max = field.max?.takeUnless { it == FormChecks.TODAY },
+                )
+
+                is FormField.Text -> field.copy(notIn = emptyList())
+                else -> field
+            }
+            FormChecks.error(checked, raw, ANY_DAY)?.let { fail("value ${shown(raw)} doesn't pass the field's own check: $it") }
+        }
+
+        /**
+         * A date field's day: "today" in any capitals (kept as "today"), or a real day written
+         * "2026-12-05". Anything else is an error.
+         */
+        private fun day(key: String): String? {
+            val v = values[key] ?: return null
+            if (stored) return textOf(key, v, 0)
+            val given = (v as? String)?.trim()
+            if (given != null && given.equals(FormChecks.TODAY, ignoreCase = true)) return FormChecks.TODAY
+            return given?.takeIf { FormChecks.day(it, ANY_DAY) != null }
+                ?: fail("$key must be a day such as \"2026-12-05\", or \"today\", not ${shown(v)}")
+        }
+
+        /**
+         * A choice field's `choices`: 1 to [FormField.MAX_CHOICES], each a word (its value, and its
+         * label with a capital) or `{ value, label, icon }`. More is an error, not a cut. Each value
+         * once.
+         */
+        private fun choices(): List<FormField.Choice.Option> {
+            val shape = "{ ${CHOICE.joinToString()} }"
+            val all = list("choices", "words or $shape")
+                ?: fail("choices is needed: 1 to ${FormField.MAX_CHOICES} choices, each a word or $shape")
+            if (all.isEmpty()) fail("choices is empty: give 1 to ${FormField.MAX_CHOICES} choices")
+            if (all.size > FormField.MAX_CHOICES) failOnShow("choices has ${all.size} choices: give ${FormField.MAX_CHOICES} at most")
+            val options = all.take(FormField.MAX_CHOICES).mapIndexed { i, c ->
+                if (c is Map<*, *>) nested(c, "${at}item ${i + 1} of choices: ", CHOICE).option()
+                else choiceValue("choices", c).let { FormField.Choice.Option(it, StyledText.capitalized(StyledText.take(it, FormField.MAX_LABEL))) }
+            }
+            options.groupBy { it.value }.values.firstOrNull { it.size > 1 }?.let {
+                failOnShow("choices has the value ${shown(it[0].value)} twice: each choice needs a value of its own")
+            }
+            return options
+        }
+
+        /** One choice written as a table: `value` is needed; `label` (cut at [FormField.MAX_LABEL]) is the value without one. */
+        private fun option(): FormField.Choice.Option {
+            val v = values["value"] ?: fail("value is needed: the word the script gets")
+            val value = choiceValue("value", v)
+            val label = label("label", FormField.MAX_LABEL)
+                ?: StyledText.capitalized(StyledText.take(value, FormField.MAX_LABEL))
+            return FormField.Choice.Option(value, label, icon())
+        }
+
+        /** A choice's value: a word or a number as text, never cut, up to [FormField.MAX_TEXT] characters. */
+        private fun choiceValue(key: String, v: Any?): String {
+            if (stored) return textOf(key, v, 0)
+            val given = when (v) {
+                is String -> clean(StyledText.plain(v)).trim()
+                is Number -> numberText(v)
+                else -> fail("$key must be a word or $CHOICE_IS, not ${shown(v)}")
+            }
+            if (given.isEmpty()) fail("$key has an empty choice: give each choice a word")
+            if (given.length > FormField.MAX_TEXT) fail("$key has a choice over ${FormField.MAX_TEXT} characters")
+            return given
+        }
+
+        /** A number as it is given, not as a card's float: a form's bound or value. */
+        private fun exact(key: String, what: String): Double? {
+            val v = values[key] ?: return null
+            return (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: fail("$key must be $what, not ${shown(v)}")
+        }
+
+        /** A whole number from [min] to [max]. */
+        private fun whole(key: String, min: Int, max: Int): Int? {
+            val n = exact(key, "a whole number from $min to $max") ?: return null
+            if (n != kotlin.math.floor(n) || n < min || n > max) fail("$key must be a whole number from $min to $max, not ${shown(n)}")
+            return n.toInt()
         }
     }
 

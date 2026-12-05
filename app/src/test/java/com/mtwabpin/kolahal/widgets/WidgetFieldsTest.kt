@@ -28,6 +28,29 @@ class WidgetFieldsTest {
         "footer" to "City sensors",
     )
 
+    /** A form with a field of every kind, each with every setting its kind takes. */
+    private val form = mapOf(
+        "title" to "Add a thing",
+        "button" to "Add",
+        "fields" to listOf(
+            mapOf(
+                "name" to "what", "kind" to "text", "label" to "What", "value" to "milk", "optional" to true,
+                "hint" to "A thing to buy", "max" to 40, "notIn" to listOf("bread", "eggs"),
+            ),
+            mapOf(
+                "name" to "count", "kind" to "number", "label" to "How many", "value" to 2.5, "min" to 0.5,
+                "max" to 3650, "decimals" to 1, "unit" to "kg", "optional" to false,
+            ),
+            mapOf("name" to "due", "kind" to "date", "value" to "today", "min" to "today", "max" to "2030-01-31"),
+            mapOf("name" to "at", "kind" to "time", "value" to "09:30", "optional" to true),
+            mapOf(
+                "name" to "shop", "kind" to "choice", "value" to "market",
+                "choices" to listOf("market", mapOf("value" to "online", "label" to "On the web", "icon" to "🛒")),
+            ),
+            mapOf("name" to "urgent", "kind" to "switch", "label" to "Urgent", "value" to true),
+        ),
+    )
+
     /** For each kind, descriptions that between them give each of its fields. */
     private val samples: Map<WidgetKind, List<Map<String, Any?>>> = mapOf(
         WidgetKind.STAT to listOf(
@@ -52,6 +75,22 @@ class WidgetFieldsTest {
                 "empty" to "Nothing new",
                 "lead" to mapOf("value" to "42", "unit" to "min", "label" to "Next"),
                 "avatars" to true,
+            ),
+            // A tap with a form, the card's button and the menus.
+            mapOf(
+                "tap" to mapOf("args" to "clear", "label" to "Clear", "form" to mapOf("fields" to listOf(mapOf("name" to "app", "kind" to "app"))), "danger" to true),
+                "button" to mapOf("icon" to "add", "tap" to mapOf("args" to "add", "label" to "Add a thing", "form" to form)),
+                "menu" to listOf(
+                    mapOf("label" to "Clear done", "args" to "clear done", "danger" to true),
+                    mapOf("label" to "Docs", "url" to "https://example.com/docs"),
+                    mapOf("label" to "Rename", "args" to "rename", "form" to mapOf("fields" to listOf(mapOf("name" to "to", "kind" to "text")))),
+                ),
+                "items" to listOf(
+                    mapOf(
+                        "title" to "Buy milk",
+                        "menu" to listOf(mapOf("label" to "Remove", "args" to "remove 1", "danger" to true)),
+                    ),
+                ),
             ),
         ),
         WidgetKind.PROGRESS to listOf(
@@ -114,6 +153,7 @@ class WidgetFieldsTest {
                     mapOf(
                         "title" to "Final", "starts" to 1_800_000_000L, "ends" to 1_800_007_200L, "allDay" to true,
                         "where" to "Tokyo", "color" to "good", "tap" to mapOf("args" to "open"), "id" to 7,
+                        "menu" to listOf(mapOf("label" to "Skip", "args" to "skip 7", "form" to form)),
                     ),
                 ),
                 "days" to 7,

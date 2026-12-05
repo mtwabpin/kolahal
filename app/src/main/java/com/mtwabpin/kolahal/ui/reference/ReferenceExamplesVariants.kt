@@ -6,6 +6,7 @@ package com.mtwabpin.kolahal.ui.reference
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.ui.reference.ReferenceExamples.Widget
 import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetShape
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -575,6 +576,47 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.Row("Plans for Saturday", detail = "Sam · see you at ten?", trailing = "09:12"),
                     WidgetSpec.Row("Your order has shipped", detail = "Shop · arrives Thursday", trailing = "08:40"),
                     WidgetSpec.Row("Book club notes", detail = "Ana · chapter six", trailing = "Mon"),
+                ),
+            )
+        },
+        // A card's button: the + at the end of its title row ([WidgetBase.button]).
+        Widget(
+            "list-button", WidgetKind.LIST, WidgetSize.S4X2, "List",
+            lua = """
+            widget.show{
+              kind = "list",
+              title = "Days since",
+              button = { icon = "add", tap = { args = "add", label = "Add a thing" } },
+              items = {
+                { title = "Watered the plants", detail = "Since 2 Dec", trailing = "3 d" },
+                { title = "Haircut", detail = "Every 30 days", trailing = "33 d" },
+                { title = "Changed the sheets", detail = "Today", trailing = "0 d" },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "list",
+              title: "Days since",
+              button: { icon: "add", tap: { args: "add", label: "Add a thing" } },
+              items: [
+                { title: "Watered the plants", detail: "Since 2 Dec", trailing: "3 d" },
+                { title: "Haircut", detail: "Every 30 days", trailing: "33 d" },
+                { title: "Changed the sheets", detail: "Today", trailing: "0 d" },
+              ],
+            });
+            """,
+            of = "list", variant = "With a button",
+        ) { _, _ ->
+            WidgetSpec.Rows(
+                WidgetBase(
+                    title = "Days since",
+                    button = WidgetButton("add", WidgetTap(args = "add", label = "Add a thing")),
+                ),
+                listOf(
+                    WidgetSpec.Row("Watered the plants", detail = "Since 2 Dec", trailing = "3 d"),
+                    WidgetSpec.Row("Haircut", detail = "Every 30 days", trailing = "33 d"),
+                    WidgetSpec.Row("Changed the sheets", detail = "Today", trailing = "0 d"),
                 ),
             )
         },

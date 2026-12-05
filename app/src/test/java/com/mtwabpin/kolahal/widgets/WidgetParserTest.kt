@@ -156,11 +156,11 @@ class WidgetParserTest {
             )
         )
         assertEquals(
-            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range, image }, not 'rows'",
+            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range, image, menu }, not 'rows'",
             refused(mapOf("items" to "rows"), WidgetKind.LIST)
         )
         assertEquals(
-            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range, image }, not 'a row'",
+            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range, image, menu }, not 'a row'",
             refused(mapOf("items" to listOf("a row")), WidgetKind.LIST)
         )
     }
@@ -310,7 +310,7 @@ class WidgetParserTest {
         )
         // A command is no action: a description can't plant one.
         assertEquals(
-            "widget: item 1 of items: tap: no field 'command'; use args, url, label, page",
+            "widget: item 1 of items: tap: no field 'command'; use args, url, label, page, form, danger",
             refused(
                 mapOf(
                     "items" to listOf(
@@ -644,11 +644,11 @@ class WidgetParserTest {
         assertEquals(spec, WidgetJson.decode(WidgetJson.encode(spec)))
         // Only an event has it. Anywhere else it is an unknown field, as before.
         assertEquals(
-            "widget: an agenda widget has no field 'id'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, events, days, empty",
+            "widget: an agenda widget has no field 'id'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, button, menu, events, days, empty",
             refused(mapOf("id" to 1, "events" to rows), WidgetKind.AGENDA)
         )
         assertEquals(
-            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range, image",
+            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range, image, menu",
             refused(mapOf("items" to listOf(mapOf("id" to 1, "title" to "a"))), WidgetKind.LIST)
         )
     }
@@ -675,11 +675,11 @@ class WidgetParserTest {
         fun no(vararg fields: Pair<String, Any?>) = refused(mapOf(*fields), WidgetKind.AGENDA)
         fun event(vararg fields: Pair<String, Any?>) = no("events" to listOf(mapOf(*fields)))
         assertEquals(
-            "widget: events is needed: a list of events, each { title, starts, ends, allDay, where, color, tap, id }",
+            "widget: events is needed: a list of events, each { title, starts, ends, allDay, where, color, tap, menu, id }",
             no()
         )
         assertEquals(
-            "widget: events must be a list of { title, starts, ends, allDay, where, color, tap, id }, not 'x'",
+            "widget: events must be a list of { title, starts, ends, allDay, where, color, tap, menu, id }, not 'x'",
             no("events" to "x")
         )
         assertEquals(
@@ -709,7 +709,7 @@ class WidgetParserTest {
             event("title" to "a", "starts" to 1, "allDay" to "yes")
         )
         assertEquals(
-            "widget: item 1 of events: no field 'location'; use title, starts, ends, allDay, where, color, tap, id",
+            "widget: item 1 of events: no field 'location'; use title, starts, ends, allDay, where, color, tap, menu, id",
             event("title" to "a", "starts" to 1, "location" to "x")
         )
     }
@@ -811,7 +811,7 @@ class WidgetParserTest {
             noImage("image" to link, "alt" to "a", "fit" to "stretch")
         )
         assertEquals(
-            "widget: an image widget has no field 'src'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, image, alt, caption, fit",
+            "widget: an image widget has no field 'src'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, button, menu, image, alt, caption, fit",
             noImage("src" to link, "alt" to "a")
         )
     }
@@ -1325,16 +1325,16 @@ class WidgetParserTest {
     @Test
     fun anUnknownFieldListsTheKnownOnes() {
         assertEquals(
-            "widget: a stat widget has no field 'colour'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, value, label, unit, delta, trend, more, progress, moving, points, scene, target",
+            "widget: a stat widget has no field 'colour'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, button, menu, value, label, unit, delta, trend, more, progress, moving, points, scene, target",
             refused(mapOf("value" to 1, "colour" to "good")),
         )
         // Another kind's field is unknown too.
         assertEquals(
-            "widget: a text widget has no field 'value'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, text, caption",
+            "widget: a text widget has no field 'value'; use kind, title, icon, color, shape, tap, staleAfter, refresh, note, badge, footer, button, menu, text, caption",
             refused(mapOf("text" to "a", "value" to 1), WidgetKind.TEXT),
         )
         assertEquals(
-            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range, image",
+            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range, image, menu",
             refused(
                 mapOf(
                     "items" to listOf(
@@ -1372,11 +1372,11 @@ class WidgetParserTest {
     @Test
     fun aTapTakesNoCommand() {
         assertEquals(
-            "widget: tap: no field 'command'; use args, url, label, page",
+            "widget: tap: no field 'command'; use args, url, label, page, form, danger",
             refused(mapOf("value" to 1, "tap" to mapOf("command" to "torch")))
         )
         assertEquals(
-            "widget: tap: no field 'run'; use args, url, label, page",
+            "widget: tap: no field 'run'; use args, url, label, page, form, danger",
             refused(mapOf("value" to 1, "tap" to mapOf("args" to "", "run" to "clear all")))
         )
     }
@@ -2268,6 +2268,19 @@ class WidgetParserTest {
             refused(
                 mapOf("rises" to 1000, "sets" to 2000, "phase" to 0.5, "phases" to listOf(mapOf("nope" to 1))),
                 WidgetKind.SKY
+            ),
+            // A menu's action, the card's button, a form, a form's field, a choice.
+            refused(mapOf("value" to 1, "menu" to listOf(mapOf("nope" to 1)))),
+            refused(mapOf("text" to "a", "button" to mapOf("nope" to 1)), WidgetKind.TEXT),
+            refused(mapOf("value" to 1, "tap" to mapOf("args" to "a", "form" to mapOf("nope" to 1)))),
+            refused(mapOf("value" to 1, "tap" to mapOf("args" to "a", "form" to mapOf("fields" to listOf(mapOf("nope" to 1)))))),
+            refused(
+                mapOf(
+                    "value" to 1, "tap" to mapOf(
+                        "args" to "a",
+                        "form" to mapOf("fields" to listOf(mapOf("name" to "c", "kind" to "choice", "choices" to listOf(mapOf("nope" to 1))))),
+                    )
+                )
             ),
         )
         val known = errors.flatMap { listed.find(it!!)!!.groupValues[1].split(", ") }.toSet()

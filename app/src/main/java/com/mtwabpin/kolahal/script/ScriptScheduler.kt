@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.widgets.WidgetRef
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 object ScriptScheduler {
@@ -186,23 +187,42 @@ object ScriptScheduler {
         args: List<String> = emptyList(),
         event: Map<String, Any?>? = null
     ) {
-        enqueueWatched(
-            context,
-            OneTimeWorkRequestBuilder<ScriptWorker>()
-                .setInputData(remoteData(context) {
-                    putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
-                    putBoolean(ScriptWorker.KEY_INTERACTIVE, true)
-                    if (args.isNotEmpty()) putStringArray(
-                        ScriptWorker.KEY_ARGS,
-                        args.toTypedArray()
-                    )
-                    // A sample event, run from the editor.
-                    if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
-                    fromCommand(context)
-                })
-                .build()
-        )
+        enqueueWatched(context, nowRequest(context, script, args, event))
     }
+
+    /**
+     * A form's run ([FormRuns]), queued as [runNow] queues a run: its `event` holds the form's values,
+     * and its `form.error` refuses them ([ScriptWorker.KEY_FORM]). Returns the work's id: its output
+     * is the run's answer ([FormAnswer]).
+     */
+    internal fun runForm(context: Context, script: Script, args: List<String>, event: Map<String, Any?>): UUID {
+        val request = nowRequest(context, script, args, event, form = true)
+        enqueueWatched(context, request)
+        return request.id
+    }
+
+    /** The work of a run you started: [runNow]'s, or with [form] a form's ([runForm]). */
+    private fun nowRequest(
+        context: Context,
+        script: Script,
+        args: List<String>,
+        event: Map<String, Any?>?,
+        form: Boolean = false,
+    ): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<ScriptWorker>()
+            .setInputData(remoteData(context) {
+                putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
+                putBoolean(ScriptWorker.KEY_INTERACTIVE, true)
+                if (args.isNotEmpty()) putStringArray(
+                    ScriptWorker.KEY_ARGS,
+                    args.toTypedArray()
+                )
+                // A sample event, run from the editor.
+                if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
+                if (form) putBoolean(ScriptWorker.KEY_FORM, true)
+                fromCommand(context)
+            })
+            .build()
 
     /** The `event` of a run that a pinned status line asks for with `refresh`. */
     const val REFRESH = "refresh"

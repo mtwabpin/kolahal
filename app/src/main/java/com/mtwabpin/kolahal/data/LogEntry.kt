@@ -4,6 +4,9 @@
 package com.mtwabpin.kolahal.data
 
 import androidx.compose.runtime.Immutable
+import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.widgets.WidgetForm
+import com.mtwabpin.kolahal.widgets.WidgetJson
 import org.json.JSONObject
 
 enum class LogKind {
@@ -22,6 +25,19 @@ enum class LogKind {
         fun of(key: String): LogKind = entries.firstOrNull { it.key == key } ?: OUTPUT
     }
 }
+
+/**
+ * A script's button under its line ([LogContext.ACTIONS], [LogContext.buttonsOf]): its [label], the
+ * [args] the script runs with, and [form] when it asks for values first ([WidgetForm]). [danger]: the
+ * button removes something, so its form's button is red.
+ */
+@Immutable
+data class LineButton(
+    val label: String,
+    val args: String,
+    val form: WidgetForm? = null,
+    val danger: Boolean = false,
+)
 
 /**
  * Structured context saved with a log line. The terminal uses it to decide what a tap does and
@@ -161,8 +177,10 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
 
         /**
          * A saved script's buttons under its line (`ctx.actions`), as JSON: `[["Snooze 30 min", "snooze 30"], …]`,
-         * each a label and the arguments the script runs with when it is tapped. [ACTION_DONE] is
-         * the index of the one tapped; the line then shows only that one, as done.
+         * each a label and the arguments the script runs with when it is tapped. A button with a form
+         * or `danger` has two more: its form as the stored form writes it ([WidgetJson.formMap]), or
+         * null, and true or false: `["Add", "add", { "title": …, "fields": […] }, false]`. [ACTION_DONE]
+         * is the index of the one tapped; the line then shows only that one, as done.
          */
         const val ACTIONS = "actions"
         const val ACTION_DONE = "action-done"
@@ -186,14 +204,23 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val COMMENTS = "comments"
         const val PUBLISHED = "published"
 
-        /** The buttons in [ACTIONS]: each label and its arguments. Nothing that can't be read. */
-        fun actionsOf(ctx: LogContext): List<Pair<String, String>> {
+        /** The buttons in [ACTIONS]: each label and its arguments ([buttonsOf]). Nothing that can't be read. */
+        fun actionsOf(ctx: LogContext): List<Pair<String, String>> = buttonsOf(ctx).map { it.label to it.args }
+
+        /**
+         * The buttons in [ACTIONS], each with its form, if it has one. Nothing that can't be read:
+         * a button whose form can't be read is left out, so it never runs without the values it asks for.
+         */
+        fun buttonsOf(ctx: LogContext): List<LineButton> {
             val raw = ctx.values[ACTIONS] ?: return emptyList()
             val list = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: return emptyList()
             return (0 until list.length()).mapNotNull { i ->
                 val a = list.optJSONArray(i) ?: return@mapNotNull null
                 val label = a.optString(0).takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                label to a.optString(1)
+                val form = a.optJSONObject(2)?.let { o ->
+                    WidgetJson.readForm(runCatching { Json.parse(o.toString()) }.getOrNull()) ?: return@mapNotNull null
+                }
+                LineButton(label, a.optString(1), form, danger = a.optBoolean(3, false))
             }
         }
 

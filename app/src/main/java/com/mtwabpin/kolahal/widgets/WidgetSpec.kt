@@ -104,12 +104,17 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
  * - [args]: the script runs again with these arguments.
  * - [url]: the web link opens.
  * [label] is what a screen reader says. With [toLog], home turns to the log after a tap that runs the script.
+ * With [form] (only with [args]), the tap opens the form's sheet first, and the script runs on Save with
+ * the values ([WidgetForm]). [danger]: the action removes something; its menu entry and its form's button
+ * are red.
  */
 data class WidgetTap(
     val args: String? = null,
     val url: String? = null,
     val label: String? = null,
-    val toLog: Boolean = false
+    val toLog: Boolean = false,
+    val form: WidgetForm? = null,
+    val danger: Boolean = false,
 )
 
 /**
@@ -132,7 +137,16 @@ data class WidgetBase(
     val note: String? = null,
     val badge: String? = null,
     val footer: String? = null,
-)
+    /** The card's button at the end of its title row ([WidgetButton]). */
+    val button: WidgetButton? = null,
+    /** The card's menu: up to [MAX_MENU] actions, each with a label, shown by a long-press with Arrange widgets last. */
+    val menu: List<WidgetTap> = emptyList(),
+) {
+    companion object {
+        /** The most actions a menu holds: a card's, a row's or an event's. */
+        const val MAX_MENU = 6
+    }
+}
 
 /** The badge a card shows ([WidgetBase.badge]): a versus card's own, else its base's. */
 val WidgetSpec.cardBadge: String?
@@ -196,6 +210,8 @@ sealed interface WidgetSpec {
         val done: Boolean? = null,
         val range: Range? = null,
         val image: String? = null,
+        /** The row's menu ([WidgetBase.menu]): a long-press on the row shows it. */
+        val menu: List<WidgetTap> = emptyList(),
     )
 
     /**
@@ -384,6 +400,8 @@ sealed interface WidgetSpec {
         val where: String? = null,
         val color: StyledText.ColorRole? = null,
         val tap: WidgetTap? = null,
+        /** The event's menu ([WidgetBase.menu]): a long-press on the event shows it. */
+        val menu: List<WidgetTap> = emptyList(),
     )
 
     /** Kind `agenda`: up to 20 events by day, for [days] days from today (1 to 14). [empty] is what to say with no events. */
@@ -508,7 +526,8 @@ sealed interface WidgetSpec {
 
 /**
  * The stored form of a [WidgetSpec]: JSON whose keys are the script's field names, plus `v`
- * ([FORMAT]) and `kind`. A tap is `{ args | url, label, page }`, where `page` is `"log"` or absent.
+ * ([FORMAT]) and `kind`. A tap is `{ args | url, label, page, form, danger }`, where `page` is `"log"`
+ * or absent and `form` is `{ title, button, fields }` ([formMap]).
  * - [encode] writes each field of [WidgetFields] with the value its entry takes from the spec
  *   ([WidgetField.stored]), in the order they are declared.
  * - [decode] reads each with the parser's own line, in the stored form's way ([WidgetParser.read]).
@@ -644,11 +663,32 @@ object WidgetJson {
     private fun json(value: Any?, inner: List<WidgetField>): Any? = when (value) {
         null, is String, is Boolean, is Int, is Long -> value
         is Float -> number(value)
+        // A form's number, kept as the script gave it.
+        is Double -> value.takeIf { it.isFinite() }
         is StyledText.ColorRole -> value.role
         is WidgetShape -> value.id
         is WidgetTap -> write(value, WidgetFields.TAP)
+        is WidgetForm -> formMap(value)
+        is WidgetButton -> write(value, WidgetFields.CARD_BUTTON)
         is List<*> -> value.map { json(it, inner) }
         else -> if (inner.isNotEmpty()) write(value, inner) else error("no stored form for ${value::class.simpleName}")
+    }
+
+    /**
+     * [form] as the stored form writes it: `{ title, button, fields }`, each field with the settings
+     * of its kind ([WidgetFields.FORM_FIELD]). A log line's button keeps its form so too
+     * ([com.mtwabpin.kolahal.data.LogContext.ACTIONS]); [readForm] reads it back.
+     */
+    fun formMap(form: WidgetForm): Map<String, Any?> = write(form, WidgetFields.FORM)
+
+    /** A form [formMap] wrote, read with the parser's own lines ([WidgetParser.readForm]). Null for anything that isn't one: it never throws. */
+    fun readForm(stored: Any?): WidgetForm? {
+        val map = stored as? Map<*, *> ?: return null
+        return try {
+            WidgetParser.readForm(map)
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     // ---- reading ----------------------------------------------------------------------------
