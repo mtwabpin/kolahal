@@ -281,7 +281,8 @@ internal fun WidgetGrid(gap: Dp, modifier: Modifier = Modifier, content: @Compos
  * strip home draws over all its widgets pages ([WidgetsStrip]): the page's name and the marks. A page with
  * no widgets shows [EmptyWidgetsPage]. A long-press on
  * a widget opens Arrange widgets with that widget chosen, and so does one on the line that stands for
- * a widget of a paused profile, a locked private space or a gone app.
+ * a widget of a paused profile, a locked private space or a gone app. A long-press on the page where no
+ * widget is opens Arrange widgets on this page, with nothing chosen.
  */
 @Composable
 fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) {
@@ -389,9 +390,20 @@ private fun WidgetPanelContent(
             }
         }
     }
+    val haptics = LocalHapticFeedback.current
+    val onArrange = remember(location) { { widgets.addTo = location; vm.openScreen(Screen.WIDGETS) } }
     Column(
         Modifier
             .fillMaxSize()
+            // A long-press where no card takes it (between and below the cards, under the strip, an empty page)
+            // opens Arrange widgets on this page. A card's own long-press comes first: it claims the press, and
+            // opens Arrange widgets with that card chosen. A scroll or a swipe to another page cancels it.
+            .pointerInput(onArrange) {
+                detectTapGestures(onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onArrange()
+                })
+            }
             .belowWidgetsStrip()
             .navigationBarsPadding()
             // How tall the widgets show without scrolling, less the grid's 4 dp above and below: in Arrange
