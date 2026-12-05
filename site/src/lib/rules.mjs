@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.32, 50a6bf42ce97), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.33, 86df85d5c571), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -129,6 +129,7 @@ const SINCE = {
   chartFields: '0.5.28', // the chart fields of CHART_FIELDS_NEW
   listFields: '0.5.28', // the list fields of LIST_FIELDS_NEW
   unlockLimit: '0.5.28', // device.unlockLimit
+  forms: '0.5.33', // form.error, and a form, a menu or a card's button in a widget or a log line's actions
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -513,6 +514,10 @@ function callArguments(body, call) {
  * needs a `@requires` of the Kolahal it came in.
  * - `http.request` with a `timeout` (0.5.23, up to 60 seconds): an older one stops a request after 30
  *   seconds all the same.
+ * - `form.error` (0.5.33): an older one has no `form`.
+ * - A `form` (0.5.33) in a script that calls `widget.show` or gives a log line `actions`, and a `menu` or a
+ *   card's `button` (0.5.33) in one that calls `widget.show`: an older one has none of them. Each is found
+ *   by its field anywhere in the code, as they are often built in a table of their own before the call.
  */
 function olderKolahalIssues(code, lang) {
   const out = [];
@@ -524,6 +529,22 @@ function olderKolahalIssues(code, lang) {
     .find(({ text }) => /(?<![.\w$])["']?timeout["']?\s*[:=](?!=)/.test(text));
   if (timeout && !since(SINCE.requestTimeout)) {
     out.push(issue(lineAt(body, timeout.index), `http.request's timeout needs \`${comment} @requires ${SINCE.requestTimeout}\` or newer\nAn older Kolahal stops a request after 30 s`, 'kolahal'));
+  }
+  if (!since(SINCE.forms)) {
+    const needs = (index, what, hint) =>
+      out.push(issue(lineAt(body, index), `${what} needs \`${comment} @requires ${SINCE.forms}\` or newer\n${hint}`, 'kolahal'));
+    const formError = /(?<![.\w])form\s*\.\s*error\s*\(/.exec(body);
+    if (formError) needs(formError.index, 'form.error', 'An older Kolahal has no forms');
+    const field = (name) => new RegExp(`${NOT_DECLARED}${name}["']?\\s*[:=](?!=)`);
+    const widget = /(?<![.\w])widget\s*\.\s*show\b/.test(body);
+    for (const [name, what, hint, where] of [
+      ['form', 'A form', 'An older Kolahal has no forms', widget || field('actions').test(body)],
+      ['menu', 'A menu', 'An older Kolahal has no menus on a card', widget],
+      ['button', 'A card\'s button', 'An older Kolahal has no button in a card\'s title row', widget],
+    ]) {
+      const hit = where && field(name).exec(body);
+      if (hit) needs(hit.index, what, hint);
+    }
   }
   return out;
 }
