@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-06 Sun 14:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1284,7 +1284,7 @@ class Completer(private val context: Context, private val data: Data) {
                 "done", "toggle" -> items(numberedTodos.filter { !it.second.done }
                     .map { it.first to it.second.text }, R.drawable.ic_check)
 
-                "undo", "undone" -> items(numberedTodos.filter { it.second.done }
+                "undo" -> items(numberedTodos.filter { it.second.done }
                     .map { it.first to it.second.text }, R.drawable.ic_check)
 
                 "rm", "edit" -> items(
@@ -1423,7 +1423,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** Matches an earlier line that named an item by its list number. It is not offered again, because the numbers may have changed. */
         private val STALE_NUMBERED = Regex(
-            "^(todo (done|toggle|undo|undone|rm|edit)|notes rm|remind rm|feed (rm|remove|read|all|open|notify|every|fetch|refresh|on|off)) #?\\d+.*",
+            "^(todo (done|toggle|undo|rm|edit)|notes rm|remind rm|feed (rm|remove|read|all|open|notify|every|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
         )
     }

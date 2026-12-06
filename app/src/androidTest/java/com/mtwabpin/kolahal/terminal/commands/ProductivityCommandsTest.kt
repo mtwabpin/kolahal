@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-06 Sun 14:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -112,7 +112,7 @@ class ProductivityCommandsTest {
         assertFalse(todo("pctest milk").done)
         assertEquals(listOf("[x] pctest milk"), run("todo toggle #${t.id}"))
         assertTrue(todo("pctest milk").done)
-        assertEquals(listOf("[ ] pctest milk"), run("todo undone #${t.id}"))
+        assertEquals(listOf("[ ] pctest milk"), run("todo undo #${t.id}"))
         assertFalse(todo("pctest milk").done)
         assertEquals(listOf("[x] pctest milk"), run("todo toggle #${t.id}"))
         assertEquals(listOf("[ ] pctest milk"), run("todo toggle #${t.id}"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-06 Sun 14:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -85,7 +85,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
             "all" -> if (w.size == 1) listTodos(all, includeDone = true) else addTodo(rest.trim())
             "add" -> addTodo(rest.trim().substringAfter(' ', "").trim())
-            "done", "undo", "undone", "toggle" -> {
+            "done", "undo", "toggle" -> {
                 if (w.size < 2) return error("Usage: todo $sub <n>")
                 val t = pick() ?: return
                 val done = when (sub) {
