@@ -1,0 +1,7 @@
+Kolahal is now on Google Play for everyone: a touch optimized terminal style launcher, extensible with scripts and shaders.
+• Type part of an app's name and press Enter to open it.
+• An app selector on the screen's edge, in reach of your thumb.
+• Commands for todos, notes, reminders, feeds, screen time and phone controls.
+• Widgets, including ones you write yourself in Lua or JavaScript.
+• Animated scenes and shaders behind home.
+Report what you find on GitHub.
