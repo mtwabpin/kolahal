@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -723,6 +724,30 @@ internal fun homeStartPlace(keptId: String?, order: HomeOrder, homePage: Int): I
     return place.takeIf { it in 0 until order.count } ?: log
 }
 
+/**
+ * Which of home's [count] pages may compose their content yet, when home is laid out with [start] in
+ * front ([homeStartPlace]). In the first frame only [start]; then, a frame at a time, the pages one
+ * further from it on each side, until all are. A widgets page's app widgets are made and their views
+ * inflated where it is composed: home opening on the log (after a restart, a Back from a screen) shows
+ * it without waiting for them, and ten pages don't all come in the same frame. The next pages are
+ * there a frame or two later, long before a swipe can reach them. [start] is read once: home moving
+ * to another page never takes a page's content away.
+ */
+@androidx.compose.runtime.Composable
+internal fun rememberPagesComposed(count: Int, start: Int): (Int) -> Boolean {
+    val from = androidx.compose.runtime.remember { start }
+    val far = maxOf(from, count - 1 - from)
+    var reach by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(far) {
+        while (reach < far) {
+            androidx.compose.runtime.withFrameNanos { }
+            reach++
+        }
+    }
+    // Read where a page composes its content, so a page is composed again when its turn comes.
+    return { page -> reach >= far || kotlin.math.abs(page - from) <= reach }
+}
+
 /** [HomePager] for [pages] in [order]. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) // LocalBringIntoViewSpec
 @androidx.compose.runtime.Composable
@@ -747,6 +772,8 @@ private fun HomePages(
     // returns to that widgets page, and from the Assistant's settings to the Assistant.
     val startPage = homeStartPlace(vm.homePageShown, order, homePage)
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = startPage) { count }
+    // The page home opens on comes in the first frame, the log too; the widgets pages beside it a frame later.
+    val composed = rememberPagesComposed(count, startPage)
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }
             .collect { place ->
@@ -830,6 +857,8 @@ private fun HomePages(
                 // Every page stays composed, the log too. A turn of more than one page (`widget page 3`)
                 // would otherwise drop the log while it is measured, prompt and keyboard with it, and
                 // Compose stops with "performMeasureAndLayout called during measure layout". At most eleven.
+                // Each page is there from the first frame; a widgets page's content comes when its turn does
+                // (rememberPagesComposed).
                 beyondViewportPageCount = count - 1,
                 userScrollEnabled = false,
                 key = { it },
@@ -895,9 +924,10 @@ private fun HomePages(
                                     .onPlaced { homePage.coordinates = it },
                             ) { terminal() }
                         }
-                    } else if (entry is HomeEntry.Widgets) {
+                    } else if (entry is HomeEntry.Widgets && composed(page)) {
                         // The pager keeps the pages next to the one shown composed. A page's cards move and ask
-                        // for runs only while the pager has settled on it.
+                        // for runs only while the pager has settled on it. Until its turn ([rememberPagesComposed])
+                        // the page is empty: it is off screen then.
                         androidx.compose.runtime.CompositionLocalProvider(LocalWidgetsShown provides (pager.settledPage == page)) {
                             WidgetPanel(vm, entry.page.location)
                         }

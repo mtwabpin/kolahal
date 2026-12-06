@@ -94,7 +94,7 @@ ships (the release notes then say what changed).
   drawn (=KolahalWidgetCard=). Checked 2 December 2026.
 - Remark:
 
-** TODO [#B] App widgets are built on the main thread in home's first frame  :perf:
+** DONE [#B] App widgets are built on the main thread in home's first frame  :perf:
 - Checked 23 November 2026: the whole widgets page is composed in the log's first frame and again
   after each full page, not only other apps' widgets (=MainActivity.kt=, =HomePager=,
   =beyondViewportPageCount = 1=). With no widget placed it costs nothing measurable. Other apps'
@@ -105,6 +105,11 @@ ships (the release notes then say what changed).
   inflation, even when home opens on the log.
 - Fix: =setExecutor= so inflation happens off the main thread, and compose the hosted views a frame
   after the log. Small. Not measured.
+- Done on 6 December 2026: from Android 10 an app widget's views are inflated off the main thread
+  (=WidgetHost.host=, =onCreateView=); Android still applies them, and each update, on the main thread.
+  Home's first frame composes only the page it opens on and the log; the other widgets pages come a
+  frame at a time after it, nearest first (=rememberPagesComposed= in =MainActivity.kt=). Home opening
+  on a widgets page shows it at once. Not measured.
 - Remark:
 
 ** TODO [#B] Back from a full page builds all of home again  :perf:home:

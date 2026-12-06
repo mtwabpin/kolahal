@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.widgets.WidgetHost.Companion.KEY
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,13 +118,23 @@ class WidgetHost private constructor(context: Context) {
     private val prefs: SharedPreferences = Stores.WIDGETS.open(app)
     private val density get() = app.resources.displayMetrics.density
 
+    /**
+     * Where an app's widget's views are inflated, from Android 10 ([AppWidgetHostView.setExecutor]): not on
+     * the main thread, so home's first frame after a restart doesn't wait for every widget's layout and
+     * pictures. Android still applies each result on the main thread, the first one and every update
+     * after it, partial ones and lists too. A widget whose inflation fails there is inflated again on the
+     * main thread, by Android. Before Android 10 they are inflated on the main thread, as always.
+     */
+    private val inflation: java.util.concurrent.Executor = kotlinx.coroutines.Dispatchers.Default.asExecutor()
+
     val host: AppWidgetHost = object : AppWidgetHost(app, HOST_ID) {
         override fun onCreateView(
             context: Context,
             appWidgetId: Int,
             appWidget: AppWidgetProviderInfo?
         ): AppWidgetHostView =
-            KolahalWidgetView(context)
+            // Set before the host gives the view its first content, so that one is inflated off the main thread too.
+            KolahalWidgetView(context).apply { if (Build.VERSION.SDK_INT >= 29) setExecutor(inflation) }
 
         // A provider was removed, updated, masked or unmasked. Drop widgets that no longer exist.
         override fun onProvidersChanged() {
