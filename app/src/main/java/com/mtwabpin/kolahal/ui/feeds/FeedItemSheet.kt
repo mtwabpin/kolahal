@@ -54,8 +54,8 @@ internal const val PREVIEW_PAGER_TAG = "feed-preview-pager"
  * in the list at its end ("3 of 40", or "3 of 100+" while the list has [more] items than were read
  * so far), its title and the summary the feed gave (up to 1,000 characters,
  * [com.mtwabpin.kolahal.script.RssParser]).
- * - A swipe left shows the next of [items], a swipe right the one before, as on a shader's sheet
- *   ([SheetPager]). [items] are the page's rows as it shows them now. The item shown stays by its id
+ * - A swipe left shows the next of [items], a swipe right the one before, also in a right-to-left
+ *   layout, as on a shader's sheet ([SheetPager]). [items] are the page's rows as it shows them now. The item shown stays by its id
  *   when they change, and the next and the one before are its neighbors in them then. [onShow] gets
  *   the item each swipe comes to rest on. Previewing marks nothing read.
  * - Its foot, within reach of the thumb, acts on the item shown: Open (as a tap on the row: the

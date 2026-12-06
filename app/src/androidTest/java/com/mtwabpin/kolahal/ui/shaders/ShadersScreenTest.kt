@@ -68,6 +68,8 @@ import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ShaderSources
 import com.mtwabpin.kolahal.shader.ShaderClock
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertCountEquals
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
@@ -770,6 +772,32 @@ class ShadersScreenTest {
         compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeRight() }
         compose.waitForText("1 of ${ShaderCatalog.BUNDLED.size}")
+    }
+
+    /**
+     * In a right-to-left layout a swipe left on the sheet still goes to the next shader and a swipe right back, as the
+     * feed preview's do: left and right are the screen's. The page is still laid out right to left: its place starts on
+     * the right.
+     */
+    @Test
+    fun aSwipeShowsTheNextOneRightToLeft() {
+        val vm = vms.terminal(app)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+            }
+        }
+        compose.waitForNode(hasTestTag("shader off"))
+        openSheet("aura", "Aura")
+        val first = "1 of ${ShaderCatalog.BUNDLED.size}"
+        compose.onNodeWithText(first).assertExists()
+        val pager = compose.onNodeWithTag("shader-pager").fetchSemanticsNode().boundsInRoot
+        val place = compose.onNodeWithText(first).fetchSemanticsNode().boundsInRoot
+        assertTrue("the place starts on the right", place.left > pager.center.x)
+        compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
+        compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
+        compose.onNodeWithTag("shader-pager").performTouchInput { swipeRight() }
+        compose.waitForText(first)
     }
 
     /**

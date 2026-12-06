@@ -939,6 +939,33 @@ class FeedReaderScreenTest {
     }
 
     /**
+     * In a right-to-left layout a swipe left on the preview still shows the next item and a swipe
+     * right the one before: left and right are the screen's, as on the guide and a row's swipes. The
+     * page itself is still laid out right to left: its title starts on the right.
+     */
+    @Test
+    fun thePreviewSwipesAreTheSameRightToLeft() {
+        val f = feed("KR Uniform", unread = 3)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {})
+            }
+        }
+        compose.waitForText("KR Uniform 3")
+        row("KR Uniform 1").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 3"))
+        val pager = compose.onNode(hasTestTag(PREVIEW_PAGER_TAG)).fetchSemanticsNode().boundsInRoot
+        val title = compose.onNode(inPreview("KR Uniform 1")).fetchSemanticsNode().boundsInRoot
+        assertTrue("the title starts on the right", title.left > pager.center.x)
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("2 of 3"))
+        compose.onNode(inPreview("KR Uniform 2")).assertIsDisplayed()
+        swipePreview(left = false)
+        compose.waitForNode(inPreview("1 of 3"))
+        compose.onNode(inPreview("KR Uniform 1")).assertIsDisplayed()
+    }
+
+    /**
      * With more items than the page has read (100 at a time), the preview's place doesn't claim a
      * total: "1 of 100+". Paged near the end of what was read, the next items are read, as scrolling
      * there does, and the place counts them all: "86 of 120".

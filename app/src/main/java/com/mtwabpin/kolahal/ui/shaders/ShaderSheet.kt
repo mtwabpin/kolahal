@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -168,9 +171,12 @@ internal fun ShaderSheet(
 }
 
 /**
- * The pager of a sheet that shows one of a list's items at a time, and goes to the next or the one
- * before with a swipe left or right: a shader's ([ShaderSheet]), a feed item's preview. [key] names
- * each page's item, so the item shown stays when the list changes. Pages sit at the top of their room.
+ * The pager of a sheet that shows one of a list's items at a time, and goes to the next with a swipe
+ * left and to the one before with a swipe right: a shader's ([ShaderSheet]), a feed item's preview.
+ * Left and right are the screen's, also in a right-to-left layout, as a feed item's swipes are: the
+ * pager is laid out left to right, while each page keeps the layout's own direction for its words
+ * and rows. [key] names each page's item, so the item shown stays when the list changes. Pages sit
+ * at the top of their room.
  */
 @Composable
 internal fun SheetPager(
@@ -179,15 +185,23 @@ internal fun SheetPager(
     modifier: Modifier = Modifier,
     page: @Composable PagerScope.(Int) -> Unit,
 ) {
-    HorizontalPager(
-        state,
-        key = key,
-        verticalAlignment = Alignment.Top,
-        // A swipe's leftover speed would stretch the page once it is in place.
-        overscrollEffect = null,
-        modifier = modifier,
-        pageContent = page,
-    )
+    val direction = LocalLayoutDirection.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        HorizontalPager(
+            state,
+            key = key,
+            verticalAlignment = Alignment.Top,
+            // A swipe's leftover speed would stretch the page once it is in place.
+            overscrollEffect = null,
+            modifier = modifier,
+        ) { index ->
+            // The page's whole width, so a narrow page sits at its own start, the right in a
+            // right-to-left layout, and not at the pager's left.
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Box(Modifier.fillMaxWidth()) { page(index) }
+            }
+        }
+    }
 }
 
 /**
