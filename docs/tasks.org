@@ -26,6 +26,17 @@ ships (the release notes then say what changed).
 
 * Tasks
 
+** TODO [#B] A card shows its script's old version after an update  :cards:scripts:
+- =terminal/commands/ScriptCommands.kt= (=script get=: =catalog.install= then "Updated …", nothing
+  tells the placed cards); the Get more scripts page's Update the same way.
+- Seen on 6 December 2026 on the emulator: Daily mood placed at 1.0, then =script get mood --refresh=
+  said "Updated mood.lua to 1.1", but a long-press on the card still went to Arrange widgets: the card
+  kept 1.0's content (no menu) until a tap ran it again. A card that is old only after
+  =staleAfter= (up to a day for some) shows the old version that long.
+- Fix: after a script is installed over an older copy, mark its cards old so the next look runs it.
+  Small.
+- Remark:
+
 ** TODO [#B] No way to refresh a card that has its own tap  :cards:
 - =ui/widgets/ScriptWidgets.kt= (=ScriptWidget='s =onClick=: a card with a =tap= of its own has no refresh).
 - A card that opens a link has no way to fetch now; typing the script's name fills only the first
