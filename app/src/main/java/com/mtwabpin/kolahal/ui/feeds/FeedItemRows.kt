@@ -24,9 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,9 +141,9 @@ internal fun openItem(
  *   left saves it for later, or no longer if it is saved ([onSetSaved]). Right and left are the
  *   screen's, as the finger moves, also in a right-to-left layout, as a log line's swipes are. While
  *   the row moves, a strip under it says what releasing does. Released past a short way
- *   ([SHORT_SWIPE_DP]) the row springs back and then the item changes, so the strip and the row show
- *   what was swiped until the row is in its place: it never slides away. What it changes to is
- *   decided as the finger lifts, so a tap on the row while it moves back doesn't turn it round.
+ *   ([SHORT_SWIPE_DP]) the row springs back: it never slides away. The item changes as the finger
+ *   lifts, to what is decided then, so a tap on the row while it moves back doesn't turn it round;
+ *   the strip and the row show what was swiped until the row is in its place.
  * - A saved item has a star on its grey line.
  * - Screen readers get both toggles as actions.
  */
@@ -171,10 +173,16 @@ internal fun ItemRow(
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val label = if (item.read) "Mark unread" else "Mark read"
-    val saveLabel = if (item.saved) "Unsave" else "Save"
+    // While the row moves back after a swipe: the item as the row showed it as the finger lifted. The
+    // change is asked for then, and the list may have it before the row is back; the strip and the row
+    // go on showing what was swiped until the row is in its place. A tap on the row in that time (it
+    // opens the item and marks it read) lets the row show the item as it is.
+    var held by remember { mutableStateOf<Held?>(null) }
+    val look = held?.item?.takeIf { it.id == item.id }?.let { item.copy(read = it.read, saved = it.saved) } ?: item
+    val label = if (look.read) "Mark unread" else "Mark read"
+    val saveLabel = if (look.saved) "Unsave" else "Save"
     // The newest of each: the gesture is kept for the whole life of the row.
-    val shown by rememberUpdatedState(item)
+    val shown by rememberUpdatedState(look)
     val setRead by rememberUpdatedState(onSetRead)
     val setSaved by rememberUpdatedState(onSetSaved)
     // The way the row is pulled, or 0: what is under the row changes with it, not with every pixel.
@@ -201,13 +209,13 @@ internal fun ItemRow(
                     .testTag(SWIPE_STRIP_TAG),
             ) {
                 val icon = when {
-                    saving -> if (item.saved) R.drawable.ic_star_border else R.drawable.ic_star
-                    item.read -> R.drawable.ic_mail
+                    saving -> if (look.saved) R.drawable.ic_star_border else R.drawable.ic_star
+                    look.read -> R.drawable.ic_mail
                     else -> R.drawable.ic_done_all
                 }
                 val says = when {
-                    saving -> if (item.saved) "Unsaved" else "Saved"
-                    item.read -> "Unread"
+                    saving -> if (look.saved) "Unsaved" else "Saved"
+                    look.read -> "Unread"
                     else -> "Read"
                 }
                 Icon(painterResource(icon), null, tint = color)
@@ -216,7 +224,10 @@ internal fun ItemRow(
             }
         }
         SegmentedListItem(
-            onClick = onClick,
+            onClick = {
+                held = null
+                onClick()
+            },
             onLongClick = onLongClick,
             onLongClickLabel = if (onLongClick != null) "Preview" else null,
             shapes = shapes,
@@ -226,8 +237,8 @@ internal fun ItemRow(
                 // content there and is clickable there, and a node offers only its own actions.
                 .semantics {
                     customActions = listOf(
-                        CustomAccessibilityAction(label) { onSetRead(!item.read); true },
-                        CustomAccessibilityAction(saveLabel) { onSetSaved(!item.saved); true },
+                        CustomAccessibilityAction(label) { onSetRead(!look.read); true },
+                        CustomAccessibilityAction(saveLabel) { onSetSaved(!look.saved); true },
                     )
                 }
                 // The pull is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
@@ -242,19 +253,23 @@ internal fun ItemRow(
                                 val acts = abs(p) >= short
                                 // What it sets, and for which item, is decided now, from the item as the row
                                 // shows it as the finger lifts: a tap, Mark all read or the list read again
-                                // while the row moves back can't turn it round.
+                                // while the row moves back can't turn it round. And it is asked for now, not
+                                // once the row is back: the spring waits while the window is stopped (the
+                                // screen off, another app on top), and a window closed first would lose it.
                                 val saving = p < 0f
-                                val change = if (saving) setSaved else setRead
-                                val to = if (saving) !shown.saved else !shown.read
-                                if (acts) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val hold = if (acts) Held(shown) else null
+                                if (hold != null) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    held = hold
+                                    if (saving) setSaved(!hold.item.saved) else setRead(!hold.item.read)
+                                }
                                 try {
                                     pull.animateTo(0f)
                                 } finally {
-                                    // The item changes once the row is back in its place: until then the strip and
-                                    // the row show what was swiped, not the new state under a row that still moves.
-                                    // In a finally, so it also changes when the row is pulled again or leaves the
-                                    // screen before it is back.
-                                    if (acts) change(to)
+                                    // The row shows the item as it is once it is back in its place, or pulled again,
+                                    // until then what was swiped, not the new state under a row that still moves.
+                                    // Only this swipe's: a later one holds its own.
+                                    if (held === hold) held = null
                                 }
                             }
                         },
@@ -272,8 +287,8 @@ internal fun ItemRow(
                     item.author,
                     listOfNotNull(date, lengthOnLine?.let(FeedWords::clock)).joinToString(" · "),
                     item.comments,
-                    item.read,
-                    item.saved,
+                    look.read,
+                    look.saved,
                     // A little room between the title and its line.
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -284,12 +299,12 @@ internal fun ItemRow(
         ) {
             Text(
                 item.title,
-                fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (item.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (look.read) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (look.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 // The theme's quiet accent: the accent mixed toward the background.
-                modifier = if (item.read) Modifier else Modifier.unreadBar(MaterialTheme.colorScheme.inversePrimary),
+                modifier = if (look.read) Modifier else Modifier.unreadBar(MaterialTheme.colorScheme.inversePrimary),
             )
         }
     }
@@ -303,6 +318,9 @@ private val ITEM_START_PADDING = 16.dp
 
 /** Far more than any card's height, in pixels. */
 private const val PAST_THE_CARD = 8000f
+
+/** An item as a row showed it as a swipe's finger lifted ([ItemRow]): one of its own for each swipe. */
+private class Held(val item: FeedItem)
 
 /**
  * An unread item's bar, drawn from the item's title: [UNREAD_BAR] wide in [color], down the card's

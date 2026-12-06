@@ -11,6 +11,11 @@ import android.database.sqlite.SQLiteStatement
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.number
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +94,16 @@ class FeedRepository private constructor(private val context: Context) {
 
     /** Increases on every change made in this process. */
     val version: StateFlow<Int> = _version.asStateFlow()
+
+    // The repository's own: it lives as long as the process, not as long as a screen.
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * Makes [write] off the main thread, one at a time in the order asked, on the repository's own
+     * scope: a change asked for as a screen goes away (its window stopped or closed) is still made.
+     * The result says whether it worked; nothing needs to wait for it.
+     */
+    fun later(write: () -> Unit): Deferred<Unit> = writes.async { write() }
 
     /**
      * Subscribes to [url], after normalizing it, fetched every [intervalMin] minutes (at least

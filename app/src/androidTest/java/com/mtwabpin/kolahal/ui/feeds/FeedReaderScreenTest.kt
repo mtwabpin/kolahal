@@ -758,8 +758,8 @@ class FeedReaderScreenTest {
         compose.waitFor("saved by a short swipe") {
             repo.items(f.id, limit = 10, savedOnly = true).size == 1
         }
-        // Less than the short way does nothing. A change would be written after the row is back, off
-        // the main thread, which the idle wait doesn't cover: the count is read after a while.
+        // Less than the short way does nothing. A change would be written off the main thread, which
+        // the idle wait doesn't cover: the count is read after a while.
         row("KR Hotel 2").performTouchInput {
             down(center); moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + 12.dp.toPx(), 0f)); up()
         }
@@ -768,33 +768,119 @@ class FeedReaderScreenTest {
         assertEquals(1, repo.unreadCount(f.id))
     }
 
+    /** The screen reader actions of the row titled [title]: what they say is what the row shows. */
+    private fun actions(title: String) = compose.onNode(
+        hasClickAction() and hasAnyDescendant(hasText(title)) and hasAnyAncestor(hasTestTag("feed-items")),
+        useUnmergedTree = true,
+    ).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+
     /**
-     * A swipe changes the item only once the row is back in its place: while it moves back, the strip
-     * still says what was swiped and the item is as it was.
+     * Stops the clock, swipes the row titled [title] well past the short way, to the right or the
+     * left, and lets go. The row then moves back only as the clock is moved on.
      */
-    @Test
-    fun theItemChangesOnceTheRowIsBack() {
-        val f = feed("KR India", unread = 1)
-        show(FeedPick(f.id))
-        compose.waitForText("KR India 1")
+    private fun swipeAndLetGo(title: String, right: Boolean) {
         compose.mainClock.autoAdvance = false
-        row("KR India 1").performTouchInput {
+        row(title).performTouchInput {
             down(center)
-            moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + 60.dp.toPx(), 0f))
+            val by = viewConfiguration.touchSlop + 60.dp.toPx()
+            moveBy(Offset(if (right) by else -by, 0f))
             up()
         }
         compose.mainClock.advanceTimeBy(48)
-        compose.onNode(hasText("Read") and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true)
-            .assertExists()
-        assertEquals("still unread while the row moves back", 1, repo.unreadCount(f.id))
+    }
+
+    /** Moves the stopped clock on a frame at a time, with time for the reads between, until [done]. */
+    private fun framesUntil(what: String, done: () -> Boolean) = compose.waitFor(what) {
+        done().also {
+            if (!it) {
+                Thread.sleep(50)
+                compose.mainClock.advanceTimeByFrame()
+            }
+        }
+    }
+
+    private fun chipSays(text: String) =
+        compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("feed-chips"))).fetchSemanticsNodes().isNotEmpty()
+
+    private fun stripSays(text: String) =
+        compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * A swipe to the right marks the item read as the finger lifts, while the row still moves back.
+     * The page has it read then, but the strip and the row show what was swiped until the row is in
+     * its place.
+     */
+    @Test
+    fun aSwipeRightMarksReadAsTheFingerLifts() {
+        val f = feed("KR India", unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR India 1")
+        swipeAndLetGo("KR India 1", right = true)
+        // The clock stands still: the row is away from its place all this time.
+        compose.waitFor("read as the finger lifted") { repo.unreadCount(f.id) == 0 }
+        framesUntil("the page has it read: its chip counts none") { chipSays("Unread") }
+        assertEquals("the row still moving back", 1, count(SWIPE_STRIP_TAG))
+        assertTrue("the strip still says Read", stripSays("Read"))
+        assertTrue("the row still shows it unread", "Mark read" in actions("KR India 1"))
         compose.mainClock.autoAdvance = true
-        compose.waitFor("read once the row is back") { repo.unreadCount(f.id) == 0 }
-        assertEquals(0, count(SWIPE_STRIP_TAG))
+        compose.waitFor("the row back in its place") { count(SWIPE_STRIP_TAG) == 0 }
+        compose.waitFor("the row shows it read") { "Mark unread" in actions("KR India 1") }
+        assertEquals(0, repo.unreadCount(f.id))
+    }
+
+    /**
+     * A swipe to the left saves the item as the finger lifts, while the row still moves back; the row
+     * gets its star once it is in its place.
+     */
+    @Test
+    fun aSwipeLeftSavesAsTheFingerLifts() {
+        val f = feed("KR Juliett", unread = 1)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Juliett 1")
+        swipeAndLetGo("KR Juliett 1", right = false)
+        compose.waitFor("saved as the finger lifted") { stored(f.id, "KR Juliett 1").saved }
+        framesUntil("the page has it saved: its chip counts it") { chipSays("Saved · 1") }
+        assertEquals("the row still moving back", 1, count(SWIPE_STRIP_TAG))
+        assertTrue("the strip still says Saved", stripSays("Saved"))
+        assertTrue("the row still shows it not saved", "Save" in actions("KR Juliett 1"))
+        assertEquals("no star yet", 0, count(SAVED_MARK_TAG))
+        compose.mainClock.autoAdvance = true
+        compose.waitFor("the row back in its place") { count(SWIPE_STRIP_TAG) == 0 }
+        compose.waitFor("its star") { count(SAVED_MARK_TAG) == 1 }
+        assertTrue("Unsave now", "Unsave" in actions("KR Juliett 1"))
+        assertTrue("still unread", !stored(f.id, "KR Juliett 1").read)
+    }
+
+    /**
+     * A swipe's change is made also when the page goes away while the row moves back: the window
+     * closed, or stopped (the screen off), before the row is in its place.
+     */
+    @Test
+    fun aSwipeIsMadeAlsoWhenThePageGoesAwayAsTheRowMovesBack() {
+        val f = feed("KR Kilo", unread = 2)
+        val showing = mutableStateOf(true)
+        compose.setContent {
+            if (showing.value) FeedReaderScreen(FeedPick(f.id), onClose = {}, onSettings = {})
+        }
+        compose.waitForText("KR Kilo 2")
+        swipeAndLetGo("KR Kilo 1", right = true)
+        swipeAndLetGo("KR Kilo 2", right = false)
+        assertEquals("both rows still moving back", 2, count(SWIPE_STRIP_TAG))
+        compose.runOnUiThread { showing.value = false }
+        framesUntil("the page gone") { compose.onAllNodes(hasTestTag("feed-items")).fetchSemanticsNodes().isEmpty() }
+        compose.mainClock.autoAdvance = true
+        compose.waitFor("read") { stored(f.id, "KR Kilo 1").read }
+        compose.waitFor("saved") { stored(f.id, "KR Kilo 2").saved }
+        Thread.sleep(500)
+        assertTrue("the read one not saved", !stored(f.id, "KR Kilo 1").saved)
+        assertTrue("the saved one still unread", !stored(f.id, "KR Kilo 2").read)
     }
 
     /**
      * What a swipe sets is decided as the finger lifts: an item swiped read, then opened by a tap
-     * while the row still moves back (which marks it read too), stays read once the row is back.
+     * while the row still moves back, stays read once the row is back. After the tap the row shows
+     * the item as it is, read, though it still moves back.
      */
     @Test
     fun aTapWhileTheRowMovesBackDoesNotTurnTheSwipeRound() {
@@ -812,7 +898,7 @@ class FeedReaderScreenTest {
             up()
         }
         compose.mainClock.advanceTimeBy(48)
-        assertEquals("still unread while the row moves back", 1, repo.unreadCount(f.id))
+        compose.waitFor("read as the finger lifted") { repo.unreadCount(f.id) == 0 }
         // It has no link: the tap only marks it read.
         row("KR Romeo 1").performClick()
         // A frame at a time, with time for the reads between: the row shows the item read while it

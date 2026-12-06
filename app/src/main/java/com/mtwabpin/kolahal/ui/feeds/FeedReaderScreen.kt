@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.ListReach
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -249,11 +250,18 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         }
     }
 
-    /** Runs [block] off the main thread; its failure shows in a snackbar. */
-    fun io(label: String, block: suspend () -> Unit) {
+    /**
+     * Writes [block] off the main thread, at once, on the repository's own scope ([FeedRepository.later]):
+     * it is made also when the window is stopped or closed before it is done. Its failure shows in
+     * a snackbar while the page is open.
+     */
+    fun io(label: String, block: () -> Unit) {
+        val write = repo.later(block)
         scope.launch {
-            withContext(Dispatchers.IO) { runCatching { block() } }.onFailure {
-                snackbar.showSnackbar("$label failed: ${it.message ?: it.javaClass.simpleName}")
+            runCatching { write.await() }.onFailure {
+                if (it !is CancellationException) {
+                    snackbar.showSnackbar("$label failed: ${it.message ?: it.javaClass.simpleName}")
+                }
             }
         }
     }
@@ -324,8 +332,9 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
 
     /**
-     * Marks [item] read or unread ([read]). A row's swipe sets what it decided as the finger lifted,
-     * so a change in the meantime (a tap that opened it) doesn't turn it round.
+     * Marks [item] read or unread ([read]). A row's swipe asks as the finger lifts, with what it
+     * decided then, so a change in the meantime (a tap that opened it) doesn't turn it round. The item
+     * is kept in the list at once, so under Unread a row marked read stays while it moves back.
      */
     fun setRead(item: FeedItem, read: Boolean) {
         keep(listOf(item.id))
