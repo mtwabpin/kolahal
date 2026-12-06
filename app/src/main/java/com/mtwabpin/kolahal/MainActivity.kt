@@ -401,6 +401,13 @@ class MainActivity : ComponentActivity(), HidesBars {
                 } else com.mtwabpin.kolahal.ui.ScreenTransition(screen, move = { vm.screenMove }) { shown ->
                     // Each screen keeps its state under its own name, also while it moves out.
                     saved.SaveableStateProvider(shown.name) { ScreenPage(shown) }
+                    // A screen moving out still has its own Back handlers, and when the move goes back to
+                    // a screen still drawn (Settings → Arrange widgets, Back at once), the outgoing one's
+                    // are the newer ones: a second Back would close it again, from the wrong screen
+                    // (home instead of Settings' main page). So while it moves out it takes Back and does
+                    // nothing. Added only then, it is the newest handler; it goes with the screen once
+                    // the move ends, and the open screen's own handlers answer Back again.
+                    if (shown != screen) BackHandler { }
                 }
                 // A widget's or a log line's form, over the widgets pages and the log alike, in either style.
                 if (screen == Screen.TERMINAL) com.mtwabpin.kolahal.ui.forms.FormHost(vm)
