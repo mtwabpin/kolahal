@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:16]
+// LAST_UPDATED: [2026-12-06 Sun 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -100,8 +100,10 @@ import java.time.ZoneOffset
  * instrumentation arguments, so they can be drawn again in another theme (tools/site-pictures.sh):
  * `theme` (a theme's name; Kolahal's default without it), `light` (`true` for the theme's light
  * version) and `look` (one look for every card; without it each card has its [siteLook]).
+ *
+ * Those two are picture tools ([PictureTool]): a run of the whole suite leaves them out.
+ * [everyLookIsDrawnAndSaved] runs with the suite, since no other test draws every look of every card.
  */
-@PictureTool
 @RunWith(AndroidJUnit4::class)
 class WidgetGalleryTest {
     @get:Rule
@@ -202,6 +204,7 @@ class WidgetGalleryTest {
      * its [siteLook], as the website's other screenshots are. The class's arguments change both.
      */
     @Test
+    @PictureTool
     fun theGuidesExamplesAreDrawnAndSaved() {
         Term.palette = sitePalette()
         downloadedPicture(DocsExamples.PICTURE).outputStream()
@@ -232,6 +235,7 @@ class WidgetGalleryTest {
      * `files/gallery-page/widgets-page.png`.
      */
     @Test
+    @PictureTool
     fun thePageIsDrawnAndSaved() {
         Term.palette = sitePalette()
         val out = checkNotNull(context.getExternalFilesDir("gallery-page")) { "no external files" }
