@@ -30,3 +30,10 @@ site/.astro/
 
 # Pictures to share, made from the project (tools/widget-sheets.sh)
 /share/
+
+# Made by tools/play-graphics.sh and from the SVGs in docs/brand/: render them when needed
+/docs/release/graphics/drafts/
+/docs/release/graphics/screenshots/
+/docs/release/graphics/feature-graphic.png
+/docs/release/graphics/icon.png
+/docs/brand/*.png

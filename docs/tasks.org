@@ -209,7 +209,7 @@ ships (the release notes then say what changed).
 - Remark:
 
 ** TODO [#B] Screens still take the whole view model  :arch:
-- Half done (=d69bc327=, 21 November 2026): the prompt's logic moved to =terminal/PromptActions.kt=
+- Half done (=06559880=, 21 November 2026): the prompt's logic moved to =terminal/PromptActions.kt=
   and the pause and resume bookkeeping to =terminal/HomeSession.kt=, each with JVM tests.
   =terminal/TerminalViewModel.kt= went from 1488 to 1365 lines.
 - Left: 56 functions in 27 ui files still take the whole =TerminalViewModel= (on 21 November: 52 in

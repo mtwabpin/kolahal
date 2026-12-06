@@ -77,7 +77,7 @@ status bar hidden and =config set header.below-bar off= (=site-captures.sh setup
 header's line at the very top of the screen, with no empty band above it where the status bar was. The store's screenshots are made from the captures in
 =docs/release/graphics/raw/=: which drafts go to Play, and the feature graphic's variant, are
 =PLAY= and =FEATURE= at the top of =tools/play-graphics.sh= ([[file:release/google-play.org][release/google-play.org]] → Graphics).
-Git keeps the drafts too (=docs/release/graphics/drafts/=), so every one is there to choose from; the script renders them again.
+Git ignores the drafts (=docs/release/graphics/drafts/=) and the pictures for Play: the script renders them all, so every draft is there to choose from.
 
 * To redraw everything in another theme
 

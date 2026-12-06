@@ -355,9 +355,9 @@ script again. =PLAY= holds a proposal until the maintainer chooses: the story in
 scene, typing, the app selector, answers, the widgets page, a script's switches, the candle, the TTY
 home). Upload what is in =screenshots/= and =feature-graphic.png=, nothing from =drafts/=.
 
-Git keeps the sources (=raw/=, the two pages, the scenes), every draft (=drafts/=) and what Play gets
-(=screenshots/=, =feature-graphic.png=, =icon.png=). The script renders the drafts again in under a
-minute.
+Git keeps the sources (=raw/=, the two pages, the scenes) and ignores what the script makes: the
+drafts (=drafts/=) and what Play gets (=screenshots/=, =feature-graphic.png=, =icon.png=). Run the
+script before an upload; it renders them in under a minute.
 
 The look is the website's "Scenes": a scene from the app's own shaders at the top, fading into the
 website's light ground (=#eddcd2=), the caption in its type (a small upper-case label in Instrument

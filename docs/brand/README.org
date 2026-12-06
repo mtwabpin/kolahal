@@ -7,7 +7,7 @@ Nothing here is uploaded by itself.
 
 * The pictures
 
-Each drawing is an SVG, 512 × 512, with PNG exports at 512 and 1024 px (=-512.png=, =-1024.png=).
+Each drawing is an SVG, 512 × 512, and its PNGs at 512 and 1024 px (=-512.png=, =-1024.png=) are made from it when needed: git ignores them.
 
 - [[file:avatar-sun-over-the-ridge.svg][avatar-sun-over-the-ridge.svg]]: Sun over the ridge. The sun low behind two ridges.
 - [[file:avatar-peak.svg][avatar-peak.svg]]: The prompt as a peak. A cream prompt chevron drawn as a mountain peak under the sun.

@@ -5,7 +5,8 @@
 #   screenshot.html?shot=<draft> + raw/*.png  -> drafts/screenshots/<draft>.png 1080 × 1920, no alpha
 # then copies the chosen ones to what Play gets: FEATURE below to feature-graphic.png, and the
 # drafts in PLAY, in that order, to screenshots/<n>-<name>.png (Play takes 2 to 8).
-# Git keeps raw/, drafts/, screenshots/ and feature-graphic.png: each run renders the drafts again.
+# Git keeps the sources (raw/, the two pages, icon.svg) and ignores what this script makes: run it
+# before an upload to Play.
 #
 # The variants and drafts are the keys of VARIANTS in feature-graphic.html and of SHOTS in
 # screenshot.html. The captures in raw/ come from the emulator; how to take them again:
