@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import androidx.compose.runtime.Immutable

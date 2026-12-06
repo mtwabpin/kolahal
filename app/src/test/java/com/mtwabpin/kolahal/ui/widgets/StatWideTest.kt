@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-24 Tue 22:58]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.ui.widgets.StatWide.Split

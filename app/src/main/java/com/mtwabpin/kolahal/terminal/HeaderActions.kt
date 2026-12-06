@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 09:58]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Intent

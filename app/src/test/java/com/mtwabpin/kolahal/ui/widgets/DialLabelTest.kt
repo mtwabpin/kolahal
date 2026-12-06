@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-24 Tue 19:48]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.ui.widgets.DialLabel.RISE

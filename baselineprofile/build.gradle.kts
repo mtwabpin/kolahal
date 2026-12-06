@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-10-21 Wed 11:45]
+// REVIEWED: no
 plugins {
     alias(libs.plugins.android.test)
     alias(libs.plugins.baselineprofile)

@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-26 Thu 19:01]
+// REVIEWED: no
 pluginManagement {
     repositories {
         google {

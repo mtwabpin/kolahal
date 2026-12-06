@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-28 Sat 11:55]
+// REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
 import android.app.usage.UsageEvents

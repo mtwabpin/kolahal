@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-12 Thu 10:23]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import androidx.compose.ui.text.TextRange

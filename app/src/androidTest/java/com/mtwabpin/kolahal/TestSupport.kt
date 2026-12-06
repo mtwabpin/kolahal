@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-05 Sat 03:17]
+// REVIEWED: no
 package com.mtwabpin.kolahal
 
 import android.app.Activity

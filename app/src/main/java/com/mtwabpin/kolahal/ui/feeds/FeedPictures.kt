@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-03 Thu 23:53]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import androidx.compose.foundation.Image

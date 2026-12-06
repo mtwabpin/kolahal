@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.terminal.CardMenu

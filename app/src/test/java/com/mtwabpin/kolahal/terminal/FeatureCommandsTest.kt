@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.BuildConfig

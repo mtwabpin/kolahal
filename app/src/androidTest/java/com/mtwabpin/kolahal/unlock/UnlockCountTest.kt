@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// REVIEWED: no
 package com.mtwabpin.kolahal.unlock
 
 import android.app.usage.UsageEvents

@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-28 Sat 16:30]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import kotlinx.coroutines.CompletableDeferred

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-27 Fri 10:03]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.widgets.WidgetJson

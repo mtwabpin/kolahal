@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-02 Wed 13:02]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.commands.CommandCatalog

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-24 Tue 19:38]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.gestures.detectTapGestures

@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.data.StyledText.Style

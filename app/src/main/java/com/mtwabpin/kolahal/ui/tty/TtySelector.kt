@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import androidx.compose.foundation.layout.Box

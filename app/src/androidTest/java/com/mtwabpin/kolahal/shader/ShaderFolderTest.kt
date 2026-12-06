@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import android.net.Uri

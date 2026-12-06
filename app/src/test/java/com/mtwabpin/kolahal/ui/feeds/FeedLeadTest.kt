@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 15:24]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import com.mtwabpin.kolahal.feeds.FeedItem

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-06 Sun 12:43]
+// REVIEWED: no
 package com.mtwabpin.kolahal
 
 import android.Manifest

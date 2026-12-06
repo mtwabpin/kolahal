@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
 import android.database.sqlite.SQLiteDatabase

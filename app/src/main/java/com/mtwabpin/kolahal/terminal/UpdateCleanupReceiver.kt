@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.BroadcastReceiver

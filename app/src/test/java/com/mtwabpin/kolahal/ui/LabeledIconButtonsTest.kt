@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 10:40]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import com.mtwabpin.kolahal.sourceFile

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-01 Tue 10:54]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.foundation.lazy.LazyItemScope

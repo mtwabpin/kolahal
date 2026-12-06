@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-06 Sun 12:14]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application

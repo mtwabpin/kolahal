@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 08:08]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.shape.CornerBasedShape

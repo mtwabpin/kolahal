@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-22 Sun 18:43]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
 import com.mtwabpin.kolahal.terminal.Ink

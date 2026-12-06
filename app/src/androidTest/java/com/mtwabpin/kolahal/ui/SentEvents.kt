@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-13 Fri 23:43]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.runtime.Composable

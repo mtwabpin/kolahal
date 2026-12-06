@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-22 Sun 21:15]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.Calc

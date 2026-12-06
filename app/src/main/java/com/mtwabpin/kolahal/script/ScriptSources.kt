@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import java.io.IOException

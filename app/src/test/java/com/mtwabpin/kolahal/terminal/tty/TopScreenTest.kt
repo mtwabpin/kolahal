@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
 import com.mtwabpin.kolahal.terminal.Ink

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import android.app.Activity

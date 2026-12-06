@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-25 Wed 15:59]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
 import com.mtwabpin.kolahal.data.LogContext

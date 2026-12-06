@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import com.mtwabpin.kolahal.apps.Fuzzy

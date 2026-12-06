@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import com.mtwabpin.kolahal.commands.Accesses

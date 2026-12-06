@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-25 Wed 16:15]
+// REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import android.animation.ValueAnimator

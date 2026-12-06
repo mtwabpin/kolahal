@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.graphics.Bitmap

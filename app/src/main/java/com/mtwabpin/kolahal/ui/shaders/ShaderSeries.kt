@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-24 Tue 09:15]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import com.mtwabpin.kolahal.shader.ShaderValues

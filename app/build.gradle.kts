@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-05 Sat 12:09]
+// REVIEWED: no
 import java.util.Properties
 
 plugins {

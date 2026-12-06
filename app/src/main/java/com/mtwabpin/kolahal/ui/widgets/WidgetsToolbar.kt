@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-05 Sat 03:14]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.os.SystemClock

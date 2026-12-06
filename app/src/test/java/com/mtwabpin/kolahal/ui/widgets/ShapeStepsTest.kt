@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-25 Wed 03:50]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.Keys

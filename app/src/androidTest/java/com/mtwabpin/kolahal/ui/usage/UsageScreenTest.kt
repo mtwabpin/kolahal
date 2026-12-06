@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 10:58]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
 import androidx.compose.ui.semantics.SemanticsProperties

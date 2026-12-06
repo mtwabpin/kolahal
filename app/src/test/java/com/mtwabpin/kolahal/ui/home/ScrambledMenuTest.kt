@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 15:14]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import com.mtwabpin.kolahal.terminal.ActionIcon

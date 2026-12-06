@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-02 Wed 01:19]
+// REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
 import android.app.usage.UsageEvents

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-01 Tue 00:12]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
 import android.content.ClipData

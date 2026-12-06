@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.media.session.PlaybackState

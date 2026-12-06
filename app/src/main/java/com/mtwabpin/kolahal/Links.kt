@@ -1,6 +1,5 @@
-/**
- * Manual Review - Reviewed
- */
+// LAST_UPDATED: [2026-11-13 Fri 21:25]
+// REVIEWED: yes
 package com.mtwabpin.kolahal
 
 /** Where Kolahal lives outside the app. Settings → About, `help` and `source` open them. */

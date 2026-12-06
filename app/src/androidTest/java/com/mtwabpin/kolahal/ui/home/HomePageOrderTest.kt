@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package com.mtwabpin.kolahal.ui.home

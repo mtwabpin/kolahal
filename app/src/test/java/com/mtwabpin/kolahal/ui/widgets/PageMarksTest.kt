@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 17:56]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.HomeOrder

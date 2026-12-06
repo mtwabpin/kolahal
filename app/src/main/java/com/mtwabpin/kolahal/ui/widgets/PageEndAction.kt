@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-28 Sat 13:00]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 /** What adds a widget to a widgets page: the empty page's button, and the strip's action for a screen reader. */

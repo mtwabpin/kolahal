@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 12:55]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.background

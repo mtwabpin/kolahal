@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application

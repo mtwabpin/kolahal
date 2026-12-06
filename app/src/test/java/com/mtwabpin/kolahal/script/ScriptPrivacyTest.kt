@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import org.junit.Assert.assertEquals

@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 23:59]
+// REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.sourceFile

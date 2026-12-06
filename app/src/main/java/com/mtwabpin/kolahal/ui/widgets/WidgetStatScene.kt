@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-27 Fri 01:04]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.os.Build

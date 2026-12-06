@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-29 Sun 22:01]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.view.Window

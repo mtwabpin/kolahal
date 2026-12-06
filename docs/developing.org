@@ -58,6 +58,29 @@ them on every connected device. What each build type leaves out:
   notification access, the optional permissions (Do Not Disturb, system settings, calendar, exact
   alarms, and in the full build double-tap lock, contacts and the call log) and unrestricted battery.
   Tapping a line that isn't checked runs its fix, which opens the matching system page.
+- File headers :: Every Kotlin and Java source file (=*.kt=, =*.kts=, =*.java=) starts with two
+  lines, below a shebang if a script has one:
+
+  #+begin_src kotlin
+  // LAST_UPDATED: [2026-12-06 Sun 10:29]
+  // REVIEWED: no
+  #+end_src
+
+  =LAST_UPDATED= is when the file's content last changed; changing only these two lines doesn't
+  count. =REVIEWED= says whether the maintainer has read the file since then: only the maintainer
+  sets it to =yes=. =.githooks/pre-commit= keeps them: it adds both lines to a new file and sets
+  the date when a commit changes a file's content. Such a commit also sets =REVIEWED= back to =no=,
+  unless it sets =REVIEWED= itself; to keep =yes= after an edit, set it again and
+  =git commit --amend=. Build output, generated sources and files whose first line says GENERATED
+  get no header, and a merge commit is left as it is. After a clone, turn the hook on once:
+
+  #+begin_src sh
+  git config core.hooksPath .githooks
+  #+end_src
+
+  A =git pull= needs nothing more: the hook is a tracked file. Without it, commits still work but
+  the dates stop moving. =.githooks/pre-commit --all= adds the lines wherever they are missing,
+  dated from git history.
 
 * Architecture
 

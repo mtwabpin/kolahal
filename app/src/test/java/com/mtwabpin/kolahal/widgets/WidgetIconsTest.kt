@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 01:58]
+// REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.ui.widgets.widgetIconDrawable

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 19:04]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.activity.compose.BackHandler

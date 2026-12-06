@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 17:59]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import androidx.test.ext.junit.runners.AndroidJUnit4

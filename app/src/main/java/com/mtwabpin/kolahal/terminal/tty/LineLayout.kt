@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 00:01]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
 import com.mtwabpin.kolahal.data.StyledText

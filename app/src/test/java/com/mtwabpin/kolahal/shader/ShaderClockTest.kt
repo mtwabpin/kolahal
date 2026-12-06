@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import org.junit.Assert.assertEquals

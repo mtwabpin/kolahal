@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-05 Sat 01:31]
+// REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import android.content.Context

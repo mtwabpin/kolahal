@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 10:52]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.content.Intent

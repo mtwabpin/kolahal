@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-26 Thu 17:49]
+// REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
 import android.content.Context

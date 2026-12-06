@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-26 Thu 19:20]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.apps.ProfileKind

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-23 Mon 11:21]
+// REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 /**

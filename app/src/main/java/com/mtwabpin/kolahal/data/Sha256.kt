@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import java.security.MessageDigest

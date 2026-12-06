@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-05 Sat 03:06]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import android.app.WallpaperColors

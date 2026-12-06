@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-24 Tue 19:16]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import android.graphics.Canvas

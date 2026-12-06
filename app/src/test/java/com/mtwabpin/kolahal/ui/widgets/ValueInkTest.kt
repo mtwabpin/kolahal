@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-28 Sat 13:00]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.ui.graphics.lerp

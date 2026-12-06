@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.app.Instrumentation

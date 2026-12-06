@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.script.Json

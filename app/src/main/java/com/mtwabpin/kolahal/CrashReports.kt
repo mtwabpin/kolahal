@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-01 Tue 18:42]
+// REVIEWED: no
 package com.mtwabpin.kolahal
 
 import android.app.ActivityManager

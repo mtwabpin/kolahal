@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.content.Intent

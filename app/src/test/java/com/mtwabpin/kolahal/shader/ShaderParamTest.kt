@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-25 Wed 14:07]
+// REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import com.mtwabpin.kolahal.sourceFile

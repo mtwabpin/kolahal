@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-06 Sun 11:23]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.app.Application

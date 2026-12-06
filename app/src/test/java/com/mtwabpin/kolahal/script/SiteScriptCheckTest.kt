@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-28 Sat 16:32]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang

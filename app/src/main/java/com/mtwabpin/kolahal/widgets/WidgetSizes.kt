@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 /** Sizes of script widgets: the height a size starts with, the smallest a widget may be, and which layout a box gets. Pure. */

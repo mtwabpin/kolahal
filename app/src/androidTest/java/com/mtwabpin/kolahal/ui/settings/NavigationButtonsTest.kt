@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 15:24]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import android.app.Application

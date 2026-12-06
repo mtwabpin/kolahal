@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-22 Sun 21:15]
+// REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import java.math.BigDecimal

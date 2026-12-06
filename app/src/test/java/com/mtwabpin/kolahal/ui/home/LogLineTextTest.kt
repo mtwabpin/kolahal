@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.ui.text.AnnotatedString

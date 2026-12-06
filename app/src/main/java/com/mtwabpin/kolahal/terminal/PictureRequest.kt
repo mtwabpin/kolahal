@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import kotlinx.coroutines.flow.MutableStateFlow

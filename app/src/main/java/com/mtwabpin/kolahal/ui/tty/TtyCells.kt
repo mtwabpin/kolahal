@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-22 Sun 05:01]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import androidx.compose.foundation.combinedClickable

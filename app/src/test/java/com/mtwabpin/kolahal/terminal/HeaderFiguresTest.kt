@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-30 Mon 19:33]
+// REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.data.Keys

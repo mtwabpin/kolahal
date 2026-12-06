@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.widgets.WidgetBase

@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context

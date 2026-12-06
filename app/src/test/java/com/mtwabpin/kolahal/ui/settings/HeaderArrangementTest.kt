@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-30 Mon 16:35]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import com.mtwabpin.kolahal.data.Keys

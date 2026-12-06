@@ -1,3 +1,5 @@
+// LAST_UPDATED: [2026-11-27 Fri 02:39]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.ui.widgets.UpdatedLine.Place

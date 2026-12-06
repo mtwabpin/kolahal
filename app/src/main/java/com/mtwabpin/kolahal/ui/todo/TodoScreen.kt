@@ -1,6 +1,5 @@
-/**
- * Manual Review - Pending
- */
+// LAST_UPDATED: [2026-12-04 Fri 11:00]
+// REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import androidx.compose.foundation.layout.Arrangement
