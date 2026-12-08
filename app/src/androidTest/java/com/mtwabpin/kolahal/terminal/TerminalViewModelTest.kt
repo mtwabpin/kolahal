@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -912,5 +912,21 @@ class TerminalViewModelTest {
             notes.remove(note)
             reminders.remove(reminder.id)
         }
+    }
+
+    /**
+     * Enter runs the highlighted row: `help torc` runs `help torch`, and that is the line the log and the
+     * history keep. Entered at once, before any suggestion was asked for. A line nothing fits runs as typed.
+     */
+    @Test
+    fun enterRunsTheValueOnlyOneFits() {
+        val vm = home()
+        vm.typed("help torc")
+        main { vm.submit() }
+        waitUntil("help torch run") { added().any { it.kind == LogKind.COMMAND && it.text == "help torch" } }
+        assertTrue(added().none { it.kind == LogKind.COMMAND && it.text == "help torc" })
+        vm.typed("help zqx$token")
+        main { vm.submit() }
+        waitUntil("help as typed") { added().any { it.kind == LogKind.COMMAND && it.text == "help zqx$token" } }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 23:49]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -513,12 +513,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The line in the prompt, with its cursor ([PromptActions.input]). */
     val input: TextFieldValue get() = prompt.input
 
-    /** What the line in the prompt would change ([LivePreview]). */
+    /** What the line in the prompt would change ([LivePreview]): what Enter would run, `theme ro` as `theme rose-pine`. */
     val livePreview: LivePreview?
-        get() = LivePreview.of(
-            input.text,
-            config
-        ) { FontFiles.customFile(getApplication()) != null }
+        get() = preview(input.text, asTyped = false)
+
+    /** The preview of [line], or of the line Enter runs in its place ([Completer.enterLine]) unless [asTyped]. */
+    private fun preview(line: String, asTyped: Boolean): LivePreview? =
+        LivePreview.of(line, config, enterLine = { if (asTyped) null else completer.enterLine(it) }) {
+            FontFiles.customFile(getApplication()) != null
+        }
 
     /**
      * The preview of a line that was just entered ([PromptActions.entered]). It stays until the
@@ -925,10 +928,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         override fun runsOnTap(line: String) = this@TerminalViewModel.runsOnTap(line)
         override fun abbreviation(word: String) = processor.abbreviation(word)
-        override fun livePreview(line: String) =
-            LivePreview.of(line, config) { FontFiles.customFile(getApplication()) != null }
+        override fun livePreview(line: String, asTyped: Boolean) = preview(line, asTyped)
 
         override fun suggestions(text: String) = this@TerminalViewModel.suggestions(text)
+
+        // A search in the log (`/…`) never reaches Enter's run: submit keeps it in the prompt.
+        override fun enterLine(text: String) = if (searchWords(text) == null) completer.enterLine(text) else null
         override suspend fun run(line: String) {
             processor.run(line)
         }
@@ -1002,7 +1007,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override val scripts get() = scriptList.value
         override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
         override fun setText(text: String) = this@TerminalViewModel.setText(text)
-        override fun submit() = this@TerminalViewModel.submit()
+        // Run again: the line from the log runs as it ran, not as a guess at a value ([PromptActions.submit]).
+        override fun submit() = prompt.submit(asTyped = true)
         override fun emit(event: UiEvent) {
             _events.tryEmit(event)
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:38]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -125,13 +125,34 @@ class LivePreviewTest {
         )
     }
 
+    /**
+     * A part of a value that only one value starts shows that value: Enter runs it (`theme dra` runs
+     * `theme dracula`). Enter's line is asked only for the commands that can preview.
+     */
+    @Test
+    fun itPreviewsWhatEnterRuns() {
+        val asked = mutableListOf<String>()
+        fun enter(line: String): String? {
+            asked += line
+            return mapOf("theme dra" to "theme dracula", "font fi" to "font fira-code", "gui fe" to "gui feeds")[line]
+        }
+        assertEquals(LivePreview(theme = "dracula"), LivePreview.of("theme dra", config, enterLine = ::enter) { false })
+        assertEquals(LivePreview(font = "fira-code"), LivePreview.of("font fi", config, enterLine = ::enter) { false })
+        assertNull(LivePreview.of("theme zq", config, enterLine = ::enter) { false })
+        assertNull(LivePreview.of("gui fe", config, enterLine = ::enter) { false })
+        assertEquals(listOf("theme dra", "font fi", "theme zq"), asked)
+    }
+
     @Test
     fun typingShowsItAndChangingTheLinePutsItBack() = onHome { vm ->
         shows(byDefault) { Term.palette }
         line(vm, "theme dracula")
         shows(dracula) { Term.palette }
         assertEquals("nothing saved", Keys.THEME.default, config[Keys.THEME])
+        // Only dracula starts with it: Enter would run `theme dracula`, so it shows.
         line(vm, "theme dracul")
+        shows(dracula) { Term.palette }
+        line(vm, "theme dracux")
         shows(byDefault) { Term.palette }
 
         line(vm, "config set font.size 20")

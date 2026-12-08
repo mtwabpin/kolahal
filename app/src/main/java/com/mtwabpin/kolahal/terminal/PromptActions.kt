@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -31,11 +31,20 @@ class PromptActions(private val host: Host) {
         /** What the alias [word] stands for, or null when it isn't one. */
         fun abbreviation(word: String): String?
 
-        /** What [line] in the prompt would change in the look ([LivePreview]), or null. */
-        fun livePreview(line: String): LivePreview?
+        /**
+         * What [line] in the prompt would change in the look ([LivePreview]), or null. It previews what Enter
+         * runs ([enterLine]: `theme ro` shows rose-pine), or, with [asTyped], the line itself.
+         */
+        fun livePreview(line: String, asTyped: Boolean = false): LivePreview?
 
         /** The suggestions for [text], the first one first. */
         fun suggestions(text: String): List<Suggestion>
+
+        /**
+         * What Enter runs for [text] in place of the line as typed, the line of the highlighted row, or null
+         * ([Completer.enterLine]). Asked on the main thread when Enter is pressed: it reads only what is in memory.
+         */
+        fun enterLine(text: String): String?
 
         /** Runs [line] as a typed command. It is called on the command queue. */
         suspend fun run(line: String)
@@ -82,7 +91,11 @@ class PromptActions(private val host: Host) {
         }
     }
 
-    /** launch.instant: launches or runs as soon as the input can mean only one thing. */
+    /**
+     * launch.instant: launches or runs as soon as the input can mean only one thing. It goes by the line as
+     * typed, not by Enter's highlighted row: `gui fe` waits for Enter, and in `all` `gui feeds` runs
+     * ([InstantRun.target]).
+     */
     private fun instantRun(text: String) {
         val target = host.instantTarget(text) ?: return
         setText("")
@@ -93,20 +106,38 @@ class PromptActions(private val host: Host) {
         }
     }
 
-    fun submit() {
+    /**
+     * Enter: runs the line, and empties the prompt.
+     *
+     * Enter does what the highlighted row says. Usually that is the line as typed, but an argument from a
+     * fixed list that only one value fits runs as that value: `gui fe` runs `gui feeds`, and the log and
+     * the history show `gui feeds` ([Host.enterLine]). It is worked out from the text when Enter is pressed,
+     * against the lists as they are then, not from the rows on screen: an Enter typed before the suggestions
+     * came gives the same line, and a line queued behind `script rm hello` isn't decided after it ran. An
+     * app's highlighted row needs nothing here: the command picks the same app itself.
+     *
+     * The line runs as it is ([asTyped]) when it ran once already: Run again in the log, or a line recalled
+     * with ↑ or ↓ and not edited, so an old `script run he` doesn't reach another script now. Once it is
+     * edited, Enter goes by the highlight again. A failure in working it out runs the line as typed.
+     */
+    fun submit(asTyped: Boolean = false) {
         val line = input.text
         // Enter in a log search hides the keyboard to make room for the results. Results are tapped, not run.
         if (searchWords(line) != null) {
             host.emit(UiEvent.HideKeyboard)
             return
         }
-        entered = host.livePreview(line)
+        // Any edit of a recalled line sets the index back to -1 (onInputChange, insert, deleteBackward, setText).
+        val recalled = historyIndex != -1
+        val run = if (asTyped || recalled || line.isBlank()) line
+        else runCatching { host.enterLine(line) }.getOrNull() ?: line
+        entered = host.livePreview(run, asTyped = true)
         input = TextFieldValue("")
         historyIndex = -1
         if (line.isBlank()) return
         host.io {
             try {
-                host.run(line)
+                host.run(run)
             } finally {
                 entered = null
             }
@@ -177,7 +208,7 @@ class PromptActions(private val host: Host) {
         setText("")
     }
 
-    /** TAB: accepts the first suggestion. */
+    /** TAB: accepts the first suggestion. When it is highlighted, that is the line Enter would run. */
     fun complete() {
         val first = host.suggestions(input.text).firstOrNull() ?: return
         when (first) {

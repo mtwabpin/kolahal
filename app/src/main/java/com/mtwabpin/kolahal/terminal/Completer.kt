@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,6 +30,7 @@ import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.commands.ANSWER_MAX
@@ -54,6 +55,9 @@ import kotlinx.coroutines.launch
  * - for the first word: commands, aliases and apps;
  * - after it: each command's arguments, the options its usage line lists, and earlier commands
  *   that continue the line.
+ *
+ * The first row is highlighted when Enter does what it says: an app Enter opens, a command typed in full,
+ * or the one value of a fixed list that fits the argument typed ([enterLine]: `gui fe` runs `gui feeds`).
  *
  * A synonym (`ls`, `cls`, `launch`) completes like the command it stands for, but keeps its own spelling.
  */
@@ -285,10 +289,10 @@ class Completer(private val context: Context, private val data: Data) {
             ) + cmds.take(3) + apps.drop(1) + about else whole + options + cmds.take(3) + apps + about).distinctBy { it.key }
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
-        if (cmd == SkillText.NAME && parts.size == 2) return usageOptions(cmd, parts)
+        if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
         // Commands that this build leaves out (Play build: the call log, `update`) and
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
-        if (cmd in CommandCatalog.UNAVAILABLE || cmd in TtyCommands.hidden(tty) || cmd in off || unofferedScript(cmd, tty)) return emptyList()
+        if (unoffered(cmd, tty, off)) return emptyList()
         val specific = argSuggestions(cmd, head, parts, scriptList)
         // Commands without their own completer still get the options that their usage line lists.
         val options = if (specific.isEmpty()) usageOptions(cmd, parts) else emptyList()
@@ -307,8 +311,12 @@ class Completer(private val context: Context, private val data: Data) {
             .filter { it !is Suggestion.Completion || it.replacement.trim() != typed }
             .distinctBy { it.key }
         // Usually Enter runs the line as typed, and no row matches that (`torch ` toggles, it isn't `torch on`).
-        // But `open ma`, `info ma`, … act on the best match for the name. If the first row is that app,
-        // mark it as the Enter row.
+        // Two kinds of line have a row that Enter acts on, the first and highlighted one, so Enter, TAB and
+        // the highlight agree:
+        // - an argument from a fixed list that only one value fits (`gui fe`): Enter runs that row's line,
+        //   `gui feeds` ([enterLine]);
+        // - `open ma`, `info ma`, … act on the best match for the name themselves: that app's row.
+        argumentLine(cmd, parts)?.let { return withEnterRow(rows, it) }
         val arg = parts.drop(1).joinToString(" ").trim()
         val best =
             if (cmd in PICK_BEST_APP && arg.isNotEmpty() && FLAGS.find(" $arg") == null && !(cmd == "open" && ':' in arg)) {
@@ -325,6 +333,292 @@ class Completer(private val context: Context, private val data: Data) {
                 enter = true
             )
         ) + rows.drop(1)
+    }
+
+    /**
+     * What the prompt's Enter runs for [text] instead of the line as typed, or null when it runs as typed.
+     *
+     * The last word of the line is an argument chosen from a fixed list, it isn't a whole value yet, and only
+     * one value starts with it ([BestArgument]): `gui fe` gives `gui feeds`, `theme ro` gives
+     * `theme rose-pine`. The suggestions show that line as their first row, highlighted ([suggestions]),
+     * and TAB puts it in the prompt.
+     *
+     * It is worked out from [text] alone, not from the rows on screen, so an Enter faster than the
+     * suggestions gives the same line. Only the prompt's Enter asks ([PromptActions.submit]), at the moment
+     * it is pressed: a line from a script, a widget, an alias, a tap in the log or ↑ runs as given.
+     *
+     * Any thread, and quick enough for the main thread: it reads only lists in memory. What it reads from a
+     * script's code (whether it has a screen, a status line, its options) is worked out once for each list
+     * of scripts and shared with the suggestions, which usually have it ready ([pins], [wordsOf]).
+     */
+    fun enterLine(text: String): String? {
+        // After `&&`, the last command is the one being typed, as for the suggestions.
+        Chains.lastStart(text)?.let { at ->
+            val before = text.substring(0, at).trimEnd() + " "
+            return enterLine(text.substring(at).trimStart())?.let { before + it }
+        }
+        if (text.isBlank() || text.trimStart().startsWith("=")) return null
+        val parts = text.trimStart().split(' ')
+        if (parts.size < 2) return null
+        val cmd = InstantRun.canonical(parts.first().lowercase())
+        if (cmd != SkillText.NAME) {
+            val tty = tty()
+            if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty))) return null
+        } else if (parts.size != 2) return null
+        return argumentLine(cmd, parts)
+    }
+
+    /**
+     * Commands that this build leaves out (Play build: the call log, `update`), those offered to nobody
+     * (`skill.md`; in the gui style `tty` and the screen scripts) and those turned off ([off]).
+     */
+    private fun unoffered(cmd: String, tty: Boolean, off: Set<String>): Boolean =
+        cmd in CommandCatalog.UNAVAILABLE || cmd in TtyCommands.hidden(tty) || cmd in off || unofferedScript(cmd, tty)
+
+    /**
+     * [rows] with the row of [line] first and marked as Enter's, when there is a line: Enter runs it
+     * ([enterLine]). A row that isn't among them is made, so the highlight always shows what Enter runs.
+     */
+    private fun withEnterRow(rows: List<Suggestion>, line: String?): List<Suggestion> {
+        if (line == null) return rows
+        val at = rows.indexOfFirst { it is Suggestion.Completion && it.replacement.trim().equals(line, ignoreCase = true) }
+        val row = (rows.getOrNull(at) as? Suggestion.Completion)?.copy(enter = true)
+            ?: Suggestion.Completion(line.substringAfterLast(' '), line, enter = true)
+        return listOf(row) + rows.filterIndexed { i, _ -> i != at }
+    }
+
+    /**
+     * The line with its last word made the one value of a fixed list it starts ([enterLine]), or null. A
+     * script whose code can't be read gives null: the line runs as typed, and the rows are as before.
+     */
+    private fun argumentLine(cmd: String, parts: List<String>): String? = runCatching {
+        val list = choiceAt(cmd, parts, data.scripts) ?: return@runCatching null
+        val value = BestArgument.of(parts.last(), list.values, list.isWhole, list.offered, list.starts) ?: return@runCatching null
+        (parts.dropLast(1) + value).joinToString(" ")
+    }.getOrNull()
+
+    /**
+     * A fixed list an argument is chosen from ([BestArgument.of]): [values], every spelling the command
+     * takes there, so all of them count when only one may fit; [offered], those Enter may pick, the ones the
+     * suggestions show; [isWhole], what else is taken as it is (an old setting's name, a file's name).
+     */
+    private class FixedList(
+        val values: Collection<String>,
+        val offered: Collection<String> = values,
+        val isWhole: (String) -> Boolean = { false },
+        val starts: (String, String) -> Boolean = BestArgument.PREFIX,
+    )
+
+    /**
+     * A [FixedList] of [values], which Enter may pick, with [also] (other spellings the command takes:
+     * `list` for `ls`) and [except] (words Enter never picks: `clear`) counted too. `feed re` picks nothing:
+     * `read`, but also `refresh` and `remove`.
+     */
+    private fun choice(values: Collection<String>, also: Collection<String> = emptyList(), except: Set<String> = emptySet()) =
+        FixedList(values + also, offered = values - except)
+
+    /** The words of [cmd]'s usage line at the last word's place, as [choice] takes them, with [also] and [except]. */
+    private fun usageChoice(cmd: String, parts: List<String>, also: Collection<String> = emptyList(), except: Set<String> = emptySet()): FixedList? =
+        usageChoices(cmd, parts.size - 2).takeIf { it.isNotEmpty() }?.let { choice(it, also, except) }
+
+    /**
+     * The fixed list the last word of [parts] is chosen from, for Enter ([enterLine]); null where the word is
+     * free, or where a wrong guess would cost something. Each of [argSuggestions]'s branches and the
+     * usage-line options ([usageOptions]), with the place of the word (1: the first after the command).
+     * Every spelling a command takes at a place counts when only one value may fit, also those Enter never
+     * picks: `feed re` picks nothing (`read`, `refresh`, `remove`), nor `script li` (`list`, `lib`).
+     *
+     * Fixed lists:
+     * - `gui` 1, `tty` 1: the screens; `theme` 1; `font` 1 (the fonts, `import`, `sans`), `font sans` 2;
+     * - `help` 1: the commands, command scripts and aliases (`help` takes nothing else);
+     * - `config` 1 (`ls|set|get|reset` and the keys), `config set|get` 2 (the keys), and the value of a key that is
+     *   on/off or one of a few choices;
+     * - `script` 1 (the subcommands, not `allow`, `export`, `import`); 2, the script names, for every
+     *   subcommand that takes one but `allow`, `install` the library's; `script source` 2 (`add|rm`);
+     *   `script every <name>` 3, `script notify <name>` 3, `script set <name>` 3 (its options) and 4 (an
+     *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
+     * - `shader` 1 (the subcommands but `reset`, and the shaders), 2 after `use`, `set`, `follow`, `words`,
+     *   `check`, `edit`;
+     * - `wallpaper` 1 (and Lab's `picture`); `allow` 1 (the accesses, by any part of the word, as offered);
+     * - `feed` 1, `feed notify <id>` 3, `feed every <id>` 3; `notifs` 1, `notifs log` 2; `log` 1; `notes` 1;
+     *   `crashes` 1; `data` 1; `unlocks` 1 (words; days are numbers);
+     * - the usage-line words of commands that take only those there: `apps`, `api`, `backup`, `private`,
+     *   `work`, `restart`, `scramble`, `setup`, `skill.md`, `widget`, and the device controls (`media`,
+     *   `torch`, `rotate`, `dnd` but `none`, `ring`, `volume`, `brightness`; a number is a value of its own).
+     *
+     * Left out:
+     * - free text or open values: `todo`, `note`, `remind`, `timer`, `alarm`, `agenda`, `echo`, `search`,
+     *   `yt`, `wiki`, `maps`, `play`, `url`, `rss`, `lua`, `js`, `=`, `alias`, `edit` (paths), `date` (places),
+     *   `cal` (months and years), `feed add <url>`, `feed <sub> <id>` (numbers, or words of a title),
+     *   `log only` (any script, feed or app), `widget page`, `notifs mute|unmute` (apps);
+     * - apps: `open`, `info`, `uninstall`, `hide`, `unhide`, `rename`, `pin`, `unpin`, `shortcuts`, `activity`,
+     *   `usage` (`usage <app>`); `open`, `info`, … pick the best app themselves;
+     * - contacts: `call`, `sms`, `contacts`: a number or a name not in the list must still work;
+     * - numbers: `usage`, `unlocks`, `installs`, `calls`, `agenda`, `screen-timeout` (all its values start
+     *   with a digit);
+     * - lists read later, off the main thread, so Enter would depend on timing: `shader play`, a shader's
+     *   parameters and values, `wallpaper shader|picture`;
+     * - lists that can be stale: `script get`, `shader get` (the shared scripts and shaders);
+     * - new names: `script new`, `script mv <name> <new>`;
+     * - a guess that deletes, resets or overwrites: `clear`, `unalias`, `config reset`, `status` (`status clear`
+     *   clears every script's line), `script rm`, `script source rm`, `shader rm`, `shader reset`,
+     *   `shader save` (it can write over a file), `notifs clear`, `crashes clear`;
+     * - heavy actions: `script allow` (it grants access), `script export|import`, `update`, `dnd none`;
+     * - `gesture.*` settings (a word or any command), number and text settings;
+     * - command scripts' own arguments: a script decides what it takes.
+     */
+    private fun choiceAt(cmd: String, parts: List<String>, scripts: List<Script>): FixedList? {
+        val place = parts.size - 1
+        val sub = parts.getOrNull(1)?.lowercase()
+        val tty = tty()
+        return when (cmd) {
+            "gui" -> if (place == 1) FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).map { it.name }) else null
+            "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
+            "theme" -> if (place == 1) FixedList(Keys.THEME.choices) else null
+            "font" -> when {
+                place == 1 -> choice(FontFiles.names + "import" + "sans", also = listOf("ls", "list"))
+                place == 2 && sub == "sans" -> FixedList(Keys.FONT_SANS.choices)
+                else -> null
+            }
+
+            "help" -> if (place == 1) firstWords().names.let { names ->
+                choice(names, also = CommandCatalog.COMMAND_NAMES + CommandCatalog.SYNONYMS.keys + CommandCatalog.HIDDEN)
+            } else null
+
+            "config" -> configChoice(parts)
+            "script" -> scriptChoice(parts, scripts)
+            "shader" -> shaderChoice(parts.map { it.lowercase() })
+            "wallpaper" -> if (place == 1) {
+                val lab = LabCommands.words(cmd, Lab.features(Lab.on(config), android.os.Build.VERSION.SDK_INT))
+                FixedList(usageChoices(cmd, 0) + lab)
+            } else null
+
+            // `allow notif` offers send-notifications and read-notifications: any part of the word counts.
+            "allow" -> if (place == 1) com.mtwabpin.kolahal.commands.Accesses.let { a ->
+                val accesses = a.typed(com.mtwabpin.kolahal.shader.ShaderPhone.lowRam(context))
+                FixedList(
+                    accesses.map { it.word },
+                    isWhole = { a.find(it) != null },
+                    starts = { word, typed -> a.matching(typed, accesses.filter { it.word == word }).isNotEmpty() },
+                )
+            } else null
+
+            "feed" -> when {
+                place == 1 -> usageChoice(cmd, parts, also = listOf("list", "remove", "refresh"))
+                place == 3 && sub == "notify" -> FixedList(listOf("on", "off"))
+                place == 3 && sub == "every" -> FixedList(INTERVALS - "off")
+                else -> null
+            }
+
+            "notifs" -> when {
+                place == 1 -> usageChoice(cmd, parts, except = setOf("clear"))
+                place == 2 && sub == "log" -> FixedList(listOf("on", "off"))
+                else -> null
+            }
+
+            "notes" -> if (place == 1) choice(
+                ProductivityCommands.NOTES_SUBCOMMANDS,
+                also = listOf("ls", "list", "find", "search", "remove", "delete", "add")
+            ) else null
+
+            "crashes" -> if (place == 1) usageChoice(cmd, parts, also = listOf("ls"), except = setOf("clear")) else null
+            "data" -> if (place == 1) FixedList(listOf("today", "month")) else null
+            "unlocks" -> if (place == 1) FixedList(listOf("week", "month")) else null
+            "log" -> if (place == 1) usageChoice(cmd, parts) else null
+            "backup" -> if (place == 1) usageChoice(cmd, parts, also = listOf("auto", "folder")) else null
+            "restart" -> if (place == 1) usageChoice(cmd, parts, also = listOf("launcher", "script")) else null
+            "widget" -> if (place == 1) usageChoice(cmd, parts, also = listOf("list")) else null
+            "dnd" -> if (place == 1) usageChoice(cmd, parts, also = CONTROL_SPELLINGS[cmd].orEmpty(), except = setOf("none")) else null
+            in USAGE_WORDS_ONLY -> if (place == 1) usageChoice(cmd, parts, also = CONTROL_SPELLINGS[cmd].orEmpty()) else null
+            else -> null
+        }
+    }
+
+    /** `config …`: the subcommands and keys, then a key's value when it is on/off or one of a few choices. `config reset` is left out. */
+    private fun configChoice(parts: List<String>): FixedList? {
+        val keyIndex = if (parts.getOrNull(1) in listOf("set", "get", "reset")) 2 else 1
+        if (keyIndex == 2 && parts[1] == "reset") return null
+        val tty = tty()
+        return when (parts.size) {
+            keyIndex + 1 -> {
+                val subs = if (keyIndex == 1) listOf("ls", "set", "get", "reset") else emptyList()
+                val lab = Lab.on(config)
+                FixedList(
+                    // A setting's old name still finds it, so it counts too.
+                    subs + (if (keyIndex == 1) listOf("list") else emptyList()) + Keys.ALL.map { it.key } + Keys.RENAMED.keys,
+                    offered = subs + Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, lab) }.map { it.key },
+                    isWhole = { Keys.byName(it) != null },
+                )
+            }
+
+            keyIndex + 2 -> when (val key = Keys.byName(parts[keyIndex])) {
+                // `true`, `yes`, … are on and off too.
+                is ConfigKey.Bool -> FixedList(listOf("on", "off", "true", "false", "yes", "no"), offered = listOf("on", "off"))
+                Keys.SCREEN_SAVER -> FixedList(Keys.SCREEN_SAVER.choices, offered = ScreenSaver.choices(tty))
+                is ConfigKey.Choice -> FixedList(key.choices)
+                // A number, text, or a gesture's action: a word or any command.
+                else -> null
+            }
+
+            else -> null
+        }
+    }
+
+    /** `script …`: the subcommands, then the names and words each takes, as [argSuggestions] offers them. */
+    private fun scriptChoice(parts: List<String>, scripts: List<Script>): FixedList? {
+        val sub = parts[1]
+        val names = scripts.map { it.name }
+        // `script install hn.lua`: a file's name is taken as it is.
+        val named = { w: String -> '.' in w }
+        fun of(script: String) = scripts.firstOrNull { it.name == script }
+        return when {
+            // `script allow` grants access, `export` and `import` copy every script: never a guess.
+            parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
+            sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
+            parts.size == 3 -> when (sub) {
+                // A new name, a list that can be stale, a script to delete, or access to grant.
+                "new", "get", "rm", "delete", "allow", in SCRIPT_NO_NAME -> null
+                "install" -> FixedList(data.libraryNames, isWhole = named)
+                "diff" -> FixedList(names, offered = names.filter { it in data.libraryNames }, isWhole = named)
+                "on" -> FixedList(names, offered = scripts.filter { !it.enabled }.map { it.name }, isWhole = named)
+                "off" -> FixedList(names, offered = scripts.filter { it.enabled }.map { it.name }, isWhole = named)
+                "pin" -> FixedList(names, offered = pins(scripts).pinnable, isWhole = named)
+                "unpin" -> FixedList(names, offered = pins(scripts).pinned, isWhole = named)
+                "every", "at" -> FixedList(names, offered = pins(scripts).timed, isWhole = named)
+                else -> FixedList(names, isWhole = named)
+            }
+
+            parts.size == 4 && sub == "every" -> FixedList(INTERVALS)
+            parts.size == 4 && sub == "notify" -> FixedList(listOf("on", "off"))
+            parts.size == 4 && sub == "set" -> of(parts[2])?.let { s -> FixedList(wordsOf(s).options.map { it.name }) }
+            // An option with choices takes only those; one without takes any text, and an icon any icon's name.
+            parts.size == 5 && sub == "set" -> of(parts[2])?.let { wordsOf(it).options }?.firstOrNull { it.name == parts[3] }
+                ?.takeIf { it.choices.isNotEmpty() && !WidgetIcons.isIconOption(it.name) }?.let { FixedList(it.choices) }
+
+            parts.size == 4 && (sub == "secret" || sub == "secrets") -> of(parts[2])?.let { FixedList(wordsOf(it).secrets) }
+            // `script allow` grants access: only `deny` guesses.
+            parts.size >= 4 && sub == "deny" -> of(parts[2])?.let { s ->
+                val given = parts.subList(3, parts.size - 1)
+                wordsOf(s).switches.let { FixedList(it, offered = it - given.toSet()) }
+            }
+
+            else -> null
+        }
+    }
+
+    /**
+     * `shader …`: the subcommands and shaders, then the shaders of a subcommand that takes one. Not `get`
+     * (the shared ones can be stale), `play` and a shader's parameters (read later), nor `rm`, `reset` (a
+     * shader's tuned parameters go) and `save` (it can write over a file in the script folder).
+     */
+    private fun shaderChoice(parts: List<String>): FixedList? = when {
+        parts.size == 2 -> choice(ShaderCommands.SUBCOMMANDS + Shaders.names, also = listOf("delete"), except = setOf("reset"))
+        parts.size != 3 -> null
+        parts[1] in setOf("get", "play", "rm", "delete", "reset", "save") -> null
+        // `shader use off` turns it off.
+        parts[1] == "use" -> FixedList(Shaders.names + ShaderCatalog.OFF)
+        parts[1] in ShaderCommands.TAKE_NAME -> FixedList(Shaders.names)
+        else -> null
     }
 
     /**
@@ -425,11 +719,21 @@ class Completer(private val context: Context, private val data: Data) {
         // A screen's name in the gui style is no command: a script of that name gives the usage.
         val usage = CommandCatalog.COMMAND_USAGES[cmd]?.takeIf { TtyCommands.isCommand(cmd, tty()) }
             ?: data.scriptUsages[cmd] ?: return emptyList()
-        val token = UsageLine.tokens(usage).drop(1).getOrNull(parts.size - 2) ?: return emptyList()
-        if (token.startsWith("<")) return emptyList() // a placeholder: <app>, <query>, …
-        val inner = token.removeSurrounding("[", "]")
         val last = parts.last()
         val before = parts.dropLast(1).joinToString(" ")
+        return optionWords(usage, parts.size - 2).filter { it.starts(last) }
+            .map { Suggestion.Completion(it, "$before $it ") }
+    }
+
+    /** The literal options of a built-in command's usage line at argument [index] (0: the first), for [enterLine]. */
+    private fun usageChoices(cmd: String, index: Int): List<String> =
+        CommandCatalog.COMMAND_USAGES[cmd]?.let { optionWords(it, index) }.orEmpty()
+
+    /** The literal options of [usage] at argument [index] (0: the first); none at a placeholder (`<app>`, `<query>`). */
+    private fun optionWords(usage: String, index: Int): List<String> {
+        val token = UsageLine.tokens(usage).drop(1).getOrNull(index) ?: return emptyList()
+        if (token.startsWith("<")) return emptyList() // a placeholder: <app>, <query>, …
+        val inner = token.removeSurrounding("[", "]")
         return UsageLine.split(inner, '|').mapNotNull { alt ->
             val word = alt.trim().substringBefore(' ')
             val rest = alt.trim().substringAfter(' ', "")
@@ -439,8 +743,7 @@ class Completer(private val context: Context, private val data: Data) {
                     "["
                 ))
             }
-        }.filter { it.starts(last) }
-            .map { Suggestion.Completion(it, "$before $it ") }
+        }
     }
 
     /** True when this word starts with [prefix] (any case) and is longer than it. */
@@ -449,7 +752,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * The scripts `script pin` and `script unpin` take: on, with a status line and not pinned; and pinned,
-     * on or off, so one that is off can still be unpinned.
+     * on or off, so one that is off can still be unpinned. And those `script every` and `script at` take ([timed]).
      */
     private class Pins(val list: List<Script>) {
         val pinnable by lazy {
@@ -460,6 +763,9 @@ class Completer(private val context: Context, private val data: Data) {
             }.map { it.name }
         }
         val pinned by lazy { list.filter { it.grants.allows(ScriptAccess.HEADER) }.map { it.name } }
+
+        /** The scripts `script every` and `script at` take: a script with a screen of its own has no timers. */
+        val timed by lazy { list.filterNot { ScriptMeta.parse(it.code).isScreen }.map { it.name } }
     }
 
     /** Worked out once for each list of scripts, not at each key: it reads every script's code. */
@@ -751,7 +1057,7 @@ class Completer(private val context: Context, private val data: Data) {
                             "unpin" -> pins(scriptList).pinned
                             in SCRIPT_NO_NAME -> emptyList()
                             // A script with a screen of its own has no timers.
-                            "every", "at" -> scriptList.filterNot { ScriptMeta.parse(it.code).isScreen }.map { it.name }
+                            "every", "at" -> pins(scriptList).timed
                             else -> scriptList.map { it.name }
                         }
                         names.filter { it.starts(prefix) }.map {
@@ -1420,6 +1726,36 @@ class Completer(private val context: Context, private val data: Data) {
         /** `script <sub>`: the subcommands that take no script name. */
         private val SCRIPT_NO_NAME =
             setOf("ls", "lib", "sources", "triggers", "dir", "export", "import", "new")
+
+        /**
+         * Commands whose first argument is only one of the words of their usage line: Enter takes the one that
+         * fits what is typed ([enterLine]). `volume` and `brightness` also take a number, which is never a guess.
+         * `update` is left out: it downloads and installs. `dnd` has a branch of its own (never `none`).
+         */
+        private val USAGE_WORDS_ONLY = setOf(
+            "apps", "api", "private", "work", "scramble", "setup", SkillText.NAME,
+            "media", "torch", "rotate", "ring", "volume", "brightness",
+        )
+
+        /**
+         * Other words the device controls take besides their usage line's ([com.mtwabpin.kolahal.commands.ControlArgs],
+         * [com.mtwabpin.kolahal.control.Dnd.filterOf]). They count when only one word may fit, but are never
+         * picked: `ring s` is `silent` or `sound`, so nothing.
+         */
+        private val CONTROL_SPELLINGS = mapOf(
+            "media" to listOf("status", "now", "pp", "skip", "previous", "back"),
+            "torch" to listOf("toggle", "true", "false", "yes", "no"),
+            "rotate" to listOf("toggle", "true", "false", "yes", "no"),
+            "volume" to listOf("louder", "quieter"),
+            "brightness" to listOf("adaptive"),
+            "ring" to listOf("on", "sound", "vib", "off", "mute"),
+            "dnd" to listOf("toggle", "priority", "total", "silence"),
+        )
+
+        /** Other spellings `script` takes for its subcommands ([ScriptCommands.SUBCOMMANDS]): they count, but aren't picked. */
+        private val SCRIPT_SPELLINGS = listOf(
+            "list", "events", "folder", "library", "enable", "disable", "delete", "rename", "show", "option", "options", "secrets",
+        )
 
         /** Timer intervals offered for `script every`. `feed every` gets the same, without "off". */
         private val INTERVALS = listOf("15m", "30m", "1h", "2h", "6h", "12h", "1d", "off")

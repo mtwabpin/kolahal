@@ -95,6 +95,9 @@ prompt, not chips.
 - The best match is at the bottom, nearest your thumb. Tab inserts it.
 - When Enter would also run the best match, it is highlighted with a ⏎. This happens for a command typed in full (`clear`, shown above its
   options `clear history` and `clear all`), or for the app that Enter opens.
+- When only one value fits what you typed after a command (a screen, a theme, a setting, a script…), it is highlighted,
+  and Enter runs it: `gui fe` runs `gui feeds`, and `theme ro` runs `theme rose-pine`. When several fit (`gui s`), none is
+  highlighted, and Enter runs the line as you typed it.
 - When Enter would run the line as you typed it, no row is highlighted. For example, `torch ` toggles the torch, and no row shows that.
 - Command rows show `$ name` and the command's short description, cut to one line. `suggestions.wrap on` shows the whole description.
 - App rows show the profile tag. Long-press an app row to see its actions.

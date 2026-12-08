@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -21,8 +21,25 @@ data class LivePreview(
     companion object {
         private val SPACES = Regex("\\s+")
 
-        /** Returns the preview for [line]. It needs a complete value, and the value must differ from the current one. */
-        fun of(line: String, config: Config, hasCustomFont: () -> Boolean): LivePreview? {
+        /** The commands a preview can come from. */
+        private val HEADS = setOf("theme", "font", "config", "set")
+
+        /**
+         * Returns the preview for [line], or for the line Enter runs in its place ([enterLine]: `theme ro` runs
+         * `theme rose-pine`, so it shows rose-pine). It needs a complete value, and the value must differ
+         * from the current one. [enterLine] is asked only for the commands that can preview.
+         */
+        fun of(
+            line: String,
+            config: Config,
+            enterLine: (String) -> String? = { null },
+            hasCustomFont: () -> Boolean,
+        ): LivePreview? = typed(line, config, hasCustomFont)
+            ?: line.trim().substringBefore(' ').lowercase().takeIf { it in HEADS }
+                ?.let { enterLine(line) }?.let { typed(it, config, hasCustomFont) }
+
+        /** The preview for [line] as it is. */
+        private fun typed(line: String, config: Config, hasCustomFont: () -> Boolean): LivePreview? {
             val words = line.trim().lowercase().split(SPACES)
             val rest = words.drop(1)
             val (key, value) = when (words[0]) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -878,5 +878,187 @@ class CompleterReviewTest {
             com.mtwabpin.kolahal.R.drawable.ic_code,
             rows("on").first { it.label == "ona" }.icon
         )
+    }
+
+    /** The first row, when it is Enter's ([Suggestion.enter]): its line. Null when no row is. */
+    private fun enterRow(text: String): String? = completer.suggestions(text).firstOrNull()?.takeIf { it.enter }
+        ?.let { (it as Suggestion.Completion).replacement.trim() }
+
+    /**
+     * Checks that [text] has [line] as Enter's row and Enter's line ([Completer.enterLine]), or neither
+     * when [line] is null: the highlight and what Enter runs agree.
+     */
+    private fun entersAs(text: String, line: String?) {
+        assertEquals("Enter's line for '$text'", line, completer.enterLine(text))
+        assertEquals("Enter's row for '$text'", line, enterRow(text))
+        assertTrue(text, completer.suggestions(text).drop(1).none { it.enter })
+    }
+
+    /** `gui fe`: only feeds starts with it, so its row is first and highlighted, and Enter runs it. */
+    @Test
+    fun aValueOnlyOneFitsIsWhatEnterRuns() {
+        entersAs("gui fe", "gui feeds")
+        // Any case: the line keeps what was typed, the row is the command's own spelling.
+        assertEquals("GUI feeds", completer.enterLine("GUI Fe"))
+        // settings, scripts, shaders, setup: the lists aren't ordered by likelihood, so none.
+        entersAs("gui s", null)
+        // A whole value runs as typed, as before.
+        entersAs("gui feeds", null)
+        // A name that fits nothing stays, and `gui` says so.
+        entersAs("gui zq", null)
+        entersAs("theme ro", "theme rose-pine")
+        entersAs("theme gruvbox", null)
+        entersAs("help torc", "help torch")
+        entersAs("font fi", "font fira-code")
+        entersAs("font sans pr", "font sans prompt")
+        entersAs("crashes s", "crashes share")
+        entersAs("feed rea", "feed read")
+        entersAs("dnd al", "dnd alarms")
+        // After `&&`, the command being typed.
+        entersAs("echo a && gui fe", "echo a && gui feeds")
+    }
+
+    /** Fresh, before any suggestion was worked out: Enter's line comes from the text alone. */
+    @Test
+    fun enterLineNeedsNoSuggestionsFirst() {
+        val fresh = Completer(context, object : Completer.Data {
+            override val history = emptyList<String>()
+            override val scripts = emptyList<Script>()
+            override val commandNames = emptyList<String>()
+            override val scriptUsages = emptyMap<String, String>()
+            override val statusNames = emptySet<String>()
+            override val feeds = emptyList<com.mtwabpin.kolahal.feeds.FeedInfo>()
+            override val todos = emptyList<Todo>()
+            override val notes = emptyList<com.mtwabpin.kolahal.productivity.Note>()
+            override val reminders = emptyList<com.mtwabpin.kolahal.productivity.Reminder>()
+        })
+        assertEquals("gui feeds", fresh.enterLine("gui fe"))
+        assertEquals("theme rose-pine", fresh.enterLine("theme ro"))
+    }
+
+    /** Script names: what the subcommand offers; one that is there already but not offered counts too. */
+    @Test
+    fun aScriptsNameAfterItsSubcommand() {
+        // stad is on: `script off` offers it.
+        entersAs("script off st", "script off stad")
+        // `script on` offers only the scripts that are off, and stad isn't: nothing.
+        entersAs("script on st", null)
+        // offb, offs and offp.
+        entersAs("script on of", null)
+        entersAs("script edit pi", "script edit pinc")
+        entersAs("script install h", "script install hn")
+        entersAs("script set offb un", "script set offb units")
+        entersAs("script set offb units me", "script set offb units metric")
+        entersAs("script ne", "script new")
+        // Left out: a script deleted on a guess, a shared name (the list can be stale), a new name, an icon.
+        entersAs("script rm pi", null)
+        entersAs("script get m", null)
+        entersAs("script new o", null)
+        entersAs("script set offb icon dr", null)
+    }
+
+    /** A setting's key, and the value of a key with a few choices or on/off. */
+    @Test
+    fun aSettingsKeyAndValue() {
+        entersAs("config set font.si", "config set font.size")
+        entersAs("config font.si", "config font.size")
+        entersAs("config set theme.name ro", "config set theme.name rose-pine")
+        entersAs("config set font.sans pr", "config set font.sans prompt")
+        entersAs("config set header.show of", "config set header.show off")
+        entersAs("config set header.show o", null)
+        // A number, and `reset`, which would put back a setting on a guess.
+        entersAs("config set font.size 1", null)
+        entersAs("config reset font.si", null)
+    }
+
+    /** Free text, numbers, contacts, places, URLs and new names are never guessed: they run as typed. */
+    @Test
+    fun freeTextRunsAsTyped() {
+        for (line in listOf(
+            "todo li", "todo d", "note s", "remind every d", "timer 1", "search fe", "yt fe", "echo fe",
+            "alias fe", "edit n", "feed add h", "usage s", "usage 7", "installs 5", "volume 5", "screen-timeout 1",
+            "cal de", "date lo", "call a", "sms a", "contacts a", "open ma", "clear h", "notifs c", "crashes c",
+            "shader get m", "torch ", "log only fe", "= 1",
+        )) {
+            assertNull(line, completer.enterLine(line))
+            assertTrue(line, completer.suggestions(line).none { it is Suggestion.Completion && it.enter && it.app == null })
+        }
+    }
+
+    /**
+     * What would delete, reset, overwrite, grant or install on a guess is never picked: `status clear` clears
+     * every script's line, `shader reset` drops a shader's tuned values, `shader save` can write over a file,
+     * `script allow` grants access, `update` installs, `dnd none` silences everything.
+     */
+    @Test
+    fun heavyActionsAreNeverGuessed() {
+        for (line in listOf(
+            "status c", "status cl", "status clear a", "status clear st", "shader rese",
+            "script allo", "script allow pi", "script allow pinc h", "script exp", "script imp",
+            "update i", "dnd n",
+        )) entersAs(line, null)
+        // A shader's name with one letter less, which no other shader, subcommand or `off` starts with.
+        val names = com.mtwabpin.kolahal.shader.Shaders.names
+        val words = names + com.mtwabpin.kolahal.terminal.commands.ShaderCommands.SUBCOMMANDS + "delete" + "off"
+        val (name, part) = names.map { it to it.dropLast(1) }
+            .firstOrNull { (_, p) -> p.isNotEmpty() && words.count { it.startsWith(p, ignoreCase = true) } == 1 }
+            .also { org.junit.Assume.assumeNotNull(it) }!!
+        entersAs("shader use $part", "shader use $name")
+        entersAs("shader reset $part", null)
+        entersAs("shader save $part", null)
+    }
+
+    /**
+     * Every spelling a command takes counts when only one value may fit, though only the offered ones are
+     * picked: `feed re` is `read`, `refresh` or `remove`; `script li` is `list` or `lib`.
+     */
+    @Test
+    fun otherSpellingsCountButAreNotPicked() {
+        for (line in listOf("feed re", "script li", "script de", "script ev", "ring s", "media n", "config set header.show t")) {
+            entersAs(line, null)
+        }
+        entersAs("feed rea", "feed read")
+    }
+
+    /** A command turned off (commands.off) is a plain word: nothing after it is guessed. */
+    @Test
+    fun aCommandTurnedOffGuessesNothing() {
+        assertEquals("theme rose-pine", completer.enterLine("theme ro"))
+        Config.get(context).set(Keys.COMMANDS_OFF, "theme")
+        entersAs("theme ro", null)
+    }
+
+    /**
+     * A value the rows don't list (an alias, for `help`) gets a row made for it: first, highlighted, and its
+     * line is what TAB puts in the prompt ([PromptActions.complete] takes the first row) and what Enter runs.
+     */
+    @Test
+    fun aMadeRowIsWhatTabAndEnterGive() {
+        val prefs = com.mtwabpin.kolahal.apps.AppPrefs.get(context)
+        val alias = "zqtabalias"
+        prefs.setAlias(alias, "echo hi")
+        try {
+            val first = completer.suggestions("help zqtab").first() as Suggestion.Completion
+            assertTrue(first.enter)
+            assertEquals("help $alias", first.replacement.trim())
+            assertEquals(first.replacement.trim(), completer.enterLine("help zqtab"))
+        } finally {
+            prefs.setAlias(alias, null)
+        }
+    }
+
+    /** `tty cl` in the tty style; in the gui style `tty` is offered to nobody, so nothing. */
+    @Test
+    fun ttyScreensInTheTtyStyleOnly() {
+        val config = Config.get(context)
+        val before = config[Keys.HOME_STYLE]
+        try {
+            config.set(Keys.HOME_STYLE, "tty")
+            entersAs("tty cl", "tty clock")
+            config.set(Keys.HOME_STYLE, "gui")
+            entersAs("tty cl", null)
+        } finally {
+            config.set(Keys.HOME_STYLE, before)
+        }
     }
 }

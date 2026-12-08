@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-08 Tue 12:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -29,6 +29,19 @@ class PromptActionsTest {
         var preview: LivePreview? = null
         var suggestions: List<Suggestion> = emptyList()
 
+        /** How often the suggestions were asked for. */
+        var suggestionsAsked = 0
+
+        /** What Enter runs in place of a typed line ([PromptActions.Host.enterLine]), and the lines it was asked about. */
+        var enter: Map<String, String> = emptyMap()
+        val enterAsked = mutableListOf<String>()
+
+        /** Working out Enter's line throws. */
+        var failEnter = false
+
+        /** The [livePreview] calls that asked for the line as typed. */
+        val previewedAsTyped = mutableListOf<String>()
+
         override fun io(block: suspend () -> Unit) {
             queued += block
         }
@@ -44,8 +57,20 @@ class PromptActionsTest {
 
         override fun runsOnTap(line: String) = false
         override fun abbreviation(word: String) = aliases[word]
-        override fun livePreview(line: String) = preview
-        override fun suggestions(text: String) = suggestions
+        override fun livePreview(line: String, asTyped: Boolean): LivePreview? {
+            if (asTyped) previewedAsTyped += line
+            return preview
+        }
+
+        override fun enterLine(text: String): String? {
+            enterAsked += text
+            if (failEnter) error("bad script")
+            return enter[text]
+        }
+        override fun suggestions(text: String): List<Suggestion> {
+            suggestionsAsked++
+            return suggestions
+        }
         override suspend fun run(line: String) {
             ran += line
         }
@@ -75,6 +100,108 @@ class PromptActionsTest {
         assertEquals(listOf(UiEvent.ScrollToBottom), host.events)
         host.drain()
         assertEquals(listOf("echo hi"), host.ran)
+    }
+
+    /**
+     * `gui fe`: only one screen starts with it, so its row is highlighted and Enter runs it. The line that
+     * runs is what the log and the history keep.
+     */
+    @Test
+    fun enterRunsTheHighlightedValue() {
+        host.enter = mapOf("gui fe" to "gui feeds")
+        type("gui fe")
+        prompt.submit()
+        assertEquals("", prompt.input.text)
+        host.drain()
+        assertEquals(listOf("gui feeds"), host.ran)
+    }
+
+    /** `todo li` adds a todo "li": nothing is highlighted, and Enter runs the line as typed. */
+    @Test
+    fun withNothingHighlightedEnterRunsTheLineAsTyped() {
+        type("todo li")
+        prompt.submit()
+        host.drain()
+        assertEquals(listOf("todo li"), host.ran)
+        assertEquals(listOf("todo li"), host.enterAsked)
+    }
+
+    /**
+     * An Enter before the suggestions have come resolves the same way: the line is worked out from the
+     * text when Enter is pressed, and the rows on screen aren't asked.
+     */
+    @Test
+    fun enterBeforeTheSuggestionsResolvesTheSameWay() {
+        host.enter = mapOf("theme ro" to "theme rose-pine")
+        prompt.setText("theme ro")
+        prompt.submit()
+        assertEquals("decided when Enter is pressed", listOf("theme ro"), host.enterAsked)
+        host.drain()
+        assertEquals(listOf("theme rose-pine"), host.ran)
+        assertEquals(0, host.suggestionsAsked)
+    }
+
+    /**
+     * A line queued behind one that changes the lists (`script rm hello`) is decided as the lists were when
+     * Enter was pressed, not after the earlier command ran.
+     */
+    @Test
+    fun aQueuedLineIsDecidedWhenEnterIsPressed() {
+        host.enter = mapOf("script run he" to "script run hello")
+        prompt.setText("script rm hello")
+        prompt.submit()
+        prompt.setText("script run he")
+        prompt.submit()
+        // As if the first command had changed the list before the second runs.
+        host.enter = mapOf("script run he" to "script run help")
+        host.drain()
+        assertEquals(listOf("script rm hello", "script run hello"), host.ran)
+    }
+
+    /** A line recalled with ↑ and entered unedited ran before: it runs as it is. */
+    @Test
+    fun aRecalledLineRunsAsItIs() {
+        host.enter = mapOf("script run he" to "script run hello")
+        prompt.history = listOf("script run he")
+        prompt.historyUp()
+        prompt.submit()
+        host.drain()
+        assertEquals(listOf("script run he"), host.ran)
+        assertTrue(host.enterAsked.isEmpty())
+    }
+
+    /** Once a recalled line is edited, Enter goes by the highlight again. */
+    @Test
+    fun anEditedRecalledLineGoesByTheHighlight() {
+        host.enter = mapOf("gui fe" to "gui feeds")
+        prompt.history = listOf("gui f")
+        prompt.historyUp()
+        type("e")
+        prompt.submit()
+        host.drain()
+        assertEquals(listOf("gui feeds"), host.ran)
+    }
+
+    /** Working out Enter's line may fail (a script's code that can't be read): the line still runs, as typed. */
+    @Test
+    fun aFailureRunsTheLineAsTyped() {
+        host.failEnter = true
+        prompt.setText("script every he")
+        prompt.submit()
+        host.drain()
+        assertEquals(listOf("script every he"), host.ran)
+    }
+
+    /** Run again in the log runs the line as it ran: no value is guessed for it. */
+    @Test
+    fun aLineRunAgainRunsAsGiven() {
+        host.enter = mapOf("gui fe" to "gui feeds")
+        prompt.setText("gui fe")
+        prompt.submit(asTyped = true)
+        host.drain()
+        assertEquals(listOf("gui fe"), host.ran)
+        assertTrue(host.enterAsked.isEmpty())
+        assertEquals(listOf("gui fe"), host.previewedAsTyped)
     }
 
     @Test
