@@ -3,6 +3,7 @@
 // @suits dark good, light fair, wallpaper poor
 // @param stars 0.2..2.0 = 1.0 Number of stars
 // @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
+// @param sky night|black = night Sky
 //
 // A sky with no band and no haze, nearly black, and stars in it as a camera sees them: most are
 // faint pinpoints, fewer are brighter, and a handful have a small soft glow. Each is a soft dot of a
@@ -14,6 +15,7 @@
 // Nothing moves, so the scene costs nothing between frames. On a light theme it is a negative, as
 // sky surveys printed them: grey ink dots on the page. Over the log it fills the page by default;
 // fade makes it give way to the page lower down, where the newest lines are.
+// With sky at black, a dark theme's sky is pure black, so an AMOLED screen lights only the stars.
 
 uniform shader content;
 uniform float2 resolution;
@@ -22,6 +24,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float stars;
 uniform float fade;
+uniform float sky;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -176,9 +179,11 @@ half4 main(float2 xy) {
         // A blue-black sky, nearly all of the page at the top and the theme's own below, and the
         // stars as light on it. Over the log they stay under the text's brightness.
         float3 night = float3(0.010, 0.013, 0.026);
-        float3 sky = mix(page, night, mix(0.85, 1.0, wallpaper) * (1.0 - under));
+        // Black: the sky is pure black all the way, and without the grain, which would light pixels too.
+        float pure = step(0.5, sky);
+        float3 above = mix(page, night * (1.0 - pure), mix(mix(0.85, 1.0, wallpaper), 1.0, pure) * (1.0 - under));
         float strength = mix(0.82, 1.0, wallpaper) * (1.0 - under);
-        color = sky + sum.rgb * strength + grain;
+        color = above + sum.rgb * strength + grain * (1.0 - pure);
     } else {
         // The negative: the page stays as it is, and each star is ink, a blue-black of the text's
         // color, as much of it as the star has light. Over the log it is paler.
