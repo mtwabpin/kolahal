@@ -1,7 +1,20 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:11]
+// LAST_UPDATED: [2026-12-09 Wed 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -94,8 +107,8 @@ internal fun ShaderPreview(name: String, code: String, modifier: Modifier = Modi
  * next of them and a swipe right the one before, as the sheet's pager does ([SheetPager]). Only the one in front
  * moves, as the preview does ([rememberShaderPreview]); during a swipe the one coming in is drawn still. A touch
  * reaches it as on home. A one-off shows itself as in the preview. Its name shows small at the bottom start after
- * it opens and after each swipe, then fades. Exit full screen, small at the bottom end, and Back close it
- * ([onClose], with the name of the one shown).
+ * it opens and after each swipe, then fades. Exit full screen, small at the bottom end, goes after a moment and
+ * comes back with any touch; it and Back close it ([onClose], with the name of the one shown).
  */
 @Composable
 internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (String) -> Unit) {
@@ -118,11 +131,30 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
             }
             onDispose { }
         }
+        // Exit full screen goes after a moment, so nothing covers the shader, and comes back with any touch. With a
+        // screen reader on it stays: a touch there reads what is under the finger.
+        var touches by remember { mutableIntStateOf(0) }
+        var exitShown by remember { mutableStateOf(true) }
+        val context = LocalContext.current
+        val screenReader = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+        LaunchedEffect(touches) {
+            exitShown = true
+            if (screenReader) return@LaunchedEffect
+            delay(EXIT_SHOWN_MS)
+            exitShown = false
+        }
         Box(
             Modifier
                 .fillMaxSize()
                 // The window's ground, as under home.
                 .background(Term.bg)
+                // Sees every touch first and takes none: the pager and the shader still get it.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        touches++
+                    }
+                }
                 .testTag(FULL_SCREEN_TAG)
         ) {
             SheetPager(pager, key = { rows[it].name }, modifier = Modifier.fillMaxSize()) { page ->
@@ -167,15 +199,18 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
                 Text(shown.title, style = MaterialTheme.typography.labelLarge, color = Term.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // The corner is a box's own: the label's tooltip box doesn't pass an alignment on to its parent.
+            // Gone, it can't be tapped: a touch in the corner then only brings it back.
             Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
-                Labeled("Exit full screen") {
-                    IconButton(
-                        onClick = close,
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
-                    ) {
-                        // No ground of its own, so only the shader shows around it.
-                        Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen", tint = Term.fg.copy(alpha = 0.7f))
+                AnimatedVisibility(exitShown, enter = fadeIn(), exit = fadeOut(tween(400))) {
+                    Labeled("Exit full screen") {
+                        IconButton(
+                            onClick = close,
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
+                        ) {
+                            // No ground of its own, so only the shader shows around it.
+                            Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen", tint = Term.fg.copy(alpha = 0.7f))
+                        }
                     }
                 }
             }
@@ -185,6 +220,9 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
 
 /** How long [ShaderFullScreen] shows the shader's name before it fades. */
 private const val NAME_SHOWN_MS = 1_500L
+
+/** How long [ShaderFullScreen] shows Exit full screen after it opens and after the last touch. */
+private const val EXIT_SHOWN_MS = 2_500L
 
 /** The test tags of [ShaderFullScreen], of each of its pages (with the shader's name after a space), and of its Exit full screen. */
 internal const val FULL_SCREEN_TAG = "shader-full"

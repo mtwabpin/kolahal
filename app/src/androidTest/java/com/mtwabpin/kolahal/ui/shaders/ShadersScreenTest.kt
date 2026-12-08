@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:11]
+// LAST_UPDATED: [2026-12-09 Wed 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -35,6 +35,8 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performScrollTo
@@ -1074,7 +1076,7 @@ class ShadersScreenTest {
             val exit = compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).fetchSemanticsNode().boundsInWindow
             assertTrue("Exit full screen at $exit", exit.center.x > full.width * 0.75f && exit.center.y > full.height * 0.75f)
             if (back) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            else compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
+            else exitFullScreen()
             compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
             // Back closes full screen only: the sheet stays.
             compose.onNodeWithTag("shader-pager").assertExists()
@@ -1104,11 +1106,38 @@ class ShadersScreenTest {
             compose.onAllNodesWithTag("$FULL_SCREEN_TAG zz-fine").fetchSemanticsNodes().isEmpty()
         }
         compose.onNode(hasText("Mine too") and inFull).assertExists()
-        compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
+        exitFullScreen()
         compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
         val onSheet = hasAnyAncestor(hasTestTag("shader-pager"))
         compose.waitForNode(hasText("Its neighbour") and onSheet)
         compose.onAllNodes(hasText("As it was") and onSheet).assertCountEquals(0)
+    }
+
+    /** Closes full screen by its Exit, after a tap that brings Exit back if it has gone. */
+    private fun exitFullScreen() {
+        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { click(center) }
+        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
+        compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
+    }
+
+    /** Exit full screen goes after a moment, so nothing covers the shader, and a touch brings it back. */
+    @Test
+    fun exitFullScreenGoesAndATouchBringsItBack() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        show()
+        openSheet("zz-fine", "Mine")
+        compose.onNodeWithTag("shader-full-screen").performClick()
+        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.waitFor("Exit full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_EXIT_TAG).fetchSemanticsNodes().isEmpty() }
+        // A touch brings it back, and doesn't close full screen.
+        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { click(Offset(width * 0.85f, height * 0.7f)) }
+        compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
+        compose.onNodeWithTag(FULL_SCREEN_TAG).assertExists()
+        exitFullScreen()
+        compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("shader-pager").assertExists()
     }
 
     /** One that was turned off has no preview, and no full screen either. */
