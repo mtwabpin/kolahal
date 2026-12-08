@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 12:55]
+// LAST_UPDATED: [2026-12-09 Wed 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -135,7 +136,7 @@ class LabPictureTest {
         compose.waitForNode(hasTestTag("shader $name"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("shader $name"))
         compose.onNodeWithContentDescription("Details of $title").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForText("Code")
+        compose.waitForNode(hasText("From: ", substring = true))
     }
 
     /**

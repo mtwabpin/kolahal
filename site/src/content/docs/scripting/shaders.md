@@ -27,7 +27,7 @@ Turn it off and no shader changes with a touch, on home, the screens or the
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
-or with an update. Tap ⓘ for its details: a preview, its version and author, its code, and what you can do with it.
+or with an update. Tap ⓘ for its details: a preview, its version and author, and what you can do with it.
 The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
 off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
 

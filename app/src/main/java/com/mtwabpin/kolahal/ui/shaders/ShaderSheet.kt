@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:59]
+// LAST_UPDATED: [2026-12-09 Wed 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -99,13 +99,11 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
-import com.mtwabpin.kolahal.ui.editor.Syntax
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.scripts.Fact
-import com.mtwabpin.kolahal.ui.scripts.ReadOnlyCode
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import kotlinx.coroutines.launch
 
@@ -124,7 +122,6 @@ import kotlinx.coroutines.launch
  *   Make a picture: a still picture of it, to save or set as the wallpaper.
  * - Update, for one from Get more shaders with a newer version. An edited one asks first.
  * - Remove, for the user's own. Undo puts it back.
- * - Its code is at the end.
  *
  * One that was turned off has no preview: it may have crashed Kolahal.
  * [inUse] is the shader that is set, and [problems] why one couldn't be used. [shown] clears the sheet
@@ -480,10 +477,6 @@ private fun ShaderDetails(
         if (row.meta.tilt) Fact("Uses tilt", "yes")
         row.meta.license?.let { Fact("License", it) }
 
-        Spacer(Modifier.height(16.dp))
-        SectionTitle("Code")
-        Spacer(Modifier.height(8.dp))
-        ReadOnlyCode(row.code, Syntax.AGSL)
         Spacer(Modifier.height(16.dp))
         }
       }

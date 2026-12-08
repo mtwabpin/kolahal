@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:21]
+// LAST_UPDATED: [2026-12-09 Wed 01:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -76,6 +76,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.withUsageAccess
@@ -169,7 +170,7 @@ class ShadersScreenTest {
         scrollTo(name)
         // Not a tap: the row can be under the Add button.
         compose.onNodeWithContentDescription("Details of $title").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForText("Code")
+        compose.waitForNode(hasText("From: ", substring = true))
     }
 
     /**
@@ -701,7 +702,7 @@ class ShadersScreenTest {
         }
     }
 
-    /** The sheet shows the code and checks it; Use turns it on. */
+    /** The sheet shows what the shader is and checks it; Use turns it on. Its code isn't there: Edit opens it. */
     @Test
     fun theSheetShowsChecksAndUsesIt() {
         needsAndroid13()
@@ -710,7 +711,7 @@ class ShadersScreenTest {
         openSheet("zz-fine", "Mine")
         compose.onNodeWithText("From: you").assertExists()
         compose.onNodeWithText("Moves: no").assertExists()
-        compose.onNodeWithText(fine).performScrollTo().assertExists()
+        compose.onAllNodesWithText(fine).assertCountEquals(0)
         compose.waitFor("no preview") {
             compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isNotEmpty()
         }
@@ -730,11 +731,11 @@ class ShadersScreenTest {
         openSheet("zz-fine", "Mine")
         assertTrue(inFoot(hasText("Use") and hasClickAction()))
         assertTrue(inFoot(hasText("Edit") and hasClickAction()))
-        compose.onNodeWithText(fine).performScrollTo()
+        compose.onNodeWithText("From: you").performScrollTo()
         compose.onNode(hasText("Use") and hasClickAction()).assertIsDisplayed()
         compose.onNode(hasText("Edit") and hasClickAction()).assertIsDisplayed()
         val foot = compose.onNodeWithTag(SHEET_FOOT_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue(compose.onNodeWithText(fine).fetchSemanticsNode().boundsInRoot.bottom <= foot.top + 1f)
+        assertTrue(compose.onNodeWithText("From: you").fetchSemanticsNode().boundsInRoot.bottom <= foot.top + 1f)
     }
 
     /** Looking at a preview marks nothing:the shader in use can't be blamed for it, and none is trusted for it. */
@@ -991,7 +992,7 @@ class ShadersScreenTest {
         openSheet("seismograph", "Seismograph")
         fun top() = compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().first { it.layoutInfo.isPlaced }.boundsInRoot.top
         val before = top()
-        compose.onNodeWithText("Code").performScrollTo()
+        compose.onNode(hasText("From: ", substring = true)).performScrollTo()
         compose.waitForIdle()
         assertEquals(before, top())
     }
@@ -1060,10 +1061,10 @@ class ShadersScreenTest {
         Shaders.save(app, "zz-fine", fine)
         show()
         openSheet("zz-fine", "Mine")
-        compose.onNodeWithText("Code").performScrollTo()
+        compose.onNode(hasText("From: ", substring = true)).performScrollTo()
         compose.waitForIdle()
-        fun codeTop() = compose.onNodeWithText("Code").fetchSemanticsNode().boundsInRoot.top
-        val top = codeTop()
+        fun lastTop() = compose.onNode(hasText("From: ", substring = true)).fetchSemanticsNode().boundsInRoot.top
+        val top = lastTop()
         val window = app.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         for (back in listOf(false, true)) {
             compose.onNodeWithTag("shader-full-screen").performClick()
@@ -1081,7 +1082,7 @@ class ShadersScreenTest {
             // Back closes full screen only: the sheet stays.
             compose.onNodeWithTag("shader-pager").assertExists()
             compose.onNodeWithText("From: you").assertExists()
-            assertEquals(top, codeTop())
+            assertEquals(top, lastTop())
         }
     }
 
