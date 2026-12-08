@@ -1,12 +1,12 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.R
 
 /**
- * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage and
- * Feeds (every feed's items on one page).
+ * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage,
+ * Feeds (every feed's items on one page) and 2FA codes.
  * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
  *   nothing: Recents, the quick switch and split screen go between home and these windows.
  * - Opening one again brings its window to the front as it was left. There is one window for each.
@@ -18,11 +18,11 @@ import com.mtwabpin.kolahal.R
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
-enum class GuiWindow { NOTES, TODO, USAGE, FEEDS }
+enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
 
 /**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
- * - `notes`, `todo`, `usage` and `feeds` each open in a window of their own ([GuiWindow]), drawn
+ * - `notes`, `todo`, `usage`, `feeds` and `totp` (also `2fa`) each open in a window of their own ([GuiWindow]), drawn
  *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
  *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
@@ -41,15 +41,26 @@ object GuiScreens {
      * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [icon] is
      * its own picture beside its name in the suggestions, a drawable, so the screens are told apart
      * at a glance. [window] is the window only `gui` opens; null when the plain command [name] opens
-     * it, and `gui` runs it.
+     * it, and `gui` runs it. [aka]: other names that open the same screen (`2fa` for `totp`). They
+     * are offered in completion; the listing and its error name only [name].
      */
-    data class Entry(val name: String, val what: String, val icon: Int, val window: GuiWindow? = null)
+    data class Entry(
+        val name: String,
+        val what: String,
+        val icon: Int,
+        val window: GuiWindow? = null,
+        val aka: List<String> = emptyList(),
+    ) {
+        /** [name], then [aka]. */
+        val names: List<String> get() = listOf(name) + aka
+    }
 
     val ALL: List<Entry> = listOf(
         Entry("notes", "Your notes, to read, search and edit", R.drawable.ic_edit, GuiWindow.NOTES),
         Entry("todo", "Your todo list, to tick, add and edit", R.drawable.ic_done_all, GuiWindow.TODO),
         Entry("usage", "Android's usage buckets, as Android keeps them", R.drawable.ic_schedule, GuiWindow.USAGE),
         Entry("feeds", "Every feed's items, newest first", R.drawable.ic_rss, GuiWindow.FEEDS),
+        Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("scripts", "Script manager: import files, timers", R.drawable.ic_code),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
@@ -58,11 +69,11 @@ object GuiScreens {
         Entry("tour", "How Kolahal works, a page at a time", R.drawable.ic_book),
     )
 
-    /** The names, in order: the four windows, then the screens that have a plain word. */
+    /** The names, in order: the windows, then the screens that have a plain word. Other names ([Entry.aka]) aren't here. */
     val names: List<String> get() = ALL.map { it.name }
 
-    /** The screen called [name], whatever its case, or null. */
-    fun named(name: String): Entry? = ALL.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    /** The screen called [name], or one of its other names ([Entry.aka]), whatever its case, or null. */
+    fun named(name: String): Entry? = ALL.firstOrNull { e -> e.names.any { it.equals(name, ignoreCase = true) } }
 
     /** The entries `gui` offers and opens while the commands in [off] are turned off: a plain word that is off isn't one. */
     fun offered(off: Set<String>): List<Entry> =

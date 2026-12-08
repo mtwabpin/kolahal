@@ -554,6 +554,7 @@ widget needs an Activity.
 | Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | shown over home, so a shader can be seen on it                           |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
 | Notes, Todo, Usage, Feeds | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=, =gui feeds=); see below |
+| 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
 | Feeds tab, Widgets, setup, … | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=); the Agenda's days (=widgets.agenda-days=) |
 | Widget corners            | =widgets/CardCorners.kt=, =ui/widgets/WidgetsPagePreview.kt= | =widgets.corners=, one setting for every card ([[src:ui/widgets/ScriptWidgets.kt::internal fun rememberCardCorners][rememberCardCorners]]), Split's tiles too (=SplitCorners=, through =LocalCardCorners=); a card that is one shape in Shape keeps it (=CardCorners.ONE_SHAPE=); Settings → Widgets shows widgets page 1 under it |
@@ -621,6 +622,11 @@ the Feeds tab, in home, keeps the subscriptions and their settings.
   stores as the commands and the widgets (=NoteStore=, =TodoStore=), and their messages
   ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows. The Feeds window reads
   =FeedRepository= itself, as the Feeds tab does, and says what it did in a snackbar.
+- *2FA codes.* =TotpActivity= keeps no ViewModel: it holds the opened =TotpVault= itself and draws
+  [[src:ui/totp/TotpScreen.kt::internal fun TotpScreen][TotpScreen]] from plain state (=TotpUi=), so locking (=TotpLock=: screen off, a minute away, the
+  window closing) drops every account and code with the window. Its window is =FLAG_SECURE=. Its
+  messages are snackbars only, never in the log. Its settings page is the 2FA store's own
+  (=TotpSettings=), not a Settings page; Aegis files go through =totp/aegis/AegisVault=.
 
 *** The script and shader editors: a window per file
 

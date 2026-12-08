@@ -210,6 +210,7 @@ Permissions declared in the manifest:
 | `ACCESS_WIFI_STATE` | whether Wi-Fi is on, for `toggles` |
 | `WAKE_LOCK` | keeps the phone awake while a script runs at its daily time. Android's work scheduler also uses it |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | added by AndroidX, private to Kolahal. It stops other apps from receiving Kolahal's own broadcasts |
+| `USE_BIOMETRIC` | the [2FA codes](/guides/two-factor-codes/#the-unlock) open with your fingerprint or the screen lock, in Android's own prompt. Kolahal never sees your fingerprint |
 | `ACCESS_HIDDEN_PROFILES` | lets the default launcher see the private space (Android 15 and newer) |
 
 `torch` needs no camera permission. It only switches the flash on or off.

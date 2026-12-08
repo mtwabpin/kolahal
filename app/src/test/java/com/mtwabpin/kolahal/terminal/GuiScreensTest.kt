@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "feeds", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "usage", "feeds", "totp", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -102,6 +102,27 @@ class GuiScreensTest {
         for (name in GuiScreens.names) {
             assertTrue(name, InstantRun.wholeLine("gui $name", CommandCatalog.COMMAND_USAGES, emptyMap(), GuiScreens.names))
         }
+        // Other names too, as the view model offers them: `gui 2fa`.
+        val every = GuiScreens.ALL.flatMap { it.names }
+        for (name in every) {
+            assertTrue(name, InstantRun.wholeLine("gui $name", CommandCatalog.COMMAND_USAGES, emptyMap(), every))
+        }
+    }
+
+    /**
+     * `2fa` is another name of `totp`: it opens the same window and is offered in completion, but the
+     * listing has one row for the screen, under its name.
+     */
+    @Test
+    fun twoFaIsAnotherNameOfTotp() {
+        val totp = GuiScreens.ALL.single { it.window == GuiWindow.TOTP }
+        assertEquals(listOf("totp", "2fa"), totp.names)
+        assertFalse("2fa" in GuiScreens.names)
+        val every = GuiScreens.ALL.flatMap { it.names }
+        assertEquals(every, every.distinct())
+        assertTrue(GuiScreens.offered(emptySet()).flatMap { it.names }.contains("2fa"))
+        val commands = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/SystemCommands.kt").readText()
+        assertTrue("gui reads the other names", "it.aka" in commands.substringAfter("fun gui(").substringBefore("fun screenName"))
     }
 
     @Test
@@ -114,6 +135,8 @@ class GuiScreensTest {
         assertEquals(GuiWindow.USAGE, GuiScreens.named("Usage")?.window)
         assertEquals(GuiWindow.FEEDS, GuiScreens.named("feeds")?.window)
         assertEquals(GuiWindow.FEEDS, GuiScreens.named("Feeds")?.window)
+        assertEquals(GuiWindow.TOTP, GuiScreens.named("totp")?.window)
+        assertEquals(GuiWindow.TOTP, GuiScreens.named("2FA")?.window)
         assertEquals("scripts", GuiScreens.named("Scripts")?.name)
         assertNull(GuiScreens.named("scripts")?.window)
         assertNull(GuiScreens.named("matrix"))

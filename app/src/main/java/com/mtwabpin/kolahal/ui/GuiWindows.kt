@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -9,10 +9,11 @@ import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
+import com.mtwabpin.kolahal.ui.totp.TotpActivity
 import com.mtwabpin.kolahal.ui.usage.UsageActivity
 
 /**
- * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Usage and Feeds.
+ * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Usage, Feeds and 2FA codes.
  * Home asks for one by [com.mtwabpin.kolahal.terminal.UiEvent.OpenWindow] (`gui notes`, a `note`
  * line's tap, the header's Feeds); the Feeds tab opens the Feeds window itself.
  *
@@ -38,6 +39,7 @@ object GuiWindows {
         GuiWindow.TODO -> TodoActivity::class.java
         GuiWindow.USAGE -> UsageActivity::class.java
         GuiWindow.FEEDS -> FeedReaderActivity::class.java
+        GuiWindow.TOTP -> TotpActivity::class.java
     }
 
     /**

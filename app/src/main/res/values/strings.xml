@@ -7,6 +7,7 @@
     <string name="todo_window">Todo</string>
     <string name="usage_window">Usage</string>
     <string name="feeds_window">Feeds</string>
+    <string name="totp_window">2FA codes</string>
     <!-- The script and shader editors, on their cards in Recents until the file's name replaces it. -->
     <string name="script_editor_window">Script editor</string>
     <string name="shader_editor_window">Shader editor</string>

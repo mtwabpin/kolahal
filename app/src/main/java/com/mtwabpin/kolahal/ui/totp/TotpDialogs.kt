@@ -1,0 +1,440 @@
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.totp
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.totp.TotpAccount
+import com.mtwabpin.kolahal.totp.TotpException
+import com.mtwabpin.kolahal.totp.TotpInput
+import com.mtwabpin.kolahal.ui.ConfirmDialog
+import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.ErrorTextButton
+import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.fieldColors
+import kotlinx.coroutines.launch
+
+internal const val BETA_TITLE = "2FA codes are in beta"
+internal const val BETA_TEXT = "This is a new feature and it may change. Your 2FA accounts are your responsibility: " +
+    "keep each site's recovery codes, and an export of your accounts somewhere safe. The codes kept here are lost " +
+    "if Kolahal is uninstalled, its data is cleared, or the phone's screen lock is removed."
+
+internal const val PLAIN_WARNING = "Anyone with this file can make your codes. Keep it somewhere safe, and delete it when you're done."
+
+/**
+ * The beta notice, before anything else the first time. A tap outside doesn't close it: Close
+ * ([onClose], and Back) closes the window, "I understand" ([onAccept]) records it.
+ */
+@Composable
+internal fun BetaDialog(onClose: () -> Unit, onAccept: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        modifier = Modifier.testTag("totp-beta"),
+        title = { DialogBars(); Text(BETA_TITLE) },
+        text = { Text(BETA_TEXT) },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onAccept) { Text("I understand") } },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onClose) { Text("Close") } },
+    )
+}
+
+/** Start over, in the error color: a button in a bar. */
+@Composable
+internal fun StartOverButton(onClick: () -> Unit) = ErrorTextButton(onClick = onClick) { Text("Start over") }
+
+/** Asks before every 2FA account is deleted. */
+@Composable
+internal fun StartOverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) = ConfirmDialog(
+    title = "Start over?",
+    text = "This deletes every 2FA account on this phone, and can't be undone. The settings stay.",
+    confirm = "Delete all",
+    icon = R.drawable.ic_delete,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
+
+/** A text field of the 2FA screen, in the app's shape and colors, with [error] under it when there is one. */
+@Composable
+private fun TotpField(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    tag: String,
+    error: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    TextField(
+        shape = TextFieldDefaults.roundedShape,
+        colors = fieldColors(),
+        value = value,
+        onValueChange = onValue,
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = if (error == null) null else {
+            { Text(error) }
+        },
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = label }
+            .testTag(tag),
+    )
+}
+
+/**
+ * A secret: a password keyboard with no suggestions and no autocorrect, hidden as typed, with a
+ * button that shows it.
+ */
+@Composable
+private fun SecretField(value: String, onValue: (String) -> Unit, label: String, tag: String, error: String? = null, done: ImeAction = ImeAction.Done) {
+    var shown by remember { mutableStateOf(false) }
+    TotpField(
+        value = value,
+        onValue = onValue,
+        label = label,
+        tag = tag,
+        error = error,
+        keyboardOptions = secretKeyboard(done),
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            LabeledIconButton(
+                if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
+                if (shown) "Hide" else "Show",
+                onClick = { shown = !shown },
+            )
+        },
+    )
+}
+
+/** The keyboard for what holds a secret: a password keyboard, which keyboards don't learn from. */
+private fun secretKeyboard(ime: ImeAction) = KeyboardOptions(
+    keyboardType = KeyboardType.Password,
+    autoCorrectEnabled = false,
+    capitalization = KeyboardCapitalization.None,
+    imeAction = ime,
+)
+
+/**
+ * The Add sheet: paste an `otpauth://` link, or type the issuer (optional), the name and the
+ * secret key, with the algorithm, digits and period folded away. A link wins when both are filled.
+ * What is wrong shows under the field it is about ([TotpText.fieldOf]). [add] adds the account:
+ * null when it did, or what is wrong.
+ */
+@Composable
+internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> String?) {
+    val scope = rememberCoroutineScope()
+    var link by remember { mutableStateOf("") }
+    var issuer by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var options by remember { mutableStateOf(false) }
+    var algorithm by remember { mutableStateOf("SHA1") }
+    var digits by remember { mutableStateOf("6") }
+    var period by remember { mutableStateOf("30") }
+    var error by remember { mutableStateOf<Pair<TotpText.AddField, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun errorFor(field: TotpText.AddField) = error?.takeIf { it.first == field }?.second
+    fun edit(set: () -> Unit) {
+        set()
+        error = null
+    }
+
+    fun submit() {
+        val fromLink = link.isNotBlank()
+        val account = try {
+            if (fromLink) TotpInput.fromLink(link)
+            else TotpInput.fromFields(name, secret, issuer, algorithm, digits, period)
+        } catch (e: TotpException) {
+            val field = TotpText.fieldOf(e.message.orEmpty(), fromLink)
+            if (field == TotpText.AddField.OPTIONS) options = true
+            error = field to e.message.orEmpty()
+            return
+        }
+        busy = true
+        scope.launch {
+            val problem = add(account)
+            busy = false
+            if (problem == null) onDismiss()
+            else error = (if (fromLink) TotpText.AddField.LINK else TotpText.AddField.OTHER) to problem
+        }
+    }
+
+    GuiSheet(
+        onDismiss = onDismiss,
+        scroll = true,
+        foot = {
+            errorFor(TotpText.AddField.OTHER)?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .testTag("totp-add-error"),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+                Button(
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = !busy,
+                    onClick = ::submit,
+                    modifier = Modifier.testTag("totp-add-confirm"),
+                ) { Text("Add") }
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Add account", style = MaterialTheme.typography.titleLarge)
+            SectionTitle("Paste a link")
+            // A password keyboard, not hidden: the link holds the secret, so no keyboard learns it.
+            TotpField(
+                value = link,
+                onValue = { edit { link = it } },
+                label = "otpauth://totp/…",
+                tag = "totp-add-link",
+                error = errorFor(TotpText.AddField.LINK),
+                keyboardOptions = secretKeyboard(ImeAction.Done),
+            )
+            SectionTitle("Or type it in")
+            TotpField(
+                value = issuer,
+                onValue = { edit { issuer = it } },
+                label = "Issuer (optional)",
+                tag = "totp-add-issuer",
+                error = errorFor(TotpText.AddField.ISSUER),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            )
+            TotpField(
+                value = name,
+                onValue = { edit { name = it } },
+                label = "Name",
+                tag = "totp-add-name",
+                error = errorFor(TotpText.AddField.NAME),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            )
+            SecretField(
+                value = secret,
+                onValue = { edit { secret = it } },
+                label = "Secret key",
+                tag = "totp-add-secret",
+                error = errorFor(TotpText.AddField.SECRET),
+            )
+            TextButton(
+                shapes = ButtonDefaults.shapes(),
+                onClick = { options = !options },
+                modifier = Modifier.testTag("totp-add-options"),
+            ) {
+                Text("Options: $algorithm, $digits digits, $period s")
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Icon(
+                    painterResource(R.drawable.ic_expand_more),
+                    null,
+                    Modifier
+                        .size(ButtonDefaults.IconSize)
+                        .rotate(if (options) 180f else 0f),
+                )
+            }
+            if (options) {
+                Text("Algorithm", style = MaterialTheme.typography.labelLarge)
+                ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
+                Text("Digits", style = MaterialTheme.typography.labelLarge)
+                ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                TotpField(
+                    value = period,
+                    onValue = { edit { period = it.filter(Char::isDigit) } },
+                    label = "Period (seconds)",
+                    tag = "totp-add-period",
+                    error = errorFor(TotpText.AddField.OPTIONS),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                )
+            } else errorFor(TotpText.AddField.OPTIONS)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Text(
+                "QR codes aren't scanned. On the site, pick “Can't scan?” and paste the link or the key it shows.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(12.dp),
+            )
+        }
+    }
+}
+
+/** Rename: the issuer and the name. Save needs one of them. */
+@Composable
+internal fun RenameDialog(account: TotpAccount, onDismiss: () -> Unit, onSave: (issuer: String, name: String) -> Unit) {
+    var issuer by remember { mutableStateOf(account.issuer) }
+    var name by remember { mutableStateOf(account.name) }
+    val ok = (issuer.isNotBlank() || name.isNotBlank()) &&
+        issuer.length <= TotpAccount.MAX_NAME && name.length <= TotpAccount.MAX_NAME
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("totp-rename"),
+        title = { DialogBars(); Text("Rename") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TotpField(issuer, { issuer = it }, "Issuer", "totp-rename-issuer",
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+                TotpField(name, { name = it }, "Name", "totp-rename-name",
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done))
+            }
+        },
+        confirmButton = {
+            TextButton(shapes = ButtonDefaults.shapes(), enabled = ok, onClick = { onSave(issuer.trim(), name.trim()) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * An export's password, twice: at least [TotpText.MIN_PASSWORD] characters, the same both times.
+ * [onExport] gets it as characters, for the window to clear after use.
+ */
+@Composable
+internal fun ExportPasswordDialog(onDismiss: () -> Unit, onExport: (CharArray) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val problem = if (password.isEmpty()) null else TotpText.passwordProblem(password, again)
+    val ready = TotpText.passwordReady(password, again)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        modifier = Modifier.testTag("totp-export-password"),
+        title = { DialogBars(); Text("Encrypted export") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Only this password opens the file. Aegis and Kolahal can import it.")
+                SecretField(password, { password = it }, "Password", "totp-export-pw", done = ImeAction.Next)
+                SecretField(again, { again = it }, "Password again", "totp-export-pw-again", error = problem)
+            }
+        },
+        confirmButton = {
+            TextButton(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = {
+                val chars = password.toCharArray()
+                password = ""
+                again = ""
+                onExport(chars)
+            }) { Text("Export") }
+        },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Before a plain export: what anyone with the file can do. */
+@Composable
+internal fun PlainExportDialog(onDismiss: () -> Unit, onExport: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("totp-export-plain"),
+        icon = { Icon(painterResource(R.drawable.ic_lock_open), null) },
+        title = { DialogBars(); Text("Export without a password?") },
+        text = { Text(PLAIN_WARNING) },
+        confirmButton = { ErrorTextButton(onClick = onExport) { Text("Export") } },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** The file work in progress or done ([TotpTask]), over the page. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
+    when (task) {
+        is TotpTask.ImportPassword -> {
+            var password by remember(task) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = actions::dismissTask,
+                properties = DialogProperties(dismissOnClickOutside = false),
+                modifier = Modifier.testTag("totp-import-password"),
+                title = { DialogBars(); Text(task.message.substringBefore('\n')) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        task.message.substringAfter('\n', "").takeIf { it.isNotBlank() }?.let { Text(it) }
+                        SecretField(password, { password = it }, "Password", "totp-import-pw")
+                    }
+                },
+                confirmButton = {
+                    TextButton(shapes = ButtonDefaults.shapes(), enabled = password.isNotEmpty(), onClick = {
+                        val chars = password.toCharArray()
+                        password = ""
+                        actions.importPassword(chars)
+                    }) { Text("Import") }
+                },
+                dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("Cancel") } },
+            )
+        }
+        is TotpTask.Working -> AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            modifier = Modifier.testTag("totp-working"),
+            text = {
+                DialogBars()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LoadingIndicator(Modifier.size(40.dp))
+                    Text(task.what)
+                }
+            },
+            confirmButton = {},
+        )
+        is TotpTask.Done -> AlertDialog(
+            onDismissRequest = actions::dismissTask,
+            modifier = Modifier.testTag("totp-done"),
+            title = { DialogBars(); Text(task.title) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(task.text) } },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("OK") } },
+        )
+    }
+}

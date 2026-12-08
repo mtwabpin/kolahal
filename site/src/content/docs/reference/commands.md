@@ -129,6 +129,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `todo edit <n> <text>` | | change an item's text |
 | `todo all` / `todo clear` | | show finished items too / delete finished items |
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit and delete items |
+| `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
 | `notes [grep <text>\|rm <n>]` | | show notes, newest first (tap one to copy it) |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |

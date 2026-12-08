@@ -80,6 +80,7 @@ Some things always stay on the phone:
 - notification and call lines
 - lines with someone's number
 - the `call` and `sms` lines you type
+- your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
 - a private space's lines, and its apps' pins, labels, hidden flags and launch history
 - responses that scripts have cached
 - the copy of recent notifications kept for scripts

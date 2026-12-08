@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -278,8 +278,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private fun commandsOff(tty: Boolean = HomeStyles.ttyNow(config)): Set<String> =
         TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
 
-    /** The pages `gui` offers now ([GuiScreens.offered]): a whole `gui <page>` runs without Enter ([InstantRun.wholeLine]). */
-    private fun guiPages(): List<String> = GuiScreens.offered(commandsOff()).map { it.name }
+    /** The pages `gui` offers now ([GuiScreens.offered]), by every name: a whole `gui <page>` runs without Enter ([InstantRun.wholeLine]). */
+    private fun guiPages(): List<String> = GuiScreens.offered(commandsOff()).flatMap { it.names }
 
     /** The command scripts the home style offers ([TtyCommands.offeredScripts]): in the gui style, none that draws a screen. */
     private fun offeredScripts(): List<String> =

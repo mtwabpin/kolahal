@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -472,7 +472,7 @@ class Completer(private val context: Context, private val data: Data) {
         val sub = parts.getOrNull(1)?.lowercase()
         val tty = tty()
         return when (cmd) {
-            "gui" -> if (place == 1) FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).map { it.name }) else null
+            "gui" -> if (place == 1) FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).flatMap { it.names }) else null
             "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
             "theme" -> if (place == 1) FixedList(Keys.THEME.choices) else null
             "font" -> when {
@@ -1161,10 +1161,9 @@ class Completer(private val context: Context, private val data: Data) {
             }
 
             // `gui n`: offer the screens' names, as `gui` lists them, each with its own icon: a plain word
-            // turned off isn't one.
+            // turned off isn't one. A screen's other name (`2fa`) is offered too, with the same icon.
             "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty()))
-                .filter { it.name.starts(arg) }
-                .map { Suggestion.Completion(it.name, "$head ${it.name}", icon = it.icon) }
+                .flatMap { it.names.filter { n -> n.starts(arg) }.map { n -> Suggestion.Completion(n, "$head $n", icon = it.icon) } }
 
             // `tty m`: offer the screens' names.
             "tty" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }

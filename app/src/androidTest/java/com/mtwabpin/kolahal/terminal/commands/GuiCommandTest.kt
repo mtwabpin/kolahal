@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * `gui <name>` opens a window only it opens (Notes, Todo, Usage, Feeds), or does what the plain word does
+ * `gui <name>` opens a window only it opens (Notes, Todo, Usage, Feeds, 2FA codes), or does what the plain word does
  * (`gui scripts` as `scripts`); `gui` alone lists them, and `notes`, `todo` and `usage` still write
  * in the log.
  */
@@ -75,6 +75,16 @@ class GuiCommandTest {
     fun guiUsageOpensTheUsageWindow() {
         assertEquals(emptyList<String>(), commands.run("gui usage"))
         assertEquals(listOf(GuiWindow.USAGE), windows)
+    }
+
+    /** `gui totp` and its other name `gui 2fa` open the one 2FA window. */
+    @Test
+    fun guiTotpAnd2faOpenThe2faWindow() {
+        assertEquals(emptyList<String>(), commands.run("gui totp"))
+        assertEquals(emptyList<String>(), commands.run("gui 2fa"))
+        assertEquals(emptyList<String>(), commands.run("gui 2FA"))
+        assertEquals(listOf(GuiWindow.TOTP, GuiWindow.TOTP, GuiWindow.TOTP), windows)
+        assertEquals(emptyList<Screen>(), opened)
     }
 
     /** `gui feeds` opens the Feeds window, every feed's items; `feeds` alone still opens the Feeds tab. */
@@ -139,7 +149,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        val names = listOf("notes", "todo", "usage", "feeds", "settings", "scripts", "shaders", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "usage", "feeds", "totp", "settings", "scripts", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
@@ -150,7 +160,7 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, settings, scripts, shaders, widgets, setup, tour"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, totp, settings, scripts, shaders, widgets, setup, tour"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
         assertEquals(emptyList<GuiWindow>(), windows)

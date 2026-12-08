@@ -166,6 +166,7 @@ export default defineConfig({
 						{ slug: 'guides/feeds' },
 						{ slug: 'guides/people' },
 						{ slug: 'guides/productivity' },
+						{ slug: 'guides/two-factor-codes' },
 						{ slug: 'guides/text-editor' },
 						{ slug: 'guides/web-and-calculator' },
 						{ slug: 'guides/widgets' },
