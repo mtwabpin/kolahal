@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-08 Tue 13:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -66,8 +66,12 @@ class LivePreviewBandTest {
     @Test
     fun itSaysWhatItShowsRightAboveThePrompt() {
         compose.onNodeWithTag("live-preview").assertDoesNotExist()
-        type("theme dra")
+        // Green, gruvbox and gruvbox-material fit: Enter would run the line as typed, so nothing to preview.
+        type("theme gr")
         compose.onNodeWithTag("live-preview").assertDoesNotExist()
+        // Only dracula fits: Enter applies it, so the band shows it already.
+        type("theme dra")
+        compose.onNodeWithText("Preview: dracula  ·  Enter to apply").assertIsDisplayed()
         type("theme dracula")
         compose.onNodeWithText("Preview: dracula  ·  Enter to apply").assertIsDisplayed()
         val band = compose.onNodeWithTag("live-preview").getUnclippedBoundsInRoot()
