@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-09 Wed 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -251,6 +251,23 @@ class ScriptSecretsTest {
         refused<IllegalArgumentException>("secrets") { h.clipboardSet("key: $value") }
         refused<IllegalArgumentException>("secrets") { h.storeSet("k", mark) }
         refused<IllegalArgumentException>("secrets") { h.storeSet(value, "v") }
+    }
+
+    /**
+     * A clip marked sensitive, as a copied 2FA code or a password manager's copy is, is never read
+     * by clipboard.get. (Whether the clipboard can be read at all depends on the focus, so this
+     * checks the mark.)
+     */
+    @Test
+    fun aSensitiveClipIsNeverRead() {
+        assertEquals(android.content.ClipDescription.EXTRA_IS_SENSITIVE, HostApi.CLIP_SENSITIVE)
+        fun clip(sensitive: Boolean?) = android.content.ClipData.newPlainText("label", "123456").description.apply {
+            if (sensitive != null) extras = android.os.PersistableBundle().apply { putBoolean(HostApi.CLIP_SENSITIVE, sensitive) }
+        }
+        assertTrue(HostApi.isSensitive(clip(true)))
+        assertFalse(HostApi.isSensitive(clip(false)))
+        assertFalse(HostApi.isSensitive(clip(null)))
+        assertFalse(HostApi.isSensitive(null))
     }
 
     /** New code without an `@secret` line forgets its value instead of keeping it unseen. */

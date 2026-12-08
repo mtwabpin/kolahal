@@ -131,7 +131,7 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
 | `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it). `@uses clipboard`. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it), always nil for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |

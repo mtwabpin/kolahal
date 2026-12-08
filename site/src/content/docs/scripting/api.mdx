@@ -4050,6 +4050,7 @@ Needs `@uses clipboard` ([what a script may use](/scripting/overview/#what-a-scr
 
 - Android lets only the focused app read the clipboard. So `clipboard.get()` usually returns `nil`
   in timer runs.
+- `clipboard.get()` returns `nil` for a copy marked sensitive, such as a 2FA code or a password.
 - `clipboard.set` works at any time, for up to 100,000 characters. It rejects a secret.
 
 ```lua

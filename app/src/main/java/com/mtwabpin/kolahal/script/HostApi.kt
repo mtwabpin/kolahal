@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 02:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1009,12 +1009,17 @@ class HostApi(
         }
     }
 
-    /** Android only lets the focused app read the clipboard, so this is usually null in timers. */
+    /**
+     * The clipboard's text, or null. Android only lets the focused app read the clipboard, so this is
+     * usually null in timers. A clip marked sensitive ([isSensitive]), such as a copied 2FA code or a
+     * password manager's copy, is null too: a script never reads it.
+     */
     fun clipboardGet(): String? {
         if (!may("clipboard", "clipboard.get")) return null
         return runCatching {
-            context.getSystemService(android.content.ClipboardManager::class.java)
-                .primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+            val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+            if (clip == null || isSensitive(clip.description)) null
+            else clip.getItemAt(0)?.coerceToText(context)?.toString()
         }.getOrNull()
     }
 
@@ -1424,6 +1429,16 @@ class HostApi(
 
         /** The longest text clipboard.set accepts (characters). */
         const val MAX_CLIP = 100_000
+
+        /**
+         * The mark of a sensitive clip, ClipDescription.EXTRA_IS_SENSITIVE. Android 13 named it, and
+         * apps set it before that too, so it is read on every version.
+         */
+        const val CLIP_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
+        /** Whether a clip with [description] is marked sensitive ([CLIP_SENSITIVE]). */
+        fun isSensitive(description: android.content.ClipDescription?): Boolean =
+            description?.extras?.getBoolean(CLIP_SENSITIVE, false) == true
     }
 }
 
