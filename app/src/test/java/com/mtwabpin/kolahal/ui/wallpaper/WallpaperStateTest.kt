@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-08 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -99,7 +99,7 @@ class WallpaperStateTest {
         if (!Shaders.supported) assertEquals(Shaders.NEEDS, WallpaperChoice.problem("pond", metas.getValue("pond")))
         // The scenes know that they are one.
         assertEquals(
-            setOf("mountains", "pond", "dunes", "blossom", "meadow", "trails", "woods", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows", "seismograph"),
+            setOf("mountains", "pond", "dunes", "blossom", "starry", "meadow", "trails", "woods", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows", "seismograph"),
             metas.filterValues { it.uses(ShaderMeta.WALLPAPER) }.keys,
         )
     }

@@ -1,0 +1,189 @@
+// @name Starry night
+// @description A still night sky as a long look up shows it: hundreds of faint stars, a few bright ones and a small cluster; on a light theme, the same sky as a photographic negative
+// @suits dark good, light fair, wallpaper poor
+// @param stars 0.2..2.0 = 1.0 Number of stars
+//
+// A sky with no band and no haze, nearly black, and stars in it as a camera sees them: most are
+// faint pinpoints, fewer are brighter, and a handful have a small soft glow. Each is a soft dot of a
+// pixel or two, sized by the screen's density, so it looks the same on every phone, and counted per
+// area, so a bigger screen has more of them. Three layers of squares, each turned and sized its own
+// way, hold at most one star a square; how thick the stars are changes slowly across the sky, with
+// a loose group right of the middle, and a fourth, fine layer near it holds a tight open cluster.
+// More stars add stars in new squares: a star that shows stays where it is.
+// Nothing moves, so the scene costs nothing between frames. On a light theme it is a negative, as
+// sky surveys printed them: grey ink dots on the page. Over the log it fades into the page lower
+// down, where the newest lines are.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float2 cell;
+uniform float dark;
+uniform float wallpaper;
+uniform float stars;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 fg;
+
+// Three numbers from 0 to 1 that look random for each p (Dave Hoskins' hash without sine).
+float3 hash3(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+// Smooth noise from 0 to 1: the hash at the corners of a square, blended.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash3(i).x, hash3(i + float2(1.0, 0.0)).x, f.x),
+               mix(hash3(i + float2(0.0, 1.0)).x, hash3(i + float2(1.0, 1.0)).x, f.x), f.y);
+}
+
+// The page is this shader's where it is the background, and the theme's own lower down, where the
+// log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+// Where the loose group and the tight cluster are, in short sides of the screen from its middle.
+const float2 GROUP = float2(0.17, -0.55);
+const float2 CLUSTER = float2(-0.18, -0.33);
+
+// How thick the stars are at q (short sides from the middle): about 0.25 to 1.75 from broad, uneven
+// patches, so some parts are sparse, and more in the loose group and around the cluster. At most 3.5.
+float density(float2 q) {
+    float n = 0.65 * noise(q * 2.3 + 5.1) + 0.35 * noise(q * 5.7 + 1.3);
+    float2 g = q - GROUP;
+    float2 c = q - CLUSTER;
+    return 0.25 + 1.5 * n * n + 1.1 * exp(-dot(g, g) / 0.012) + 0.6 * exp(-dot(c, c) / 0.02);
+}
+
+// A star's color from its number t: most white or a bluish white, about one in nine a little warm.
+float3 starTint(float t) {
+    float3 warm = float3(1.00, 0.87, 0.72);
+    float3 white = float3(1.00, 0.98, 0.95);
+    float3 blue = float3(0.80, 0.88, 1.00);
+    return t < 0.11 ? warm : mix(white, blue, smoothstep(0.30, 0.80, t));
+}
+
+// One layer of stars: squares `size` pixels across, turned by turn (its cosine and sine), at most
+// one star in each, well inside it. fill is the share of squares with a star where the stars are as
+// thick as 1; steep, how much fainter most are than the brightest; glow, how much of a glow the very
+// brightest have (0: none). The result is the star's light in its color (rgb) and the light (a).
+float4 layer(float2 xy, float2 mid, float small, float size, float2 turn, float seed, float fill,
+             float steep, float glow, float unit) {
+    float2 uv = float2(turn.x * xy.x - turn.y * xy.y, turn.y * xy.x + turn.x * xy.y) / size + seed;
+    float2 id = floor(uv);
+    float3 a = hash3(id + seed * 7.0);
+    // A square has a star when 1 - a.x is under its chance. The stars' number scales every chance
+    // alike, so more stars keep the ones there and add others. First a cheap test with the most the
+    // density can be.
+    float chance = fill * stars;
+    if (1.0 - a.x >= chance * 3.5) return float4(0.0);
+    float reach = unit * (glow > 0.0 ? 16.0 : 6.0);
+    float m = min(reach / size, 0.45);
+    float2 at = m + (1.0 - 2.0 * m) * a.yz;
+    float d = length(fract(uv) - at) * size;
+    if (d >= reach) return float4(0.0);
+    // The density where the star's middle is, turned back to the screen, so a star is all there or
+    // not at all.
+    float2 c = (id + at - seed) * size;
+    float2 onScreen = float2(turn.x * c.x + turn.y * c.y, turn.x * c.y - turn.y * c.x);
+    if (1.0 - a.x >= chance * density((onScreen - mid) / small)) return float4(0.0);
+
+    float3 b = hash3(id + seed * 7.0 + 19.19);
+    // Brightness after a steep power: many faint, very few bright.
+    float light = 0.32 + 0.68 * pow(max(b.x, 0.0), steep);
+    float sigma = unit * (0.6 + 0.6 * light);
+    float lit = light * exp(-d * d / (2.0 * sigma * sigma));
+    if (glow > 0.0) {
+        float strong = glow * pow(max(b.x, 0.0), 60.0);
+        lit += strong * (0.30 * exp(-d / (unit * 2.2)) + 0.10 * exp(-d / (unit * 5.0)))
+            * (1.0 - smoothstep(reach * 0.7, reach, d));
+    }
+    // A faint star shows less of its color.
+    float3 tint = mix(float3(0.85), starTint(b.y), 0.4 + 0.6 * light);
+    return float4(tint * lit, lit);
+}
+
+// The tight open cluster: a fine layer of its own, only near it, its stars thick in the middle and
+// fewer outwards, of a middling brightness and mostly blue-white.
+float4 cluster(float2 xy, float2 mid, float small, float unit) {
+    float2 centre = mid + CLUSTER * small;
+    float r = cell.y * 1.7;
+    float2 off = xy - centre;
+    if (dot(off, off) > r * r * 4.0) return float4(0.0);
+    float size = cell.y * 0.42;
+    float2 turn = float2(0.6967, 0.7174);
+    float2 uv = float2(turn.x * off.x - turn.y * off.y, turn.y * off.x + turn.x * off.y) / size + 40.3;
+    float2 id = floor(uv);
+    float3 a = hash3(id + 211.0);
+    float reach = unit * 5.0;
+    float m = min(reach / size, 0.40);
+    float2 at = m + (1.0 - 2.0 * m) * a.yz;
+    float2 c = (id + at - 40.3) * size;
+    float2 back = float2(turn.x * c.x + turn.y * c.y, turn.x * c.y - turn.y * c.x);
+    float chance = 0.62 * min(stars, 1.3) * exp(-dot(back, back) / (r * r * 0.55));
+    if (1.0 - a.x >= chance) return float4(0.0);
+    float d = length(fract(uv) - at) * size;
+    if (d >= reach) return float4(0.0);
+    float3 b = hash3(id + 233.7);
+    float light = 0.32 + 0.6 * pow(max(b.x, 0.0), 2.5);
+    float sigma = unit * (0.55 + 0.5 * light);
+    float lit = light * exp(-d * d / (2.0 * sigma * sigma));
+    return float4(mix(float3(0.85), starTint(0.35 + 0.65 * b.y), 0.4 + 0.6 * light) * lit, lit);
+}
+
+half4 main(float2 xy) {
+    float4 seen = float4(content.eval(xy));
+
+    // Page or text? Kolahal draws the page a step under opaque, so a pixel at full alpha is text or
+    // a picture; so is one unlike the background (bg) and cards (surface). open: 1 on the page.
+    float d = min(length(seen.rgb - float3(bg.rgb) * seen.a), length(seen.rgb - float3(surface.rgb) * seen.a));
+    float open = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, seen.a));
+    if (open <= 0.0) return half4(seen);
+
+    // Over the log the scene gives way to the page lower down; as the wallpaper it goes all the way.
+    float y = xy.y / resolution.y;
+    float fade = ground(y) * (1.0 - wallpaper);
+
+    // The smallest star's size, in pixels: from the size of a character, at least one pixel, so a
+    // star is a soft dot of a pixel or two on every screen and never a single hard one.
+    float unit = max(1.0, cell.y / 40.0);
+    float small = min(resolution.x, resolution.y);
+    float2 mid = resolution * 0.5;
+
+    // Three layers: wide squares with the brightest stars and the glows, middling ones, and small
+    // ones with only faint stars. Each is turned its own way, so no rows show. Below, where the page
+    // is the theme's own, the stars aren't worked out.
+    float4 sum = float4(0.0);
+    if (fade < 0.97) {
+        sum += layer(xy, mid, small, cell.y * 2.6, float2(0.9336, 0.3584), 3.7, 0.8, 9.0, 1.0, unit);
+        sum += layer(xy, mid, small, cell.y * 1.5, float2(0.8196, -0.5729), 11.3, 0.7, 12.0, 0.0, unit);
+        sum += layer(xy, mid, small, cell.y * 0.9, float2(0.4282, 0.9037), 23.9, 0.6, 16.0, 0.0, unit);
+        sum += cluster(xy, mid, small, unit);
+    }
+
+    // A little grain against bands in the dark.
+    float grain = (hash3(xy).x - 0.5) / 255.0;
+    float3 page = float3(bg.rgb);
+    float3 color;
+    if (dark > 0.5) {
+        // A blue-black sky, nearly all of the page at the top and the theme's own below, and the
+        // stars as light on it. Over the log they stay under the text's brightness.
+        float3 night = float3(0.010, 0.013, 0.026);
+        float3 sky = mix(page, night, mix(0.85, 1.0, wallpaper) * (1.0 - fade));
+        float strength = mix(0.82, 1.0, wallpaper) * (1.0 - fade);
+        color = sky + sum.rgb * strength + grain;
+    } else {
+        // The negative: the page stays as it is, and each star is ink, a blue-black of the text's
+        // color, as much of it as the star has light. Over the log it is paler.
+        float3 ink = mix(float3(fg.rgb), float3(0.07, 0.08, 0.13), 0.45);
+        float strength = mix(0.70, 0.95, wallpaper) * (1.0 - fade);
+        color = mix(page, ink, clamp(sum.a * strength, 0.0, 0.92)) + grain;
+    }
+    color = clamp(color, 0.0, 1.0);
+
+    return half4(float4(mix(seen.rgb, color, open), mix(seen.a, 1.0, open)));
+}
