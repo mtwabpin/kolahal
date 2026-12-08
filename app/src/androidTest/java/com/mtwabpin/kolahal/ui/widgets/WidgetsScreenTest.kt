@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 23:59]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -54,9 +55,11 @@ import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.ProviderEntry
@@ -918,6 +921,42 @@ class WidgetsScreenTest {
         tenth.performClick()
         compose.onNodeWithTag("page-tab Page 10").assertIsSelected()
         compose.onNodeWithTag("page-tab Page 1").assertIsNotSelected()
+    }
+
+    /**
+     * A long-press on a page's tab opens its options, with Background: the shader's button lists the shaders by title,
+     * a tap on one sets it behind the page's cards at once, and the button then shows its title; None takes it away
+     * in one tap. Every page keeps its own. Still shaders, so the test's clock settles.
+     */
+    @Test
+    fun theBackgroundChoiceSetsAPagesShader() {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, second!!)
+        val firstBefore = widgets.pages.value[0].shader
+        show()
+        val tab = "page-tab ${WidgetPages.title(widgets.pages.value, index)}"
+        compose.onNodeWithTag(tab).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithTag("page-background none").assertIsOn()
+        compose.onNodeWithTag("page-background shader").assertIsOff().performClick()
+        compose.onNodeWithTag("background-none").assertIsSelected()
+        // The list is read off the main thread; Paper is further down it.
+        compose.waitFor("Paper isn't among the shaders", 10_000) {
+            runCatching {
+                compose.onNodeWithTag("background-choices").performScrollToNode(hasTestTag("background-choice paper"))
+            }.isSuccess
+        }
+        compose.onNodeWithTag("background-choice paper").assertIsNotSelected().performClick()
+        compose.waitFor("the page's shader isn't paper") { widgets.pages.value[index].shader == "paper" }
+        // Back in the page's options: the button names the shader by its title, read off the main thread, and only
+        // this page has it.
+        compose.waitForNode(hasTestTag("page-background shader") and hasText("Paper"))
+        compose.onNode(hasTestTag("page-background shader") and hasText("Paper")).assertIsOn()
+        assertEquals(firstBefore, widgets.pages.value[0].shader)
+        compose.onNodeWithTag("page-background none").performClick()
+        compose.waitFor("the page still has a shader") { widgets.pages.value[index].shader == null }
+        compose.onNodeWithTag("page-background none").assertIsOn()
     }
 
     /** Back puts the toolbar away before it leaves the screen. */

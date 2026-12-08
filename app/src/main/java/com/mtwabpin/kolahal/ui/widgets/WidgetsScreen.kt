@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -165,10 +165,11 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   resize it, the toolbar's Settings or Widget settings, remove it.
  * - Under the title, a tab for each widgets page and + for another ([PageTabs]). The screen arranges
  *   the tab's page, and opens on the page the person came from ([WidgetHost.addTo]) or on the page
- *   of the widget it is asked to choose. A long-press on a tab names or removes its page
- *   ([PageDialog]). With more than one page, a widget moves to another one by the toolbar's Page row,
- *   or held at the screen's edge ([ArrangedPage]'s onEdge). An empty page other than page 1 says so
- *   ([EmptyPage]), and stays until it is removed.
+ *   of the widget it is asked to choose. A long-press on a tab opens the page's options ([PageDialog]):
+ *   its name, its background (a shader behind its cards) and its removal. With more than one page, a
+ *   widget moves to another one by the toolbar's Page row, or held at the screen's edge
+ *   ([ArrangedPage]'s onEdge). An empty page other than page 1 says so ([EmptyPage]), and stays until it
+ *   is removed. An empty page with a background says only that it shows its background.
  * Entries restored from a backup show an "Add again" row.
  */
 @Composable
@@ -192,6 +193,8 @@ fun WidgetsScreen(
     var arranging by rememberSaveable { mutableStateOf(widgets.addTo) }
     val pageIndex = WidgetPages.indexOf(pages, arranging).coerceAtLeast(0)
     val location = pages[pageIndex].location
+    // The shader behind this page's cards, if it has one.
+    val backdrop = rememberPageBackground(pages[pageIndex])
     // A widget added now goes on this page.
     LaunchedEffect(location) { widgets.addTo = location }
     // A widget just placed, or long-pressed on the widgets page, is chosen as the screen shows, on its page.
@@ -541,7 +544,10 @@ fun WidgetsScreen(
                         )
                     }
                 }
-                if (pageIndex > 0 && panel.isEmpty()) {
+                if (panel.isEmpty() && backdrop != null) {
+                    // A page with a shader behind its cards and none on it shows the shader alone: no empty page here either.
+                    PageHint("No widgets here: the page shows its background. Add widget puts one on it.", inset)
+                } else if (pageIndex > 0 && panel.isEmpty()) {
                     EmptyPage(
                         WidgetPages.title(pages, pageIndex),
                         onAdd = { vm.openScreen(Screen.WIDGET_PICKER) },
@@ -650,7 +656,12 @@ fun WidgetsScreen(
                     )
                 }
                 if (pages.size > 1 && panel.isNotEmpty()) {
-                    PageHint("Long-press a page's tab to rename or remove it. Hold a widget at the screen's edge for the next page.", inset)
+                    PageHint(
+                        "Long-press a page's tab to rename it, set its background or remove it. Hold a widget at the screen's edge for the next page.",
+                        inset,
+                    )
+                } else if (panel.isNotEmpty()) {
+                    PageHint("Long-press the page's tab to rename it or set its background.", inset)
                 }
             }
         }
@@ -688,6 +699,7 @@ fun WidgetsScreen(
                     if (arranging == at) arranging = WidgetLocation.PANEL
                     pageDialog = null
                 },
+                onBackground = { widgets.setPageShader(i, it) },
             )
         }
     }

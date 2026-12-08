@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 23:59]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -440,6 +440,73 @@ class WidgetPagesTest {
         val (six, sixth) = WidgetPages.merge(five, five + WidgetPage(WidgetPages.locationOf(9), "Travel"))
         assertEquals(listOf("Page 5", "Travel"), listOf(4, 5).map { WidgetPages.title(six, it) })
         assertEquals(WidgetPages.locationOf(6), sixth[WidgetPages.locationOf(9)])
+    }
+
+    // ---- a shader behind the cards --------------------------------------------------------
+
+    /**
+     * A page's shader is stored after its name, only when it has one, and comes back; a line from before pages had
+     * shaders has none, and so has one whose shader can't be a shader's name. Naming a page keeps its shader.
+     */
+    @Test
+    fun aPageKeepsItsShader() {
+        val pages = listOf(
+            WidgetPage(WidgetLocation.PANEL, "Daily", "starry"),
+            WidgetPage(three, shader = "paper"),
+            WidgetPage(two, "Work"),
+        )
+        val text = WidgetPages.encode(pages)
+        assertEquals("panel|Daily|starry\npanel:3||paper\npanel:2|Work", text)
+        assertEquals(pages, WidgetPages.decode(text))
+        // As an older Kolahal wrote them.
+        assertEquals(listOf(null, null), WidgetPages.decode("panel|Daily\npanel:2|").map { it.shader })
+        assertEquals(listOf(null, "starry"), WidgetPages.decode("panel|Daily|Not a name!\npanel:2||Starry ").map { it.shader })
+        assertEquals(pages, WidgetPages.of(pages, emptyList()))
+        assertEquals("starry", WidgetPages.renamed(pages, 0, "Home")[0].shader)
+    }
+
+    /** Background sets a page's shader, null takes it away, and the other pages keep theirs. */
+    @Test
+    fun aPagesShaderIsSetAndTakenAway() {
+        val pages = listOf(WidgetPage(WidgetLocation.PANEL, shader = "dusk"), WidgetPage(two, "Work"))
+        val set = WidgetPages.withShader(pages, 1, "starry")
+        assertEquals(listOf("dusk", "starry"), set.map { it.shader })
+        assertEquals("Work", set[1].name)
+        assertEquals(listOf(null, "starry"), WidgetPages.withShader(set, 0, null).map { it.shader })
+        // A name no shader can have is none.
+        assertNull(WidgetPages.withShader(pages, 0, "two words")[0].shader)
+        // A page that isn't there: nothing changes.
+        assertEquals(pages, WidgetPages.withShader(pages, 5, "starry"))
+        // A page added or removed keeps the others' shaders.
+        assertEquals(listOf("dusk", "starry", null), WidgetPages.added(set)!!.map { it.shader })
+        assertEquals(listOf("dusk"), WidgetPages.removed(set, 1).map { it.shader })
+    }
+
+    /**
+     * A backup carries each page's shader, and only where there is one; a backup from before pages had shaders has
+     * none. Joined by place, a backup's page gives its shader to a page here that has none, and a page here keeps its own.
+     */
+    @Test
+    fun aBackupCarriesThePagesShaders() {
+        val pages = listOf(WidgetPage(WidgetLocation.PANEL, "Daily", "starry"), WidgetPage(three))
+        val exported = WidgetPages.export(pages)
+        assertEquals(mapOf("page" to "panel", "name" to "Daily", "shader" to "starry"), exported[0])
+        assertEquals(mapOf<String, Any?>("page" to "panel:3"), exported[1])
+        assertEquals(pages, WidgetPages.fromExport(exported))
+        assertNull(WidgetPages.fromExport(listOf(mapOf("page" to "panel", "name" to "Daily"))).single().shader)
+        assertNull(WidgetPages.fromExport(listOf(mapOf("page" to "panel", "shader" to 7))).single().shader)
+
+        val here = listOf(WidgetPage(WidgetLocation.PANEL, shader = "paper"), WidgetPage(two))
+        val backup = listOf(
+            WidgetPage(WidgetLocation.PANEL, shader = "dusk"),
+            WidgetPage(three, shader = "starry"),
+            WidgetPage(WidgetPages.locationOf(5), shader = "woods"),
+        )
+        val (merged, _) = WidgetPages.merge(here, backup)
+        assertEquals(listOf("paper", "starry", "woods"), merged.map { it.shader })
+        // The whole import, widgets and all, the same way.
+        val (imported, _) = WidgetPages.imported(here, emptyList(), backup, emptyList())
+        assertEquals(merged, imported)
     }
 
     /** `widget ls` takes the pages that have widgets, in their order, each with its widgets in page order. */

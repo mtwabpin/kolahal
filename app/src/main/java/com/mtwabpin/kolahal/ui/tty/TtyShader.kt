@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:51]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -312,12 +312,37 @@ internal fun rememberPeekShader(name: String, grid: TtyGrid, cols: Int = 0, left
     return code?.let { rememberShaderPreview(name, it, grid, cols, left, over = over) } ?: Modifier
 }
 
+/**
+ * A shader drawn apart from where its touches are followed: [look] goes on the surface it draws over, [touches] on
+ * one that every touch it should follow crosses. [touches] takes none of them.
+ */
+internal class ShaderLayers(val look: Modifier, val touches: Modifier)
+
+/**
+ * [rememberShaderPreview] in two parts ([ShaderLayers]), for a shader drawn behind what takes the touches: a widgets
+ * page's background ([com.mtwabpin.kolahal.ui.widgets.rememberPageShader]). Touches reach it as on home, under
+ * `screen.shader-touch`. With [moves] off it stands still. [minute]: as [rememberShaderPreview]'s.
+ */
+@Composable
+internal fun rememberShaderLayers(name: String, code: String, grid: TtyGrid, moves: Boolean, minute: Long?): ShaderLayers? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true)
+}
+
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun previewLayer(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long? = null,
     touches: Boolean = false,
-): Modifier? {
+): Modifier? = previewParts(name, code, grid, cols, left, moves, over, minute, touches)?.let { it.look.then(it.touches) }
+
+/** [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun previewParts(
+    name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long?,
+    touches: Boolean,
+): ShaderLayers? {
     if (rememberScreenReader()) return null
     val loaded by produceState<LoadedShader?>(null, name, code) {
         value = withContext(Dispatchers.IO) { LoadedShader.compile(name, code) }
@@ -342,15 +367,15 @@ private fun previewLayer(
     if (minute != null) SideEffect { day.minute = minute.toInt() }
     if (over != null) DrawOverShader(over, shader.meta)
     val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn)
-    if (!touches) return look
-    return look.pointerInput(shader, touchOn) {
+    if (!touches) return ShaderLayers(look, Modifier)
+    return ShaderLayers(look, Modifier.pointerInput(shader, touchOn) {
         watchTouches(
             // Off, a touch only says that someone is looking: the shader gets neither where nor when.
             onTouch = { if (touchOn) touch.at(it, clock.seconds) else touch.seen() },
             onPress = { if (touchOn) touch.pressed = it },
             onHold = { },
         )
-    }
+    })
 }
 
 /** Kolahal's own shaders compiled for cards ([rememberShaderStill]), kept apart so a card never pushes home's out of [loadedShaders]. */

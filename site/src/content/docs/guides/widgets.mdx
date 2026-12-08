@@ -104,6 +104,7 @@ the **+** after the page tabs.
   stays in place while you swipe. The log shows nothing new.
 - A page is "Page 2" until you name it. Long-press its tab in Arrange widgets to rename it. A name is
   up to 16 characters and not only digits, and two pages can't share one.
+- Each page can have a shader behind its widgets: see [A page's background](#a-pages-background).
 - `widget page 2` turns home to page 2, and `widget page work` to the page called Work. The start of
   a name is enough when only one page starts so.
 - A widget on a page you aren't looking at waits: it doesn't run or update until its page shows.
@@ -130,12 +131,40 @@ to move it. The change applies at once. With TalkBack, each page has **Move up**
   { src: arrangePages, alt: "Arrange widgets with three tabs, Page 1, Travel and Health, and +; the Battery and network card chosen, its toolbar with Settings, the Look and Size rows and a Page row with the three pages", width: 280, caption: "The tabs and the Page row" },
 ]} />
 
+### A page's background
+
+Any widgets page can show a [shader](/scripting/shaders/) behind its widgets, from edge to edge. A page
+with a background and no widgets shows the shader alone: it has no **Add a widget** button, so it is a
+page to look at.
+
+1. Open [Arrange widgets](#arrange-and-resize) and long-press the page's tab.
+2. Under **Background**, tap **Shader…**, then tap a shader. The list has the shaders
+   that bring their own ground, Kolahal's and your own, by their names. Shaders that change text and
+   one-off shaders aren't in it.
+3. **None** takes the shader away.
+
+Both apply at once; **Save** and **Cancel** are for the page's name.
+
+- Each page has its own background, or none. The log keeps the shader you turn on in the **Shaders**
+  tab, so the log and each page can show a different one.
+- Your own settings for the shader (its parameters, and what they follow) apply, as on the log.
+- A moving shader moves only while its page is on screen. In battery saver, with **Remove animations**
+  on, and after a minute without a touch unless the phone charges, it stands still. A still shader is
+  drawn once.
+- A touch on the page reaches the shader as on the log, also on a widget. The widget still gets the touch.
+- To add a widget to a page that shows only its background, hold the page and tap **Add widget**.
+- If you remove one of your own shaders, the pages that showed it have no background until you add a
+  shader of that name again.
+- A backup keeps each page's background.
+- Shaders need Android 13 or newer. With TalkBack on, the shader isn't drawn.
+
 ## Add a widget
 
 You can add a widget in three ways:
 
-- On a widgets page with no widgets, tap **Add a widget**. On a page with widgets, hold a
-  widget or an empty part of the page, then tap **Add widget** in the bar at the bottom.
+- On a widgets page with no widgets, tap **Add a widget**. On a page with widgets, or one that shows
+  only its [background](#a-pages-background), hold a widget or an empty part of the page, then tap
+  **Add widget** in the bar at the bottom.
 - Open **Settings → Widgets → Arrange widgets** (or run `widgets`) and tap **Add widget**.
 - Run `widget add` to go straight to the picker.
 

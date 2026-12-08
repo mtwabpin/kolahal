@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:43]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -740,6 +740,13 @@ class WidgetHost private constructor(context: Context) {
         }
     }
 
+    /** Gives the page at [index] the shader [shader] behind its cards ([WidgetPages.withShader]); null takes it away. */
+    fun setPageShader(index: Int, shader: String?) {
+        synchronized(this) {
+            if (index in _pages.value.indices) savePages(WidgetPages.withShader(_pages.value, index, shader))
+        }
+    }
+
     /**
      * Removes the page at [location], but never page 1. Its widgets move to page 1, under what is
      * there ([WidgetPlacement.mergeInto]); the pages after it move up one place.
@@ -1172,7 +1179,7 @@ class WidgetHost private constructor(context: Context) {
     /** For Backup: the provider, profile serial, size, page and order of every placed widget. */
     fun exportWidgets(): List<Map<String, Any?>> = WidgetCodec.export(_widgets.value)
 
-    /** For Backup: the pages, in order, each with its location and its name ([WidgetPages.export]). */
+    /** For Backup: the pages, in order, each with its location, its name and its shader ([WidgetPages.export]). */
     fun exportPages(): List<Map<String, Any?>> = WidgetPages.export(_pages.value)
 
     /**
@@ -1182,7 +1189,7 @@ class WidgetHost private constructor(context: Context) {
      *
      * [pages] are the backup's pages ([exportPages]); a backup from before pages has none, and all
      * its widgets are on page 1. Each of its pages joins the page in the same place here, which takes
-     * its name if it has none ([WidgetPages.imported]).
+     * its name and its shader where it has none ([WidgetPages.imported]).
      */
     fun importWidgets(list: List<Map<String, Any?>>, pages: List<Map<String, Any?>> = emptyList()) {
         synchronized(this) {

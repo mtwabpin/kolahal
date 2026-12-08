@@ -1,12 +1,14 @@
-// LAST_UPDATED: [2026-12-04 Fri 23:59]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+
 /**
- * One widgets page: the [location] its widgets hold ([PlacedWidget.location]), and the [name] a person
- * gave it, or null until then.
+ * One widgets page: the [location] its widgets hold ([PlacedWidget.location]), the [name] a person
+ * gave it, or null until then, and the [shader] drawn behind its cards, or null for none.
  */
-data class WidgetPage(val location: String, val name: String? = null)
+data class WidgetPage(val location: String, val name: String? = null, val shader: String? = null)
 
 /**
  * The widgets pages beside home, in their order from home outward. Pure, so it can be unit tested.
@@ -17,7 +19,11 @@ data class WidgetPage(val location: String, val name: String? = null)
  * - There are at most [MAX] pages.
  * - A page has a name a person gives it ([nameError] says which names may be given); until then it is
  *   "Page 2" ([title]). Numbers always address a page by its place ([find]).
- * - The pages are stored apart from the widgets, one line each: `location|name` ([encode]).
+ * - A page can have a shader behind its cards, its background ([withShader]). None at first. When
+ *   that shader's file is removed, the page keeps the shader's name and shows nothing behind its
+ *   cards, as with none, until a shader of that name is back.
+ * - The pages are stored apart from the widgets, one line each: `location|name`, then `|shader` for a
+ *   page that has one ([encode]).
  */
 object WidgetPages {
     /** The most pages there may be. */
@@ -45,19 +51,41 @@ object WidgetPages {
     /** Whether [location] can be a page's: page 1's, or a later page's. */
     fun isPage(location: String): Boolean = location == WidgetLocation.PANEL || idOf(location) != null
 
-    /** The stored form: a line for each page, its location and its name (empty when it has none). */
+    /**
+     * The stored form: a line for each page, its location and its name (empty when it has none), and
+     * its shader after a third `|` when it has one.
+     */
     fun encode(pages: List<WidgetPage>): String =
-        pages.joinToString("\n") { "${it.location}|${it.name.orEmpty()}" }
+        pages.joinToString("\n") { p -> "${p.location}|${p.name.orEmpty()}" + p.shader?.let { "|$it" }.orEmpty() }
 
-    /** The pages [encode] wrote. A line that names no page is skipped; page 1 comes first, as [of] gives it. */
+    /**
+     * The pages [encode] wrote. A line that names no page is skipped; page 1 comes first, as [of] gives
+     * it. A line of two parts, as before pages had shaders, has none; so has one whose shader can't be
+     * a shader's name ([shaderOf]).
+     */
     fun decode(text: String?): List<WidgetPage> = of(
         text.orEmpty().lineSequence().mapNotNull { line ->
-            val location = line.substringBefore('|')
+            val parts = line.split('|')
+            val location = parts[0]
             if (!isPage(location)) return@mapNotNull null
-            WidgetPage(location, clean(line.substringAfter('|', "")).ifEmpty { null })
+            WidgetPage(
+                location,
+                clean(parts.getOrElse(1) { "" }).ifEmpty { null },
+                parts.getOrNull(2)?.let(::shaderOf),
+            )
         }.toList(),
         emptyList(),
     )
+
+    /** [raw] as a page's shader: a name a shader can have ([ShaderCatalog.valid]), in lower case; else null, as for none. */
+    fun shaderOf(raw: String?): String? = raw?.trim()?.lowercase()?.takeIf { ShaderCatalog.valid(it) }
+
+    /**
+     * [pages] with the page at [index] showing the shader [shader] behind its cards ([shaderOf]); null
+     * takes it away. Whether that shader is there is not asked: one that is gone shows nothing.
+     */
+    fun withShader(pages: List<WidgetPage>, index: Int, shader: String?): List<WidgetPage> =
+        pages.mapIndexed { i, p -> if (i == index) p.copy(shader = shaderOf(shader)) else p }
 
     /**
      * The pages there are, from what is stored ([stored]) and where the widgets are ([widgets]):
@@ -171,16 +199,24 @@ object WidgetPages {
         }
     }
 
-    /** The backup form: each page's location, and its name when it has one. */
+    /** The backup form: each page's location, its name when it has one, and its shader when it has one. */
     fun export(pages: List<WidgetPage>): List<Map<String, Any?>> = pages.map { p ->
-        mapOf<String, Any?>("page" to p.location) + listOfNotNull(p.name?.let { "name" to it })
+        mapOf<String, Any?>("page" to p.location) +
+                listOfNotNull(p.name?.let { "name" to it }, p.shader?.let { "shader" to it })
     }
 
-    /** The pages of a backup ([export]), as [of] gives them. A backup from before pages has none: page 1 only. */
+    /**
+     * The pages of a backup ([export]), as [of] gives them. A backup from before pages has none: page 1
+     * only. A page of a backup from before pages had shaders has none.
+     */
     fun fromExport(list: List<Map<String, Any?>>): List<WidgetPage> = of(
         list.mapNotNull { m ->
             val location = m["page"]?.toString()?.lowercase()?.takeIf { isPage(it) } ?: return@mapNotNull null
-            WidgetPage(location, (m["name"] as? String)?.let { clean(it) }?.ifEmpty { null })
+            WidgetPage(
+                location,
+                (m["name"] as? String)?.let { clean(it) }?.ifEmpty { null },
+                shaderOf(m["shader"] as? String),
+            )
         },
         emptyList(),
     )
@@ -188,8 +224,9 @@ object WidgetPages {
     /**
      * [existing] pages after a backup's pages ([imported]) came in, and where each imported page's
      * widgets go, by location. A page of the backup joins the page in the same place here; it gives
-     * that page its name when that page has none and no other page has the name. A page beyond the
-     * ones here is added while there is room; past [MAX], its widgets go to page 1.
+     * that page its name when that page has none and no other page has the name, and its shader when
+     * that page has none. A page beyond the ones here is added while there is room; past [MAX], its
+     * widgets go to page 1.
      */
     fun merge(
         existing: List<WidgetPage>,
@@ -208,6 +245,8 @@ object WidgetPages {
             if (name != null && pages[at].name == null && nameError(pages, at, name) == null) {
                 pages = renamed(pages, at, name)
             }
+            val shader = page.shader
+            if (shader != null && pages[at].shader == null) pages = withShader(pages, at, shader)
         }
         return pages to into
     }

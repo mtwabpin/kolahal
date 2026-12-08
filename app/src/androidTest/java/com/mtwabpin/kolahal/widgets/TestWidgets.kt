@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:48]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -145,7 +145,10 @@ class TestWidgets {
 
     fun get(key: String): PlacedWidget? = host.widgets.value.firstOrNull { it.key == key }
 
-    /** Takes away the widgets, ids, pages, messages, choice and binding the test added, and gives the pages their names back. */
+    /**
+     * Takes away the widgets, ids, pages, messages, choice and binding the test added, and gives the pages their names
+     * and their shaders back.
+     */
     fun close() {
         while (host.takeMessage() != null) Unit
         host.chosen()
@@ -153,6 +156,7 @@ class TestWidgets {
         val had = hadPages.map { it.location }.toSet()
         host.pages.value.filter { it.location !in had }.forEach { host.removePage(it.location) }
         hadPages.forEachIndexed { i, p -> if (host.pages.value.getOrNull(i)?.name != p.name) host.renamePage(i, p.name.orEmpty()) }
+        hadPages.forEachIndexed { i, p -> if (host.pages.value.getOrNull(i)?.shader != p.shader) host.setPageShader(i, p.shader) }
         host.addTo = WidgetLocation.PANEL
         val used = host.widgets.value.mapNotNull { it.id }.toSet()
         runCatching { host.host.appWidgetIds }.getOrNull()?.filter { it !in hadIds && it !in used }

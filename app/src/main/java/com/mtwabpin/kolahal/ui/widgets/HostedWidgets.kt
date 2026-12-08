@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.view.View
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -290,7 +291,9 @@ internal fun WidgetGrid(gap: Dp, modifier: Modifier = Modifier, content: @Compos
  * It shows every widget placed on that page where it was put, at its width and height
  * ([WidgetGrid]), on a page that scrolls, in the terminal's colors. Its top is left free for the
  * strip home draws over all its widgets pages ([WidgetsStrip]): the page's name and the marks. A page with
- * no widgets shows [EmptyWidgetsPage]. A long-press on
+ * no widgets shows [EmptyWidgetsPage], unless it has a shader behind its cards: then it shows the shader alone.
+ * That shader ([rememberPageShader]) fills the page from edge to edge, under the cards and the app selector,
+ * in place of the page's ground, and follows the touches on the page as home's does. A long-press on
  * a widget opens Arrange widgets with that widget chosen, and so does one on the line that stands for
  * a widget of a paused profile, a locked private space or a gone app. A long-press on the page where no
  * widget is opens Arrange widgets on this page, with nothing chosen. A long-press on a script's card,
@@ -318,19 +321,36 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
     val menuScope = rememberCoroutineScope()
     // A widget's menu (a card's, a row's, an event's) shows in the same sheet as an app's.
     val showMenu = remember { { shown: ActionMenu -> menu = shown } }
+    // The page's own shader, behind its cards. Home's shader stays on the log.
+    val backdrop = rememberPageBackground(pages.firstOrNull { it.location == location })
+    val shader = rememberPageShader(backdrop)
     Box(
         Modifier
             .fillMaxSize()
+            // Sees every touch on the page and takes none, so the shader follows the finger as on home.
+            .then(shader?.touches ?: Modifier)
             .page(wallpaper = remember(version) { vm.config[Keys.WIDGETS_WALLPAPER] })
             .testTag(if (index == 0) "widgets-page" else "widgets-page-${index + 1}")
     ) {
+        // Under everything, as the page's ground: over the theme's color, as home has it under its shader.
+        if (shader != null) Box(
+            Modifier
+                .fillMaxSize()
+                .background(Term.bg)
+                .then(shader.look)
+                // The shader reads this page: marked, as on home ([ShaderMeta.PAGE_ALPHA]).
+                .page(marked = true)
+                .testTag(PAGE_SHADER_TAG)
+        )
         // A long-press on a widget opens the screen to arrange widgets. While the app selector is open, the
         // widgets fade out, so only the page's background shows behind the list, as the log does on its page.
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = 1f - vm.widgetsSelectorFade.floatValue }) {
-            WidgetPanelContent(vm, widgets, panel, profiles, density, location = location, onMenu = showMenu)
+            WidgetPanelContent(
+                vm, widgets, panel, profiles, density, location = location, onMenu = showMenu, backdrop = backdrop != null,
+            )
         }
         // The app selector is on this page too, whenever it is on (selector.rail): HomeAppSelector shows nothing otherwise.
         run {
@@ -378,7 +398,8 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
 /**
  * A widgets page's content, under the strip ([belowWidgetsStrip]): the widgets; or, when there are none, the empty page ([EmptyWidgetsPage]) with its
  * Add a widget, and Remove page on a page other than page 1. They work on this page ([location]): a new widget
- * goes on it, Arrange widgets opens on it, and Remove page removes it.
+ * goes on it, Arrange widgets opens on it, and Remove page removes it. With a shader behind the cards ([backdrop]),
+ * a page with none shows nothing over the shader: its long-press still opens Arrange widgets.
  */
 @Composable
 private fun WidgetPanelContent(
@@ -389,6 +410,7 @@ private fun WidgetPanelContent(
     density: Density,
     location: String,
     onMenu: (ActionMenu) -> Unit,
+    backdrop: Boolean = false,
 ) {
     // Home is laid out again when a screen closes: the page opens scrolled where it was (vm.widgetsScroll).
     val scroll = rememberScrollState(vm.widgetsScroll[location] ?: 0)
@@ -428,7 +450,7 @@ private fun WidgetPanelContent(
             },
     ) {
         if (panel.size == 0) {
-            EmptyWidgetsPage(onAdd, onRemove = onRemove)
+            if (!backdrop) EmptyWidgetsPage(onAdd, onRemove = onRemove)
             return@Column
         }
         Column(

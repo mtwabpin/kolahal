@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 18:53]
+// LAST_UPDATED: [2026-12-09 Wed 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetPages
@@ -30,11 +31,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.widgets.KolahalWidgetView
 import com.mtwabpin.kolahal.widgets.TestWidgets
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +48,8 @@ import org.junit.runner.RunWith
  * The widgets page beside the log ([WidgetPanel]): a hold on any widget opens Arrange widgets with it
  * chosen, on the line that stands for a widget that can't show too, and a screen reader has it. A hold
  * where no widget is opens Arrange widgets on the page with nothing chosen. A page
- * with widgets ends with its last card; one without shows the empty page and its Add a widget.
+ * with widgets ends with its last card; one without shows the empty page and its Add a widget, unless it
+ * has a shader behind its cards: then it shows the shader alone.
  */
 @RunWith(AndroidJUnit4::class)
 class WidgetPanelTest {
@@ -250,5 +255,78 @@ class WidgetPanelTest {
         }
         compose.onNodeWithText(REMOVE_PAGE).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(-1, com.mtwabpin.kolahal.widgets.WidgetPages.indexOf(widgets.pages.value, location)) }
+    }
+
+    /** Whether the shader behind the page's cards is drawn ([PAGE_SHADER_TAG]). */
+    private fun shaderDrawn(): Boolean =
+        compose.onAllNodes(hasTestTag(PAGE_SHADER_TAG), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * An added page with a shader behind its cards and none on it is the shader alone: the shader is drawn, and
+     * there is no "No widgets yet" and no Add a widget. A hold still opens Arrange widgets on it. A still shader,
+     * so the test's clock settles.
+     */
+    @Test
+    fun anEmptyPageWithAShaderShowsTheShaderAlone() {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, location!!)
+        widgets.setPageShader(index, "paper")
+        val vm = show(location)
+        // Read and compiled off the main thread: the page draws it once it is ready.
+        compose.waitFor("the page never drew its shader", 10_000) { shaderDrawn() }
+        compose.onNodeWithText("No widgets yet").assertDoesNotExist()
+        compose.onNodeWithText(ADD_WIDGET).assertDoesNotExist()
+        compose.onNodeWithText(REMOVE_PAGE).assertDoesNotExist()
+        compose.onNodeWithTag("widgets-page-${index + 1}").performTouchInput { longClick(Offset(centerX, height * 0.6f)) }
+        compose.runOnIdle {
+            assertEquals(Screen.WIDGETS, vm.screen.value)
+            assertEquals(location, widgets.addTo)
+        }
+    }
+
+    /** A page with a widget and a shader draws both: the shader under the card. */
+    @Test
+    fun aPageWithAShaderDrawsItUnderItsCards() {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val clock = t.clocks().first()
+        t.allowBinding(clock)
+        widgets.addTo = WidgetLocation.PANEL
+        val w = t.place(clock)
+        widgets.setPageShader(0, "starry")
+        show()
+        compose.waitFor("the page never drew its shader", 10_000) { shaderDrawn() }
+        viewOf(w.id!!)
+    }
+
+    /** Taking the shader away (None) takes it off the page at once, and the empty page is back. */
+    @Test
+    fun noneTakesTheShaderAway() {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, location!!)
+        widgets.setPageShader(index, "paper")
+        show(location)
+        compose.waitFor("the page never drew its shader", 10_000) { shaderDrawn() }
+        compose.runOnUiThread { widgets.setPageShader(index, null) }
+        compose.waitFor("the shader is still drawn") { !shaderDrawn() }
+        compose.waitForText("No widgets yet")
+        assertNull(widgets.pages.value[index].shader)
+    }
+
+    /** A shader that isn't there (its file was removed) is drawn as none: the empty page shows. */
+    @Test
+    fun aShaderThatIsGoneIsNone() {
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, location!!)
+        widgets.setPageShader(index, "not-a-shader-here")
+        show(location)
+        compose.onNodeWithText("No widgets yet").assertExists()
+        assertFalse(shaderDrawn())
+        // It stays named: a shader of that name shows when it is back.
+        assertEquals("not-a-shader-here", widgets.pages.value[index].shader)
     }
 }
