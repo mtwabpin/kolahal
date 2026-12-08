@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -29,8 +29,12 @@ import com.mtwabpin.kolahal.totp.aegis.AegisEntry
 import com.mtwabpin.kolahal.totp.aegis.AegisReadResult
 import com.mtwabpin.kolahal.totp.aegis.AegisVault
 import com.mtwabpin.kolahal.ui.WindowActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -54,8 +58,9 @@ import java.util.concurrent.Executors
  * account, code and file in memory; the window asks for the unlock again when it is in front.
  *
  * The accounts and the settings are read and written one at a time, in order, on a thread of their
- * own ([disk]); the Aegis files' scrypt runs on [Dispatchers.Default]. Nothing here logs an account,
- * a code, a secret or a password, and none of it goes in Kolahal's log.
+ * own ([disk]); the Aegis files' scrypt runs on [Dispatchers.Default], and Cancel or a lock stops it
+ * ([taskJob]). Nothing here logs an account, a code, a secret or a password, and none of it goes in
+ * Kolahal's log.
  */
 class TotpActivity : WindowActivity() {
     private val ui = TotpUi()
@@ -103,6 +108,9 @@ class TotpActivity : WindowActivity() {
 
     /** The Aegis file picked, until the import ends. */
     private var importBytes: ByteArray? = null
+
+    /** The work behind [TotpTask.Working]: reading, opening or making an Aegis file. Cancel and a lock cancel it. */
+    private var taskJob: Job? = null
 
     /** The code last copied, until it is cleared from the clipboard, and when that is due ([SystemClock.elapsedRealtime]). */
     private var clipCode: String? = null
@@ -296,6 +304,8 @@ class TotpActivity : WindowActivity() {
      */
     private fun lockNow() {
         epoch++
+        taskJob?.cancel()
+        taskJob = null
         vault?.lock()
         vault = null
         lock = TotpLock()
@@ -355,7 +365,7 @@ class TotpActivity : WindowActivity() {
         }
         val at = epoch
         ui.task = TotpTask.Working("Reading the file")
-        lifecycleScope.launch {
+        taskJob = lifecycleScope.launch {
             val bytes = withContext(disk) { runCatching { readLimited(uri) }.getOrNull() }
             if (at != epoch) {
                 bytes?.fill(0)
@@ -396,10 +406,15 @@ class TotpActivity : WindowActivity() {
         }
         val at = epoch
         ui.task = TotpTask.Working(if (password == null) "Reading the file" else "Opening the file")
-        lifecycleScope.launch {
+        taskJob = lifecycleScope.launch {
             val result = withContext(Dispatchers.Default) {
+                val work = coroutineContext
                 try {
-                    runCatching { AegisVault.read(bytes, password) }.getOrNull()
+                    AegisVault.read(bytes, password) { work.ensureActive() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
                 } finally {
                     password?.fill('\u0000')
                 }
@@ -412,18 +427,21 @@ class TotpActivity : WindowActivity() {
                 is AegisReadResult.Damaged -> endImport(TotpTask.Done(IMPORT_TITLE, result.message))
                 null -> endImport(TotpTask.Done(IMPORT_TITLE, "The file can't be read\nPick an Aegis export, a .json file"))
                 is AegisReadResult.Success -> {
-                    val imported = withContext(disk) {
-                        try {
-                            runCatching { TotpText.importEntries(result.entries, result.skipped) { v.add(it) } }
-                        } finally {
-                            result.entries.forEach { it.secret.fill(0) }
+                    // One write, which a Cancel tapped meanwhile doesn't cut short: the summary says what it did.
+                    val imported = withContext(NonCancellable) {
+                        withContext(disk) {
+                            try {
+                                runCatching { TotpText.importEntries(result.entries, result.skipped) { v.addAll(it) } }
+                            } finally {
+                                result.entries.forEach { it.secret.fill(0) }
+                            }
                         }
                     }
                     if (at != epoch) return@launch
                     endImport(
                         imported.fold(
                             onSuccess = { TotpTask.Done("Imported from Aegis", it.summary) },
-                            onFailure = { TotpTask.Done(IMPORT_TITLE, "The import stopped\nSome accounts may be added: check the list") },
+                            onFailure = { TotpTask.Done(IMPORT_TITLE, "The import failed\nNo account was added\nTry again") },
                         ),
                     )
                     reload()
@@ -445,14 +463,20 @@ class TotpActivity : WindowActivity() {
         exportPassword = null
         val at = epoch
         ui.task = TotpTask.Working("Making the export")
-        lifecycleScope.launch {
+        taskJob = lifecycleScope.launch {
             val made = withContext(Dispatchers.Default) {
+                val work = coroutineContext
                 var entries: List<AegisEntry> = emptyList()
                 try {
-                    runCatching {
-                        entries = v.list().map(TotpText::entry)
-                        entries.size to (if (password == null) AegisVault.writePlain(entries) else AegisVault.writeEncrypted(entries, password))
-                    }.getOrNull()
+                    entries = v.list().map(TotpText::entry)
+                    entries.size to (
+                        if (password == null) AegisVault.writePlain(entries)
+                        else AegisVault.writeEncrypted(entries, password, check = { work.ensureActive() })
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
                 } finally {
                     entries.forEach { it.secret.fill(0) }
                     password?.fill('\u0000')
@@ -613,6 +637,13 @@ class TotpActivity : WindowActivity() {
             importBytes?.fill(0)
             importBytes = null
             ui.task = null
+        }
+
+        override fun cancelTask() {
+            taskJob?.cancel()
+            taskJob = null
+            dropExport()
+            dismissTask()
         }
     }
 

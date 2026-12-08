@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:31]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
@@ -25,7 +25,10 @@ import javax.crypto.spec.SecretKeySpec
  * content's JSON sealed with AES-256-GCM under a random master key; each password slot holds that
  * key sealed under scrypt(password, salt). Only time-based codes come in; other items are
  * listed as skipped. Reading or writing an encrypted vault runs scrypt: call it off the main
- * thread.
+ * thread, with a check that lets it be cancelled.
+ *
+ * A hostile file costs little: scrypt's memory and work are capped ([Scrypt.MAX_MEMORY],
+ * [Scrypt.MAX_WORK]), and at most [MAX_PASSWORD_SLOTS] password slots are tried.
  */
 object AegisVault {
     /** The vault file version this reads and writes. */
@@ -40,6 +43,12 @@ object AegisVault {
     private const val SCRYPT_P = 1
 
     private const val SLOT_PASSWORD = 1
+
+    /**
+     * The most password slots a read tries, in the file's order. Aegis writes one, or two with a
+     * backup password; each try runs scrypt once.
+     */
+    const val MAX_PASSWORD_SLOTS = 3
     private const val KEY_BYTES = 32
     private const val NONCE_BYTES = 12
     private const val TAG_BYTES = 16
@@ -50,8 +59,9 @@ object AegisVault {
     /**
      * Reads a vault from [bytes]. [password] is needed only for an encrypted vault; without one,
      * an encrypted vault gives [AegisReadResult.NeedsPassword]. The caller clears [password].
+     * scrypt calls [check] as it works ([Scrypt.derive]): what it throws to cancel goes out of here.
      */
-    fun read(bytes: ByteArray, password: CharArray? = null): AegisReadResult {
+    fun read(bytes: ByteArray, password: CharArray? = null, check: () -> Unit = {}): AegisReadResult {
         val root = try {
             JSONObject(String(bytes, Charsets.UTF_8))
         } catch (_: JSONException) {
@@ -69,18 +79,29 @@ object AegisVault {
             val db = root.optJSONObject("db") ?: return damaged("Its header says plain, but its content is not")
             return readContent(db)
         }
-        return readEncrypted(root, header, password)
+        return readEncrypted(root, header, password, check)
     }
 
     /**
      * Writes [entries] as an encrypted vault, which only [password] opens: a new master key and
-     * one password slot with scrypt N = [SCRYPT_N], r = 8, p = 1, as Aegis writes them.
+     * one password slot with scrypt N = [SCRYPT_N], r = 8, p = 1, as Aegis writes them. scrypt
+     * calls [check] as it works, as in [read].
      */
-    fun writeEncrypted(entries: List<AegisEntry>, password: CharArray, random: SecureRandom = SecureRandom()): ByteArray =
-        writeEncrypted(entries, password, SCRYPT_N, random)
+    fun writeEncrypted(
+        entries: List<AegisEntry>,
+        password: CharArray,
+        random: SecureRandom = SecureRandom(),
+        check: () -> Unit = {},
+    ): ByteArray = writeEncrypted(entries, password, SCRYPT_N, random, check)
 
     /** [writeEncrypted] with another scrypt [n], so tests can use a cheap one. */
-    internal fun writeEncrypted(entries: List<AegisEntry>, password: CharArray, n: Int, random: SecureRandom): ByteArray {
+    internal fun writeEncrypted(
+        entries: List<AegisEntry>,
+        password: CharArray,
+        n: Int,
+        random: SecureRandom,
+        check: () -> Unit = {},
+    ): ByteArray {
         require(password.isNotEmpty()) { "A password is required" }
         val master = randomBytes(random, KEY_BYTES)
         val salt = randomBytes(random, KEY_BYTES)
@@ -88,7 +109,7 @@ object AegisVault {
         var kek: ByteArray? = null
         var content: ByteArray? = null
         try {
-            kek = Scrypt.derive(passwordBytes, salt, n, SCRYPT_R, SCRYPT_P, KEY_BYTES)
+            kek = Scrypt.derive(passwordBytes, salt, n, SCRYPT_R, SCRYPT_P, KEY_BYTES, check)
             val wrapped = seal(kek, master, random)
             val slot = JSONObject()
                 .put("type", SLOT_PASSWORD)
@@ -133,7 +154,7 @@ object AegisVault {
         val salt: ByteArray,
     )
 
-    private fun readEncrypted(root: JSONObject, header: JSONObject, password: CharArray?): AegisReadResult {
+    private fun readEncrypted(root: JSONObject, header: JSONObject, password: CharArray?, check: () -> Unit): AegisReadResult {
         val slots = header.optJSONArray("slots") ?: return damaged("Its header has no slots")
         val params = header.optJSONObject("params") ?: return damaged("Its header has no encryption details")
         val nonce = hexOrNull(string(params, "nonce"))
@@ -166,7 +187,7 @@ object AegisVault {
         if (passwordSlots.isEmpty()) {
             return AegisReadResult.Unsupported("This Aegis vault has no password slot\nExport it from Aegis again, with a password")
         }
-        val usable = passwordSlots.filter { Scrypt.problem(it.n, it.r, it.p) == null }
+        val usable = passwordSlots.filter { Scrypt.problem(it.n, it.r, it.p) == null }.take(MAX_PASSWORD_SLOTS)
         if (usable.isEmpty()) {
             val first = passwordSlots.first()
             return AegisReadResult.Unsupported(Scrypt.problem(first.n, first.r, first.p)!!)
@@ -178,7 +199,7 @@ object AegisVault {
         try {
             for (slot in usable) {
                 val kek = try {
-                    Scrypt.derive(passwordBytes, slot.salt, slot.n, slot.r, slot.p, KEY_BYTES)
+                    Scrypt.derive(passwordBytes, slot.salt, slot.n, slot.r, slot.p, KEY_BYTES, check)
                 } catch (_: OutOfMemoryError) {
                     // Within the cap, but more than this phone gives an app.
                     return AegisReadResult.Unsupported(

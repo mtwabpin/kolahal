@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:31]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.SecureRandom
@@ -138,10 +139,44 @@ class AegisVaultTest {
         val root = JSONObject(String(fixture("aegis-encrypted.json"), Charsets.UTF_8))
         val slots = root.getJSONObject("header").getJSONArray("slots")
         for (i in 0 until slots.length()) slots.getJSONObject(i).put("n", 1048576)
-        val expected = AegisReadResult.Unsupported("The vault's password needs 1024 MiB\nThe limit is 256 MiB")
+        val expected = AegisReadResult.Unsupported("The vault's password needs 1024 MiB\nThe limit is 64 MiB")
         // Refused before any password is asked for, and with one.
         assertEquals(expected, AegisVault.read(root.toString().toByteArray()))
         assertEquals(expected, AegisVault.read(root.toString().toByteArray(), pw("kolahal-test")))
+    }
+
+    /**
+     * At most [AegisVault.MAX_PASSWORD_SLOTS] password slots are tried, so a file full of slots
+     * costs at most that many scrypt runs. Here the slot the password opens comes after 2 or 3
+     * that it doesn't.
+     */
+    @Test
+    fun onlyTheFirstThreePasswordSlotsAreTried() {
+        fun withDecoys(decoys: Int): ByteArray {
+            val root = JSONObject(String(AegisVault.writeEncrypted(written, pw("secret"), 1024, SecureRandom()), Charsets.UTF_8))
+            val slots = root.getJSONObject("header").getJSONArray("slots")
+            val real = slots.getJSONObject(0)
+            val all = org.json.JSONArray()
+            repeat(decoys) { all.put(JSONObject(real.toString()).put("salt", "00".repeat(32))) }
+            all.put(real)
+            root.getJSONObject("header").put("slots", all)
+            return root.toString().toByteArray()
+        }
+        assertEquals(3, AegisVault.MAX_PASSWORD_SLOTS)
+        var runs = 0
+        assertEquals(AegisReadResult.Success(written, emptyList()), AegisVault.read(withDecoys(2), pw("secret")))
+        assertEquals(AegisReadResult.WrongPassword, AegisVault.read(withDecoys(3), pw("secret")) { runs++ })
+        // Each scrypt run at N = 1024 checks 8 times (every 256 rounds of its two loops): 3 runs.
+        assertEquals(3 * 8, runs)
+    }
+
+    /** What the check throws ends the read, as a coroutine's cancel does. */
+    @Test
+    fun aReadCanBeCancelled() {
+        val bytes = AegisVault.writeEncrypted(written, pw("secret"), 1024, SecureRandom())
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            AegisVault.read(bytes, pw("secret")) { throw java.util.concurrent.CancellationException() }
+        }
     }
 
     // ---- writing and reading back ---------------------------------------------------------------

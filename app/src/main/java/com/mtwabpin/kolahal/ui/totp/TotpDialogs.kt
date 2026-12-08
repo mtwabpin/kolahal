@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -417,8 +417,8 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
             )
         }
         is TotpTask.Working -> AlertDialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            onDismissRequest = actions::cancelTask,
+            properties = DialogProperties(dismissOnClickOutside = false),
             modifier = Modifier.testTag("totp-working"),
             text = {
                 DialogBars()
@@ -428,6 +428,7 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
                 }
             },
             confirmButton = {},
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::cancelTask) { Text("Cancel") } },
         )
         is TotpTask.Done -> AlertDialog(
             onDismissRequest = actions::dismissTask,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:32]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -238,14 +238,51 @@ class TotpVault internal constructor(
      * Adds [account] at the end and returns it. A second one with the same id, or with the same
      * issuer, name and secret, is refused with a [TotpException], and so is one past [MAX_ACCOUNTS].
      */
-    fun add(account: TotpAccount): TotpAccount = synchronized(TotpStore.LOCK) {
-        val all = load()
-        if (all.any { a -> a.id == account.id || a.issuer == account.issuer && a.name == account.name && a.secret.contentEquals(account.secret) }) {
-            throw TotpException(ALREADY_ADDED)
+    fun add(account: TotpAccount): TotpAccount {
+        addAll(listOf(account)).refused.firstOrNull()?.let { throw TotpException(it.message) }
+        return account
+    }
+
+    /** An account [addAll] left out, and why, in the log's form: [ALREADY_ADDED] or [FULL]. */
+    class Refused(val account: TotpAccount, val message: String)
+
+    /** What [addAll] did: the accounts [added], in order, and the ones [refused]. */
+    class Added(val added: List<TotpAccount>, val refused: List<Refused>)
+
+    /**
+     * Adds [accounts] at the end, in order, in one write. Each is refused as [add] refuses it: one
+     * with the id, or the issuer, name and secret, of an account already there or earlier in
+     * [accounts], and one past [MAX_ACCOUNTS]. A write that fails throws, and none is added.
+     */
+    fun addAll(accounts: List<TotpAccount>): Added = synchronized(TotpStore.LOCK) {
+        val all = load().toMutableList()
+        val ids = all.mapTo(HashSet()) { it.id }
+        val same = all.mapTo(HashSet()) { Same(it) }
+        val added = ArrayList<TotpAccount>()
+        val refused = ArrayList<Refused>()
+        for (account in accounts) {
+            val key = Same(account)
+            when {
+                account.id in ids || key in same -> refused += Refused(account, ALREADY_ADDED)
+                all.size >= MAX_ACCOUNTS -> refused += Refused(account, FULL)
+                else -> {
+                    all += account
+                    ids += account.id
+                    same += key
+                    added += account
+                }
+            }
         }
-        if (all.size >= MAX_ACCOUNTS) throw TotpException(FULL)
-        save(all + account)
-        account
+        if (added.isNotEmpty()) save(all)
+        Added(added, refused)
+    }
+
+    /** An account as far as being the same one goes: its issuer, name and secret. */
+    private class Same(private val account: TotpAccount) {
+        override fun equals(other: Any?) = other is Same && account.issuer == other.account.issuer &&
+            account.name == other.account.name && account.secret.contentEquals(other.account.secret)
+
+        override fun hashCode() = 31 * (31 * account.issuer.hashCode() + account.name.hashCode()) + account.secret.contentHashCode()
     }
 
     /** Gives the account with [id] new names. False when there is no such account. */

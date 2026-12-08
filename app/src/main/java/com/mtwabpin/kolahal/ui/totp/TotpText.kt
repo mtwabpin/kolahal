@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -7,9 +7,11 @@ import com.mtwabpin.kolahal.totp.Totp
 import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpAlgorithm
 import com.mtwabpin.kolahal.totp.TotpException
+import com.mtwabpin.kolahal.totp.TotpVault
 import com.mtwabpin.kolahal.totp.aegis.AegisEntry
 import com.mtwabpin.kolahal.totp.aegis.AegisSkipped
 import java.time.LocalDate
+import java.util.IdentityHashMap
 
 /**
  * What the 2FA screen shows, worked out without Android: how a code is grouped, which accounts a
@@ -143,26 +145,35 @@ internal object TotpText {
     }
 
     /**
-     * Adds each of [entries] with [add], in order, and lists what was skipped: [skipped] (what the
-     * file had that can't be used), then each entry that isn't a valid account, then each [add]
-     * refused with a [TotpException] (an account already added: the same issuer, name and secret).
-     * Another error stops it there and is thrown.
+     * Adds [entries] with [addAll] ([TotpVault.addAll]), in one write, and lists what was skipped:
+     * [skipped] (what the file had that can't be used), then, in the file's order, each entry that
+     * isn't a valid account and each [addAll] refused (an account already added: the same issuer,
+     * name and secret; or one past the most there can be). An error of [addAll] is thrown.
      */
-    fun importEntries(entries: List<AegisEntry>, skipped: List<AegisSkipped>, add: (TotpAccount) -> Unit): Imported {
-        val added = ArrayList<String>()
-        val left = ArrayList(skipped)
-        for (e in entries) {
-            val account = try {
+    fun importEntries(entries: List<AegisEntry>, skipped: List<AegisSkipped>, addAll: (List<TotpAccount>) -> TotpVault.Added): Imported {
+        val made = entries.map { e ->
+            try {
                 account(e)
             } catch (x: TotpException) {
-                left += AegisSkipped(e.issuer, e.name, x.message.orEmpty().substringBefore('\n'))
-                continue
+                AegisSkipped(e.issuer, e.name, x.message.orEmpty().substringBefore('\n'))
             }
-            try {
-                add(account)
-                added += who(account.issuer, account.name)
-            } catch (_: TotpException) {
-                left += AegisSkipped(e.issuer, e.name, ALREADY_ADDED)
+        }
+        val accounts = made.filterIsInstance<TotpAccount>()
+        val refused = IdentityHashMap<TotpAccount, String>()
+        if (accounts.isNotEmpty()) addAll(accounts).refused.forEach { refused[it.account] = it.message }
+        val added = ArrayList<String>()
+        val left = ArrayList(skipped)
+        for ((e, m) in entries.zip(made)) {
+            when (m) {
+                is AegisSkipped -> left += m
+                is TotpAccount -> {
+                    val why = refused[m]
+                    when {
+                        why == null -> added += who(m.issuer, m.name)
+                        why == TotpVault.ALREADY_ADDED -> left += AegisSkipped(e.issuer, e.name, ALREADY_ADDED)
+                        else -> left += AegisSkipped(e.issuer, e.name, why.substringBefore('\n'))
+                    }
+                }
             }
         }
         return Imported(added, left)

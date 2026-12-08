@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
@@ -11,14 +11,21 @@ import javax.crypto.spec.SecretKeySpec
  *
  * Plain Kotlin on [Mac], so it runs the same on a phone and in JVM tests. The work arrays are
  * cleared after use. Aegis's own setting (N = 32768, r = 8, p = 1) takes 32 MiB and about a
- * second on a phone: call it off the main thread.
+ * second on a phone: call it off the main thread, with a check that lets it be cancelled
+ * ([derive]).
  */
 internal object Scrypt {
-    /** The most memory a request may take: 128 · r · N bytes, and 128 · r · p for its blocks. */
-    const val MAX_MEMORY: Long = 256L * 1024 * 1024
+    /**
+     * The most memory a request may take: 128 · r · N bytes, and 128 · r · p for its blocks. Twice
+     * Aegis's own setting, and little enough for a phone's app heap, which home shares.
+     */
+    const val MAX_MEMORY: Long = 64L * 1024 * 1024
 
-    /** The most work a request may ask for, as N · r · p: 64 times Aegis's own setting. */
-    const val MAX_WORK: Long = 1L shl 24
+    /** The most work a request may ask for, as N · r · p: 4 times Aegis's own setting. */
+    const val MAX_WORK: Long = 1L shl 20
+
+    /** How many rounds of ROMix run between two calls of [derive]'s check. */
+    private const val CHECK_EVERY = 256
 
     /**
      * Why scrypt refuses [n], [r] and [p], in the log's message form, or null when they are fine.
@@ -37,7 +44,7 @@ internal object Scrypt {
             val mib = (maxOf(memory, blocks) / (1024 * 1024)).toLong()
             return "The vault's password needs $mib MiB\nThe limit is ${MAX_MEMORY / (1024 * 1024)} MiB"
         }
-        // Within the memory cap, n · r and r · p are at most 2^21, so this Long can't overflow.
+        // Within the memory cap, n · r and r · p are at most 2^19, so this Long can't overflow.
         if (n.toLong() * r * p > MAX_WORK) {
             return "The vault's password is too slow to check\nIts scrypt N, r and p are $n, $r and $p"
         }
@@ -46,9 +53,11 @@ internal object Scrypt {
 
     /**
      * Derives [length] bytes from [password] and [salt].
-     * Throws [IllegalArgumentException] with [problem]'s message when the parameters are refused.
+     * - Throws [IllegalArgumentException] with [problem]'s message when the parameters are refused.
+     * - Calls [check] every few hundred rounds. To cancel, it throws (a coroutine's `ensureActive`),
+     *   and that goes out of here with the work arrays cleared.
      */
-    fun derive(password: ByteArray, salt: ByteArray, n: Int, r: Int, p: Int, length: Int): ByteArray {
+    fun derive(password: ByteArray, salt: ByteArray, n: Int, r: Int, p: Int, length: Int, check: () -> Unit = {}): ByteArray {
         problem(n, r, p)?.let { throw IllegalArgumentException(it) }
         require(length >= 1) { "The key length must be 1 or more" }
         val blockBytes = 128 * r
@@ -63,7 +72,7 @@ internal object Scrypt {
             for (i in 0 until p) {
                 val offset = i * blockBytes
                 for (k in 0 until words) x[k] = readLe(b, offset + 4 * k)
-                roMix(x, y, v, t, scratch, r, n)
+                roMix(x, y, v, t, scratch, r, n, check)
                 for (k in 0 until words) writeLe(b, offset + 4 * k, x[k])
             }
             return pbkdf2Sha256(password, b, 1, length)
@@ -121,12 +130,16 @@ internal object Scrypt {
         }
     }
 
-    /** ROMix of RFC 7914 on [x] in place; [y] and [v] are work space. N is even, so X and Y swap in pairs. */
-    private fun roMix(x: IntArray, y: IntArray, v: IntArray, t: IntArray, scratch: IntArray, r: Int, n: Int) {
+    /**
+     * ROMix of RFC 7914 on [x] in place; [y] and [v] are work space. N is even, so X and Y swap in pairs.
+     * [check] runs every [CHECK_EVERY] rounds of each loop.
+     */
+    private fun roMix(x: IntArray, y: IntArray, v: IntArray, t: IntArray, scratch: IntArray, r: Int, n: Int, check: () -> Unit) {
         val words = 32 * r
         val last = (2 * r - 1) * 16
         var i = 0
         while (i < n) {
+            if (i % CHECK_EVERY == 0) check()
             x.copyInto(v, i * words)
             blockMix(x, y, t, scratch, r)
             y.copyInto(v, (i + 1) * words)
@@ -135,6 +148,7 @@ internal object Scrypt {
         }
         i = 0
         while (i < n) {
+            if (i % CHECK_EVERY == 0) check()
             var j = x[last] and (n - 1)
             for (k in 0 until words) x[k] = x[k] xor v[j * words + k]
             blockMix(x, y, t, scratch, r)

@@ -1,11 +1,16 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** [Scrypt] against the test vectors of RFC 7914 (section 11 for PBKDF2, section 12 for scrypt). */
@@ -59,7 +64,38 @@ class ScryptTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             Scrypt.derive("pleaseletmein".toByteArray(), "SodiumChloride".toByteArray(), 1048576, 8, 1, 64)
         }
-        assertEquals("The vault's password needs 1024 MiB\nThe limit is 256 MiB", error.message)
+        assertEquals("The vault's password needs 1024 MiB\nThe limit is 64 MiB", error.message)
+    }
+
+    /** The check runs every 256 rounds, and what it throws stops the work: a cancelled coroutine's. */
+    @Test
+    fun aDeriveCanBeCancelled() {
+        var checks = 0
+        Scrypt.derive("p".toByteArray(), "s".toByteArray(), 1024, 8, 2, 32) { checks++ }
+        // Two loops of 1024 rounds for each of the 2 blocks.
+        assertEquals(2 * 2 * 1024 / 256, checks)
+
+        // A coroutine's ensureActive as the check: the first check waits until the job is cancelled.
+        val started = java.util.concurrent.CountDownLatch(1)
+        val cancelled = java.util.concurrent.CountDownLatch(1)
+        var result: ByteArray? = null
+        val job = runBlocking {
+            val job = launch(Dispatchers.Default) {
+                val work = coroutineContext
+                result = Scrypt.derive("p".toByteArray(), "s".toByteArray(), 65536, 8, 1, 32) {
+                    started.countDown()
+                    cancelled.await()
+                    work.ensureActive()
+                }
+            }
+            started.await()
+            job.cancel()
+            cancelled.countDown()
+            job.join()
+            job
+        }
+        assertTrue(job.isCancelled)
+        assertNull(result)
     }
 
     @Test
@@ -72,9 +108,15 @@ class ScryptTest {
         assertEquals("The vault's scrypt r and p are 0 and 1\nBoth must be 1 or more", Scrypt.problem(1024, 0, 1))
         assertEquals("The vault's scrypt r and p are 8 and 0\nBoth must be 1 or more", Scrypt.problem(1024, 8, 0))
         assertEquals("The vault's scrypt N is 65536\nWith r = 1 it must be below 65536", Scrypt.problem(65536, 1, 1))
-        // 256 MiB is allowed, one step more is not.
-        assertNull(Scrypt.problem(262144, 8, 1))
-        assertEquals("The vault's password needs 512 MiB\nThe limit is 256 MiB", Scrypt.problem(524288, 8, 1))
+        // 64 MiB is allowed, one step more is not.
+        assertNull(Scrypt.problem(65536, 8, 1))
+        assertEquals("The vault's password needs 128 MiB\nThe limit is 64 MiB", Scrypt.problem(131072, 8, 1))
+        // N · r · p up to 2^20 (4 times Aegis's own), and no more.
+        assertNull(Scrypt.problem(32768, 8, 4))
+        assertEquals(
+            "The vault's password is too slow to check\nIts scrypt N, r and p are 32768, 8 and 5",
+            Scrypt.problem(32768, 8, 5),
+        )
         // Huge values don't overflow into a pass.
         assertNotNull(Scrypt.problem(1 shl 30, Int.MAX_VALUE, Int.MAX_VALUE))
         assertEquals(

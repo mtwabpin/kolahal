@@ -85,9 +85,10 @@ of Kolahal's settings, `set`, the Settings search, scripts or backups.
 
 Kolahal reads and writes the export file of Aegis, an authenticator app: a `.json` file.
 
-**Import from Aegis** asks for the file, then for its password if it is encrypted. It adds the
-accounts that aren't there yet and lists what it added and what it skipped, with the reason: an
-account already added, or a kind of code Kolahal doesn't make, such as Steam or counter (HOTP) codes.
+**Import from Aegis** asks for the file, then for its password if it is encrypted. **Cancel** stops it
+while it reads or opens the file. It adds the accounts that aren't there yet and lists what it added
+and what it skipped, with the reason: an account already added, or a kind of code Kolahal doesn't
+make, such as Steam or counter (HOTP) codes.
 
 **Export** saves every account to a file named like `kolahal-2fa-2026-12-09.json`, in one of two
 forms:

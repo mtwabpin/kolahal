@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:31]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpAlgorithm
 import com.mtwabpin.kolahal.totp.TotpException
+import com.mtwabpin.kolahal.totp.TotpVault
 import com.mtwabpin.kolahal.totp.aegis.AegisEntry
 import com.mtwabpin.kolahal.totp.aegis.AegisSkipped
 import org.junit.Assert.assertArrayEquals
@@ -147,9 +148,15 @@ class TotpTextTest {
         val imported = TotpText.importEntries(
             listOf(github, again, short, bank),
             listOf(AegisSkipped("Steam", "", "Steam codes aren't supported")),
-        ) { account ->
-            if (added.any { it.issuer == account.issuer && it.name == account.name }) throw TotpException("This account is already added")
-            added += account
+        ) { accounts ->
+            // Called once, with every valid account: the vault adds them in one write.
+            assertTrue(added.isEmpty())
+            val refused = ArrayList<TotpVault.Refused>()
+            for (account in accounts) {
+                if (added.any { it.issuer == account.issuer && it.name == account.name }) refused += TotpVault.Refused(account, TotpVault.ALREADY_ADDED)
+                else added += account
+            }
+            TotpVault.Added(added.toList(), refused)
         }
         assertEquals(listOf("GitHub: me", "Bank"), imported.added)
         assertEquals(
@@ -175,10 +182,25 @@ class TotpTextTest {
         val added = ArrayList<TotpAccount>()
         val longest = AegisEntry("Long", "ok", ByteArray(TotpAccount.MAX_SECRET_BYTES) { 1 }, "SHA1", 6, 30)
         val tooLong = AegisEntry("Long", "too", ByteArray(TotpAccount.MAX_SECRET_BYTES + 1) { 1 }, "SHA1", 6, 30)
-        val imported = TotpText.importEntries(listOf(longest, tooLong), emptyList()) { added += it }
+        val imported = TotpText.importEntries(listOf(longest, tooLong), emptyList()) {
+            added += it
+            TotpVault.Added(it, emptyList())
+        }
         assertEquals(listOf("Long: ok"), imported.added)
         assertEquals(listOf(AegisSkipped("Long", "too", "The secret is too long")), imported.skipped)
         assertEquals(TotpAccount.MAX_SECRET_BYTES, added.single().secret.size)
+    }
+
+    /** An account the vault has no room for is skipped with the first line of the vault's reason. */
+    @Test
+    fun anImportPastTheCapSaysSo() {
+        val a = AegisEntry("A", "me", secret, "SHA1", 6, 30)
+        val b = AegisEntry("B", "me", secret, "SHA1", 6, 30)
+        val imported = TotpText.importEntries(listOf(a, b), emptyList()) { accounts ->
+            TotpVault.Added(accounts.take(1), listOf(TotpVault.Refused(accounts[1], TotpVault.FULL)))
+        }
+        assertEquals(listOf("A: me"), imported.added)
+        assertEquals(listOf(AegisSkipped("B", "me", "There are 100000 accounts already")), imported.skipped)
     }
 
     @Test

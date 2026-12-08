@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:32]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -284,6 +284,44 @@ class TotpStoreTest {
         files.map[TotpStore.ACCOUNTS_FILE] = seal(TotpVault.encode(full.drop(1)))
         v.add(account("b"))
         assertEquals(TotpVault.MAX_ACCOUNTS, v.list().size)
+    }
+
+    /**
+     * [TotpVault.addAll] adds in one write: what is new goes in, in order, and each account already
+     * there, twice in the batch or past the cap is refused with its reason.
+     */
+    @Test
+    fun addAllAddsInOneWrite() {
+        val v = vault()
+        v.add(account("a"))
+        val writes = CountingFiles(files)
+        val counted = TotpVault(files.map[TotpStore.KEY_FILE]!!.let { it.copyOfRange(1, it.size) }, writes, java.security.SecureRandom())
+        val result = counted.addAll(listOf(account("b"), account("a"), account("c"), account("b"), TotpAccount("z", "Site", "userc", secret + "c".toByteArray())))
+        assertEquals(1, writes.writes)
+        assertEquals(listOf("b", "c"), result.added.map { it.id })
+        assertEquals(listOf("a", "b", "z"), result.refused.map { it.account.id })
+        assertEquals(List(3) { "This account is already added" }, result.refused.map { it.message })
+        assertEquals(listOf("a", "b", "c"), v.list().map { it.id })
+
+        // Nothing new: nothing is written.
+        counted.addAll(listOf(account("a")))
+        assertEquals(1, writes.writes)
+
+        // Past the cap: the rest is refused, and what fits is added.
+        files.map[TotpStore.ACCOUNTS_FILE] = seal(TotpVault.encode(List(TotpVault.MAX_ACCOUNTS - 1) { account("a") }))
+        val last = v.addAll(listOf(account("d"), account("e")))
+        assertEquals(listOf("d"), last.added.map { it.id })
+        assertEquals(listOf("e"), last.refused.map { it.account.id })
+        assertEquals(TotpVault.FULL, last.refused.single().message)
+        assertEquals(TotpVault.MAX_ACCOUNTS, v.list().size)
+    }
+
+    private class CountingFiles(private val inner: TotpFiles) : TotpFiles by inner {
+        var writes = 0
+        override fun write(name: String, bytes: ByteArray) {
+            writes++
+            inner.write(name, bytes)
+        }
     }
 
     /** [plain] sealed as the vault seals the accounts file, with the key the fake wrapped. */

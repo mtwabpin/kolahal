@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -107,7 +107,7 @@ internal sealed interface TotpTask {
     /** An encrypted Aegis file waits for its password. [message] says so, or that the last one was wrong. */
     data class ImportPassword(val message: String) : TotpTask
 
-    /** A file is being read or written: [what] says which. Nothing can be tapped meanwhile. */
+    /** A file is being read or written: [what] says which. Cancel or Back stops it ([TotpActions.cancelTask]). */
     data class Working(val what: String) : TotpTask
 
     /** It ended: [title] and [text], with OK. */
@@ -196,6 +196,9 @@ internal interface TotpActions {
 
     /** Closes the [TotpTask] shown. */
     fun dismissTask() {}
+
+    /** Stops the [TotpTask.Working] shown, and closes it. */
+    fun cancelTask() {}
 }
 
 /**
