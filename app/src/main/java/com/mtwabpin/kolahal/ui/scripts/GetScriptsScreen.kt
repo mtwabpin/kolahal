@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-08 Tue 10:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,17 +17,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +86,10 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
 
 /**
  * Scripts → Get more scripts: the scripts shared in kolahal-scripts and in the sources you added.
- * - The list is searchable. A script from a source you added says which one.
+ * - The list is searchable. A script from a source you added says which one. At the end of a row
+ *   is where it stands: Update, Installed, Edited and so on ([shortStateLabel]).
+ * - Chips under the search show all scripts, those installed, or those with an update, each with
+ *   how many the search finds ([SharedFilter]). A swipe on the sheet goes through the list they keep.
  * - Each script has a sheet that shows what it does, what it uses and its code, before install.
  *   A swipe sideways on it shows the next script of the list or the one before.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
@@ -108,7 +119,20 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         }
     }
     // The templates come last, as in the library.
-    val shown = remember(shared.entries, query) { templatesLast(ScriptCatalog.found(shared.entries, query)) { it.name } }
+    val matched = remember(shared.entries, query) { templatesLast(ScriptCatalog.found(shared.entries, query)) { it.name } }
+    // The chip chosen, and the scripts the list showed when the sheet opened: they stay in the list
+    // and on the sheet while it is open, so updating one under Updates doesn't take it away.
+    var chosen by rememberSaveable { mutableStateOf(SharedFilter.ALL) }
+    var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // The states are read off the main thread: until then no chip counts anything.
+    val ready = states.isNotEmpty() || shared.entries.isEmpty()
+    val counts = remember(matched, states) { sharedCounts(matched.map { states[it.key] }) }
+    val on = sharedFilter(chosen, counts, hold = !ready || query.isNotBlank() || open != null)
+    // A chip that keeps nothing any more (the last update installed) gives way to All.
+    LaunchedEffect(on) { if (on != chosen) chosen = on }
+    val shown = remember(matched, states, on, kept) {
+        matched.filter { on.keeps(states[it.key]) || it.key in kept }
+    }
     val added = shared.sources.count { !it.source.builtIn }
 
     GuiTheme {
@@ -142,6 +166,9 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                     clear = "Clear the search"
                 )
             }
+            if (shared.entries.isNotEmpty()) item(key = "chips") {
+                SharedChips(counts, on) { chosen = it }
+            }
             if (shared.loading) item(key = "loading") {
                 ListLoading()
             }
@@ -153,11 +180,14 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             itemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
-                SharedRow(e, states[e.key], i, shown.size) { open = e.key }
+                SharedRow(e, states[e.key], i, shown.size) {
+                    kept = shown.map { it.key }
+                    open = e.key
+                }
             }
-            if (!shared.loading && shown.isEmpty() && shared.failed.isEmpty()) {
+            if (!shared.loading && ready && shown.isEmpty() && shared.failed.isEmpty()) {
                 item(key = "none") {
-                    NoMatchNote(if (query.isBlank()) "No scripts shared yet" else "No script matches “$query”")
+                    NoMatchNote(sharedNoMatch(query, on))
                 }
             }
             item(key = "about") {
@@ -174,7 +204,10 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         // The sheet goes through the scripts as the list shows them; a swipe makes the one it rests on
         // the one open, so the sheet stays on it when the list changes.
         open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
-            SharedSheet(vm, shown, key, states, onShow = { open = it.key }, onDismiss = { open = null })
+            SharedSheet(vm, shown, key, states, onShow = { open = it.key }, onDismiss = {
+                open = null
+                kept = emptyList()
+            })
         }
     }
 }
@@ -318,6 +351,7 @@ private fun SharedRow(
     onClick: () -> Unit
 ) {
     val state = shared?.state
+    val mark = shortStateLabel(shared, e.requires)
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
@@ -336,15 +370,72 @@ private fun SharedRow(
                 listOfNotNull(
                     e.desc.ifBlank { null },
                     addedSource(e)?.let { "From $it" },
-                    stateLabel(shared, e.version, e.requires)
                 ).joinToString(" · "),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                color = if (state == ScriptCatalog.State.UPDATE_AVAILABLE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
+        trailingContent = if (mark == null) null else {
+            { StateMark(mark, update = state == ScriptCatalog.State.UPDATE_AVAILABLE) }
+        },
+        // A screen reader says where it stands in full: "Update to 1.3", "Installed from gsowner/gsscripts".
+        modifier = stateLabel(shared, e.version, e.requires)?.let { full ->
+            Modifier.semantics { stateDescription = full }
+        } ?: Modifier,
     ) { Text(e.title) }
 }
+
+/**
+ * Where a shared script stands, at the end of its row: a small tonal pill in the accent for an
+ * update ([update]), quiet text for the rest. Only a label: a tap on the row opens the sheet.
+ */
+@Composable
+private fun StateMark(label: String, update: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    if (update) Surface(
+        shape = CircleShape,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    } else Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.onSurfaceVariant,
+        maxLines = 1,
+    )
+}
+
+/** The chips under the search: All, Installed and Updates, each with how many scripts the search finds under it ([counts]). [on] is the one chosen. */
+@Composable
+private fun SharedChips(counts: Map<SharedFilter, Int>, on: SharedFilter, onChoose: (SharedFilter) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .testTag(SHARED_CHIPS_TAG),
+    ) {
+        for (f in sharedChips(counts, on)) {
+            FilterChip(
+                selected = f == on,
+                onClick = { onChoose(f) },
+                label = { Text(chipLabel(f, counts[f] ?: 0)) },
+                shapes = FilterChipDefaults.shapes(),
+                colors = FilterChipDefaults.filterChipColors(),
+            )
+        }
+    }
+}
+
+/** The row of chips under the search. */
+internal const val SHARED_CHIPS_TAG = "shared-script-chips"
 
 /** The sheet's pager: a swipe on it shows the next script of the list or the one before. */
 internal const val SHARED_PAGER_TAG = "shared-script-pager"

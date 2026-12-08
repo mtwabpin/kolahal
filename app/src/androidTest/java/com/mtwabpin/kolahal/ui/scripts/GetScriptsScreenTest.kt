@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-08 Tue 10:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -8,11 +8,15 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,6 +36,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -295,6 +301,20 @@ class GetScriptsScreenTest {
     private fun row(title: String, vararg texts: String): SemanticsMatcher =
         texts.fold(hasText(title) and hasClickAction()) { m, t -> m and hasText(t) }
 
+    /** What a screen reader says of where a row's script stands: the full sentence, not the short label. */
+    private fun fullState(text: String): SemanticsMatcher =
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
+
+    /** A chip under the search, by its label and count: "Installed · 2". */
+    private fun chip(label: String): SemanticsMatcher =
+        hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag(SHARED_CHIPS_TAG))
+
+    /** No chip whose label starts with [label] ("Updates") shows. */
+    private fun noChip(label: String) {
+        compose.onAllNodes(hasText("$label ·", substring = true) and hasAnyAncestor(hasTestTag(SHARED_CHIPS_TAG)))
+            .assertCountEquals(0)
+    }
+
     /**
      * Taps the button [label] once it can be tapped: a sheet's buttons wait for the script's code,
      * read off the main thread, and in a full run that can take a while.
@@ -310,7 +330,7 @@ class GetScriptsScreenTest {
     fun theListShowsEachScriptAndHowItRuns() {
         listed(tide, joke, newer, taken)
         show()
-        compose.waitForNode(row("Help me", "help.lua", "Its name is a command's · Name taken"))
+        compose.waitForNode(row("Help me", "help.lua", "Its name is a command's", "Name taken"))
         compose.waitForNode(row("Tide times", "gstide.lua · command", "The next high and low tide"))
         compose.waitForNode(
             row(
@@ -323,7 +343,8 @@ class GetScriptsScreenTest {
             row(
                 "From the future",
                 "gsnewer.lua",
-                "Needs a newer Kolahal · Needs Kolahal 99.0"
+                "Needs a newer Kolahal",
+                "Needs 99.0"
             )
         )
         compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
@@ -526,9 +547,11 @@ class GetScriptsScreenTest {
         val s = scripts.byName(tide.name)!!
         assertEquals(tide.code, s.code)
         assertTrue(s.enabled)
-        compose.waitForNode(hasText("Installed") and hasClickAction())
-        compose.onNode(hasText("Installed") and hasClickAction()).assertIsNotEnabled()
-        compose.waitForText("The next high and low tide · Installed")
+        // The sheet's Installed, not the row's label behind it.
+        val button = hasText("Installed") and hasClickAction() and hasAnyAncestor(hasTestTag(SHARED_PAGER_TAG))
+        compose.waitForNode(button)
+        compose.onNode(button).assertIsNotEnabled()
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
     }
 
     /** Installs [clip] from its sheet, switching clipboard off in the dialog when [switchOff]. */
@@ -599,13 +622,13 @@ class GetScriptsScreenTest {
         catalog.install(tide.entry(), tide.code)
         listed(tideNext)
         show(tideNext)
-        compose.waitForText("The next high and low tide · Update to 1.1")
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Update") and fullState("Update to 1.1"))
         compose.onNodeWithText("Tide times").performClick()
         compose.waitForText("gstide.lua · v1.1 · by ann")
         tapWhenEnabled("Update to 1.1")
         compose.waitUntil(5_000) { scripts.byName(tide.name)?.code == tideNext.code }
         compose.waitForText("Updated gstide.lua to 1.1")
-        compose.waitForText("The next high and low tide · Installed")
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
     }
 
     /** A copy you edited is replaced only after asking: Cancel keeps your edits, Replace brings the shared code. */
@@ -616,7 +639,7 @@ class GetScriptsScreenTest {
         scripts.saveCode(installed.id, mine, byUser = true)
         listed(tide)
         show(tide)
-        compose.waitForText("The next high and low tide · Installed, edited")
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Edited") and fullState("Installed, edited"))
         compose.onNodeWithText("Tide times").performClick()
         compose.waitForText("gstide.lua · v1.0 · by ann")
         tapWhenEnabled("Replace your edited copy")
@@ -627,7 +650,202 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Replace your edited copy").performClick()
         compose.onNodeWithText("Replace").performClick()
         compose.waitUntil(5_000) { scripts.byName(tide.name)?.code == tide.code }
-        compose.waitForText("The next high and low tide · Installed")
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+    }
+
+    // ---- labels and chips --------------------------------------------------------------
+
+    private val jokeNext = joke.copy(version = "2.2", code = joke.code + "log('who is there')\n")
+
+    /**
+     * One script in each state: Tide times installed, Joke of the day with an update, Clipboard
+     * cleaner edited, From the future needing a newer Kolahal, Help me with its name taken, Moon
+     * phase not installed.
+     */
+    private fun eachState() {
+        catalog.install(tide.entry(), tide.code)
+        catalog.install(joke.entry(), joke.code)
+        val mine = catalog.install(clip.entry(), clip.code)
+        scripts.saveCode(mine.id, clip.code + "-- mine\n", byUser = true)
+        listed(tide, jokeNext, clip, newer, taken, moon)
+    }
+
+    /** Scrolls the list to the row [matcher] matches, waiting first for it to be there. */
+    private fun seeRow(matcher: SemanticsMatcher) {
+        compose.waitFor("no row is ${matcher.description}") {
+            runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher) }.isSuccess
+        }
+        compose.onNode(matcher).assertExists()
+    }
+
+    /**
+     * Where each script stands is a short label at the end of its row, never part of its
+     * description: Installed, Update, Edited, Needs 99.0, Name taken; one not installed has none.
+     * A screen reader hears the full sentence.
+     */
+    @Test
+    fun eachStateShowsItsLabelAtTheEndOfItsRow() {
+        eachState()
+        show()
+        seeRow(row("Tide times", "The next high and low tide", "Installed") and fullState("Installed"))
+        // The label is in its own column, after the description.
+        val label = compose.onNode(hasText("Installed"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val desc = compose.onNode(hasText("The next high and low tide"), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("the label is after the description", label.left >= desc.right - 1f)
+        seeRow(row("Joke of the day", "A joke each morning", "Update") and fullState("Update to 2.2"))
+        seeRow(row("Clipboard cleaner", "Trims what you copy", "Edited") and fullState("Installed, edited"))
+        seeRow(row("From the future", "Needs a newer Kolahal", "Needs 99.0") and fullState("Needs Kolahal 99.0"))
+        seeRow(row("Help me", "Its name is a command's", "Name taken") and fullState("Name taken"))
+        seeRow(
+            row("Moon phase", "Tonight's moon") and
+                    SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)
+        )
+        listOf("Installed", "Update", "Edited", "Name taken").forEach {
+            compose.onNode(row("Moon phase") and hasText(it)).assertDoesNotExist()
+        }
+    }
+
+    /**
+     * The chips count what they keep: All everything, Installed every script with a copy (edited or
+     * with an update too), Updates those with an update. All is chosen at start; Installed and
+     * Updates each keep only theirs, and All shows everything again.
+     */
+    @Test
+    fun theChipsCountAndFilterTheList() {
+        eachState()
+        show()
+        compose.waitForNode(chip("Installed · 3"))
+        compose.onNode(chip("All · 6")).assertIsSelected()
+        compose.onNode(chip("Updates · 1")).assertExists()
+
+        compose.onNode(chip("Installed · 3")).performClick()
+        compose.waitForNode(chip("Installed · 3") and isSelected())
+        compose.onNode(chip("All · 6")).assertIsNotSelected()
+        listOf("Tide times", "Joke of the day", "Clipboard cleaner").forEach { seeRow(row(it)) }
+        listOf("From the future", "Help me", "Moon phase").forEach { compose.onNode(row(it)).assertDoesNotExist() }
+
+        compose.onNode(chip("Updates · 1")).performClick()
+        compose.waitForNode(chip("Updates · 1") and isSelected())
+        seeRow(row("Joke of the day", "Update"))
+        listOf("Tide times", "Clipboard cleaner", "Moon phase").forEach { compose.onNode(row(it)).assertDoesNotExist() }
+
+        compose.onNode(chip("All · 6")).performClick()
+        compose.waitForNode(chip("All · 6") and isSelected())
+        seeRow(row("Moon phase"))
+        seeRow(row("Tide times"))
+    }
+
+    /** Installed and Updates show only when they keep a script; All always shows. */
+    @Test
+    fun aChipThatKeepsNothingIsntShown() {
+        catalog.install(tide.entry(), tide.code)
+        listed(tide, moon)
+        show()
+        compose.waitForNode(chip("Installed · 1"))
+        compose.onNode(chip("All · 2")).assertIsSelected()
+        noChip("Updates")
+    }
+
+    /** With nothing installed, All is the only chip. */
+    @Test
+    fun withNothingInstalledAllIsTheOnlyChip() {
+        listed(tide, moon)
+        show()
+        compose.waitForNode(row("Moon phase"))
+        compose.waitForNode(chip("All · 2"))
+        noChip("Installed")
+        noChip("Updates")
+    }
+
+    /**
+     * A chip and the search together keep the scripts both keep, and the counts are over what the
+     * search finds. A chosen chip stays while a search finds none of its scripts, and says so.
+     */
+    @Test
+    fun theChipCombinesWithTheSearch() {
+        catalog.install(tide.entry(), tide.code)
+        catalog.install(joke.entry(), joke.code)
+        listed(tide, joke, moon)
+        show()
+        compose.waitForNode(chip("Installed · 2"))
+        compose.onNode(chip("Installed · 2")).performClick()
+        compose.waitForNode(chip("Installed · 2") and isSelected())
+        compose.onNode(row("Moon phase")).assertDoesNotExist()
+
+        compose.searchList("sea")
+        compose.waitForNode(chip("Installed · 1") and isSelected())
+        compose.onNode(chip("All · 1")).assertExists()
+        compose.onNode(row("Tide times")).assertExists()
+        compose.onNode(row("Joke of the day")).assertDoesNotExist()
+
+        // Only Moon phase has "sky": none of the installed ones.
+        compose.searchList("sky")
+        compose.waitForText("No installed script matches “sky”")
+        compose.onNode(chip("Installed · 0") and isSelected()).assertExists()
+        compose.onNode(row("Moon phase")).assertDoesNotExist()
+        compose.onNode(chip("All · 1")).performClick()
+        compose.waitForNode(row("Moon phase"))
+        // Not chosen and keeping nothing, Installed is gone.
+        noChip("Installed")
+
+        compose.searchList("")
+        compose.waitForNode(chip("Installed · 2"))
+        compose.onNode(chip("All · 3")).assertIsSelected()
+    }
+
+    /** Under a chip, a swipe on the sheet goes only through the scripts the chip keeps. */
+    @Test
+    fun theSheetPagesThroughTheFilteredList() {
+        catalog.install(tide.entry(), tide.code)
+        catalog.install(joke.entry(), joke.code)
+        // Moon phase, not installed, is between them in the list.
+        listed(tide, moon, joke)
+        show(tide, moon, joke)
+        compose.waitForNode(chip("Installed · 2"))
+        compose.onNode(chip("Installed · 2")).performClick()
+        compose.waitForNode(chip("Installed · 2") and isSelected())
+        compose.onNode(row("Tide times")).performClick()
+        compose.waitForNode(inSheet("1 of 2"))
+        compose.onNode(inSheet("Tide times")).assertIsDisplayed()
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("2 of 2"))
+        compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
+        // Nothing after the last: Moon phase isn't on the sheet.
+        swipeSheet(left = true)
+        Thread.sleep(500)
+        compose.onNode(inSheet("2 of 2")).assertIsDisplayed()
+        compose.onNode(inSheet("Moon phase")).assertDoesNotExist()
+    }
+
+    /**
+     * Updating one from its sheet under Updates leaves it on the sheet and in the list while the
+     * sheet is open. Closed, Updates keeps nothing: it goes, and All is chosen.
+     */
+    @Test
+    fun updatingTheLastUpdateGoesBackToAll() {
+        catalog.install(tide.entry(), tide.code)
+        catalog.install(joke.entry(), joke.code)
+        listed(tide, jokeNext, moon)
+        show(jokeNext)
+        compose.waitForNode(chip("Updates · 1"))
+        compose.onNode(chip("Updates · 1")).performClick()
+        compose.waitForNode(chip("Updates · 1") and isSelected())
+        compose.onNode(row("Joke of the day")).performClick()
+        compose.waitForNode(inSheet("1 of 1"))
+        tapWhenEnabled("Update to 2.2")
+        compose.waitUntil(5_000) { scripts.byName(joke.name)?.code == jokeNext.code }
+        compose.waitForNode(row("Joke of the day", "Installed"))
+        compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
+        compose.onNode(inSheet("1 of 1")).assertIsDisplayed()
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        compose.waitFor("the sheet closed") {
+            compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
+        }
+        compose.waitForNode(chip("All · 3") and isSelected())
+        noChip("Updates")
+        compose.onNode(chip("Installed · 2")).assertExists()
+        seeRow(row("Moon phase"))
     }
 
     // ---- sources of one's own ----------------------------------------------------------
@@ -662,13 +880,16 @@ class GetScriptsScreenTest {
         listed(tide)
         listedIn(other, tideOther)
         show()
-        compose.waitForNode(row("Tide times", "The next high and low tide · Installed"))
+        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
         compose.waitForNode(
             row(
                 "Tide tables",
-                "High and low water, another way · From gsowner/gsscripts · Installed from ${ScriptCatalog.SOURCE}"
-            )
+                "High and low water, another way · From gsowner/gsscripts",
+                "Name taken"
+            ) and fullState("Installed from ${ScriptCatalog.SOURCE}")
         )
+        // Its name is installed: Installed counts it with the other.
+        compose.onNode(chip("Installed · 2")).assertExists()
         compose.onNodeWithText("Tide tables").performClick()
         compose.waitForText("You installed gstide from ${ScriptCatalog.SOURCE}.")
         compose.onNodeWithText("From: gsowner/gsscripts, a source you added").assertExists()
@@ -686,7 +907,7 @@ class GetScriptsScreenTest {
         tapWhenEnabled("Install")
         compose.waitForText("Installed gsmoon.lua")
         assertEquals(other.name, catalog.installedFrom(moon.name))
-        compose.waitForText("Tonight's moon · From gsowner/gsscripts · Installed")
+        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts", "Installed"))
     }
 
     /**
@@ -712,7 +933,7 @@ class GetScriptsScreenTest {
         tapWhenEnabled("Install")
         compose.waitForText("Installed gsmoon.lua")
         assertEquals(other.name, catalog.installedFrom(moon.name))
-        compose.waitForText("Tonight's moon · From gsowner/gsscripts · Installed")
+        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts", "Installed"))
     }
 
     /** A source that can't be read says why, and the other sources' scripts still show. */

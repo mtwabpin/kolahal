@@ -659,6 +659,13 @@ Your values are stored apart from the code, by script name.
 before it is added. Kolahal asks for the list of its own version first, and for the general list when
 there is none.
 
+The end of each row says where that script stands: **Update** when a newer version is shared,
+**Installed**, **Edited** for a copy you changed, **Name taken**, or **Needs** and the Kolahal
+version it needs. The chips under the search field show **All**, **Installed** (every script you
+have a copy of) or **Updates**, each with how many scripts the search finds. Installed and Updates
+show only when they have scripts. A sideways swipe on a script's sheet goes through the list the
+chip and the search show.
+
 1. Tap a script to see what it does, what it uses and its code.
 2. Tap **Install**.
 3. Choose what it can use (everything starts on).
@@ -717,7 +724,7 @@ repositories you trust. The rest works as for kolahal-scripts:
 - Each file must match the checksum in its list, or it isn't installed.
 - Its updates come from the source you installed it from.
 - When two sources have a script with the same name, Get more scripts shows both. One that is
-  installed from the other source says so.
+  installed from the other source shows **Name taken**, and its sheet says where you installed it from.
 - A source that can't be read shows why, and the other sources' scripts still show.
 
 To make a repository of your own:
