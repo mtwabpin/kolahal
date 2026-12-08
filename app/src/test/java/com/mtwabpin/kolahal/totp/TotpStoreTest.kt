@@ -1,0 +1,294 @@
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// REVIEWED: no
+package com.mtwabpin.kolahal.totp
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * The 2FA store's logic, with the Keystore's part faked ([FakeWrapper]): the accounts are sealed
+ * with the vault key by real AES-GCM, the vault key is wrapped by the fake.
+ */
+class TotpStoreTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private class MemoryFiles : TotpFiles {
+        val map = LinkedHashMap<String, ByteArray>()
+        override fun read(name: String) = map[name]?.copyOf()
+        override fun write(name: String, bytes: ByteArray) {
+            map[name] = bytes.copyOf()
+        }
+        override fun delete(name: String) {
+            map.remove(name)
+        }
+    }
+
+    /**
+     * Wraps by putting a mark in front of the key, as long as [generation] is the one it was made
+     * with. [reset] starts a new generation, so what the old one wrapped is lost. [fail] makes the next
+     * unwrap throw it. The last key unwrapped is kept, to see that a lock wipes it.
+     */
+    private class FakeWrapper : KeyWrapper {
+        var generation = 0
+        var resets = 0
+        var fail: Exception? = null
+        var lastUnwrapped: ByteArray? = null
+
+        override fun wrap(key: ByteArray) = byteArrayOf(generation.toByte()) + key
+
+        override fun unwrap(wrapped: ByteArray): ByteArray {
+            fail?.let { throw it }
+            if (wrapped[0].toInt() != generation) throw KeyLostException()
+            return wrapped.copyOfRange(1, wrapped.size).also { lastUnwrapped = it }
+        }
+
+        override fun reset() {
+            generation++
+            resets++
+        }
+    }
+
+    private val files = MemoryFiles()
+    private val wrapper = FakeWrapper()
+    private val store = TotpStore(files, wrapper)
+
+    private val secret = "12345678901234567890".toByteArray(Charsets.US_ASCII)
+    private fun account(id: String, name: String = "user$id", issuer: String = "Site") =
+        TotpAccount(id, issuer, name, secret + id.toByteArray())
+
+    private fun vault(): TotpVault {
+        val opening = store.open()
+        assertTrue("$opening", opening is TotpStore.Opening.Open)
+        return (opening as TotpStore.Opening.Open).vault
+    }
+
+    @Test
+    fun theFirstOpenMakesAVaultKey() {
+        assertFalse(store.hasAccounts())
+        val v = vault()
+        assertEquals(emptyList<TotpAccount>(), v.list())
+        val wrapped = files.map[TotpStore.KEY_FILE]
+        assertNotNull(wrapped)
+        assertEquals(TotpStore.KEY_BYTES + 1, wrapped!!.size)
+        // No accounts yet: no accounts file.
+        assertNull(files.map[TotpStore.ACCOUNTS_FILE])
+    }
+
+    @Test
+    fun addListAndOrder() {
+        val v = vault()
+        v.add(account("a"))
+        v.add(account("b"))
+        v.add(account("c"))
+        assertEquals(listOf("a", "b", "c"), v.list().map { it.id })
+        assertTrue(store.hasAccounts())
+        // A second vault opened after the next unlock reads the same.
+        assertEquals(v.list(), vault().list())
+        assertArrayEquals(secret + "b".toByteArray(), vault().get("b")!!.secret)
+    }
+
+    @Test
+    fun theFileIsSealed() {
+        vault().add(account("a", name = "alice@example.com"))
+        val sealed = files.map[TotpStore.ACCOUNTS_FILE]!!
+        val asText = sealed.toString(Charsets.ISO_8859_1)
+        assertFalse("alice@example.com" in asText)
+        assertFalse("12345678901234567890" in asText)
+        assertFalse("Site" in asText)
+    }
+
+    @Test
+    fun theSameAccountTwiceIsRefused() {
+        val v = vault()
+        v.add(account("a"))
+        val e = assertThrows(TotpException::class.java) { v.add(account("a")) }
+        assertEquals("This account is already added", e.message)
+        // Another id with the same issuer, name and secret is the same account.
+        assertThrows(TotpException::class.java) { v.add(TotpAccount("z", "Site", "usera", secret + "a".toByteArray())) }
+        assertEquals(1, v.list().size)
+    }
+
+    @Test
+    fun renameRemoveMoveReorder() {
+        val v = vault()
+        listOf("a", "b", "c", "d").forEach { v.add(account(it)) }
+
+        assertTrue(v.rename("b", " New ", " bob "))
+        assertEquals("New", v.get("b")!!.issuer)
+        assertEquals("bob", v.get("b")!!.name)
+        assertFalse(v.rename("x", "New", "bob"))
+
+        assertTrue(v.move("d", 0))
+        assertEquals(listOf("d", "a", "b", "c"), v.list().map { it.id })
+        assertTrue(v.move("d", 99))
+        assertEquals(listOf("a", "b", "c", "d"), v.list().map { it.id })
+        assertFalse(v.move("x", 0))
+
+        v.reorder(listOf("c", "x", "a", "c"))
+        assertEquals(listOf("c", "a", "b", "d"), v.list().map { it.id })
+
+        assertTrue(v.remove("a"))
+        assertFalse(v.remove("a"))
+        assertEquals(listOf("c", "b", "d"), v.list().map { it.id })
+    }
+
+    @Test
+    fun removingTheLastAccountRemovesTheFile() {
+        val v = vault()
+        v.add(account("a"))
+        v.remove("a")
+        assertNull(files.map[TotpStore.ACCOUNTS_FILE])
+        assertFalse(store.hasAccounts())
+    }
+
+    @Test
+    fun aRenameIsCheckedLikeANewAccount() {
+        val v = vault()
+        v.add(account("a"))
+        assertThrows(TotpException::class.java) { v.rename("a", "", "") }
+        assertEquals("usera", v.get("a")!!.name)
+    }
+
+    @Test
+    fun lockWipesTheKey() {
+        val v = vault()
+        v.add(account("a"))
+        val key = wrapper.lastUnwrapped
+        // The first open made the key, so it was never unwrapped. Open again to have one unwrapped.
+        val second = vault()
+        val unwrapped = wrapper.lastUnwrapped!!
+        assertNull(key)
+        assertTrue(unwrapped.any { it.toInt() != 0 })
+        second.lock()
+        assertTrue(second.isLocked)
+        assertTrue(unwrapped.all { it.toInt() == 0 })
+        assertThrows(IllegalStateException::class.java) { second.list() }
+        assertThrows(IllegalStateException::class.java) { second.add(account("b")) }
+        // The accounts are still there for the next unlock.
+        assertEquals(listOf("a"), vault().list().map { it.id })
+    }
+
+    @Test
+    fun aRemovedScreenLockIsItsOwnState() {
+        vault().add(account("a"))
+        // Removing the screen lock deletes or invalidates the Keystore key.
+        wrapper.generation++
+        val opening = store.open()
+        assertEquals(TotpStore.Opening.KeyLost, opening)
+        assertEquals(
+            "These codes can't be opened any more\nThe phone's screen lock was removed\nStart over, then import an export if you have one",
+            opening.message,
+        )
+        // Nothing was written over.
+        assertTrue(store.hasAccounts())
+    }
+
+    @Test
+    fun startOverDeletesTheAccountsAndKeepsTheSettings() {
+        vault().add(account("a"))
+        store.settings.style = TotpListStyle.CARDS
+        wrapper.generation++
+        assertEquals(TotpStore.Opening.KeyLost, store.open())
+
+        store.startOver()
+        assertEquals(1, wrapper.resets)
+        assertFalse(store.hasAccounts())
+        assertNull(files.map[TotpStore.KEY_FILE])
+        assertEquals(TotpListStyle.CARDS, store.settings.style)
+        // A new start works.
+        val v = vault()
+        assertEquals(emptyList<TotpAccount>(), v.list())
+        v.add(account("b"))
+        assertEquals(listOf("b"), vault().list().map { it.id })
+    }
+
+    @Test
+    fun anUnlockTooOldIsItsOwnState() {
+        vault().add(account("a"))
+        wrapper.fail = NotUnlockedException()
+        assertEquals(TotpStore.Opening.NotUnlocked, store.open())
+        assertEquals("The unlock timed out\nUnlock again to see the codes", store.open().message)
+        wrapper.fail = null
+        assertEquals(listOf("a"), vault().list().map { it.id })
+    }
+
+    @Test
+    fun otherFailuresNeverThrow() {
+        vault().add(account("a"))
+        wrapper.fail = IllegalStateException("keystore")
+        assertEquals(TotpStore.Opening.Failed, store.open())
+        wrapper.fail = null
+
+        // A damaged accounts file.
+        files.map[TotpStore.ACCOUNTS_FILE] = ByteArray(40) { 7 }
+        assertEquals(TotpStore.Opening.Failed, store.open())
+        assertEquals("The 2FA codes can't be opened\nTry again, or start over", store.open().message)
+
+        // Accounts without their vault key.
+        files.map.remove(TotpStore.KEY_FILE)
+        assertEquals(TotpStore.Opening.Failed, store.open())
+        assertTrue(store.hasAccounts())
+    }
+
+    @Test
+    fun theFormRoundTrips() {
+        val accounts = listOf(
+            TotpAccount("1", "", "only a name", secret),
+            TotpAccount("2", "Café ☕", "", secret + secret, TotpAlgorithm.SHA512, 8, 60),
+        )
+        assertEquals(accounts, TotpVault.decode(TotpVault.encode(accounts)))
+        assertEquals(emptyList<TotpAccount>(), TotpVault.decode(TotpVault.encode(emptyList())))
+        assertThrows(Exception::class.java) { TotpVault.decode(byteArrayOf(0, 0, 0, 9)) }
+    }
+
+    @Test
+    fun settingsDefaultsAndChanges() {
+        assertEquals(TotpListStyle.HIDDEN, store.settings.style)
+        assertNull(store.settings.betaAcceptedAt)
+        store.settings.style = TotpListStyle.ROWS
+        store.settings.acceptBeta(1_765_000_000_000L)
+        // Another store over the same files reads them back.
+        val again = TotpStore(files, wrapper).settings
+        assertEquals(TotpListStyle.ROWS, again.style)
+        assertEquals(1_765_000_000_000L, again.betaAcceptedAt)
+        // A value it doesn't know gives the default.
+        files.map[TotpStore.SETTINGS_FILE] = "style=grid\nbeta=soon\n".toByteArray()
+        assertEquals(TotpListStyle.HIDDEN, again.style)
+        assertNull(again.betaAcceptedAt)
+        assertEquals(listOf("rows", "cards", "hidden"), TotpListStyle.entries.map { it.key })
+    }
+
+    @Test
+    fun folderFiles() {
+        val dir = folder.newFolder("totp")
+        val f = FolderFiles(dir)
+        assertNull(f.read("x"))
+        f.write("x", byteArrayOf(1, 2))
+        f.write("x", byteArrayOf(3))
+        assertArrayEquals(byteArrayOf(3), f.read("x"))
+        assertFalse(java.io.File(dir, "x.new").exists())
+        f.delete("x")
+        assertNull(f.read("x"))
+        // The folder is made when it isn't there.
+        val inner = FolderFiles(java.io.File(dir, "inner"))
+        inner.write("y", byteArrayOf(4))
+        assertArrayEquals(byteArrayOf(4), inner.read("y"))
+    }
+
+    @Test
+    fun aStoreOverRealFiles() {
+        val store = TotpStore(FolderFiles(folder.newFolder("real")), FakeWrapper())
+        val v = (store.open() as TotpStore.Opening.Open).vault
+        v.add(account("a"))
+        assertEquals(listOf("a"), (store.open() as TotpStore.Opening.Open).vault.list().map { it.id })
+    }
+}

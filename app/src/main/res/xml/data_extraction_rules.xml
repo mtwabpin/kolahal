@@ -5,6 +5,8 @@
     key-value data, the notification mirror and the log's marks; feeds.db is just a re-fetchable cache.
     The "logs" prefs held those marks before 0.5.8, and a backup from before still brings them. A transfer from your old phone to your new one, over a cable or
     Wi-Fi, carries those too: your scripts, todos, notes, reminders and feeds are in them.
+    The 2FA accounts (totp.TotpStore) are in no_backup/, which neither the cloud nor a transfer
+    copies, so no rule names them. Their key stays in this phone's Keystore, too.
 -->
 <data-extraction-rules>
     <cloud-backup>

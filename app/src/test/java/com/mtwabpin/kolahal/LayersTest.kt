@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:01]
+// LAST_UPDATED: [2026-12-09 Wed 02:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -38,6 +38,7 @@ class LayersTest {
         "documents",
         "usage",
         "assistant",
+        "totp",
     )
 
     /** Lines in [packages] that name something matching [above], outside comments. */

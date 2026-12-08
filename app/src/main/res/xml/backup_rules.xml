@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Auto Backup rules for Android 11 and lower; keep in sync with data_extraction_rules.xml. -->
+<!-- The 2FA accounts (totp.TotpStore) are in no_backup/, which no backup copies, so no rule names them. -->
 <full-backup-content>
     <exclude domain="database" path="kolahal.db" />
     <exclude domain="database" path="kolahal.db-journal" />
