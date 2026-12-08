@@ -1,17 +1,21 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:51]
+// LAST_UPDATED: [2026-12-09 Wed 00:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,9 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -39,12 +46,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.rememberShaderPreview
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import kotlinx.coroutines.delay
 
 /**
  * A few sample log lines in the theme's colors, with the shader of [code] over them
@@ -79,16 +88,21 @@ internal fun ShaderPreview(name: String, code: String, modifier: Modifier = Modi
 }
 
 /**
- * The shader of [code] over the whole window, over the theme's empty page, as home shows it with nothing on
+ * Shaders over the whole window, one at a time, over the theme's empty page, as home shows it with nothing on
  * it. A dialog of its own, over the sheet, from edge to edge: the shader draws behind the status and
- * navigation bars, which stay as home has them. It moves as the preview does ([rememberShaderPreview]), and a
- * touch reaches it as on home. A one-off shows itself as in the preview. Exit full screen, small at the bottom
- * end, and Back close it ([onClose]).
+ * navigation bars, which stay as home has them. It opens on [start], one of [rows], and a swipe left shows the
+ * next of them and a swipe right the one before, as the sheet's pager does ([SheetPager]). Only the one in front
+ * moves, as the preview does ([rememberShaderPreview]); during a swipe the one coming in is drawn still. A touch
+ * reaches it as on home. A one-off shows itself as in the preview. Its name shows small at the bottom start after
+ * it opens and after each swipe, then fades. Exit full screen, small at the bottom end, and Back close it
+ * ([onClose], with the name of the one shown).
  */
 @Composable
-internal fun ShaderFullScreen(name: String, code: String, onClose: () -> Unit) {
+internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (String) -> Unit) {
+    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == start }.coerceAtLeast(0)) { rows.size }
+    val close = { onClose(rows.getOrNull(pager.currentPage)?.name ?: start) }
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         DialogBars()
@@ -107,37 +121,70 @@ internal fun ShaderFullScreen(name: String, code: String, onClose: () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
+                // The window's ground, as under home.
+                .background(Term.bg)
                 .testTag(FULL_SCREEN_TAG)
         ) {
-            val look = rememberShaderPreview(name, code, rememberTtyGrid(), touches = true) ?: Modifier
-            Box(
+            SheetPager(pager, key = { rows[it].name }, modifier = Modifier.fillMaxSize()) { page ->
+                val row = rows[page]
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .testTag("$FULL_SCREEN_TAG ${row.name}")
+                ) {
+                    val look = rememberShaderPreview(
+                        row.name, row.code, rememberTtyGrid(), moves = page == pager.settledPage, touches = true,
+                    ) ?: Modifier
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Term.bg)
+                            .then(look)
+                            .page(marked = look != Modifier)
+                            // A picture: a screen reader has nothing to read here.
+                            .clearAndSetSemantics { }
+                    )
+                }
+            }
+            // The shown one's name, for a moment after it opens and after each swipe.
+            val shown = rows.getOrNull(pager.settledPage)
+            val name = remember { Animatable(1f) }
+            LaunchedEffect(shown?.name) {
+                name.snapTo(1f)
+                delay(NAME_SHOWN_MS)
+                name.animateTo(0f, tween(400))
+            }
+            if (shown != null) Box(
                 Modifier
-                    .fillMaxSize()
-                    // The window's ground, as under home.
-                    .background(Term.bg)
-                    .then(look)
-                    .page(marked = look != Modifier)
-                    // A picture: a screen reader has nothing to read here.
-                    .clearAndSetSemantics { }
-            )
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    // Clear of Exit full screen, at the height of its middle.
+                    .padding(start = 24.dp, end = 80.dp, bottom = 16.dp)
+                    .heightIn(min = 48.dp)
+                    .graphicsLayer { alpha = name.value },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(shown.title, style = MaterialTheme.typography.labelLarge, color = Term.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             val corner = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
             Labeled("Exit full screen", corner) {
-                FilledTonalIconButton(
-                    onClick = onClose,
+                IconButton(
+                    onClick = close,
                     shapes = IconButtonDefaults.shapes(),
-                    // Quiet, so the shader shows around it.
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
                     modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
-                ) { Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen") }
+                ) {
+                    // No ground of its own, so only the shader shows around it.
+                    Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen", tint = Term.fg.copy(alpha = 0.7f))
+                }
             }
         }
     }
 }
 
-/** The test tags of [ShaderFullScreen] and of its Exit full screen. */
+/** How long [ShaderFullScreen] shows the shader's name before it fades. */
+private const val NAME_SHOWN_MS = 1_500L
+
+/** The test tags of [ShaderFullScreen], of each of its pages (with the shader's name after a space), and of its Exit full screen. */
 internal const val FULL_SCREEN_TAG = "shader-full"
 internal const val FULL_SCREEN_EXIT_TAG = "shader-full-exit"
 

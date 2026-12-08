@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:51]
+// LAST_UPDATED: [2026-12-09 Wed 00:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -120,7 +120,11 @@ class ShadersScreenTest {
     private val fine =
         "// @name Mine\n// @description As it was\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
     private val broken = "uniform shader content;\nhalf4 main(float2 p) { return nope; }"
-    private val mine = listOf("zz-fine", "zz-broken")
+
+    // Still too, and after Mine in the sheet's order.
+    private val neighbour =
+        "// @name Mine too\n// @description Its neighbour\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
+    private val mine = listOf("zz-fine", "zz-fine2", "zz-broken")
 
     @Before
     fun setUp() {
@@ -1074,6 +1078,34 @@ class ShadersScreenTest {
             compose.onNodeWithText("From: you").assertExists()
             assertEquals(top, codeTop())
         }
+    }
+
+    /**
+     * In full screen a swipe left shows the next shader in the sheet's order, with its name, and the one before goes.
+     * Exit full screen returns to the sheet on the one shown.
+     */
+    @Test
+    fun aSwipeInFullScreenShowsTheNextAndTheSheetFollows() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        Shaders.save(app, "zz-fine2", neighbour)
+        show()
+        openSheet("zz-fine", "Mine")
+        compose.onNodeWithTag("shader-full-screen").performClick()
+        compose.waitForNode(hasTestTag("$FULL_SCREEN_TAG zz-fine"))
+        val inFull = hasAnyAncestor(hasTestTag(FULL_SCREEN_TAG))
+        compose.onNode(hasText("Mine") and inFull).assertExists()
+        compose.onNodeWithTag(FULL_SCREEN_TAG).performTouchInput { swipeLeft() }
+        compose.waitForNode(hasTestTag("$FULL_SCREEN_TAG zz-fine2"))
+        compose.waitFor("the first one stays") {
+            compose.onAllNodesWithTag("$FULL_SCREEN_TAG zz-fine").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(hasText("Mine too") and inFull).assertExists()
+        compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
+        compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
+        val onSheet = hasAnyAncestor(hasTestTag("shader-pager"))
+        compose.waitForNode(hasText("Its neighbour") and onSheet)
+        compose.onAllNodes(hasText("As it was") and onSheet).assertCountEquals(0)
     }
 
     /** One that was turned off has no preview, and no full screen either. */

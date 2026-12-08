@@ -117,8 +117,8 @@ nothing while the screen is still.
 
 On the **Shaders** tab, a tap turns one on. Its details (ⓘ) have a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.
-The full screen button beside the eye shows the shader alone over the whole screen, as on an empty home. Tap the button
-in the bottom corner, or go back, to return to its details.
+The full screen button beside the eye shows the shader alone over the whole screen, as on an empty home: swipe left or
+right for the others. Tap the button in the bottom corner, or go back, to return to the details of the one shown.
 
 ## What it works well over
 

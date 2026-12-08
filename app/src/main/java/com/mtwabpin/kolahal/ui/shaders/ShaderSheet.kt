@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:51]
+// LAST_UPDATED: [2026-12-09 Wed 00:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -116,8 +116,9 @@ import kotlinx.coroutines.launch
  *   page: [ShaderPage.play]) and Edit (its code in the editor, [onEdit]). They are the shown shader's.
  * - A preview, which stays in place over the rest where there is room, then Check (does it
  *   compile, and which uniforms Kolahal sets), Share, and Save to folder (a copy in the script folder). Holding the eye shows home with the shader, in
- *   use or not ([onPeek]). Full screen, beside the eye, shows the shader alone over the whole window ([ShaderFullScreen]);
- *   the sheet stays under it as it was.
+ *   use or not ([onPeek]). Full screen, beside the eye, shows the shader alone over the whole window ([ShaderFullScreen]),
+ *   where left and right swipe to the others that can be drawn, in the same order. The sheet stays under it as it was,
+ *   and shows the one full screen ends on.
  * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
  * - Set as wallpaper, for one that can be ([WallpaperChoice]). Under it, with Lab's pictures on ([onPicture] not null),
  *   Make a picture: a still picture of it, to save or set as the wallpaper.
@@ -156,6 +157,9 @@ internal fun ShaderSheet(
         val current by rememberUpdatedState(rows)
         // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
         val opened = remember { mutableStateMapOf<String, Boolean>() }
+        // The shader full screen opened on, over the sheet, which keeps its place and scroll under it.
+        var full by rememberSaveable { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
         OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.name) } }
         SheetPager(
             pager,
@@ -166,8 +170,19 @@ internal fun ShaderSheet(
         ) { page ->
             ShaderDetails(
                 rows[page], placeOf(page, rows.size), wallpaper, problems[rows[page].name], actions,
-                front = page == pager.settledPage, shown, onAskNotifications, onPeek, onDismiss, opened, onPicture,
+                // Under full screen, nothing here moves.
+                front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, onDismiss, opened, onPicture,
+                onFullScreen = { full = rows[page].name },
             )
+        }
+        full?.let { start ->
+            val drawn = remember(rows, problems) { rows.filter { canDraw(it, problems[it.name]) } }
+            if (drawn.isNotEmpty()) ShaderFullScreen(drawn, start, onClose = { name ->
+                full = null
+                // The sheet shows the one full screen ended on, at once.
+                val page = rows.indexOfFirst { it.name == name }
+                if (page >= 0 && page != pager.currentPage) scope.launch { pager.scrollToPage(page) }
+            })
         }
     }
 }
@@ -297,7 +312,13 @@ private fun ShaderFoot(
     }
 }
 
-/** One shader's page of the sheet. Only the one in [front] moves, and its preview is the only one that may. */
+/** Whether shader [row] can be drawn: its preview and full screen show. [problem]: why it couldn't be used. */
+private fun canDraw(row: ShaderRow, problem: String?) = Shaders.supported && !row.turnedOff && problem == null
+
+/**
+ * One shader's page of the sheet. Only the one in [front] moves, and its preview is the only one that may.
+ * [onFullScreen]: Full screen was tapped.
+ */
 @Composable
 private fun ShaderDetails(
     row: ShaderRow,
@@ -312,15 +333,14 @@ private fun ShaderDetails(
     onDismiss: () -> Unit,
     opened: MutableMap<String, Boolean>,
     onPicture: ((String) -> Unit)?,
+    onFullScreen: () -> Unit,
 ) {
     var confirmReplace by remember(row.name) { mutableStateOf(false) }
-    // The shader over the whole window, over the sheet, which keeps its place and scroll under it.
-    var full by rememberSaveable(row.name) { mutableStateOf(false) }
     // Checked again only when asked: a changed file has no result yet.
     var check by remember(row.name, row.code) { mutableStateOf<Shaders.Check?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val drawable = Shaders.supported && !row.turnedOff && problem == null
+    val drawable = canDraw(row, problem)
 
     // The preview stays in place while what is under it scrolls: what one changes there shows in it. Where the
     // sheet hasn't room for both, such as on a phone on its side, it scrolls too. The room without the keyboard
@@ -346,7 +366,7 @@ private fun ShaderDetails(
             if (drawable) LabeledIconButton(
                 R.drawable.ic_fullscreen,
                 "Full screen",
-                onClick = { full = true },
+                onClick = onFullScreen,
                 modifier = Modifier.testTag("shader-full-screen"),
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -469,8 +489,6 @@ private fun ShaderDetails(
       }
       }
     }
-
-    if (full && drawable) ShaderFullScreen(row.name, row.code, onClose = { full = false })
 
     val latest = row.latest
     if (confirmReplace && latest != null) {
