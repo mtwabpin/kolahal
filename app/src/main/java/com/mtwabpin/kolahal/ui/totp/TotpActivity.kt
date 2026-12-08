@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:38]
+// LAST_UPDATED: [2026-12-09 Wed 02:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,9 +55,10 @@ import java.util.concurrent.Executors
  * 3. Locked, and the unlock prompt at once ([TotpUnlock]). Right after the unlock it opens the
  *    accounts once ([TotpStore.open]); what went wrong shows on the locked page.
  *
- * It locks again ([TotpLock]) when it comes back after more than a minute away, at once when the
- * phone's screen turns off, and when the window closes. Locking wipes the vault key and drops every
- * account, code and file in memory; the window asks for the unlock again when it is in front.
+ * It locks again ([TotpLock]) a minute after it is left, even before it comes back ([awayJob]), at
+ * once when the phone's screen turns off, and when the window closes. Locking wipes the vault key and
+ * drops every account, code and file in memory; the window asks for the unlock again when it is in
+ * front.
  *
  * The accounts and the settings are read and written one at a time, in order, on a thread of their
  * own ([disk]); the Aegis files' scrypt runs on [Dispatchers.Default], and Cancel or a lock stops it
@@ -72,6 +74,13 @@ class TotpActivity : WindowActivity() {
     private val disk = diskThread.asCoroutineDispatcher()
 
     private var lock = TotpLock()
+
+    /**
+     * While the window is left unlocked: locks it when the time away runs out ([TotpLock.locksIn]),
+     * so the key and the accounts don't stay in memory until it comes back. [onStart] cancels it.
+     * Its delay doesn't count deep sleep, but the screen is off then, which locks at once.
+     */
+    private var awayJob: Job? = null
 
     /** The opened accounts, while unlocked. */
     private var vault: TotpVault? = null
@@ -153,6 +162,8 @@ class TotpActivity : WindowActivity() {
 
     override fun onStart() {
         super.onStart()
+        awayJob?.cancel()
+        awayJob = null
         applyLock(lock.start(SystemClock.elapsedRealtime()))
     }
 
@@ -164,6 +175,7 @@ class TotpActivity : WindowActivity() {
     override fun onStop() {
         super.onStop()
         lock = lock.stop(SystemClock.elapsedRealtime())
+        lockWhenAway()
         // Locked and left without a prompt: ask again on coming back.
         if (!prompting && vault == null) promptWhenShown = true
     }
@@ -279,6 +291,8 @@ class TotpActivity : WindowActivity() {
                     notUnlocked = 0
                     vault = opened.vault
                     lock = next
+                    // Left while it opened: the time away runs from now.
+                    lockWhenAway()
                     ui.accounts = null
                     ui.phase = TotpPhase.Open
                     reload()
@@ -295,6 +309,18 @@ class TotpActivity : WindowActivity() {
                 }
                 TotpStore.Opening.Failed -> ui.phase = TotpPhase.Locked(opened.message, unlock = "Try again", startOver = true)
             }
+        }
+    }
+
+    /** While left unlocked, locks when the time away runs out ([awayJob]). */
+    private fun lockWhenAway() {
+        val wait = lock.locksIn(SystemClock.elapsedRealtime()) ?: return
+        awayJob?.cancel()
+        awayJob = lifecycleScope.launch {
+            delay(wait)
+            applyLock(lock.at(SystemClock.elapsedRealtime()))
+            // Woken a little early: wait for the rest.
+            lockWhenAway()
         }
     }
 

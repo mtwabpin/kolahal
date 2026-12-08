@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:38]
+// LAST_UPDATED: [2026-12-09 Wed 02:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -7,8 +7,9 @@ package com.mtwabpin.kolahal.totp
  * `SystemClock.elapsedRealtime()`, which keeps counting while the phone sleeps and doesn't move when
  * the clock is set.
  * - It is locked when the screen opens, and [unlock] opens it after the screen lock was confirmed.
- * - It locks again when the screen comes back after more than [AWAY_MS] away (stopped), and at once
- *   when the phone's screen turns off.
+ * - It locks again after more than [AWAY_MS] away (stopped): the screen locks it then ([locksIn],
+ *   [at]), and checks again when it comes back ([start]). It locks at once when the phone's screen
+ *   turns off.
  *
  * When it turns locked, the screen wipes the vault key ([TotpVault.lock]) and hides the codes.
  */
@@ -49,6 +50,18 @@ class TotpLock private constructor(
         else -> TotpLock(true, null)
     }
 
+    /**
+     * How long from [now] until the time away runs out and [at] locks, in milliseconds; 0 when it
+     * has. Null when no time runs: it is locked, or it shows.
+     */
+    fun locksIn(now: Long): Long? {
+        val stopped = stoppedAt ?: return null
+        return if (unlocked) (stopped + AWAY_MS + 1 - now).coerceAtLeast(0) else null
+    }
+
+    /** At [now], while away: locked when it was away for more than [AWAY_MS], else as it is. */
+    fun at(now: Long) = if (stoppedAt != null && now - stoppedAt > AWAY_MS) TotpLock() else this
+
     /** The phone's screen turned off: locked at once. */
     fun screenOff() = TotpLock()
 
@@ -59,7 +72,7 @@ class TotpLock private constructor(
     override fun toString() = if (unlocked) "TotpLock(unlocked, stoppedAt=$stoppedAt)" else "TotpLock(locked)"
 
     companion object {
-        /** How long the screen may be away and still show codes when it comes back. */
+        /** How long the screen may be away and still show codes when it comes back: the one limit, for [start] and [locksIn]. */
         const val AWAY_MS = 60_000L
     }
 }

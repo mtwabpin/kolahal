@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:38]
+// LAST_UPDATED: [2026-12-09 Wed 02:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,6 +80,29 @@ class TotpLockTest {
     fun openedWithTheScreenOff() {
         assertTrue(TotpLock().opened(5_000, started = false, screenOn = false).locked)
         assertTrue(TotpLock().opened(5_000, started = true, screenOn = false).locked)
+    }
+
+    /** While away, the time left until it locks, and the lock when that time is up. */
+    @Test
+    fun theTimeAwayRunsOutWithoutComingBack() {
+        val away = unlocked.stop(1_000)
+        assertEquals(TotpLock.AWAY_MS + 1, away.locksIn(1_000))
+        assertEquals(1L, away.locksIn(61_000))
+        assertEquals(0L, away.locksIn(61_001))
+        assertEquals(0L, away.locksIn(100_000))
+        // Not yet: as it is.
+        assertEquals(away, away.at(61_000))
+        assertTrue(away.at(61_000).unlocked)
+        // At the time it gives, locked: the same as coming back then.
+        assertTrue(away.at(1_000 + away.locksIn(1_000)!!).locked)
+        assertTrue(away.start(61_001).locked)
+        // No time runs while it shows or is locked.
+        assertNull(unlocked.locksIn(1_000))
+        assertNull(TotpLock().locksIn(1_000))
+        assertNull(away.screenOff().locksIn(1_000))
+        assertEquals(unlocked, unlocked.at(1_000_000))
+        // Left while the accounts opened: from the moment they opened.
+        assertEquals(TotpLock.AWAY_MS + 1, TotpLock().opened(5_000, started = false, screenOn = true).locksIn(5_000))
     }
 
     @Test

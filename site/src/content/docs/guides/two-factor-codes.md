@@ -30,7 +30,7 @@ the PIN, pattern or password.
 The codes lock again:
 
 - when the phone's screen turns off
-- when you come back after more than a minute away
+- a minute after you leave the window
 - when the window closes
 
 The window is secure: screenshots show nothing, and its card in Recents is blank.
