@@ -1,0 +1,215 @@
+{
+    "version": 1,
+    "header": {
+        "slots": null,
+        "params": null
+    },
+    "db": {
+        "version": 3,
+        "entries": [
+            {
+                "type": "totp",
+                "uuid": "247092fb-0637-4ecd-8fcb-e80c6487fd63",
+                "name": "alice@example.com",
+                "issuer": "Example",
+                "note": "Work",
+                "favorite": true,
+                "icon": null,
+                "info": {
+                    "secret": "JBSWY3DPEHPK3PXP",
+                    "algo": "SHA1",
+                    "digits": 6,
+                    "period": 30
+                },
+                "groups": [
+                    "930f5184-0018-46d0-b7c2-da7d052343b3"
+                ]
+            },
+            {
+                "type": "totp",
+                "uuid": "e2f7479a-474a-4ab2-a266-ad89a6c1d74c",
+                "name": "bob",
+                "issuer": "Kolahal Test",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "gezd gnbv gy3t qojq gezd gnbv gy3t qojq",
+                    "algo": "SHA256",
+                    "digits": 8,
+                    "period": 60
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "7b5e7282-9baf-4d1a-b5df-fea07c965cb6",
+                "name": "carol",
+                "issuer": "Padded",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "NNXWYYLIMFWC24DBMQ======",
+                    "algo": "SHA512",
+                    "digits": 7,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "c0492ce6-9e47-49bd-acb1-b6879bede65b",
+                "name": "dave",
+                "issuer": "Old",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "MZXW6YTBOI",
+                    "algo": "MD5",
+                    "digits": 6,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "hotp",
+                "uuid": "5e1134d1-0f6c-4103-9fea-b8c824ab3af4",
+                "name": "erin",
+                "issuer": "Counter",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "KRSXG5DTMVRXEZLU",
+                    "algo": "SHA1",
+                    "digits": 6,
+                    "counter": 3
+                },
+                "groups": []
+            },
+            {
+                "type": "steam",
+                "uuid": "e8f20fe5-7670-4429-bc18-6c8a30aee062",
+                "name": "frank",
+                "issuer": "Steam",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "ONSWG4TFOQ",
+                    "algo": "SHA1",
+                    "digits": 5,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "motp",
+                "uuid": "1a12418a-9c2b-440a-868d-0f3403f85287",
+                "name": "grace",
+                "issuer": "MOTP",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "MFRGGZDFMZTWQ2LK",
+                    "algo": "MD5",
+                    "digits": 6,
+                    "period": 10,
+                    "pin": "1234"
+                },
+                "groups": []
+            },
+            {
+                "type": "yandex",
+                "uuid": "14d74c25-42c9-4280-9e47-284a174ef30d",
+                "name": "heidi",
+                "issuer": "Yandex",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "MFRGGZDFMZTWQ2LKNNWG23TP",
+                    "algo": "SHA256",
+                    "digits": 8,
+                    "period": 30,
+                    "pin": "5678"
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "a4df31e0-cdca-4d6f-b1e3-13e52d3195d7",
+                "name": "ivan",
+                "issuer": "TooLong",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "JBSWY3DPEHPK3PXP",
+                    "algo": "SHA1",
+                    "digits": 10,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "02944edd-3760-44f3-a267-e5caf4ef12d4",
+                "name": "judy",
+                "issuer": "Broken",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "NOT-BASE32!",
+                    "algo": "SHA1",
+                    "digits": 6,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "211099bd-ce18-4d73-acc3-9546e87c4771",
+                "name": "mallory",
+                "issuer": "Empty",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "",
+                    "algo": "SHA1",
+                    "digits": 6,
+                    "period": 30
+                },
+                "groups": []
+            },
+            {
+                "type": "totp",
+                "uuid": "fa9a1a6b-2b1d-4b33-9839-5ac3e1973124",
+                "name": "oscar",
+                "issuer": "Odd",
+                "note": "",
+                "favorite": false,
+                "icon": null,
+                "info": {
+                    "secret": "JBSWY3DPEHPK3PXP",
+                    "algo": "SHA224",
+                    "digits": 6,
+                    "period": 30
+                },
+                "groups": []
+            }
+        ],
+        "groups": [
+            {
+                "uuid": "930f5184-0018-46d0-b7c2-da7d052343b3",
+                "name": "Personal"
+            }
+        ],
+        "icons_optimized": true
+    }
+}
