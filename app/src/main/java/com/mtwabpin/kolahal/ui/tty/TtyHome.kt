@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// LAST_UPDATED: [2026-12-09 Wed 01:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LogArea
 import com.mtwabpin.kolahal.ui.home.rememberNoticeRoom
 import com.mtwabpin.kolahal.ui.home.pinchToZoomFont
+import com.mtwabpin.kolahal.ui.home.swipeDownOnStillLog
 import com.mtwabpin.kolahal.ui.home.rememberFontSizeToast
 import com.mtwabpin.kolahal.ui.home.rememberLineSwipes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -252,6 +253,7 @@ internal fun TtyHome(
                     val noticeText = held.text
                     val noticeUndo = held.undo
                     val room = rememberNoticeRoom(noticeShown)
+                    val swipeDown = rememberUpdatedState<() -> Unit> { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) }
                     val logModifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - selectorFade.floatValue }
@@ -259,6 +261,8 @@ internal fun TtyHome(
                         .testTag("log")
                         .then(room.modifier)
                         .then(pinch)
+                        // A swipe down on a log too short to scroll runs gesture.swipe-down, as on the header and the prompt.
+                        .then(if (preview) Modifier else Modifier.swipeDownOnStillLog(state.scroll.list, swipeDown))
                         .pointerInput(doubleTapOn) {
                             detectTapGestures(
                                 onDoubleTap = if (doubleTapOn) { _ -> calls.onGesture(Keys.GESTURE_DOUBLE_TAP) } else null,

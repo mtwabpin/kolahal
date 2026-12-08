@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-09 Wed 01:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -138,7 +138,7 @@ object SettingTitles {
         "search.url" to "Custom search URL",
         "gesture.double-tap" to "Double-tap empty space",
         "gesture.prompt-double-tap" to "Double-tap the prompt",
-        "gesture.swipe-down" to "Swipe down on the header or the prompt",
+        "gesture.swipe-down" to "Swipe down on the header, the prompt or an empty log",
         "gesture.swipe-up" to "Swipe up on the prompt",
         "feeds.log" to "Show new items in the log",
         "feeds.log-lines" to "Items per feed per refresh",

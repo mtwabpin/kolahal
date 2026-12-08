@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 23:45]
+// LAST_UPDATED: [2026-12-09 Wed 01:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -998,7 +998,7 @@ object Keys {
     val GESTURE_SWIPE_DOWN = ConfigKey.Text(
         "gesture.swipe-down",
         "shade",
-        "Swipe down on the header or the prompt: $GESTURE_ACTIONS, quick or none"
+        "Swipe down on the header, the prompt or an empty log: $GESTURE_ACTIONS, quick or none"
     )
     val GESTURE_SWIPE_UP = ConfigKey.Text(
         "gesture.swipe-up",

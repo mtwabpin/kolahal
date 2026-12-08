@@ -21,7 +21,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- update install: hands a new release to Android's installer. Not in the Play build. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Swipe down on the header or the prompt opens the notification shade. -->
+    <!-- Swipe down on the header, the prompt or an empty log opens the notification shade. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Lets the default launcher see the Android 15+ private space profile. -->
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />

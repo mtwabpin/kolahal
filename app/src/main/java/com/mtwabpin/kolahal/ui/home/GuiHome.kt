@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-09 Wed 01:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -38,12 +38,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -104,6 +106,7 @@ import com.mtwabpin.kolahal.ui.tty.rememberShaderMeta
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import com.mtwabpin.kolahal.ui.tty.rememberTtyShader
@@ -319,6 +322,7 @@ internal fun GuiHome(
                 val noticeText = held.text
                 val noticeUndo = held.undo
                 val room = rememberNoticeRoom(noticeShown)
+                val swipeDown = rememberUpdatedState<() -> Unit> { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) }
                 // The log's list: it fades out while the app selector is open, and taps on its
                 // empty space bring up the keyboard. Double taps are detected only when a
                 // double-tap gesture is set, because waiting for one delays every tap.
@@ -332,6 +336,8 @@ internal fun GuiHome(
                     .testTag("log")
                     .then(room.modifier)
                     .then(pinch)
+                    // A swipe down on a log too short to scroll runs gesture.swipe-down, as on the header and the prompt.
+                    .then(if (preview) Modifier else Modifier.swipeDownOnStillLog(state.scroll.list, swipeDown))
                     .pointerInput(doubleTapOn) {
                         detectTapGestures(
                             onDoubleTap = if (doubleTapOn) { _ -> calls.onGesture(Keys.GESTURE_DOUBLE_TAP) } else null,
@@ -654,5 +660,30 @@ internal fun Modifier.pinchToZoomFont(onChange: (Int) -> Unit, onEnd: (from: Int
                 }
             } while (event.changes.any { it.pressed })
             if (changed && Term.fontSize != before) onEnd(before, Term.fontSize)
+        }
+    }
+
+/**
+ * A swipe down on a log that can't scroll (empty, or all of it on screen) runs [onDown], the `gesture.swipe-down`
+ * action. The swipe is one finger, mostly downward and longer than 48 dp, as on the prompt ([promptSwipes]). A log
+ * that can scroll keeps the swipe for scrolling. It only watches the touches in the Initial pass and consumes none,
+ * so the list, the line swipes, the taps, the pinch and the page swipes get them as before.
+ */
+internal fun Modifier.swipeDownOnStillLog(list: LazyListState, onDown: State<() -> Unit>) =
+    pointerInput(list, onDown) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // Decided as the finger goes down, before the list moves.
+            val still = !list.canScrollForward && !list.canScrollBackward
+            var end = down.position
+            var fingers = 1
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                fingers = maxOf(fingers, event.changes.count { it.pressed })
+                event.changes.firstOrNull { it.id == down.id }?.let { end = it.position }
+            } while (event.changes.any { it.pressed })
+            val dy = end.y - down.position.y
+            val dx = abs(end.x - down.position.x)
+            if (still && fingers == 1 && dy > 48.dp.toPx() && dy > 2 * dx) onDown.value()
         }
     }

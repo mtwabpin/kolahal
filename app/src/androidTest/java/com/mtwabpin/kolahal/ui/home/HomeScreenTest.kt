@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:08]
+// LAST_UPDATED: [2026-12-09 Wed 01:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -770,6 +770,50 @@ class HomeScreenTest {
         compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_DOWN, "none") }
         compose.waitForIdle()
         swipe(down = true)
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(1, count())
+    }
+
+    /**
+     * gesture.swipe-down runs on the log too, while it can't scroll: on an empty log (after `fresh` here) a swipe
+     * down runs it, set to none it runs nothing, and on a log long enough to scroll the swipe scrolls instead.
+     */
+    @Test
+    fun swipeDownOnALogThatCantScrollRunsTheSwipeDownGesture() {
+        val logs = LogRepository.get(app)
+        val mark = "log swiped down ${System.nanoTime()}"
+        // A command, not the shade: the test can't see the shade, and must not leave it open.
+        config.set(Keys.GESTURE_SWIPE_DOWN, "echo $mark")
+        // An empty log, as after fresh. The rule puts the hidden lines back after.
+        logs.hideScreen()
+        val vm = show(360.dp, 700.dp)
+        compose.waitUntil(5_000) { vm.rowsLoaded.value && vm.rows.value.isEmpty() }
+        compose.waitForIdle()
+        // Wider than the 80 lines added below, so the first mark stays in view.
+        fun count() = logs.recent(200).count { it.text == mark }
+        fun swipe() = compose.onNodeWithTag("log").performTouchInput {
+            swipeDown(startY = top + 8.dp.toPx(), endY = top + 128.dp.toPx(), durationMillis = 200)
+        }
+
+        swipe()
+        compose.waitUntil(5_000) { count() == 1 }
+
+        // None: nothing runs.
+        compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_DOWN, "none") }
+        compose.waitForIdle()
+        swipe()
+        compose.waitForIdle()
+        Thread.sleep(500)
+        assertEquals(1, count())
+
+        // A log that scrolls keeps the swipe.
+        compose.runOnIdle { config.set(Keys.GESTURE_SWIPE_DOWN, "echo $mark") }
+        val token = "long log ${System.nanoTime()}"
+        repeat(80) { logs.add(LogKind.OUTPUT, "$token $it") }
+        compose.waitUntil(5_000) { vm.rows.value.size >= 80 }
+        compose.waitForIdle()
+        swipe()
         compose.waitForIdle()
         Thread.sleep(500)
         assertEquals(1, count())
