@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 11:23]
+// LAST_UPDATED: [2026-12-09 Wed 00:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -54,6 +54,7 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -81,6 +82,7 @@ import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderOverApps
@@ -114,7 +116,8 @@ import kotlinx.coroutines.launch
  *   page: [ShaderPage.play]) and Edit (its code in the editor, [onEdit]). They are the shown shader's.
  * - A preview, which stays in place over the rest where there is room, then Check (does it
  *   compile, and which uniforms Kolahal sets), Share, and Save to folder (a copy in the script folder). Holding the eye shows home with the shader, in
- *   use or not ([onPeek]).
+ *   use or not ([onPeek]). Full screen, beside the eye, shows the shader alone over the whole window ([ShaderFullScreen]);
+ *   the sheet stays under it as it was.
  * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
  * - Set as wallpaper, for one that can be ([WallpaperChoice]). Under it, with Lab's pictures on ([onPicture] not null),
  *   Make a picture: a still picture of it, to save or set as the wallpaper.
@@ -311,6 +314,8 @@ private fun ShaderDetails(
     onPicture: ((String) -> Unit)?,
 ) {
     var confirmReplace by remember(row.name) { mutableStateOf(false) }
+    // The shader over the whole window, over the sheet, which keeps its place and scroll under it.
+    var full by rememberSaveable(row.name) { mutableStateOf(false) }
     // Checked again only when asked: a changed file has no result yet.
     var check by remember(row.name, row.code) { mutableStateOf<Shaders.Check?>(null) }
     val scope = rememberCoroutineScope()
@@ -338,6 +343,13 @@ private fun ShaderDetails(
                 Text(row.title, style = MaterialTheme.typography.headlineSmall)
                 SheetPlace(place)
             }
+            if (drawable) LabeledIconButton(
+                R.drawable.ic_fullscreen,
+                "Full screen",
+                onClick = { full = true },
+                modifier = Modifier.testTag("shader-full-screen"),
+                tint = MaterialTheme.colorScheme.primary,
+            )
             // A message of the page would be behind the sheet.
             if (drawable) PeekButton(
                 onHold = { holding -> onPeek(row.name.takeIf { holding }) },
@@ -457,6 +469,8 @@ private fun ShaderDetails(
       }
       }
     }
+
+    if (full && drawable) ShaderFullScreen(row.name, row.code, onClose = { full = false })
 
     val latest = row.latest
     if (confirmReplace && latest != null) {

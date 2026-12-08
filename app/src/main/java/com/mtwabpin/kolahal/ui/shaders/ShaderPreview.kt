@@ -1,28 +1,46 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:07]
+// LAST_UPDATED: [2026-12-09 Wed 00:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.rememberShaderPreview
@@ -59,6 +77,69 @@ internal fun ShaderPreview(name: String, code: String, modifier: Modifier = Modi
         }
     }
 }
+
+/**
+ * The shader of [code] over the whole window, over the theme's empty page, as home shows it with nothing on
+ * it. A dialog of its own, over the sheet, from edge to edge: the shader draws behind the status and
+ * navigation bars, which stay as home has them. It moves as the preview does ([rememberShaderPreview]), and a
+ * touch reaches it as on home. A one-off shows itself as in the preview. Exit full screen, small at the bottom
+ * end, and Back close it ([onClose]).
+ */
+@Composable
+internal fun ShaderFullScreen(name: String, code: String, onClose: () -> Unit) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        DialogBars()
+        // The bars' icons as home has them: dark on a light theme.
+        val view = LocalView.current
+        DisposableEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                val light = Term.bg.luminance() > 0.5f
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+            onDispose { }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .testTag(FULL_SCREEN_TAG)
+        ) {
+            val look = rememberShaderPreview(name, code, rememberTtyGrid(), touches = true) ?: Modifier
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // The window's ground, as under home.
+                    .background(Term.bg)
+                    .then(look)
+                    .page(marked = look != Modifier)
+                    // A picture: a screen reader has nothing to read here.
+                    .clearAndSetSemantics { }
+            )
+            val corner = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
+            Labeled("Exit full screen", corner) {
+                FilledTonalIconButton(
+                    onClick = onClose,
+                    shapes = IconButtonDefaults.shapes(),
+                    // Quiet, so the shader shows around it.
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
+                ) { Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen") }
+            }
+        }
+    }
+}
+
+/** The test tags of [ShaderFullScreen] and of its Exit full screen. */
+internal const val FULL_SCREEN_TAG = "shader-full"
+internal const val FULL_SCREEN_EXIT_TAG = "shader-full-exit"
 
 /**
  * The whole screen with the shader of [code] over it, small: [width] wide, in the window's proportions

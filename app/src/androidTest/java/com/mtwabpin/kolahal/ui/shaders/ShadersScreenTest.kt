@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 11:23]
+// LAST_UPDATED: [2026-12-09 Wed 00:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -1041,6 +1042,51 @@ class ShadersScreenTest {
         eye.performTouchInput { up() }
         compose.waitFor("home is still shown") { peek.value == null }
         assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+    }
+
+    /**
+     * Full screen shows the shader alone over the whole window, behind the bars too, so nothing of the sheet shows.
+     * Exit full screen, then Back, each return to the sheet as it was: the same shader, scrolled as far.
+     */
+    @Test
+    fun fullScreenShowsItAloneAndReturns() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        show()
+        openSheet("zz-fine", "Mine")
+        compose.onNodeWithText("Code").performScrollTo()
+        compose.waitForIdle()
+        fun codeTop() = compose.onNodeWithText("Code").fetchSemanticsNode().boundsInRoot.top
+        val top = codeTop()
+        val window = app.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        for (back in listOf(false, true)) {
+            compose.onNodeWithTag("shader-full-screen").performClick()
+            compose.waitForNode(hasTestTag(FULL_SCREEN_TAG))
+            val full = compose.onNodeWithTag(FULL_SCREEN_TAG).fetchSemanticsNode().size
+            assertEquals(window.width(), full.width)
+            assertEquals(window.height(), full.height)
+            compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
+            if (back) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            else compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
+            compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
+            // Back closes full screen only: the sheet stays.
+            compose.onNodeWithTag("shader-pager").assertExists()
+            compose.onNodeWithText("From: you").assertExists()
+            assertEquals(top, codeTop())
+        }
+    }
+
+    /** One that was turned off has no preview, and no full screen either. */
+    @Test
+    fun oneThatWasTurnedOffHasNoFullScreen() {
+        needsAndroid13()
+        Shaders.save(app, "zz-fine", fine)
+        ShaderSafety.get(app).trip(ShaderSafety.id("zz-fine", fine), "the GPU takes 60 ms")
+        show()
+        openSheet("zz-fine", "Mine")
+        assertTrue(compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isEmpty())
+        compose.onAllNodesWithTag("shader-full-screen").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Full screen").assertCountEquals(0)
     }
 
     @Test

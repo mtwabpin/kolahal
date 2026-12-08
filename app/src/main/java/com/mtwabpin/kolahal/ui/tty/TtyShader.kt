@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-09 Wed 00:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -273,14 +273,17 @@ private fun Modifier.shaderEffect(
  *
  * [minute]: a count that changes each minute (a card's clock tick). A still shader that declares `date` is
  * drawn again when it changes, so a scene follows the hour as on home ([FollowDate]) without a frame of its own.
+ *
+ * [touches]: a touch reaches it as on home, under `screen.shader-touch` ([rememberShaderTouch]), and keeps a
+ * moving one moving. The hold with two fingers does nothing here: the shader isn't on.
  */
 @Composable
 internal fun rememberShaderPreview(
     name: String, code: String, grid: TtyGrid, cols: Int = 0, left: Int = 0, moves: Boolean = true, over: OverShader? = null,
-    minute: Long? = null,
+    minute: Long? = null, touches: Boolean = false,
 ): Modifier? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return previewLayer(name, code, grid, cols, left, moves, over, minute)
+    return previewLayer(name, code, grid, cols, left, moves, over, minute, touches)
 }
 
 /**
@@ -313,6 +316,7 @@ internal fun rememberPeekShader(name: String, grid: TtyGrid, cols: Int = 0, left
 @Composable
 private fun previewLayer(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long? = null,
+    touches: Boolean = false,
 ): Modifier? {
     if (rememberScreenReader()) return null
     val loaded by produceState<LoadedShader?>(null, name, code) {
@@ -320,9 +324,13 @@ private fun previewLayer(
     }
     val shader = loaded ?: return null
     val touch = remember(shader) { ShaderTouch() }
+    // Without touches it is drawn as it always was here; with them, as home draws it.
+    val touchOn = if (touches) rememberShaderTouch() else true
+    // Turned off, the last touch goes, as on home.
+    if (touches) LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // A one-off shader shows what it is at a moment in the middle, until it moves: again and again here.
     val clock = remember(shader) { ShaderTime().apply { seconds = (shader.meta.once ?: 0f) * 0.4f } }
-    if (shader.meta.animated && moves) AnimateShader(shader, clock, touch)
+    if (shader.meta.animated && moves) AnimateShader(shader, clock, touch, touchOn = touchOn)
     if (shader.meta.tilt && moves) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader)
@@ -333,7 +341,16 @@ private fun previewLayer(
     val day = remember(shader) { ShaderDay() }
     if (minute != null) SideEffect { day.minute = minute.toInt() }
     if (over != null) DrawOverShader(over, shader.meta)
-    return (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null })
+    val look = (over?.surface ?: Modifier).shaderEffect(inputs, clock, touch, battery, corner, day.takeIf { minute != null }, touchOn = touchOn)
+    if (!touches) return look
+    return look.pointerInput(shader, touchOn) {
+        watchTouches(
+            // Off, a touch only says that someone is looking: the shader gets neither where nor when.
+            onTouch = { if (touchOn) touch.at(it, clock.seconds) else touch.seen() },
+            onPress = { if (touchOn) touch.pressed = it },
+            onHold = { },
+        )
+    }
 }
 
 /** Kolahal's own shaders compiled for cards ([rememberShaderStill]), kept apart so a card never pushes home's out of [loadedShaders]. */
