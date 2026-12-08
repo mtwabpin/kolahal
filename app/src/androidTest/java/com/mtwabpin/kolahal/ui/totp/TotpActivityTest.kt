@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import com.mtwabpin.kolahal.totp.TotpUnlock
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
@@ -53,12 +55,16 @@ class TotpActivityTest {
         if (old != null) settings.writeBytes(old) else settings.delete()
     }
 
-    /** First the beta notice; once accepted, without a screen lock, the window asks for one. The window is secure. */
+    /**
+     * First the beta notice; once accepted, without a screen lock, the window asks for one. The window
+     * is secure, and autofill services are offered nothing in it.
+     */
     @Test
     fun withoutAScreenLockItAsksForOne() {
         ActivityScenario.launch(TotpActivity::class.java).use { scenario ->
             scenario.onActivity {
                 assertTrue((it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+                assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, it.window.decorView.importantForAutofill)
             }
             compose.waitForText(BETA_TITLE)
             compose.onNodeWithText("I understand").performClick()

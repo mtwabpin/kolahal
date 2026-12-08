@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 02:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -99,7 +102,11 @@ internal fun StartOverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) = Con
     onConfirm = onConfirm,
 )
 
-/** A text field of the 2FA screen, in the app's shape and colors, with [error] under it when there is one. */
+/**
+ * A text field of the 2FA screen, in the app's shape and colors, with [error] under it when there is
+ * one. Autofill services are never offered its window: a sheet or a dialog is a window of its own,
+ * outside the 2FA window's exclusion ([TotpActivity]).
+ */
 @Composable
 private fun TotpField(
     value: String,
@@ -111,6 +118,8 @@ private fun TotpField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
+    val view = LocalView.current
+    SideEffect { view.rootView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
     TextField(
         shape = TextFieldDefaults.roundedShape,
         colors = fieldColors(),

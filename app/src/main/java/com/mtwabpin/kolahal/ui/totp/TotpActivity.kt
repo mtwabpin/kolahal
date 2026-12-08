@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:39]
+// LAST_UPDATED: [2026-12-09 Wed 02:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -47,7 +48,7 @@ import java.util.concurrent.Executors
 /**
  * 2FA codes (`gui totp`, `gui 2fa`) in a window of their own ([com.mtwabpin.kolahal.ui.GuiWindows]),
  * drawn by [TotpScreen] from [TotpUi]. The window is secure (FLAG_SECURE, set before anything shows):
- * no screenshots, and its card in Recents is blank.
+ * no screenshots, and its card in Recents is blank. Autofill services see none of it.
  *
  * On opening, in this order:
  * 1. The beta notice, until it is accepted.
@@ -151,6 +152,9 @@ class TotpActivity : WindowActivity() {
         super.onCreate(savedInstanceState)
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         setWindowContent { TotpScreen(ui, actions) }
+        // Autofill services are never offered what is typed here: a secret, a link, a password.
+        // The sheets and dialogs are windows of their own, and their fields exclude them too.
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         lifecycleScope.launch {
             val (accepted, style) = withContext(disk) { (store.settings.betaAcceptedAt != null) to store.settings.style }
             betaAccepted = accepted
