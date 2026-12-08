@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:59]
+// LAST_UPDATED: [2026-12-09 Wed 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -166,15 +166,17 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
             ) {
                 Text(shown.title, style = MaterialTheme.typography.labelLarge, color = Term.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val corner = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
-            Labeled("Exit full screen", corner) {
-                IconButton(
-                    onClick = close,
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
-                ) {
-                    // No ground of its own, so only the shader shows around it.
-                    Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen", tint = Term.fg.copy(alpha = 0.7f))
+            // The corner is a box's own: the label's tooltip box doesn't pass an alignment on to its parent.
+            Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+                Labeled("Exit full screen") {
+                    IconButton(
+                        onClick = close,
+                        shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier.testTag(FULL_SCREEN_EXIT_TAG),
+                    ) {
+                        // No ground of its own, so only the shader shows around it.
+                        Icon(painterResource(R.drawable.ic_fullscreen_exit), "Exit full screen", tint = Term.fg.copy(alpha = 0.7f))
+                    }
                 }
             }
         }

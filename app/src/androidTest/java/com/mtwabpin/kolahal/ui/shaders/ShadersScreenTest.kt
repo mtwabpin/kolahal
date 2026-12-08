@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 00:59]
+// LAST_UPDATED: [2026-12-09 Wed 01:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1070,6 +1070,9 @@ class ShadersScreenTest {
             assertEquals(window.width(), full.width)
             assertEquals(window.height(), full.height)
             compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
+            // In the bottom corner at the end, not where a lost alignment puts it (the top start).
+            val exit = compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).fetchSemanticsNode().boundsInWindow
+            assertTrue("Exit full screen at $exit", exit.center.x > full.width * 0.75f && exit.center.y > full.height * 0.75f)
             if (back) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             else compose.onNodeWithTag(FULL_SCREEN_EXIT_TAG).performClick()
             compose.waitFor("full screen stays") { compose.onAllNodesWithTag(FULL_SCREEN_TAG).fetchSemanticsNodes().isEmpty() }
