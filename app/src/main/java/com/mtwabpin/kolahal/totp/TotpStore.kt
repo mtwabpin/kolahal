@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:31]
+// LAST_UPDATED: [2026-12-09 Wed 02:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -8,6 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -42,7 +46,16 @@ interface TotpFiles {
     fun delete(name: String)
 }
 
-/** [TotpFiles] in [dir]. A write goes to a file beside it first, then takes its place, so a write cut short leaves the old one whole. */
+/**
+ * [TotpFiles] in [dir]. A write never touches the old file until the new one is whole on disk:
+ * 1. The bytes go to a file beside it (`name.new`), which is flushed and synced to the disk.
+ * 2. That file is renamed over the old one, which swaps them in one step.
+ * 3. The folder is synced, so the rename is on disk too. Where the platform can't open a folder
+ *    to sync it, this step is skipped.
+ *
+ * So a crash, a power loss or a forced reboot at any point leaves either the old file or the new
+ * one, never an empty or a cut-short one. A write that fails throws and leaves the old file as it was.
+ */
 class FolderFiles(private val dir: File) : TotpFiles {
     override fun read(name: String): ByteArray? = File(dir, name).takeIf { it.exists() }?.readBytes()
 
@@ -50,11 +63,26 @@ class FolderFiles(private val dir: File) : TotpFiles {
         dir.mkdirs()
         val file = File(dir, name)
         val temp = File(dir, "$name.new")
-        temp.writeBytes(bytes)
+        try {
+            FileOutputStream(temp).use { out ->
+                out.write(bytes)
+                out.flush()
+                out.fd.sync()
+            }
+        } catch (e: IOException) {
+            temp.delete()
+            throw e
+        }
         if (!temp.renameTo(file)) {
             temp.delete()
-            throw java.io.IOException("can't write $name")
+            throw IOException("can't write $name")
         }
+        syncFolder()
+    }
+
+    /** Syncs the folder, so a rename in it is on disk. Some platforms refuse to open a folder: then it does nothing. */
+    private fun syncFolder() {
+        runCatching { FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) } }
     }
 
     override fun delete(name: String) {

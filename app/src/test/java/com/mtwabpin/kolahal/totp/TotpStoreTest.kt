@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:31]
+// LAST_UPDATED: [2026-12-09 Wed 02:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -328,6 +328,29 @@ class TotpStoreTest {
         val inner = FolderFiles(java.io.File(dir, "inner"))
         inner.write("y", byteArrayOf(4))
         assertArrayEquals(byteArrayOf(4), inner.read("y"))
+    }
+
+    /**
+     * A write goes through `name.new`, so the old file is whole until the new one takes its place.
+     * What the JVM can show: a failed write leaves the old file, and a leftover `name.new` from a
+     * write cut short is written over, not added to. The sync to the disk itself can't be seen here.
+     */
+    @Test
+    fun folderFilesKeepTheOldFileUntilTheNewOneIsWhole() {
+        val dir = folder.newFolder("durable")
+        val f = FolderFiles(dir)
+        f.write("x", byteArrayOf(1, 2, 3))
+
+        // A write cut short left a longer temp file behind.
+        java.io.File(dir, "x.new").writeBytes(ByteArray(100) { 9 })
+        f.write("x", byteArrayOf(4))
+        assertArrayEquals(byteArrayOf(4), f.read("x"))
+        assertFalse(java.io.File(dir, "x.new").exists())
+
+        // The temp file can't be written (a folder is in its place): the write throws, the old file stays.
+        java.io.File(dir, "x.new").mkdir()
+        assertThrows(java.io.IOException::class.java) { f.write("x", byteArrayOf(5, 6)) }
+        assertArrayEquals(byteArrayOf(4), f.read("x"))
     }
 
     @Test
