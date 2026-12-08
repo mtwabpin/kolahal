@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 02:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -102,6 +102,11 @@ class FolderFiles(private val dir: File) : TotpFiles {
  *   returns a [TotpVault] that holds it in memory while the screen is unlocked. [TotpVault.lock] wipes it.
  * - Removing the phone's screen lock deletes or invalidates the Keystore key for good: [open] then
  *   gives [Opening.KeyLost], and [startOver] deletes the accounts.
+ * - The Keystore key isn't tied to the 2FA window's own prompt: it works within 30 seconds of any
+ *   unlock, the phone's own lock screen included. So the window's prompt is what keeps the codes
+ *   behind the unlock, and the Keystore keeps the files from being opened off the phone. That holds
+ *   while no other code runs as Kolahal's app. `setUnlockedDeviceRequired`, or from Android 11 a key
+ *   for each use, unlocked through the prompt's CryptoObject, would tie it closer.
  *
  * Where: everything is in its own folder in noBackupFilesDir ([open]). Android's cloud backup and its
  * transfer to a new phone never copy that folder, and Kolahal's own backups
@@ -214,6 +219,11 @@ class TotpStore(
  *
  * A call after [lock] throws IllegalStateException. A write that fails throws what failed and leaves
  * the accounts as they were.
+ *
+ * [lock] zeroes the key and each read zeroes its decrypted bytes, but not every copy can be: the
+ * cipher's key spec, the accounts' secrets ([TotpAccount.secret]) in the screen's state and the
+ * strings of an Aegis file are dropped, not zeroed, and stay in memory until they are collected.
+ * That is how the JVM works.
  */
 class TotpVault internal constructor(
     private var key: ByteArray?,

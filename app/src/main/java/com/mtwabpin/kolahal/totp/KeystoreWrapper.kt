@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -18,6 +18,9 @@ import javax.crypto.spec.GCMParameterSpec
  * never leaves the Keystore, and works only within [VALID_SECONDS] of the user's unlock: a strong
  * biometric, or the PIN, pattern or password. A new fingerprint doesn't invalidate it; removing the
  * screen lock does, for good ([KeyLostException]).
+ *
+ * Any unlock counts, the phone's own lock screen included, not only the 2FA window's prompt: the
+ * prompt is what keeps the codes behind the unlock ([TotpStore]).
  *
  * The wrapped bytes are the 12-byte IV, then the key with its tag.
  */

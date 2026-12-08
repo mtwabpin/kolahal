@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -11,7 +11,13 @@ import android.os.PersistableBundle
 /**
  * Copies a 2FA code, marked sensitive, so the keyboard's clipboard preview and history hide it.
  * Android 13 and newer read the mark (ClipDescription.EXTRA_IS_SENSITIVE), and some keyboards read it
- * before that. The log's own copy marks a sensitive line the same way.
+ * before that; on Android 12 and older, a keyboard that ignores it keeps the code in its history.
+ * The log's own copy marks a sensitive line the same way, and scripts never read a clip with the
+ * mark ([com.mtwabpin.kolahal.script.HostApi.clipboardGet]).
+ *
+ * The clear after [CLEAR_AFTER_MS] can miss: when another app is in front then, the clipboard can't
+ * be read, and the 2FA window tries again only when it has the focus again, not when home has it.
+ * By then the code has expired.
  */
 object CodeClipboard {
     /** The clip's label, which [clearIfSame] checks too. */
