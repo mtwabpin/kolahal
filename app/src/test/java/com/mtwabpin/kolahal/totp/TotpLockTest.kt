@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -52,6 +52,33 @@ class TotpLockTest {
     @Test
     fun aStartWithoutAStopChangesNothing() {
         assertEquals(unlocked, unlocked.start(1_000_000))
+    }
+
+    /** Opened while in front: unlocked, and a start changes nothing. */
+    @Test
+    fun openedInFront() {
+        val opened = TotpLock().opened(5_000, started = true, screenOn = true)
+        assertEquals(unlocked, opened)
+        assertEquals(unlocked, opened.start(1_000_000))
+    }
+
+    /** Left while the accounts opened: the minute away counts from the moment they opened. */
+    @Test
+    fun openedAfterLeaving() {
+        val opened = TotpLock().opened(5_000, started = false, screenOn = true)
+        assertTrue(opened.unlocked)
+        assertEquals(unlocked.stop(5_000), opened)
+        assertTrue(opened.start(65_000).unlocked)
+        assertTrue(opened.start(65_001).locked)
+        // A stop after it keeps the time it opened.
+        assertTrue(opened.stop(30_000).start(65_001).locked)
+    }
+
+    /** The phone's screen turned off while the accounts opened: locked at once, in front or not. */
+    @Test
+    fun openedWithTheScreenOff() {
+        assertTrue(TotpLock().opened(5_000, started = false, screenOn = false).locked)
+        assertTrue(TotpLock().opened(5_000, started = true, screenOn = false).locked)
     }
 
     @Test

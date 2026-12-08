@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -25,6 +25,19 @@ class TotpLock private constructor(
 
     /** The screen lock was confirmed: the codes show. */
     fun unlock() = TotpLock(true, null)
+
+    /**
+     * The accounts opened at [now], after the screen lock was confirmed. Opening takes a moment, and
+     * the user may leave or the phone's screen may turn off meanwhile:
+     * - [started] (the window is in front, Activity.onStart has run and onStop hasn't): unlocked.
+     * - Not [started]: unlocked and stopped at [now], so the minute away counts from then.
+     * - Not [screenOn]: locked at once, as [screenOff].
+     */
+    fun opened(now: Long, started: Boolean, screenOn: Boolean) = when {
+        !screenOn -> TotpLock()
+        !started -> unlock().stop(now)
+        else -> unlock()
+    }
 
     /** The screen went away (Activity.onStop) at [now]. A second stop keeps the first one's time. */
     fun stop(now: Long) = if (unlocked && stoppedAt == null) TotpLock(true, now) else this

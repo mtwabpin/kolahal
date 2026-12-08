@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 02:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
@@ -267,9 +268,17 @@ class TotpActivity : WindowActivity() {
             }
             when (opened) {
                 is TotpStore.Opening.Open -> {
+                    val next = lock.opened(SystemClock.elapsedRealtime(), lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), screenOn())
+                    if (next.locked) {
+                        // The phone's screen turned off while it opened.
+                        opened.vault.lock()
+                        lockNow()
+                        ui.phase = TotpPhase.Locked()
+                        return@launch
+                    }
                     notUnlocked = 0
                     vault = opened.vault
-                    lock = lock.unlock()
+                    lock = next
                     ui.accounts = null
                     ui.phase = TotpPhase.Open
                     reload()
@@ -288,6 +297,9 @@ class TotpActivity : WindowActivity() {
             }
         }
     }
+
+    /** Whether the phone's screen is on. */
+    private fun screenOn() = getSystemService(PowerManager::class.java)?.isInteractive != false
 
     /** [next] is the lock's state now: when it is locked and the accounts are open, they lock. */
     private fun applyLock(next: TotpLock) {
