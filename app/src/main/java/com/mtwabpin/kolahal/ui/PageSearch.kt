@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-04 Fri 12:55]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -15,9 +17,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -97,6 +101,50 @@ internal fun OpenSearch(search: PageSearch, focus: Boolean, onClose: () -> Unit)
             clear = "Close the search",
             onClear = onClose,
             keyboardOptions = search.keyboardOptions,
+        )
+    }
+}
+
+/**
+ * A page's search in its top bar's place, as Gmail's and Android Settings' are: Back at the start
+ * ([onClose]: closes the search and empties it), then the field, with [placeholder] while it is
+ * empty and × ("Clear search") while it isn't. The field takes the focus as it opens and the
+ * keyboard comes up. As tall as a small top bar, under the status bar. [tag] is the field's test tag.
+ */
+@Composable
+internal fun SearchTopBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    placeholder: String,
+    onClose: () -> Unit,
+    tag: String = "page-search",
+) {
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        requester.requestFocus()
+        keyboard?.show()
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+            .heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight)
+            .padding(start = 4.dp, end = 16.dp)
+            .testTag("search-top-bar"),
+    ) {
+        BackButton(onClose)
+        SearchField(
+            query,
+            onQuery,
+            placeholder,
+            Modifier
+                .weight(1f)
+                .focusRequester(requester)
+                .testTag(tag),
+            clear = "Clear search",
         )
     }
 }

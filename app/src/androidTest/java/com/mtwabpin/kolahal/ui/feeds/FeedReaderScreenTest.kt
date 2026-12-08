@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:14]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +17,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -37,6 +41,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -1382,6 +1388,173 @@ class FeedReaderScreenTest {
         compose.waitForNode(hasText("Manage feeds") and hasClickAction())
         compose.onNodeWithText("Manage feeds").performClick()
         compose.waitFor("Settings asked for") { settings == 1 }
+    }
+
+    /** Items of a test feed, as [titleAndSummary] gives them: the first the newest, all unread. */
+    private fun searchFeed(vararg titleAndSummary: Pair<String, String?>): Feed {
+        val f = feed("KR Search")
+        repo.insertItems(f.id, titleAndSummary.mapIndexed { i, (t, s) -> FeedRepository.NewItem("s$i", t, null, null, s) })
+        return f
+    }
+
+    /** The search field in the title row. */
+    private fun searchField() = compose.onNode(hasTestTag(SEARCH_FIELD_TAG))
+
+    /** What the search field holds. */
+    private fun typed() = searchField().fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** Opens the search from the title row's button. */
+    private fun openSearch() {
+        compose.onNode(hasContentDescription("Search") and hasClickAction()).performClick()
+        compose.waitForNode(hasTestTag(SEARCH_FIELD_TAG))
+    }
+
+    /** Waits until no row says [title]. */
+    private fun gone(title: String) = compose.waitFor("$title gone") {
+        compose.onAllNodes(hasText(title) and hasAnyAncestor(hasTestTag("feed-items"))).fetchSemanticsNodes().isEmpty()
+    }
+
+    /**
+     * Search, in the title row, puts a focused field in the row's place and hides the row's other
+     * buttons. Typing keeps the items with every word in the title or the summary, in any order and
+     * case, and a line over them says how many match.
+     */
+    @Test
+    fun theSearchFindsItemsByTitleAndSummary() {
+        searchFeed(
+            "KR zqapple pie" to null,
+            "KR plain title" to "about zqapple trees",
+            "KR other" to "nothing",
+        )
+        show()
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().assertIsFocused()
+        for (hidden in listOf("Refresh", "Mark all read", "Settings")) {
+            compose.onAllNodes(hasContentDescription(hidden)).assertCountEquals(0)
+        }
+        searchField().performTextInput("ZQAPPLE")
+        gone("KR other")
+        row("KR zqapple pie").assertIsDisplayed()
+        row("KR plain title").assertIsDisplayed()
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("2 items match"))
+        searchField().performTextClearance()
+        searchField().performTextInput("pie zqapple")
+        gone("KR plain title")
+        row("KR zqapple pie").assertIsDisplayed()
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches"))
+    }
+
+    /** The words found are marked in the titles, whatever their case. */
+    @Test
+    fun theWordsFoundAreMarkedInTheTitle() {
+        searchFeed("KR Zqmango season" to null, "KR other" to null)
+        show()
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().performTextInput("zqmango")
+        gone("KR other")
+        val title = compose.onAllNodes(
+            hasText("KR Zqmango season") and hasAnyAncestor(hasTestTag("feed-items")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull() }
+            .first { it.text == "KR Zqmango season" }
+        val marked = title.spanStyles.filter { it.item.background.isSpecified }
+        assertEquals(listOf("Zqmango"), marked.map { title.text.substring(it.start, it.end) })
+    }
+
+    /**
+     * The search stays within what the chips show, and the chips still work while it is open: an
+     * item only under Saved isn't found under Unread, which then says nothing matches.
+     */
+    @Test
+    fun theSearchFollowsTheChips() {
+        val f = searchFeed("KR zqpear saved" to null, "KR other" to null)
+        val saved = repo.items(feedId = f.id).single { it.title == "KR zqpear saved" }
+        repo.markRead(saved.id)
+        repo.setSaved(saved.id, true)
+        show()
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().performTextInput("zqpear")
+        compose.waitForText("No item matches “zqpear”")
+        compose.onAllNodes(hasText("KR zqpear saved")).assertCountEquals(0)
+        chip("Saved", substring = true).performClick()
+        compose.waitForNode(hasText("KR zqpear saved") and hasClickAction())
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches"))
+        searchField().assertExists()
+        chip("Unread", substring = true).performClick()
+        compose.waitForText("No item matches “zqpear”")
+    }
+
+    /** The preview, from a result, pages through the results only. */
+    @Test
+    fun thePreviewPagesThroughTheResults() {
+        searchFeed("KR zqplum one" to null, "KR other" to null, "KR zqplum two" to null)
+        show()
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().performTextInput("zqplum")
+        gone("KR other")
+        row("KR zqplum one").performTouchInput { longClick() }
+        compose.waitForNode(inPreview("1 of 2"))
+        swipePreview(left = true)
+        compose.waitForNode(inPreview("2 of 2"))
+        compose.onNode(inPreview("KR zqplum two")).assertIsDisplayed()
+    }
+
+    /**
+     * Back closes the search first and empties it, the list showing everything again; then it closes
+     * the window. The arrow at the start of the field does the same as the first Back.
+     */
+    @Test
+    fun backClosesTheSearchFirstThenThePage() {
+        searchFeed("KR zqfig" to null, "KR other" to null)
+        var closed = 0
+        var back: OnBackPressedDispatcher? = null
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            FeedReaderScreen(null, onClose = { closed++ }, onSettings = {})
+        }
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().performTextInput("zqfig")
+        gone("KR other")
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitFor("the search closed") { compose.onAllNodes(hasTestTag(SEARCH_FIELD_TAG)).fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("KR other")
+        assertEquals("the window stays open", 0, closed)
+        compose.onAllNodes(hasTestTag(MATCH_COUNT_TAG)).assertCountEquals(0)
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitFor("the window closed") { closed == 1 }
+
+        // The arrow at the field's start closes the search too, and it opens again empty.
+        openSearch()
+        searchField().performTextInput("zqfig")
+        gone("KR other")
+        compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+        compose.waitFor("the search closed") { compose.onAllNodes(hasTestTag(SEARCH_FIELD_TAG)).fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("KR other")
+        openSearch()
+        assertEquals("", typed())
+        assertEquals(1, closed)
+    }
+
+    /** The query and its results stay when Android builds the window again (turned). */
+    @Test
+    fun theSearchSurvivesAWindowBuiltAgain() {
+        searchFeed("KR zqlime" to null, "KR other" to null)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { FeedReaderScreen(null, onClose = {}, onSettings = {}) }
+        compose.waitForText("KR other")
+        openSearch()
+        searchField().performTextInput("zqlime")
+        gone("KR other")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForNode(hasTestTag(SEARCH_FIELD_TAG))
+        assertEquals("zqlime", typed())
+        row("KR zqlime").assertIsDisplayed()
+        compose.onAllNodes(hasText("KR other") and hasAnyAncestor(hasTestTag("feed-items"))).assertCountEquals(0)
     }
 
     private companion object {

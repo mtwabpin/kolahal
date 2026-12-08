@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:14]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -64,11 +64,13 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
+import com.mtwabpin.kolahal.feeds.feedSearchWords
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.ListReach
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.SearchTopBar
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlinx.coroutines.CancellationException
@@ -103,8 +105,14 @@ private val LIST_TOP = 8.dp
 /** Which items the page shows, by the pair of chips at the head of the chip line. */
 internal enum class Show { UNREAD, ALL, SAVED }
 
-/** What was read for [pick] (null: every feed that is on) and [show]: its [items], newest first. */
-private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
+/**
+ * What was read for [pick] (null: every feed that is on), [show] and the search's [words]: its [items],
+ * newest first, and with [words], how many items match in all ([matches]), past those read.
+ */
+private class Loaded(val pick: Long?, val show: Show, val words: List<String>, val items: List<FeedItem>, val matches: Int?)
+
+/** How long the search waits after a key before it searches: a word typed quickly is searched once. */
+private const val SEARCH_WAIT_MS = 150L
 
 /**
  * Feeds (`gui feeds`), in its window of its own ([FeedReaderActivity]): the items of every feed that
@@ -129,8 +137,14 @@ private class Loaded(val pick: Long?, val show: Show, val items: List<FeedItem>)
  * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
  *   pick or the filter changes or the window closes, so nothing moves under the thumb. The
  *   list ends with "All caught up" and how many read items it hides.
- * - In the title row, after the title: Refresh, Mark all read (with Undo) and Settings ([onSettings]:
- *   the Feeds tab in home), as the Settings tabs have their actions.
+ * - In the title row, after the title: Search, Refresh, Mark all read (with Undo) and Settings
+ *   ([onSettings]: the Feeds tab in home), as the Settings tabs have their actions.
+ * - Search puts a field in the title row's place ([SearchTopBar]), focused, with the keyboard up;
+ *   the row's actions are hidden. The list shows the items whose title or summary has every word
+ *   typed, in any order, ignoring case, within what the chips show, which still work. It searches
+ *   as the typing pauses ([SEARCH_WAIT_MS]). A line over the results says how many items match
+ *   ([matchCount]); the words are marked in the titles. Back, the bar's or the phone's, closes the
+ *   search and empties it before it closes the window. The query isn't kept from one open to the next.
  * - [asked]: a feed to show alone, its chip picked (a feed's row on the Feeds tab). A feed turned off
  *   or removed since isn't shown: All is.
  * - Items are read [PAGE] at a time, and more as the list nears its end, so a long list of feeds
@@ -185,32 +199,85 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         if (show != Show.ALL) kept = kept + ids
     }
 
-    var limit by rememberSaveable(pick, show) { mutableIntStateOf(PAGE) }
-    val loaded by produceIo<Loaded?>(null, pick, show, limit, kept, version, what = "Reading the feeds' items") {
+    // The search, in the top bar's place while it is open. Kept as the window is made again (turned),
+    // not from one open of the window to the next.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // What the list is searched for: the query's words, once the typing pauses. Emptied at once.
+    var words by remember { mutableStateOf(feedSearchWords(query)) }
+    LaunchedEffect(query) {
+        val typed = feedSearchWords(query)
+        if (typed != words) {
+            if (typed.isNotEmpty()) delay(SEARCH_WAIT_MS)
+            words = typed
+        }
+    }
+    // Other words put the first result at the top; not when the window is made again.
+    val searchedFor = remember { arrayOf(words) }
+    LaunchedEffect(words) {
+        if (words != searchedFor[0]) {
+            searchedFor[0] = words
+            reach.reset()
+            listState.scrollToItem(0)
+        }
+    }
+
+    /** Closes the search and empties it: the list shows everything again. */
+    fun closeSearch() {
+        searching = false
+        query = ""
+        words = emptyList()
+    }
+
+    var limit by rememberSaveable(pick, show, words) { mutableIntStateOf(PAGE) }
+    val loaded by produceIo<Loaded?>(null, pick, show, words, limit, kept, version, what = "Reading the feeds' items") {
+        // Saved lists every saved item: also those of a feed that is off or removed.
+        val enabledOnly = pick == null && show != Show.SAVED
         Loaded(
             pick,
             show,
+            words,
             repo.items(
                 feedId = pick,
                 unreadOnly = show == Show.UNREAD,
                 limit = limit,
-                // Saved lists every saved item: also those of a feed that is off or removed.
-                enabledOnly = pick == null && show != Show.SAVED,
+                enabledOnly = enabledOnly,
                 keep = kept,
                 savedOnly = show == Show.SAVED,
+                words = words,
+            ),
+            if (words.isEmpty()) null else repo.countItems(
+                feedId = pick,
+                unreadOnly = show == Show.UNREAD,
+                enabledOnly = enabledOnly,
+                keep = kept,
+                savedOnly = show == Show.SAVED,
+                words = words,
             ),
         )
     }
-    // While another pick is read, a feed's own items are already in what every feed's read.
-    val items = loaded?.takeIf { it.show == show }?.let { l ->
+    // While another pick is read, a feed's own items are already in what every feed's read. While
+    // other words are searched for, the last results stay until the new ones are read.
+    val current = loaded?.takeIf { it.show == show }
+    val items = current?.let { l ->
         when {
             l.pick == pick -> l.items
             pick != null -> l.items.filter { it.feedId == pick }
             else -> null
         }
     }
-    val lead = items?.let { leadOf(it, heldLead) }
-    if (items != null && lead?.id != heldLead) heldLead = lead?.id
+    val fresh = current?.words == words
+    // Search results have no larger card; the lead held comes back as the search closes.
+    val lead = when {
+        items == null || words.isNotEmpty() -> null
+        fresh -> leadOf(items, heldLead)
+        else -> items.firstOrNull { it.id == heldLead }
+    }
+    if (fresh && words.isEmpty() && items != null && lead?.id != heldLead) heldLead = lead?.id
+    // How many items the search finds, in what the chips show: on a line over the results.
+    val matches = current?.matches?.takeIf { words.isNotEmpty() && !items.isNullOrEmpty() }
+    // The list's rows start after that line.
+    val firstRow = if (matches != null) 1 else 0
     // The list comes down only over items: a note (no feeds, all off, nothing unread or saved) stays
     // where it is, and items that come after one start at the top.
     val showsItems = feeds != null && (show == Show.SAVED || !on.isNullOrEmpty()) && !items.isNullOrEmpty()
@@ -319,7 +386,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         preview = null
         previewed = null
         val at = listRows?.indexOfFirst { it.id == id } ?: -1
-        if (id != null && at >= 0 && !listState.showsWhole(id)) scope.launch { listState.animateScrollToItem(at) }
+        if (id != null && at >= 0 && !listState.showsWhole(id)) scope.launch { listState.animateScrollToItem(at + firstRow) }
     }
 
     /** Opens [item] in the browser and marks it read, as a tap on its row does. */
@@ -354,12 +421,20 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // Every item of what is shown, read or not: the picked feed's, or every feed's that is on.
     val total = feed?.total ?: on.orEmpty().sumOf { it.total }
     val pullState = rememberPullToRefreshState()
+    val searchBar: @Composable () -> Unit = {
+        SearchTopBar(query, { query = it }, "Search feeds", onClose = { closeSearch() }, tag = SEARCH_FIELD_TAG)
+    }
     CommandScreen(
         title = { Text("Feeds") },
-        onBack = onClose,
+        // Back closes the search first, then the window.
+        onBack = { if (searching) closeSearch() else onClose() },
         large = false,
         snackbar = snackbar,
+        // While searching, the field takes the title row: its other actions are hidden, Mark all
+        // read too, so it can't mark a whole feed read from a list of results.
+        searchBar = searchBar.takeIf { searching },
         titleActions = {
+            LabeledIconButton(R.drawable.ic_search, "Search", onClick = { searching = true })
             LabeledIconButton(R.drawable.ic_refresh, "Refresh", onClick = { refresh() }, enabled = !on.isNullOrEmpty() && !refreshing)
             LabeledIconButton(
                 R.drawable.ic_done_all,
@@ -462,6 +537,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     items.isEmpty() -> item(key = "empty") {
                         EmptyNote(
                             when {
+                                words.isNotEmpty() -> "No item matches “${query.trim()}”"
                                 show == Show.SAVED -> "Nothing saved. Swipe an item to the left to save it."
                                 show == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
@@ -472,6 +548,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     }
 
                     else -> {
+                        // Over the results: how many the search finds in all, also those not read yet.
+                        if (matches != null) item(key = "matches") {
+                            PageHint(matchCount(matches), Modifier.padding(bottom = 8.dp).testTag(MATCH_COUNT_TAG), top = 0.dp)
+                        }
                         val rows = listRows.orEmpty()
                         itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
                             ItemRow(
@@ -481,6 +561,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 now,
                                 large = item.id == lead?.id,
                                 feed = byId[item.feedId],
+                                marks = words,
                                 onClick = { open(item) },
                                 onSetRead = { setRead(item, it) },
                                 onSetSaved = { setSaved(item, it) },
@@ -490,8 +571,9 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                                 },
                             )
                         }
-                        // At the end of the unread items: how many read ones the filter hides.
-                        if (show == Show.UNREAD && !more) item(key = "caught-up") {
+                        // At the end of the unread items: how many read ones the filter hides. Not under
+                        // search results: the count is of every item.
+                        if (show == Show.UNREAD && !more && words.isEmpty()) item(key = "caught-up") {
                             PageHint(caughtUp(total - items.size), Modifier.testTag("feed-caught-up"))
                         }
                         item(key = "hint") {
@@ -525,6 +607,15 @@ private fun LazyListState.showsWhole(key: Any): Boolean {
 
 /** What the list's last line says a tap and the swipes do. */
 internal const val HINT = "Tap an item to open it, long-press to preview it · swipe it right to mark it read, left to save it"
+
+/** The test tag of the search field in the title row. */
+internal const val SEARCH_FIELD_TAG = "feed-search"
+
+/** The test tag of the line over the search results that says how many items match. */
+internal const val MATCH_COUNT_TAG = "feed-match-count"
+
+/** The line over the search results: "4 items match", "1 item matches". */
+internal fun matchCount(n: Int) = if (n == 1) "1 item matches" else "$n items match"
 
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"

@@ -409,7 +409,7 @@ this phone.
   A field the page is used through (Todo's add field, Notes' search) goes in its =field=, docked at
   the start of that bar like a chat box, with the actions after it.
   Other controls a thumb reaches go in its =bottomBar=, as the Feeds window's chips do (its
-  Refresh, Mark all read and Settings are in the title row, so its bottom is one line). A list
+  Search, Refresh, Mark all read and Settings are in the title row, so its bottom is one line). A list
   filtered to what is unread keeps the items read on it in place until the filter changes, as the
   Feeds window's Unread chip does (=FeedRepository.items= with =keep=), so rows don't move under
   the thumb; its larger card at the top stays the lead too, read or not (=leadOf= with the lead

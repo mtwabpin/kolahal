@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:14]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -84,6 +84,16 @@ data class FeedItem(
     /** Saved for later: kept past the feed's item limit, and listed under Saved on the feed page. */
     val saved: Boolean = false,
 )
+
+/** The words of a search for items ([FeedRepository.items]): [query] split at spaces, each as typed. */
+internal fun feedSearchWords(query: String): List<String> = query.split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+/**
+ * A LIKE pattern that finds [word] anywhere, as it is: `%`, `_` and the escape character `\` in it
+ * are escaped, so each matches only itself (with `ESCAPE '\'`).
+ */
+internal fun likePattern(word: String): String =
+    "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 /** Subscriptions and items. Every write increases [version], so screens can query again. */
 class FeedRepository private constructor(private val context: Context) {
@@ -291,6 +301,8 @@ class FeedRepository private constructor(private val context: Context) {
      * - [keep]: with [unreadOnly] or [savedOnly], items that no longer match but are still given, so a
      *   list doesn't lose them under the thumb (the feed page keeps what changed on it until its
      *   filter changes).
+     * - [words]: only the items whose title or summary has every one of them, in any order, ignoring
+     *   case ([feedSearchWords]). The items [keep] holds must have them too.
      */
     fun items(
         feedId: Long? = null,
@@ -299,7 +311,39 @@ class FeedRepository private constructor(private val context: Context) {
         enabledOnly: Boolean = false,
         keep: Collection<Long> = emptyList(),
         savedOnly: Boolean = false,
+        words: List<String> = emptyList(),
     ): List<FeedItem> {
+        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words)
+        val out = ArrayList<FeedItem>()
+        db.readableDatabase.rawQuery(
+            "SELECT $ITEM_COLUMNS FROM items $clause ORDER BY $ITEM_TIME DESC, id DESC LIMIT ?",
+            (args + limit.toString()).toTypedArray(),
+        ).use { c -> while (c.moveToNext()) out += c.toItem() }
+        return out
+    }
+
+    /** How many items [items] gives without its limit: the same filter. */
+    fun countItems(
+        feedId: Long? = null,
+        unreadOnly: Boolean = false,
+        enabledOnly: Boolean = false,
+        keep: Collection<Long> = emptyList(),
+        savedOnly: Boolean = false,
+        words: List<String> = emptyList(),
+    ): Int {
+        val (clause, args) = itemFilter(feedId, unreadOnly, enabledOnly, keep, savedOnly, words)
+        return db.readableDatabase.number("SELECT COUNT(*) FROM items $clause", *args.toTypedArray()).toInt()
+    }
+
+    /** The WHERE clause of [items] and [countItems], and its arguments. */
+    private fun itemFilter(
+        feedId: Long?,
+        unreadOnly: Boolean,
+        enabledOnly: Boolean,
+        keep: Collection<Long>,
+        savedOnly: Boolean,
+        words: List<String>,
+    ): Pair<String, List<String>> {
         val where = ArrayList<String>()
         val args = ArrayList<String>()
         if (feedId != null) {
@@ -311,14 +355,14 @@ class FeedRepository private constructor(private val context: Context) {
         if (savedOnly) where += "(saved = 1$kept)"
         if (enabledOnly) where += "feed_id IN (SELECT id FROM feeds WHERE enabled = 1 AND removed = 0)"
         else if (!savedOnly) where += "feed_id IN ($SUBSCRIBED)"
+        for (w in words) {
+            where += WORD_MATCH
+            val pattern = likePattern(w)
+            args += pattern
+            args += pattern
+        }
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
-        args += limit.toString()
-        val out = ArrayList<FeedItem>()
-        db.readableDatabase.rawQuery(
-            "SELECT $ITEM_COLUMNS FROM items $clause ORDER BY $ITEM_TIME DESC, id DESC LIMIT ?",
-            args.toTypedArray(),
-        ).use { c -> while (c.moveToNext()) out += c.toItem() }
-        return out
+        return clause to args
     }
 
     fun markRead(itemId: Long) {
@@ -653,6 +697,9 @@ class FeedRepository private constructor(private val context: Context) {
 
         /** What a feed learnt from its fetches: cleared when its address changes, or it is removed or comes back. */
         private val FETCH_STATE = listOf("etag", "last_modified", "last_fetch", "last_status")
+
+        /** One search word in an item's title or summary, as a [likePattern]. LIKE ignores case for A to Z only. */
+        private const val WORD_MATCH = """(title LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')"""
 
         private const val ITEM_COLUMNS =
             "id, feed_id, guid, title, link, published_text, summary, fetched_at, read, image, author, duration_s, comments, published, saved"

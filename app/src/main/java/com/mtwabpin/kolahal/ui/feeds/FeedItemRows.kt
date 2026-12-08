@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:14]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -58,6 +59,7 @@ import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
+import com.mtwabpin.kolahal.ui.home.markMatches
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlin.math.abs
@@ -144,6 +146,7 @@ internal fun openItem(
  *   lifts, to what is decided then, so a tap on the row while it moves back doesn't turn it round;
  *   the strip and the row show what was swiped until the row is in its place.
  * - A saved item has a star on its grey line.
+ * - [marks]: words a search found, marked in the title where they appear, ignoring case ([markMatches]).
  * - Screen readers get both toggles as actions.
  */
 @Composable
@@ -154,6 +157,7 @@ internal fun ItemRow(
     now: Long,
     large: Boolean = false,
     feed: FeedInfo? = null,
+    marks: List<String> = emptyList(),
     onClick: () -> Unit,
     onSetRead: (read: Boolean) -> Unit,
     onSetSaved: (saved: Boolean) -> Unit = {},
@@ -297,7 +301,7 @@ internal fun ItemRow(
             },
         ) {
             Text(
-                item.title,
+                if (marks.isEmpty()) AnnotatedString(item.title) else markMatches(AnnotatedString(item.title), marks),
                 fontWeight = if (look.read) FontWeight.Normal else FontWeight.SemiBold,
                 color = if (look.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 3,

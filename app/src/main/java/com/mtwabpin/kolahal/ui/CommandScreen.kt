@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:24]
+// LAST_UPDATED: [2026-12-08 Tue 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -34,6 +34,8 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  *   the row's end. With neither there is no bar, and the floating button floats.
  * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
  * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
+ * - [searchBar]: while it is given, it takes the top bar's place: an open search, as the Feeds
+ *   window has ([SearchTopBar]). Back still calls [onBack]: the page closes its search there.
  * - The page makes room for the keyboard: the bars at the bottom sit on it. [content] gets the bars'
  *   padding, the bottom bar's too.
  */
@@ -49,6 +51,7 @@ internal fun CommandScreen(
     titleActions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    searchBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val bar = field != null || actions != null
@@ -71,7 +74,8 @@ internal fun CommandScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
             topBar = {
-                if (large) LargeFlexibleTopAppBar(
+                if (searchBar != null) searchBar()
+                else if (large) LargeFlexibleTopAppBar(
                     title = title,
                     navigationIcon = { BackButton(onBack) },
                     actions = titleActions,
