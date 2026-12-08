@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -127,14 +127,14 @@ object FullBackup {
                 val columns = db.rawQuery("PRAGMA table_info(${t.name})", null).use { c ->
                     buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
                 }
-                for (row in list) {
+                for ((index, row) in list.withIndex()) {
                     // A backup from 0.4.1 or earlier has run headers, which are no longer written.
                     if (t.name == "logs" && LogContext.RUN_HEADER in LogContext.fromJson(row["ctx"] as? String).values) continue
                     val clean = when (t.name) {
                         "logs" -> withSafeCtx(row)
                         "reminders" -> withReadableRepeat(row)
                         "items" -> withWebLink(row)
-                        "feeds" -> withHttpsIcon(row)
+                        "feeds" -> withPosition(withHttpsIcon(row), index)
                         "notes" -> com.mtwabpin.kolahal.productivity.NoteText.withUpdated(row)
                         else -> row
                     }
@@ -375,6 +375,14 @@ object FullBackup {
     }
 
     private fun isHttpsPicture(url: String) = com.mtwabpin.kolahal.script.FeedFields.usable(url) != null
+
+    /**
+     * A feed keeps its place in the order ([com.mtwabpin.kolahal.feeds.FeedRepository.move]). One from
+     * a backup made before feeds had an order (no `position`) takes its [index] in the file: the
+     * feeds come back in the order the file lists them, as that Kolahal listed them.
+     */
+    private fun withPosition(row: Map<*, *>, index: Int): Map<*, *> =
+        if (row["position"] is Number) row else row.toMutableMap().apply { put("position", index.toLong()) }
 
     /**
      * A restored line must not do more on a tap than the line it claims to be: no commands that

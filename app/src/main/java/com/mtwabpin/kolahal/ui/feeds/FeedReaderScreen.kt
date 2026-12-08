@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -624,7 +624,8 @@ private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden re
  * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways.
  * - Unread, with the [unread] count of what is shown, All, and Saved with the [saved] count: one of
  *   them is picked, [show].
- * - Each of [feeds] by its name, [pick] picked. A tap on the picked one shows every feed again.
+ * - Each of [feeds] by its name, in the order given on the Feeds tab ([FeedRepository.move]), [pick]
+ *   picked. A tap on the picked one shows every feed again.
  *
  * [CHIPS_HEIGHT] high.
  */

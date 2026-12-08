@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -14,7 +14,8 @@ import org.junit.runner.RunWith
 /**
  * The feed database from version 1 to 2: its rows stay, and items and feeds get the columns for
  * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
- * lack at the next fetch. From 2 to 3, items get `saved`; from 3 to 4, feeds get `removed`.
+ * lack at the next fetch. From 2 to 3, items get `saved`; from 3 to 4, feeds get `removed`; from 4
+ * to 5, feeds get `position`, in the order of their ids.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedDbUpgradeTest {
@@ -179,6 +180,90 @@ class FeedDbUpgradeTest {
                     rows,
                 )
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** The ids of [db]'s feeds in the order they are listed ([FeedDb.ORDER]), each with its position. */
+    private fun order(db: SQLiteDatabase): List<Pair<Long, Long?>> =
+        db.rawQuery("SELECT id, position FROM feeds ORDER BY ${FeedDb.ORDER}", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getLong(0) to if (c.isNull(1)) null else c.getLong(1)) }
+        }
+
+    /** The feeds table of version 4, as onCreate made it. */
+    private fun version4(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, title TEXT, added_at INTEGER NOT NULL, " +
+                    "last_fetch INTEGER, last_status TEXT, etag TEXT, last_modified TEXT, notify INTEGER NOT NULL DEFAULT 0, " +
+                    "interval_min INTEGER NOT NULL DEFAULT 60, enabled INTEGER NOT NULL DEFAULT 1, icon TEXT, " +
+                    "removed INTEGER NOT NULL DEFAULT 0)",
+        )
+    }
+
+    /**
+     * From version 4 to 5: every feed stays as it was, and gets a position in the order of its id,
+     * the order the feeds were listed in before: also when the rows were written in another order,
+     * and for a feed removed with saved items. Run twice, the step changes nothing more.
+     */
+    @Test
+    fun version4GetsPositionsInTheOrderOfTheIds() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            version4(db)
+            db.execSQL("INSERT INTO feeds (id, url, title, added_at) VALUES (3, 'https://example.com/c', 'Charlie', 1300)")
+            db.execSQL("INSERT INTO feeds (id, url, title, added_at, removed) VALUES (1, 'https://example.com/a', 'Alpha', 1100, 1)")
+            db.execSQL("INSERT INTO feeds (id, url, title, added_at, enabled) VALUES (7, 'https://example.com/g', 'Golf', 1700, 0)")
+            db.execSQL("INSERT INTO feeds (id, url, title, added_at) VALUES (2, 'https://example.com/b', 'Bravo', 1200)")
+            FeedDb.upgrade(db, 4)
+            FeedDb.upgrade(db, 4)
+            assertTrue("position" in columns(db, "feeds"))
+            assertEquals(listOf(1L to 0L, 2L to 1L, 3L to 2L, 7L to 3L), order(db))
+            db.rawQuery("SELECT title, added_at, enabled, removed FROM feeds WHERE id = 7", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Golf", c.getString(0))
+                assertEquals(1700L, c.getLong(1))
+                assertEquals(0, c.getInt(2))
+                assertEquals(0, c.getInt(3))
+            }
+        } finally {
+            db.close()
+        }
+        // Version 1 gets them too, in the same steps.
+        val v1 = SQLiteDatabase.create(null)
+        try {
+            v1.execSQL("CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL)")
+            v1.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL, guid TEXT NOT NULL, title TEXT NOT NULL, fetched_at INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0)")
+            v1.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (5, 'https://example.com/e', 1500)")
+            v1.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (4, 'https://example.com/d', 1400)")
+            FeedDb.upgrade(v1, 1)
+            assertEquals(listOf(4L to 0L, 5L to 1L), order(v1))
+        } finally {
+            v1.close()
+        }
+    }
+
+    /**
+     * Back from an older Kolahal (a downgrade keeps the database, [FeedDb.onDowngrade]): the order
+     * set before stays, and a feed that version added, with no position, goes last at the next update.
+     */
+    @Test
+    fun aFeedAnOlderKolahalAddedGoesLast() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            version4(db)
+            db.execSQL("ALTER TABLE feeds ADD COLUMN position INTEGER")
+            // Arranged on the Feeds tab: 3 first, then 1, then 2.
+            db.execSQL("INSERT INTO feeds (id, url, added_at, position) VALUES (1, 'https://example.com/a', 1100, 1)")
+            db.execSQL("INSERT INTO feeds (id, url, added_at, position) VALUES (2, 'https://example.com/b', 1200, 2)")
+            db.execSQL("INSERT INTO feeds (id, url, added_at, position) VALUES (3, 'https://example.com/c', 1300, 0)")
+            // What the older Kolahal added: no position.
+            db.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (5, 'https://example.com/e', 1500)")
+            db.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (4, 'https://example.com/d', 1400)")
+            // Listed before the step runs, they come last already.
+            assertEquals(listOf(3L, 1L, 2L, 4L, 5L), order(db).map { it.first })
+            FeedDb.upgrade(db, 4)
+            assertEquals(listOf(3L to 0L, 1L to 1L, 2L to 2L, 4L to 3L, 5L to 4L), order(db))
         } finally {
             db.close()
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 02:20]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -87,12 +87,15 @@ object Opml {
     }
 }
 
-/** Subscribes to every feed in an OPML document and returns how many were new. Invalid URLs are skipped. */
+/**
+ * Subscribes to every feed in an OPML document and returns how many were new. Invalid URLs are
+ * skipped. The new feeds come last, in the document's order ([FeedRepository.add]).
+ */
 fun FeedRepository.importOpml(xml: String): Int {
     val before = feeds().size
     for ((title, url) in Opml.parse(xml)) runCatching { add(url, title, FeedScheduler.DEFAULT_INTERVAL_MIN) }
     return feeds().size - before
 }
 
-/** Returns all subscriptions as an OPML document. */
+/** Returns all subscriptions as an OPML document, in their order ([FeedRepository.move]). */
 fun FeedRepository.exportOpml(): String = Opml.write(feeds().map { Opml.Entry(it.title, it.url) })

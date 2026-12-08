@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -265,6 +265,37 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Bravo 1")
         chip("KR Bravo").assertIsSelected()
         compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
+    }
+
+    /**
+     * The feeds' chips come in the order given on the Feeds tab ([FeedRepository.move]), not the
+     * order the feeds were added in, and follow it when it changes.
+     */
+    @Test
+    fun theChipsFollowTheFeedsOrder() {
+        val a = feed("KR Alpha", unread = 1)
+        val b = feed("KR Bravo", unread = 1)
+        val c = feed("KR Charlie", unread = 1)
+        // The first feeds: Charlie, Alpha, Bravo.
+        repo.move(c.id, 0)
+        repo.move(a.id, 1)
+        repo.move(b.id, 2)
+        // Opened on Charlie, the chips scroll to it, with the two after it in view.
+        show(FeedPick(c.id))
+        compose.waitForText("KR Charlie 1")
+
+        /** Where the chip of [title] starts; NaN while it isn't in the row's view. */
+        fun left(title: String): Float =
+            compose.onAllNodes(hasText(title) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips")))
+                .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left ?: Float.NaN
+        compose.waitFor("Charlie, Alpha, Bravo") { left("KR Charlie") < left("KR Alpha") && left("KR Alpha") < left("KR Bravo") }
+        chip("KR Charlie").assertIsSelected()
+        // Alpha moved first: its chip goes before Charlie's (the row keeps Charlie in view), Bravo's follows Charlie's.
+        repo.move(a.id, 0)
+        compose.waitFor("Alpha, Charlie, Bravo") {
+            val alpha = left("KR Alpha")
+            left("KR Charlie") < left("KR Bravo") && (alpha.isNaN() || alpha < left("KR Charlie"))
+        }
     }
 
     /** A feed turned off isn't shown: no chip, no items. */

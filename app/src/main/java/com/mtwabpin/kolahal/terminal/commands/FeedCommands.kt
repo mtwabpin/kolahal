@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -57,6 +57,7 @@ class FeedCommands(
         val id = args.getOrNull(1)?.toLongOrNull()
         when (args.firstOrNull()) {
             null, "ls", "list" -> {
+                // In the order given on the Feeds tab. Each line names its feed by id, as the subcommands take it.
                 val all = repo.all()
                 if (all.isEmpty()) return info("No feeds yet\n'feed add <url>' adds one\n'feeds' opens the manager and OPML import")
                 all.forEach { f ->

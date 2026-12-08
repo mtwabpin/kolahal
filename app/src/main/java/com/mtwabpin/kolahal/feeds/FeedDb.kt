@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:57]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.hasColumn
+import com.mtwabpin.kolahal.data.number
 
 /**
  * Feed subscriptions and their fetched items.
@@ -14,6 +15,8 @@ import com.mtwabpin.kolahal.data.hasColumn
  *   those items: they keep their feed's name and icon, and the cascade can't delete them. Such a
  *   feed is no subscription: [FeedRepository] leaves it out of everything but the saved items, and
  *   deletes its row once its last item is unsaved. Subscribing to its address again brings it back.
+ * - Feeds are listed by their `position` ([ORDER]): the order you give them on the Feeds tab
+ *   ([FeedRepository.move]). A new feed goes last.
  * - This database is separate from `kolahal.db`, so the feed schema can change without touching
  *   the log and script database.
  * - WAL lets one writer work while others read. The fetch worker's thread writes while home reads,
@@ -23,8 +26,11 @@ import com.mtwabpin.kolahal.data.hasColumn
  *   [FeedRepository.add] must never run in `:script`: it reads settings that only the main
  *   process can see.
  */
-class FeedDb private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, NAME, null, VERSION) {
+class FeedDb internal constructor(context: Context, name: String) :
+    SQLiteOpenHelper(context.applicationContext, name, null, VERSION) {
+
+    // A test opens a database of its own by name, as [com.mtwabpin.kolahal.data.Db]'s do.
+    private constructor(context: Context) : this(context, NAME)
 
     // WAL from the moment it opens, as [com.mtwabpin.kolahal.data.Db] does: both processes open it.
     init {
@@ -51,7 +57,8 @@ class FeedDb private constructor(context: Context) :
                 interval_min INTEGER NOT NULL DEFAULT 60,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 icon TEXT,
-                removed INTEGER NOT NULL DEFAULT 0
+                removed INTEGER NOT NULL DEFAULT 0,
+                position INTEGER
             )
             """.trimIndent()
         )
@@ -87,13 +94,14 @@ class FeedDb private constructor(context: Context) :
      * A database from a newer Kolahal is kept as it is, as [com.mtwabpin.kolahal.data.Db] does. Android's
      * default would throw at every open. Its number goes down to this one's, so the next update runs [upgrade] again.
      * An older Kolahal doesn't know `removed` (version 4): it shows such a feed as a subscription again,
-     * with its saved items, and nothing is lost.
+     * with its saved items, and nothing is lost. Nor `position` (version 5): it lists the feeds by id,
+     * and a feed it adds has no position. The next update runs [upgrade] again, which puts such feeds last.
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
         private const val NAME = "feeds.db"
-        private const val VERSION = 4
+        private const val VERSION = 5
 
         /**
          * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
@@ -116,7 +124,41 @@ class FeedDb private constructor(context: Context) :
             if (oldVersion < 4 && !hasColumn(db, "feeds", "removed")) {
                 db.execSQL("ALTER TABLE feeds ADD COLUMN removed INTEGER NOT NULL DEFAULT 0")
             }
+            // Version 5: the feeds' order, as you arrange it on the Feeds tab. Before, they were listed by id.
+            if (oldVersion < 5) {
+                if (!hasColumn(db, "feeds", "position")) db.execSQL("ALTER TABLE feeds ADD COLUMN position INTEGER")
+                placeUnplaced(db)
+            }
         }
+
+        /**
+         * Gives each feed that has no position one after the last feed's, in the order of their ids:
+         * the feeds of a database from before version 5, those an older Kolahal added after a downgrade
+         * ([onDowngrade]), and those of a backup from before version 5.
+         */
+        internal fun placeUnplaced(db: SQLiteDatabase) {
+            val unplaced = db.rawQuery("SELECT id FROM feeds WHERE position IS NULL ORDER BY id", null).use { c ->
+                buildList { while (c.moveToNext()) add(c.getLong(0)) }
+            }
+            if (unplaced.isEmpty()) return
+            var next = db.number("SELECT COALESCE(MAX(position) + 1, 0) FROM feeds")
+            val place = db.compileStatement("UPDATE feeds SET position = ? WHERE id = ?")
+            try {
+                for (id in unplaced) {
+                    place.bindLong(1, next++)
+                    place.bindLong(2, id)
+                    place.executeUpdateDelete()
+                }
+            } finally {
+                place.close()
+            }
+        }
+
+        /**
+         * The order the feeds are listed in, everywhere: by `position`, as arranged on the Feeds tab,
+         * then by id. A feed without one ([placeUnplaced] not run yet) comes last.
+         */
+        const val ORDER = "position IS NULL, position, id"
 
         /** The columns version 2 adds to `items`. */
         private val ITEM_COLUMNS_2 = listOf(

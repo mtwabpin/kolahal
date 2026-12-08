@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -116,11 +116,11 @@ class FeedRepository private constructor(private val context: Context) {
 
     /**
      * Subscribes to [url], after normalizing it, fetched every [intervalMin] minutes (at least
-     * [FeedScheduler.MIN_INTERVAL_MIN], as [setInterval] keeps it). Adding an existing URL returns the
-     * existing feed, as it is.
+     * [FeedScheduler.MIN_INTERVAL_MIN], as [setInterval] keeps it). The new feed comes last in the
+     * order ([move]). Adding an existing URL returns the existing feed, as it is, where it is.
      *
-     * A feed removed while it had saved items ([remove]) comes back: the same feed, on, with the
-     * settings of a new subscription, and its saved items its own again. Its title and icon stay
+     * A feed removed while it had saved items ([remove]) comes back: the same feed, on, last, with
+     * the settings of a new subscription, and its saved items its own again. Its title and icon stay
      * unless [title] is given, and it is fetched again in full.
      * @throws IllegalArgumentException when the address isn't an http(s) URL.
      */
@@ -144,17 +144,25 @@ class FeedRepository private constructor(private val context: Context) {
             put("notify", 0)
         }
         val w = db.writableDatabase
-        val back = w.update(
-            "feeds",
-            ContentValues(values).apply {
-                put("removed", 0)
-                put("enabled", 1)
-                FETCH_STATE.forEach { putNull(it) }
-            },
-            "url = ? AND removed = 1",
-            arrayOf(normalized),
-        )
-        if (back == 0) w.insertWithOnConflict("feeds", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        w.transaction {
+            val back = w.update(
+                "feeds",
+                ContentValues(values).apply {
+                    put("removed", 0)
+                    put("enabled", 1)
+                    FETCH_STATE.forEach { putNull(it) }
+                },
+                "url = ? AND removed = 1",
+                arrayOf(normalized),
+            )
+            val added = back > 0 ||
+                    w.insertWithOnConflict("feeds", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            // Last in the order ([move]): a new feed, and one that comes back.
+            if (added) w.execSQL(
+                "UPDATE feeds SET position = (SELECT COALESCE(MAX(position) + 1, 0) FROM feeds) WHERE url = ?",
+                arrayOf(normalized),
+            )
+        }
         changed()
         return byUrl(normalized) ?: error("Couldn't add the feed")
     }
@@ -237,12 +245,12 @@ class FeedRepository private constructor(private val context: Context) {
     /** The subscription at [url]; null for a removed feed ([remove]). */
     fun byUrl(url: String): Feed? = queryFeeds("url = ?", arrayOf(url)).firstOrNull()
 
-    /** Returns every subscription (raw rows), oldest first. Removed feeds ([remove]) are no subscriptions. */
+    /** Returns every subscription (raw rows), in their order ([move]). Removed feeds ([remove]) are no subscriptions. */
     fun feeds(): List<Feed> = queryFeeds(null, null)
 
     /**
-     * Returns subscriptions with unread and total counts, oldest first. [withRemoved]: also the feeds
-     * removed with saved items ([remove], [FeedInfo.removed]), for the Saved list to name them.
+     * Returns subscriptions with unread and total counts, in their order ([move]). [withRemoved]: also
+     * the feeds removed with saved items ([remove], [FeedInfo.removed]), for the Saved list to name them.
      */
     fun all(withRemoved: Boolean = false): List<FeedInfo> {
         val out = ArrayList<FeedInfo>()
@@ -253,7 +261,7 @@ class FeedRepository private constructor(private val context: Context) {
                    COALESCE(SUM(i.saved), 0), f.removed
             FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
             ${if (withRemoved) "" else "WHERE f.removed = 0"}
-            GROUP BY f.id ORDER BY f.id
+            GROUP BY f.id ORDER BY f.position IS NULL, f.position, f.id
             """.trimIndent(),
             null,
         ).use { c ->
@@ -292,6 +300,36 @@ class FeedRepository private constructor(private val context: Context) {
 
     fun setEnabled(id: Long, enabled: Boolean) =
         updateFeed(id) { put("enabled", if (enabled) 1 else 0) }
+
+    /**
+     * Moves subscription [id] to [toIndex] in the order every list of feeds follows ([feeds], [all]):
+     * 0 is the first. The others keep their order. An index past the end puts it last. Returns
+     * whether the order changed: not for a removed feed ([remove]), or one already there.
+     */
+    fun move(id: Long, toIndex: Int): Boolean {
+        val w = db.writableDatabase
+        var moved = false
+        w.transaction {
+            val ids = w.rawQuery("SELECT id FROM feeds WHERE removed = 0 ORDER BY ${FeedDb.ORDER}", null).use { c ->
+                buildList { while (c.moveToNext()) add(c.getLong(0)) }.toMutableList()
+            }
+            val from = ids.indexOf(id)
+            val to = toIndex.coerceIn(0, (ids.size - 1).coerceAtLeast(0))
+            if (from < 0 || from == to) return@transaction
+            ids.add(to, ids.removeAt(from))
+            // Numbered again from 0, so the positions follow the order with no gaps or ties.
+            val place = w.compileStatement("UPDATE feeds SET position = ? WHERE id = ?")
+            ids.forEachIndexed { i, feed ->
+                place.bindLong(1, i.toLong())
+                place.bindLong(2, feed)
+                place.executeUpdateDelete()
+            }
+            place.close()
+            moved = true
+        }
+        if (moved) changed()
+        return moved
+    }
 
     /**
      * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
@@ -649,7 +687,7 @@ class FeedRepository private constructor(private val context: Context) {
                 "id", "url", "title", "last_fetch",
                 "etag", "last_modified", "notify", "interval_min", "enabled", "icon",
             ),
-            if (where == null) "removed = 0" else "($where) AND removed = 0", args, null, null, "id",
+            if (where == null) "removed = 0" else "($where) AND removed = 0", args, null, null, FeedDb.ORDER,
         ).use { c ->
             while (c.moveToNext()) {
                 out += Feed(

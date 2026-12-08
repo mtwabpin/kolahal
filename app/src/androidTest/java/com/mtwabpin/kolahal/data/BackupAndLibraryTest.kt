@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:10]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -435,6 +435,47 @@ class BackupAndLibraryTest {
             assertNull(feeds.byId(plain.id)!!.icon)
         } finally {
             dropFeeds("bk-feed-p")
+        }
+    }
+
+    /**
+     * The feeds' order ([com.mtwabpin.kolahal.feeds.FeedRepository.move]) comes back from a full
+     * backup. A backup from before feeds had an order (no `position`) gives them in the order the
+     * file lists them.
+     */
+    @Test
+    fun feedOrderComesBack() {
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        val a = feeds.add("https://example.com/bk-feed-order-a.xml")
+        val b = feeds.add("https://example.com/bk-feed-order-b.xml")
+        val c = feeds.add("https://example.com/bk-feed-order-c.xml")
+        try {
+            listOf(a, b, c).forEach { feeds.setEnabled(it.id, false) }
+            feeds.move(c.id, 0)
+            feeds.move(a.id, 1)
+            feeds.move(b.id, 2)
+            fun mine() = feeds.all().filter { "bk-feed-order" in it.url }.map { it.url }
+            assertEquals(listOf(c.url, a.url, b.url), mine())
+            val data = FullBackup.export(context)
+            // Moved since: the restore puts the backup's order back.
+            feeds.move(b.id, 0)
+            FullBackup.importRaw(context, data)
+            assertEquals(listOf(c.url, a.url, b.url), mine())
+
+            // As a version before the order wrote it: no position. The file lists Bravo, Charlie, Alpha,
+            // after the phone's other feeds, in their order.
+            val listed = listOf(b.url, c.url, a.url)
+            @Suppress("UNCHECKED_CAST") val tables =
+                (data["tables"] as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val rows = tables["feeds"] as List<Map<String, Any?>>
+            val others = rows.filter { it["url"] !in listed }
+                .sortedBy { (it["position"] as? Number)?.toLong() ?: Long.MAX_VALUE }
+            tables["feeds"] = (others + listed.map { u -> rows.single { it["url"] == u } }).map { it - "position" }
+            FullBackup.importRaw(context, data.toMutableMap().apply { put("tables", tables) })
+            assertEquals(listed, mine())
+            assertEquals(a.url, feeds.all().last().url)
+        } finally {
+            dropFeeds("bk-feed-order")
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -236,7 +236,7 @@ object CommandCatalog {
             short = "Your feeds, with unread",
             args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · every · on · off · url <id> <url>",
             uses = listOf(
-                "feed" to "your feeds, with unread counts",
+                "feed" to "your feeds, in the Feeds tab's order, with unread counts",
                 "feed add <url> [<2h>]" to "subscribe, and fetch it now (then every hour, or as given)",
                 "feed url <id> <url>" to "change a feed's address",
                 "feed rm <id>" to "unsubscribe, and delete its unsaved items",

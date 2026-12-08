@@ -1,10 +1,14 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:12]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -546,6 +550,94 @@ class FeedsScreenTest {
         assertEquals(Screen.FEEDS, vm.screen.value)
         swipeOverTitle(toStart = false)
         compose.waitFor("on Shaders") { vm.screen.value == Screen.SHADERS }
+    }
+
+    /** The ids of [feeds], in the order the repository lists them. */
+    private fun order(vararg feeds: Feed): List<Long> =
+        repo.all().map { it.id }.filter { id -> feeds.any { it.id == id } }
+
+    /** Puts [feeds] first, in that order, so their rows are the list's first. */
+    private fun first(vararg feeds: Feed) = feeds.forEachIndexed { i, f -> repo.move(f.id, i) }
+
+    /** The row of feed [f]. */
+    private fun row(f: Feed) = compose.onNodeWithTag("feed-${f.id}")
+
+    private fun top(f: Feed) = row(f).getUnclippedBoundsInRoot().top
+
+    /** What a screen reader offers on [f]'s row, besides a tap. */
+    private fun actions(f: Feed) =
+        row(f).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+
+    /**
+     * Every row has a handle at its start. Dragged by it above the feed before it, a feed moves there:
+     * on the screen at once, and in the stored order once it is let go. It opens no sheet.
+     */
+    @Test
+    fun aFeedDraggedByItsHandleMoves() {
+        val a = feed("KT Alpha")
+        val b = feed("KT Bravo")
+        val c = feed("KT Charlie")
+        first(a, b, c)
+        show()
+        compose.waitForText("KT Charlie")
+        compose.onNodeWithContentDescription("Drag KT Alpha", useUnmergedTree = true).assertExists()
+        val above = row(b).getUnclippedBoundsInRoot()
+        val moved = row(c).getUnclippedBoundsInRoot()
+        // Charlie's middle a little past Bravo's middle: above Bravo, not as far as Alpha.
+        val px = with(compose.density) {
+            ((above.top + above.bottom) / 2 - (moved.top + moved.bottom) / 2 - 8.dp).toPx()
+        }
+        compose.onNodeWithTag("drag-feed-${c.id}", useUnmergedTree = true).performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(0f, px / 12)) }
+            up()
+        }
+        compose.waitFor("stored in the new order") { order(a, b, c) == listOf(a.id, c.id, b.id) }
+        compose.waitFor("shown in it") { top(a) < top(c) && top(c) < top(b) }
+        compose.onNodeWithText("Remove feed").assertDoesNotExist()
+        assertEquals(emptyList<Long?>(), opened)
+    }
+
+    /**
+     * A swipe sideways that starts on a handle changes the tab, as it does anywhere on the page: a
+     * feed lifts only on a drag up or down. Here to the right, so to the tab before, Shaders.
+     */
+    @Test
+    fun aSwipeSidewaysFromAHandleChangesTheTab() {
+        val a = feed("KT Alpha")
+        val b = feed("KT Bravo")
+        first(a, b)
+        show()
+        vm.openScreen(Screen.FEEDS)
+        compose.waitForText("KT Bravo")
+        val px = with(compose.density) { 160.dp.toPx() }
+        compose.onNodeWithTag("drag-feed-${a.id}", useUnmergedTree = true).performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(px / 12, 0f)) }
+            up()
+        }
+        compose.waitFor("the tab before") { vm.screen.value == Screen.SHADERS }
+        assertEquals(listOf(a.id, b.id), order(a, b))
+    }
+
+    /** For screen readers, a feed's row has Move up and Move down; the first one only Move down. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun moveUpAndMoveDownForScreenReaders() {
+        val a = feed("KT Alpha")
+        val b = feed("KT Bravo")
+        first(a, b)
+        show()
+        compose.waitForText("KT Bravo")
+        assertEquals(listOf("Move down"), actions(a))
+        assertTrue(actions(b).toString(), "Move up" in actions(b))
+        row(a).performCustomAccessibilityActionWithLabel("Move down")
+        compose.waitFor("stored with Bravo first") { order(a, b) == listOf(b.id, a.id) }
+        compose.waitFor("shown so") { top(b) < top(a) }
+        assertEquals(listOf("Move down"), actions(b))
+        row(a).performCustomAccessibilityActionWithLabel("Move up")
+        compose.waitFor("stored with Alpha first again") { order(a, b) == listOf(a.id, b.id) }
+        compose.waitFor("shown so") { top(a) < top(b) }
     }
 
     private companion object {

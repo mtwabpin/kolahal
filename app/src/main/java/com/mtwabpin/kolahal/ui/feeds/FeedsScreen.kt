@@ -1,10 +1,13 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -38,26 +42,44 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -105,6 +127,8 @@ import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import kotlin.math.abs
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,10 +145,27 @@ private val FEED_INTERVALS = listOf(
 )
 
 /**
+ * The start of a feed's row where a drag moves the feed: the list's and the row's padding and the
+ * handle (16 + 16 + 24 dp), with a little room, not the feed's icon after it.
+ */
+private val HANDLE_WIDTH = 64.dp
+
+/** The index in the list of the first feed's row: after the Subscriptions heading. */
+private const val FIRST_FEED_ROW = 1
+
+/** [feeds] in [order] (ids), when there is one; a feed it doesn't have (just added) comes last. */
+private fun arranged(feeds: List<FeedInfo>?, order: List<Long>?): List<FeedInfo>? {
+    if (feeds == null || order == null) return feeds
+    val at = order.withIndex().associate { (i, id) -> id to i }
+    return feeds.sortedBy { at[it.id] ?: Int.MAX_VALUE }
+}
+
+/**
  * The feed manager (Material 3 Expressive), the Feeds tab: subscriptions and settings. Reading is the
  * Feeds window's ([FeedReaderScreen]), which "Open feeds" opens ([openFeeds]). It shows:
  * - each subscription with its schedule and a switch that turns it on or off; a tap on one opens its
- *   settings in a bottom sheet, whose Show items opens the Feeds window on that feed;
+ *   settings in a bottom sheet, whose Show items opens the Feeds window on that feed; a handle at its
+ *   start moves it in the order every list of feeds follows ([FeedRepository.move]);
  * - OPML import and export, and the feeds settings.
  * Mark all read, on a feed's sheet, says what it marked, with Undo.
  *
@@ -242,6 +283,8 @@ fun FeedsScreen(
             onOpenFeeds = { showFeeds(null) },
             onFeed = { sheetFeedId = it.id },
             onEnabled = { f, on -> io("Update") { subscriptions.setEnabled(f.id, on); null } },
+            // One write at a time, in the order asked: quick moves one after another land in that order.
+            onMove = { id, to -> repo.later { repo.move(id, to) } },
         )
 
         val sheetFeed = sheetFeedId?.let { id -> feeds?.firstOrNull { it.id == id } }
@@ -333,14 +376,174 @@ private fun FeedListPage(
     onOpenFeeds: () -> Unit,
     onFeed: (FeedInfo) -> Unit,
     onEnabled: (FeedInfo, Boolean) -> Unit,
+    /** Moves feed `id` to index `to` among the feeds ([FeedRepository.move]); done when the write is. */
+    onMove: (id: Long, to: Int) -> Deferred<Unit>,
 ) {
+    val scope = rememberCoroutineScope()
     // "Reset …" with Undo, after a feed setting is reset to its default.
-    val undo = undoMessage(rememberCoroutineScope(), snackbar)
+    val undo = undoMessage(scope, snackbar)
+
+    // The drag works as in Page order ([com.mtwabpin.kolahal.ui.settings.HomePagesScreen]), with the
+    // handle at the start of a row, as the switch is at its end. The gesture reads these through
+    // states: it lives as long as the list, not one composition.
+    val latestFeeds by rememberUpdatedState(feeds)
+    val move by rememberUpdatedState(onMove)
+    // The order on the screen, by id, from a drag or a screen reader's move until the feeds are read
+    // again in it; null: the feeds' own order.
+    var order by remember { mutableStateOf<List<Long>?>(null) }
+    // Moves still being written.
+    var writing by remember { mutableIntStateOf(0) }
+    val list = rememberLazyListState()
+    // The feed being dragged, and its offset from the position where the list lays it out.
+    var dragging by remember { mutableStateOf<Long?>(null) }
+    val offset = remember { mutableFloatStateOf(0f) }
+    val haptics = LocalHapticFeedback.current
+
+    fun shownIds(): List<Long> = arranged(latestFeeds, order).orEmpty().map { it.id }
+
+    // The feeds read again after a move are in its order: the screen follows them again.
+    LaunchedEffect(feeds) { if (dragging == null && writing == 0) order = null }
+
+    /** Writes the move of feed [id] to [to] that the screen shows already. */
+    fun save(id: Long, to: Int) {
+        writing++
+        val write = move(id, to)
+        scope.launch {
+            val failed = runCatching { write.await() }.exceptionOrNull()
+            writing--
+            if (failed != null) {
+                order = null
+                snackbar.showSnackbar("Move failed: ${failed.message ?: failed.javaClass.simpleName}")
+            } else if (writing == 0 && latestFeeds?.map { it.id } == order) order = null
+        }
+    }
+
+    /** A screen reader's Move up or Move down: feed [from] to [to], shown and saved at once. */
+    fun moveNow(from: Int, to: Int) {
+        val ids = shownIds()
+        if (from !in ids.indices || to !in ids.indices || from == to) return
+        val id = ids[from]
+        order = ids.toMutableList().apply { add(to, removeAt(from)) }
+        save(id, to)
+    }
+
+    /**
+     * Moves the dragged feed past the row under its middle, once it is past that row's middle. Until
+     * the list lays out the last move, its rows are still in their old places, so this waits for that.
+     */
+    fun follow() {
+        val key = dragging ?: return
+        val ids = shownIds()
+        val items = list.layoutInfo.visibleItemsInfo
+        val item = items.firstOrNull { it.key == key } ?: return
+        val from = ids.indexOf(key)
+        if (from < 0 || item.index != FIRST_FEED_ROW + from) return
+        val middle = item.offset + offset.floatValue + item.size / 2f
+        val under = items.firstOrNull {
+            it.key != key && it.key is Long && middle >= it.offset && middle < it.offset + it.size
+        } ?: return
+        val half = under.offset + under.size / 2f
+        if (if (under.index < item.index) middle > half else middle < half) return
+        val to = ids.indexOf(under.key as Long)
+        if (to < 0) return
+        order = ids.toMutableList().apply { add(to, removeAt(from)) }
+        offset.floatValue += item.offset - under.offset
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
+
+    // While a feed is held near the top or bottom of the list, the list scrolls.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val edge = with(LocalDensity.current) { 56.dp.toPx() }
+    val step = with(LocalDensity.current) { 6.dp.toPx() }
+    LaunchedEffect(dragging) {
+        if (dragging == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val key = dragging ?: break
+            val info = list.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
+            val top = item.offset + offset.floatValue
+            val bottom = top + item.size
+            val by = when {
+                bottom > info.viewportEndOffset - edge -> step
+                top < info.viewportStartOffset + edge -> -step
+                else -> 0f
+            }
+            if (by != 0f) offset.floatValue += list.scrollBy(by)
+            // Every frame, run any move that was waiting for the list to lay out the last one.
+            follow()
+        }
+    }
+
+    val rows = arranged(feeds, order)
     GuiListPage(
         title = { Text("Feeds") },
         subtitle = null,
         onBack = onBack,
         snackbar = snackbar,
+        state = list,
+        // A drag up or down that starts on a handle (the start of a feed's row: the left, or the right
+        // in a right-to-left language) moves the feed; it drops where it is let go. A swipe sideways
+        // from there still changes the tab, and a tap still opens the feed's sheet: the feed lifts only
+        // once the finger has gone a touch slop, more up or down than sideways. Anywhere else, the list
+        // scrolls and the switch works. Tracked on the list, as in Page order: the list stays while the
+        // row moves.
+        listModifier = Modifier.pointerInput(rtl) {
+            val handleWidth = HANDLE_WIDTH.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                val onHandle =
+                    if (rtl) down.position.x >= size.width - handleWidth else down.position.x < handleWidth
+                if (!onHandle) return@awaitEachGesture
+                val info = list.layoutInfo
+                val y = down.position.y + info.viewportStartOffset
+                val item = info.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+                    ?: return@awaitEachGesture
+                val key = item.key as? Long ?: return@awaitEachGesture
+                val ids = shownIds()
+                val start = ids.indexOf(key)
+                if (start < 0) return@awaitEachGesture
+                // Until the finger has gone a touch slop nothing is taken: a tap, or a swipe sideways
+                // for the tabs ([com.mtwabpin.kolahal.ui.tabSwipes]), goes on as it would.
+                val slop = viewConfiguration.touchSlop
+                var lifting: PointerInputChange? = null
+                while (lifting == null) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                    if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                    val so = change.position - down.position
+                    if (abs(so.y) > slop && abs(so.y) > abs(so.x)) lifting = change
+                    else if (abs(so.x) > slop) return@awaitEachGesture
+                }
+                val first = lifting ?: return@awaitEachGesture
+                // Taken before the list sees it, so the list doesn't scroll.
+                first.consume()
+                order = ids
+                dragging = key
+                offset.floatValue = first.position.y - down.position.y
+                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                var last = first.position.y
+                try {
+                    follow()
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        offset.floatValue += change.position.y - last
+                        last = change.position.y
+                        change.consume()
+                        follow()
+                    }
+                } finally {
+                    dragging = null
+                    offset.floatValue = 0f
+                    // The drop saves the feed's place.
+                    val to = shownIds().indexOf(key)
+                    if (to >= 0 && to != start) save(key, to)
+                    else if (writing == 0) order = null
+                }
+            }
+        },
         // Refresh all in the title row; Import and Export OPML, used rarely, in its menu.
         actions = {
             LabeledIconButton(
@@ -390,9 +593,9 @@ private fun FeedListPage(
         // First load: nothing until the feeds are read, a frame or two. Settings shown alone first would
         // be the list's first row, and the list keeps its first row in place as rows come in above it,
         // so the page would open scrolled past the subscriptions.
-        if (feeds == null) return@GuiListPage
+        if (feeds == null || rows == null) return@GuiListPage
         when {
-            feeds.isEmpty() -> {
+            rows.isEmpty() -> {
                 item(key = "empty") {
                     EmptyNote("No feeds yet. Tap “Add feed” or import an OPML file from another reader.")
                 }
@@ -417,6 +620,7 @@ private fun FeedListPage(
             }
 
             else -> {
+                // The list's first row: the feeds' rows follow it ([FIRST_FEED_ROW]).
                 item(key = "h:subs") {
                     // The reading is in the Feeds window; its link sits at the end of the heading.
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -428,16 +632,31 @@ private fun FeedListPage(
                         ) { Text("Open feeds") }
                     }
                 }
-                itemsIndexed(feeds, key = { _, f -> f.id }) { i, f ->
+                itemsIndexed(rows, key = { _, f -> f.id }) { i, f ->
+                    val held = dragging == f.id
+                    val actions = buildList {
+                        if (i > 0) add(CustomAccessibilityAction("Move up") { moveNow(i, i - 1); true })
+                        if (i < rows.lastIndex) add(CustomAccessibilityAction("Move down") { moveNow(i, i + 1); true })
+                    }
                     FeedRow(
                         f,
                         i,
-                        feeds.size,
+                        rows.size,
                         onClick = { onFeed(f) },
-                        onEnabled = { onEnabled(f, it) })
+                        onEnabled = { onEnabled(f, it) },
+                        modifier = Modifier
+                            .then(
+                                if (held) Modifier
+                                    .zIndex(1f)
+                                    .graphicsLayer { translationY = offset.floatValue }
+                                    .shadow(6.dp, MaterialTheme.shapes.large) else Modifier.animateItem()
+                            )
+                            .testTag("feed-${f.id}")
+                            .semantics { customActions = actions },
+                    )
                 }
                 item(key = "hint") {
-                    PageHint("Tap a feed for its settings. Terminal: feed add <url> · feed read · feed fetch")
+                    PageHint("Tap a feed for its settings. Drag it by its handle to change the order. Terminal: feed add <url> · feed read · feed fetch")
                 }
             }
         }
@@ -448,12 +667,19 @@ private fun FeedListPage(
 }
 
 /**
- * A subscription: its icon and name, how often it is fetched ("every 1 h · notifications on"), and
- * a switch that turns it on or off. A tap on the row opens its settings. A feed whose last fetch
- * failed says so in the error color; its sheet says why.
+ * A subscription: a handle that moves it ([FeedListPage]), its icon and name, how often it is
+ * fetched ("every 1 h · notifications on"), and a switch that turns it on or off. A tap on the row
+ * opens its settings. A feed whose last fetch failed says so in the error color; its sheet says why.
  */
 @Composable
-private fun FeedRow(f: FeedInfo, index: Int, count: Int, onClick: () -> Unit, onEnabled: (Boolean) -> Unit) {
+private fun FeedRow(
+    f: FeedInfo,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+    onEnabled: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val failed = f.lastStatus?.startsWith("error") == true
     val schedule = buildList {
         add("every ${CommandParsing.formatInterval(f.intervalMin)}")
@@ -463,7 +689,22 @@ private fun FeedRow(f: FeedInfo, index: Int, count: Int, onClick: () -> Unit, on
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
-        leadingContent = { FeedIcon(f.icon, f.displayTitle(), 32.dp, f.enabled) },
+        modifier = modifier,
+        // The handle first, always shown; the list takes a drag that starts on it ([HANDLE_WIDTH]).
+        leadingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = "Drag ${f.displayTitle()}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("drag-feed-${f.id}"),
+                )
+                FeedIcon(f.icon, f.displayTitle(), 32.dp, f.enabled)
+            }
+        },
         supportingContent = {
             Text(
                 buildAnnotatedString {

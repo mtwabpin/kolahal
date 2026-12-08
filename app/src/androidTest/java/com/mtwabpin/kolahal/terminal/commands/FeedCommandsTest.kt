@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:35]
+// LAST_UPDATED: [2026-12-08 Tue 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -256,6 +256,34 @@ class FeedCommandsTest {
 
         assertEquals(emptyList<String>(), run("feeds"))
         assertEquals(listOf(Screen.FEEDS), screens)
+    }
+
+    /**
+     * `feed ls` lists the feeds in the order given on the Feeds tab ([FeedRepository.move]), not the
+     * order they were added in. Each line names its feed by id, and a subcommand takes that id
+     * whatever the order: `feed off` turns off the feed its line names.
+     */
+    @Test
+    fun feedListFollowsTheFeedsOrder() {
+        val a = feed("order-a", title = "Llat Alpha")
+        val b = feed("order-b", title = "Llat Bravo")
+        val c = feed("order-c", title = "Llat Charlie")
+
+        /** The test's lines of `feed ls`, as plain text. */
+        fun listed() = run("feed ls").map { com.mtwabpin.kolahal.data.StyledText.plain(it) }
+            .filter { it.startsWith("#") && "Llat " in it }
+        assertEquals(listOf("#${a.id} Llat Alpha", "#${b.id} Llat Bravo", "#${c.id} Llat Charlie"), listed())
+
+        assertTrue(feeds.move(c.id, feeds.all().indexOfFirst { it.id == a.id }))
+        assertEquals(listOf("#${c.id} Llat Charlie", "#${a.id} Llat Alpha", "#${b.id} Llat Bravo"), listed())
+        assertEquals(listed(), run("feed").map { com.mtwabpin.kolahal.data.StyledText.plain(it) }
+            .filter { it.startsWith("#") && "Llat " in it })
+
+        // The first line's id is Charlie's, wherever Charlie was added.
+        assertEquals(listOf("Feed #${c.id} off"), run("feed off ${c.id}"))
+        assertFalse(feeds.byId(c.id)!!.enabled)
+        assertTrue(feeds.byId(a.id)!!.enabled)
+        assertEquals(listOf("#${c.id} Llat Charlie off", "#${a.id} Llat Alpha", "#${b.id} Llat Bravo"), listed())
     }
 
     /** `feed read` shows the unread items once, each a link, and marks them read; `feed all` shows them again. */
