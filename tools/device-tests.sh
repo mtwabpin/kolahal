@@ -10,7 +10,8 @@
 #
 # - Emulators only, never a phone: the tests install a debug build and change its settings.
 # - How many: --emulators 1|2, or by default 2 when 12 GB or more is free (each needs about 4 GB),
-#   else 1. An emulator already running (emulator-5554, emulator-5556) is used. For two, one that
+#   else 1. An emulator of kolahal_test already running (emulator-5554, emulator-5556) is used; another
+#   AVD on those ports (kolahal_17, another project's) stops the run. For two, one of kolahal_test that
 #   runs without -read-only is restarted read-only first: two copies of an AVD need it.
 # - It starts the missing ones from the kolahal_test AVD, read-only, so two can run from one AVD and
 #   nothing a test does is kept, on the host's GPU (-gpu host). It stops the ones it started, unless --keep.
@@ -38,7 +39,7 @@ while [ $# -gt 0 ]; do
     --class) classes=$2; shift 2 ;;
     --keep) keep=true; shift ;;
     --arg) extra+=(-e "${2%%=*}" "${2#*=}"); shift 2 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -55,6 +56,18 @@ mkdir -p "$OUT"
 start=$(date +%s)
 
 booted() { [ "$("$ADB" -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+
+# Only kolahal_test is for these tests. Another AVD (kolahal_17, or another project's) may hold one of these
+# ports, perhaps paused: never test on it or close it. Its console says its name even when paused.
+for s in "${serials[@]}"; do
+  "$ADB" devices | grep -q "^$s[[:space:]]" || continue
+  name=$( { timeout 10 "$ADB" -s "$s" emu avd name 2>/dev/null || true; } | head -1 | tr -d '\r')
+  if [ "$name" != "$AVD" ]; then
+    echo "$s runs ${name:-an emulator that gives no name}, not $AVD: the tests run only on $AVD, and this one is left alone." >&2
+    echo "Close it, or wait until it's done." >&2
+    exit 1
+  fi
+done
 
 # Two copies of one AVD run only when both are read-only. A copy started without -read-only (by hand,
 # or by Gradle) is stopped here and started again below, read-only. It's a test AVD: nothing is lost.
