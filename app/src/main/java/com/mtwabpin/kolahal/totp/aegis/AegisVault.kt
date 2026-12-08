@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
+import com.mtwabpin.kolahal.totp.TotpAccount
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -273,6 +274,7 @@ object AegisVault {
         val encoded = string(info, "secret") ?: return skip("The entry has no secret")
         val secret = base32OrNull(encoded) ?: return skip("The secret isn't valid Base32")
         if (secret.isEmpty()) return skip("The secret is empty")
+        if (secret.size > TotpAccount.MAX_SECRET_BYTES) return skip("The secret is too long")
         return AegisEntry(issuer, name, secret, algorithm, digits, period)
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -167,6 +167,18 @@ class TotpTextTest {
             "Added 2: GitHub: me, Bank\nSkipped 3:\nSteam (Steam codes aren't supported)\nGitHub: me (already added)\nTiny (The secret is too short)",
             imported.summary,
         )
+    }
+
+    /** An entry with a secret too long to keep is skipped, and the longest one is added. */
+    @Test
+    fun anImportSkipsASecretTooLong() {
+        val added = ArrayList<TotpAccount>()
+        val longest = AegisEntry("Long", "ok", ByteArray(TotpAccount.MAX_SECRET_BYTES) { 1 }, "SHA1", 6, 30)
+        val tooLong = AegisEntry("Long", "too", ByteArray(TotpAccount.MAX_SECRET_BYTES + 1) { 1 }, "SHA1", 6, 30)
+        val imported = TotpText.importEntries(listOf(longest, tooLong), emptyList()) { added += it }
+        assertEquals(listOf("Long: ok"), imported.added)
+        assertEquals(listOf(AegisSkipped("Long", "too", "The secret is too long")), imported.skipped)
+        assertEquals(TotpAccount.MAX_SECRET_BYTES, added.single().secret.size)
     }
 
     @Test

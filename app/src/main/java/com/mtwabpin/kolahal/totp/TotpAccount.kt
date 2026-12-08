@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -10,7 +10,8 @@ import java.util.UUID
  * account is usable: a [TotpException] says what is wrong.
  * - [issuer] is the site or company (it may be empty), [name] the account there, often an email address.
  *   One of the two has a name in it.
- * - [secret] is at least 80 bits ([MIN_SECRET_BYTES]), as RFC 4226 asks.
+ * - [secret] is at least 80 bits ([MIN_SECRET_BYTES]), as RFC 4226 asks, and at most
+ *   [MAX_SECRET_BYTES], the most the store reads back ([TotpVault]).
  * - [digits] is 6, 7 or 8, and [period] (seconds) is over 0.
  *
  * [toString] leaves the secret out, so an account printed by mistake doesn't show it.
@@ -32,6 +33,9 @@ class TotpAccount(
         if (secret.size < MIN_SECRET_BYTES) throw TotpException(
             "The secret is too short\nIt has ${secret.size * 8} bits, and a secret needs at least ${MIN_SECRET_BYTES * 8}\nCheck that it was copied whole"
         )
+        if (secret.size > MAX_SECRET_BYTES) throw TotpException(
+            "The secret is too long\nIt has ${secret.size * 8} bits, and a secret can have up to ${MAX_SECRET_BYTES * 8}\nCheck that it is the key the site shows"
+        )
         if (digits !in MIN_DIGITS..MAX_DIGITS) throw TotpException("Digits must be 6, 7 or 8, not $digits")
         if (period <= 0) throw TotpException("The period can't be $period\nIt is in seconds, and must be over 0")
     }
@@ -51,6 +55,12 @@ class TotpAccount(
     companion object {
         /** RFC 4226 asks for a secret of 128 bits and allows no fewer than 80. */
         const val MIN_SECRET_BYTES = 10
+
+        /**
+         * The longest secret: 8192 bits. Real ones are 10 to 64 bytes, and Aegis's a few hundred at
+         * most. The store reads back no longer one, so none is made.
+         */
+        const val MAX_SECRET_BYTES = 1024
         const val MIN_DIGITS = 6
         const val MAX_DIGITS = 8
         const val MAX_NAME = 200

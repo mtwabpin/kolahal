@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp.aegis
 
+import com.mtwabpin.kolahal.totp.TotpAccount
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -255,6 +256,22 @@ class AegisVaultTest {
             assertEquals(encoded, AegisVault.base32(plain.toByteArray()))
             assertTrue(plain, plain.toByteArray().contentEquals(AegisVault.base32OrNull(encoded)))
         }
+    }
+
+    /** An entry whose secret the store couldn't read back is skipped; the longest it can is read. */
+    @Test
+    fun aSecretOverTheLimitIsSkipped() {
+        val longest = AegisEntry("Long", "ok", ByteArray(TotpAccount.MAX_SECRET_BYTES) { it.toByte() }, "SHA1", 6, 30)
+        val tooLong = longest.copy(name = "too", secret = ByteArray(TotpAccount.MAX_SECRET_BYTES + 1) { it.toByte() })
+        assertEquals(
+            AegisReadResult.Success(listOf(longest), listOf(AegisSkipped("Long", "too", "The secret is too long"))),
+            AegisVault.read(AegisVault.writePlain(listOf(longest, tooLong))),
+        )
+        val encrypted = AegisVault.writeEncrypted(listOf(longest, tooLong), pw("secret"), 1024, SecureRandom())
+        assertEquals(
+            AegisReadResult.Success(listOf(longest), listOf(AegisSkipped("Long", "too", "The secret is too long"))),
+            AegisVault.read(encrypted, pw("secret")),
+        )
     }
 
     @Test

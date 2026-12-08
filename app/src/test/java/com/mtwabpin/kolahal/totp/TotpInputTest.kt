@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
+import com.mtwabpin.kolahal.totp.aegis.AegisVault
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -187,6 +188,22 @@ class TotpInputTest {
             assertFalse(m, " · " in m)
             assertTrue(m, m.lines().size <= 4)
         }
+    }
+
+    /** A secret is at most [TotpAccount.MAX_SECRET_BYTES], typed, linked or made directly. */
+    @Test
+    fun aSecretOverTheLimitIsRefused() {
+        val longest = ByteArray(TotpAccount.MAX_SECRET_BYTES) { (it * 7).toByte() }
+        val tooLong = ByteArray(TotpAccount.MAX_SECRET_BYTES + 1) { (it * 7).toByte() }
+        val message = "The secret is too long\nIt has 8200 bits, and a secret can have up to 8192\nCheck that it is the key the site shows"
+
+        assertArrayEquals(longest, TotpAccount("1", "Site", "me", longest).secret)
+        assertArrayEquals(longest, TotpInput.fromFields("me", AegisVault.base32(longest)).secret)
+        assertArrayEquals(longest, TotpInput.fromLink("otpauth://totp/me?secret=${AegisVault.base32(longest)}").secret)
+
+        assertEquals(message, assertThrows(TotpException::class.java) { TotpAccount("1", "Site", "me", tooLong) }.message)
+        assertEquals(message, assertThrows(TotpException::class.java) { TotpInput.fromFields("me", AegisVault.base32(tooLong)) }.message)
+        assertEquals(message, refused("otpauth://totp/me?secret=${AegisVault.base32(tooLong)}"))
     }
 
     @Test

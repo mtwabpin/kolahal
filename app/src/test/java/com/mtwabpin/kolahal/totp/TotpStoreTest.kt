@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -248,6 +248,52 @@ class TotpStoreTest {
         assertEquals(accounts, TotpVault.decode(TotpVault.encode(accounts)))
         assertEquals(emptyList<TotpAccount>(), TotpVault.decode(TotpVault.encode(emptyList())))
         assertThrows(Exception::class.java) { TotpVault.decode(byteArrayOf(0, 0, 0, 9)) }
+    }
+
+    /** Whatever an account can hold is read back: the longest secret and names, and the most accounts. */
+    @Test
+    fun theLimitsMatchOnTheWayInAndOut() {
+        val longest = TotpAccount(
+            "x".repeat(36), "i".repeat(TotpAccount.MAX_NAME), "ü".repeat(TotpAccount.MAX_NAME),
+            ByteArray(TotpAccount.MAX_SECRET_BYTES) { it.toByte() }, TotpAlgorithm.SHA512, 8, Int.MAX_VALUE,
+        )
+        assertEquals(listOf(longest), TotpVault.decode(TotpVault.encode(listOf(longest))))
+        val v = vault()
+        v.add(longest)
+        assertEquals(listOf(longest), vault().list())
+
+        val most = List(TotpVault.MAX_ACCOUNTS) { account("a") }
+        assertEquals(TotpVault.MAX_ACCOUNTS, TotpVault.decode(TotpVault.encode(most)).size)
+        // One more can't be written, so it is never written to fail on reading.
+        assertThrows(IllegalArgumentException::class.java) { TotpVault.encode(most + longest) }
+    }
+
+    /** The vault refuses an account past [TotpVault.MAX_ACCOUNTS], and the file stays as it was. */
+    @Test
+    fun theAccountCap() {
+        val v = vault()
+        v.add(account("a"))
+        val full = List(TotpVault.MAX_ACCOUNTS) { account("a") }
+        files.map[TotpStore.ACCOUNTS_FILE] = seal(TotpVault.encode(full))
+        val before = files.map[TotpStore.ACCOUNTS_FILE]!!.copyOf()
+        val e = assertThrows(TotpException::class.java) { v.add(account("b")) }
+        assertEquals("There are 100000 accounts already\nRemove one to add another", e.message)
+        assertArrayEquals(before, files.map[TotpStore.ACCOUNTS_FILE])
+        assertEquals(TotpVault.MAX_ACCOUNTS, v.list().size)
+        // One fewer, and it is added.
+        files.map[TotpStore.ACCOUNTS_FILE] = seal(TotpVault.encode(full.drop(1)))
+        v.add(account("b"))
+        assertEquals(TotpVault.MAX_ACCOUNTS, v.list().size)
+    }
+
+    /** [plain] sealed as the vault seals the accounts file, with the key the fake wrapped. */
+    private fun seal(plain: ByteArray): ByteArray {
+        val key = files.map[TotpStore.KEY_FILE]!!.let { it.copyOfRange(1, it.size) }
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        cipher.updateAAD("kolahal-totp-accounts".toByteArray(Charsets.US_ASCII))
+        return iv + cipher.doFinal(plain)
     }
 
     @Test

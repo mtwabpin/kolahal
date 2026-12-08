@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -208,13 +208,14 @@ class TotpVault internal constructor(
 
     /**
      * Adds [account] at the end and returns it. A second one with the same id, or with the same
-     * issuer, name and secret, is refused with a [TotpException].
+     * issuer, name and secret, is refused with a [TotpException], and so is one past [MAX_ACCOUNTS].
      */
     fun add(account: TotpAccount): TotpAccount = synchronized(TotpStore.LOCK) {
         val all = load()
         if (all.any { a -> a.id == account.id || a.issuer == account.issuer && a.name == account.name && a.secret.contentEquals(account.secret) }) {
-            throw TotpException("This account is already added")
+            throw TotpException(ALREADY_ADDED)
         }
+        if (all.size >= MAX_ACCOUNTS) throw TotpException(FULL)
         save(all + account)
         account
     }
@@ -313,17 +314,26 @@ class TotpVault internal constructor(
         /** The form [encode] writes. A later form gets a higher number. */
         private const val FORM = 1
 
-        /** Limits a damaged file can't pass, so it fails to read instead of asking for a huge array. */
-        private const val MAX_ACCOUNTS = 100_000
-        private const val MAX_SECRET = 64 * 1024
+        /**
+         * The most accounts there can be. [add] refuses one more, [encode] won't write more, and
+         * [decode] refuses a file with more, so a damaged file fails to read instead of asking for a
+         * huge array. A secret has the same kind of limit, [TotpAccount.MAX_SECRET_BYTES]: what is
+         * written can always be read back.
+         */
+        const val MAX_ACCOUNTS = 100_000
 
-        /** [accounts] as bytes, in order. */
+        const val ALREADY_ADDED = "This account is already added"
+        const val FULL = "There are $MAX_ACCOUNTS accounts already\nRemove one to add another"
+
+        /** [accounts] as bytes, in order. Throws when [decode] would refuse them, before anything is written. */
         fun encode(accounts: List<TotpAccount>): ByteArray {
+            require(accounts.size <= MAX_ACCOUNTS) { "too many accounts: ${accounts.size}" }
             val bytes = ByteArrayOutputStream()
             DataOutputStream(bytes).use { out ->
                 out.writeInt(FORM)
                 out.writeInt(accounts.size)
                 for (a in accounts) {
+                    require(a.secret.size <= TotpAccount.MAX_SECRET_BYTES) { "secret too long" }
                     out.writeUTF(a.id)
                     out.writeUTF(a.issuer)
                     out.writeUTF(a.name)
@@ -352,7 +362,7 @@ class TotpVault internal constructor(
                     val digits = input.readInt()
                     val period = input.readInt()
                     val size = input.readInt()
-                    require(size in 0..MAX_SECRET) { "bad secret size $size" }
+                    require(size in 0..TotpAccount.MAX_SECRET_BYTES) { "bad secret size $size" }
                     val secret = ByteArray(size).also { input.readFully(it) }
                     TotpAccount(id, issuer, name, secret, algorithm, digits, period)
                 }
