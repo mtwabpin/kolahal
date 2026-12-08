@@ -73,7 +73,9 @@ jq -n --arg track "$track" --arg name "$version" --arg code "$code" --arg status
 play -X POST "$api/edits/$edit:commit" > /dev/null
 
 if [ "$status" = completed ]; then
-  result="sent for review on Google Play's $track track: testers get it once Google approves it"
+  # Production reaches everyone; a testing track, its testers.
+  if [ "$track" = production ]; then who="everyone gets"; else who="its testers get"; fi
+  result="sent for review on Google Play's $track track: $who it once Google approves it"
 else
   result="a draft on Google Play's $track track: Play Console → Test and release → the track → roll it out"
 fi
