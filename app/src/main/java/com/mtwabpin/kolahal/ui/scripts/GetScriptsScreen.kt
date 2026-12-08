@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -7,11 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -26,10 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +60,10 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.shaders.OnSettled
+import com.mtwabpin.kolahal.ui.shaders.SheetPager
+import com.mtwabpin.kolahal.ui.shaders.SheetPlace
+import com.mtwabpin.kolahal.ui.shaders.placeOf
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -69,6 +80,7 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
  * Scripts → Get more scripts: the scripts shared in kolahal-scripts and in the sources you added.
  * - The list is searchable. A script from a source you added says which one.
  * - Each script has a sheet that shows what it does, what it uses and its code, before install.
+ *   A swipe sideways on it shows the next script of the list or the one before.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
  *   that can't be read says why, and the others still show.
  * - Sources, in the bar at the bottom beside Refresh, adds and removes sources.
@@ -159,8 +171,10 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
             }
         }
 
-        open?.let { key -> shared.entries.firstOrNull { it.key == key } }?.let { e ->
-            SharedSheet(vm, e, states[e.key], onDismiss = { open = null })
+        // The sheet goes through the scripts as the list shows them; a swipe makes the one it rests on
+        // the one open, so the sheet stays on it when the list changes.
+        open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
+            SharedSheet(vm, shown, key, states, onShow = { open = it.key }, onDismiss = { open = null })
         }
     }
 }
@@ -332,13 +346,61 @@ private fun SharedRow(
     ) { Text(e.title) }
 }
 
-/** The sheet for one shared script: what it is, how it runs, what it uses, its code, and Install or Update. */
+/** The sheet's pager: a swipe on it shows the next script of the list or the one before. */
+internal const val SHARED_PAGER_TAG = "shared-script-pager"
+
+/** One page of the sheet: [name] from [source]. The pager keeps the pages beside the one shown, so tests look inside one. */
+internal fun sharedPageTag(source: String, name: String) = "shared-page-$source/$name"
+
+/**
+ * The sheet of the shared scripts [entries] (the list as it shows them, after the search), open on
+ * the one keyed [shown].
+ * - A swipe left shows the next script, a swipe right the one before, also in a right-to-left
+ *   layout, as on a shader's sheet ([SheetPager]). [onShow] gets the script each swipe comes to
+ *   rest on. The script shown stays by its key when [entries] change.
+ * - Each page is one script's whole sheet ([SharedPage]), with its own download, buttons and
+ *   dialogs: installing on one page leaves the others as they were. [states] says where each
+ *   stands, by key.
+ * - The sheet is always as tall as it can be, so its height doesn't change under the finger.
+ */
 @Composable
 private fun SharedSheet(
     vm: TerminalViewModel,
+    entries: List<ScriptCatalog.Entry>,
+    shown: String,
+    states: Map<String, SharedState>,
+    onShow: (ScriptCatalog.Entry) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The pager's count, its keys and its pages all read this one state, so they never disagree
+    // for a frame while the list changes.
+    val current by rememberUpdatedState(entries)
+    // Not saved: [shown] (kept by the screen by key) says where to open.
+    val pager = remember { PagerState(currentPage = entries.indexOfFirst { it.key == shown }.coerceAtLeast(0)) { current.size } }
+    GuiSheet(onDismiss, sides = 0.dp) {
+        OnSettled(pager) { page -> current.getOrNull(page)?.let(onShow) }
+        SheetPager(
+            pager,
+            key = { current[it].key },
+            modifier = Modifier
+                .fillMaxHeight()
+                .testTag(SHARED_PAGER_TAG),
+        ) { page ->
+            current.getOrNull(page)?.let { e -> SharedPage(vm, e, states[e.key], placeOf(page, current.size)) }
+        }
+    }
+}
+
+/**
+ * One shared script's page of the sheet: what it is, how it runs, what it uses, its code, and
+ * Install or Update. [place] is where it is in the list ("3 of 40"). It scrolls on its own.
+ */
+@Composable
+private fun SharedPage(
+    vm: TerminalViewModel,
     e: ScriptCatalog.Entry,
     shared: SharedState?,
-    onDismiss: () -> Unit
+    place: String,
 ) {
     val state = shared?.state
     var asking by remember(e.key) { mutableStateOf(false) }
@@ -348,17 +410,31 @@ private fun SharedSheet(
         value = runCatching { vm.scriptActions.sharedScriptCode(e) }
     }
 
-    GuiSheet(onDismiss, scroll = true) {
+    Column(
+        Modifier
+            .testTag(sharedPageTag(e.source, e.name))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
         Text(e.title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            listOfNotNull(
-                "${e.name}.${e.lang.ext}",
-                e.version.ifBlank { null }?.let { "v$it" },
-                e.author.ifBlank { null }?.let { "by $it" })
-                .joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                listOfNotNull(
+                    "${e.name}.${e.lang.ext}",
+                    e.version.ifBlank { null }?.let { "v$it" },
+                    e.author.ifBlank { null }?.let { "by $it" })
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // At the end of the grey line, as on a feed item's preview.
+            SheetPlace(
+                place,
+                Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.labelLarge.copy(lineHeight = MaterialTheme.typography.bodyMedium.lineHeight),
+            )
+        }
         if (e.desc.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(e.desc, style = MaterialTheme.typography.bodyLarge)

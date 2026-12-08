@@ -1,13 +1,16 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
@@ -29,6 +33,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -268,7 +276,7 @@ class GetScriptsScreenTest {
     }
 
     /** The screen, opened as Scripts opens it; [downloaded] code is there as if fetched for the sheet. */
-    private fun show(vararg downloaded: Shared): TerminalViewModel {
+    private fun show(vararg downloaded: Shared, direction: LayoutDirection? = null): TerminalViewModel {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread {
             vm = vms.terminal(app)
@@ -276,7 +284,10 @@ class GetScriptsScreenTest {
             downloaded.forEach { code[it.sha] = it.code }
             vm.openScreen(Screen.GET_SCRIPTS)
         }
-        compose.setContent { GetScriptsScreen(vm) }
+        compose.setContent {
+            if (direction == null) GetScriptsScreen(vm)
+            else CompositionLocalProvider(LocalLayoutDirection provides direction) { GetScriptsScreen(vm) }
+        }
         compose.waitUntil(5_000) { vm.scriptActions.sharedScripts.value.let { !it.loading && it.entries.isNotEmpty() } }
         return vm
     }
@@ -419,6 +430,87 @@ class GetScriptsScreenTest {
         compose.onNodeWithText(tide.code).performScrollTo().assertExists()
         compose.onNodeWithText("Install").performScrollTo().assertIsEnabled()
         assertTrue(scripts.byName(tide.name) == null)
+    }
+
+    /** [text] on the sheet's page, not on the list behind it. */
+    private fun inSheet(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(SHARED_PAGER_TAG))
+
+    /** Swipes the sheet to the left (to the next script) or to the right (to the one before). */
+    private fun swipeSheet(left: Boolean) {
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).performTouchInput { if (left) swipeLeft() else swipeRight() }
+        compose.waitForIdle()
+    }
+
+    /**
+     * On a script's sheet a swipe left shows the next script of the list and where it is in it, a
+     * swipe right the one before; the first has none before it. Each page is its script's whole sheet:
+     * installing on one leaves the others as they were, and the sheet stays on the one installed.
+     * Back closes the sheet from any page.
+     */
+    @Test
+    fun aSwipeOnTheSheetShowsTheNextScript() {
+        listed(tide, joke, moon)
+        show(tide, joke, moon)
+        compose.waitForText("Tide times")
+        compose.onNode(hasText("Tide times") and hasClickAction()).performClick()
+        compose.waitForNode(inSheet("1 of 3"))
+        compose.onNode(inSheet("Tide times")).assertIsDisplayed()
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("2 of 3"))
+        compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
+        compose.onNode(inSheet("gsjoke.js · v2.1 · by bo")).assertIsDisplayed()
+        // Installed from the second page: the sheet stays on it, and only it says Installed.
+        // The pager keeps the pages beside the one shown: look inside one page.
+        fun page(s: Shared) = hasAnyAncestor(hasTestTag(sharedPageTag(ScriptCatalog.SOURCE, s.name)))
+        fun install(s: Shared) = hasText("Install") and hasClickAction() and isEnabled() and page(s)
+        compose.waitForNode(install(joke), 15_000)
+        compose.onNode(install(joke)).performScrollTo().performClick()
+        compose.waitFor("the joke installed") { scripts.byName(joke.name) != null }
+        compose.waitForNode(hasText("Installed") and hasClickAction() and page(joke))
+        compose.onNode(inSheet("2 of 3")).assertIsDisplayed()
+        compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
+        swipeSheet(left = false)
+        compose.waitForNode(inSheet("1 of 3"))
+        compose.onNode(inSheet("Tide times")).assertIsDisplayed()
+        assertTrue("the tide not installed", scripts.byName(tide.name) == null)
+        compose.waitForNode(install(tide), 15_000)
+        // Nothing comes before the first.
+        swipeSheet(left = false)
+        Thread.sleep(500)
+        compose.onNode(inSheet("1 of 3")).assertIsDisplayed()
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("2 of 3"))
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("3 of 3"))
+        compose.onNode(inSheet("Moon phase")).assertIsDisplayed()
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        compose.waitFor("the sheet closed") {
+            compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(hasText("Moon phase") and hasClickAction()).assertExists()
+    }
+
+    /**
+     * In a right-to-left layout a swipe left on the sheet still shows the next script and a swipe
+     * right the one before: left and right are the screen's, as on a feed item's preview. The page
+     * itself is still laid out right to left: its title starts on the right.
+     */
+    @Test
+    fun aSwipeOnTheSheetIsTheSameRightToLeft() {
+        listed(tide, joke, moon)
+        show(tide, joke, moon, direction = LayoutDirection.Rtl)
+        compose.waitForText("Tide times")
+        compose.onNode(hasText("Tide times") and hasClickAction()).performClick()
+        compose.waitForNode(inSheet("1 of 3"))
+        val pager = compose.onNode(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNode().boundsInRoot
+        val title = compose.onNode(inSheet("Tide times")).fetchSemanticsNode().boundsInRoot
+        assertTrue("the title starts on the right", title.left > pager.center.x)
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("2 of 3"))
+        compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
+        swipeSheet(left = false)
+        compose.waitForNode(inSheet("1 of 3"))
+        compose.onNode(inSheet("Tide times")).assertIsDisplayed()
     }
 
     /** One that uses nothing private installs at the tap, says how to run it, and shows as Installed. */
