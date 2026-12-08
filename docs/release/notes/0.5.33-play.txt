@@ -1,0 +1,7 @@
+What's new:
+• Widget forms: a widget's action can open a sheet to fill in before it runs.
+• Enter takes the only value that fits after a command: gui fe opens Feeds.
+• Search on the Feeds page, and drag your feeds into the order you want.
+• Get more scripts marks what is installed and what can be updated.
+• A long-press on an empty part of a widgets page opens Arrange widgets.
+• Home opens faster after a restart, and fixes for feed swipes, Back, right-to-left swipes and two shaders.
