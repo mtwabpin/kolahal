@@ -2,6 +2,7 @@
 // @description A still night sky as a long look up shows it: hundreds of faint stars, a few bright ones and a small cluster; on a light theme, the same sky as a photographic negative
 // @suits dark good, light fair, wallpaper poor
 // @param stars 0.2..2.0 = 1.0 Number of stars
+// @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
 //
 // A sky with no band and no haze, nearly black, and stars in it as a camera sees them: most are
 // faint pinpoints, fewer are brighter, and a handful have a small soft glow. Each is a soft dot of a
@@ -11,8 +12,8 @@
 // a loose group right of the middle, and a fourth, fine layer near it holds a tight open cluster.
 // More stars add stars in new squares: a star that shows stays where it is.
 // Nothing moves, so the scene costs nothing between frames. On a light theme it is a negative, as
-// sky surveys printed them: grey ink dots on the page. Over the log it fades into the page lower
-// down, where the newest lines are.
+// sky surveys printed them: grey ink dots on the page. Over the log it fills the page by default;
+// fade makes it give way to the page lower down, where the newest lines are.
 
 uniform shader content;
 uniform float2 resolution;
@@ -20,6 +21,7 @@ uniform float2 cell;
 uniform float dark;
 uniform float wallpaper;
 uniform float stars;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -40,8 +42,8 @@ float noise(float2 p) {
                mix(hash3(i + float2(0.0, 1.0)).x, hash3(i + float2(1.0, 1.0)).x, f.x), f.y);
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the
-// log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
     return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
@@ -144,9 +146,10 @@ half4 main(float2 xy) {
     float open = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, seen.a));
     if (open <= 0.0) return half4(seen);
 
-    // Over the log the scene gives way to the page lower down; as the wallpaper it goes all the way.
+    // Over the log the scene gives way to the page lower down as much as fade says; as the wallpaper
+    // it goes all the way.
     float y = xy.y / resolution.y;
-    float fade = ground(y) * (1.0 - wallpaper);
+    float under = ground(y) * clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
 
     // The smallest star's size, in pixels: from the size of a character, at least one pixel, so a
     // star is a soft dot of a pixel or two on every screen and never a single hard one.
@@ -158,7 +161,7 @@ half4 main(float2 xy) {
     // ones with only faint stars. Each is turned its own way, so no rows show. Below, where the page
     // is the theme's own, the stars aren't worked out.
     float4 sum = float4(0.0);
-    if (fade < 0.97) {
+    if (under < 0.97) {
         sum += layer(xy, mid, small, cell.y * 2.6, float2(0.9336, 0.3584), 3.7, 0.8, 9.0, 1.0, unit);
         sum += layer(xy, mid, small, cell.y * 1.5, float2(0.8196, -0.5729), 11.3, 0.7, 12.0, 0.0, unit);
         sum += layer(xy, mid, small, cell.y * 0.9, float2(0.4282, 0.9037), 23.9, 0.6, 16.0, 0.0, unit);
@@ -173,14 +176,14 @@ half4 main(float2 xy) {
         // A blue-black sky, nearly all of the page at the top and the theme's own below, and the
         // stars as light on it. Over the log they stay under the text's brightness.
         float3 night = float3(0.010, 0.013, 0.026);
-        float3 sky = mix(page, night, mix(0.85, 1.0, wallpaper) * (1.0 - fade));
-        float strength = mix(0.82, 1.0, wallpaper) * (1.0 - fade);
+        float3 sky = mix(page, night, mix(0.85, 1.0, wallpaper) * (1.0 - under));
+        float strength = mix(0.82, 1.0, wallpaper) * (1.0 - under);
         color = sky + sum.rgb * strength + grain;
     } else {
         // The negative: the page stays as it is, and each star is ink, a blue-black of the text's
         // color, as much of it as the star has light. Over the log it is paler.
         float3 ink = mix(float3(fg.rgb), float3(0.07, 0.08, 0.13), 0.45);
-        float strength = mix(0.70, 0.95, wallpaper) * (1.0 - fade);
+        float strength = mix(0.70, 0.95, wallpaper) * (1.0 - under);
         color = mix(page, ink, clamp(sum.a * strength, 0.0, 0.92)) + grain;
     }
     color = clamp(color, 0.0, 1.0);
