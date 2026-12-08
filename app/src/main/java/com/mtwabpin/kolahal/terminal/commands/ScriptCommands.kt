@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -291,6 +291,11 @@ class ScriptCommands(
             "access" -> withScript(target) { listAccess(it) }
             "pin", "unpin" -> withScript(target) { s ->
                 if (!ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
+                // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
+                if (sub == "pin" && !s.enabled) return error(
+                    "${s.name} is off\n'script on ${s.name}' turns it on, then pin it",
+                    copy("script on ${s.name}"),
+                )
                 changes.access(s, ScriptAccess.HEADER, sub == "pin")
                 info(
                     if (sub == "pin") "${s.name}: pinned to the top" else "${s.name}: unpinned",

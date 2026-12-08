@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -121,6 +121,22 @@ class ScriptCommandsTest {
             listOf("${plain.name} has no status line to pin\nIt never calls status()"),
             run("script pin ${plain.name}")
         )
+    }
+
+    /** A script that is off can't be pinned (it never runs, so the top would show nothing); one pinned can still be unpinned. */
+    @Test
+    fun pinRefusesAScriptThatIsOff() {
+        val s = create("pinoff", "status('x')", enabled = false)
+        val said = lines("script pin ${s.name}").single()
+        assertEquals("${s.name} is off\n'script on ${s.name}' turns it on, then pin it", said.text)
+        assertEquals("script on ${s.name}", said.ctx.values[LogContext.COPY])
+        assertFalse(scripts.byId(s.id)!!.grants.allows(ScriptAccess.HEADER))
+        // Pinned while on, then switched off: unpin still takes it.
+        val on = create("pinoff2", "status('y')")
+        run("script pin ${on.name}")
+        run("script off ${on.name}")
+        assertEquals(listOf("${on.name}: unpinned"), run("script unpin ${on.name}"))
+        assertFalse(scripts.byId(on.id)!!.grants.allows(ScriptAccess.HEADER))
     }
 
     /** The library lists its scripts; one installs, shows as installed, and an edited copy is replaced only when asked. */

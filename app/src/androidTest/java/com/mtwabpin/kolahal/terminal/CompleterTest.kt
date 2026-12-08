@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:10]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -542,6 +542,30 @@ class CompleterReviewTest {
                 null,
                 null
             ),
+            // Two that are off, with a status line: one not pinned, one pinned.
+            Script(
+                5,
+                "offs",
+                com.mtwabpin.kolahal.data.ScriptLang.LUA,
+                "status('z')",
+                0,
+                false,
+                false,
+                null,
+                null
+            ),
+            Script(
+                6,
+                "offp",
+                com.mtwabpin.kolahal.data.ScriptLang.LUA,
+                "status('w')",
+                0,
+                false,
+                false,
+                null,
+                null,
+                access = mapOf(com.mtwabpin.kolahal.script.ScriptAccess.HEADER to true)
+            ),
         )
         override val commandNames = listOf("ona")
         override val scriptUsages = emptyMap<String, String>()
@@ -722,14 +746,16 @@ class CompleterReviewTest {
         assertEquals(listOf("script source rm alice/scripts"), lines("script source rm "))
         assertTrue(lines("script sources ").isEmpty())
         assertTrue(lines("script ls ").isEmpty())
-        assertEquals(listOf("script on offb"), lines("script on "))
+        assertEquals(listOf("script on offb", "script on offs", "script on offp"), lines("script on "))
         assertEquals(
             listOf("script off ona", "script off pinc", "script off stad"),
             lines("script off ")
         )
-        // Only what the command can act on: unpin offers the pinned script; pin, the ones with a status line not pinned yet.
-        assertEquals(listOf("script unpin pinc"), lines("script unpin "))
+        // Only what the command can act on: unpin offers the pinned scripts, on or off; pin, the ones
+        // that are on, with a status line not pinned yet. One that is off would show nothing pinned.
+        assertEquals(listOf("script unpin pinc", "script unpin offp"), lines("script unpin "))
         assertEquals(listOf("script pin stad"), lines("script pin "))
+        assertTrue(lines("script pin of").isEmpty())
         assertTrue(
             lines("script notify ona ").containsAll(
                 listOf(

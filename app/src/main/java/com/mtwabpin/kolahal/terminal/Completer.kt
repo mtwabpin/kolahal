@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 14:47]
+// LAST_UPDATED: [2026-12-08 Tue 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -447,11 +447,14 @@ class Completer(private val context: Context, private val data: Data) {
     private fun String.starts(prefix: String) =
         startsWith(prefix, ignoreCase = true) && !equals(prefix, ignoreCase = true)
 
-    /** The scripts `script pin` and `script unpin` take: with a status line and not pinned, and pinned. */
+    /**
+     * The scripts `script pin` and `script unpin` take: on, with a status line and not pinned; and pinned,
+     * on or off, so one that is off can still be unpinned.
+     */
     private class Pins(val list: List<Script>) {
         val pinnable by lazy {
             list.filter {
-                !it.grants.allows(ScriptAccess.HEADER) && ScriptMeta.setsStatus(
+                it.enabled && !it.grants.allows(ScriptAccess.HEADER) && ScriptMeta.setsStatus(
                     it.code
                 )
             }.map { it.name }
@@ -742,8 +745,8 @@ class Completer(private val context: Context, private val data: Data) {
                             "get" -> data.sharedNames
                             "on" -> scriptList.filter { !it.enabled }.map { it.name }
                             "off" -> scriptList.filter { it.enabled }.map { it.name }
-                            // Only what the command can act on: a script with a status line that isn't
-                            // pinned yet, or one that is pinned.
+                            // Only what the command can act on: a script that is on, with a status line
+                            // and not pinned yet; or one that is pinned, on or off.
                             "pin" -> pins(scriptList).pinnable
                             "unpin" -> pins(scriptList).pinned
                             in SCRIPT_NO_NAME -> emptyList()
