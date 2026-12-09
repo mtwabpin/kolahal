@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,9 +34,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,6 +150,9 @@ internal fun PageGround(page: WidgetPage, wallpaper: Int, moves: Boolean, shader
  * ([PageGround]) and its widgets ([panel]) where they are. Kolahal's cards are drawn as on a card's
  * settings page ([LocalArranging]): they take no taps and ask for no runs. An app's widget is a plain
  * box in its place. A tap arranges it ([onClick]); a screen reader hears its [title].
+ * [target]: a held widget is over it, and a drop moves the widget there. It is lit in the accent, with
+ * "Move to" and its title in the part that shows ([peek] wide): at its end edge when it is the page
+ * before ([side] -1), at its start edge when it is the page after.
  */
 @Composable
 internal fun PagePeek(
@@ -160,7 +165,11 @@ internal fun PagePeek(
     wallpaper: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    target: Boolean = false,
+    side: Int = 1,
+    peek: Dp = 0.dp,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     FramedPage(
         frame,
         modifier.testTag("arrange-peek $title"),
@@ -171,6 +180,37 @@ internal fun PagePeek(
                     .semantics { contentDescription = title }
                     .clickable(onClickLabel = "arrange", role = Role.Button, onClick = onClick)
             )
+            if (target) Box(
+                Modifier
+                    .matchParentSize()
+                    .background(accent.copy(alpha = 0.24f))
+                    .dashedBorder(accent, 2.dp, ArrangeFrame.CORNER_DP.dp)
+                    .testTag("arrange-drop $title"),
+                contentAlignment = if (side < 0) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .widthIn(max = peek.coerceAtLeast(48.dp))
+                        .padding(horizontal = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
+                    Text(
+                        "Move to",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
     ) {
         Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {

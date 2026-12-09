@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:48]
+// LAST_UPDATED: [2026-12-09 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -75,6 +76,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -84,6 +87,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -180,7 +184,9 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   steps. A handle's touch target is 48 dp on the screen, however small the page is drawn.
  * - A long-press lifts a widget. Column guides show, a dashed box shows where it lands, and widgets
  *   in the way show where they will move down to. While it is held, a Remove target takes the bottom
- *   bar's place; dropping it there asks first.
+ *   bar's place; dropping it there asks first. The pages at the sides are drop targets: over one, it
+ *   is lit with "Move to" and its name, and a drop moves the widget there, the screen with it, with
+ *   Undo in the snackbar.
  * - The toolbar of one of Kolahal's own widgets sets its look and its size, one tap each. An app's
  *   widget has steps for width and height (they repeat while held) and Square.
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
@@ -445,6 +451,20 @@ fun WidgetsScreen(
         val overRemove by remember { derivedStateOf { dragged?.let { removeAt.contains(it.window) } == true } }
         // Where the frame is in the window: held near its top or bottom, a widget scrolls the page.
         var frameAt by remember { mutableStateOf(Rect.Zero) }
+        // The page beside the frame a held widget is over, by its place: a drop there moves the widget to
+        // it ([ArrangeFrame.dropStep]). Not while it is over Remove, nor over the card that adds a page.
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val dropPage by remember(pageIndex, pages.size, rtl) {
+            derivedStateOf {
+                val d = dragged ?: return@derivedStateOf null
+                if (removeAt.contains(d.window)) return@derivedStateOf null
+                val f = frameAt
+                val step = ArrangeFrame.dropStep(d.window.x, d.window.y, f.left, f.top, f.right, f.bottom, rtl)
+                ArrangeFrame.dropPage(pageIndex, step, pages.size)
+            }
+        }
+        val haptics = LocalHapticFeedback.current
+        LaunchedEffect(dropPage) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
         // The pages drawn in the pager, by their place: the screen's color is drawn around them, so the
         // window's wallpaper shows through them as it does on home.
         val holes = remember { mutableStateMapOf<Int, LayoutCoordinates>() }
@@ -524,6 +544,9 @@ fun WidgetsScreen(
                         wallpaper,
                         onClick = { scope.launch { pager.animateScrollToPage(i) } },
                         modifier = hole,
+                        target = dropPage == i,
+                        side = if (i < pageIndex) -1 else 1,
+                        peek = peek,
                     )
                     return@HorizontalPager
                 }
@@ -588,6 +611,15 @@ fun WidgetsScreen(
                             // Held near the frame's top or bottom, a widget scrolls the page.
                             shown = { frameAt },
                             overRemove = { overRemove },
+                            // Dropped on a page beside the frame, the widget goes there, and so does the screen.
+                            overPage = { dropPage != null },
+                            onDropOnPage = { w, before ->
+                                dropPage?.let { pages.getOrNull(it) }?.location?.let { to ->
+                                    widgets.moveToPage(w.key, to)
+                                    arranging = to
+                                    arranged(ArrangeUndo.Change.MOVE, w.key, before)
+                                }
+                            },
                             labelOf = { labelOf(it) ?: it.provider },
                             profiles = { pausedKinds[it.key] },
                             feed = vm.widgetFeed,
@@ -721,7 +753,7 @@ fun WidgetsScreen(
                                 }
                             }
                             if (!onAddCard && panel.isNotEmpty()) PageHint(
-                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Swipe sideways for another page."
+                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Drop it on the page at the side to move it there."
                                 else "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
                                 top = 8.dp,
                             )

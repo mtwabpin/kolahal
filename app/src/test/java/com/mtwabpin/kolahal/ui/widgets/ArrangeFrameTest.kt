@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -44,5 +44,33 @@ class ArrangeFrameTest {
         assertEquals(126f, ArrangeFrame.pagePx(126f, 1f), 0f)
         // Never divided by less than the smallest scale.
         assertEquals(126f / ArrangeFrame.MIN_SCALE, ArrangeFrame.pagePx(126f, 0f), 0.001f)
+    }
+
+    /**
+     * A held widget over a page at the frame's side drops on it: the page before on the left, the one
+     * after on the right, the other way round right to left. Over the frame, above or below it: none.
+     */
+    @Test
+    fun aDropOnThePageAtTheSide() {
+        // The frame from 100 to 900 across, 200 to 1800 down.
+        fun step(x: Float, y: Float, rtl: Boolean = false) = ArrangeFrame.dropStep(x, y, 100f, 200f, 900f, 1800f, rtl)
+        assertEquals(-1, step(50f, 1000f))
+        assertEquals(1, step(950f, 1000f))
+        assertEquals(0, step(500f, 1000f))
+        assertEquals(0, step(100f, 1000f))
+        assertEquals("under the frame: the Remove target and the bar", 0, step(50f, 1900f))
+        assertEquals(0, step(950f, 100f))
+        assertEquals(1, step(50f, 1000f, rtl = true))
+        assertEquals(-1, step(950f, 1000f, rtl = true))
+    }
+
+    /** The page dropped on is one of the pages: not past the first or the last, nor the card that adds one. */
+    @Test
+    fun theDropIsOnAPageOnly() {
+        assertEquals(1, ArrangeFrame.dropPage(2, -1, 3))
+        assertEquals(null, ArrangeFrame.dropPage(2, 1, 3))
+        assertEquals(null, ArrangeFrame.dropPage(0, -1, 3))
+        assertEquals(1, ArrangeFrame.dropPage(0, 1, 3))
+        assertEquals(null, ArrangeFrame.dropPage(1, 0, 3))
     }
 }

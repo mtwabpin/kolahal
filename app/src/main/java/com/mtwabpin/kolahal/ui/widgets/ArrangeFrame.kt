@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -52,4 +52,27 @@ internal object ArrangeFrame {
      * stays 48 dp on the screen.
      */
     fun pagePx(screenPx: Float, scale: Float): Float = screenPx / scale.coerceAtLeast(MIN_SCALE)
+
+    /**
+     * Which page beside the frame a held widget is over, with the finger at [x], [y] in the window and
+     * the frame from [left] to [right] and from [top] to [bottom] there: -1 the page before, 1 the page
+     * after, 0 neither (over the frame, or above or below it). [rtl]: the pages run from the right, so
+     * the page before is on the right.
+     */
+    fun dropStep(x: Float, y: Float, left: Float, top: Float, right: Float, bottom: Float, rtl: Boolean): Int {
+        if (y < top || y > bottom) return 0
+        val toStart = if (rtl) 1 else -1
+        return when {
+            x < left -> toStart
+            x > right -> -toStart
+            else -> 0
+        }
+    }
+
+    /**
+     * The page a held widget is dropped on: [step] ([dropStep]) from the page at [current], when that
+     * is one of [count] pages. Null for none: the frame itself, or past the first or the last page.
+     */
+    fun dropPage(current: Int, step: Int, count: Int): Int? =
+        if (step == 0) null else (current + step).takeIf { it in 0 until count }
 }

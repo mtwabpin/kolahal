@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:48]
+// LAST_UPDATED: [2026-12-09 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -133,7 +133,9 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  *   lands, the widgets in the way move down to where they would go, and the page scrolls when the
  *   finger is near the top or bottom of [shown]. It may land down to the foot of the page as home
  *   shows it, or one gap under the lowest other widget ([WidgetPlacement.lowestDrop]). When it is let
- *   go, it moves there ([WidgetHost.moveTo]), or on the Remove target ([overRemove]) [onRemove] asks first.
+ *   go, it moves there ([WidgetHost.moveTo]); on the Remove target ([overRemove]) [onRemove] asks first;
+ *   over a page beside the frame ([overPage]) [onDropOnPage] moves it to that page, with the widgets
+ *   as they were before the drag, for Undo.
  * - Each widget has actions for a screen reader: Move up, Move down, Move left, Move right, Wider,
  *   Narrower, Taller, Shorter, Move to each other page ([movesOf], as the toolbar's Move to…), what
  *   the widget itself holds ([editOf]: Settings or Widget settings, as in its toolbar) and Remove.
@@ -160,6 +162,8 @@ internal fun ArrangedPage(
     page: ScrollState,
     shown: () -> Rect,
     overRemove: () -> Boolean,
+    overPage: () -> Boolean = { false },
+    onDropOnPage: (w: PlacedWidget, before: List<PlacedWidget>) -> Unit = { _, _ -> },
     labelOf: (PlacedWidget) -> String,
     profiles: (PlacedWidget) -> ProfileKind?,
     feed: WidgetFeed,
@@ -236,6 +240,8 @@ internal fun ArrangedPage(
     val step = with(density) { 12.dp.toPx() }
     val latestShown by rememberUpdatedState(shown)
     val latestOverRemove by rememberUpdatedState(overRemove)
+    val latestOverPage by rememberUpdatedState(overPage)
+    val latestDropOnPage by rememberUpdatedState(onDropOnPage)
     LaunchedEffect(dragged) {
         val d = dragged ?: return@LaunchedEffect
         // Each frame while it is there, until the page can scroll no further. Nothing waits for frames otherwise.
@@ -355,7 +361,7 @@ internal fun ArrangedPage(
                         w.topDp,
                     )
                     d.window = coords?.localToWindow(down.position) ?: Offset.Zero
-                    // The page as it was, for Undo: the drag may have taken the widget to another page too.
+                    // The page as it was, for Undo: a drop on a page beside the frame takes the widget to another page.
                     val before = widgets.widgets.value
                     onDrag(d)
                     var dropped = false
@@ -377,6 +383,8 @@ internal fun ArrangedPage(
                         if (dropped) {
                             if (latestOverRemove()) {
                                 onRemove(w)
+                            } else if (latestOverPage()) {
+                                latestDropOnPage(w, before)
                             } else {
                                 val p = latestDropAt(d, w)
                                 widgets.moveTo(w.key, p.column, p.topDp)
