@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,7 +14,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - a name the API doesn't have (`http.gte`),
  * - a call that needs a `@uses` line the script lacks,
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
- *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`).
+ *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`),
+ * - a script that makes requests without a `@connects` line.
  * These are hints, not errors. The script is saved either way.
  */
 object ScriptCheck {
@@ -25,7 +26,14 @@ object ScriptCheck {
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
         "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "gives", "icon",
+        "connects", "service", "terms", "content",
     )
+
+    /** The hint for a script that uses the internet without `@connects`: it reaches any address until it has one. */
+    const val CONNECTS_MISSING = "List the hosts it reaches with @connects"
+
+    /** The `@` lines of which only the first counts ([ScriptMeta.service]). */
+    private val ONLY_ONE = setOf("service", "terms", "content")
 
     /** What is wrong with a `@widget <kind> [<size>]` line, whose text after `@widget` is [rest]. Null when it reads well. */
     private fun widgetIssue(rest: String): String? {
@@ -90,6 +98,8 @@ object ScriptCheck {
         val lines = code.lines()
         val out = ArrayList<Issue>()
         val comment = if (lang == ScriptLang.LUA) "--" else "//"
+        // The lines of which only the first counts, as they come.
+        val seen = HashSet<String>()
 
         lines.forEachIndexed { i, line ->
             val m = directive.find(line) ?: return@forEachIndexed
@@ -134,6 +144,24 @@ object ScriptCheck {
 
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }
                     ?.let { out += Issue(i + 1, "@gives $it isn't a name: small letters, digits, - and _, at most 20") }
+
+                "connects" -> {
+                    val words = ScriptMeta.usesNames(rest)
+                    if (words.isEmpty()) out += Issue(i + 1, "@connects needs a host: api.example.com, *.example.com, or * for any address")
+                    words.firstOrNull { !ScriptMeta.isHostPattern(it) }?.let {
+                        out += Issue(i + 1, "@connects $it isn't a host: no scheme, path or port, such as api.example.com")
+                    }
+                }
+            }
+            if (name in ONLY_ONE && !seen.add(name)) {
+                out += Issue(i + 1, "Only the first @$name line counts")
+            } else when (name) {
+                "service" -> if (rest.isBlank()) out += Issue(i + 1, "@service needs the service's name, such as Urban Dictionary")
+                "terms" -> if (!ScriptMeta.isTermsAddress(rest.trim())) out += Issue(i + 1, "@terms needs an https address of the service's terms")
+                "content" -> if (ScriptMeta.Content.named(rest) == null) {
+                    val kinds = ScriptMeta.Content.entries.joinToString(", ") { it.id }
+                    out += Issue(i + 1, if (rest.isBlank()) "@content needs a kind: $kinds" else "@content ${rest.trim()} isn't a kind: $kinds")
+                }
             }
         }
 
@@ -147,6 +175,9 @@ object ScriptCheck {
                 "@$name doesn't work with @uses tty: a script that draws a full screen runs only when you start it"
             )
         }
+
+        // A script that makes requests reaches any address until it lists its hosts.
+        if (ScriptMeta.makesRequests(code) && !ScriptMeta.connects(code).declared) out += Issue(1, CONNECTS_MISSING)
 
         // The code with its comment lines emptied, because a note about `http.get` is not a call.
         val body = lines.joinToString("\n") { if (it.trimStart().startsWith(comment)) "" else it }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -11,10 +11,13 @@ import org.junit.Test
 class ScriptCheckTest {
     private fun lua(code: String) = ScriptCheck.check(code.trimIndent(), ScriptLang.LUA)
 
+    /** [lua] without the hint for a missing `@connects` line, for code about something else that mentions `http`. */
+    private fun luaNoConnects(code: String) = lua(code).filter { it.text != ScriptCheck.CONNECTS_MISSING }
+
     @Test
     fun aNameTheApiDoesntHave() {
         assertEquals(
-            listOf(ScriptCheck.Issue(2, "http.gte isn't in the API: http.get?")), lua(
+            listOf(ScriptCheck.Issue(2, "http.gte isn't in the API: http.get?")), luaNoConnects(
                 """
             local ok = 1
             local r = http.gte("https://example.com")
@@ -27,7 +30,7 @@ class ScriptCheckTest {
     fun linesCountWithCommentsAboveThem() {
         assertEquals(
             listOf(3),
-            lua("-- @every 1h\n-- a note\nlocal r = http.gte('x')").map { it.line })
+            luaNoConnects("-- @every 1h\n-- a note\nlocal r = http.gte('x')").map { it.line })
     }
 
     @Test
@@ -111,9 +114,9 @@ class ScriptCheckTest {
     /** A comment isn't a call, and a table of the script's own by that name is its own. */
     @Test
     fun notEverythingIsAnIssue() {
-        assertTrue(lua("-- http.gte is a typo of mine\nlog(1)").isEmpty())
+        assertTrue(luaNoConnects("-- http.gte is a typo of mine\nlog(1)").isEmpty())
         assertTrue(lua("local store = {}\nstore.thing = 1").isEmpty())
-        assertTrue(lua("-- @every 1h\n-- @at 07:00, 18:30\n-- @on unlock\nlog(http.get('x').status)").isEmpty())
+        assertTrue(lua("-- @every 1h\n-- @at 07:00, 18:30\n-- @on unlock\n-- @connects x\nlog(http.get('x').status)").isEmpty())
     }
 
     /** `@widget <kind> [<size>]`: a kind or a size that doesn't exist is pointed out. */

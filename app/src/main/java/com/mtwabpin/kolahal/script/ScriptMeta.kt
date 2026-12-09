@@ -1,12 +1,14 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:22]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.ScriptMeta.value
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Directives read from a script's comments:
@@ -20,6 +22,13 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  *   -- @uses <what>[, ...] — what it needs (see [USES]); without it, those calls fail
  *   -- @secret <NAME> <site> <description> — a key you set, read with secrets.get, sent only to <site> ([Secret])
  *   -- @option <name> <default> <description> — a setting you change without editing the code, read as options.<name> ([Option])
+ *   -- @connects <host> [<host> ...] — the hosts its requests go to; a request to another one stops the run ([connects])
+ *
+ * Directives that name the outside service it talks to, for About this service ([service]):
+ *
+ *   -- @service <name>     — the service's name as people know it: Urban Dictionary
+ *   -- @terms <https URL>  — its terms or privacy page
+ *   -- @content ai|people|data — what its answers are: written by an AI, by people on the web, or facts (the default)
  *
  * Directives that describe the script, so a script file is complete on its own (the library reads these too):
  *
@@ -54,6 +63,8 @@ object ScriptMeta {
         val widget by lazy { widget(code) }
         val gives by lazy { gives(code) }
         val usesInternet by lazy { usesInternet(code) }
+        val connects by lazy { connects(code) }
+        val service by lazy { service(code) }
         val setsStatus by lazy { setsStatus(code) }
         val postsNotifications by lazy { postsNotifications(code) }
 
@@ -211,7 +222,138 @@ object ScriptMeta {
 
     fun setsStatus(code: String) = statusRef.containsMatchIn(code)
 
+    private val requestRef = Regex("""\b(http|rss|image)\b""")
+
+    /**
+     * Whether the script makes requests of its own: `http`, `rss`, or a picture (`image`) that home
+     * fetches for its line or widget. A link that a person taps isn't one. Any mention counts, as in
+     * [usesInternet]. Only such a script needs `@connects` ([connects]).
+     */
+    fun makesRequests(code: String) = requestRef.containsMatchIn(code)
+
     fun postsNotifications(code: String) = notifyRef.containsMatchIn(code)
+
+    /** `@connects *`: any address, for a script that fetches the addresses you give it. */
+    const val ANY_HOST = "*"
+
+    private val connectsLine = Regex("""^\s*(--|//)\s*@connects\b(.*)$""", RegexOption.MULTILINE)
+    private val hostName = Regex("""^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$""")
+
+    /**
+     * The hosts a script's own requests go to, from its `@connects` lines ([connects]).
+     * - [hosts]: each one in lowercase: `api.github.com`, `*.example.com`, or `*` for any address.
+     * - [declared]: the script has a `@connects` line. A script that uses the internet without one
+     *   reaches any address, as with `*`; the editor's check asks for the line.
+     */
+    data class Connects(val hosts: List<String>, val declared: Boolean) {
+        /** Whether a request may go to [host] ([hostAllowed]). */
+        fun allows(host: String): Boolean = hostAllowed(hosts, host)
+
+        /** Whether it reaches any address (`*`). */
+        val any: Boolean get() = ANY_HOST in hosts
+    }
+
+    /**
+     * Whether [host] is one of [hosts], as `@connects` writes them. Case doesn't count, nor a dot at
+     * the end of [host].
+     * - `*` allows every host.
+     * - `*.example.com` allows each subdomain of example.com, at any depth, but not example.com itself.
+     * - Any other entry allows that host alone.
+     */
+    fun hostAllowed(hosts: Collection<String>, host: String): Boolean {
+        val h = host.lowercase().trimEnd('.')
+        if (h.isEmpty()) return false
+        return hosts.any { p ->
+            p == ANY_HOST || p == h || (p.startsWith("*.") && h.endsWith(p.substring(1)))
+        }
+    }
+
+    /**
+     * Whether [word] can stand in a `@connects` line: `*`, a host, or `*.` and a host. A host has
+     * no scheme, path or port: letters, digits, `-` and dots. Read in lowercase.
+     */
+    fun isHostPattern(word: String): Boolean {
+        val w = word.lowercase()
+        return w == ANY_HOST || hostName.matches(w.removePrefix("*."))
+    }
+
+    /** The words of every `@connects` line, as written. Spaces or commas separate them. */
+    internal fun connectsWords(code: String): List<String> =
+        connectsLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.toList()
+
+    /**
+     * The script's `@connects` hosts ([Connects]). Several lines add up; a word that isn't a host
+     * ([isHostPattern]) is left out, and the editor's check names it. Without a line, a script that
+     * makes requests ([makesRequests]) reaches any address, and one that doesn't reaches none.
+     */
+    fun connects(code: String): Connects {
+        val declared = connectsLine.containsMatchIn(code)
+        if (!declared) return Connects(if (makesRequests(code)) listOf(ANY_HOST) else emptyList(), false)
+        val hosts = connectsWords(code).filter(::isHostPattern).map { it.trimEnd('.') }.distinct()
+        return Connects(hosts, true)
+    }
+
+    /** What a service's answers are: `@content ai|people|data`. */
+    enum class Content(val id: String) {
+        /** Written by an AI. */
+        AI("ai"),
+
+        /** Written by people on the web. */
+        PEOPLE("people"),
+
+        /** Facts from a service: weather, prices. */
+        DATA("data");
+
+        companion object {
+            /** The kind named [word], in any case, or null. */
+            fun named(word: String?): Content? = entries.firstOrNull { it.id == word?.trim()?.lowercase() }
+        }
+    }
+
+    /**
+     * The outside service a script talks to, from its `@connects`, `@service`, `@terms` and
+     * `@content` lines ([service]). About this service shows it before the script's access.
+     * - [name]: `@service`, the name people know it by. Null without the line.
+     * - [terms]: `@terms`, an https address of its terms or privacy page. Null without a valid one.
+     * - [content]: `@content`; [Content.DATA] without the line.
+     */
+    data class Service(
+        val connects: Connects,
+        val name: String?,
+        val terms: String?,
+        val content: Content,
+    ) {
+        /**
+         * The four lines as one value, which changes when any of them does: About this service shows
+         * again then. The order of the hosts doesn't count. Null for a script without `@connects`,
+         * which has no notice.
+         */
+        val fingerprint: String?
+            get() = if (!connects.declared) null else sha256Hex(
+                listOf(
+                    "connects=" + connects.hosts.sorted().joinToString(" "),
+                    "service=" + name.orEmpty(),
+                    "terms=" + terms.orEmpty(),
+                    "content=" + content.id,
+                ).joinToString("\n").toByteArray()
+            )
+    }
+
+    /** The script's service lines ([Service]). The first `@service`, `@terms` and `@content` line counts. */
+    fun service(code: String): Service = Service(
+        connects(code),
+        value(code, "service"),
+        terms(code),
+        Content.named(value(code, "content")) ?: Content.DATA,
+    )
+
+    /** `@terms`: its address when it is an https one, else null. The editor's check names a wrong one. */
+    fun terms(code: String): String? =
+        value(code, "terms")?.takeIf(::isTermsAddress)
+
+    /** Whether [link] can be a `@terms` address: an https one. */
+    fun isTermsAddress(link: String): Boolean =
+        link.toHttpUrlOrNull()?.isHttps == true
 
     fun description(code: String): String? =
         desc.find(code)?.groupValues?.get(2)?.trim()?.ifEmpty { null }

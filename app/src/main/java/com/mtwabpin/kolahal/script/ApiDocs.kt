@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -600,6 +600,14 @@ object ApiDocs {
             "<NAME> <site> <description>",
             "A key you set in its sheet, never in the code; read with secrets.get, sent only to that site"
         ),
+        Directive(
+            "connects",
+            "<host> …",
+            "The hosts its requests and pictures go to: api.example.com, *.example.com for its subdomains, or * for any; a request to another one stops the run"
+        ),
+        Directive("service", "<name>", "The outside service it talks to, for About this service: Urban Dictionary"),
+        Directive("terms", "<https URL>", "The service's terms or privacy page, linked in About this service"),
+        Directive("content", "ai|people|data", "What the service's answers are: written by an AI, by people on the web, or facts (data, the default)"),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow"),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests"),
