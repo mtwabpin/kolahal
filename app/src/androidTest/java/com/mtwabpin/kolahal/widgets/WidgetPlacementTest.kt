@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:48]
+// LAST_UPDATED: [2026-12-09 Wed 21:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -56,8 +56,6 @@ class WidgetPlacementTest {
         val s = t.create("-a", code)
         assertFalse(on(s))
         assertNull(t.entry(s.name))
-        val last = WidgetOrder.nextOrder(host.widgets.value)
-
         val placed = t.place(s)
         val w = t.entry(s.name)!!
         assertEquals(
@@ -66,7 +64,9 @@ class WidgetPlacementTest {
                 provider = "script:${s.name}",
                 profileSerial = host.serialOf(Process.myUserHandle()),
                 heightDp = w.heightDp,
-                order = last,
+                // Its place in reading order on its page ([WidgetPlacement.renumber]), checked below: widgets
+                // another test left on other pages don't count.
+                order = w.order,
                 span = 6,
                 column = w.column,
                 topDp = w.topDp
@@ -74,6 +74,8 @@ class WidgetPlacementTest {
             w,
         )
         assertTrue("it has a place on the page at once", w.positioned)
+        val page = host.widgets.value.filter { WidgetPlacement.onPage(it) && it.location == w.location }
+        assertEquals("its order is its place on its page", WidgetPlacement.readingOrder(page).indexOf(w), w.order)
         assertEquals("s:script:${s.name}", w.key)
         assertFalse("it needs no id, so it never waits to be added again", w.pending)
         assertTrue("${w.heightDp}dp", w.heightDp >= WidgetSizes.MIN_ROW_DP)
