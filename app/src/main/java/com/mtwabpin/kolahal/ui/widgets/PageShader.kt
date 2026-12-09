@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -68,9 +68,10 @@ internal fun rememberPageBackground(page: WidgetPage?): String? {
  * - Its parameters are the ones set for it ([com.mtwabpin.kolahal.shader.ShaderParams]), as on home.
  * - A touch anywhere on the page reaches it, on a card too, as on home under `screen.shader-touch`. It takes none.
  * - Like a shader's preview, it has no mark in [ShaderSafety] and no line in the log: that mark is home's own.
+ * [moves]: whether a moving one may move; Arrange widgets draws the pages beside the one it arranges still.
  */
 @Composable
-internal fun rememberPageShader(name: String?): ShaderLayers? {
+internal fun rememberPageShader(name: String?, moves: Boolean = LocalWidgetsShown.current): ShaderLayers? {
     if (name == null) return null
     val context = LocalContext.current.applicationContext
     val safety = remember(context) { ShaderSafety.get(context) }
@@ -85,5 +86,5 @@ internal fun rememberPageShader(name: String?): ShaderLayers? {
     }
     val code = read?.takeIf { it.first == name }?.second ?: return null
     val (now, _) = rememberNow()
-    return rememberShaderLayers(name, code, rememberTtyGrid(), moves = LocalWidgetsShown.current, minute = now.time / 60_000)
+    return rememberShaderLayers(name, code, rememberTtyGrid(), moves = moves, minute = now.time / 60_000)
 }

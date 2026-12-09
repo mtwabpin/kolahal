@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 22:01]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -190,7 +190,7 @@ internal fun rememberStripSpan(): WidgetsStripLayout.Span {
 
 /** The insets at the sides that a widgets page and its strip keep clear: the status bar's and the camera's. */
 @Composable
-private fun sideInsets() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+internal fun sideInsets() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
 
 /**
  * A widgets page's room for the strip ([WidgetsStrip]): the strip's height at the top, under it the

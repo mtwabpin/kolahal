@@ -1,70 +1,88 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,14 +94,12 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
-import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConfirmDialog
-import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
-import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.ArrangeUndo
@@ -145,11 +161,23 @@ internal fun sourceTitle(provider: String, scripts: Map<String, WidgetScript>): 
 internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain: Boolean): Boolean =
     w.source == null && w.id != null && running && setUpAgain
 
+
 /**
- * The Widgets screen (Material 3 Expressive). It shows the widgets page as it is, live, each widget
- * where it was put ([WidgetGrid]), to arrange it.
- * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar at the
- *   bottom. Dragging a handle resizes the widget, by columns and 8 dp steps.
+ * The Widgets screen (Material 3 Expressive): Arrange widgets. It shows the widgets page being
+ * arranged as home draws it, scaled down in a frame in the middle ([ArrangeFrame], [FramedPage]): its
+ * ground (the phone's wallpaper through the window under the theme's color as `widgets.wallpaper` has
+ * it, or the page's shader), and each widget live, where it was put ([WidgetGrid]), in the same place
+ * on the page as on home. The frame keeps its place and size while the screen is open.
+ * - The pages before and after it show at its sides, still ([PagePeek]); a swipe sideways, or a tap
+ *   on one, arranges that page. After the last page, while there are fewer than
+ *   [WidgetPages.MAX], a dashed card adds a page and arranges it ([AddPageCard]). The screen opens on
+ *   the page the person came from ([WidgetHost.addTo]) or on the page of the widget it is asked to
+ *   choose.
+ * - Under the frame, the page's name is a button that opens the page's options: its name, its
+ *   background (a shader behind its cards) and its removal.
+ * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar under the
+ *   frame, in the room the frame leaves. Dragging a handle resizes the widget, by columns and 8 dp
+ *   steps. A handle's touch target is 48 dp on the screen, however small the page is drawn.
  * - A long-press lifts a widget. Column guides show, a dashed box shows where it lands, and widgets
  *   in the way show where they will move down to. While it is held, a Remove target takes the bottom
  *   bar's place; dropping it there asks first.
@@ -158,19 +186,16 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
  *   ([WidgetSettingsScreen]): its options, color, shape and what shows. An app's widget's toolbar
  *   has Widget settings when its setup can run again ([onSettings]).
- * - With nothing chosen, the bottom bar has Close gaps and Add widget, within reach of a thumb. After
- *   Close gaps, a drop that moved a widget and a resize, the snackbar offers Undo, which puts the
- *   page back as it was ([ArrangeUndo]).
- * - A screen reader has actions on each widget: move it,
- *   resize it, the toolbar's Settings or Widget settings, remove it.
- * - Under the title, a tab for each widgets page and + for another ([PageTabs]). The screen arranges
- *   the tab's page, and opens on the page the person came from ([WidgetHost.addTo]) or on the page
- *   of the widget it is asked to choose. A long-press on a tab opens the page's options ([PageDialog]):
- *   its name, its background (a shader behind its cards) and its removal. With more than one page, a
- *   widget moves to another one by the toolbar's Page row, or held at the screen's edge
- *   ([ArrangedPage]'s onEdge). An empty page other than page 1 says so ([EmptyPage]), and stays until it
- *   is removed. An empty page with a background says only that it shows its background.
- * Entries restored from a backup show an "Add again" row.
+ * - With more than one page, the toolbar's Page row moves the widget to another page.
+ * - With nothing chosen, the bottom bar has Add widget, Close gaps and Done, within reach of a thumb.
+ *   Done and Back close the screen; Back puts a chosen widget's toolbar away first. After Close gaps,
+ *   a drop that moved a widget and a resize, the snackbar offers Undo, which puts the page back as it
+ *   was ([ArrangeUndo]).
+ * - A screen reader has actions on each widget: move it, resize it, the toolbar's Settings or Widget
+ *   settings, remove it.
+ * - An empty page other than page 1 says so, and stays until it is removed. An empty page with a
+ *   background shows its background.
+ * Entries restored from a backup show an "Add again" row under the page's name.
  */
 @Composable
 fun WidgetsScreen(
@@ -187,12 +212,15 @@ fun WidgetsScreen(
     val version by vm.config.version.collectAsStateWithLifecycle()
     // With widgets.show off, no page next to the terminal shows the widgets, so this screen says so.
     val pageOff = remember(version) { !vm.config[Keys.WIDGETS_SHOW] }
+    // How faint the page's color is over the phone's wallpaper, as on home.
+    val wallpaper = remember(version) { vm.config[Keys.WIDGETS_WALLPAPER] }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     // The page being arranged, by its location: at first the page the person came from.
     val pages by widgets.pages.collectAsStateWithLifecycle()
     var arranging by rememberSaveable { mutableStateOf(widgets.addTo) }
     val pageIndex = WidgetPages.indexOf(pages, arranging).coerceAtLeast(0)
     val location = pages[pageIndex].location
+    val title = WidgetPages.title(pages, pageIndex)
     // The shader behind this page's cards, if it has one.
     val backdrop = rememberPageBackground(pages[pageIndex])
     // A widget added now goes on this page.
@@ -206,8 +234,8 @@ fun WidgetsScreen(
             widgets.chosen()
         }
     }
-    // The page whose name and removal are open, from a long-press on its tab.
-    var pageDialog by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The page's options are open, from the button with its name.
+    var pageOptions by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf<PlacedWidget?>(null) }
     // The Shortcuts widget's editor is open: from the toolbar of that widget, or because a tap on its card asked for it.
     var shortcutsEditor by rememberSaveable { mutableStateOf(false) }
@@ -240,8 +268,6 @@ fun WidgetsScreen(
             )
         )
     }
-    // Every page's widgets, for the title: "9 on 3 pages".
-    val onPages = remember(all) { all.count(WidgetPlacement::onPage) }
     val pending = remember(all) { WidgetOrder.sorted(all.filter { it.pending }) }
     // Each label needs a binder call and a load from the other app, so they load off the main thread
     // ([WidgetHost.label]), again only when widgets are added or removed, not on every resize step.
@@ -326,6 +352,7 @@ fun WidgetsScreen(
     var dragged by remember { mutableStateOf<Dragged?>(null) }
     var resizing by remember { mutableStateOf<String?>(null) }
     val chosen = panel.firstOrNull { it.key == selected }
+    // How far the page being arranged is scrolled, inside the frame.
     val page = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -353,7 +380,7 @@ fun WidgetsScreen(
             if (r != SnackbarResult.ActionPerformed) undo.expire(step)
             else if (undo.take(step)) {
                 widgets.putBack(step.before)
-                // A drag to the screen's edge may have taken the widget to another page: the screen goes back with it.
+                // A move may have taken the widget to another page: the screen goes back with it.
                 step.key?.let { k -> widgets.widgets.value.firstOrNull { it.key == k } }?.let { arranging = it.location }
             }
         }
@@ -366,304 +393,375 @@ fun WidgetsScreen(
         arranged(ArrangeUndo.Change.RESIZE, key, before)
     }
 
-    // A widget held at the screen's edge ([ArrangedPage]): it moves to the page [step] from this one,
-    // and the screen shows that page while the drag goes on. False when there is no page that way.
-    fun toEdge(key: String, step: Int): Boolean {
-        val to = pages.getOrNull(WidgetPages.indexOf(pages, arranging).coerceAtLeast(0) + step)?.location ?: return false
-        widgets.moveToPage(key, to)
-        arranging = to
-        return true
+    // The frame and the pages beside it: one page of the pager each, and the card that adds a page last.
+    val pager = rememberPagerState(initialPage = pageIndex) {
+        pages.size + if (pages.size < WidgetPages.MAX) 1 else 0
     }
+    // The page being arranged changed here (a widget moved to another page, a page added or removed):
+    // the pager goes there.
+    LaunchedEffect(pageIndex) {
+        if (pager.currentPage == pageIndex && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
+        if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(pageIndex) else pager.scrollToPage(pageIndex)
+    }
+    // The pager settled on another page, after a swipe or a tap on it: that page is arranged, from its
+    // top, with nothing chosen. Not the card that adds a page.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { i ->
+            val to = widgets.pages.value.getOrNull(i)?.location ?: return@collect
+            if (to == arranging) return@collect
+            arranging = to
+            selected = null
+            page.scrollTo(0)
+        }
+    }
+    // The pager rests on the card that adds a page: there is no page to arrange in the frame's place.
+    val onAddCard = pager.settledPage >= pages.size && pager.currentPage >= pages.size
 
-    // Arranges the page at [i]: from the top, with nothing chosen.
-    fun pick(i: Int) {
-        val to = pages.getOrNull(i)?.location ?: return
-        if (to == location) return
-        arranging = to
-        selected = null
-        scope.launch { page.scrollTo(0) }
+    fun addPage() {
+        widgets.addPage()?.let { added ->
+            arranging = added
+            selected = null
+            scope.launch { page.scrollTo(0) }
+        }
     }
 
     GuiTheme {
-        val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        val barSettles = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val surface = MaterialTheme.colorScheme.surface
         // Where the Remove target is in the window while a widget is held.
         var removeAt by remember { mutableStateOf(Rect.Zero) }
         val overRemove by remember { derivedStateOf { dragged?.let { removeAt.contains(it.window) } == true } }
-        Scaffold(
-            modifier = Modifier
-                .imePadding()
-                .nestedScroll(scroll.nestedScrollConnection),
-            containerColor = MaterialTheme.colorScheme.surface,
-            snackbarHost = { SnackbarHost(snackbar) },
-            topBar = {
-                Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                MediumFlexibleTopAppBar(
-                    title = { Text("Widgets") },
-                    subtitle = {
-                        Text(
-                            when {
-                                pageOff -> "The widgets page is off"
-                                pages.size > 1 -> "$onPages on ${pages.size} pages"
-                                panel.isEmpty() -> "On the widgets page beside the terminal"
-                                else -> "${panel.size} on the widgets page"
+        // Where the frame is in the window: held near its top or bottom, a widget scrolls the page.
+        var frameAt by remember { mutableStateOf(Rect.Zero) }
+        // The pages drawn in the pager, by their place: the screen's color is drawn around them, so the
+        // window's wallpaper shows through them as it does on home.
+        val holes = remember { mutableStateMapOf<Int, LayoutCoordinates>() }
+        var screen by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val corner = with(density) { ArrangeFrame.CORNER_DP.dp.toPx() }
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .onPlaced { screen = it }
+                .drawBehind {
+                    // Read here, so a swipe draws the holes again where the pages are.
+                    pager.currentPage + pager.currentPageOffsetFraction
+                    val root = screen?.takeIf { it.isAttached }
+                    val around = Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addRect(Rect(Offset.Zero, size))
+                        if (root != null) holes.values.filter { it.isAttached }.forEach { c ->
+                            addRoundRect(RoundRect(root.localBoundingBoxOf(c, clipBounds = false), CornerRadius(corner)))
+                        }
+                    }
+                    drawPath(around, surface)
+                },
+        ) {
+            val window = LocalWindowInfo.current.containerSize
+            val top = WindowInsets.safeDrawing.getTop(density) + with(density) { ArrangeFrame.TOP_DP.dp.roundToPx() }
+            val room = with(density) { ArrangeFrame.ROOM_DP.dp.roundToPx() } + WindowInsets.navigationBars.getBottom(density)
+            val side = with(density) { (ArrangeFrame.PEEK_DP + ArrangeFrame.GAP_DP).dp.toPx() }
+            val pageWidth = window.width.takeIf { it > 0 } ?: constraints.maxWidth
+            val pageHeight = window.height.takeIf { it > 0 } ?: constraints.maxHeight
+            val scale = ArrangeFrame.scale(
+                constraints.maxWidth.toFloat(),
+                constraints.maxHeight.toFloat(),
+                pageWidth.toFloat(),
+                pageHeight.toFloat(),
+                top.toFloat(),
+                room.toFloat(),
+                side,
+            )
+            val frame = remember(pageWidth, pageHeight, scale) { FrameSize(pageWidth, pageHeight, scale) }
+            val insets = rememberPageInsets()
+            // The page's foot as home shows it, until home has measured it: under the strip, above the navigation bar.
+            val footDp = with(density) { (pageHeight - insets.top - insets.bottom).toDp().value.toInt() } - 2 * 4
+            val sidePad = with(density) { ((constraints.maxWidth - frame.width) / 2).coerceAtLeast(0).toDp() }
+            // What shows of a page beside the frame.
+            val peek = sidePad - ArrangeFrame.GAP_DP.dp
+            val frameBottom = top + frame.height
+
+            HorizontalPager(
+                state = pager,
+                contentPadding = PaddingValues(horizontal = sidePad),
+                pageSpacing = ArrangeFrame.GAP_DP.dp,
+                userScrollEnabled = dragged == null && resizing == null,
+                key = { i -> pages.getOrNull(i)?.location ?: "add" },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = with(density) { top.toDp() })
+                    .height(with(density) { frame.height.toDp() }),
+            ) { i ->
+                val p = pages.getOrNull(i)
+                if (p == null) {
+                    AddPageCard(centered = pager.currentPage == i, peek = peek, onAdd = ::addPage)
+                    return@HorizontalPager
+                }
+                DisposableEffect(i) { onDispose { holes.remove(i) } }
+                val hole = Modifier.onPlaced { if (holes[i] !== it) holes[i] = it }
+                if (i != pageIndex) {
+                    val peekPanel = remember(all, p.location) {
+                        WidgetPlacement.readingOrder(WidgetOrder.inLocation(all, p.location))
+                    }
+                    PagePeek(
+                        p,
+                        WidgetPages.title(pages, i),
+                        peekPanel,
+                        vm.widgetFeed,
+                        frame,
+                        insets,
+                        wallpaper,
+                        onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                        modifier = hole,
+                    )
+                    return@HorizontalPager
+                }
+                FramedPage(
+                    frame,
+                    hole
+                        .onGloballyPositioned { frameAt = it.boundsInWindow() }
+                        .testTag(ARRANGE_FRAME_TAG),
+                    overlay = {
+                        // An empty page says so, over its ground, at the screen's size.
+                        val empty = when {
+                            panel.isNotEmpty() || backdrop != null -> null
+                            pageIndex > 0 -> "Nothing on $title yet" to "Add a widget, or move one here from another page."
+                            pending.isEmpty() -> "No widgets yet" to
+                                    if (pageOff) null else "They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it."
+                            else -> null
+                        }
+                        if (empty != null) Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(16.dp),
+                        ) {
+                            Text(
+                                empty.first,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                            empty.second?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
                             }
-                        )
-                    },
-                    navigationIcon = { BackButton(vm::closeScreen) },
-                    scrollBehavior = scroll,
-                    // The page tabs under it stay the surface color, so the bar does too when it collapses.
-                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                )
-                // A tab for each widgets page, and + for another.
-                PageTabs(
-                    pages,
-                    current = pageIndex,
-                    onPick = ::pick,
-                    onAdd = {
-                        widgets.addPage()?.let { added ->
-                            arranging = added
-                            selected = null
-                            scope.launch { page.scrollTo(0) }
                         }
                     },
-                    onLongPress = { pageDialog = it },
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-                }
-            },
-            bottomBar = {
-                if (dragged != null) {
-                    // While a widget is held, the Remove target takes the bar's place.
-                    RemoveTarget(overRemove) { removeAt = it }
-                } else if (chosen == null) {
-                    // With nothing chosen: Close gaps and Add widget, within reach of a thumb.
-                    FlexibleBottomAppBar(
-                        horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
-                        modifier = Modifier.testTag("arrange-bar"),
+                ) {
+                    PageGround(p, wallpaper, moves = true, shaderTag = FRAME_SHADER_TAG)
+                    if (panel.isNotEmpty()) Column(
+                        with(insets) {
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(page)
+                                .aroundCards()
+                        }
                     ) {
-                        if (panel.isNotEmpty()) LabeledIconButton(
-                            R.drawable.ic_vertical_align_top,
-                            "Close gaps",
-                            onClick = {
-                                val before = widgets.widgets.value
-                                widgets.closeGaps(location)
-                                arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
-                            })
-                        LabeledIconButton(
-                            R.drawable.ic_add,
-                            "Add widget",
-                            onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
+                        ArrangedPage(
+                            widgets = widgets,
+                            all = all,
+                            panel = panel,
+                            selected = selected,
+                            onSelect = { selected = it },
+                            dragged = dragged,
+                            onDrag = { dragged = it },
+                            resizing = resizing,
+                            onResize = { resizing = it },
+                            page = page,
+                            // Held near the frame's top or bottom, a widget scrolls the page.
+                            shown = { frameAt },
+                            overRemove = { overRemove },
+                            labelOf = { labelOf(it) ?: it.provider },
+                            profiles = { pausedKinds[it.key] },
+                            feed = vm.widgetFeed,
+                            providersVersion = providersVersion,
+                            scale = frame.scale,
+                            footDp = footDp,
+                            guideBelow = pageHeight.toFloat(),
+                            onRemove = { confirmRemove = it },
+                            editOf = { editOf(it) },
+                            onArranged = { change, key, before -> arranged(change, key, before) },
+                        )
                     }
-                } else {
+                }
+            }
+
+            // Under the frame, in the room it leaves: the page's name, notes and the bottom bar; or the
+            // chosen widget's toolbar in their place. The frame never moves for them.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
+            ) {
+                if (chosen != null && dragged == null) {
                     val chosenRef = WidgetSource.scriptRef(chosen.source)
                     // A built-in widget's kind is fixed; a script's is the one its @widget line names.
                     val chosenKind = WidgetSource.builtinId(chosen.source)?.let(WidgetSource::builtinKind)
                         ?: chosenRef?.let { scripts?.get(it.script)?.widget?.kind }
                     // A script's card is judged by what it shows, as the card on the page last read it.
                     val chosenSpec = chosenRef?.let { WidgetStates.lastRead(it.key)?.spec }
-                    WidgetToolbar(
-                        w = chosen,
-                        label = labelOf(chosen) ?: chosen.provider,
-                        size = widgets.sizeOf(chosen),
-                        kind = chosenKind,
-                        minHeight = remember(chosen.key, providersVersion) {
-                            widgets.minHeightOf(
-                                chosen
-                            )
-                        },
-                        minSpan = remember(chosen.key, providersVersion) {
-                            widgets.minSpanOf(chosen)
-                        },
-                        onLook = { widgets.setLook(chosen.key, it) },
-                        // What the Settings button shows: the card's color, and its shape in the Shape look.
-                        settingsColor = chosen.color ?: chosenSpec?.base?.color,
-                        settingsShape = shapeChoicesFor(chosen, chosenKind, chosenSpec, widgets.measuredPageDp)?.shown?.takeIf {
-                            val builtin = WidgetSource.builtinId(chosen.source)
-                            chosen.look.drawnFor(chosenKind, builtin) == WidgetLook.SHAPE
-                        },
-                        onSize = { resized(chosen.key) { widgets.setSize(chosen.key, it) } },
-                        onHeight = { resized(chosen.key) { widgets.resize(chosen.key, it * WidgetLayout.STEP_DP) } },
-                        onWidth = { resized(chosen.key) { widgets.resizeWidth(chosen.key, it) } },
-                        onSquare = { resized(chosen.key) { widgets.square(chosen.key) } },
-                        edit = editOf(chosen),
-                        onRemove = { confirmRemove = chosen },
-                        onDone = { selected = null },
-                        pageNames = pages.indices.map { WidgetPages.title(pages, it) },
-                        page = pageIndex,
-                        // The widget moves, and the screen goes with it to that page, still chosen.
-                        // Its own page: nothing changes, and Undo stays.
-                        onPage = { i ->
-                            pages.getOrNull(i)?.location?.takeIf { it != chosen.location }?.let { to ->
-                                widgets.moveToPage(chosen.key, to)
-                                noUndo()
-                                arranging = to
-                            }
-                        },
-                    )
-                }
-            },
-        ) { padding ->
-            // While a widget is held the Remove target takes the bottom bar's place, but the page keeps
-            // the room the bar or the toolbar left.
-            // Otherwise a page scrolled to its end would jump under the finger.
-            val liveBottom = padding.calculateBottomPadding()
-            var keptBottom by remember { mutableStateOf(liveBottom) }
-            SideEffect { if (dragged == null) keptBottom = liveBottom }
-            var viewport by remember { mutableStateOf(Rect.Zero) }
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .navigationBarScrim()
-                    .onGloballyPositioned { viewport = it.boundsInWindow() }
-                    .verticalScroll(page)
-                    .padding(
-                        top = padding.calculateTopPadding(),
-                        bottom = (if (dragged != null) keptBottom else liveBottom) + 16.dp
-                    )
-                    // The widgets get the same width as on the widgets page (its margins and side
-                    // insets). Text keeps the usual margin.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = WidgetLayout.GAP_DP.dp),
-            ) {
-                val inset = Modifier.padding(horizontal = 16.dp - WidgetLayout.GAP_DP.dp)
-                if (pageOff) {
-                    Box(inset.padding(vertical = 8.dp)) {
-                        ActionGroup(
-                            listOf(
-                                Action(
-                                    R.drawable.ic_visibility,
-                                    "Turn on the widgets page",
-                                    "Beside the terminal: swipe sideways on the home screen to reach it"
-                                ) {
-                                    vm.config.set(Keys.WIDGETS_SHOW, "on")
-                                },
-                            )
-                        )
-                    }
-                }
-                if (panel.isEmpty() && backdrop != null) {
-                    // A page with a shader behind its cards and none on it shows the shader alone: no empty page here either.
-                    PageHint("No widgets here: the page shows its background. Add widget puts one on it.", inset)
-                } else if (pageIndex > 0 && panel.isEmpty()) {
-                    EmptyPage(
-                        WidgetPages.title(pages, pageIndex),
-                        onAdd = { vm.openScreen(Screen.WIDGET_PICKER) },
-                        onRemove = {
-                            widgets.removePage(location)
-                            noUndo()
-                            arranging = WidgetLocation.PANEL
-                        },
-                        modifier = inset,
-                    )
-                } else if (panel.isEmpty() && pending.isEmpty()) {
-                    EmptyNote(
-                        if (pageOff) "No widgets yet" else "No widgets yet. They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.",
-                        inset,
-                    )
-                    Box(inset) {
-                        ActionGroup(
-                            listOf(
-                                Action(
-                                    R.drawable.ic_widgets,
-                                    "Add a widget",
-                                    "Clock, weather, calendar, music… from any app"
-                                ) {
-                                    vm.openScreen(Screen.WIDGET_PICKER)
-                                },
-                            )
-                        )
-                    }
-                }
-                if (panel.isNotEmpty()) {
-                    ArrangedPage(
-                        widgets = widgets,
-                        all = all,
-                        panel = panel,
-                        selected = selected,
-                        onSelect = { selected = it },
-                        dragged = dragged,
-                        onDrag = { dragged = it },
-                        resizing = resizing,
-                        onResize = { resizing = it },
-                        page = page,
-                        // The part of the window the page shows in, between the bars: held near its
-                        // top or bottom, a widget scrolls the page.
-                        shown = {
-                            with(density) {
-                                Rect(
-                                    viewport.left,
-                                    viewport.top + padding.calculateTopPadding().toPx(),
-                                    viewport.right,
-                                    viewport.bottom - liveBottom.toPx()
-                                )
-                            }
-                        },
-                        overRemove = { overRemove },
-                        labelOf = { labelOf(it) ?: it.provider },
-                        profiles = { pausedKinds[it.key] },
-                        feed = vm.widgetFeed,
-                        providersVersion = providersVersion,
-                        topRoom = padding.calculateTopPadding(),
-                        bottomRoom = liveBottom,
-                        onRemove = { confirmRemove = it },
-                        editOf = { editOf(it) },
-                        // With more than one page: held at the screen's edge, a widget goes to the next page.
-                        onEdge = if (pages.size > 1) ::toEdge else null,
-                        // The scroll that brings the chosen card into view takes the top bar part of the way with
-                        // it, and no drag ends there to settle the bar: its small title would stay half faded in
-                        // over the large one. So the bar closes the rest of the way.
-                        onArranged = { change, key, before -> arranged(change, key, before) },
-                        onBrought = {
-                            val bar = scroll.state
-                            if (bar.collapsedFraction > 0.01f && bar.collapsedFraction < 0.99f) {
-                                AnimationState(bar.heightOffset).animateTo(bar.heightOffsetLimit, barSettles) { bar.heightOffset = value }
-                            }
-                        },
-                    )
-                }
-                if (pending.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    GroupHeader("Restored from backup")
-                    Text(
-                        "Widgets can't be copied between installs — add each one again with one tap.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = inset.padding(start = 16.dp, bottom = 8.dp),
-                    )
+                    // At the bottom; a toolbar taller than the room scrolls.
                     Column(
-                        inset,
-                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .verticalScroll(rememberScrollState())
                     ) {
-                        pending.forEachIndexed { i, w ->
-                            PendingRow(
-                                w,
-                                i,
-                                pending.size,
-                                providersVersion,
-                                kind = kinds[w.key],
-                                onReAdd = onReAdd,
-                                onDismiss = { widgets.remove(w.key) })
+                        WidgetToolbar(
+                            w = chosen,
+                            label = labelOf(chosen) ?: chosen.provider,
+                            size = widgets.sizeOf(chosen),
+                            kind = chosenKind,
+                            minHeight = remember(chosen.key, providersVersion) {
+                                widgets.minHeightOf(
+                                    chosen
+                                )
+                            },
+                            minSpan = remember(chosen.key, providersVersion) {
+                                widgets.minSpanOf(chosen)
+                            },
+                            onLook = { widgets.setLook(chosen.key, it) },
+                            // What the Settings button shows: the card's color, and its shape in the Shape look.
+                            settingsColor = chosen.color ?: chosenSpec?.base?.color,
+                            settingsShape = shapeChoicesFor(chosen, chosenKind, chosenSpec, widgets.measuredPageDp)?.shown?.takeIf {
+                                val builtin = WidgetSource.builtinId(chosen.source)
+                                chosen.look.drawnFor(chosenKind, builtin) == WidgetLook.SHAPE
+                            },
+                            onSize = { resized(chosen.key) { widgets.setSize(chosen.key, it) } },
+                            onHeight = { resized(chosen.key) { widgets.resize(chosen.key, it * WidgetLayout.STEP_DP) } },
+                            onWidth = { resized(chosen.key) { widgets.resizeWidth(chosen.key, it) } },
+                            onSquare = { resized(chosen.key) { widgets.square(chosen.key) } },
+                            edit = editOf(chosen),
+                            onRemove = { confirmRemove = chosen },
+                            onDone = { selected = null },
+                            pageNames = pages.indices.map { WidgetPages.title(pages, it) },
+                            page = pageIndex,
+                            // The widget moves, and the screen goes with it to that page, still chosen.
+                            // Its own page: nothing changes, and Undo stays.
+                            onPage = { i ->
+                                pages.getOrNull(i)?.location?.takeIf { it != chosen.location }?.let { to ->
+                                    widgets.moveToPage(chosen.key, to)
+                                    noUndo()
+                                    arranging = to
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        if (!onAddCard) FilledTonalButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = { pageOptions = true },
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(top = 8.dp)
+                                .heightIn(min = 48.dp)
+                                .widthIn(max = 280.dp)
+                                .testTag(PAGE_OPTIONS_TAG),
+                        ) {
+                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Icon(painterResource(R.drawable.ic_expand_more), "Page options", Modifier.size(ButtonDefaults.IconSize))
+                        }
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                .padding(horizontal = 16.dp),
+                        ) {
+                            if (pageOff) {
+                                Box(Modifier.padding(top = 8.dp)) {
+                                    ActionGroup(
+                                        listOf(
+                                            Action(
+                                                R.drawable.ic_visibility,
+                                                "Turn on the widgets page",
+                                                "Beside the terminal: swipe sideways on the home screen to reach it"
+                                            ) {
+                                                vm.config.set(Keys.WIDGETS_SHOW, "on")
+                                            },
+                                        )
+                                    )
+                                }
+                            }
+                            if (!onAddCard && panel.isEmpty() && backdrop != null) {
+                                // A page with a shader behind its cards and none on it shows the shader alone.
+                                PageHint("No widgets here: the page shows its background. Add widget puts one on it.", top = 8.dp)
+                            }
+                            if (pending.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                GroupHeader("Restored from backup")
+                                Text(
+                                    "Widgets can't be copied between installs — add each one again with one tap.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                                    pending.forEachIndexed { i, w ->
+                                        PendingRow(
+                                            w,
+                                            i,
+                                            pending.size,
+                                            providersVersion,
+                                            kind = kinds[w.key],
+                                            onReAdd = onReAdd,
+                                            onDismiss = { widgets.remove(w.key) })
+                                    }
+                                }
+                            }
+                            if (!onAddCard && panel.isNotEmpty()) PageHint(
+                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Swipe sideways for another page."
+                                else "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
+                                top = 8.dp,
+                            )
+                        }
+                        if (dragged != null) {
+                            // While a widget is held, the Remove target takes the bar's place.
+                            RemoveTarget(overRemove) { removeAt = it }
+                        } else {
+                            // Add widget, Close gaps and Done, within reach of a thumb.
+                            FlexibleBottomAppBar(
+                                horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
+                                modifier = Modifier.testTag("arrange-bar"),
+                            ) {
+                                if (!onAddCard) LabeledIconButton(
+                                    R.drawable.ic_add,
+                                    "Add widget",
+                                    onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
+                                if (!onAddCard && panel.isNotEmpty()) LabeledIconButton(
+                                    R.drawable.ic_vertical_align_top,
+                                    "Close gaps",
+                                    onClick = {
+                                        val before = widgets.widgets.value
+                                        widgets.closeGaps(location)
+                                        arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
+                                    })
+                                Labeled("Done") {
+                                    FilledIconButton(
+                                        shapes = IconButtonDefaults.shapes(),
+                                        onClick = vm::closeScreen,
+                                        modifier = Modifier.testTag(ARRANGE_DONE_TAG),
+                                    ) { Icon(painterResource(R.drawable.ic_check), "Done") }
+                                }
+                            }
                         }
                     }
                 }
-                if (panel.isNotEmpty()) {
-                    PageHint(
-                        "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
-                        inset
-                    )
-                }
-                if (pages.size > 1 && panel.isNotEmpty()) {
-                    PageHint(
-                        "Long-press a page's tab to rename it, set its background or remove it. Hold a widget at the screen's edge for the next page.",
-                        inset,
-                    )
-                } else if (panel.isNotEmpty()) {
-                    PageHint("Long-press the page's tab to rename it or set its background.", inset)
-                }
             }
+            // Over the foot of the frame: it never covers the toolbar or the bar.
+            SnackbarHost(
+                snackbar,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
+            )
         }
 
         confirmRemove?.let { w ->
@@ -678,32 +776,34 @@ fun WidgetsScreen(
 
         if (shortcutsEditor) ShortcutsEditor(vm) { shortcutsEditor = false }
 
-        pageDialog?.let { i ->
-            if (i !in pages.indices) {
-                pageDialog = null
-                return@let
-            }
-            val at = pages[i].location
+        if (pageOptions) {
+            val at = location
             PageDialog(
                 pages,
-                i,
+                pageIndex,
                 count = all.count { it.location == at },
-                onDismiss = { pageDialog = null },
+                onDismiss = { pageOptions = false },
                 onRename = { name ->
-                    widgets.renamePage(i, name)
-                    pageDialog = null
+                    widgets.renamePage(pageIndex, name)
+                    pageOptions = false
                 },
                 onRemove = {
                     widgets.removePage(at)
                     noUndo()
-                    if (arranging == at) arranging = WidgetLocation.PANEL
-                    pageDialog = null
+                    arranging = WidgetLocation.PANEL
+                    pageOptions = false
                 },
-                onBackground = { widgets.setPageShader(i, it) },
+                onBackground = { widgets.setPageShader(pageIndex, it) },
             )
         }
     }
 }
+
+/** The tag of the button with the page's name, under the frame, which opens the page's options. */
+internal const val PAGE_OPTIONS_TAG = "page-options"
+
+/** The tag of Done in the bottom bar, which closes Arrange widgets. */
+internal const val ARRANGE_DONE_TAG = "arrange-done"
 
 /**
  * Where a held widget can be dropped to remove it, in place of the bottom bar and as tall as it:

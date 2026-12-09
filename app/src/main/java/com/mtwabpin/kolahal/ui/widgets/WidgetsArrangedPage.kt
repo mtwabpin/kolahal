@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -63,7 +63,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -88,7 +87,6 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -118,8 +116,7 @@ internal class Dragged(
 /**
  * Where card [w] is laid out on the grid, as column and top: [top] is its top as the page shows it.
  * A held one stays where it was lifted ([Dragged.column], [Dragged.topDp]) and [Modifier.lifted]
- * moves it by the finger: held at the screen's edge, it may go to another page and a new place
- * there, and the card would jump away from the finger.
+ * moves it by the finger, also when the widgets change under it while it is held.
  */
 internal fun cardPlace(w: PlacedWidget, d: Dragged?, top: Int): Pair<Int, Int> =
     if (d != null && d.key == w.key) d.column to d.topDp else w.column to top
@@ -140,14 +137,14 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  * - Each widget has actions for a screen reader: Move up, Move down, Move left, Move right, Wider,
  *   Narrower, Taller, Shorter, what the widget itself holds ([editOf]: Settings or Widget settings,
  *   as in its toolbar) and Remove.
- * - The chosen widget is scrolled into view, clear of the bars ([topRoom], [bottomRoom]), when it is
- *   chosen, when the screen comes back to it, and each time it moves or changes size. [onBrought] runs after.
+ * - The chosen widget is scrolled into view when it is chosen, when the screen comes back to it, and
+ *   each time it moves or changes size.
  * - After a drop that moved a widget, and after a handle drag, [onArranged] gets the widgets as they
  *   were before, for Undo ([ArrangeUndo]).
- * - With [onEdge] (more than one page), a widget held at the screen's start or end edge asks for the
- *   page before or after, one each [EDGE_HOLD_MS] while it stays there. [onEdge] moves it there and
- *   shows that page; the drag goes on, and the widget lands where it is let go. It returns false when
- *   there is no page that way, and then nothing ticks.
+ * - It is laid out at home's size and may be drawn smaller ([scale], [ArrangeFrame]): a touch is read
+ *   where it shows, and a handle keeps a touch target 48 dp wide on the screen. Before home has laid
+ *   the page out, a widget lands down to [footDp]. While one is held, the column guides go [guideBelow]
+ *   pixels further down than the page.
  */
 @Composable
 internal fun ArrangedPage(
@@ -167,12 +164,11 @@ internal fun ArrangedPage(
     profiles: (PlacedWidget) -> ProfileKind?,
     feed: WidgetFeed,
     providersVersion: Int,
-    topRoom: Dp,
-    bottomRoom: Dp,
+    scale: Float,
+    footDp: Int,
+    guideBelow: Float,
     onRemove: (PlacedWidget) -> Unit,
     editOf: (PlacedWidget) -> ToolbarEdit?,
-    onEdge: ((key: String, step: Int) -> Boolean)? = null,
-    onBrought: suspend () -> Unit = {},
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
 ) {
     val density = LocalDensity.current
@@ -193,11 +189,10 @@ internal fun ArrangedPage(
     // Where the held widget lands if it is let go now, and where the others would go then. It goes
     // down to the foot of the page as home shows it, or just under the lowest other widget when that
     // is further down ([WidgetPlacement.lowestDrop]): not further, or, held at the bottom, the page
-    // would grow and scroll for ever. Before home has laid the page out, the foot is this screen's.
+    // would grow and scroll for ever. Before home has laid the page out, the foot is [footDp].
     val held = panel.firstOrNull { it.key == dragged?.key }
-    val lowest = remember(panel, held) {
-        val shownDp = widgets.measuredPageHeightDp.takeIf { it > 0 }
-            ?: with(density) { shown().height.toDp().value.toInt() } - 8
+    val lowest = remember(panel, held, footDp) {
+        val shownDp = widgets.measuredPageHeightDp.takeIf { it > 0 } ?: footDp
         WidgetPlacement.lowestDrop(panel, held?.key, held?.heightDp ?: 0, shownDp)
     }
     // Dropped near another widget's top or bottom, the held widget's top goes onto that line.
@@ -259,52 +254,27 @@ internal fun ArrangedPage(
             }
     }
 
-    // Held at the screen's start or end edge: the page before or after, one at a time while it stays.
-    // -1 is the page before, as the tabs run from the start edge. Not while it is over Remove.
-    val sides = with(density) { 32.dp.toPx() }
-    val screenWidth = LocalWindowInfo.current.containerSize.width.toFloat()
-    val latestEdge by rememberUpdatedState(onEdge)
-    LaunchedEffect(dragged) {
-        val d = dragged ?: return@LaunchedEffect
-        snapshotFlow {
-            val x = d.window.x
-            val toStart = if (rtl) 1 else -1
-            when {
-                latestEdge == null || latestOverRemove() -> 0
-                x < sides -> toStart
-                x > screenWidth - sides -> -toStart
-                else -> 0
-            }
-        }.collectLatest { step ->
-            if (step == 0) return@collectLatest
-            while (true) {
-                delay(EDGE_HOLD_MS)
-                if (latestEdge?.invoke(d.key, step) == true) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            }
-        }
-    }
-
     val latestPanel by rememberUpdatedState(panel)
     val latestGrid by rememberUpdatedState(grid)
     val latestDropAt by rememberUpdatedState { d: Dragged, w: PlacedWidget -> dropAt(d, w, grid) }
     val latestSelected by rememberUpdatedState(selected)
     val latestArranged by rememberUpdatedState(onArranged)
-    val touch = with(density) { 48.dp.toPx() }
+    // 48 dp on the screen, however small the page is drawn.
+    val touch = ArrangeFrame.pagePx(with(density) { 48.dp.toPx() }, scale)
     val guides = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-    val screenPx = LocalWindowInfo.current.containerSize.height.toFloat()
     Box(
         Modifier
             .fillMaxWidth()
-            // Room for the chosen widget's outline under the top bar.
-            .padding(top = 8.dp)
+            // As home has the cards under the strip.
+            .padding(top = 4.dp)
             .onSizeChanged {
                 pageWidth = it.width
                 // The page width in dp: Square, the sizes and the rows are based on it, as on the widgets page.
                 widgets.measuredPageDp = with(density) { it.width.toDp().value.toInt() }
             }
             .onGloballyPositioned { coords = it }
-            // While a widget is held, the twelve columns show, down to the bottom of the screen.
-            .then(if (dragged != null) Modifier.columnGuides(grid, guides, screenPx) else Modifier)
+            // While a widget is held, the twelve columns show, down to the bottom of the page.
+            .then(if (dragged != null) Modifier.columnGuides(grid, guides, guideBelow) else Modifier)
             .pointerInput(Unit) {
                 // On the Initial pass, before the cards: a handle and a held widget take the touch
                 // from the card under it and from the scrolling page.
@@ -430,9 +400,8 @@ internal fun ArrangedPage(
                 .padding(bottom = 24.dp)
                 .heightIn(min = held?.let { (lowest + it.heightDp).dp } ?: 0.dp)
         ) {
-            // Room the bars leave, read when it scrolls, not when the scroll starts: the toolbar comes up as a widget is chosen.
-            val topRoomPx by rememberUpdatedState(with(density) { (topRoom + 8.dp).toPx() })
-            val bottomRoomPx by rememberUpdatedState(with(density) { (bottomRoom + 8.dp).toPx() })
+            // Room above and below it, for its outline and handles.
+            val room = with(density) { 8.dp.toPx() }
             panel.forEach { w ->
                 key(w.key) {
                     val lifted = dragged?.key == w.key
@@ -445,8 +414,8 @@ internal fun ArrangedPage(
                     )
                     val bring = remember { BringIntoViewRequester() }
                     var size by remember { mutableStateOf(IntSize.Zero) }
-                    // The chosen widget is scrolled into view when it is chosen (the toolbar coming up
-                    // could hide it) and again each time it moves or changes size: in a long page it
+                    // The chosen widget is scrolled into view when it is chosen, and again each time it
+                    // moves or changes size: in a long page it
                     // would go off the screen. Also when the screen comes back from the card's settings
                     // page, as the chosen card is composed again. After a frame, so its new place and
                     // the toolbar are laid out first. Not while a handle is held: the page would move
@@ -461,12 +430,11 @@ internal fun ArrangedPage(
                         bring.bringIntoView(
                             Rect(
                                 0f,
-                                -topRoomPx,
+                                -room,
                                 size.width.toFloat(),
-                                size.height + bottomRoomPx
+                                size.height + room
                             )
                         )
-                        onBrought()
                     }
                     val minHeight = remember(w.key, providersVersion) { widgets.minHeightOf(w) }
                     val minSpan = remember(w.key, providersVersion) { widgets.minSpanOf(w) }
@@ -752,9 +720,6 @@ private fun ArrangedCard(
         )
     }
 }
-
-/** How long a held widget stays at the screen's edge before the next page shows ([ArrangedPage]'s onEdge). */
-internal const val EDGE_HOLD_MS = 700L
 
 /**
  * The corner of [w]'s outline in Arrange widgets (its shadow while held, where it lands, its border):

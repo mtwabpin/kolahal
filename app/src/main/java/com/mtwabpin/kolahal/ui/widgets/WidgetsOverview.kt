@@ -1,0 +1,235 @@
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.widgets
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.WidgetFeed
+import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.page
+import com.mtwabpin.kolahal.widgets.PlacedWidget
+import com.mtwabpin.kolahal.widgets.WidgetLayout
+import com.mtwabpin.kolahal.widgets.WidgetPage
+import kotlin.math.roundToInt
+
+/** The tag of the frame of Arrange widgets: the page being arranged, for tests. */
+internal const val ARRANGE_FRAME_TAG = "arrange-frame"
+
+/** The tag of the shader behind the cards in the frame, while it is drawn, for tests. */
+internal const val FRAME_SHADER_TAG = "arrange-frame-shader"
+
+/**
+ * Home's page as Arrange widgets shows it: the page [pageWidth] by [pageHeight] pixels, as home's
+ * window is, drawn at [scale] ([ArrangeFrame.scale]) in a frame [width] by [height] pixels.
+ */
+internal class FrameSize(val pageWidth: Int, val pageHeight: Int, val scale: Float) {
+    val width: Int get() = (pageWidth * scale).roundToInt()
+    val height: Int get() = (pageHeight * scale).roundToInt()
+}
+
+/**
+ * The room a widgets page keeps on home, in pixels of the page: [top] for the strip ([belowWidgetsStrip]),
+ * [bottom] for the navigation bar, and [left] and [right] for the insets at the sides.
+ */
+internal class PageInsets(val top: Int, val bottom: Int, val left: Int, val right: Int) {
+    /** This room as padding, then the cards' side margin, and [vertical] above and below the cards. */
+    @Composable
+    fun Modifier.aroundCards(vertical: Dp = 0.dp): Modifier = with(LocalDensity.current) {
+        absolutePadding(left.toDp(), top.toDp(), right.toDp(), bottom.toDp())
+            .padding(horizontal = WidgetLayout.GAP_DP.dp, vertical = vertical)
+    }
+}
+
+/** The room a widgets page keeps on home now ([PageInsets]): the strip, the navigation bar, the insets at the sides. */
+@Composable
+internal fun rememberPageInsets(): PageInsets {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val sides = sideInsets()
+    return PageInsets(
+        top = rememberStripSpan().bottom,
+        bottom = WindowInsets.navigationBars.getBottom(density),
+        left = sides.getLeft(density, direction),
+        right = sides.getRight(density, direction),
+    )
+}
+
+/**
+ * One page in Arrange widgets, as home draws it, scaled down to the frame ([frame]): [page] is laid out
+ * at home's size, from the top left corner, and drawn at the frame's scale, so a touch reaches it where
+ * it shows. [overlay] is drawn over it at the screen's own size. Its corners are rounded.
+ */
+@Composable
+internal fun FramedPage(
+    frame: FrameSize,
+    modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
+    page: @Composable BoxScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    Box(modifier.fillMaxSize().clip(RoundedCornerShape(ArrangeFrame.CORNER_DP.dp))) {
+        Box(
+            Modifier
+                // The page is larger than the frame: laid out from the frame's top left, in either direction.
+                .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
+                .requiredSize(with(density) { frame.pageWidth.toDp() }, with(density) { frame.pageHeight.toDp() })
+                .graphicsLayer {
+                    scaleX = frame.scale
+                    scaleY = frame.scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                },
+            content = page,
+        )
+        overlay()
+    }
+}
+
+/**
+ * A widgets page's ground, as home draws it ([WidgetPanel]): the theme's color, as faint as
+ * `widgets.wallpaper` ([wallpaper]) makes it over the phone's wallpaper, which the window shows; or the
+ * page's own shader ([rememberPageShader]), which moves only while [moves]. [shaderTag] tags the shader.
+ */
+@Composable
+internal fun PageGround(page: WidgetPage, wallpaper: Int, moves: Boolean, shaderTag: String? = null) {
+    val shader = rememberPageShader(rememberPageBackground(page), moves)
+    Box(Modifier.fillMaxSize().page(wallpaper = wallpaper)) {
+        if (shader != null) Box(
+            Modifier
+                .fillMaxSize()
+                .background(Term.bg)
+                .then(shader.look)
+                .page(marked = true)
+                .then(if (shaderTag != null) Modifier.testTag(shaderTag) else Modifier)
+        )
+    }
+}
+
+/**
+ * A page beside the one being arranged ([page], called [title]), as home draws it, still: its ground
+ * ([PageGround]) and its widgets ([panel]) where they are. Kolahal's cards are drawn as on a card's
+ * settings page ([LocalArranging]): they take no taps and ask for no runs. An app's widget is a plain
+ * box in its place. A tap arranges it ([onClick]); a screen reader hears its [title].
+ */
+@Composable
+internal fun PagePeek(
+    page: WidgetPage,
+    title: String,
+    panel: List<PlacedWidget>,
+    feed: WidgetFeed,
+    frame: FrameSize,
+    insets: PageInsets,
+    wallpaper: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FramedPage(
+        frame,
+        modifier.testTag("arrange-peek $title"),
+        overlay = {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .semantics { contentDescription = title }
+                    .clickable(onClickLabel = "arrange", role = Role.Button, onClick = onClick)
+            )
+        },
+    ) {
+        Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            PageGround(page, wallpaper, moves = false)
+            Column(with(insets) { Modifier.fillMaxSize().aroundCards(vertical = 4.dp) }) {
+                CompositionLocalProvider(LocalArranging provides true) {
+                    WidgetGrid(WidgetLayout.GAP_DP.dp, Modifier.fillMaxWidth()) {
+                        panel.forEach { w ->
+                            key(w.key) {
+                                Box(Modifier.gridPlace(w)) {
+                                    if (w.source != null) SourceWidget(w, w.heightDp.dp, actions = null, feed = feed)
+                                    else Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(w.heightDp.dp)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The card after the last page, while there are fewer than [com.mtwabpin.kolahal.widgets.WidgetPages.MAX]:
+ * a dashed outline with + and "Add page". A tap adds a page ([onAdd]). [centered]: it is in the
+ * frame's place; else it peeks at the side, and its words keep to the [peek] that shows.
+ */
+@Composable
+internal fun AddPageCard(centered: Boolean, peek: Dp, onAdd: () -> Unit) {
+    val corner = ArrangeFrame.CORNER_DP.dp
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(corner))
+            .dashedBorder(MaterialTheme.colorScheme.outline, 2.dp, corner)
+            .clickable(role = Role.Button, onClick = onAdd)
+            .testTag("page-add"),
+        contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .then(if (centered) Modifier else Modifier.widthIn(max = peek))
+                .padding(horizontal = 8.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                "Add page",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

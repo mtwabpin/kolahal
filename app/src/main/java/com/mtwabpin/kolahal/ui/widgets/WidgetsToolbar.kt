@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:14]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,6 +78,9 @@ import kotlinx.coroutines.delay
 
 /** A button of the toolbar for what the selected widget itself holds: its [label] and [icon], and what a tap does. */
 internal class ToolbarEdit(val label: String, val icon: Int, val onClick: () -> Unit)
+
+/** The tag of the toolbar's Done, which puts the toolbar away. */
+internal const val TOOLBAR_DONE_TAG = "toolbar-done"
 
 /**
  * The controls for the chosen widget, docked at the bottom: its name and size, and Remove and Done.
@@ -167,7 +170,11 @@ internal fun WidgetToolbar(
                     tint = MaterialTheme.colorScheme.error
                 )
                 Labeled("Done") {
-                    FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = onDone) {
+                    FilledIconButton(
+                        shapes = IconButtonDefaults.shapes(),
+                        onClick = onDone,
+                        modifier = Modifier.testTag(TOOLBAR_DONE_TAG),
+                    ) {
                         Icon(
                             painterResource(R.drawable.ic_check),
                             "Done"
@@ -313,7 +320,7 @@ private fun ToolbarLabel(text: String) {
     )
 }
 
-/** The smallest size a choice's word shrinks to, in sp: the page tabs' labels stop there too. */
+/** The smallest size a choice's word shrinks to, in sp. */
 private const val CHOICE_MIN_SP = 10
 
 /** The room at each side of a choice's word inside its button, in dp. */

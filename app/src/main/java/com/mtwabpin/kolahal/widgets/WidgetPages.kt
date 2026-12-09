@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -30,9 +30,8 @@ object WidgetPages {
     const val MAX = 10
 
     /**
-     * The longest a page's name may be, in characters. A tab shows it whole when the page tabs scroll
-     * sideways (`PageTabs`); while the tabs share the width, a name that doesn't fit its tab shrinks,
-     * then ends in "…".
+     * The longest a page's name may be, in characters. Arrange widgets shows it whole under its frame,
+     * at the usual font size.
      */
     const val MAX_NAME = 16
 

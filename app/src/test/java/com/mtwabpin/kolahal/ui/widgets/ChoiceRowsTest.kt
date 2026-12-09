@@ -1,16 +1,13 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:14]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The rows of a toolbar's choices in Arrange widgets ([choicesPerRow]): one row while every word fits,
- * else rows of the same count. And the page tabs' row over them ([pageTabsScroll]): shared while each
- * tab gets 48 dp, else it scrolls.
+ * else rows of the same count.
  */
 class ChoiceRowsTest {
     private val gap = 2f
@@ -63,29 +60,5 @@ class ChoiceRowsTest {
         assertEquals(1, choicesPerRow(3, widthDp = 100f, needDp = 400f, gapDp = gap))
         assertEquals(1, choicesPerRow(1, widthDp = 100f, needDp = 40f, gapDp = gap))
         assertEquals(1, choicesPerRow(0, widthDp = 100f, needDp = 40f, gapDp = gap))
-    }
-
-    /**
-     * The page tabs share the width while each gets 48 dp, else they scroll: on a 360 dp phone (328 dp
-     * of row, 268 dp beside a 58 dp +) five pages share it and six scroll; at ten, without +, they scroll.
-     */
-    @Test
-    fun thePageTabsScrollOnceATabWouldBeUnder48Dp() {
-        assertFalse(pageTabsScroll(268f, 5, gap))
-        assertTrue(pageTabsScroll(268f, 6, gap))
-        assertTrue(pageTabsScroll(328f, 10, gap))
-        // Just 48 dp each: shared.
-        assertFalse(pageTabsScroll(6 * MIN_TAB_DP + 5 * gap, 6, gap))
-        assertTrue(pageTabsScroll(6 * MIN_TAB_DP + 5 * gap - 1f, 6, gap))
-        assertFalse(pageTabsScroll(268f, 1, gap))
-    }
-
-    /** The row scrolls as little as shows the chosen tab whole, and not at all when it shows. */
-    @Test
-    fun theChosenTabIsBroughtIntoView() {
-        // A view 300 px wide, scrolled to 100.
-        assertEquals(100, tabScrollTarget(150..249, 100, 300))
-        assertEquals(50, tabScrollTarget(50..149, 100, 300))
-        assertEquals(450, tabScrollTarget(600..749, 100, 300))
     }
 }

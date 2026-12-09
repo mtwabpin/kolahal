@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 12:43]
+// LAST_UPDATED: [2026-12-09 Wed 15:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -460,11 +460,12 @@ class MainActivity : ComponentActivity(), HidesBars {
     private fun ScreenPage(screen: Screen) {
         androidx.compose.foundation.layout.Box(
             // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
-            // through them while you hold the eye button.
+            // through them while you hold the eye button. Arrange widgets draws its own, with the
+            // window showing through its pages as it does through home's widgets pages.
             androidx.compose.ui.Modifier
                 .fillMaxSize()
                 .then(
-                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
+                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS || screen == Screen.WIDGETS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
                         Term.bg
                     ),
                 ),
