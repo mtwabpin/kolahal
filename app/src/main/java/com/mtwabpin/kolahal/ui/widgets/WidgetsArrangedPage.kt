@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -135,8 +135,8 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  *   shows it, or one gap under the lowest other widget ([WidgetPlacement.lowestDrop]). When it is let
  *   go, it moves there ([WidgetHost.moveTo]), or on the Remove target ([overRemove]) [onRemove] asks first.
  * - Each widget has actions for a screen reader: Move up, Move down, Move left, Move right, Wider,
- *   Narrower, Taller, Shorter, what the widget itself holds ([editOf]: Settings or Widget settings,
- *   as in its toolbar) and Remove.
+ *   Narrower, Taller, Shorter, Move to each other page ([movesOf], as the toolbar's Move to…), what
+ *   the widget itself holds ([editOf]: Settings or Widget settings, as in its toolbar) and Remove.
  * - The chosen widget is scrolled into view when it is chosen, when the screen comes back to it, and
  *   each time it moves or changes size.
  * - After a drop that moved a widget, and after a handle drag, [onArranged] gets the widgets as they
@@ -169,6 +169,7 @@ internal fun ArrangedPage(
     guideBelow: Float,
     onRemove: (PlacedWidget) -> Unit,
     editOf: (PlacedWidget) -> ToolbarEdit?,
+    movesOf: (PlacedWidget) -> List<PageMove> = { emptyList() },
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
 ) {
     val density = LocalDensity.current
@@ -467,6 +468,7 @@ internal fun ArrangedPage(
                             rtl,
                             minHeight,
                             minSpan,
+                            movesOf(w),
                             editOf(w)
                         ) { onRemove(w) },
                         onSelect = { onSelect(w.key) },
@@ -541,8 +543,8 @@ internal fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp): Modifie
 /**
  * What a screen reader can do with [w]: move it a row up or down, a column left or right, make it a
  * column wider or narrower (not under [minSpan]), a step (8 dp) taller or shorter (not under
- * [minHeight]), what it holds ([edit]: the toolbar's Settings, or Widget settings for an app's widget),
- * and remove it ([onRemove], which asks first). Only what can happen is offered.
+ * [minHeight]), move it to another page ([moves]: "Move to Travel"), what it holds ([edit]: the
+ * toolbar's Settings, or Widget settings for an app's widget), and remove it ([onRemove], which asks first). Only what can happen is offered.
  */
 private fun screenReaderActions(
     w: PlacedWidget,
@@ -550,6 +552,7 @@ private fun screenReaderActions(
     rtl: Boolean,
     minHeight: Int,
     minSpan: Int,
+    moves: List<PageMove>,
     edit: ToolbarEdit?,
     onRemove: () -> Unit
 ): List<CustomAccessibilityAction> {
@@ -581,6 +584,7 @@ private fun screenReaderActions(
                 -WidgetLayout.STEP_DP
             )
         })
+        moves.forEach { add(act("Move to ${it.title}", it.onClick)) }
         if (edit != null) add(act(edit.label, edit.onClick))
         add(act("Remove", onRemove))
     }

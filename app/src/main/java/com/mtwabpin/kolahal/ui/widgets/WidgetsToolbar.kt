@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,6 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -35,6 +38,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -43,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -79,11 +84,18 @@ import kotlinx.coroutines.delay
 /** A button of the toolbar for what the selected widget itself holds: its [label] and [icon], and what a tap does. */
 internal class ToolbarEdit(val label: String, val icon: Int, val onClick: () -> Unit)
 
+/**
+ * Another widgets page a widget can move to: its [title], and what moving it there does. In the
+ * toolbar's Move to… menu and among a screen reader's actions on the widget.
+ */
+internal class PageMove(val title: String, val onClick: () -> Unit)
+
 /** The tag of the toolbar's Done, which puts the toolbar away. */
 internal const val TOOLBAR_DONE_TAG = "toolbar-done"
 
 /**
- * The controls for the chosen widget, docked at the bottom: its name and size, and Remove and Done.
+ * The controls for the chosen widget, under the frame of Arrange widgets: its name and size, and
+ * Remove and Done.
  * - One of Kolahal's own widgets: its look and its size, one tap each. Look has its name over it,
  *   as its buttons take the whole width; Size has it at its start, which keeps the toolbar low.
  *   The Agenda's days are on its settings page. [edit] is Settings: a button that opens the card's settings
@@ -91,9 +103,10 @@ internal const val TOOLBAR_DONE_TAG = "toolbar-done"
  *   its shape ([settingsShape]) in front of the word.
  * - An app's widget: width and height in steps, and Square. It draws itself, so it has no look.
  *   With [edit], Widget settings: its setup screen, opened again.
- * - With more than one widgets page, either kind has a Page row: a tap moves it to that page.
- * It takes the bottom bar's place, where Close gaps and Add widget are with nothing chosen, and
- * gives it to the Remove target while a widget is held ([WidgetsScreen]).
+ * - With more than one widgets page, either kind has Move to…: a menu of the other pages ([moveTo]),
+ *   where a tap moves it to that page.
+ * It takes the place of the page's name and the bottom bar, where Add widget, Close gaps and Done are
+ * with nothing chosen, in the room the frame leaves ([WidgetsScreen]).
  */
 @Composable
 internal fun WidgetToolbar(
@@ -113,9 +126,7 @@ internal fun WidgetToolbar(
     edit: ToolbarEdit?,
     onRemove: () -> Unit,
     onDone: () -> Unit,
-    pageNames: List<String> = emptyList(),
-    page: Int = 0,
-    onPage: (Int) -> Unit = {},
+    moveTo: List<PageMove> = emptyList(),
 ) {
     val own = w.source != null
     // Only the looks that change this kind of card ([WidgetLook.offeredFor]); one it doesn't offer draws Plain.
@@ -163,6 +174,7 @@ internal fun WidgetToolbar(
                         ) { Icon(painterResource(edit.icon), edit.label) }
                     }
                 }
+                if (moveTo.isNotEmpty()) MoveToButton(moveTo)
                 LabeledIconButton(
                     R.drawable.ic_delete,
                     "Remove",
@@ -233,12 +245,6 @@ internal fun WidgetToolbar(
                     ) { Text("Square") }
                 }
             }
-            // With more than one widgets page ([pageNames]): the one it is on ([page]), one tap to move it.
-            if (pageNames.size > 1) {
-                NamedRow("Page") {
-                    ChoiceRow(pageNames, pageNames.getOrNull(page), "page ") { onPage(it) }
-                }
-            }
             // Under the rows of buttons, so it splits none of them.
             if (own) {
                 Text(
@@ -251,6 +257,41 @@ internal fun WidgetToolbar(
         }
     }
 }
+
+/**
+ * Move to…: a button that opens a menu of the other widgets pages, [targets], one item each. A tap on
+ * one moves the widget there.
+ */
+@Composable
+private fun MoveToButton(targets: List<PageMove>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        LabeledIconButton(
+            R.drawable.ic_keyboard_tab,
+            "Move to…",
+            onClick = { open = true },
+            modifier = Modifier.testTag(MOVE_TO_TAG),
+        )
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                targets.forEachIndexed { i, t ->
+                    DropdownMenuItem(
+                        text = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        shape = MenuDefaults.itemShape(i, targets.size).shape,
+                        onClick = {
+                            open = false
+                            t.onClick()
+                        },
+                        modifier = Modifier.testTag("$MOVE_TO_TAG ${t.title}"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The tag of the toolbar's Move to…; an item of its menu adds a space and the page's name. */
+internal const val MOVE_TO_TAG = "move-to"
 
 /**
  * A row of the toolbar with its [name] at its start and its buttons ([content]) in the rest of the
@@ -339,7 +380,7 @@ private const val CHOICE_MIN_DP = 48f
  */
 internal fun choicesPerRow(count: Int, widthDp: Float, needDp: Float, gapDp: Float): Int {
     if (count <= 1) return 1
-    // Short words (Page 1 … Page 8) would fit narrower buttons than a finger needs.
+    // Short words (1×1, 2×1) would fit narrower buttons than a finger needs.
     val button = maxOf(needDp, CHOICE_MIN_DP)
     val fit = ((widthDp + gapDp) / (button + gapDp)).toInt().coerceIn(1, count)
     val rows = (count + fit - 1) / fit
@@ -350,9 +391,9 @@ internal fun choicesPerRow(count: Int, widthDp: Float, needDp: Float, gapDp: Flo
  * [choices] as connected buttons that share the width, [selected] checked (none when it is not among them).
  * A tap picks one ([onPick] with its index). Each is tagged [tagPrefix] and its text.
  * - One row at the usual font size. With a larger font a word that doesn't fit its button shrinks to fit,
- *   as a page tab's does, down to [CHOICE_MIN_SP] sp.
- * - Where the widest word doesn't fit even then, or a button would be under 48 dp wide (many pages
- *   on a narrow phone), the buttons are in rows of the same count ([choicesPerRow]), each row
+ *   down to [CHOICE_MIN_SP] sp.
+ * - Where the widest word doesn't fit even then, or a button would be under 48 dp wide (many
+ *   choices on a narrow phone), the buttons are in rows of the same count ([choicesPerRow]), each row
  *   connected by itself: every word stays whole, and each choice is one tap.
  */
 @Composable

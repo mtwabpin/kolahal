@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 15:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -186,13 +186,14 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
  *   ([WidgetSettingsScreen]): its options, color, shape and what shows. An app's widget's toolbar
  *   has Widget settings when its setup can run again ([onSettings]).
- * - With more than one page, the toolbar's Page row moves the widget to another page.
+ * - With more than one page, the toolbar's Move to… moves the widget to another page, in a menu of
+ *   the others. The screen goes with it, the widget still chosen.
  * - With nothing chosen, the bottom bar has Add widget, Close gaps and Done, within reach of a thumb.
  *   Done and Back close the screen; Back puts a chosen widget's toolbar away first. After Close gaps,
  *   a drop that moved a widget and a resize, the snackbar offers Undo, which puts the page back as it
  *   was ([ArrangeUndo]).
- * - A screen reader has actions on each widget: move it, resize it, the toolbar's Settings or Widget
- *   settings, remove it.
+ * - A screen reader has actions on each widget: move it, resize it, move it to each other page
+ *   ("Move to Travel"), the toolbar's Settings or Widget settings, remove it.
  * - An empty page other than page 1 says so, and stays until it is removed. An empty page with a
  *   background shows its background.
  * Entries restored from a backup show an "Add again" row under the page's name.
@@ -383,6 +384,18 @@ fun WidgetsScreen(
                 // A move may have taken the widget to another page: the screen goes back with it.
                 step.key?.let { k -> widgets.widgets.value.firstOrNull { it.key == k } }?.let { arranging = it.location }
             }
+        }
+    }
+
+    // The other pages [w] can move to, for the toolbar's Move to… and a screen reader. The widget
+    // moves, and the screen goes with it to that page, still chosen.
+    fun movesOf(w: PlacedWidget): List<PageMove> = pages.mapIndexedNotNull { i, p ->
+        if (p.location == w.location) null
+        else PageMove(WidgetPages.title(pages, i)) {
+            widgets.moveToPage(w.key, p.location)
+            noUndo()
+            arranging = p.location
+            selected = w.key
         }
     }
 
@@ -584,6 +597,7 @@ fun WidgetsScreen(
                             guideBelow = pageHeight.toFloat(),
                             onRemove = { confirmRemove = it },
                             editOf = { editOf(it) },
+                            movesOf = { movesOf(it) },
                             onArranged = { change, key, before -> arranged(change, key, before) },
                         )
                     }
@@ -638,17 +652,7 @@ fun WidgetsScreen(
                             edit = editOf(chosen),
                             onRemove = { confirmRemove = chosen },
                             onDone = { selected = null },
-                            pageNames = pages.indices.map { WidgetPages.title(pages, it) },
-                            page = pageIndex,
-                            // The widget moves, and the screen goes with it to that page, still chosen.
-                            // Its own page: nothing changes, and Undo stays.
-                            onPage = { i ->
-                                pages.getOrNull(i)?.location?.takeIf { it != chosen.location }?.let { to ->
-                                    widgets.moveToPage(chosen.key, to)
-                                    noUndo()
-                                    arranging = to
-                                }
-                            },
+                            moveTo = movesOf(chosen),
                         )
                     }
                 } else {
