@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-09 Wed 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -98,14 +98,18 @@ internal fun rememberPageInsets(): PageInsets {
 /**
  * One page in Arrange widgets, as home draws it, scaled down to the frame ([frame]): [page] is laid out
  * at home's size, from the top left corner, and drawn at the frame's scale, so a touch reaches it where
- * it shows. [overlay] is drawn over it at the screen's own size. Its corners are rounded; [round], when
- * given, says how much, from 0 (square, as home's page) to 1, and is read while drawing.
+ * it shows. [ground], when given, is drawn under it the same way, and [under] between the two at the
+ * screen's own size: the page's cards cover it. [overlay] is drawn over the page at the screen's own
+ * size. Its corners are rounded; [round], when given, says how much, from 0 (square, as home's page)
+ * to 1, and is read while drawing.
  */
 @Composable
 internal fun FramedPage(
     frame: FrameSize,
     modifier: Modifier = Modifier,
     round: (() -> Float)? = null,
+    ground: (@Composable BoxScope.() -> Unit)? = null,
+    under: @Composable BoxScope.() -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
     page: @Composable BoxScope.() -> Unit,
 ) {
@@ -114,19 +118,19 @@ internal fun FramedPage(
         shape = RoundedCornerShape(ArrangeFrame.CORNER_DP.dp.toPx() * round().coerceIn(0f, 1f))
         clip = true
     }
+    val scaled = Modifier
+        // The page is larger than the frame: laid out from the frame's top left, in either direction.
+        .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
+        .requiredSize(with(density) { frame.pageWidth.toDp() }, with(density) { frame.pageHeight.toDp() })
+        .graphicsLayer {
+            scaleX = frame.scale
+            scaleY = frame.scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
     Box(modifier.fillMaxSize().then(corners)) {
-        Box(
-            Modifier
-                // The page is larger than the frame: laid out from the frame's top left, in either direction.
-                .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
-                .requiredSize(with(density) { frame.pageWidth.toDp() }, with(density) { frame.pageHeight.toDp() })
-                .graphicsLayer {
-                    scaleX = frame.scale
-                    scaleY = frame.scale
-                    transformOrigin = TransformOrigin(0f, 0f)
-                },
-            content = page,
-        )
+        if (ground != null) Box(scaled, content = ground)
+        under()
+        Box(scaled, content = page)
         overlay()
     }
 }

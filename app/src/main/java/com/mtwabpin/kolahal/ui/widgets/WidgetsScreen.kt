@@ -1,16 +1,23 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:04]
+// LAST_UPDATED: [2026-12-09 Wed 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,6 +88,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -786,8 +794,9 @@ fun WidgetsScreen(
                         }
                         .testTag(ARRANGE_FRAME_TAG),
                     round = { move.value },
-                    overlay = {
-                        // An empty page says so, over its ground, at the screen's size.
+                    ground = { PageGround(p, wallpaper, moves = true, shaderTag = FRAME_SHADER_TAG) },
+                    under = {
+                        // An empty page says so, over its ground and under the cards, at the screen's size.
                         val empty = when {
                             panel.isNotEmpty() || backdrop != null -> null
                             pageIndex > 0 -> "Nothing on $title yet" to "Add a widget, or move one here from another page."
@@ -795,32 +804,9 @@ fun WidgetsScreen(
                                     if (pageOff) null else "They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it."
                             else -> null
                         }
-                        if (empty != null) Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .graphicsLayer { alpha = shown.value }
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                empty.first,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                            )
-                            empty.second?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
-                        }
+                        EmptyPageMessage(empty, held = dragged != null, top = insets.top * frame.scale, shown = { shown.value })
                     },
                 ) {
-                    PageGround(p, wallpaper, moves = true, shaderTag = FRAME_SHADER_TAG)
                     // While a widget is held, also on an empty page: it may land there.
                     if (panel.isNotEmpty() || dragged != null) Column(
                         with(insets) {
@@ -1096,6 +1082,71 @@ private fun ZoomStrip(order: HomeOrder, place: Int, pages: List<WidgetPage>, sho
         // Where home has it, inside the insets at the sides, wherever the frame is.
         val left = sideInsets().getLeft(LocalDensity.current, LocalLayoutDirection.current).toFloat()
         WidgetsStrip(pager, order, pages, showName = showName, fade = shown, onAdd = {}, onArrange = {}, windowX = left)
+    }
+}
+
+/**
+ * An empty page's message, [empty]: a line and the one under it, drawn in the frame at the screen's size,
+ * across the middle. While a widget is [held] it goes up to the page's top, [top] pixels down the frame,
+ * under the strip's room, where neither the finger nor the held widget covers it; the page's cards
+ * still do. It moves there and back with the theme's spatial motion, and comes and goes with a fade;
+ * with Android's animations off, at once. [shown] fades it with the zoom, read while drawing.
+ */
+@Composable
+private fun BoxScope.EmptyPageMessage(empty: Pair<String, String?>?, held: Boolean, top: Float, shown: () -> Float) {
+    val motion = MaterialTheme.motionScheme
+    val animate = ValueAnimator.areAnimatorsEnabled()
+    // How far up it is: 0 across the middle, 1 at the top. A page the pager turns to mid-drag starts at the top.
+    val up = remember { Animatable(if (held) 1f else 0f) }
+    LaunchedEffect(held) {
+        val to = if (held) 1f else 0f
+        if (animate) up.animateTo(to, motion.defaultSpatialSpec()) else up.snapTo(to)
+    }
+    // It fades in as it first shows, and the last message stays while it fades out.
+    val visible = remember { MutableTransitionState(false) }
+    visible.targetState = empty != null
+    var last by remember { mutableStateOf(empty) }
+    if (empty != null && empty != last) last = empty
+    AnimatedVisibility(
+        visible,
+        Modifier.matchParentSize(),
+        enter = if (animate) fadeIn(motion.defaultEffectsSpec()) else EnterTransition.None,
+        exit = if (animate) fadeOut(motion.defaultEffectsSpec()) else ExitTransition.None,
+    ) {
+        val (line, hint) = last ?: return@AnimatedVisibility
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                // Across the middle, or as far up as [up] says: placed in the frame, moved while drawing.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val middle = (constraints.maxHeight - placeable.height) / 2f
+                        val high = top.coerceAtMost(middle)
+                        placeable.placeWithLayer((constraints.maxWidth - placeable.width) / 2, 0) {
+                            translationY = middle + (high - middle) * up.value
+                            alpha = shown()
+                        }
+                    }
+                }
+                .padding(16.dp),
+        ) {
+            Text(
+                line,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            hint?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
     }
 }
 
