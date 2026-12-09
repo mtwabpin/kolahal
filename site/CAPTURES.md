@@ -44,7 +44,13 @@ the day before: "−1"). In Arrange widgets the script finds a button by what it
 through uiautomator): the Look row offers only the looks that change the card, so its buttons move.
 Settings (its four tabs since Shaders became one), the Scripts tab, the script manager, the library,
 the Shaders tab, weather.lua's sheet and the setup checklist were taken again on the evening of 25
-November 2026, in `Asia/Dhaka`.
+November 2026, in `Asia/Dhaka`. Every picture of "Parts of the app" (`parts/`, the widgets page
+drawn again by `WidgetGalleryTest#thePageIsDrawnAndSaved`) and Arrange widgets' `arrange.png` and
+`arrange-pages.png` were taken again on 9 December 2026 with the debug build of 0.5.35, in
+`Asia/Dhaka`, after Settings' navigation bar, the editors' floating Run button, the action sheet's
+chips and row, and Arrange widgets' frame came in. `shots/themes/settings.png` and
+`shots/access/cards.png` are still the 25 November screens, though `parts-settings` in `raw/` is the
+new one.
 
 ## The hero's phone (home page)
 
@@ -95,14 +101,14 @@ November 2026, in `Asia/Dhaka`.
 | `shots/pinning/bar.png` | "Focus: 2 min left" with its bar (the demo script `focus`) | `pinning` | `pinning-bar` |
 | `shots/widgets/page.png`, `page-light.png` | the widgets page, Bold, Split and Shape cards | `widgets_pages` | `widgets-page`, `widgets-page-light` |
 | `shots/widgets/add.png` | the picker of widgets to add | `widgets_add` | `widgets-add-picker` |
-| `shots/widget-options/arrange.png` | Arrange widgets, Habit streak chosen, the title bar folded | `arrange_widgets` | `arrange-widgets-look` |
+| `shots/widget-options/arrange.png` | Arrange widgets, Habit streak chosen in the page's frame: its toolbar with the Look row, Settings, Remove and Done | `arrange_widgets` | `arrange-widgets-look` |
 | `shots/widget-options/arrange-all.png` | Arrange widgets, nothing chosen, opened fresh | `arrange_widgets` | `arrange-widgets` |
 | `shots/widget-options/looks.png` | World clocks in Bold, Split and Shape, set in a grid | `widget_looks` | `widget-looks` |
 | `shots/widget-options/options.png` | two weather cards side by side, Tokyo and Paris, Split | `widget_options` | `widget-options-cities` |
 | `shots/widget-options/settings-city.png` | the second weather card's own page as it opens when placed, its city Paris | `widget_options` | `widget-settings-city` |
 | `shots/widget-options/settings.png`, `settings-shape.png` | the Weather card's own page in Shape, Link and the 4-leaf clover chosen: the top with the card live and Color; Shape and What shows | `widget_settings` | `widget-settings`, `widget-settings-shape` |
 | `shots/widgets/pages-1.png`, `pages-2.png` | three widgets pages: page 1 with its name and dots, and Travel | `widget_pages` | `widgets-pages-1`, `widgets-pages-2` |
-| `shots/widget-options/arrange-pages.png` | Arrange widgets with three tabs (Page 1, Travel, Health), Battery chosen with its Page row | `widget_pages` | `arrange-pages` |
+| `shots/widget-options/arrange-pages.png` | Arrange widgets with three pages, Page 1 in the frame and Travel at its side, Battery chosen with its Move to… menu open (Health, Travel) | `widget_pages` | `arrange-pages` |
 | `shots/usage/limits.png` | a daily limit of 10 unlocks: the header's unlocks and `unlocks 7` in the warning color | `limits` | `limits-unlocks` |
 | `shots/shaders/candle.png`, `lanterns.png`, `hourglass.png` | three scenes behind home | `play_scenes` | `scene-*` |
 | `shots/shader-parameters/follow.png`, `sliders.png` | Candle's and Mountains' details | `play_sheets` | `shader-details-follows`, `-slider` |
@@ -127,12 +133,12 @@ the `parts/` pictures: after taking one again, check each mark still sits on wha
 | `parts/selector-slide.png` | sliding along the edge at G | `selector` | `selector-slide` |
 | `parts/selector-pick.png` | Google's row highlighted | `selector` | `selector-pick` |
 | `parts/selector-open.png` | the list left open | `selector` | `selector-open` |
-| `parts/action-sheet.png` | the todo line's action sheet | `parts_action_sheet` | `action-sheet-todo` |
-| `parts/quick-actions.png` | quick actions | `parts_quick_actions` | `quick-actions` |
+| `parts/action-sheet.png` | the todo line's action sheet, from its top: the command's and the todo's chips, the row for every line | `parts_action_sheet` | `action-sheet-todo` |
+| `parts/quick-actions.png` | quick actions, Settings last | `parts_quick_actions` | `quick-actions` |
 | `parts/widgets-page.png` | the widgets page | `tools/site-pictures.sh` (`WidgetGalleryTest#thePageIsDrawnAndSaved`) | |
-| `parts/settings.png` | Settings: the tabs Settings, Scripts, Shaders and Feeds, the search, the pages | `parts_settings` | `parts-settings` |
+| `parts/settings.png` | Settings: the pages, the search button, and the tabs Settings, Scripts, Shaders and Feeds in the navigation bar | `parts_settings` | `parts-settings` |
 | `parts/scripts-tab.png` | the Scripts tab: Countdowns' details open, Focus off | `parts_scripts` | `parts-scripts` |
-| `parts/editor.png` | the editor with the symbol bar | `parts_editor` | `parts-editor` |
+| `parts/editor.png` | the editor with the keyboard up: the title row, the floating Run button, the symbol bar | `parts_editor` | `parts-editor` |
 | `setup.png` | the setup checklist, 7 of 14 done (the full build) | `setup_checklist` | `setup` |
 | `app-grid.png` | `apps` over a short log: personal and work apps in three columns, a count in each heading, "+8 more" | `profiles` | `app-grid` |
 | `terminal-feeds.png` | countdown pinned, the feed list and a conversion | `terminal_feeds` | `terminal-feeds` |

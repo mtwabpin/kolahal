@@ -31,6 +31,7 @@ DARK=${DARK:-yes}           # the phone's dark mode: yes (the theme's dark versi
 # clocks show each city's difference from it, and Nairobi "−3:30" reads oddly. `zone` refuses one.
 ZONE=${ZONE:-Asia/Dhaka}
 ZONE_BEFORE=${ZONE_BEFORE:-}   # the zone to put back in `restore`; empty leaves it to the automatic time zone
+ANIM_AFTER=${ANIM_AFTER:-1}   # the three animation scales `restore` leaves (setup turns them off)
 APP=com.mtwabpin.kolahal.debug
 RAW=docs/release/graphics/raw
 ASSETS=site/src/assets
@@ -148,6 +149,8 @@ setup() {
   sh_ pm clear "$APP"
   sh_ cmd package set-home-activity "$APP/com.mtwabpin.kolahal.MainActivity"
   sh_ cmd uimode night "$DARK"
+  local s   # animations off, as the waits below expect; restore puts them back to ANIM_AFTER
+  for s in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $s 0; done
   zone
   sh_ appops set "$APP" GET_USAGE_STATS allow
   sh_ appops set "$APP" SCHEDULE_EXACT_ALARM allow
@@ -201,10 +204,10 @@ setup() {
   w_add Unlocks bold
   w_add Todos split
   w_add Water bold
-  tap_ui Back; sleep 2   # back home
-  # Five glasses on the Water card (its row is the last on the page).
+  tap_ui Done; sleep 2   # Done, in the bar at the bottom: back home
+  # Five glasses on the Water card (the last on the page, which fits the screen).
   kbup; t "widget page" 3; sh_ input swipe 540 1800 540 600 300; sleep 1.5
-  local i; for i in 1 2 3 4 5; do tap 300 2205; sleep 2; done
+  local i; for i in 1 2 3 4 5; do tap 270 2100; sleep 2; done
   home
 }
 
@@ -230,9 +233,9 @@ restore() {
   sh_ appops set "$APP" SCHEDULE_EXACT_ALARM default
   sh_ cmd notification disallow_listener "$APP/com.mtwabpin.kolahal.notifications.KolahalNotificationListener"
   sh_ pm revoke "$APP" android.permission.POST_NOTIFICATIONS
-  sh_ settings put global window_animation_scale 0
-  sh_ settings put global transition_animation_scale 0
-  sh_ settings put global animator_duration_scale 0
+  sh_ settings put global window_animation_scale "$ANIM_AFTER"
+  sh_ settings put global transition_animation_scale "$ANIM_AFTER"
+  sh_ settings put global animator_duration_scale "$ANIM_AFTER"
   "${A[@]}" emu power ac off; "${A[@]}" emu power capacity 100
   sh_ pm clear "$APP"   # the device tests fail on what the captures leave behind
 }
@@ -362,21 +365,19 @@ widgets_pages() {
   arrange_widgets
 }
 
-# shots/widget-options/arrange-all.png: Arrange widgets with nothing chosen, opened fresh by the
-# widgets page's pencil, its title bar open; arrange.png: Habit streak chosen by a long-press on
-# the page at its top (its Look and Size rows). Choosing a card scrolls it into view above the
-# toolbar, and that scroll folds the title bar by as much: from the page's top it folds whole (the
-# small title, at full strength), but from a page scrolled part way it stops part way, with the
-# big title half faded between its two states. ✓ leaves Arrange widgets with the bar as it is, so
-# the picture with nothing chosen is taken first, on a fresh open.
+# shots/widget-options/arrange-all.png: Arrange widgets with nothing chosen, opened fresh by
+# `widgets`; arrange.png: Habit streak chosen by a long-press on the widgets page, which zooms the
+# page out into Arrange widgets' frame with the card chosen: its toolbar under the frame, the Look
+# row and Settings, Remove and Done (one page: no Move to…). The toolbar's Done puts it away, and
+# the bar's Done then leaves to the widgets page.
 arrange_widgets() {
   home; kbup; t "widgets" 3   # Arrange widgets, fresh
   cap arrange-widgets; site_shot arrange-widgets shots/widget-options/arrange-all.png
   key KEYCODE_BACK; sleep 2; home; kbup; t "widget page" 3   # Back leaves to home
   sh_ input swipe 540 600 540 1800 300; sleep 2   # the page at its top again
-  sh_ input swipe 275 1280 275 1280 900; sleep 3   # long-press Habit streak
+  sh_ input swipe 275 1200 275 1200 900; sleep 3   # long-press Habit streak
   cap arrange-widgets-look; site_shot arrange-widgets-look shots/widget-options/arrange.png
-  tap_ui Done; sleep 1.5; key KEYCODE_BACK; sleep 1.5   # ✓, back to the page
+  tap_ui Done; sleep 1.5; tap_ui Done; sleep 1.5   # the toolbar's Done, then the bar's: back to the page
   home
 }
 
@@ -389,7 +390,7 @@ widget_looks() {
   # end of the page, Split beside Water and Shape under it.
   w_search "World clocks"; tap 540 953; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look split
   w_search "World clocks"; tap 540 953; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look shape
-  tap_ui Back; sleep 2.5; home; kbup; t "widget page" 3   # Back leaves to home
+  tap_ui Done; sleep 2.5; home; kbup; t "widget page" 3   # Done leaves to home
   sh_ input swipe 540 600 540 1800 300; sleep 2; cap widget-looks-top
   sh_ input swipe 540 1800 540 400 300; sleep 2; cap widget-looks-bottom
   local bg='srgb(25,23,36)' f
@@ -424,7 +425,7 @@ widget_options() {
   sh_ input motionevent DOWN 800 1406; sleep 0.6
   local y; for y in 1350 1300 1200 1100 1000 900 800 700 600 500 420 380; do sh_ input motionevent MOVE 800 $y; sleep 0.15; done
   sleep 3; sh_ input motionevent MOVE 800 400; sleep 0.3; sh_ input motionevent UP 800 400; sleep 2
-  tap_ui Done; sleep 1.5; tap_ui Back; sleep 2.5
+  tap_ui Done; sleep 1.5; tap_ui Done; sleep 2.5
   sh_ input swipe 540 600 540 1800 300; sleep 2
   cap widget-options-cities; site_shot widget-options-cities shots/widget-options/options.png
   home
@@ -444,37 +445,37 @@ widget_settings() {
   cap widget-settings-shape; site_shot widget-settings-shape shots/widget-options/settings-shape.png
   sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5   # Reset is at the page's end
   tap_ui "Reset to the card's own"; sleep 2; key KEYCODE_BACK; sleep 2
-  tap_ui Split last; sleep 1.5; tap_ui Done; sleep 1; tap_ui Back; sleep 2; home
+  tap_ui Split last; sleep 1.5; tap_ui Done; sleep 1; tap_ui Done; sleep 2; home
 }
 
 # shots/widgets/pages-1.png, pages-2.png, shots/widget-options/arrange-pages.png: three widgets
-# pages. In Arrange widgets, + after the tabs adds a page; a long-press on its tab names it (Travel,
-# Health); a card's Page row moves it: Paris's weather and the two World clocks cards that
-# widget_looks placed to Travel, Habit streak and Water to Health. Close gaps, then Battery chosen,
-# its toolbar with the Page row. Home on page 1, its title row "Page 1" with three dots, and on
-# Travel (`widget page 2`). After widget_settings and home_cards: they want the cards on page 1.
+# pages. In Arrange widgets, "Add page" at the frame's side adds a page and turns to it; the page's
+# name under the frame opens its options, where it gets its name (Travel, Health). Home's order
+# puts the widgets pages from the last to page 1, so the new pages are left of page 1: two swipes
+# from right to left come back to it (one too many does nothing). A chosen card's Move to… moves
+# it, and the screen goes with it: Paris's weather and the two World clocks cards that widget_looks
+# placed to Travel, Habit streak and Water to Health. Close gaps, then Battery chosen with its Move
+# to… menu open, Travel at the frame's side. Home on page 1, its title row "Page 1" with three
+# dots, and on Travel (`widget page 2`). After widget_settings and home_cards: they want the cards
+# on page 1.
 widget_pages() {
   local c
+  to_page_1() { sh_ input swipe 900 1000 200 1000 300; sleep 2; sh_ input swipe 900 1000 200 1000 300; sleep 2; }
+  name_page() { tap_ui "$1"; sleep 2.5; tap 540 1224; sleep 1; ty "$2"; sleep 1; kbdown; tap_ui Done last; sleep 2; }
   home; kbup; t "widgets" 3
-  tap_ui "Add a page"; sleep 2.5
-  tap_ui "Page 1"; sleep 2
-  for c in "Weather 2" "World clocks 2" "World clocks 3"; do
-    tap_ui "Page 1"; sleep 2; sh_ input swipe 540 1800 540 400 300; sleep 1.5
-    tap_ui "$c"; sleep 2; tap_ui "Page 2" last; sleep 2.5; tap_ui Done; sleep 1
+  tap_ui "Add page"; sleep 2.5; name_page "Page 2" Travel
+  tap_ui "Add page"; sleep 2.5; name_page "Page 3" Health
+  to_page_1
+  for c in "Weather 2:Travel" "World clocks 2:Travel" "World clocks 3:Travel" "Habit streak:Health" "Water:Health"; do
+    # a card under the frame's foot: the page scrolls in the frame
+    tap_ui "${c%:*}" || { sh_ input swipe 540 1600 540 500 300; sleep 1.5; tap_ui "${c%:*}"; }
+    sleep 2; tap_ui "Move to…"; sleep 1.5; tap_ui "${c#*:}"; sleep 2.5
+    tap_ui Done; sleep 1.5; to_page_1
   done
-  sh_ input swipe 690 369 690 369 900; sleep 2   # long-press the tab of page 2
-  tap 480 1100; sleep 1; sh_ input keycombination 113 29; ty Travel; sleep 1; tap_ui Save; sleep 2
-  tap_ui "Add a page"; sleep 2.5
-  sh_ input swipe 763 370 763 370 900; sleep 2   # long-press the tab of page 3
-  tap 480 1100; sleep 1; sh_ input keycombination 113 29; ty Health; sleep 1; tap_ui Save; sleep 2
-  for c in "Habit streak" "Water"; do
-    tap_ui "Page 1"; sleep 2; sh_ input swipe 540 1800 540 400 300; sleep 1.5
-    tap_ui "$c"; sleep 2; tap_ui Health last; sleep 2.5; tap_ui Done; sleep 1
-  done
-  tap_ui "Page 1"; sleep 2; sh_ input swipe 540 600 540 1800 300; sleep 1.5
-  tap_ui "Close gaps"; sleep 2.5; tap_ui "Battery and network"; sleep 2.5
+  tap_ui "Close gaps"; sleep 2.5; tap_ui "Battery and network"; sleep 2.5; tap_ui "Move to…"; sleep 1.5
   cap arrange-pages; site_shot arrange-pages shots/widget-options/arrange-pages.png
-  tap_ui Done; sleep 1; tap_ui Back; sleep 2.5; home; kbup; t "widget page" 3   # Back leaves to home
+  key KEYCODE_BACK; sleep 1; tap_ui Done; sleep 1.5; tap_ui Done; sleep 2.5   # the menu, the toolbar, the screen
+  home; kbup; t "widget page" 3
   sh_ input swipe 540 600 540 1800 300; sleep 2
   cap widgets-pages-1; site_shot widgets-pages-1 shots/widgets/pages-1.png
   home; kbup; t "widget page 2" 3; sh_ input swipe 540 600 540 1800 300; sleep 2
@@ -551,7 +552,7 @@ parts_home() {
   home; kbup; t clear 1
   t "countdown add 2026-12-25 Holidays" 3; t countdown 3; kbdown
   sh_ input swipe 200 1880 200 1880 900; sleep 2   # long-press "Countdowns"
-  tap 300 1290; sleep 3   # Pin countdown to the top
+  tap_ui "Pin countdown to the top"; sleep 3   # its chip, under countdown
   kbup; t clear 1; t countdown 3; t "date tokyo london" 2; t "= 5 km in mi" 2
   t "todo add call the bank" 2; kbdown; wait_cleared
   cap parts-home; site_shot parts-home parts/home.png
@@ -560,7 +561,7 @@ parts_home() {
 # parts/action-sheet.png: the todo line's action sheet, from the sheet's top (after parts_home).
 parts_action_sheet() {
   sh_ input swipe 300 2128 300 2128 900; sleep 2   # long-press "4. [ ] call the bank"
-  cap action-sheet-todo; site_crop action-sheet-todo 1080x1520+0+880 parts/action-sheet.png
+  cap action-sheet-todo; site_crop action-sheet-todo 1080x888+0+1512 parts/action-sheet.png
   key KEYCODE_BACK; sleep 1.5
 }
 
@@ -593,13 +594,13 @@ parts_settings() {
 # whose countdown gives Countdowns its status line); parts/scripts-tab.png: Focus turned off,
 # Countdowns' details open. Turns Focus on again after.
 parts_scripts() {
-  tap 415 527; sleep 2.5        # the Scripts tab, the second of four
+  tap 404 2250; sleep 2.5       # Scripts, the second of four in the navigation bar
   cap scripts-list; site_shot scripts-list shots/access/cards.png
-  tap 937 1757; sleep 1.5       # Focus's switch: off
-  tap 803 1513; sleep 2         # Countdowns' details arrow
+  tap 936 1168; sleep 1.5       # Focus's switch: off
+  tap 806 926; sleep 2          # Countdowns' details arrow
   cap parts-scripts; site_shot parts-scripts parts/scripts-tab.png
-  tap 803 1513; sleep 1.5
-  tap 937 1757; sleep 1.5       # Focus on again
+  tap 806 926; sleep 1.5
+  tap 936 1168; sleep 1.5       # Focus on again
   key KEYCODE_BACK; sleep 1; home
 }
 
@@ -607,7 +608,7 @@ parts_scripts() {
 # with their counts, and the scripts from Air quality on (setup's are Installed).
 library() {
   home; kbup; t scripts 3
-  tap 850 2220; sleep 2; tap_ui "From the library"; sleep 3   # Add script (uiautomator misses it)
+  tap 854 2052; sleep 2; tap_ui "From the library"; sleep 3   # Add script (uiautomator misses it)
   cap library; site_shot library shots/access/library.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
 }
