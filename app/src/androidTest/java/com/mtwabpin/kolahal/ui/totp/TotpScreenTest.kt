@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -268,5 +268,26 @@ class TotpScreenTest {
         compose.waitForText("No accounts yet")
         compose.onNodeWithText("Add one with a link or the secret key from the site's 2FA setup.").assertExists()
         compose.onNodeWithTag("totp-add").assertExists()
+    }
+
+    /**
+     * After an import the dialog gives the count alone, never the names in one long line, and each
+     * skipped account on rows of its own: who, then why.
+     */
+    @Test
+    fun anImportSaysHowManyAndListsTheSkippedOneARow() {
+        show(TotpListStyle.ROWS)
+        compose.runOnIdle {
+            ui.task = TotpTask.Done(
+                "Imported from Aegis",
+                TotpText.addedLine(12),
+                listOf("Steam" to "Steam codes aren't supported", "GitHub: me" to "Already added"),
+            )
+        }
+        compose.waitForText("Added 12 accounts")
+        compose.onNodeWithText("Skipped 2").assertExists()
+        assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("totp-skipped")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Steam codes aren't supported").assertExists()
+        compose.onNodeWithText("Already added").assertExists()
     }
 }

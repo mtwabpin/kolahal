@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -110,8 +110,8 @@ internal sealed interface TotpTask {
     /** A file is being read or written: [what] says which. Cancel or Back stops it ([TotpActions.cancelTask]). */
     data class Working(val what: String) : TotpTask
 
-    /** It ended: [title] and [text], with OK. */
-    data class Done(val title: String, val text: String) : TotpTask
+    /** It ended: [title] and [text], with OK; after an import, [skipped] lists what was left out and why, one row each. */
+    data class Done(val title: String, val text: String, val skipped: List<Pair<String, String>> = emptyList()) : TotpTask
 }
 
 /** A snackbar the window asks for. [seq] makes the same words show again. */

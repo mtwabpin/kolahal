@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -170,9 +170,14 @@ class TotpTextTest {
         assertEquals(TotpAlgorithm.SHA512, added[1].algorithm)
         assertEquals(8, added[1].digits)
         assertEquals(60, added[1].period)
+        assertEquals("Added 2 accounts", imported.headline)
         assertEquals(
-            "Added 2: GitHub: me, Bank\nSkipped 3:\nSteam (Steam codes aren't supported)\nGitHub: me (already added)\nTiny (The secret is too short)",
-            imported.summary,
+            listOf(
+                "Steam" to "Steam codes aren't supported",
+                "GitHub: me" to "Already added",
+                "Tiny" to "The secret is too short",
+            ),
+            imported.skippedRows,
         )
     }
 
@@ -203,13 +208,16 @@ class TotpTextTest {
         assertEquals(listOf(AegisSkipped("B", "me", "There are 100000 accounts already")), imported.skipped)
     }
 
+    /** After an import: the count alone, never the names in a sentence; then one row per skipped account. */
     @Test
     fun theSummaryOfAnImport() {
+        assertEquals("Added 4 accounts", TotpText.addedLine(4))
+        assertEquals("Added 1 account", TotpText.addedLine(1))
+        assertEquals("No accounts were added", TotpText.addedLine(0))
         assertEquals(
-            "Added 4: A, B, C, D\nSkipped 1:\nSteam (Steam codes aren't supported)",
-            TotpText.importSummary(listOf("A", "B", "C", "D"), listOf(AegisSkipped("Steam", "", "Steam codes aren't supported"))),
+            listOf("Steam" to "Steam codes aren't supported", "GitHub: me" to "Already added"),
+            TotpText.skippedRows(listOf(AegisSkipped("Steam", "", "Steam codes aren't supported"), AegisSkipped("GitHub", "me", TotpText.ALREADY_ADDED))),
         )
-        assertEquals("Added none", TotpText.importSummary(emptyList(), emptyList()))
     }
 
     /** An account goes out to Aegis and comes back the same, with a new id. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:43]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -482,7 +482,7 @@ class TotpActivity : WindowActivity() {
                     if (at != epoch) return@launch
                     endImport(
                         imported.fold(
-                            onSuccess = { TotpTask.Done("Imported from Aegis", it.summary) },
+                            onSuccess = { TotpTask.Done("Imported from Aegis", it.headline, it.skippedRows) },
                             onFailure = { TotpTask.Done(IMPORT_TITLE, "The import failed\nNo account was added\nTry again") },
                         ),
                     )

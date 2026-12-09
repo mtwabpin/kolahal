@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -125,23 +125,26 @@ internal object TotpText {
     }
 
     /**
-     * The words after an import: what was added, then each item skipped with its reason.
-     * "Added 4: GitHub, Proton, Bank, Mastodon", then "Skipped 1:" and "Steam (Steam codes aren't supported)".
+     * The line after an import: how many accounts were added. Only the count: the accounts show in the
+     * list behind it, and a list of names in a sentence was a wall of text.
      */
-    fun importSummary(added: List<String>, skipped: List<AegisSkipped>): String = buildString {
-        append(if (added.isEmpty()) "Added none" else "Added ${added.size}: ${added.joinToString(", ")}")
-        if (skipped.isNotEmpty()) {
-            append("\nSkipped ${skipped.size}:")
-            for (s in skipped) append("\n${who(s.issuer, s.name)} (${s.reason})")
-        }
+    fun addedLine(count: Int): String = when (count) {
+        0 -> "No accounts were added"
+        1 -> "Added 1 account"
+        else -> "Added $count accounts"
     }
+
+    /** What an import skipped, one row each: who, and why, starting with a capital. */
+    fun skippedRows(skipped: List<AegisSkipped>): List<Pair<String, String>> =
+        skipped.map { who(it.issuer, it.name) to it.reason.replaceFirstChar { c -> c.uppercaseChar() } }
 
     /** The reason a duplicate is skipped. */
     const val ALREADY_ADDED = "already added"
 
     /** The outcome of [importEntries]: what was added, by [who], and what was skipped and why. */
     class Imported(val added: List<String>, val skipped: List<AegisSkipped>) {
-        val summary: String get() = importSummary(added, skipped)
+        val headline: String get() = addedLine(added.size)
+        val skippedRows: List<Pair<String, String>> get() = TotpText.skippedRows(skipped)
     }
 
     /**

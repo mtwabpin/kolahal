@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:43]
+// LAST_UPDATED: [2026-12-09 Wed 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -443,7 +443,21 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
             onDismissRequest = actions::dismissTask,
             modifier = Modifier.testTag("totp-done"),
             title = { DialogBars(); Text(task.title) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(task.text) } },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(task.text)
+                    if (task.skipped.isNotEmpty()) {
+                        Text("Skipped ${task.skipped.size}", style = MaterialTheme.typography.titleSmall)
+                        // One account a row: who on its own line, why under it, dimmer.
+                        task.skipped.forEach { (who, why) ->
+                            Column(Modifier.testTag("totp-skipped")) {
+                                Text(who, style = MaterialTheme.typography.bodyLarge)
+                                Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("OK") } },
         )
     }
