@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-09 Wed 23:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -66,7 +66,10 @@ class BadgeOnMoreKindsCardTest {
 
     private fun draws(vararg expected: String) =
         compose.waitFor("the card doesn't draw ${expected.toList()}, it draws ${texts()}") {
-            texts().containsAll(expected.toList())
+            // An event's title, or its title with its day: after 10 PM the events an hour and two away are
+            // tomorrow's, and the card says so ("Standup · tomorrow").
+            val shown = texts()
+            expected.all { e -> shown.any { it == e || it.startsWith("$e · ") } }
         }
 
     /** Waits for [shown] to be drawn, then checks the badge is not. */
