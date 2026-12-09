@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-09 Wed 17:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -152,12 +152,11 @@ internal object WidgetSettingsWords {
     /** The heading of the Agenda card's days ([DaysGroup]). */
     const val DAYS = "Days"
 
-    /** A choice of days as its cell shows it, large: "Auto", "7". */
+    /** A choice of days as its cell shows it, large: "7". */
     fun daysMark(choice: String): String = choice.replaceFirstChar(Char::titlecase)
 
     /** The line under it: what it shows. */
     fun daysLine(choice: String): String = when (choice) {
-        "auto" -> "As many as fit"
         "1" -> "Today"
         "7" -> "A week"
         "14" -> "Two weeks"
@@ -167,7 +166,6 @@ internal object WidgetSettingsWords {
     /** What a screen reader hears for it: "7 days: a week". */
     fun daysSaid(choice: String): String =
         when (choice) {
-            "auto" -> "Auto: as many days as fit"
             "1" -> "1 day: today"
             else -> "$choice days".let { days -> if (daysLine(choice) == days) days else "$days: ${daysLine(choice).lowercase()}" }
         }

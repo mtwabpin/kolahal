@@ -228,7 +228,7 @@ See [Widgets](/guides/widgets/).
 | `widgets.page-name` | bool | `on` | show the page's name in the strip at the top of a widgets page. `off` shows only the page dots; the strip keeps its height. Only `config` changes it |
 | `widgets.start` | text | `off` | the widgets page home opens on, by its number or name: `config widgets.start 2`. Home and Back return to it. It is stored as the page's id (`widgets`, `widgets:3`), so it stays with the page when the page is renamed or moved. `off`: home opens on the log. If the page is removed, page 1. Needs the app selector (`selector.rail`) |
 | `widgets.wallpaper` | number 0–100 | `0` | how much of the phone's wallpaper shows behind the widgets page, in percent. `0` is none. A higher number shows less of the theme's color |
-| `widgets.agenda-days` | choice: `auto` `1` `3` `7` `14` | `auto` | the days the Agenda widget shows from today. `auto` looks up to 14 days ahead and shows as many events as the card fits. Also under Days on the Agenda card's settings page |
+| `widgets.agenda-days` | choice: `1` `3` `7` `14` | `14` | the days the Agenda widget shows from today, as many events as the card fits. A stored `auto` from before is `14`. Also under Days on the Agenda card's settings page |
 | `widgets.corners` | choice: `own` `square` `slight` `rounded` `very` | `own` | how round the corners of Kolahal's widgets are: their own (24 dp on a 1×1, 28 dp on a larger one), 0, 8, 16 or 40 dp. Split's tiles take it on the widget's outside corners, and a smaller one where they meet. A widget drawn as a shape in the Shape look, and other apps' widgets, keep their own. In Settings → Widgets, with the widgets page shown under it |
 
 ## Assistant

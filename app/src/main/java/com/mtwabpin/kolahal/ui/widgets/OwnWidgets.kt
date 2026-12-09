@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-09 Wed 17:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -641,7 +641,7 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?)
     val (minute, zoneChanges) = rememberNow()
     val zone = remember(zoneChanges) { ZoneId.systemDefault() }
     val clock24 = rememberClock24()
-    // The days it shows: widgets.agenda-days, or with Auto as many as it reads, so the card fills.
+    // The days it shows: widgets.agenda-days; the card fills with as many of its events as fit.
     val context = LocalContext.current.applicationContext
     val config = remember(context) { Config.get(context) }
     val version by config.version.collectAsStateWithLifecycle()

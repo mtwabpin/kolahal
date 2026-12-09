@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:00]
+// LAST_UPDATED: [2026-12-09 Wed 17:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -540,7 +540,7 @@ class WidgetSettingsScreenTest {
         }
     }
 
-    /** The Agenda card's page has its days, Auto at first; a tap saves another count. Other cards have none. */
+    /** The Agenda card's page has its days, 14 at first; a tap saves another count. Other cards have none. */
     @Test
     fun theAgendaHasItsDaysOnItsPage() {
         assumeTrue(
@@ -551,8 +551,8 @@ class WidgetSettingsScreenTest {
         try {
             val vm = show()
             open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
-            listOf("Auto", "1", "3", "7", "14").forEach { compose.onNodeWithTag("days $it").performScrollTo().assertExists() }
-            compose.onNodeWithTag("days Auto").assertIsSelected()
+            listOf("1", "3", "7", "14").forEach { compose.onNodeWithTag("days $it").performScrollTo().assertExists() }
+            compose.onNodeWithTag("days 14").assertIsSelected()
             compose.onNodeWithTag("days 7").performClick()
             compose.waitFor("the days aren't kept") { config[Keys.AGENDA_WIDGET_DAYS] == "7" }
             compose.onNodeWithTag("days 7").assertIsSelected()

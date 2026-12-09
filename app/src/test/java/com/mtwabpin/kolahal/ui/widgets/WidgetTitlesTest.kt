@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 15:26]
+// LAST_UPDATED: [2026-12-09 Wed 17:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -205,10 +205,10 @@ class WidgetTitlesTest {
     @Test
     fun theAgendasDaysSayWhatTheyShow() {
         val choices = com.mtwabpin.kolahal.data.Keys.AGENDA_WIDGET_DAYS.choices
-        assertEquals(listOf("Auto", "1", "3", "7", "14"), choices.map(WidgetSettingsWords::daysMark))
-        assertEquals(listOf("As many as fit", "Today", "3 days", "A week", "Two weeks"), choices.map(WidgetSettingsWords::daysLine))
+        assertEquals(listOf("1", "3", "7", "14"), choices.map(WidgetSettingsWords::daysMark))
+        assertEquals(listOf("Today", "3 days", "A week", "Two weeks"), choices.map(WidgetSettingsWords::daysLine))
         assertEquals(
-            listOf("Auto: as many days as fit", "1 day: today", "3 days", "7 days: a week", "14 days: two weeks"),
+            listOf("1 day: today", "3 days", "7 days: a week", "14 days: two weeks"),
             choices.map(WidgetSettingsWords::daysSaid)
         )
     }
