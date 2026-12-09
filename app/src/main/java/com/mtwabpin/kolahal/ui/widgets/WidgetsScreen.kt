@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:42]
+// LAST_UPDATED: [2026-12-09 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -452,12 +453,28 @@ fun WidgetsScreen(
         if (pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
         if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(frameSlot) else pager.scrollToPage(frameSlot)
     }
+    // Whether the pager moves because the user turned it: a swipe on it, or a tap on a page beside the frame.
+    var turned by remember { mutableStateOf(false) }
+    LaunchedEffect(pager) {
+        pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) turned = true }
+    }
+    val latestFrameSlot by rememberUpdatedState(frameSlot)
     // The pager came to rest on another page, after a swipe or a tap on it: that page is arranged, from its
     // top, with nothing chosen. Not the card that adds a page. Only the end of a scroll counts: a page added
     // before the one shown moves it to another place with no scroll, and the screen is on its way elsewhere.
+    // Anything else that moved it, such as a request to bring something into view, never changes the page
+    // arranged: the pager goes back to the frame.
     LaunchedEffect(pager) {
         snapshotFlow { pager.isScrollInProgress }.collect { moving ->
             if (moving) return@collect
+            val byUser = turned
+            turned = false
+            if (!byUser) {
+                val back = latestFrameSlot
+                if (pager.settledPage == back && pager.currentPageOffsetFraction == 0f) return@collect
+                if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(back) else pager.scrollToPage(back)
+                return@collect
+            }
             val i = latestSlots.getOrNull(pager.settledPage) ?: return@collect
             val to = widgets.pages.value.getOrNull(i)?.location ?: return@collect
             if (to == arranging) return@collect
@@ -577,7 +594,7 @@ fun WidgetsScreen(
                         frame,
                         insets,
                         wallpaper,
-                        onClick = { scope.launch { pager.animateScrollToPage(slot) } },
+                        onClick = { turned = true; scope.launch { pager.animateScrollToPage(slot) } },
                         modifier = hole,
                         target = dropPage == i,
                         side = if (slot < frameSlot) -1 else 1,

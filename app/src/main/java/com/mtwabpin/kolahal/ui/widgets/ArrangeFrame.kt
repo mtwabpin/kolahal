@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:46]
+// LAST_UPDATED: [2026-12-09 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
+import kotlin.math.abs
 
 /**
  * The frame of Arrange widgets: the page being arranged, scaled down, with the pages before and after
@@ -98,4 +99,21 @@ internal object ArrangeFrame {
      */
     fun dropPage(current: Int, step: Int, slots: List<Int>): Int? =
         if (step == 0) null else slots.getOrNull(current + step)?.takeIf { it != ADD }
+
+    /**
+     * How far the frame's page scrolls, in screen pixels, to show a chosen widget from [top] to [bottom]
+     * in the frame from [shownTop] to [shownBottom]: none when it shows whole, or when it is taller than
+     * the frame and fills it; otherwise the shorter way that brings an edge in, as Compose scrolls a list
+     * to show something.
+     */
+    fun intoView(top: Float, bottom: Float, shownTop: Float, shownBottom: Float): Float {
+        val above = top - shownTop
+        val below = bottom - shownBottom
+        return when {
+            above >= 0f && below <= 0f -> 0f
+            above < 0f && below > 0f -> 0f
+            abs(above) < abs(below) -> above
+            else -> below
+        }
+    }
 }

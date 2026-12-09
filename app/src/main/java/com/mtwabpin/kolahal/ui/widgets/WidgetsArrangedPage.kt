@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:50]
+// LAST_UPDATED: [2026-12-09 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -21,8 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,7 +58,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -71,7 +72,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -421,14 +421,15 @@ internal fun ArrangedPage(
                         if (dragged != null) spring(stiffness = Spring.StiffnessMediumLow) else snap(),
                         label = "top"
                     )
-                    val bring = remember { BringIntoViewRequester() }
-                    var size by remember { mutableStateOf(IntSize.Zero) }
+                    var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     // The chosen widget is scrolled into view when it is chosen, and again each time it
                     // moves or changes size: in a long page it
                     // would go off the screen. Also when the screen comes back from the card's settings
                     // page, as the chosen card is composed again. After a frame, so its new place and
                     // the toolbar are laid out first. Not while a handle is held: the page would move
-                    // under the finger.
+                    // under the finger. The page alone scrolls, not by asking to bring the card into
+                    // view: that request reaches the pager too, which then turns a page (Compose's pager
+                    // lines a page up with its start, and the frame has pages beside it).
                     if (selected == w.key && dragged == null && resizing == null) LaunchedEffect(
                         w.column,
                         w.topDp,
@@ -436,14 +437,17 @@ internal fun ArrangedPage(
                         w.heightDp
                     ) {
                         withFrameNanos { }
-                        bring.bringIntoView(
-                            Rect(
-                                0f,
-                                -room,
-                                size.width.toFloat(),
-                                size.height + room
-                            )
+                        val card = placed?.takeIf { it.isAttached } ?: return@LaunchedEffect
+                        val frame = latestShown()
+                        if (frame.height <= 0f) return@LaunchedEffect
+                        val top = card.positionInWindow().y - room * scale
+                        val by = ArrangeFrame.intoView(
+                            top,
+                            top + (card.size.height + 2 * room) * scale,
+                            frame.top,
+                            frame.bottom,
                         )
+                        if (by != 0f) page.animateScrollBy(ArrangeFrame.pagePx(by, scale))
                     }
                     val minHeight = remember(w.key, providersVersion) { widgets.minHeightOf(w) }
                     val minSpan = remember(w.key, providersVersion) { widgets.minSpanOf(w) }
@@ -459,8 +463,7 @@ internal fun ArrangedPage(
                                     arrangedCorner(w, corners, oneShape[w.key] == true, grid.widthDp(w.span))
                                 ) else Modifier
                             )
-                            .bringIntoViewRequester(bring)
-                            .onSizeChanged { size = it },
+                            .onPlaced { placed = it },
                         w = w,
                         label = labelOf(w),
                         selected = selected == w.key,

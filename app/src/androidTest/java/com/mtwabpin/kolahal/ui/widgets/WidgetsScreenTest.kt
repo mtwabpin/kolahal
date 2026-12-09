@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-09 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -920,6 +920,48 @@ class WidgetsScreenTest {
         card(label).assertExists()
         compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
         assertEquals(before, frame())
+    }
+
+    /**
+     * With pages beside the frame, choosing a widget, choosing another and putting the toolbar away leave
+     * the screen on the page it arranges: the pager doesn't turn to the next page. On page 1, at the end
+     * of the default order, and on page 2, between the card that adds a page and page 1.
+     */
+    @Test
+    fun choosingWidgetsKeepsThePage() {
+        widgets.addTo = WidgetLocation.PANEL
+        val (battery, batteryLabel) = placeBuiltin(WidgetSource.BATTERY)
+        val (todos, todosLabel) = placeBuiltin(WidgetSource.TODOS)
+        val (shortcuts, shortcutsLabel) = placeBuiltin(WidgetSource.SHORTCUTS)
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        widgets.moveToPage(shortcuts.key, second!!)
+        show()
+        arrangingPage("Page 1")
+        val before = frame()
+
+        fun stays(title: String, other: String) {
+            assertEquals(before, frame())
+            arrangingPage(title)
+            compose.onNodeWithTag("arrange-peek $other").assertExists()
+        }
+        choose(batteryLabel)
+        stays("Page 1", "Page 2")
+        choose(todosLabel)
+        stays("Page 1", "Page 2")
+        card(todosLabel).assert(isChosen())
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
+        stays("Page 1", "Page 2")
+        assertEquals(WidgetLocation.PANEL, t.get(battery.key)?.location)
+        assertEquals(WidgetLocation.PANEL, t.get(todos.key)?.location)
+
+        compose.onNodeWithTag("arrange-peek Page 2").performClick()
+        arrangingPage("Page 2")
+        choose(shortcutsLabel)
+        stays("Page 2", "Page 1")
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
+        stays("Page 2", "Page 1")
+        assertEquals(second, t.get(shortcuts.key)?.location)
     }
 
     /**

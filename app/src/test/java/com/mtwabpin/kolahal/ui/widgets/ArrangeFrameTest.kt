@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:46]
+// LAST_UPDATED: [2026-12-09 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -105,5 +105,21 @@ class ArrangeFrameTest {
         assertEquals(0, ArrangeFrame.dropPage(2, 1, slots))
         assertEquals("the card that adds a page", null, ArrangeFrame.dropPage(1, -1, slots))
         assertEquals(null, ArrangeFrame.dropPage(2, 0, slots))
+    }
+
+    /**
+     * A chosen widget in a frame from 100 to 500 on the screen: shown whole, the page stays; above or below
+     * it, the page scrolls the way that brings its nearer edge in; taller than the frame and over all of it,
+     * the page stays too.
+     */
+    @Test
+    fun aChosenWidgetScrollsThePageTheShorterWay() {
+        assertEquals(0f, ArrangeFrame.intoView(120f, 300f, 100f, 500f), 0f)
+        assertEquals(0f, ArrangeFrame.intoView(100f, 500f, 100f, 500f), 0f)
+        assertEquals("above", -40f, ArrangeFrame.intoView(60f, 200f, 100f, 500f), 0f)
+        assertEquals("below", 80f, ArrangeFrame.intoView(400f, 580f, 100f, 500f), 0f)
+        assertEquals("all off below", 300f, ArrangeFrame.intoView(700f, 800f, 100f, 500f), 0f)
+        assertEquals("taller, over all of it", 0f, ArrangeFrame.intoView(50f, 600f, 100f, 500f), 0f)
+        assertEquals("taller, its top shows", 50f, ArrangeFrame.intoView(150f, 700f, 100f, 500f), 0f)
     }
 }
