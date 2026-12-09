@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:00]
+// LAST_UPDATED: [2026-12-09 Wed 17:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -60,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -443,20 +444,21 @@ fun WidgetsScreen(
     // card that adds a page.
     val pager = rememberPagerState(initialPage = frameSlot) { slots.size }
     // The page being arranged changed here (a widget moved to another page, a page added or removed):
-    // the pager goes there.
-    LaunchedEffect(frameSlot) {
+    // the pager goes there. After a frame, once the pager has laid out the new places: a page added before
+    // the one shown moves that one along, and the pager with it, without a scroll.
+    LaunchedEffect(frameSlot, slots) {
+        withFrameNanos { }
         if (pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
         if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(frameSlot) else pager.scrollToPage(frameSlot)
     }
-    // The pager settled on another page, after a swipe or a tap on it: that page is arranged, from its
-    // top, with nothing chosen. Not the card that adds a page. The page it settled on before, moved to
-    // another place (a page added before it), is no new page: the screen is on its way elsewhere then.
+    // The pager came to rest on another page, after a swipe or a tap on it: that page is arranged, from its
+    // top, with nothing chosen. Not the card that adds a page. Only the end of a scroll counts: a page added
+    // before the one shown moves it to another place with no scroll, and the screen is on its way elsewhere.
     LaunchedEffect(pager) {
-        var settledOn: String? = null
-        snapshotFlow { pager.settledPage }.collect { i ->
-            val to = widgets.pages.value.getOrNull(latestSlots.getOrNull(i) ?: ArrangeFrame.ADD)?.location ?: return@collect
-            if (to == settledOn) return@collect
-            settledOn = to
+        snapshotFlow { pager.isScrollInProgress }.collect { moving ->
+            if (moving) return@collect
+            val i = latestSlots.getOrNull(pager.settledPage) ?: return@collect
+            val to = widgets.pages.value.getOrNull(i)?.location ?: return@collect
             if (to == arranging) return@collect
             arranging = to
             selected = null
