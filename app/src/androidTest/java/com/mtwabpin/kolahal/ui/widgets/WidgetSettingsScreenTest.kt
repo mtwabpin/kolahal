@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:00]
+// LAST_UPDATED: [2026-12-09 Wed 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -344,6 +344,8 @@ class WidgetSettingsScreenTest {
             compose.onNodeWithTag("page-add").performSemanticsAction(SemanticsActions.OnClick)
             compose.waitFor("no page was added") { t.host.pages.value.size == before + 1 }
             val added = WidgetPages.title(t.host.pages.value, before)
+            // The screen goes to the page added first: then page 1 is beside it.
+            compose.waitForNode(hasTestTag(PAGE_OPTIONS_TAG) and hasText(added, substring = true))
             compose.onNodeWithTag("arrange-peek ${WidgetPages.title(t.host.pages.value, 0)}").performSemanticsAction(SemanticsActions.OnClick)
 
             open(vm, "Wopts Pages")

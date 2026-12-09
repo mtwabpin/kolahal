@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 17:00]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -181,7 +181,8 @@ class HomePageOrderTest {
             val (scenario, vm) = start()
             scenario.use {
                 instrumentation.runOnMainSync { vm.runCommand("config set widgets.start 2") }
-                assertEquals(HomeOrder.idOf(second), config[Keys.WIDGETS_START])
+                // Commands run off the main thread.
+                compose.waitUntil(10_000) { config[Keys.WIDGETS_START] == HomeOrder.idOf(second) }
                 waitForTag("widgets-page-2")
                 compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageLeft)
                 waitForTag("widgets-page")

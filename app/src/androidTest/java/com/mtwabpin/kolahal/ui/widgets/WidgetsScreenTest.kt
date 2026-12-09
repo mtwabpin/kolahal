@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:46]
+// LAST_UPDATED: [2026-12-09 Wed 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -142,12 +142,15 @@ class WidgetsScreenTest {
     /** A chosen card: selected. A choice of background in the page's options is selected too. */
     private fun isChosen() = isSelected() and !SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
-    /** The chosen widget as drawn, in dp on the screen: the frame draws it smaller than home does. */
+    /** The chosen widget: its place on the screen, its size as home draws it, in dp. */
     private fun chosenCard() = compose.onNode(isChosen()).getUnclippedBoundsInRoot()
 
-    /** The chosen widget's width and height as home draws them, in dp. */
-    private fun chosenWidth() = chosenCard().width.value / scale()
-    private fun chosenHeight() = chosenCard().height.value / scale()
+    /**
+     * The chosen widget's width and height as home draws them, in dp. A node's unclipped bounds have its
+     * place on the screen but its own size, before the frame scales it down.
+     */
+    private fun chosenWidth() = chosenCard().width.value
+    private fun chosenHeight() = chosenCard().height.value
 
     /** The frame the page being arranged is drawn in, in dp. */
     private fun frame() = compose.onNodeWithTag(ARRANGE_FRAME_TAG).getUnclippedBoundsInRoot()
@@ -188,12 +191,12 @@ class WidgetsScreenTest {
         return t.get("s:" + WidgetSource.builtin(id))!! to WidgetSource.builtinTitle(id)!!
     }
 
-    /** With the widgets page off, the screen offers to turn it on, in a tap, rather than saying "swipe sideways". */
+    /** With the widgets page off, the screen offers to turn it on, in a tap, rather than saying where the widgets appear. */
     @Test
     fun withThePageOffItSaysSoAndTurnsItOn() {
         config.set(Keys.WIDGETS_SHOW, "off")
         show()
-        compose.onNodeWithText("swipe sideways", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("They appear on the widgets page beside the terminal", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Turn on the widgets page").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(true, config[Keys.WIDGETS_SHOW])
@@ -822,9 +825,11 @@ class WidgetsScreenTest {
         compose.waitForIdle()
         assertTrue("wider: ${t.get(w.key)!!.span}", t.get(w.key)!!.span in 8..10)
         val h = t.get(w.key)!!.heightDp
+        // A finger's move on the screen is a larger one on the page, drawn smaller: 10 dp of the page each.
+        val s = scale()
         card(label).performTouchInput {
             down(Offset(width / 2f, height + 4.dp.toPx()))
-            repeat(4) { moveBy(Offset(0f, 10.dp.toPx())) }
+            repeat(4) { moveBy(Offset(0f, 10.dp.toPx() * s)) }
             up()
         }
         compose.waitForIdle()
@@ -883,9 +888,23 @@ class WidgetsScreenTest {
         compose.onNodeWithContentDescription("Remove").assertDoesNotExist()
     }
 
-    /** The button under the frame names the page being arranged. */
-    private fun arrangingPage(title: String) =
-        compose.onNode(hasTestTag(PAGE_OPTIONS_TAG) and hasText(title, substring = true)).assertExists()
+    /**
+     * The page called [title] is in the frame: the button under it names it, or, while a widget is chosen
+     * and its toolbar takes the button's place, no page beside the frame is that page.
+     */
+    private fun arrangingPage(title: String) {
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag(PAGE_OPTIONS_TAG).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(hasTestTag(PAGE_OPTIONS_TAG) and hasText(title, substring = true)).assertExists()
+        } else {
+            compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertExists()
+            compose.onNodeWithTag("arrange-peek $title").assertDoesNotExist()
+        }
+    }
+
+    /** Where [bounds] of a node in the frame show on the screen: their place, and their size scaled down. */
+    private fun onScreen(bounds: androidx.compose.ui.unit.DpRect, s: Float = scale()) =
+        androidx.compose.ui.unit.DpRect(bounds.left, bounds.top, bounds.left + bounds.width * s, bounds.top + bounds.height * s)
 
     /**
      * The frame draws home's page smaller, never larger than [ArrangeFrame.MAX_SCALE], and choosing a
@@ -946,7 +965,7 @@ class WidgetsScreenTest {
         assumeTrue("there are as many pages as there may be", second != null)
         show(fresh = true)
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        val at = card(label).getUnclippedBoundsInRoot()
+        val at = onScreen(card(label).getUnclippedBoundsInRoot())
         val y = ((at.top + at.bottom) / 2)
         compose.onRoot().performTouchInput {
             down(Offset(((at.left + at.right) / 2).toPx(), y.toPx()))
@@ -1044,6 +1063,8 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("background-choice paper").assertIsNotSelected().performClick()
         compose.waitFor("the page's shader isn't paper") { widgets.pages.value[index].shader == "paper" }
         compose.onNodeWithTag("background-choice paper").assertIsSelected()
+        // None is first in the row, scrolled out of it: back to it.
+        compose.onNodeWithTag("background-choices").performScrollToNode(hasTestTag("background-none"))
         compose.onNodeWithTag("background-none").assertIsNotSelected()
         compose.onNodeWithTag(FRAME_SHADER_TAG, useUnmergedTree = true).assertExists()
         assertEquals(firstBefore, widgets.pages.value[0].shader)
