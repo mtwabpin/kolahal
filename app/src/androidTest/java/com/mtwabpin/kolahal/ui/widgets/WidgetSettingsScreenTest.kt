@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:13]
+// LAST_UPDATED: [2026-12-09 Wed 21:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -668,13 +668,14 @@ class WidgetSettingsScreenTest {
         listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
             compose.onNodeWithTag("size $it").assertIsDisplayed().assertIsNotSelected()
         }
-        compose.onNodeWithTag("size 1×1").performClick()
-        compose.waitFor("the card isn't 1×1") { t.entry(s.name)?.span == 3 }
-        compose.onNodeWithTag("size 1×1").assertIsSelected()
+        // Reset first, while no message covers the foot of the list: the size by hand stays.
         compose.onNodeWithTag("color link").performScrollTo().performClick()
         compose.waitFor("the color isn't kept") { t.entry(s.name)?.color == ColorRole.LINK }
         compose.onNodeWithTag("reset-own").performScrollTo().performClick()
         compose.waitFor("Reset didn't clear the color") { t.entry(s.name)?.color == null }
-        assertEquals(WidgetSize.S1X1, t.host.sizeOf(t.entry(s.name)!!))
+        assertEquals(7, t.entry(s.name)!!.span)
+        compose.onNodeWithTag("size 1×1").performClick()
+        compose.waitFor("the card isn't 1×1") { t.entry(s.name)?.span == 3 }
+        compose.onNodeWithTag("size 1×1").assertIsSelected()
     }
 }
