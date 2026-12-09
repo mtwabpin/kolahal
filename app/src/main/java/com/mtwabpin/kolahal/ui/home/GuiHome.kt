@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:47]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -115,7 +115,8 @@ import com.mtwabpin.kolahal.ui.tty.rememberTtyShader
  * Home as text, chips and cards: the header, the pinned line, the log, the suggestions, the prompt
  * and the key bar. [TerminalScreen] reads what it shows from the view model and passes it in, with
  * the [calls] it may make; [state] is kept above it. The prompt, the suggestions, the app selector
- * and the key bar are passed in ready made ([prompt], [suggestions], [selector], [keyBar]).
+ * and the key bar are passed in ready made ([prompt], [suggestions], [selector], [keyBar]): the GUI's
+ * own, or the grid's where a `tty.*` key says so ([TtyParts]).
  * - [preview]: Settings draws home under it while a look setting changes. With [previewTyping],
  *   it looks as if something were typed.
  * - [rows]: the log's rows, newest first.
@@ -190,7 +191,9 @@ internal fun GuiHome(
     // of home has none, and the grid is measured only while one is on.
     val shaderName = remember(configVersion) { config[Keys.SCREEN_SHADER] }
     // The app selector is drawn over the picture of a shader that isn't for text, so its icons look as without one.
-    val over = rememberOverShader(if (preview) previewShader else shaderName)
+    // The grid's (tty.selector tty) has no icons: it stays under the shader with the log's text, as on the tty home.
+    val selectorOnGrid = remember(configVersion) { config[Keys.TTY_SELECTOR] == "tty" }
+    val over = rememberOverShader((if (preview) previewShader else shaderName).takeIf { !selectorOnGrid })
     val shader = when {
         preview -> if (previewShader != null) rememberPeekShader(previewShader, rememberTtyGrid(), over = over) else Modifier
         shaderName == ShaderCatalog.OFF -> Modifier

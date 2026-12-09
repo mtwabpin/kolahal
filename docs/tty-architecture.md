@@ -32,7 +32,7 @@ These override anything below that says otherwise.
 | What is shared | Everything in the Model and in `terminal/`: `LogEntry`, `buildRows`, `LogPager`, `LogSearcher`, `LogLineActions`, `PromptActions`, `HomeSession`, the view model's flows. Plus one shared layer: a renderer-agnostic `LineModel` (`terminal/LineModel.kt`: what a row shows and what can be tapped), which the GUI's `LogLine` (`ui/home/LogView.kt`) and the grid's `LineLayout` both draw from. |
 | What is per mode | Only drawing and pointer geometry: `ui/home/*` for the GUI; `ui/tty/*` for TTY. |
 | Where the cell layout lives | Pure Kotlin in `terminal/tty/` (no `android.graphics`, no `compose.ui`), JVM-tested. Painting lives in `ui/tty/`. |
-| The switch | `home.style` is a `ConfigKey.Choice` (`gui`, `tty`) read in `TerminalScreen` (`HomeStyle.of`). Five more keys choose, part by part, whether the TTY style draws a part on the grid or uses the GUI's own composable: `tty.suggestions`, `tty.selector`, `tty.keybar`, `tty.quick-actions`, `tty.menu` (`gui`, the default, or `tty`; `TtyParts` in `ui/home/HomeState.kt`). |
+| The switch | `home.style` is a `ConfigKey.Choice` (`gui`, `tty`) read in `TerminalScreen` (`HomeStyle.of`). Five more keys choose, part by part and in either style, whether a part is drawn on the grid or with the GUI's own composable: `tty.suggestions`, `tty.selector`, `tty.keybar`, `tty.quick-actions`, `tty.menu` (`gui`, the default, or `tty`; `TtyParts` in `ui/home/HomeState.kt`). |
 | Rendering engine | A `LazyColumn` of composables (`TtyLineRow` in `ui/tty/TtyLog.kt`) that paint a cached `CellBlock` in `drawBehind`. A `CellBlock` is a small `CellBuffer`, so log rows, home's parts and screens all paint through the same `GridPainter.draw(CellBuffer)`. Not one giant canvas with its own scrolling, and not Compose `Text`. |
 | Box drawing, blocks, sparklines | Drawn as geometry by the painter (U+2500–259F), never as font glyphs, so they join at every font, size and line height. |
 | Width of a glyph | A pure `CellWidth` (0, 1 or 2 cells) decides layout. The painter then makes the pixels fit the cells (scale or center), so layout never depends on a device's fallback fonts. |
@@ -106,8 +106,9 @@ key bar, not only the log. Settings' live preview passes through (`TtyHome`'s `p
 setting previews in TTY as well. The keys that exist besides it:
 
 - `tty.suggestions`, `tty.selector`, `tty.keybar`, `tty.quick-actions`, `tty.menu`: each `gui`
-  (the default: the GUI's own composable in the grid's place) or `tty` (on the grid). Config only;
-  they matter only with `home.style tty`.
+  (the default: the GUI's own composable) or `tty` (on the grid), in either home style; the part
+  keeps its style's place. Config only. On the GUI home the key bar and the suggestions measure a
+  grid of their own (`WithTtyFrame`), and the grid's selector stays under the shader with the log.
 - `screen.shader` (it was `tty.shader`; `Keys.RENAMED` reads the old name) and `screen.saver`,
   `screen.saver-after`.
 
@@ -360,8 +361,8 @@ actions, the destructive ones last in the error color, below a rule. It renders 
 `ActionMenu` as `ActionSheet`, without icons; ↑/↓ move, Enter runs, Esc closes, a tap outside
 closes. The secret prompt is `TtySecretSheet`, with a masked field (`TtyField`). They are used only
 with `tty.menu tty` (a long press's menu, the pinned line's and the media line's menus, the secret
-box) and `tty.quick-actions tty` (the quick actions); by default the TTY style shows the GUI's
-`ActionSheet` and dialog. Material screens (Settings, Scripts, the editor…) are not part of TTY and
+box) and `tty.quick-actions tty` (the quick actions), in either home style; by default home
+shows the GUI's `ActionSheet` and dialog. Material screens (Settings, Scripts, the editor…) are not part of TTY and
 stay Material 3 Expressive; `ui/tty/` calls no Material component at all, which LayersTest checks.
 
 ### 3.4 Selection and copy on the grid
@@ -414,8 +415,8 @@ grid (`suggestions.icons` has no effect there). The app selector on the grid is 
 `TtyRailHandle` and `TtyRailWave` (`ui/tty/TtySelector.kt`, cells from `SelectorCells`): the letters
 at rest, the handle, and the letters around the thumb with the current one inverse in the accent
 color; nothing is magnified. The log fades by layer alpha (`selectorFade`). Both are on the grid
-only with `tty.suggestions tty` and `tty.selector tty`; by default the TTY style shows the GUI's
-list, chips and selector in their place.
+only with `tty.suggestions tty` and `tty.selector tty`, in either home style; by default home
+shows the GUI's list, chips and selector.
 
 ### 3.8 Header, pinned line, key bar, bands
 
@@ -435,7 +436,7 @@ list, chips and selector in their place.
   tall, labels centered in equal spans on the surface color, a muted `│` between keys, the pressed
   key inverse; with more keys than fit, each takes a finger's width and the row scrolls. Tags
   `keybar` (each row), `key-<name>`, `tty-keybar` (the bar). On the grid only with
-  `tty.keybar tty`.
+  `tty.keybar tty`, in either home style.
 - Bands: `TtyNotice` (`undo-row`), `TtyUpdateProgress`, `TtySearchSummary`, `TtyFilterBar`,
   `TtyDefaultHomeBand` (`default-home`), `TtyLivePreviewBand` (`live-preview`) and `TtyJumpLatest`
   (`jump-latest`), in `ui/tty/TtyBands.kt`, cells from `BandCells`.

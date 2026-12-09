@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.ui.tty.TtySecretSheet
 import com.mtwabpin.kolahal.ui.tty.TtySheet
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionList
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionStrip
+import com.mtwabpin.kolahal.ui.tty.WithTtyFrame
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -84,7 +85,7 @@ internal fun HomeAppSelector(
     fade: androidx.compose.runtime.MutableFloatState? = null,
     /** Where the strip goes, if only in part of the height ([AppSelector]'s stripArea). The list uses the whole height. */
     stripArea: ClosedFloatingPointRange<Float>? = null,
-    /** Drawn on the character grid: `home.style tty` with `tty.selector tty` ([TtyParts.selector]). */
+    /** Drawn on the character grid: `tty.selector tty`, in either style ([TtyParts.selector]). */
     tty: Boolean = false,
 ) {
     val configVersion by vm.config.version.collectAsStateWithLifecycle()
@@ -291,8 +292,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // keeps where the log is scrolled, which lines are open, what is typed and the open menu.
     val style = remember(configVersion) { HomeStyle.of(config[Keys.HOME_STYLE]) }
     val tty = style == HomeStyle.TTY
-    // tty.*: the parts the tty style draws on the grid. The others are the GUI's own, in their place.
-    val parts = remember(configVersion) { TtyParts.of(style) { config[it] } }
+    // tty.*: the parts drawn on the grid, in either style. The others are the GUI's own, in their place.
+    val parts = remember(configVersion) { TtyParts.of { config[it] } }
     // While home is scrambled a sheet is too, but for the quick actions, which show the phone's state.
     val menu = state.menu
     val shownMenu = remember(menu, scramble) {
@@ -519,7 +520,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         val onKey: (KeyBarKey) -> Unit = { key ->
             if (key == KeyBarKey.KBD) calls.onFocusPrompt() else calls.onKeyBar(key)
         }
-        if (parts.keyBar) TtyKeyBar(specs, rowHeight, onKey = onKey, onText = calls.onInsert)
+        // On the gui style's home there is no grid around it: it measures one of its own.
+        if (parts.keyBar) WithTtyFrame { TtyKeyBar(specs, rowHeight, onKey = onKey, onText = calls.onInsert) }
         else KeyBar(specs, rowHeight, onKey = onKey, onText = calls.onInsert)
     }
     // The header says while home is scrambled, and the parts that show more than the rows read it.
@@ -625,7 +627,7 @@ private fun PromptSuggestions(
     always: Boolean,
     configVersion: Int,
     onAppLongPress: (com.mtwabpin.kolahal.apps.AppEntry) -> Unit,
-    /** On the character grid (`home.style tty` with `tty.suggestions tty`): no icons, the same settings otherwise. */
+    /** On the character grid (`tty.suggestions tty`, in either style): no icons, the same settings otherwise. */
     tty: Boolean,
     /** `scramble`: the rows that name something of the user's are scrambled, and apps show no icon. */
     scramble: Scramble?,
@@ -659,7 +661,8 @@ private fun PromptSuggestions(
     }
     val showIcons = remember(configVersion) { config[Keys.SUGGEST_ICONS] } && scramble == null
     val chips = remember(configVersion) { config[Keys.SUGGESTIONS_STYLE] } == "chips"
-    if (tty) {
+    // On the gui style's home there is no grid around them: they measure one of their own.
+    if (tty) WithTtyFrame {
         if (chips) TtySuggestionStrip(
             shown,
             rows = remember(configVersion) { config[Keys.SUGGESTION_ROWS] },

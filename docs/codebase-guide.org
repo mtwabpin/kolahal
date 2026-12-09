@@ -688,7 +688,7 @@ Things specific to this screen:
 
 =home.style= (a setting only =config= changes) says how home's log page is drawn: =gui=, the
 default, as text, chips and cards; or =tty=, on a strict character grid like a real terminal. In
-the TTY style, each of =tty.suggestions=, =tty.selector=, =tty.keybar=, =tty.quick-actions= and
+either style, each of =tty.suggestions=, =tty.selector=, =tty.keybar=, =tty.quick-actions= and
 =tty.menu= puts one part on the grid or leaves it to the GUI (=TtyParts=). The widgets page always
 stays GUI.
 

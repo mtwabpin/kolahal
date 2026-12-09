@@ -107,8 +107,8 @@ The full-screen [screens](/reference/commands/#screens), such as `matrix` and `c
 
 With `config set home.style tty`, home is drawn on a character grid, like a terminal: one font size and
 no pictures (an image shows its text, a person their initials). The widgets page stays as it is. The
-`tty.…` keys set how one part of it is drawn: `gui`, as in the default home style, or `tty`, on the grid.
-They only matter with `home.style tty`. Not in Settings.
+`tty.…` keys set how one part of home is drawn, in either home style: `gui`, as in the default home
+style, or `tty`, on the grid. Not in Settings.
 
 The full-screen [screens](/reference/commands/#screens) (`matrix`, `clock`, `top`…) are commands of this
 style only, and so are scripts that draw a screen of their own. The grid has whole lines only, so

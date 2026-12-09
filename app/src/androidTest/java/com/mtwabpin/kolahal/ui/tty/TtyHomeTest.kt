@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:47]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -79,7 +79,7 @@ import org.junit.runner.RunWith
  * header, the long-press sheet and the app selector, with the GUI's tags, words and calls.
  * Some parts are the GUI's own by default (`tty.suggestions`, `tty.selector`, `tty.keybar`,
  * `tty.quick-actions`, `tty.menu`): the tests of the grid's parts put them all on the grid first
- * ([allOnTheGrid]), and a test for each part checks both.
+ * ([allOnTheGrid]), and a test for each part checks both, in each home style.
  */
 @RunWith(AndroidJUnit4::class)
 class TtyHomeTest {
@@ -107,8 +107,9 @@ class TtyHomeTest {
     /** Home's focus, for taking it from the prompt. */
     private var focusManager: androidx.compose.ui.focus.FocusManager? = null
 
-    private fun show(): TerminalViewModel {
-        config.set(Keys.HOME_STYLE, "tty")
+    /** Home in [style] (`home.style`): the grid's by default. */
+    private fun show(style: String = "tty"): TerminalViewModel {
+        config.set(Keys.HOME_STYLE, style)
         val vm = vms.terminal(app)
         compose.setContent {
             view = androidx.compose.ui.platform.LocalView.current
@@ -123,7 +124,8 @@ class TtyHomeTest {
                 }
             }
         }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tty-home").fetchSemanticsNodes().isNotEmpty() }
+        // The GUI's home has no tag of its own; its prompt has the grid's.
+        compose.waitUntil(5_000) { hasTag(if (style == "tty") "tty-home" else "prompt-quick") }
         return vm
     }
 
@@ -358,10 +360,18 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { shows("header-temperature", "-?\\d+°", "battery -?\\d+ degrees?") }
     }
 
-    /** `tty.suggestions`: the GUI's list by default, the grid's once set. A tap picks in both. */
     @Test
-    fun theSuggestionsAreTheGuisOrTheGrids() {
-        val vm = show()
+    fun theSuggestionsAreTheGuisOrTheGrids() = suggestionsAreTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theSuggestionsAreTheGuisOrTheGridsInTheGuiStyle() = suggestionsAreTheGuisOrTheGrids("gui")
+
+    /**
+     * `tty.suggestions` in home's [style]: the GUI's list by default, the grid's once set, right above
+     * the prompt. A tap picks in both.
+     */
+    private fun suggestionsAreTheGuisOrTheGrids(style: String) {
+        val vm = show(style)
         val help = hasClickAction() and hasText("help") and hasAnyAncestor(hasTestTag("suggestions"))
         type(vm, "hel")
         compose.waitUntil(5_000) { compose.onAllNodes(help).fetchSemanticsNodes().isNotEmpty() }
@@ -373,15 +383,24 @@ class TtyHomeTest {
         type(vm, "hel")
         val onGrid = help and hasTestTag("tty-suggestion")
         compose.waitUntil(5_000) { compose.onAllNodes(onGrid).fetchSemanticsNodes().isNotEmpty() }
+        val list = compose.onNodeWithTag("suggestions").fetchSemanticsNode().boundsInRoot
+        val quick = compose.onNodeWithTag("prompt-quick").fetchSemanticsNode().boundsInRoot
+        assertTrue("the list ends at ${list.bottom}, the prompt starts at ${quick.top}", list.bottom <= quick.top + 1f)
+        assertTrue("the list is ${list.height} tall", list.height > 0f)
         compose.onAllNodes(onGrid)[0].performClick()
         compose.runOnIdle { assertTrue(vm.input.text, vm.input.text.startsWith("help")) }
     }
 
-    /** `tty.suggestions` holds for the chips too (`suggestions.style chips`). */
     @Test
-    fun theChipsAreTheGuisOrTheGrids() {
+    fun theChipsAreTheGuisOrTheGrids() = chipsAreTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theChipsAreTheGuisOrTheGridsInTheGuiStyle() = chipsAreTheGuisOrTheGrids("gui")
+
+    /** `tty.suggestions` holds for the chips too (`suggestions.style chips`), in home's [style]. */
+    private fun chipsAreTheGuisOrTheGrids(style: String) {
         config.set(Keys.SUGGESTIONS_STYLE, "chips")
-        val vm = show()
+        val vm = show(style)
         val help = hasText("help") and hasAnyAncestor(hasTestTag("suggestions"))
         type(vm, "hel")
         compose.waitUntil(5_000) { compose.onAllNodes(help).fetchSemanticsNodes().isNotEmpty() }
@@ -393,14 +412,20 @@ class TtyHomeTest {
         }
     }
 
-    /**
-     * `tty.selector`: the GUI's app selector by default, the grid's once set. Both open with a slide
-     * along the edge and stay open when the finger lifts there; a long press on an app opens its actions.
-     */
     @Test
-    fun theSelectorIsTheGuisOrTheGrids() {
+    fun theSelectorIsTheGuisOrTheGrids() = selectorIsTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theSelectorIsTheGuisOrTheGridsInTheGuiStyle() = selectorIsTheGuisOrTheGrids("gui")
+
+    /**
+     * `tty.selector` in home's [style]: the GUI's app selector by default, the grid's once set. Both open
+     * with a slide along the edge and stay open when the finger lifts there; a long press on an app opens
+     * its actions.
+     */
+    private fun selectorIsTheGuisOrTheGrids(style: String) {
         config.set(Keys.SELECTOR_RAIL, "on")
-        show()
+        show(style)
         openSelector()
         assertFalse("the grid's rows show", hasTag("tty-selector-row"))
         openAnAppsActions()
@@ -435,22 +460,33 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { !hasAction("Copy package name") }
     }
 
-    /** `tty.keybar`: the GUI's bar under the grid's prompt by default, the grid's once set. A key works in both. */
     @Test
-    fun theKeyBarIsTheGuisOrTheGrids() {
+    fun theKeyBarIsTheGuisOrTheGrids() = keyBarIsTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theKeyBarIsTheGuisOrTheGridsInTheGuiStyle() = keyBarIsTheGuisOrTheGrids("gui")
+
+    /**
+     * `tty.keybar` in home's [style]: the GUI's bar under the prompt by default, the grid's once set, in
+     * the same place. A key works in both.
+     */
+    private fun keyBarIsTheGuisOrTheGrids(style: String) {
         config.set(Keys.KEYBAR_SHOW, "on")
         config.set(Keys.KEYBAR_AUTO, "off")
         config.set(Keys.KEYBAR, "ESC,TAB,UP,DOWN")
-        val vm = show()
+        val vm = show(style)
         compose.waitUntil(5_000) { hasTag("keybar") }
         assertFalse("the grid's bar shows", hasTag("tty-keybar"))
-        // The bar is right under the grid's prompt, across the whole of home.
-        val quick = compose.onNodeWithTag("prompt-quick").fetchSemanticsNode().boundsInRoot
-        val bar = compose.onNodeWithTag("keybar").fetchSemanticsNode().boundsInRoot
-        val home = compose.onNodeWithTag("tty-home").fetchSemanticsNode().boundsInRoot
-        assertTrue("the bar starts at ${bar.top}, the prompt ends at ${quick.bottom}", bar.top >= quick.bottom - 1f)
-        assertEquals(home.left, bar.left, 1f)
-        assertEquals(home.right, bar.right, 1f)
+        // The bar is right under the prompt, across the whole of home (as wide as the log).
+        fun underThePrompt(tag: String) {
+            val quick = compose.onNodeWithTag("prompt-quick").fetchSemanticsNode().boundsInRoot
+            val bar = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val home = compose.onNodeWithTag(if (style == "tty") "tty-home" else "log").fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag starts at ${bar.top}, the prompt ends at ${quick.bottom}", bar.top >= quick.bottom - 1f)
+            assertEquals(home.left, bar.left, 1f)
+            assertEquals(home.right, bar.right, 1f)
+        }
+        underThePrompt("keybar")
         type(vm, "ab")
         // The GUI's keys are words and icons, pressed by touch.
         compose.onNode(hasText("ESC") and hasAnyAncestor(hasTestTag("keybar")), useUnmergedTree = true)
@@ -459,19 +495,25 @@ class TtyHomeTest {
 
         compose.runOnIdle { config.set(Keys.TTY_KEYBAR, "tty") }
         waitForGrid("tty-keybar")
+        underThePrompt("tty-keybar")
         type(vm, "ab")
         compose.onNodeWithTag("key-esc").performTouchInput { click() }
         compose.runOnIdle { assertEquals("", vm.input.text) }
     }
 
-    /**
-     * `tty.quick-actions`: the GUI's bottom sheet by default, a box on the grid once set. A tap runs
-     * an action in both, and `tty.menu` doesn't change them.
-     */
     @Test
-    fun theQuickActionsAreTheGuisOrTheGrids() {
+    fun theQuickActionsAreTheGuisOrTheGrids() = quickActionsAreTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theQuickActionsAreTheGuisOrTheGridsInTheGuiStyle() = quickActionsAreTheGuisOrTheGrids("gui")
+
+    /**
+     * `tty.quick-actions` in home's [style]: the GUI's bottom sheet by default, a box on the grid once
+     * set. A tap runs an action in both, and `tty.menu` doesn't change them.
+     */
+    private fun quickActionsAreTheGuisOrTheGrids(style: String) {
         config.set(Keys.TTY_MENU, "tty")
-        show()
+        show(style)
         compose.onNodeWithTag("prompt-quick").performClick()
         compose.waitUntil(5_000) { hasWords("Unlocks this week") }
         assertFalse("the grid's box shows", hasTag("tty-sheet"))
@@ -485,15 +527,20 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { !hasTag("tty-sheet") }
     }
 
-    /**
-     * `tty.menu`: a line's long press opens the GUI's bottom sheet by default, a box on the grid once
-     * set. A tap runs an action in both, and `tty.quick-actions` doesn't change them.
-     */
     @Test
-    fun theLinesMenuIsTheGuisOrTheGrids() {
+    fun theLinesMenuIsTheGuisOrTheGrids() = linesMenuIsTheGuisOrTheGrids("tty")
+
+    @Test
+    fun theLinesMenuIsTheGuisOrTheGridsInTheGuiStyle() = linesMenuIsTheGuisOrTheGrids("gui")
+
+    /**
+     * `tty.menu` in home's [style]: a line's long press opens the GUI's bottom sheet by default, a box on
+     * the grid once set. A tap runs an action in both, and `tty.quick-actions` doesn't change them.
+     */
+    private fun linesMenuIsTheGuisOrTheGrids(style: String) {
         config.set(Keys.TTY_QUICK_ACTIONS, "tty")
         val id = logs.add(LogKind.OUTPUT, "menu ${System.nanoTime()}")
-        show()
+        show(style)
         compose.waitUntil(5_000) { hasTag("line-$id") }
         compose.onNodeWithTag("line-$id").performTouchInput { longClick() }
         compose.waitUntil(5_000) { hasAction("Copy text") }
@@ -508,9 +555,9 @@ class TtyHomeTest {
         compose.waitUntil(5_000) { !hasTag("tty-sheet") }
     }
 
-    /** In the gui style the `tty.*` keys change nothing: every part is the GUI's. */
+    /** A switch of style keeps the parts the `tty.*` keys put on the grid: they hold in the gui style too. */
     @Test
-    fun theGuiStyleHasNoPartOnTheGrid() {
+    fun theGuiStyleKeepsThePartsOnTheGrid() {
         allOnTheGrid()
         config.set(Keys.KEYBAR_SHOW, "on")
         config.set(Keys.KEYBAR_AUTO, "off")
@@ -518,17 +565,13 @@ class TtyHomeTest {
         waitForGrid("tty-keybar")
         compose.runOnIdle { config.set(Keys.HOME_STYLE, "gui") }
         compose.waitUntil(5_000) { !hasTag("tty-home") }
-        assertTrue("no key bar", hasTag("keybar"))
-        assertFalse("the grid's bar shows", hasTag("tty-keybar"))
+        assertTrue("the grid's bar is gone", hasTag("tty-keybar"))
         type(vm, "hel")
         compose.waitUntil(5_000) {
-            compose.onAllNodes(hasText("help") and hasAnyAncestor(hasTestTag("suggestions")))
-                .fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("help") and hasTestTag("tty-suggestion")).fetchSemanticsNodes().isNotEmpty()
         }
-        assertFalse("the grid's list shows", hasTag("tty-suggestion"))
         compose.onNodeWithTag("prompt-quick").performClick()
-        compose.waitUntil(5_000) { hasWords("Quick actions") }
-        assertFalse("the grid's box shows", hasTag("tty-sheet"))
+        waitForGrid("tty-sheet")
     }
 
     /**
@@ -746,7 +789,7 @@ class TtyHomeTest {
     }
 
     private companion object {
-        /** The parts that can be the GUI's in the tty style. */
+        /** The parts that can be the GUI's or the grid's, in either style. */
         val PARTS = listOf(
             Keys.TTY_SUGGESTIONS,
             Keys.TTY_SELECTOR,

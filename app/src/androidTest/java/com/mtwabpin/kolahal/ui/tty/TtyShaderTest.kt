@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 11:53]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -677,15 +677,15 @@ class TtyShaderTest {
 
     private fun icons() = compose.onAllNodesWithTag("app-selector-icon", useUnmergedTree = true)
 
-    /** Slides along the edge and lifts there, so the list stays open with its icons. */
-    private fun openSelector() {
+    /** Slides along the edge and lifts there, so the list stays open with its icons ([rows]: what the list shows). */
+    private fun openSelector(rows: () -> Boolean = { icons().fetchSemanticsNodes().isNotEmpty() }) {
         keyboardDown()
         compose.waitFor("no selector") { compose.onAllNodesWithTag("app-selector").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("app-selector").performTouchInput {
             down(center)
             moveBy(Offset(0f, 20.dp.toPx()), delayMillis = 50)
         }
-        compose.waitFor("the list doesn't open") { icons().fetchSemanticsNodes().isNotEmpty() }
+        compose.waitFor("the list doesn't open") { rows() }
         compose.onNodeWithTag("app-selector").performTouchInput { up() }
         compose.waitForIdle()
     }
@@ -781,6 +781,28 @@ class TtyShaderTest {
         useFill(text = false)
         openSelector()
         compose.waitFor("the icon is drawn through the shader") { topIcon()?.second?.let { !isFill(it) } == true }
+    }
+
+    /**
+     * On the GUI's home, the grid's selector (`tty.selector tty`) has no icons: it is drawn through a scene
+     * with the log's text, as on the grid's home. The still shader paints all of it, its row's words too.
+     */
+    @Test
+    fun theGridsSelectorOnTheGuiHomeIsUnderAShaderThatIsntForText() {
+        needsAndroid13()
+        config.set(Keys.SELECTOR_RAIL, "on")
+        config.set(Keys.TTY_SELECTOR, "tty")
+        home(style = "gui")
+        useFill(text = false)
+        val rows = { compose.onAllNodesWithTag("tty-selector-row") }
+        openSelector { rows().fetchSemanticsNodes().isNotEmpty() }
+        // A row in the middle of the list: whole, and within home.
+        val nodes = rows().fetchSemanticsNodes()
+        val middle = nodes.indices.sortedBy { nodes[it].boundsInRoot.top }[nodes.size / 2]
+        val picture = rows()[middle].captureToImage().toPixelMap()
+        var other = 0
+        for (x in 0 until picture.width) for (y in 0 until picture.height) if (!isFill(picture[x, y])) other++
+        assertEquals("pixels of the row drawn over the shader", 0, other)
     }
 
     /** `shader` lists the bundled ones with their descriptions, and checks one. */

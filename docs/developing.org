@@ -119,7 +119,7 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   =ScriptActions=, =ShaderActions=, =BackupActions= and =WidgetActions=. What only the activity can
   do goes back through =TerminalUi= and =UiEvent=.
 - Two home styles :: =home.style= decides how =TerminalScreen= draws home: =GuiHome=, or =TtyHome= on a
-  character grid (=ui/tty/=), where =tty.suggestions=, =tty.selector=, =tty.keybar=,
+  character grid (=ui/tty/=). In either style, =tty.suggestions=, =tty.selector=, =tty.keybar=,
   =tty.quick-actions= and =tty.menu= put each of those parts on the grid or leave it as in the GUI
   (=TtyParts=). Both draw the log from one model: =lineModel()= (=terminal/LineModel.kt=) decides
   what a row shows and what can be tapped; the GUI draws it with =LogView= and =LogLineText=, and

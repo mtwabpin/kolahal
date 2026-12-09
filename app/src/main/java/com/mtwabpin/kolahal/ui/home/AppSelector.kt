@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -323,7 +323,7 @@ fun AppSelector(
      */
     stripArea: ClosedFloatingPointRange<Float>? = null,
     /**
-     * The character grid, when home is drawn on it (`home.style tty`): the list's rows, the letters,
+     * The character grid, when the selector is drawn on it (`tty.selector tty`): the list's rows, the letters,
      * the handle and the letter beside the thumb are its cells, in its one font size. Nothing is
      * magnified: the app under the thumb is inverse instead. No icons. The gestures are the same.
      * Null: the GUI's look.
@@ -1525,7 +1525,7 @@ private fun SelectorRow(
 }
 
 /**
- * One list row on the character grid (`home.style tty`): [SelectorCells.row], a row of [cols] cells
+ * One list row on the character grid (`tty.selector tty`): [SelectorCells.row], a row of [cols] cells
  * in the middle of the row's [height], from the screen's other edge as [SelectorRow] is. One font
  * size, so nothing is magnified: the app under the thumb is inverse in the accent color instead,
  * and while it is held, its row fills with the surface color from its start, cell by cell. The

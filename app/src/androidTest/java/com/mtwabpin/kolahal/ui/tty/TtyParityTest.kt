@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -175,7 +175,7 @@ class TtyParityTest {
         config.set(Keys.HEADER_SHOW, "on")
         config.set(Keys.KEYBAR_SHOW, "on")
         config.set(Keys.KEYBAR_AUTO, "off")
-        // The grid's own key bar; by default the tty style has the GUI's.
+        // The grid's own key bar, in both styles; by default each has the GUI's.
         config.set(Keys.TTY_KEYBAR, "tty")
         val vm = show()
         compose.runOnIdle { vm.onInputChange(androidx.compose.ui.text.input.TextFieldValue("echo")) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which of home's parts the tty style draws on the grid, and the `tty.*` keys that say so ([TtyParts]). */
+/** Which of home's parts are drawn on the grid, in either style, and the `tty.*` keys that say so ([TtyParts]). */
 class TtyPartsTest {
     private val keys = listOf(
         Keys.TTY_SUGGESTIONS,
@@ -53,17 +53,17 @@ class TtyPartsTest {
         }
     }
 
-    /** By default the tty style draws each of them as the GUI does. */
+    /** By default each of them is drawn as the GUI draws it. */
     @Test
     fun theDefaultsAreTheGuis() {
-        assertEquals(TtyParts.NONE, TtyParts.of(HomeStyle.TTY) { it.default })
+        assertEquals(TtyParts.NONE, TtyParts.of { it.default })
     }
 
     /** Each key moves its own part to the grid, and no other. */
     @Test
     fun eachKeyMovesItsOwnPart() {
         fun only(key: ConfigKey<String>) =
-            TtyParts.of(HomeStyle.TTY) { if (it == key) "tty" else it.default }
+            TtyParts.of { if (it == key) "tty" else it.default }
         assertEquals(TtyParts(suggestions = true), only(Keys.TTY_SUGGESTIONS))
         assertEquals(TtyParts(selector = true), only(Keys.TTY_SELECTOR))
         assertEquals(TtyParts(keyBar = true), only(Keys.TTY_KEYBAR))
@@ -71,13 +71,22 @@ class TtyPartsTest {
         assertEquals(TtyParts(menu = true), only(Keys.TTY_MENU))
         assertEquals(
             TtyParts(suggestions = true, selector = true, keyBar = true, quickActions = true, menu = true),
-            TtyParts.of(HomeStyle.TTY) { "tty" },
+            TtyParts.of { "tty" },
         )
     }
 
-    /** In the gui style they change nothing. */
+    /** In the gui style each key moves its own part to the grid too: `home.style` doesn't decide. */
     @Test
-    fun theGuiStyleHasNoneOnTheGrid() {
-        assertEquals(TtyParts.NONE, TtyParts.of(HomeStyle.GUI) { "tty" })
+    fun theGuiStyleFollowsTheKeys() {
+        for (style in listOf("gui", "tty")) {
+            fun parts(key: ConfigKey<String>?) =
+                TtyParts.of { if (it == Keys.HOME_STYLE) style else if (it == key) "tty" else it.default }
+            assertEquals(style, TtyParts.NONE, parts(null))
+            assertEquals(style, TtyParts(suggestions = true), parts(Keys.TTY_SUGGESTIONS))
+            assertEquals(style, TtyParts(selector = true), parts(Keys.TTY_SELECTOR))
+            assertEquals(style, TtyParts(keyBar = true), parts(Keys.TTY_KEYBAR))
+            assertEquals(style, TtyParts(quickActions = true), parts(Keys.TTY_QUICK_ACTIONS))
+            assertEquals(style, TtyParts(menu = true), parts(Keys.TTY_MENU))
+        }
     }
 }

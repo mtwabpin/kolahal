@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:29]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -54,10 +54,10 @@ internal enum class HomeStyle {
 }
 
 /**
- * Which of home's parts are drawn on the character grid. In the [HomeStyle.TTY] style, each is set
- * by its own key (`tty.suggestions`, `tty.selector`, `tty.keybar`, `tty.quick-actions`, `tty.menu`):
- * `tty` puts it on the grid; `gui`, the default, draws it with the GUI's own composable, in the place
- * the grid has for it. In the [HomeStyle.GUI] style no part is on the grid ([NONE]).
+ * Which of home's parts are drawn on the character grid, in either style. Each is set by its own key
+ * (`tty.suggestions`, `tty.selector`, `tty.keybar`, `tty.quick-actions`, `tty.menu`): `tty` puts it
+ * on the grid; `gui`, the default, draws it with the GUI's own composable. Either way it goes in the
+ * place home's style has for it.
  */
 @Immutable
 internal data class TtyParts(
@@ -71,9 +71,8 @@ internal data class TtyParts(
     companion object {
         val NONE = TtyParts()
 
-        /** The parts [style] draws on the grid, where [value] reads a key's value (`Config.get`). */
-        fun of(style: HomeStyle, value: (ConfigKey<String>) -> String): TtyParts {
-            if (style != HomeStyle.TTY) return NONE
+        /** The parts on the grid, where [value] reads a key's value (`Config.get`). The same in both styles. */
+        fun of(value: (ConfigKey<String>) -> String): TtyParts {
             fun grid(key: ConfigKey<String>) = value(key) == "tty"
             return TtyParts(
                 suggestions = grid(Keys.TTY_SUGGESTIONS),

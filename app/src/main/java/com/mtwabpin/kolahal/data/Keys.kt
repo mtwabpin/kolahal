@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:47]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -565,16 +565,16 @@ object Keys {
         ),
     )
 
-    // The parts of the tty home style that can be drawn as the gui style draws them, one key each:
-    // gui (the default: these parts work better that way) or tty (on the character grid). They matter
-    // only with home.style tty, and only `config` sets them: TTY stays a config setting.
+    // How a few parts of home are drawn, one key each, in either home style: gui (the default: these
+    // parts work better that way) or tty (on the character grid). Only `config` sets them: TTY stays a
+    // config setting.
     val TTY_SUGGESTIONS = ConfigKey.Choice(
         "tty.suggestions",
         "gui",
         listOf("gui", "tty"),
-        "How the tty home style draws the prompt's suggestions: gui (as the gui style does) or tty (on the character grid)",
+        "How the prompt's suggestions are drawn: gui (with app icons) or tty (on the character grid, without icons)",
         notes = mapOf(
-            "gui" to "As in the gui style, with app icons",
+            "gui" to "With app icons",
             "tty" to "On the character grid, without icons",
         ),
     )
@@ -582,9 +582,9 @@ object Keys {
         "tty.selector",
         "gui",
         listOf("gui", "tty"),
-        "How the tty home style draws the app selector on the edge: gui (as the gui style does) or tty (on the character grid)",
+        "How the app selector on the edge is drawn: gui (with icons and magnified rows) or tty (on the character grid, without icons)",
         notes = mapOf(
-            "gui" to "As in the gui style: icons, magnified rows and a letter bubble",
+            "gui" to "Icons, magnified rows and a letter bubble",
             "tty" to "On the character grid: one font size, no icons",
         ),
     )
@@ -592,9 +592,9 @@ object Keys {
         "tty.keybar",
         "gui",
         listOf("gui", "tty"),
-        "How the tty home style draws the key bar: gui (as the gui style does) or tty (on the character grid)",
+        "How the key bar is drawn: gui (with icons for the arrows and Enter) or tty (on the character grid, the keys as text)",
         notes = mapOf(
-            "gui" to "As in the gui style, with icons for the arrows and Enter",
+            "gui" to "With icons for the arrows and Enter",
             "tty" to "On the character grid, the keys as text",
         ),
     )
@@ -602,9 +602,9 @@ object Keys {
         "tty.quick-actions",
         "gui",
         listOf("gui", "tty"),
-        "How the tty home style shows the quick actions (\$): gui (a bottom sheet, as the gui style does) or tty (a box on the character grid)",
+        "How the quick actions (\$) are shown: gui (a bottom sheet with icons) or tty (a box on the character grid, without icons)",
         notes = mapOf(
-            "gui" to "A bottom sheet with icons, as in the gui style",
+            "gui" to "A bottom sheet with icons",
             "tty" to "A box on the character grid, without icons",
         ),
     )
@@ -612,9 +612,9 @@ object Keys {
         "tty.menu",
         "gui",
         listOf("gui", "tty"),
-        "How the tty home style shows the long-press menu (on a line, an app or the pinned header) and the script secret box.\nWith gui, a bottom sheet, as the gui style does. With tty, a box on the character grid",
+        "How the long-press menu (on a line, an app or the pinned header) and the script secret box are shown.\nWith gui, a bottom sheet with icons. With tty, a box on the character grid, without icons",
         notes = mapOf(
-            "gui" to "A bottom sheet with icons, as in the gui style",
+            "gui" to "A bottom sheet with icons",
             "tty" to "A box on the character grid, without icons",
         ),
     )
@@ -1110,7 +1110,7 @@ object Keys {
         LAB_ON,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
-        // they do (Completer): these matter only with home.style tty.
+        // they do (Completer): these change only how a part of home is drawn.
         TTY_SUGGESTIONS,
         TTY_SELECTOR,
         TTY_KEYBAR,

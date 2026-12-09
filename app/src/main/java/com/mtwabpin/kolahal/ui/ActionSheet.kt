@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -77,8 +77,8 @@ data class ActionMenu(
     /** Where the line came from and when, to the second ([com.mtwabpin.kolahal.terminal.lineDetail]). */
     val detail: String? = null,
     /**
-     * The quick actions (`$`), not a long-press menu: in the tty home style, `tty.quick-actions`
-     * chooses how it is drawn, and `tty.menu` chooses for the others.
+     * The quick actions (`$`), not a long-press menu: `tty.quick-actions` chooses how it is drawn,
+     * and `tty.menu` chooses for the others.
      */
     val quick: Boolean = false,
 )

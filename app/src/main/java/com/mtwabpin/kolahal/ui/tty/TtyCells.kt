@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 05:01]
+// LAST_UPDATED: [2026-12-09 Wed 14:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -6,9 +6,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -65,8 +68,27 @@ internal class TtyFrame(val grid: TtyGrid, val cols: Int, val originX: Int, val 
     }
 }
 
-/** The grid home's parts draw on, set by [TtyHome]. Null outside it: a part then draws nothing. */
+/** The grid home's parts draw on, set by [TtyHome] or [WithTtyFrame]. Null outside them: a part then draws nothing. */
 internal val LocalTtyFrame = staticCompositionLocalOf<TtyFrame?> { null }
+
+/**
+ * [content] on home's grid: the one [TtyHome] sets, or else one of its own as wide as this place, with the same
+ * margins. For a part on the grid on the gui style's home (`tty.keybar`, `tty.suggestions`), which has no grid.
+ */
+@Composable
+internal fun WithTtyFrame(content: @Composable () -> Unit) {
+    if (LocalTtyFrame.current != null) {
+        content()
+        return
+    }
+    val grid = rememberTtyGrid()
+    val margin = with(LocalDensity.current) { GRID_MARGIN.roundToPx() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = constraints.maxWidth
+        val frame = remember(grid, width, margin) { TtyFrame.of(grid, width, margin) }
+        CompositionLocalProvider(LocalTtyFrame provides frame) { content() }
+    }
+}
 
 /**
  * What a spot of a part does and says.
