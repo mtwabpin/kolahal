@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:39]
+// LAST_UPDATED: [2026-12-09 Wed 21:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -605,8 +605,8 @@ class WidgetSettingsScreenTest {
     }
 
     /**
-     * The sizes are at the top, over the card and out of the scroll: 4×4 makes the card tall, and the
-     * sizes stay where they were, in view, so another is one tap away.
+     * The sizes are in a bar at the foot, out of the scroll: 4×4 makes the card tall, and the sizes
+     * stay where they were, in view, under the card, so another is one tap away.
      */
     @Test
     fun aTallCardLeavesTheSizesInPlace() {
@@ -623,6 +623,8 @@ class WidgetSettingsScreenTest {
         compose.waitFor("the card isn't 4×4") { t.host.sizeOf(card()) == WidgetSize.S4X4 }
         compose.waitForIdle()
         assertEquals(at, compose.onNodeWithTag("size 2×1").getUnclippedBoundsInRoot())
+        val card = compose.onNodeWithTag("widget-preview").getUnclippedBoundsInRoot()
+        assertTrue("the sizes $at are under the card $card", at.top >= card.top)
         compose.onNodeWithTag("size 2×1").assertIsDisplayed().performClick()
         compose.waitFor("the card isn't 2×1 again") { t.host.sizeOf(card()) == WidgetSize.S2X1 }
     }

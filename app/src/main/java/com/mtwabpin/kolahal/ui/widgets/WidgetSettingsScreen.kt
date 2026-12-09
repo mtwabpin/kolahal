@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:39]
+// LAST_UPDATED: [2026-12-09 Wed 21:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -203,10 +206,10 @@ private const val PINNED_SHARE = 0.4f
  * The settings page of one of Kolahal's own cards ([TerminalViewModel.widgetSettingsKey]), opened
  * from its Settings button in Arrange widgets, or as the picker places a further widget of a
  * script with options. Back returns to Arrange widgets, with the card still chosen.
- * - At the top, Size: the six preset sizes ([WidgetSize]), one tap each, with Undo ([SizeGroup]). It stays
- *   there, over the card, so a card made tall never pushes it away. The handles in Arrange widgets resize
- *   it to any other.
- * - Then the card itself, live and at its real size, as on the widgets page. It changes as choices are
+ * - At the foot, in a bar that doesn't scroll, Size: the six preset sizes ([WidgetSize]), one tap each, with
+ *   Undo ([SizeGroup]). A finger on it never covers the card, and a card made tall never pushes it away. The
+ *   handles in Arrange widgets resize it to any other.
+ * - At the top, the card itself, live and at its real size, as on the widgets page. It changes as choices are
  *   made, and grows or shrinks to a new size with the page's motion. It stays there while the rest
  *   scrolls; a card too tall for that (a 4×4) scrolls away with the page.
  * - This card: a script's options (a value saved runs the card again at once), or the Shortcuts
@@ -274,6 +277,18 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     navigationIcon = { BackButton(vm::closeScreen) },
                 )
             },
+            // Size at the foot, out of the scroll and in a thumb's reach: a finger on it never covers the card, and a
+            // card made tall (4×4) never pushes it away. Undo's message shows over it.
+            bottomBar = {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            .testTag("size-bar")
+                    ) { SizeGroup(widgets, w, undo) }
+                }
+            },
         ) { padding ->
             BoxWithConstraints(
                 Modifier
@@ -281,7 +296,8 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     .padding(top = padding.calculateTopPadding())
                     .navigationBarScrim()
             ) {
-                val room = maxHeight
+                // The room between the top bar and the Size bar.
+                val room = maxHeight - padding.calculateBottomPadding()
                 val pageDp = maxWidth.value.toInt() - 2 * WidgetLayout.GAP_DP
                 // The card and the space around it and its line.
                 val pinned = (w.heightDp + 56).dp <= room * PINNED_SHARE
@@ -291,9 +307,6 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                 // Not kept from one opening to the next, as a saved scroll position would be: each card's page opens at its top.
                 val scroll = remember { ScrollState(0) }
                 Column(Modifier.fillMaxSize()) {
-                    // Size first, over the card and out of the scroll: a tap on 4×4 grows the card under it and never
-                    // moves the sizes out of reach.
-                    Column(Modifier.padding(horizontal = 16.dp)) { SizeGroup(widgets, w, undo) }
                     if (pinned) preview()
                     Column(
                         Modifier
@@ -824,7 +837,15 @@ private fun DaysGroup(widgets: WidgetHost, w: PlacedWidget) {
 private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, undo: UndoMessage) {
     val current = widgets.sizeOf(w)
     val sizes = WidgetSize.entries
-    GroupHeader(WidgetSettingsWords.SIZE)
+    // A heading as a group's, with less room over it: the bar is the first thing there.
+    Text(
+        WidgetSettingsWords.SIZE,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(start = 16.dp, top = 12.dp, bottom = 8.dp)
+            .semantics { heading() },
+    )
     ChoiceGrid(sizes.size, 6, "sizes") { i, modifier ->
         val size = sizes[i]
         val selected = current == size
