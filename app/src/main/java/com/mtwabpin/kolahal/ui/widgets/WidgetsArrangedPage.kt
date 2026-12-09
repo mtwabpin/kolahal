@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:45]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -276,7 +276,7 @@ internal fun ArrangedPage(
             .padding(top = 4.dp)
             .onSizeChanged {
                 pageWidth = it.width
-                // The page width in dp: Square, the sizes and the rows are based on it, as on the widgets page.
+                // The page width in dp: the sizes and the rows are based on it, as on the widgets page.
                 widgets.measuredPageDp = with(density) { it.width.toDp().value.toInt() }
             }
             .onGloballyPositioned { coords = it }

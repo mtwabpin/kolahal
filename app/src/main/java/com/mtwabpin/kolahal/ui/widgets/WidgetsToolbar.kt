@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:20]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -14,12 +13,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,18 +24,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -46,12 +38,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,10 +64,7 @@ import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLook
-import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 
 /** A button of the toolbar for what the selected widget itself holds: its [label] and [icon], and what a tap does. */
 internal class ToolbarEdit(val label: String, val icon: Int, val onClick: () -> Unit)
@@ -176,13 +162,13 @@ internal fun RowScope.ArrangeAction(
 }
 
 /**
- * The controls for the chosen widget, under the frame of Arrange widgets: its name and size, and
- * a row of actions last ([ArrangeAction]): Settings, Move to…, Remove and Done.
- * - One of Kolahal's own widgets: its look and its size, one tap each. Look has its name over it,
- *   as its buttons take the whole width; Size has it at its start, which keeps the toolbar low.
- *   The Agenda's days are on its settings page. [edit] is Settings, which opens the card's settings
- *   page, with a dot in the card's color ([settingsColor]) on its icon's corner.
- * - An app's widget: width and height in steps, and Square. It draws itself, so it has no look.
+ * The controls for the chosen widget, under the frame of Arrange widgets: its name, a line under it,
+ * how to move and resize it, and a row of actions last ([ArrangeAction]): Settings, Move to…, Remove
+ * and Done. The handles on the widget resize it; its settings page has the preset sizes.
+ * - One of Kolahal's own widgets: the line says its look, and its looks are there, one tap each.
+ *   [edit] is Settings, which opens the card's settings page, with a dot in the card's color
+ *   ([settingsColor]) on its icon's corner.
+ * - An app's widget: the line says its size. It draws itself, so it has no look.
  *   With [edit], Widget settings: its setup screen, opened again.
  * - With more than one widgets page, either kind has Move to…: a menu of the other pages ([moveTo]),
  *   where a tap moves it to that page.
@@ -193,16 +179,9 @@ internal fun RowScope.ArrangeAction(
 internal fun WidgetToolbar(
     w: PlacedWidget,
     label: String,
-    size: WidgetSize?,
     kind: WidgetKind?,
-    minHeight: Int,
-    minSpan: Int,
     onLook: (WidgetLook) -> Unit,
     settingsColor: ColorRole? = null,
-    onSize: (WidgetSize) -> Unit,
-    onHeight: (Int) -> Unit,
-    onWidth: (Int) -> Unit,
-    onSquare: () -> Unit,
     edit: ToolbarEdit?,
     onRemove: () -> Unit,
     onDone: () -> Unit,
@@ -231,74 +210,27 @@ internal fun WidgetToolbar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val shape = size?.label ?: WidgetLayout.sizeLine(w.span, w.heightDp)
+                // Its look for one of Kolahal's own; an app's widget has none, so its size.
                 Text(
-                    if (own) "$shape · ${drawn.label}" else shape,
+                    if (own) drawn.label else WidgetLayout.sizeLine(w.span, w.heightDp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag("toolbar-line"),
                 )
             }
             if (own) {
                 ToolbarLabel("Look")
                 ChoiceRow(looks.map { it.label }, drawn.label, "look ") { onLook(looks[it]) }
-                NamedRow("Size") {
-                    ChoiceRow(WidgetSize.entries.map { it.label }, size?.label, "size ") {
-                        onSize(
-                            WidgetSize.entries[it]
-                        )
-                    }
-                }
-            } else {
-                // Side by side if they fit. On a narrow screen or with large text, one below the other.
-                FlowRow(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                ) {
-                    Stepper(
-                        "Width",
-                        WidgetLayout.spanLabel(w.span),
-                        w.span > minSpan,
-                        w.span < WidgetLayout.COLUMNS,
-                        onWidth
-                    )
-                    Stepper(
-                        "Height",
-                        "${w.heightDp}",
-                        w.heightDp > minHeight,
-                        w.heightDp < WidgetLayout.MAX_DP,
-                        onHeight
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                ) {
-                    Text(
-                        "Looks are for Kolahal's own widgets.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    FilledTonalButton(
-                        shapes = ButtonDefaults.shapes(),
-                        onClick = onSquare
-                    ) { Text("Square") }
-                }
             }
-            // Under the rows of buttons, so it splits none of them.
-            if (own) {
-                Text(
-                    "Long-press and drag to move. Drag a handle to resize.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+            // Under the looks, so it splits no row of buttons. The handles resize either kind.
+            Text(
+                "Long-press and drag to move. Drag a handle to resize.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             // What can be done with it, last, as the bar has them with nothing chosen: Done at the end.
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 if (edit != null) {
@@ -366,32 +298,6 @@ private fun RowScope.MoveToAction(targets: List<PageMove>) {
 
 /** The tag of the toolbar's Move to…; an item of its menu adds a space and the page's name. */
 internal const val MOVE_TO_TAG = "move-to"
-
-/**
- * A row of the toolbar with its [name] at its start and its buttons ([content]) in the rest of the
- * width: one line where the name over the buttons would take a line of its own. The name is at
- * least 48 dp wide, so the buttons of such rows line up.
- */
-@Composable
-private fun NamedRow(name: String, content: @Composable () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-    ) {
-        Text(
-            name,
-            style = MaterialTheme.typography.labelMediumEmphasized,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier
-                .widthIn(min = 48.dp)
-                .padding(end = 8.dp),
-        )
-        Box(Modifier.weight(1f)) { content() }
-    }
-}
 
 /** The name of a row of the toolbar over its buttons: "Look". */
 @Composable
@@ -497,73 +403,5 @@ private fun ChoiceRow(
                 }
             }
         }
-    }
-}
-
-/** Shows "label − value +". Each button steps once on a tap and keeps stepping while held. */
-@Composable
-private fun Stepper(
-    label: String,
-    value: String,
-    canLess: Boolean,
-    canMore: Boolean,
-    onStep: (Int) -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp)
-        )
-        RepeatingButton(
-            R.drawable.ic_remove,
-            "Decrease ${label.lowercase()}",
-            canLess
-        ) { onStep(-1) }
-        Text(
-            value,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .widthIn(min = 36.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        RepeatingButton(R.drawable.ic_add, "Increase ${label.lowercase()}", canMore) { onStep(1) }
-    }
-}
-
-@Composable
-private fun RepeatingButton(icon: Int, description: String, enabled: Boolean, onStep: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val step by rememberUpdatedState(onStep)
-    // When held past the long-press delay, the button repeats. The release that ends such a hold
-    // does not step again.
-    // [heldSince] is reset each time a press ends. So a hold that slid off the button or reached the
-    // limit doesn't block the next activation. (A TalkBack activation has no press at all.)
-    var heldSince by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(pressed, enabled) {
-        if (!pressed || !enabled) {
-            heldSince = 0L
-            return@LaunchedEffect
-        }
-        heldSince = SystemClock.uptimeMillis()
-        delay(400.milliseconds)
-        while (true) {
-            step()
-            delay(70.milliseconds)
-        }
-    }
-    IconButton(
-        shapes = IconButtonDefaults.shapes(),
-        onClick = {
-            if (heldSince == 0L || SystemClock.uptimeMillis() - heldSince < 400) step()
-            heldSince = 0L
-        },
-        enabled = enabled,
-        interactionSource = interaction,
-    ) {
-        Icon(painterResource(icon), description)
     }
 }

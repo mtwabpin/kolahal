@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -900,12 +900,6 @@ class WidgetHost private constructor(context: Context) {
             resizing = null
             if (_widgets.value != start) save(_widgets.value)
         }
-    }
-
-    /** Makes the widget as tall as it is wide on the widgets page, or as close as the widget allows. */
-    fun square(key: String) {
-        val w = _widgets.value.firstOrNull { it.key == key } ?: return
-        setHeight(w, WidgetLayout.widthDp(pageWidthDp(), w.span))
     }
 
     /**

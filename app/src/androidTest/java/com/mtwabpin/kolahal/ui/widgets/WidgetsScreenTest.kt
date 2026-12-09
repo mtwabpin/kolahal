@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:20]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -146,13 +147,6 @@ class WidgetsScreenTest {
     /** The chosen widget: its place on the screen, its size as home draws it, in dp. */
     private fun chosenCard() = compose.onNode(isChosen()).getUnclippedBoundsInRoot()
 
-    /**
-     * The chosen widget's width and height as home draws them, in dp. A node's unclipped bounds have its
-     * place on the screen but its own size, before the frame scales it down.
-     */
-    private fun chosenWidth() = chosenCard().width.value
-    private fun chosenHeight() = chosenCard().height.value
-
     /** The frame the page being arranged is drawn in, in dp. */
     private fun frame() = compose.onNodeWithTag(ARRANGE_FRAME_TAG).getUnclippedBoundsInRoot()
 
@@ -258,11 +252,15 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("days Auto").assertDoesNotExist()
     }
 
-    /** One of Kolahal's own widgets has a Look row and a Size row; an app's widget has steps and Square. */
+    /**
+     * One of Kolahal's own widgets has a Look row, and its line says its look. Neither kind has a size
+     * row, steps or Square: the handles resize, and the settings page has the sizes. An app's widget's
+     * line says its size. Both say how to move and resize.
+     */
     @Test
-    fun ownWidgetsHaveLooksAndSizesAppWidgetsHaveSteps() {
+    fun ownWidgetsHaveLooksAndNoKindHasSizes() {
         val (_, own) = placeBuiltin(WidgetSource.BATTERY)
-        val (_, clock) = placeClock()
+        val (clockWidget, clock) = placeClock()
         show()
         choose(own)
         // Battery is a progress card: every look but Poster, which is for a stat, a countdown and a clock, and Now, an agenda's.
@@ -270,24 +268,23 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("look Poster").assertDoesNotExist()
         compose.onNodeWithTag("look Now").assertDoesNotExist()
         compose.onNodeWithTag("look Plain").assertIsOn()
-        listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
-            compose.onNodeWithTag("size $it").assertExists()
-        }
-        compose.onNodeWithTag("size 2×2").assertIsOn()
-        compose.onNodeWithText("2×2 · Plain").assertExists()
+        compose.onNodeWithTag("size 2×2").assertDoesNotExist()
+        compose.onNodeWithTag("toolbar-line").assertTextEquals("Plain")
         compose.onNodeWithText("Long-press and drag to move. Drag a handle to resize.").assertExists()
         compose.onNodeWithText("Square").assertDoesNotExist()
         compose.onNodeWithContentDescription("Increase height").assertDoesNotExist()
-        // Its Settings opens its page; color and shape are there, not in the toolbar.
+        // Its Settings opens its page; color, shape and size are there, not in the toolbar.
         compose.onNodeWithTag("widget-settings").assertExists()
         compose.onNodeWithTag("color own").assertDoesNotExist()
 
         choose(clock)
         compose.onNodeWithTag("widget-settings").assertDoesNotExist()
         compose.onNodeWithTag("look Plain").assertDoesNotExist()
-        compose.onNodeWithTag("size 2×2").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Increase height").assertExists()
-        compose.onNodeWithText("Square").assertExists()
+        compose.onNodeWithTag("toolbar-line")
+            .assertTextEquals(WidgetLayout.sizeLine(clockWidget.span, clockWidget.heightDp))
+        compose.onNodeWithText("Long-press and drag to move. Drag a handle to resize.").assertExists()
+        compose.onNodeWithContentDescription("Increase height").assertDoesNotExist()
+        compose.onNodeWithText("Square").assertDoesNotExist()
     }
 
     /** A tap on a look gives the widget that look, at once; the others stay as they were. */
@@ -301,7 +298,7 @@ class WidgetsScreenTest {
         assertEquals(WidgetLook.TONAL, t.get(w.key)!!.look)
         compose.onNodeWithTag("look Tonal").assertIsOn()
         compose.onNodeWithTag("look Plain").assertIsOff()
-        compose.onNodeWithText("2×2 · Tonal").assertExists()
+        compose.onNodeWithTag("toolbar-line").assertTextEquals("Tonal")
         compose.onNodeWithTag("look Shape").performClick()
         compose.waitForIdle()
         assertEquals(WidgetLook.SHAPE, t.get(w.key)!!.look)
@@ -322,79 +319,8 @@ class WidgetsScreenTest {
             compose.onNodeWithTag("look $it").assertExists()
         }
         compose.onNodeWithTag("look Plain").assertIsOn()
-        compose.onNodeWithText("4×1 · Plain").assertExists()
+        compose.onNodeWithTag("toolbar-line").assertTextEquals("Plain")
         assertEquals(WidgetLook.BOLD, t.get(w.key)!!.look)
-    }
-
-    /** A tap on a size gives the widget that width and height, drawn so. */
-    @Test
-    fun aSizeTapChangesSpanAndHeight() {
-        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
-        show()
-        choose(label)
-        val half = chosenWidth()
-        compose.onNodeWithTag("size 4×1").performClick()
-        compose.waitForIdle()
-        val now = t.get(w.key)!!
-        assertEquals(WidgetLayout.COLUMNS, now.span)
-        assertEquals(WidgetSize.S4X1, widgets.sizeOf(now))
-        assertTrue("the row is shorter than 2×2", now.heightDp < w.heightDp)
-        compose.onNodeWithTag("size 4×1").assertIsOn()
-        compose.onNodeWithText("4×1 · Plain").assertExists()
-        val gap = WidgetLayout.GAP_DP.toFloat()
-        assertEquals((half + gap) * 2 - gap, chosenWidth(), 1f)
-        assertEquals(now.heightDp.toFloat(), chosenHeight(), 1f)
-    }
-
-    /** Each − or + makes the chosen widget 8dp shorter or taller, on the page as in the toolbar. */
-    @Test
-    fun heightStepsByEightWithMinusAndPlus() {
-        val (w, label) = placeClock()
-        show()
-        choose(label)
-        val h = w.heightDp
-        val drawn = chosenHeight()
-        compose.onNodeWithText("Full width · $h dp tall").assertExists()
-        compose.onNodeWithContentDescription("Increase height").performClick()
-        compose.onNodeWithText("Full width · ${h + 8} dp tall").assertExists()
-        assertEquals(h + 8, t.get(w.key)!!.heightDp)
-        assertEquals(drawn + 8, chosenHeight(), 1f)
-        compose.onNodeWithContentDescription("Decrease height").performClick()
-        compose.onNodeWithContentDescription("Decrease height").performClick()
-        compose.onNodeWithText("Full width · ${h - 8} dp tall").assertExists()
-        assertEquals(h - 8, t.get(w.key)!!.heightDp)
-        assertEquals(drawn - 8, chosenHeight(), 1f)
-    }
-
-    /** A full-width widget can't be wider; − takes off a twelfth of the page, drawn narrower. */
-    @Test
-    fun widthStepsByTwelfthsOfThePage() {
-        val (w, label) = placeClock()
-        show()
-        choose(label)
-        val page = chosenWidth()
-        compose.onNodeWithContentDescription("Increase width").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Decrease width").performClick()
-        compose.onNodeWithText("11/12 wide · ${w.heightDp} dp tall").assertExists()
-        assertEquals(11, t.get(w.key)!!.span)
-        val gap = WidgetLayout.GAP_DP.toFloat()
-        assertEquals((page + gap) * 11 / 12 - gap, chosenWidth(), 1f)
-        compose.onNodeWithContentDescription("Increase width").assertIsEnabled().performClick()
-        compose.onNodeWithText("Full width · ${w.heightDp} dp tall").assertExists()
-    }
-
-    /** Square makes the widget as tall as the page is wide. */
-    @Test
-    fun squareMakesItAsTallAsItIsWide() {
-        val (w, label) = placeClock()
-        show()
-        choose(label)
-        compose.onNodeWithText("Square").performClick()
-        compose.waitForIdle()
-        val card = chosenCard()
-        assertEquals(card.width.value, card.height.value, 1.5f)
-        val h = t.get(w.key)!!.heightDp
-        compose.onNodeWithText("Full width · $h dp tall").assertExists()
     }
 
     /**
@@ -1154,9 +1080,9 @@ class WidgetsScreenTest {
         val (_, label) = placeClock()
         val vm = show()
         choose(label)
-        compose.onNodeWithContentDescription("Increase height").assertExists()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertExists()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithContentDescription("Increase height").assertDoesNotExist()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertDoesNotExist()
         compose.onNode(isChosen()).assertDoesNotExist()
         compose.onNodeWithText("Add widget").assertExists()
         assertEquals(Screen.WIDGETS, vm.screen.value)

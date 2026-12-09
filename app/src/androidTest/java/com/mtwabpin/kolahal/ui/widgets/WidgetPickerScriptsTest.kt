@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:20]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -45,6 +46,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.TestScriptWidgets
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetState
 import org.junit.After
@@ -325,12 +327,12 @@ class WidgetPickerScriptsTest {
         compose.onNode(hasClickLabel("change $title")).performClick()
         compose.onNode(isChosen()).assertExists()
         compose.onNodeWithText(title).assertExists()
-        compose.onNodeWithText("2×1 · Plain").assertExists()
+        compose.onNodeWithTag("toolbar-line").assertTextEquals("Plain")
         assertEquals(6, t.entry(s.name)!!.span)
 
-        // Its smallest size is one cell: a quarter of the page.
-        compose.onNodeWithTag("size 1×1").performClick()
-        compose.onNodeWithText("1×1 · Plain").assertExists()
+        // Its smallest size is one cell: a quarter of the page. Its settings page sets the size.
+        compose.runOnIdle { t.host.setSize(t.entry(s.name)!!.key, WidgetSize.S1X1) }
+        compose.waitForIdle()
         assertEquals(3, t.entry(s.name)!!.span)
         assertTrue("1×1 is shorter than 2×1 here: $height", t.entry(s.name)!!.heightDp <= height)
         compose.waitFor("the narrow card doesn't draw the value") {

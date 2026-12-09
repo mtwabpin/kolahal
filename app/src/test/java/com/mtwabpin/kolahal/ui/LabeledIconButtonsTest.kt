@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:40]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -21,12 +21,11 @@ class LabeledIconButtonsTest {
 
     /**
      * The bare icon buttons that show no label, by file, and why.
-     * - WidgetsToolbar.kt: a step of a widget's size, which repeats while it is held.
      * - WidgetMedia.kt: a widget's buttons. A long-press on a card opens Arrange widgets.
      * - SettingsPeek.kt: the eye in Settings, which shows home while it is held.
      */
     private val unlabeled =
-        mapOf("WidgetsToolbar.kt" to 1, "WidgetMedia.kt" to 3, "SettingsPeek.kt" to 1)
+        mapOf("WidgetMedia.kt" to 3, "SettingsPeek.kt" to 1)
 
     @Test
     fun everyIconButtonShowsItsLabel() {

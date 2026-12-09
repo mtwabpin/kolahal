@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:20]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -192,8 +192,8 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   bar's place; dropping it there asks first. The pages at the sides are drop targets: over one, it
  *   is lit with "Move to" and its name, and a drop moves the widget there, the screen with it, with
  *   Undo in the snackbar.
- * - The toolbar of one of Kolahal's own widgets sets its look and its size, one tap each. An app's
- *   widget has steps for width and height (they repeat while held) and Square.
+ * - The toolbar of one of Kolahal's own widgets sets its look, one tap each. Either kind is resized
+ *   by its handles; its settings page has the preset sizes.
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
  *   ([WidgetSettingsScreen]): its options, color, shape and what shows. An app's widget's toolbar
  *   has Widget settings when its setup can run again ([onSettings]).
@@ -428,13 +428,6 @@ fun WidgetsScreen(
             arranging = p.location
             selected = w.key
         }
-    }
-
-    // A resize from the toolbar: its size, a step of width or height, Square.
-    fun resized(key: String, change: () -> Unit) {
-        val before = widgets.widgets.value
-        change()
-        arranged(ArrangeUndo.Change.RESIZE, key, before)
     }
 
     // The frame and the pages beside it, in home's order ([slots]): one page of the pager each, and the
@@ -707,23 +700,10 @@ fun WidgetsScreen(
                         WidgetToolbar(
                             w = chosen,
                             label = labelOf(chosen) ?: chosen.provider,
-                            size = widgets.sizeOf(chosen),
                             kind = chosenKind,
-                            minHeight = remember(chosen.key, providersVersion) {
-                                widgets.minHeightOf(
-                                    chosen
-                                )
-                            },
-                            minSpan = remember(chosen.key, providersVersion) {
-                                widgets.minSpanOf(chosen)
-                            },
                             onLook = { widgets.setLook(chosen.key, it) },
                             // The dot on Settings: the card's color.
                             settingsColor = chosen.color ?: chosenSpec?.base?.color,
-                            onSize = { resized(chosen.key) { widgets.setSize(chosen.key, it) } },
-                            onHeight = { resized(chosen.key) { widgets.resize(chosen.key, it * WidgetLayout.STEP_DP) } },
-                            onWidth = { resized(chosen.key) { widgets.resizeWidth(chosen.key, it) } },
-                            onSquare = { resized(chosen.key) { widgets.square(chosen.key) } },
                             edit = editOf(chosen),
                             onRemove = { confirmRemove = chosen },
                             onDone = { selected = null },

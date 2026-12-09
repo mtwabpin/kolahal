@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -463,7 +463,7 @@ private fun WidgetPanelContent(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = WidgetLayout.GAP_DP.dp, vertical = 4.dp)
-                    // The page width in dp. Square and the sizes reported to widgets are based on it.
+                    // The page width in dp. The sizes reported to widgets are based on it.
                     .onSizeChanged {
                         widgets.measuredPageDp = with(density) { it.width.toDp().value.toInt() }
                     },
