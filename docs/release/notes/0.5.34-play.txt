@@ -1,0 +1,7 @@
+What's new:
+• 2FA codes, in beta: gui 2fa opens two-factor codes behind your fingerprint or screen lock, with Aegis import and export.
+• Shaders in full screen, with a swipe to the next one.
+• A widgets page can have a shader as its background.
+• starry, a still night sky full of stars.
+• A swipe down on an empty log opens the notification shade.
+• The tty. settings work in the GUI style too.
