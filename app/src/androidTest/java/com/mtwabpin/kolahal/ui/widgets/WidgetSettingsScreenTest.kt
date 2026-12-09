@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -602,6 +604,29 @@ class WidgetSettingsScreenTest {
         compose.waitFor("Undo didn't give the card its size back") { t.host.sizeOf(card()) == WidgetSize.S2X2 }
         assertEquals(before.span, card().span)
         assertEquals(before.heightDp, card().heightDp)
+    }
+
+    /**
+     * Sizes tapped one after another share one message: Undo puts the card back as it was before the
+     * first, not the one before last.
+     */
+    @Test
+    fun quickSizesShareOneUndo() {
+        assumeTrue(
+            "the Battery card was on the widgets page before the test",
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X2)
+        )
+        val battery = WidgetSource.builtin(WidgetSource.BATTERY)
+        fun card() = t.host.widgets.value.first { it.source == battery }
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
+        compose.onNodeWithTag("size 4×1").performClick()
+        compose.waitFor("the card isn't 4×1") { t.host.sizeOf(card()) == WidgetSize.S4X1 }
+        compose.onNodeWithTag("size 1×1").performClick()
+        compose.waitFor("the card isn't 1×1") { t.host.sizeOf(card()) == WidgetSize.S1X1 }
+        compose.onAllNodesWithText("Widget resized").assertCountEquals(1)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't go back to 2×2") { t.host.sizeOf(card()) == WidgetSize.S2X2 }
     }
 
     /**

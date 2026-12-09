@@ -37,8 +37,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -106,6 +108,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The words under This card on a script widget's settings page: whose options these are. Pure, for tests. */
@@ -286,7 +289,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             .navigationBarsPadding()
                             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                             .testTag("size-bar")
-                    ) { SizeGroup(widgets, w, undo) }
+                    ) { SizeGroup(widgets, w, snackbar) }
                 }
             },
         ) { padding ->
@@ -828,12 +831,17 @@ private fun DaysGroup(widgets: WidgetHost, w: PlacedWidget) {
 /**
  * Size: the six preset sizes ([WidgetSize]), one tap each, each drawn as a small block of its
  * proportions over its name. The one the card [w] has is chosen; none is when its handles gave it
- * another size. A tap resizes it at once, widgets in the way moving down, and [undo] offers to put
- * the page back as it was, as Arrange widgets does after a resize.
+ * another size. A tap resizes it at once, widgets in the way moving down, and [snackbar] shows "Widget
+ * resized" with Undo, which puts the page back as it was, as Arrange widgets does after a resize.
+ * One message for a run of taps: while it shows, a further size changes the card and leaves the message
+ * as it is (shown again at each tap, it flickered), and its Undo puts back the page as it was before the first.
  */
 @Composable
-private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, undo: UndoMessage) {
+private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, snackbar: SnackbarHostState) {
     val current = widgets.sizeOf(w)
+    val scope = rememberCoroutineScope()
+    // The page before the first tap of the run whose message shows; null while none does.
+    var runBefore by remember { mutableStateOf<List<PlacedWidget>?>(null) }
     val sizes = WidgetSize.entries
     // A heading as a group's, with less room over it: the bar is the first thing there.
     Text(
@@ -857,8 +865,19 @@ private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, undo: UndoMessage) {
                 if (!selected) {
                     val before = widgets.widgets.value
                     widgets.setSize(w.key, size)
-                    if (widgets.widgets.value != before) {
-                        undo(ArrangeUndo.Change.RESIZE.done) { widgets.putBack(before) }
+                    if (widgets.widgets.value != before && runBefore == null) {
+                        runBefore = before
+                        scope.launch {
+                            snackbar.currentSnackbarData?.dismiss()
+                            val r = snackbar.showSnackbar(
+                                ArrangeUndo.Change.RESIZE.done,
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Long,
+                            )
+                            val back = runBefore
+                            runBefore = null
+                            if (r == SnackbarResult.ActionPerformed && back != null) widgets.putBack(back)
+                        }
                     }
                 }
             },
