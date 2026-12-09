@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -27,11 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
@@ -91,7 +91,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
     // The page being dragged, and its offset from the position where the list lays it out.
     var dragging by remember { mutableStateOf<String?>(null) }
     val offset = remember { mutableFloatStateOf(0f) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
 
     // Moves the dragged page past the row under its middle, once it is past that row's middle.
     fun follow() {
@@ -108,7 +108,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
         if (if (under.index < item.index) middle > half else middle < half) return
         move(from, under.index)
         offset.floatValue += item.offset - under.offset
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        haptics.play(Haptic.STEP)
     }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -138,13 +138,16 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                     down.consume()
                     dragging = item.key as String
                     offset.floatValue = 0f
-                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    haptics.play(Haptic.LIFT)
                     var last = down.position.y
                     try {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
+                            if (!change.pressed) {
+                                haptics.play(Haptic.DROP)
+                                break
+                            }
                             offset.floatValue += change.position.y - last
                             last = change.position.y
                             change.consume()

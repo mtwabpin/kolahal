@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 00:55]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -58,7 +57,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -74,8 +72,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
@@ -320,7 +320,7 @@ fun LogLine(
     val currentSwipeDoes by androidx.compose.runtime.rememberUpdatedState(swipeDoes)
     val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     var rowWidth by remember { androidx.compose.runtime.mutableIntStateOf(1) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val gutterColor = gutterColor(model.gutter)
     val context = LocalContext.current
     // On a notification line, the saved status-bar icon replaces the app name at the end; on a
@@ -455,10 +455,13 @@ fun LogLine(
                 .then(if (!swipes.any) Modifier else Modifier.pointerInput(entry.id, swipes) {
                     // Only a side that does something on this line takes the drag; any other goes to the pager.
                     fun does(act: LineSwipe) = currentSwipeDoes(currentEntry, act)
+                    // Whether letting go now acts: a threshold as the line passes that point, and back under it.
+                    var armed = false
                     detectLineSwipe(
                         takes = { dx -> swipes.takes(dx, ::does) },
                         onDragEnd = {
                             swipeScope.launch {
+                                armed = false
                                 val s = swipe.value
                                 val e = currentEntry
                                 val act = swipes.toward(s)
@@ -466,24 +469,32 @@ fun LogLine(
                                 when {
                                     kotlin.math.abs(s) <= limit || !currentSwipeDoes(e, act) -> swipe.animateTo(0f)
                                     act == LineSwipe.DELETE -> {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.play(Haptic.DONE)
                                         // The line slides out of sight the way it was swiped.
                                         swipe.animateTo(kotlin.math.sign(s) * rowWidth)
                                         currentOnSwipe(e, act)
                                     }
 
                                     else -> {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.play(Haptic.DONE)
                                         currentOnSwipe(e, act)
                                         swipe.animateTo(0f)
                                     }
                                 }
                             }
                         },
-                        onDragCancel = { swipeScope.launch { swipe.animateTo(0f) } },
+                        onDragCancel = {
+                            swipeScope.launch {
+                                armed = false
+                                swipe.animateTo(0f)
+                            }
+                        },
                     ) { dx ->
                         // A side that does nothing on the line keeps it from moving that way.
-                        swipeScope.launch { swipe.snapTo(swipes.reach(swipe.value + dx, ::does)) }
+                        swipeScope.launch {
+                            swipe.snapTo(swipes.reach(swipe.value + dx, ::does))
+                            armed = haptics.cross(armed, swipes.acts(swipe.value, rowWidth.toFloat(), 1.dp.toPx(), ::does))
+                        }
                     }
                 })
                 .fillMaxWidth()
@@ -505,7 +516,7 @@ fun LogLine(
                     onLongClickLabel = "actions",
                     onClick = { onTap(entry) },
                     onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.play(Haptic.PRESS)
                         onLongPress(entry)
                     },
                 )
@@ -963,7 +974,7 @@ private fun AppChip(
     onLongPress: (AppEntry) -> Unit,
     modifier: Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val kind = app.profile.kind
     val quiet = app.profile.quiet
     // An icon that didn't load has no badge: the tag marks the profile then, as in the app selector.
@@ -986,7 +997,7 @@ private fun AppChip(
             .combinedClickable(
                 onClick = { onTap(app) },
                 onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.play(Haptic.PRESS)
                     onLongPress(app)
                 },
             )

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -31,13 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -48,9 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.headerSide
 import com.mtwabpin.kolahal.terminal.HeaderFigures
@@ -226,8 +226,8 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     // The part being dragged, and its offset from the position where the list lays it out.
     var dragging by remember { mutableStateOf<String?>(null) }
     val offset = remember { mutableFloatStateOf(0f) }
-    // A tick when a part is picked up and each time it passes another row, as the system's lists do.
-    val haptics = LocalHapticFeedback.current
+    // A lift when a part is picked up, a step each time it passes another row, and a drop when it is let go.
+    val haptics = currentHaptics()
 
     /**
      * Moves the dragged part to the row under its middle, if that is another row and the part is
@@ -250,7 +250,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
         if (if (under.index < item.index) middle > half else middle < half) return
         save(HeaderArrangement.move(rows, item.index, under.index))
         offset.floatValue += item.offset - under.offset
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        haptics.play(Haptic.STEP)
     }
 
     // While a part is held near the top or bottom of the list, the list scrolls.
@@ -304,13 +304,16 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                     down.consume()
                     dragging = item.key as String
                     offset.floatValue = 0f
-                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    haptics.play(Haptic.LIFT)
                     var last = down.position.y
                     try {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
+                            if (!change.pressed) {
+                                haptics.play(Haptic.DROP)
+                                break
+                            }
                             offset.floatValue += change.position.y - last
                             last = change.position.y
                             change.consume()

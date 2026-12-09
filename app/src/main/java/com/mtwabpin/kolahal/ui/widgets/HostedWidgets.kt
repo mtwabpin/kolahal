@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,7 +29,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
@@ -39,7 +38,6 @@ import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -49,8 +47,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.CardMenu
@@ -427,7 +427,7 @@ private fun WidgetPanelContent(
             }
         }
     }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val onArrange = remember(location) { { widgets.addTo = location; widgets.openingFromHome(); vm.openScreen(Screen.WIDGETS) } }
     Column(
         Modifier
@@ -437,7 +437,7 @@ private fun WidgetPanelContent(
             // opens Arrange widgets with that card chosen. A scroll or a swipe to another page cancels it.
             .pointerInput(onArrange) {
                 detectTapGestures(onLongPress = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.play(Haptic.PRESS)
                     onArrange()
                 })
             }
@@ -495,7 +495,7 @@ private fun WidgetPanelContent(
                                     val (kind, paused) = remember(profiles, w.profileSerial) {
                                         profiles.kindAndPaused(w.profileSerial, widgets::isLockedPrivate)
                                     }
-                                    val haptics = LocalHapticFeedback.current
+                                    val haptics = currentHaptics()
                                     HostedWidget(
                                         w = w,
                                         height = w.heightDp.dp,
@@ -513,7 +513,7 @@ private fun WidgetPanelContent(
                                                 .semantics { onLongClick(label = "arrange widgets") { arrange(); true } }
                                                 .pointerInput(arrange) {
                                                     detectTapGestures(onLongPress = {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        haptics.play(Haptic.PRESS)
                                                         arrange()
                                                     })
                                                 }

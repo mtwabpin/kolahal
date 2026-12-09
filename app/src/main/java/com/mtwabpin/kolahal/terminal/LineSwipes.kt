@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 00:55]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -118,6 +118,13 @@ data class LineSwipes(val left: LineSwipe, val right: LineSwipe) {
 
     /** [reach] on a line where [does] says which actions do something: no further than 0 toward a side that does nothing there. */
     fun reach(x: Float, does: (LineSwipe) -> Boolean): Float = if (takes(x, does)) x else 0f
+
+    /**
+     * Whether letting go of a line [width] pixels wide, moved [x], acts: past its action's [LineSwipe.limit], with
+     * [density] pixels to a dp, on a side that does something there ([does]).
+     */
+    fun acts(x: Float, width: Float, density: Float, does: (LineSwipe) -> Boolean): Boolean =
+        takes(x, does) && kotlin.math.abs(x) > toward(x).limit(width, density)
 
     /** Whether a line takes a sideways drag at all. With both none, it leaves every drag to what is under it. */
     val any: Boolean get() = left != LineSwipe.NONE || right != LineSwipe.NONE

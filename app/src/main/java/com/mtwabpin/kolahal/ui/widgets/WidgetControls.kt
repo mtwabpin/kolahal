@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:01]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -60,8 +60,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -130,7 +130,7 @@ internal fun cardPress(source: InteractionSource): CardPress {
     if (longPress != null) {
         val onLongPress by rememberUpdatedState(longPress)
         val timeout = LocalViewConfiguration.current.longPressTimeoutMillis
-        val haptics = LocalHapticFeedback.current
+        val haptics = currentHaptics()
         LaunchedEffect(source, timeout) {
             // collectLatest: a release or a cancel arrives as the next interaction, and ends the wait.
             source.interactions.collectLatest { interaction ->
@@ -139,7 +139,7 @@ internal fun cardPress(source: InteractionSource): CardPress {
                         press.held = false
                         delay(timeout)
                         press.held = true
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.play(Haptic.PRESS)
                         onLongPress()
                     }
                     // The press ended with no click (the finger left, or another screen opened): there is no click to swallow.

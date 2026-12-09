@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 10:47]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -25,10 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.tty.KeyBarCells
@@ -94,11 +94,11 @@ private fun TtyKeyRow(spec: String, rowHeight: Dp, onKey: (KeyBarKey) -> Unit, o
         KeyBarCells.row(labels, frame.cols, if (fits) shared else cells(SCROLLED_KEY), pressed)
     }
     val height = maxOf(with(density) { rowHeight.roundToPx() }, m.cellH)
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val currentOnKey by rememberUpdatedState(onKey)
     val currentOnText by rememberUpdatedState(onText)
     val press: (Int) -> Unit = { i ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.play(Haptic.KEY)
         val (named, token) = keys[i]
         if (named != null) currentOnKey(named) else currentOnText(token)
     }

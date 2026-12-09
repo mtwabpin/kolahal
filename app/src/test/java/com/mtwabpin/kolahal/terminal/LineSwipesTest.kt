@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 00:55]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -143,6 +143,24 @@ class LineSwipesTest {
         assertEquals(32f, SHORT_SWIPE_DP, 0f)
         // A line narrower than three short ways: the short way is the long one.
         assertEquals(60f, LineSwipe.COPY.limit(180f, density), 0.01f)
+    }
+
+    /** Letting go acts past the limit of the side's action, on a side that does something on the line: where the threshold is felt. */
+    @Test
+    fun aSwipeActsPastItsLimit() {
+        val s = LineSwipes.DEFAULT
+        val width = 1080f
+        val density = 2.625f
+        val short = SHORT_SWIPE_DP * density
+        // Copy, to the right: past the short way, not at it.
+        assertFalse(s.acts(short, width, density) { true })
+        assertTrue(s.acts(short + 1f, width, density) { true })
+        // Delete, to the left: past a third of the width.
+        assertFalse(s.acts(-200f, width, density) { true })
+        assertTrue(s.acts(-361f, width, density) { true })
+        // A side that does nothing there never acts, nor does a line that hasn't moved.
+        assertFalse(s.acts(-500f, width, density) { it != DELETE })
+        assertFalse(s.acts(0f, width, density) { true })
     }
 
     @Test

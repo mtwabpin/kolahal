@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -68,12 +68,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -90,8 +88,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.terminal.tty.SelectorCells
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.TtyGrid
@@ -362,7 +362,7 @@ fun AppSelector(
 
     /** The list's position (like [SelectorState.listY]) while it glides to a new letter's apps. */
     val glider = remember { Animatable(0f) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val density = LocalDensity.current
     val launch by rememberUpdatedState(onLaunch)
     val longPress by rememberUpdatedState(onLongPress)
@@ -1042,7 +1042,7 @@ fun AppSelector(
                                 val section = if (f >= 0) list[f].sectionIndex else onLetter
                                 if (!byLetter) state.letter = section
                                 // Haptic feedback for where the finger is:
-                                // - a switch between the letters and the list;
+                                // - into the list, where lifting launches, a threshold; back to the letters, out of it;
                                 // - a firm tick per letter along the edge;
                                 // - a light tick per app in the list.
                                 when (SelectorMath.feel(
@@ -1054,16 +1054,16 @@ fun AppSelector(
                                     lastSection,
                                     aiming && !selecting
                                 )) {
-                                    SelectorMath.Feel.SWITCH -> haptics.performHapticFeedback(
-                                        HapticFeedbackType.GestureThresholdActivate
+                                    SelectorMath.Feel.SWITCH -> haptics.play(
+                                        if (selecting) Haptic.THRESHOLD else Haptic.UNTHRESHOLD
                                     )
 
-                                    SelectorMath.Feel.APP -> haptics.performHapticFeedback(
-                                        HapticFeedbackType.SegmentFrequentTick
+                                    SelectorMath.Feel.APP -> haptics.play(
+                                        Haptic.FREQUENT_STEP
                                     )
 
-                                    SelectorMath.Feel.LETTER -> haptics.performHapticFeedback(
-                                        HapticFeedbackType.SegmentTick
+                                    SelectorMath.Feel.LETTER -> haptics.play(
+                                        Haptic.STEP
                                     )
 
                                     SelectorMath.Feel.NONE -> Unit
@@ -1087,7 +1087,8 @@ fun AppSelector(
                                     edge
                                 )
                                 if (far != state.far) {
-                                    if (far) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                    // Past the far side's threshold, and back under it while still in the list.
+                                    if (far || selecting) haptics.play(if (far) Haptic.THRESHOLD else Haptic.UNTHRESHOLD)
                                     state.far = far
                                 }
                                 // The held row fills while the hold counts, and the app launches when the row is
@@ -1160,7 +1161,7 @@ fun AppSelector(
                                         if (holding && t - rowSince >= SelectorMath.HOLD_MS) {
                                             // Held still on a row until its fill is full: the app launches, as if the finger lifted.
                                             val app = list[focus].item
-                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            haptics.play(Haptic.DONE)
                                             state.close()
                                             launch(app)
                                             break
@@ -1184,7 +1185,7 @@ fun AppSelector(
                                             val far = state.far
                                             state.close()
                                             if (far) {
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                haptics.play(Haptic.PRESS)
                                                 longPress(app)
                                             } else {
                                                 launch(app)

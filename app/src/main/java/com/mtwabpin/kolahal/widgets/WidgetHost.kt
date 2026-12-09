@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:43]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -17,11 +17,12 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.SizeF
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.Haptics
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.control.MediaRepository
@@ -1339,7 +1340,7 @@ class KolahalWidgetView(context: Context) : AppWidgetHostView(context) {
     private val check = Runnable {
         if (onLongPress != null) {
             longPressed = true
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            Haptics(this).play(Haptic.PRESS)
             onLongPress?.invoke()
         }
     }

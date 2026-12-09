@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -38,15 +38,15 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.ui.theme.Term
 
@@ -110,13 +110,13 @@ private fun KeyRow(
         spec.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             .map { token -> KeyBarKey.of(token) to token }
     }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     // Read the callbacks through updated state. A key's gesture handler below lives longer than the
     // composition that created it.
     val currentOnKey by rememberUpdatedState(onKey)
     val currentOnText by rememberUpdatedState(onText)
     val press: (KeyBarKey?, String) -> Unit = { named, token ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.play(Haptic.KEY)
         if (named != null) currentOnKey(named) else currentOnText(token)
     }
     val bar = Modifier

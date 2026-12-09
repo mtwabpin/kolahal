@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -348,7 +348,7 @@ internal fun WidgetCard(
         } else if (held != null) {
             // No tap of its own (Todos, Shortcuts with buttons): a tap that misses a row or a button
             // does nothing, and the long-press still arranges the widgets, or opens the card's menu.
-            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            val haptics = com.mtwabpin.kolahal.currentHaptics()
             val longPress: () -> Unit = held
             Modifier
                 .semantics(mergeDescendants = true) {
@@ -356,7 +356,7 @@ internal fun WidgetCard(
                 }
                 .pointerInput(longPress) {
                     detectTapGestures(onLongPress = {
-                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        haptics.play(com.mtwabpin.kolahal.Haptic.PRESS)
                         longPress()
                     })
                 }

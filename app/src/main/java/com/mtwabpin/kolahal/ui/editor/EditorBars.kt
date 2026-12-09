@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -47,7 +47,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,7 +54,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -68,7 +66,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -127,7 +127,7 @@ internal fun EditorFab(action: EditorAction, expanded: Boolean, modifier: Modifi
     val interactions = remember { MutableInteractionSource() }
     var longPressed by remember { mutableStateOf(false) }
     val longClick by rememberUpdatedState(action.onLongClick)
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val longPressTime = LocalViewConfiguration.current.longPressTimeoutMillis
     if (action.onLongClick != null) {
         LaunchedEffect(interactions) {
@@ -137,7 +137,7 @@ internal fun EditorFab(action: EditorAction, expanded: Boolean, modifier: Modifi
                 longPressed = false
                 delay(longPressTime)
                 longPressed = true
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptics.play(Haptic.PRESS)
                 longClick?.invoke()
             }
         }

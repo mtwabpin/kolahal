@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -35,10 +35,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -52,7 +50,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
@@ -175,7 +175,7 @@ internal fun ItemRow(
     // How far the row is pulled, in the screen's pixels as the finger moves: more than 0 to the right.
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     // While the row moves back after a swipe: the item as the row showed it as the finger lifted. The
     // change is asked for then, and the list may have it before the row is back; the strip and the row
     // go on showing what was swiped until the row is in its place. A tap on the row in that time (it
@@ -247,10 +247,13 @@ internal fun ItemRow(
                 // The pull is in the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
                 .absoluteOffset { IntOffset(pull.value.roundToInt(), 0) }
                 .pointerInput(Unit) {
+                    // Whether letting go now acts: a threshold as the row passes the short way, and back under it.
+                    var armed = false
                     detectLineSwipe(
                         takes = { true },
                         onDragEnd = {
                             scope.launch {
+                                armed = false
                                 val p = pull.value
                                 // Past the short way it acts, and the row springs back: it never slides away.
                                 val acts = abs(p) >= short
@@ -262,7 +265,7 @@ internal fun ItemRow(
                                 val saving = p < 0f
                                 val hold = if (acts) Held(shown) else null
                                 if (hold != null) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptics.play(Haptic.DONE)
                                     held = hold
                                     if (saving) setSaved(!hold.item.saved) else setRead(!hold.item.read)
                                 }
@@ -276,8 +279,18 @@ internal fun ItemRow(
                                 }
                             }
                         },
-                        onDragCancel = { scope.launch { pull.animateTo(0f) } },
-                    ) { dx -> scope.launch { pull.snapTo(pull.value + dx) } }
+                        onDragCancel = {
+                            scope.launch {
+                                armed = false
+                                pull.animateTo(0f)
+                            }
+                        },
+                    ) { dx ->
+                        scope.launch {
+                            pull.snapTo(pull.value + dx)
+                            armed = haptics.cross(armed, abs(pull.value) >= short)
+                        }
+                    }
                 },
             // The larger card's picture spans the row. Read on the page, it stays the larger card, and
             // its title shows it is read, as a read row's does.

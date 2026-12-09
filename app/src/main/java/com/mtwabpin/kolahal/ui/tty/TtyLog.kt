@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 00:55]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -35,12 +35,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -57,9 +55,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
@@ -612,7 +612,7 @@ private fun TtyLineRow(
     val block = line.block
     val entry = line.model.entry
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val swipe = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf<Target?>(null) }
@@ -648,11 +648,14 @@ private fun TtyLineRow(
             .then(if (!swipes.any) Modifier else Modifier.pointerInput(entry.id, swipes) {
                 // Only a side that does something on this line takes the drag; any other goes to the pager.
                 fun does(act: LineSwipe) = currentCalls.swipeDoes(current.model.entry, act)
+                // Whether letting go now acts: a threshold as the line passes that point, and back under it.
+                var armed = false
                 detectLineSwipe(
                     takes = { dx -> swipes.takes(dx, ::does) },
                     onDragEnd = {
                         val width = size.width
                         scope.launch {
+                            armed = false
                             val s = swipe.value
                             val e = current.model.entry
                             val does = swipes.toward(s)
@@ -660,24 +663,32 @@ private fun TtyLineRow(
                             when {
                                 abs(s) <= limit || !currentCalls.swipeDoes(e, does) -> swipe.animateTo(0f)
                                 does == LineSwipe.DELETE -> {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptics.play(Haptic.DONE)
                                     // The line slides out of sight the way it was swiped.
                                     swipe.animateTo(sign(s) * width)
                                     currentCalls.onSwipe(e, does)
                                 }
 
                                 else -> {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptics.play(Haptic.DONE)
                                     currentCalls.onSwipe(e, does)
                                     swipe.animateTo(0f)
                                 }
                             }
                         }
                     },
-                    onDragCancel = { scope.launch { swipe.animateTo(0f) } },
+                    onDragCancel = {
+                        scope.launch {
+                            armed = false
+                            swipe.animateTo(0f)
+                        }
+                    },
                 ) { dx ->
                     // A side that does nothing on the line keeps it from moving that way.
-                    scope.launch { swipe.snapTo(swipes.reach(swipe.value + dx, ::does)) }
+                    scope.launch {
+                        swipe.snapTo(swipes.reach(swipe.value + dx, ::does))
+                        armed = haptics.cross(armed, swipes.acts(swipe.value, size.width.toFloat(), 1.dp.toPx(), ::does))
+                    }
                 }
             })
             .pointerInput(entry.id, m, originX, slop) {
@@ -693,7 +704,7 @@ private fun TtyLineRow(
                         pressed = null
                     },
                     onLongPress = { o ->
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.play(Haptic.PRESS)
                         currentCalls.longPress(current, targetAt(o))
                     },
                     onTap = { o -> currentCalls.tap(current, targetAt(o)) },

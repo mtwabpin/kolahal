@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:18]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -79,7 +79,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -94,7 +93,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -110,8 +108,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.WidgetsStart
@@ -598,15 +598,16 @@ fun WidgetsScreen(
                 else ArrangeFrame.turnSlot(pager.currentPage, heldStep, slots)
             }
         }
-        val haptics = LocalHapticFeedback.current
-        // A light tick as a held widget comes over a page beside the frame; as the pager turns to it, the buzz of a
-        // long-press, which every phone gives (the newer kinds, as a swipe's threshold, are silent on some), so the turn
-        // is felt as well as seen.
-        LaunchedEffect(dropPage != null) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        val haptics = currentHaptics()
+        // A threshold as a held widget comes over a page beside the frame, where a drop moves it, and back under it as it
+        // moves off while still held; a step as the pager turns to it, so the turn is felt as well as seen.
+        LaunchedEffect(dropPage != null) {
+            if (dropPage != null) haptics.play(Haptic.THRESHOLD) else if (dragged != null) haptics.play(Haptic.UNTHRESHOLD)
+        }
         LaunchedEffect(turnTo) {
             val to = turnTo ?: return@LaunchedEffect
             delay(ArrangeFrame.TURN_MS)
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.play(Haptic.STEP)
             // In the screen's scope: the turn goes on after this waits again for the next one.
             scope.launch {
                 if (dragged == null) return@launch
@@ -626,6 +627,7 @@ fun WidgetsScreen(
         // is, from whichever page it came ([Dragged.landing]). Over the card that adds a page nothing moves.
         // Undo puts back every page as it was when it was lifted.
         fun letGo(d: Dragged) {
+            haptics.play(Haptic.DROP)
             val w = widgets.widgets.value.firstOrNull { it.key == d.key }
             val onRemove = removeAt.contains(d.window)
             val to = dropPage?.let { pages.getOrNull(it) }?.location

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -68,13 +68,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -87,8 +85,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.feeds.FeedInfo
@@ -397,7 +397,7 @@ private fun FeedListPage(
     // The feed being dragged, and its offset from the position where the list lays it out.
     var dragging by remember { mutableStateOf<Long?>(null) }
     val offset = remember { mutableFloatStateOf(0f) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
 
     fun shownIds(): List<Long> = arranged(latestFeeds, order).orEmpty().map { it.id }
 
@@ -448,7 +448,7 @@ private fun FeedListPage(
         if (to < 0) return
         order = ids.toMutableList().apply { add(to, removeAt(from)) }
         offset.floatValue += item.offset - under.offset
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        haptics.play(Haptic.STEP)
     }
 
     // While a feed is held near the top or bottom of the list, the list scrolls.
@@ -521,14 +521,17 @@ private fun FeedListPage(
                 order = ids
                 dragging = key
                 offset.floatValue = first.position.y - down.position.y
-                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                haptics.play(Haptic.LIFT)
                 var last = first.position.y
                 try {
                     follow()
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
+                        if (!change.pressed) {
+                            haptics.play(Haptic.DROP)
+                            break
+                        }
                         offset.floatValue += change.position.y - last
                         last = change.position.y
                         change.consume()

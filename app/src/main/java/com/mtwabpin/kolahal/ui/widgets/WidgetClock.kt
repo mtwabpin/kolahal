@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -54,12 +54,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,6 +71,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -556,7 +556,7 @@ private fun DayStrips(
     val ring = colors.card
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val longPress = LocalCardLongPress.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     val pick by rememberUpdatedState(onPick)
     val picked by rememberUpdatedState(picking)
     val lineAt by rememberUpdatedState(at)
@@ -564,7 +564,7 @@ private fun DayStrips(
         detectTapGestures(
             onLongPress = longPress?.let { press ->
                 { _: Offset ->
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.play(Haptic.PRESS)
                     press()
                 }
             },
@@ -583,7 +583,7 @@ private fun DayStrips(
             val h = WidgetWords.pickedHourAt(x, size.width.toFloat(), rtl)
             if (h == shown) return
             shown = h
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            haptics.play(Haptic.FREQUENT_STEP)
             pick?.invoke(h)
         }
         detectHorizontalDragGestures(

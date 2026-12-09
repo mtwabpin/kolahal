@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import com.mtwabpin.kolahal.Haptic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,9 +14,14 @@ class HapticsLabTest {
     @Test
     fun theRowsAreTheKindsKolahalUsesThenTheOthers() {
         assertEquals(
-            listOf("LONG_PRESS", "SEGMENT_TICK", "SEGMENT_FREQUENT_TICK", "GESTURE_THRESHOLD_ACTIVATE", "TEXT_HANDLE_MOVE", "CONFIRM"),
+            listOf(
+                "LONG_PRESS", "DRAG_START", "GESTURE_END", "GESTURE_THRESHOLD_ACTIVATE", "GESTURE_THRESHOLD_DEACTIVATE",
+                "CONFIRM", "SEGMENT_TICK", "SEGMENT_FREQUENT_TICK", "KEYBOARD_TAP / KEYBOARD_PRESS",
+            ),
             HapticsLab.USED.map { it.name },
         )
+        // The kinds Kolahal's moments play, each once, in their order.
+        assertEquals(Haptic.entries.map { it.kind }, HapticsLab.USED.map { it.constant })
         assertTrue(HapticsLab.USED.all { !it.use.isNullOrBlank() })
         assertTrue(HapticsLab.OTHERS.all { it.use == null })
         // Each row once, each value once (KEYBOARD_PRESS shares KEYBOARD_TAP's row).

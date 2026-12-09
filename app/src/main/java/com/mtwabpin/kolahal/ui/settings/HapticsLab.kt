@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -27,31 +27,31 @@ internal object HapticsLab {
     /** A group of [answers] under a [title]. */
     class Section(val title: String, val answers: List<Answer>)
 
-    /** The kinds Kolahal plays (Compose's `HapticFeedbackType`, through `HapticFeedbackConstantsCompat`), in that order. */
+    /** The kinds Kolahal plays ([com.mtwabpin.kolahal.Haptic], through `HapticFeedbackConstantsCompat`), in its order. */
     val USED = listOf(
-        Kind("LONG_PRESS", HapticFeedbackConstants.LONG_PRESS, 3, "Long-press: a line's actions, lifting a widget, editor menus"),
-        Kind("SEGMENT_TICK", HapticFeedbackConstants.SEGMENT_TICK, 34, "Tick: app selector letters, grid steps, moving a row"),
+        Kind("LONG_PRESS", HapticFeedbackConstants.LONG_PRESS, 3, "Long-press: a line's or a card's actions, Arrange widgets, editor menus"),
+        Kind("DRAG_START", HapticFeedbackConstants.DRAG_START, 34, "Lift: a widget, a row by its handle"),
+        Kind("GESTURE_END", HapticFeedbackConstants.GESTURE_END, 30, "Drop: a lifted widget or row let go"),
+        Kind("GESTURE_THRESHOLD_ACTIVATE", HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE, 34, "Threshold: a swipe that will act, app selector's list and far side, a side page"),
+        Kind("GESTURE_THRESHOLD_DEACTIVATE", HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE, 34, "Back under a threshold before letting go"),
+        Kind("CONFIRM", HapticFeedbackConstants.CONFIRM, 30, "Done: a swipe's action, an app launched by holding still in the app selector"),
+        Kind("SEGMENT_TICK", HapticFeedbackConstants.SEGMENT_TICK, 34, "Tick: app selector letters, grid steps, moving a row, a page turn"),
         Kind("SEGMENT_FREQUENT_TICK", HapticFeedbackConstants.SEGMENT_FREQUENT_TICK, 34, "Light tick: app selector apps, the clock's hours"),
-        Kind("GESTURE_THRESHOLD_ACTIVATE", HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE, 34, "Threshold: picking up a row to move, app selector switches"),
-        Kind("TEXT_HANDLE_MOVE", HapticFeedbackConstants.TEXT_HANDLE_MOVE, 27, "Key: the key bar's keys"),
-        Kind("CONFIRM", HapticFeedbackConstants.CONFIRM, 30, "Confirm: an app launched by holding still in the app selector"),
+        // KEYBOARD_PRESS (API 27) has the same value as KEYBOARD_TAP.
+        Kind("KEYBOARD_TAP / KEYBOARD_PRESS", HapticFeedbackConstants.KEYBOARD_TAP, 8, "Key: the key bar's keys"),
     )
 
     /** The other platform kinds worth trying. NO_HAPTICS is a control: it should play nothing. */
     val OTHERS = listOf(
         Kind("CLOCK_TICK", HapticFeedbackConstants.CLOCK_TICK, 21),
         Kind("VIRTUAL_KEY", HapticFeedbackConstants.VIRTUAL_KEY, 5),
-        // KEYBOARD_PRESS (API 27) has the same value as KEYBOARD_TAP.
-        Kind("KEYBOARD_TAP / KEYBOARD_PRESS", HapticFeedbackConstants.KEYBOARD_TAP, 8),
+        Kind("TEXT_HANDLE_MOVE", HapticFeedbackConstants.TEXT_HANDLE_MOVE, 27),
         Kind("KEYBOARD_RELEASE", HapticFeedbackConstants.KEYBOARD_RELEASE, 27),
         Kind("CONTEXT_CLICK", HapticFeedbackConstants.CONTEXT_CLICK, 23),
         Kind("REJECT", HapticFeedbackConstants.REJECT, 30),
         Kind("GESTURE_START", HapticFeedbackConstants.GESTURE_START, 30),
-        Kind("GESTURE_END", HapticFeedbackConstants.GESTURE_END, 30),
-        Kind("GESTURE_THRESHOLD_DEACTIVATE", HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE, 34),
         Kind("TOGGLE_ON", HapticFeedbackConstants.TOGGLE_ON, 34),
         Kind("TOGGLE_OFF", HapticFeedbackConstants.TOGGLE_OFF, 34),
-        Kind("DRAG_START", HapticFeedbackConstants.DRAG_START, 34),
         Kind("NO_HAPTICS", HapticFeedbackConstants.NO_HAPTICS, 34),
     )
 

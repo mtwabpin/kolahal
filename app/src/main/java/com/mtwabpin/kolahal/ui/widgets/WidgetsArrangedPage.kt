@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:43]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,7 +65,6 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,7 +76,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.widgets.ArrangeUndo
 import com.mtwabpin.kolahal.widgets.CardCorners
@@ -181,7 +181,7 @@ internal fun ArrangedPage(
 ) {
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val haptics = LocalHapticFeedback.current
+    val haptics = currentHaptics()
     var pageWidth by remember { mutableIntStateOf(0) }
     val gapPx = with(density) { WidgetLayout.GAP_DP.dp.roundToPx() }
     val grid = remember(pageWidth, gapPx, density.density, rtl) {
@@ -237,8 +237,8 @@ internal fun ArrangedPage(
     val landing = drop?.let { it.column to it.topDp / rowDp }
     var ticked by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(landing) {
-        if (landing != null && ticked != null && landing != ticked) haptics.performHapticFeedback(
-            HapticFeedbackType.SegmentTick
+        if (landing != null && ticked != null && landing != ticked) haptics.play(
+            Haptic.STEP
         )
         ticked = landing
     }
@@ -340,8 +340,8 @@ internal fun ArrangedPage(
                                         by.y
                                     )
                                 if (span to height != last) {
-                                    if (span != last.first) haptics.performHapticFeedback(
-                                        HapticFeedbackType.SegmentTick
+                                    if (span != last.first) haptics.play(
+                                        Haptic.STEP
                                     )
                                     last = span to height
                                     widgets.resizeTo(chosenNow.key, span, height)
@@ -371,7 +371,7 @@ internal fun ArrangedPage(
                         false
                     } ?: true
                     if (!held) return@awaitEachGesture
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.play(Haptic.LIFT)
                     val from = Offset(g.leftPx(w.column, w.span).toFloat(), g.px(w.topDp))
                     // The rest of the drag is the screen's: it follows the finger above the pager, so the
                     // widget stays held when the pager turns and this page is gone from the frame.

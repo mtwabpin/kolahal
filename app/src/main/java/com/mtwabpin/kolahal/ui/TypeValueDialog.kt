@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 19:38]
+// LAST_UPDATED: [2026-12-10 Thu 01:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -22,14 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -38,6 +36,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import com.mtwabpin.kolahal.Haptic
+import com.mtwabpin.kolahal.currentHaptics
 
 /** The screen reader's action on a number row that opens [TypeValueDialog]. */
 internal const val TYPE_VALUE = "Type a value"
@@ -132,7 +132,7 @@ internal fun <T : Any> TypeValueDialog(
  */
 @Composable
 internal fun rememberHoldToType(onHold: () -> Unit, onTap: (() -> Unit)? = null): Modifier {
-    val haptic = LocalHapticFeedback.current
+    val haptic = currentHaptics()
     val hold by rememberUpdatedState(onHold)
     val tap by rememberUpdatedState(onTap)
     return remember(haptic) {
@@ -140,7 +140,7 @@ internal fun rememberHoldToType(onHold: () -> Unit, onTap: (() -> Unit)? = null)
             detectTapGestures(
                 onTap = { tap?.invoke() },
                 onLongPress = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.play(Haptic.PRESS)
                     hold()
                 },
             )
