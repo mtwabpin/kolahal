@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -80,7 +80,7 @@ class HomePagesTest {
         )
             .edit().putBoolean("intro_shown", true).commit()
         config.set(Keys.WIDGETS_SHOW, "on")
-        config.set(Keys.WIDGETS_START, "on")
+        config.set(Keys.WIDGETS_START, "widgets")
         config.set(Keys.SELECTOR_RAIL, "on")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel
@@ -113,7 +113,7 @@ class HomePagesTest {
             // widgets.start keeps its value, for when the selector is back.
             config.reset(Keys.SELECTOR_RAIL)
             waitFor(shown = false)
-            assertEquals(true, config[Keys.WIDGETS_START])
+            assertEquals("widgets", config[Keys.WIDGETS_START])
             config.set(Keys.SELECTOR_RAIL, "on")
             waitFor(shown = true)
             // Off again: home is the log, and the strip is gone with the widgets page.
@@ -175,7 +175,7 @@ class HomePagesTest {
         )
             .edit().putBoolean("intro_shown", true).commit()
         config.set(Keys.WIDGETS_SHOW, "on")
-        config.set(Keys.WIDGETS_START, "on")
+        config.set(Keys.WIDGETS_START, "widgets")
         config.set(Keys.SELECTOR_RAIL, "on")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel

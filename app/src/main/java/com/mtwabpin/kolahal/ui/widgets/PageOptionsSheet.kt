@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:52]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,12 +18,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -74,6 +77,9 @@ internal const val BACKGROUND = "Background"
  * - Background: None, then each shader that can be one ([PageBackgrounds.choices]), as small rounded
  *   previews in a row that scrolls sideways. A tap sets it at once ([onBackground]), so the frame shows
  *   it behind the cards; the one the page has has a ring in the accent. One choice for a screen reader.
+ * - Home opens here: a switch, on when home opens on this page ([startsHere], widgets.start).
+ *   [onStartHere] sets it to this page, or to the log. It needs the app selector ([canStart]): without
+ *   it the switch is off and says so.
  * - Remove page, for any page but page 1 ([onRemove]). A page with widgets ([count] of them) asks
  *   first: they move to page 1.
  */
@@ -86,6 +92,9 @@ internal fun PageOptionsSheet(
     onRename: (String) -> Unit,
     onBackground: (String?) -> Unit,
     onRemove: () -> Unit,
+    startsHere: Boolean = false,
+    canStart: Boolean = true,
+    onStartHere: (Boolean) -> Unit = {},
 ) {
     val title = WidgetPages.title(pages, index)
     val stored = pages.getOrNull(index)?.name.orEmpty()
@@ -166,6 +175,7 @@ internal fun PageOptionsSheet(
                 .semantics { heading() },
         )
         BackgroundStrip(rememberPageBackground(pages.getOrNull(index)), onBackground)
+        StartSwitch(startsHere && canStart, canStart, onStartHere)
         if (index > 0) {
             Box(Modifier.padding(top = 8.dp)) {
                 ErrorTextButton(onClick = { if (count > 0) confirm = true else onRemove() }) {
@@ -175,6 +185,38 @@ internal fun PageOptionsSheet(
         }
     }
 }
+
+/**
+ * The page options' "Home opens here" row: a switch, [on] or off, the whole row a 48 dp target. Without
+ * the app selector ([enabled] false) it is off and says what it needs.
+ */
+@Composable
+private fun StartSwitch(on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 4.dp)
+            .testTag(PAGE_START_TAG),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Home opens here", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (enabled) "Home and Back return to this page" else "Needs the app selector: Settings → App selector",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** The tag of the page options' "Home opens here" switch. */
+internal const val PAGE_START_TAG = "page-start"
 
 /** The tag of the page options' Done. */
 internal const val PAGE_OPTIONS_DONE_TAG = "page-options-done"

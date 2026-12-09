@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:52]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
@@ -179,7 +180,8 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   choose.
  * - Under the frame, the page's name is a button that opens the page's options in a sheet
  *   ([PageOptionsSheet]): its name, its background (a shader behind its cards, shown in the frame as
- *   soon as it is picked) and its removal.
+ *   soon as it is picked), whether home opens on it (widgets.start, [WidgetsStart]) and its removal.
+ *   A house before the name marks the page home opens on.
  * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar under the
  *   frame, in the room the frame leaves. Dragging a handle resizes the widget, by columns and 8 dp
  *   steps. A handle's touch target is 48 dp on the screen, however small the page is drawn.
@@ -228,6 +230,9 @@ fun WidgetsScreen(
     var arranging by rememberSaveable { mutableStateOf(widgets.addTo) }
     val pageIndex = WidgetPages.indexOf(pages, arranging).coerceAtLeast(0)
     val location = pages[pageIndex].location
+    // The page home opens on (widgets.start), by its index; null for the log. It needs the app selector.
+    val startIndex = remember(version, pages) { WidgetsStart.index(vm.config[Keys.WIDGETS_START], pages) }
+    val canStart = remember(version) { vm.config[Keys.SELECTOR_RAIL] }
     val title = WidgetPages.title(pages, pageIndex)
     // The shader behind this page's cards, if it has one.
     val backdrop = rememberPageBackground(pages[pageIndex])
@@ -700,6 +705,11 @@ fun WidgetsScreen(
                                 .widthIn(max = 280.dp)
                                 .testTag(PAGE_OPTIONS_TAG),
                         ) {
+                            // Home opens on this page: a small house before its name.
+                            if (startIndex == pageIndex && canStart && !pageOff) {
+                                Icon(painterResource(R.drawable.ic_home), "Home opens here", Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            }
                             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Icon(painterResource(R.drawable.ic_expand_more), "Page options", Modifier.size(ButtonDefaults.IconSize))
@@ -822,12 +832,19 @@ fun WidgetsScreen(
                 onDismiss = { pageOptions = false },
                 onRename = { name -> widgets.renamePage(pageIndex, name) },
                 onRemove = {
+                    // Home opened on it: it opens on page 1 now, and a page added later with its id doesn't take its place.
+                    if (startIndex == pageIndex) vm.setConfig(Keys.WIDGETS_START, WidgetsStart.of(pages[0]))
                     widgets.removePage(at)
                     noUndo()
                     arranging = WidgetLocation.PANEL
                     pageOptions = false
                 },
                 onBackground = { widgets.setPageShader(pageIndex, it) },
+                startsHere = startIndex == pageIndex,
+                canStart = canStart,
+                onStartHere = { on ->
+                    vm.setConfig(Keys.WIDGETS_START, if (on) WidgetsStart.of(pages[pageIndex]) else WidgetsStart.OFF)
+                },
             )
         }
     }

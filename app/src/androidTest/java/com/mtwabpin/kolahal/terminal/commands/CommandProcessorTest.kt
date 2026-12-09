@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -142,21 +142,31 @@ class CommandProcessorTest {
         assertEquals(14, config[Keys.FONT_SIZE])
     }
 
-    /** Home starts on the widgets page only with the app selector on, its way to open apps. */
+    /**
+     * Home starts on a widgets page only with the app selector on, its way to open apps. The page is
+     * typed by its number and stored by its id; "on" names no page.
+     */
     @Test
     fun widgetsStartNeedsTheAppSelector() {
         config.reset(Keys.SELECTOR_RAIL)
         assertEquals(
             listOf("widgets.start needs the app selector\n'config set selector.rail on' turns it on"),
+            run("config set widgets.start 1")
+        )
+        assertEquals("off", config[Keys.WIDGETS_START])
+        run("config set selector.rail on")
+        val pages = com.mtwabpin.kolahal.widgets.WidgetHost.get(context).pages.value
+        assertEquals(
+            listOf("No widgets page 'on'\nType off, a page's number (1 to ${pages.size}) or its name"),
             run("config set widgets.start on")
         )
-        assertFalse(config[Keys.WIDGETS_START])
-        run("config set selector.rail on")
-        assertEquals(listOf("widgets.start = on"), run("config set widgets.start on"))
-        assertTrue(config[Keys.WIDGETS_START])
+        val first = com.mtwabpin.kolahal.widgets.WidgetPages.title(pages, 0)
+        assertEquals(listOf("widgets.start = widgets ($first)"), run("config set widgets.start 1"))
+        assertEquals("widgets", config[Keys.WIDGETS_START])
         // Turning it off needs nothing.
         config.reset(Keys.SELECTOR_RAIL)
         assertEquals(listOf("widgets.start = off"), run("config set widgets.start off"))
+        config.reset(Keys.WIDGETS_START)
     }
 
     /** Names from before 0.3.0 still work in `config`, and say what the setting is called now. */

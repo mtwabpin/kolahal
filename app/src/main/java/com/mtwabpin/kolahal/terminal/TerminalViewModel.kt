@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1918,7 +1918,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The same for the widgets page: its widgets fade out while its app selector is open. */
     val widgetsSelectorFade = androidx.compose.runtime.mutableFloatStateOf(0f)
 
-    /** widgets.start: home opens on the widgets page, and Home and Back return to it. */
+    /** widgets.start: home opens on a widgets page, and Home and Back return to it. */
     private fun widgetsFirst() = Keys.widgetsFirst(config)
 
     /** True when home shows the log page. (The widgets page can be first, see [widgetsFirst].) */

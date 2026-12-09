@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -69,6 +69,9 @@ class HomeOrder(val entries: List<HomeEntry>) {
     companion object {
         /** A widgets page's id: `widgets` for page 1, `widgets:3` for the page at `panel:3`. */
         fun idOf(location: String): String = WIDGETS + location.removePrefix(WidgetLocation.PANEL)
+
+        /** Whether [id] can be a widgets page's: `widgets`, `widgets:3`. */
+        fun isWidgetsId(id: String): Boolean = locationOf(id) != null
 
         /** The location of the widgets page with [id], or null when [id] can't be a widgets page's. */
         private fun locationOf(id: String): String? =

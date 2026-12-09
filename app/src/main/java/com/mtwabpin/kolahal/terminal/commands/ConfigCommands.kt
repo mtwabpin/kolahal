@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,12 +13,14 @@ import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.MaterialYou
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.ScreenSaver
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.widgets.WidgetHost
+import com.mtwabpin.kolahal.widgets.WidgetPages
 
 /** The `config` / `set`, `theme` and `font` commands. Like the other command groups, they live outside [CommandProcessor]. */
 class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGroup(context) {
@@ -131,8 +133,15 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         // `config set keybar.row2 ""` sets an empty text, for settings whose help allows one.
         if (key is ConfigKey.Text && (value == "\"\"" || value == "''")) value = ""
         else if (value.isBlank()) return error("${key.key} = ${conf.display(key)}  (${hint(key)})")
-        // Home can start on the widgets page only with the app selector on: there it is the way to open apps.
-        if (key == Keys.WIDGETS_START && Keys.WIDGETS_START.parse(value) == true && !conf[Keys.SELECTOR_RAIL]) {
+        // widgets.start takes a page's number or name, and stores the page's id, which stays with it.
+        if (key == Keys.WIDGETS_START) {
+            val pages = WidgetHost.get(context).pages.value
+            value = WidgetsStart.typed(value, pages) ?: return error(
+                "No widgets page '$value'\nType off, a page's number (1 to ${pages.size}) or its name",
+            )
+        }
+        // Home can start on a widgets page only with the app selector on: there it is the way to open apps.
+        if (key == Keys.WIDGETS_START && value != WidgetsStart.OFF && !conf[Keys.SELECTOR_RAIL]) {
             return error(
                 "widgets.start needs the app selector\n'config set selector.rail on' turns it on",
                 LogContext.of(LogContext.COPY to "config set selector.rail on"),
@@ -169,6 +178,10 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
         val tty = HomeStyles.ttyNow(conf)
         val note = when {
             key == Keys.SCREEN_SAVER -> ScreenSaver.note(conf[Keys.SCREEN_SAVER], tty)
+            // The page's name or number, beside its id.
+            key == Keys.WIDGETS_START -> WidgetHost.get(context).pages.value.let { pages ->
+                WidgetsStart.index(conf[Keys.WIDGETS_START], pages)?.let { WidgetPages.title(pages, it) }
+            }
             !HomeStyles.applies(key, tty) -> "does nothing in the tty style"
             else -> null
         }

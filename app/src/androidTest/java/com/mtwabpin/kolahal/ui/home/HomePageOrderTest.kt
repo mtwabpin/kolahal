@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -147,11 +147,11 @@ class HomePageOrderTest {
         }
     }
 
-    /** With widgets.start, Home returns to widgets page 1 wherever the order puts it. */
+    /** With widgets.start on page 1, Home returns to it wherever the order puts it. */
     @Test
     fun homeReturnsToWidgetsPageOneWhereverItIs() {
         config.set(Keys.WIDGETS_SHOW, "on")
-        config.set(Keys.WIDGETS_START, "on")
+        config.set(Keys.WIDGETS_START, "widgets")
         config.set(Keys.SELECTOR_RAIL, "on")
         config.set(Keys.HOME_PAGES, "log,widgets")
         val (scenario, vm) = start()
@@ -163,6 +163,38 @@ class HomePageOrderTest {
             waitForNeighbors(null, "Widgets")
             instrumentation.runOnMainSync { vm.onHomePressed() }
             waitForTag("widgets-page")
+        }
+    }
+
+    /**
+     * With widgets.start set to page 2 by its number, home opens on page 2, wherever the order puts it,
+     * and Home returns to it. The page keeps it when renamed; removed, home opens on page 1.
+     */
+    @Test
+    fun homeOpensOnTheChosenPageAndReturnsToIt() {
+        config.set(Keys.WIDGETS_SHOW, "on")
+        config.set(Keys.SELECTOR_RAIL, "on")
+        val t = TestWidgets()
+        try {
+            val second = t.host.addPage()!!
+            config.set(Keys.HOME_PAGES, "log,widgets,${HomeOrder.idOf(second)}")
+            val (scenario, vm) = start()
+            scenario.use {
+                instrumentation.runOnMainSync { vm.runCommand("config set widgets.start 2") }
+                assertEquals(HomeOrder.idOf(second), config[Keys.WIDGETS_START])
+                waitForTag("widgets-page-2")
+                compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageLeft)
+                waitForTag("widgets-page")
+                instrumentation.runOnMainSync { vm.onHomePressed() }
+                waitForTag("widgets-page-2")
+                t.host.renamePage(1, "Travel")
+                assertEquals(HomeOrder.idOf(second), config[Keys.WIDGETS_START])
+                t.host.removePage(second)
+                instrumentation.runOnMainSync { vm.onHomePressed() }
+                waitForTag("widgets-page")
+            }
+        } finally {
+            t.close()
         }
     }
 

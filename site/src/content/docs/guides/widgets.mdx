@@ -82,12 +82,17 @@ When the [app selector](/getting-started/parts/#app-selector) is on (`selector.r
 too. Its strip is in the same place and uses the same settings as on the log. Its list uses the whole page,
 and while it is open, the widgets fade out behind it.
 
-You can make home open on the widgets page. It needs the [app selector](/getting-started/parts/#app-selector)
+You can make home open on a widgets page. It needs the [app selector](/getting-started/parts/#app-selector)
 first: there it is your way to open apps. Turn it on in **Settings → App selector** (`selector.rail`), then
-**Settings → Widgets → Start on the widgets page** (`widgets.start`). Then:
+pick the page in **Settings → Widgets → Start on a widgets page** (`widgets.start`). You can also turn on
+**Home opens here** in a page's options in [Arrange widgets](#arrange-and-resize), or run
+`config widgets.start 2` (a page's number or name; `off` for the log). Then:
 
-- Back and Home take you to the widgets page. Swipe sideways to reach the log.
-- If you turn the app selector off, home opens on the log again. Turn the selector back on and home opens on the widgets page again.
+- Back and Home take you to that page. Swipe sideways to reach the log.
+- The page keeps it when you rename it or move it in [Page order](#page-order). If you remove it, home
+  opens on page 1.
+- In Arrange widgets, a house shows before that page's name.
+- If you turn the app selector off, home opens on the log again. Turn the selector back on and home opens on that page again.
 - If you type on a hardware keyboard, Kolahal switches to the log and puts the text in the prompt.
 - **Open the keyboard on Home** opens the keyboard when you reach the log.
 
@@ -98,7 +103,7 @@ unless [Page order](#page-order) puts them elsewhere. Add a page in [Arrange wid
 past the last page and tap **Add page**.
 
 - A swipe goes one page at a time. Back or Home goes from any page straight to the log, in one step.
-  With `widgets.start`, page 1 is the one home opens on, and Back and Home go there.
+  With `widgets.start`, Back and Home go to the page home opens on instead.
 - Each page scrolls up and down on its own.
 - The top of each page shows its name, and its marks show which of home's pages you are on. It
   stays in place while you swipe. The log shows nothing new.
@@ -116,7 +121,7 @@ past the last page and tap **Add page**.
 page by its name, and the [Assistant](/guides/assistant/) when it is on. Drag a page by its handle
 to move it. The change applies at once. With TalkBack, each page has **Move up** and **Move down**.
 
-- Home still opens on the log, or on widgets page 1 with `widgets.start`, wherever that page now is.
+- Home still opens on the log, or on the widgets page chosen with `widgets.start`, wherever that page now is.
   Back and Home return to it.
 - `widget page 2` turns to page 2 wherever it is, and a widget's tap that prints in the log turns to the log.
 - A page you add later, or the Assistant turned on later, goes next to its neighbor: a new widgets
@@ -441,7 +446,8 @@ you came from; swipe sideways, or tap a page at the edge, to arrange another pag
 - **Add widget** (**+**), in the bar at the bottom, adds a widget to the page you are arranging.
 - **Done**, in the bar at the bottom, closes the screen, as Back does.
 - **Tap the page's name** under the frame for its options: its name, its
-  [background](#a-pages-background), and **Remove page**. Its widgets move to page 1, under what is
+  [background](#a-pages-background), **Home opens here** (see [above](#the-widgets-page)), and
+  **Remove page**. Its widgets move to page 1, under what is
   there; Kolahal asks first. Page 1 stays. **Done** closes the options.
 
 A page with no widgets says so. An empty page stays until you remove it.

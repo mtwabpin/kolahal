@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:00]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -52,6 +53,7 @@ import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -1044,6 +1046,37 @@ class WidgetsScreenTest {
         compose.waitFor("the page still has a shader") { widgets.pages.value[index].shader == null }
         compose.onNodeWithTag("background-none").assertIsSelected()
         compose.onNodeWithTag(FRAME_SHADER_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /**
+     * The page options' Home opens here: on, home opens on this page (widgets.start is its id) and its name
+     * under the frame has a house; off, home opens on the log. Without the app selector it can't be turned on.
+     */
+    @Test
+    fun homeOpensHereChoosesThePageHomeOpensOn() {
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        widgets.addTo = second!!
+        try {
+            config.reset(Keys.SELECTOR_RAIL)
+            show()
+            compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+            compose.onNodeWithTag(PAGE_START_TAG).assertIsOff().assertIsNotEnabled()
+            compose.onNodeWithText("Needs the app selector", substring = true).assertExists()
+            config.set(Keys.SELECTOR_RAIL, "on")
+            compose.onNodeWithTag(PAGE_START_TAG).assertIsEnabled().performClick()
+            compose.waitFor("home doesn't open on page 2") { config[Keys.WIDGETS_START] == WidgetsStart.of(widgets.pages.value[1]) }
+            compose.onNodeWithTag(PAGE_START_TAG).assertIsOn()
+            compose.onNodeWithTag(PAGE_OPTIONS_DONE_TAG).performClick()
+            compose.onNode(hasTestTag(PAGE_OPTIONS_TAG) and hasContentDescription("Home opens here", substring = true)).assertExists()
+            compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+            compose.onNodeWithTag(PAGE_START_TAG).performClick()
+            compose.waitFor("home still opens on page 2") { config[Keys.WIDGETS_START] == WidgetsStart.OFF }
+            compose.onNodeWithTag(PAGE_START_TAG).assertIsOff()
+        } finally {
+            config.reset(Keys.WIDGETS_START)
+            config.reset(Keys.SELECTOR_RAIL)
+        }
     }
 
     /** Back puts the toolbar away before it leaves the screen. */

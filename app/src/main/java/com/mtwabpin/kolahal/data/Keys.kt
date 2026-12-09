@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-09 Wed 16:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -918,19 +918,20 @@ object Keys {
         "The order of home's pages from the left: log, widgets (page 1), widgets:2 and on (later pages) and assistant, separated by commas.\nEmpty: the Assistant, the widgets pages from the last to page 1, then the log.\nA page left out goes where that order puts it",
         HomeOrder::parse,
     )
-    val WIDGETS_START = ConfigKey.Bool(
+    val WIDGETS_START = ConfigKey.Text(
         "widgets.start",
-        false,
-        "Start on widgets page 1: home opens on it, and Home and Back return to it. Swipe sideways for the log.\nNeeds the app selector (selector.rail)"
+        WidgetsStart.OFF,
+        "The widgets page home opens on, by its number or name: config widgets.start 2. Home and Back return to it.\nOff: home opens on the log. If that page is removed, page 1.\nNeeds the app selector (selector.rail)",
+        WidgetsStart::parse,
     )
 
     /**
-     * Whether home starts on the widgets page: widgets.start, with the widgets page on, and the app
-     * selector on. Without the selector, that page would have no way to open an app, so home starts on
-     * the log; widgets.start keeps its value for when the selector is back.
+     * Whether home starts on a widgets page: widgets.start names one ([WidgetsStart]), with the widgets
+     * pages on, and the app selector on. Without the selector, that page would have no way to open an
+     * app, so home starts on the log; widgets.start keeps its value for when the selector is back.
      */
     fun widgetsFirst(c: Config): Boolean =
-        c[WIDGETS_START] && c[WIDGETS_SHOW] && c[SELECTOR_RAIL]
+        c[WIDGETS_START] != WidgetsStart.OFF && c[WIDGETS_SHOW] && c[SELECTOR_RAIL]
 
     val WIDGETS_WALLPAPER = ConfigKey.Num(
         "widgets.wallpaper",
@@ -1270,11 +1271,15 @@ object Keys {
     /** `screen.bars`'s values until 0.5.17, as `screen.hide-bars` says them. */
     private val OLD_BARS = mapOf("show" to "none", "hide" to "status", "immersive" to "both")
 
+    /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */
+    private val OLD_START = mapOf("on" to "widgets", "true" to "widgets", "yes" to "widgets", "1" to "widgets", "off" to "off", "false" to "off", "no" to "off", "0" to "off")
+
     /**
      * Saved settings ([saved]: name to raw value), moved to today's names.
      * - A value already saved under the new name wins.
      * - Settings that were removed ([REMOVED]) are left out.
      * - The old swipe-up switch (off by default, with `apps` as its action) is merged into `gesture.swipe-up`.
+     * - `widgets.start` on or off, from when it was a switch, is page 1 (`widgets`) or `off`.
      */
     fun migrate(saved: Map<String, String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
@@ -1282,8 +1287,13 @@ object Keys {
             if (name in REMOVED) continue
             val new = RENAMED[name] ?: name
             if (new != name && new in saved) continue
-            // The bars' setting changed its values with its name: what was hidden stays hidden.
-            out[new] = if (new == SCREEN_HIDE_BARS.key) OLD_BARS[value] ?: value else value
+            // The bars' setting changed its values with its name: what was hidden stays hidden. widgets.start
+            // was a switch: on is page 1 now.
+            out[new] = when (new) {
+                SCREEN_HIDE_BARS.key -> OLD_BARS[value] ?: value
+                WIDGETS_START.key -> OLD_START[value.lowercase()] ?: value
+                else -> value
+            }
         }
         val swipeUp = GESTURE_SWIPE_UP.key
         if (swipeUp !in saved) {

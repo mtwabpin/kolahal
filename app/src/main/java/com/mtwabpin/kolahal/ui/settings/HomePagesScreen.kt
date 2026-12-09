@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -217,7 +217,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                 ) { Text("Reset to default") }
             }
             item(key = "hint") {
-                PageHint("Home opens on the log, or on widgets page 1 with Start on the widgets page. Back and Home return to it. Terminal: config home.pages")
+                PageHint("Home opens on the log, or on the widgets page chosen in Start on a widgets page. Back and Home return to it. Terminal: config home.pages")
             }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.LineSwipes
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
@@ -76,6 +77,7 @@ import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
+import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -318,6 +320,28 @@ internal fun SettingItem(
                     )
                 }
             }
+
+            // widgets.start: a choice of Off or one of the widgets pages, by name, in one tap.
+            Keys.WIDGETS_START -> SegmentedListItem(
+                colors = segColors(),
+                shapes = shapes,
+                supportingContent = {
+                    Column {
+                        supporting()
+                        Spacer(Modifier.height(10.dp))
+                        val pages = rememberWidgetPages()
+                        val choices = listOf(WidgetsStart.OFF) + pages.map(WidgetsStart::of)
+                        // A page that is gone shows as page 1, where home opens then.
+                        val chosen = WidgetsStart.index(value, pages)?.let { WidgetsStart.of(pages[it]) } ?: WidgetsStart.OFF
+                        val label = { v: String ->
+                            if (v == WidgetsStart.OFF) "Off" else WidgetPages.title(pages, choices.indexOf(v) - 1)
+                        }
+                        val pick = { v: String -> vm.setConfig(key, v); Unit }
+                        if (choices.size > 4) ChipChoices(choices, chosen, label = label, onPick = pick)
+                        else ConnectedChoices(choices, chosen, label = label, onPick = pick)
+                    }
+                },
+            ) { Text(title) }
 
             is ConfigKey.Text -> {
                 var text by remember(key, value) { mutableStateOf(value) }

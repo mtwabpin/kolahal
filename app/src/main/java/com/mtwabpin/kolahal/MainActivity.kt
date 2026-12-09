@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 16:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.shader.Shaders
@@ -672,8 +673,9 @@ class MainActivity : ComponentActivity(), HidesBars {
  *   `log.swipe-right`). So the page swipe works from the header, empty space or the prompt, and from a
  *   line on a side set to none. With the log first and both swipes the defaults, the line's swipes are
  *   swapped: a swipe toward them copies, never deletes ([com.mtwabpin.kolahal.terminal.LineSwipes]).
- * - With `widgets.start`, page 1 is home's first page instead. Home opens on it, and Back and Home
- *   return to it. A key typed on a page brings up the log and shows the key in it.
+ * - With `widgets.start`, a widgets page is home's first page instead (page 1 when the one it names is
+ *   gone, [WidgetsStart]). Home opens on it, and Back and Home return to it. A key typed on a page
+ *   brings up the log and shows the key in it.
  * - `home.pages` puts the pages in an order of its own ([HomeOrder]). Every place below comes from
  *   that one list, the default order while the setting is empty.
  */
@@ -765,8 +767,12 @@ private fun HomePages(
     // The pager's place of the widgets page at [index] (from 0).
     fun placeOf(index: Int): Int = order.placeOf(index)
     val widgetsFirst = androidx.compose.runtime.remember(version) { Keys.widgetsFirst(vm.config) }
-    // The page that home opens on, and that Home and Back return to. The log while page 1 isn't there yet.
-    val homePage = if (widgetsFirst) placeOf(0).takeIf { it >= 0 } ?: terminalPage else terminalPage
+    // The widgets page home opens on (widgets.start), by its index: page 1 when that page is gone.
+    val startIndex = androidx.compose.runtime.remember(version, pages) {
+        if (widgetsFirst) WidgetsStart.index(vm.config[Keys.WIDGETS_START], pages) else null
+    }
+    // The page that home opens on, and that Home and Back return to. The log while that page isn't there yet.
+    val homePage = startIndex?.let { placeOf(it) }?.takeIf { it >= 0 } ?: terminalPage
     // Home is laid out again each time a screen closes, and for a new order or a page added. It opens
     // on the page it showed before (vm.homePageShown), wherever that is now: Back from Arrange widgets
     // returns to that widgets page, and from the Assistant's settings to the Assistant.
@@ -787,7 +793,7 @@ private fun HomePages(
     // that is home appearing again, on the page it had.
     val firstRun =
         androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(true) }
-    androidx.compose.runtime.LaunchedEffect(homePresses, widgetsFirst) {
+    androidx.compose.runtime.LaunchedEffect(homePresses, widgetsFirst, startIndex) {
         if (firstRun.getAndSet(false)) return@LaunchedEffect
         if (pager.currentPage != homePage) pager.animateScrollToPage(homePage)
     }
