@@ -591,13 +591,14 @@ fun WidgetsScreen(
             }
         }
         val haptics = LocalHapticFeedback.current
-        // A light tick as a held widget comes over a page beside the frame; a firmer one, as the app's swipes give at
-        // their threshold, as the pager turns to it, so the turn is felt as well as seen.
+        // A light tick as a held widget comes over a page beside the frame; as the pager turns to it, the buzz of a
+        // long-press, which every phone gives (the newer kinds, as a swipe's threshold, are silent on some), so the turn
+        // is felt as well as seen.
         LaunchedEffect(dropPage != null) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
         LaunchedEffect(turnTo) {
             val to = turnTo ?: return@LaunchedEffect
             delay(ArrangeFrame.TURN_MS)
-            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             // In the screen's scope: the turn goes on after this waits again for the next one.
             scope.launch {
                 if (dragged == null) return@launch
