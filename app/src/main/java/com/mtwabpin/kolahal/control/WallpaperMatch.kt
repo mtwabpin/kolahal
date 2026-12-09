@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-09 Wed 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -29,6 +29,14 @@ object WallpaperMatch {
     private var wanted = 0
 
     private fun prefs(context: Context) = Stores.WALLPAPER_MATCH.open(context.applicationContext)
+
+    /**
+     * Opens the file [follow] reads, so that Android reads it now, on a thread of its own. Called as
+     * the app starts: home's first [follow], on the main thread, then doesn't wait for that read.
+     */
+    fun readAhead(context: Context) {
+        prefs(context)
+    }
 
     /**
      * The color of the theme on screen, fully opaque, as the screen last reported it ([follow]).

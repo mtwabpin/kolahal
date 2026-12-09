@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:20]
+// LAST_UPDATED: [2026-12-09 Wed 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.PackageEvents
 import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.contacts.ContactsRepository
+import com.mtwabpin.kolahal.control.WallpaperMatch
 import com.mtwabpin.kolahal.data.AutoBackup
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.CustomThemes
@@ -130,8 +131,9 @@ class LauncherApp : Application(), Configuration.Provider {
     }
 
     /**
-     * What the first frame needs: the widget host, made on a thread of its own, custom themes and
-     * shaders before the theme is applied, the apps and the device status.
+     * What the first frame needs: the widget host, made on a thread of its own, the wallpaper's
+     * file read ahead, custom themes and shaders before the theme is applied, the apps and the device
+     * status.
      */
     private fun prepareFirstFrame() {
         // Home's onStart needs the widget host. Making it reads the placed widgets, and Android's
@@ -139,6 +141,9 @@ class LauncherApp : Application(), Configuration.Provider {
         // up to tens of ms at a cold start. Made here, it is ready by then. If home asks while it is
         // still being made, home waits for it (Singleton).
         Thread({ runCatching { WidgetHost.get(this) } }, "widget-host").start()
+        // Home's theme asks whether the wallpaper is Kolahal's (WallpaperMatch.follow). Opened there
+        // first, the file would be read while the main thread waits, up to tens of ms.
+        WallpaperMatch.readAhead(this)
         // Load custom themes before the theme is applied, because `theme.name` may name one of them.
         CustomThemes.load(this)
         // The same for the user's shaders: `screen.shader` may name one of them.
