@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 19:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import kotlinx.coroutines.Dispatchers
@@ -277,6 +278,9 @@ private fun BackgroundChoice(label: String, shader: String?, selected: Boolean, 
                 .clip(shape)
                 .background(Term.bg)
                 .then(look?.look ?: Modifier)
+                // The page the shader draws over, inside its layer and marked, as [PageGround] has it: without it
+                // the layer is empty and a scene, which draws only over the bare page, shows nothing.
+                .then(if (look != null) Modifier.page(marked = true) else Modifier)
         )
         Text(
             label,
