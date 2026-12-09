@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:50]
+// LAST_UPDATED: [2026-12-09 Wed 15:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -177,8 +177,9 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   [WidgetPages.MAX], a dashed card adds a page and arranges it ([AddPageCard]). The screen opens on
  *   the page the person came from ([WidgetHost.addTo]) or on the page of the widget it is asked to
  *   choose.
- * - Under the frame, the page's name is a button that opens the page's options: its name, its
- *   background (a shader behind its cards) and its removal.
+ * - Under the frame, the page's name is a button that opens the page's options in a sheet
+ *   ([PageOptionsSheet]): its name, its background (a shader behind its cards, shown in the frame as
+ *   soon as it is picked) and its removal.
  * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar under the
  *   frame, in the room the frame leaves. Dragging a handle resizes the widget, by columns and 8 dp
  *   steps. A handle's touch target is 48 dp on the screen, however small the page is drawn.
@@ -814,15 +815,12 @@ fun WidgetsScreen(
 
         if (pageOptions) {
             val at = location
-            PageDialog(
+            PageOptionsSheet(
                 pages,
                 pageIndex,
                 count = all.count { it.location == at },
                 onDismiss = { pageOptions = false },
-                onRename = { name ->
-                    widgets.renamePage(pageIndex, name)
-                    pageOptions = false
-                },
+                onRename = { name -> widgets.renamePage(pageIndex, name) },
                 onRemove = {
                     widgets.removePage(at)
                     noUndo()

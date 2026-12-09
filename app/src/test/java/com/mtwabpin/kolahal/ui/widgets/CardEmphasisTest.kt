@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-09 Wed 15:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,7 +19,7 @@ class CardEmphasisTest {
     private val screens = setOf(
         "WidgetsScreen.kt",
         "WidgetsToolbar.kt",
-        "WidgetPageTabs.kt",
+        "PageOptionsSheet.kt",
         "WidgetSettingsScreen.kt",
         "PageDots.kt",
         "WidgetPickerScreen.kt",
