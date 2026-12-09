@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:00]
+// LAST_UPDATED: [2026-12-09 Wed 17:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -211,8 +211,8 @@ class WidgetsScreenTest {
         compose.onNodeWithText("No widgets yet").assertExists()
         compose.onNodeWithText("They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.")
             .assertExists()
-        compose.onNodeWithContentDescription("Close gaps").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Add widget").performClick()
+        compose.onNodeWithText("Close gaps").assertDoesNotExist()
+        compose.onNodeWithText("Add widget").performClick()
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 
@@ -220,7 +220,7 @@ class WidgetsScreenTest {
     @Test
     fun addWidgetOpensThePicker() {
         val vm = show()
-        compose.onNodeWithContentDescription("Add widget").performClick()
+        compose.onNodeWithText("Add widget").performClick()
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 
@@ -587,7 +587,7 @@ class WidgetsScreenTest {
         widgets.moveTo(o.key, 6, t.get(w.key)!!.heightDp + 200)
         show()
         val before = panel().map { it.key to it.topDp }
-        compose.onNodeWithContentDescription("Close gaps").performClick()
+        compose.onNodeWithText("Close gaps").performClick()
         compose.waitForText("Gaps closed")
         assertNotEquals(before, panel().map { it.key to it.topDp })
         compose.onNodeWithText("Undo").performClick()
@@ -605,7 +605,7 @@ class WidgetsScreenTest {
         // A gap above it, for Close gaps to close.
         widgets.moveTo(w.key, 0, 200)
         show()
-        compose.onNodeWithContentDescription("Close gaps").performClick()
+        compose.onNodeWithText("Close gaps").performClick()
         compose.waitForText("Gaps closed")
         val packed = panel().map { it.key to (it.column to it.topDp) }
         card(label).performTouchInput {
@@ -631,7 +631,7 @@ class WidgetsScreenTest {
         compose.waitForIdle()
         val down = card(label).getUnclippedBoundsInRoot().top
         val packed = WidgetPlacement.closeGaps(widgets.widgets.value)
-        compose.onNodeWithContentDescription("Close gaps").performClick()
+        compose.onNodeWithText("Close gaps").performClick()
         compose.waitForIdle()
         assertEquals(
             packed.filter(WidgetPlacement::onPage).map { it.key to it.topDp },
@@ -676,20 +676,20 @@ class WidgetsScreenTest {
         val bar = compose.onNodeWithTag("arrange-bar").getUnclippedBoundsInRoot()
         assertTrue("bar $bar on screen $screen", bar.top > screen.top + screen.height / 2 && bar.bottom >= screen.bottom - 1.dp)
         listOf("Close gaps", "Add widget", "Done").forEach {
-            val button = compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot()
+            val button = compose.onNodeWithText(it).getUnclippedBoundsInRoot()
             assertTrue("$it $button in bar $bar", button.top >= bar.top && button.bottom <= bar.bottom)
             assertTrue("$it $button under the frame $framed", button.top >= framed.bottom)
         }
         choose(label)
         compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Add widget").assertDoesNotExist()
+        compose.onNodeWithText("Add widget").assertDoesNotExist()
         assertEquals(framed, frame())
         val toolbar = compose.onNodeWithTag(TOOLBAR_DONE_TAG).getUnclippedBoundsInRoot()
         assertTrue("toolbar $toolbar under the frame $framed", toolbar.top >= framed.bottom)
         compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
         assertEquals(framed, frame())
         compose.onNodeWithTag("arrange-bar").assertExists()
-        compose.onNodeWithContentDescription("Add widget").assertExists()
+        compose.onNodeWithText("Add widget").assertExists()
     }
 
     /**
@@ -1115,7 +1115,7 @@ class WidgetsScreenTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Increase height").assertDoesNotExist()
         compose.onNode(isChosen()).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Add widget").assertExists()
+        compose.onNodeWithText("Add widget").assertExists()
         assertEquals(Screen.WIDGETS, vm.screen.value)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertEquals(Screen.TERMINAL, vm.screen.value) }

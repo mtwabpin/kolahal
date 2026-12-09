@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:00]
+// LAST_UPDATED: [2026-12-09 Wed 17:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -77,7 +77,7 @@ class ArrangeWidgetsAcrossChangesTest {
 
     /** Add widget, in the bar at the bottom, is Arrange widgets' own: the widgets page says "Add a widget". */
     private fun arrangeShown() = runCatching {
-        compose.onAllNodesWithContentDescription("Add widget").fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithText("Add widget").fetchSemanticsNodes().isNotEmpty()
     }.getOrDefault(false)
 
     /**

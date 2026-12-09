@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:23]
+// LAST_UPDATED: [2026-12-09 Wed 17:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,12 +34,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -46,6 +47,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +107,6 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GroupHeader
-import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -801,30 +802,27 @@ fun WidgetsScreen(
                             // While a widget is held, the Remove target takes the bar's place.
                             RemoveTarget(overRemove) { removeAt = it }
                         } else {
-                            // Add widget, Close gaps and Done, within reach of a thumb.
+                            // Add widget, Close gaps and Done, within reach of a thumb. The bar has the room, so
+                            // each says what it does in words beside its icon.
                             FlexibleBottomAppBar(
                                 horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
                                 modifier = Modifier.testTag("arrange-bar"),
                             ) {
-                                if (!onAddCard) LabeledIconButton(
-                                    R.drawable.ic_add,
-                                    "Add widget",
-                                    onClick = { vm.openScreen(Screen.WIDGET_PICKER) })
-                                if (!onAddCard && panel.isNotEmpty()) LabeledIconButton(
-                                    R.drawable.ic_vertical_align_top,
-                                    "Close gaps",
-                                    onClick = {
-                                        val before = widgets.widgets.value
-                                        widgets.closeGaps(location)
-                                        arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
-                                    })
-                                Labeled("Done") {
-                                    FilledIconButton(
-                                        shapes = IconButtonDefaults.shapes(),
-                                        onClick = vm::closeScreen,
-                                        modifier = Modifier.testTag(ARRANGE_DONE_TAG),
-                                    ) { Icon(painterResource(R.drawable.ic_check), "Done") }
+                                if (!onAddCard) BarButton(R.drawable.ic_add, "Add widget", tonal = true) {
+                                    vm.openScreen(Screen.WIDGET_PICKER)
                                 }
+                                if (!onAddCard && panel.isNotEmpty()) BarButton(R.drawable.ic_vertical_align_top, "Close gaps") {
+                                    val before = widgets.widgets.value
+                                    widgets.closeGaps(location)
+                                    arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
+                                }
+                                BarButton(
+                                    R.drawable.ic_check,
+                                    "Done",
+                                    filled = true,
+                                    modifier = Modifier.testTag(ARRANGE_DONE_TAG),
+                                    onClick = vm::closeScreen,
+                                )
                             }
                         }
                     }
@@ -883,6 +881,33 @@ internal const val PAGE_OPTIONS_TAG = "page-options"
 
 /** The tag of Done in the bottom bar, which closes Arrange widgets. */
 internal const val ARRANGE_DONE_TAG = "arrange-done"
+
+/**
+ * A button of the bottom bar: its [icon] and its [label] in words beside it. A text button; [tonal] a
+ * tonal one (Add widget), [filled] a filled one (Done). The padding at its sides is small, so three fit
+ * a narrow phone's width at a large font size.
+ */
+@Composable
+private fun BarButton(
+    @DrawableRes icon: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+    tonal: Boolean = false,
+    filled: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1)
+    }
+    when {
+        filled -> Button(onClick = onClick, modifier = modifier, shapes = ButtonDefaults.shapes(), contentPadding = padding, content = content)
+        tonal -> FilledTonalButton(onClick = onClick, modifier = modifier, shapes = ButtonDefaults.shapes(), contentPadding = padding, content = content)
+        else -> TextButton(onClick = onClick, modifier = modifier, shapes = ButtonDefaults.shapes(), contentPadding = padding, content = content)
+    }
+}
 
 /**
  * Where a held widget can be dropped to remove it, in place of the bottom bar and as tall as it:
