@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:46]
+// LAST_UPDATED: [2026-12-09 Wed 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -413,6 +413,9 @@ fun WidgetsScreen(
         )
     }
     val latestSlots by rememberUpdatedState(slots)
+    // Each place's key in the pager, from the same pages as [slots]: `pages` is read again whenever it is asked, and
+    // a page just removed would leave a place with no page, a second "add".
+    val slotKeys = remember(slots) { slots.map { i -> pages.getOrNull(i)?.location ?: "add" } }
     // The page being arranged, by its place in the pager.
     val frameSlot = slots.indexOf(pageIndex).coerceAtLeast(0)
 
@@ -544,7 +547,7 @@ fun WidgetsScreen(
                 contentPadding = PaddingValues(horizontal = sidePad),
                 pageSpacing = ArrangeFrame.GAP_DP.dp,
                 userScrollEnabled = dragged == null && resizing == null,
-                key = { slot -> pages.getOrNull(slots.getOrNull(slot) ?: ArrangeFrame.ADD)?.location ?: "add" },
+                key = { slot -> slotKeys.getOrNull(slot) ?: "slot $slot" },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = with(density) { top.toDp() })
