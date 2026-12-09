@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-09 Wed 12:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +31,8 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SectionTitle
-import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.theme.segColors
+import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 
 /** The words of each list style on the settings page. */
@@ -83,12 +86,16 @@ internal fun TotpSettingsPage(
                 label = { styleLabel(TotpListStyle.of(it)) },
             ) { actions.setStyle(TotpListStyle.of(it)) }
             Spacer(Modifier.height(8.dp))
-            SwitchRow(
-                "Hide codes until tapped",
-                "A tap shows the code until it changes, and copies it",
-                hideCodes,
-                onChange = actions::setHideCodes,
-            )
+            // As Settings draws a switch: the list row, with its own space at the sides.
+            SegmentedListItem(
+                colors = segColors(),
+                checked = hideCodes,
+                onCheckedChange = actions::setHideCodes,
+                shapes = segShapes(0, 1),
+                supportingContent = { Text("A tap shows the code until it changes, and copies it") },
+                trailingContent = { Switch(checked = hideCodes, onCheckedChange = null) },
+                modifier = Modifier.testTag("totp-hide"),
+            ) { Text("Hide codes until tapped") }
 
             GroupHeader("Import and export")
             ActionGroup(
