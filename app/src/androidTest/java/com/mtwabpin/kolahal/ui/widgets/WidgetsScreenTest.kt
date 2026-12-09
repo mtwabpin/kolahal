@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:18]
+// LAST_UPDATED: [2026-12-09 Wed 22:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -278,7 +278,8 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("color own").assertDoesNotExist()
 
         choose(clock)
-        compose.onNodeWithTag("widget-settings").assertDoesNotExist()
+        // Its own Settings is gone. A clock whose setup can run again has Widget settings in its place.
+        compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onNodeWithTag("look Plain").assertDoesNotExist()
         compose.onNodeWithTag("toolbar-line")
             .assertTextEquals(WidgetLayout.sizeLine(clockWidget.span, clockWidget.heightDp))
