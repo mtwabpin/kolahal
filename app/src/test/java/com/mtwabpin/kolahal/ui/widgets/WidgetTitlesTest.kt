@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -201,10 +201,10 @@ class WidgetTitlesTest {
         assertNull(sourceTitle("status:weather", scripts))
     }
 
-    /** The Agenda's days on its settings page: each of widgets.agenda-days, large, with a line under it and words for TalkBack. */
+    /** The Agenda's days on its settings page: each choice, large, with a line under it and words for TalkBack. */
     @Test
     fun theAgendasDaysSayWhatTheyShow() {
-        val choices = com.mtwabpin.kolahal.data.Keys.AGENDA_WIDGET_DAYS.choices
+        val choices = com.mtwabpin.kolahal.widgets.AgendaDays.CHOICES.map(Int::toString)
         assertEquals(listOf("1", "3", "7", "14"), choices.map(WidgetSettingsWords::daysMark))
         assertEquals(listOf("Today", "3 days", "A week", "Two weeks"), choices.map(WidgetSettingsWords::daysLine))
         assertEquals(

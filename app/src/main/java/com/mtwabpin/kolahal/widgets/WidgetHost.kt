@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -236,9 +236,17 @@ class WidgetHost private constructor(context: Context) {
             val mine = ThisInstall.id(app)
             val writer = prefs.getString(KEY_INSTALL, null)
             val moved = writer != null && writer != mine
-            val widgets = if (moved) WidgetCodec.fromElsewhere(start.widgets) else start.widgets
+            val placed = if (moved) WidgetCodec.fromElsewhere(start.widgets) else start.widgets
+            // A saved widgets.agenda-days goes onto the Agenda cards once, and is dropped ([AgendaDays.carried]).
+            val settings = Stores.CONFIG.open(app)
+            val hadDays = settings.contains(AgendaDays.OLD_KEY)
+            val widgets = if (!hadDays) placed else AgendaDays.carried(
+                placed,
+                runCatching { settings.getString(AgendaDays.OLD_KEY, null) }.getOrNull(),
+            )
             // The changes for older versions are saved at once, so they happen once ([WidgetCodec.start]).
-            if (start.changed || moved) prefs.edit { putString(KEY, WidgetCodec.encode(widgets)) }
+            if (start.changed || moved || widgets != placed) prefs.edit { putString(KEY, WidgetCodec.encode(widgets)) }
+            if (hadDays) settings.edit { remove(AgendaDays.OLD_KEY) }
             if (writer != mine) prefs.edit { putString(KEY_INSTALL, mine) }
             // The log is written on [checks]' thread: this may be the main thread.
             val again = if (moved) widgets.count { it.pending } else 0
@@ -805,9 +813,15 @@ class WidgetHost private constructor(context: Context) {
         all.map { if (it.key == key && it.source != null && it.scene != scene) it.copy(scene = scene) else it }
     }
 
-    /** Gives the widget [key] its own color, shape and parts again, album art None and its own scene: what its settings page's Reset does. Its look and size stay. */
+    /** Sets the days the Agenda card [key] shows ([AgendaDays]): 1, 3, 7 or 14. Only a widget Kolahal draws has them. */
+    fun setDays(key: String, days: Int) = update { all ->
+        val kept = AgendaDays.kept(days)
+        all.map { if (it.key == key && it.source != null && it.days != kept) it.copy(days = kept) else it }
+    }
+
+    /** Gives the widget [key] its own color, shape and parts again, album art None, its own scene and 14 days: what its settings page's Reset does. Its look and size stay. */
     fun resetOwn(key: String) = update { all ->
-        all.map { if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet()) else it }
+        all.map { if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet(), days = null) else it }
     }
 
     /** Gives the widget [before] its options back as [before] had them ([PlacedWidget.withOptionsOf]): Undo after [resetOwn]. */
@@ -1190,8 +1204,11 @@ class WidgetHost private constructor(context: Context) {
      * [pages] are the backup's pages ([exportPages]); a backup from before pages has none, and all
      * its widgets are on page 1. Each of its pages joins the page in the same place here, which takes
      * its name and its shader where it has none ([WidgetPages.imported]).
+     *
+     * [agendaDays] is the backup's `widgets.agenda-days`, from before the Agenda card kept its own
+     * days: it goes onto each Agenda card that has none of its own ([AgendaDays.carried]).
      */
-    fun importWidgets(list: List<Map<String, Any?>>, pages: List<Map<String, Any?>> = emptyList()) {
+    fun importWidgets(list: List<Map<String, Any?>>, pages: List<Map<String, Any?>> = emptyList(), agendaDays: String? = null) {
         synchronized(this) {
             val (merged, widgets) = WidgetPages.imported(
                 _pages.value,
@@ -1200,7 +1217,7 @@ class WidgetHost private constructor(context: Context) {
                 WidgetCodec.fromExport(list),
             )
             savePages(merged)
-            save(widgets)
+            save(AgendaDays.carried(widgets, agendaDays))
         }
         syncAccess()
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -66,7 +66,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -82,6 +81,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
@@ -142,10 +142,10 @@ internal object WidgetSettingsWords {
     /** What the snackbar says after Reset, with Undo: as Settings says it of a setting. */
     fun resetDone(title: String): String = "Reset “$title”"
 
-    /** The line under Reset: what it clears, and, for a script with options, what it leaves. */
-    fun resetLine(options: Boolean): String =
-        if (options) "Color, shape and what shows. The script's options keep their values."
-        else "Color, shape and what shows."
+    /** The line under Reset: what it clears (with [days], on the Agenda card, its days too), and, for a script with options, what it leaves. */
+    fun resetLine(options: Boolean, days: Boolean = false): String =
+        (if (days) "Days, color, shape and what shows." else "Color, shape and what shows.") +
+            (if (options) " The script's options keep their values." else "")
 
     const val BATTERY = "Low and charging keep their own color: bad and good."
 
@@ -207,7 +207,8 @@ private const val PINNED_SHARE = 0.4f
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
  *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
- * - Reset to default: color, shape and what shows. A script's options keep their values.
+ * - Reset to default: color, shape and what shows, and on the Agenda card its days. A script's
+ *   options keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
  * An app's widget has no page: its button opens the app's own setup.
  */
@@ -285,7 +286,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                         if (!pinned) preview()
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             ThisCard(vm, w, ref, title) { shortcutsEditor = true }
-                            if (builtin == WidgetSource.AGENDA) DaysGroup(vm)
+                            if (AgendaDays.offered(builtin)) DaysGroup(widgets, w)
                             ColorGroup(widgets, w, spec, battery = builtin == WidgetSource.BATTERY)
                             if (look == WidgetLook.SHAPE) {
                                 shapeChoicesFor(w, kind, spec, pageDp)?.let { ShapeGroup(widgets, w, it) }
@@ -759,25 +760,25 @@ private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit,
 }
 
 /**
- * Days, on the Agenda card's page: how many days it shows ([Keys.AGENDA_WIDGET_DAYS]), one tap each.
- * It is one setting, `widgets.agenda-days`, as Settings → Widgets has it: there is one Agenda card.
+ * Days, on the Agenda card's page: how many days the card [w] shows ([AgendaDays]), one tap each.
+ * They are kept with the card ([PlacedWidget.days]), as its color and shape are.
  */
 @Composable
-private fun DaysGroup(vm: TerminalViewModel) {
-    val version by vm.config.version.collectAsStateWithLifecycle()
-    val value = remember(version) { vm.config[Keys.AGENDA_WIDGET_DAYS] }
-    val choices = Keys.AGENDA_WIDGET_DAYS.choices
+private fun DaysGroup(widgets: WidgetHost, w: PlacedWidget) {
+    val value = AgendaDays.of(w)
+    val choices = AgendaDays.CHOICES
     GroupHeader(WidgetSettingsWords.DAYS)
     ChoiceGrid(choices.size, 5, "days") { i, modifier ->
-        val choice = choices[i]
-        val selected = value == choice
+        val days = choices[i]
+        val choice = days.toString()
+        val selected = value == days
         GridCell(
             name = WidgetSettingsWords.daysLine(choice),
             description = WidgetSettingsWords.daysSaid(choice),
             selected = selected,
             tag = "days " + WidgetSettingsWords.daysMark(choice),
             modifier = modifier,
-            onClick = { vm.setConfig(Keys.AGENDA_WIDGET_DAYS, choice) },
+            onClick = { widgets.setDays(w.key, days) },
         ) {
             Text(
                 WidgetSettingsWords.daysMark(choice),
@@ -790,7 +791,7 @@ private fun DaysGroup(vm: TerminalViewModel) {
 }
 
 /**
- * Reset to default: its color, its shape and what shows, album art (None) and the scene too. Only
+ * Reset to default: its color, its shape and what shows, album art (None), the scene and the days (14) too. Only
  * when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
  * they were.
  */
@@ -805,14 +806,14 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
         enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
-                w.shown.isNotEmpty(),
+                w.shown.isNotEmpty() || w.days != null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("reset-own"),
     ) { Text(WidgetSettingsWords.RESET) }
     Text(
-        WidgetSettingsWords.resetLine(hasOptions),
+        WidgetSettingsWords.resetLine(hasOptions, days = AgendaDays.offered(WidgetSource.builtinId(w.source))),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

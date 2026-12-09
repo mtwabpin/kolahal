@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -222,10 +222,15 @@ data class PlacedWidget(
      * its settings page under What shows: Last updated. Empty: none. Only a widget Kolahal draws has any.
      */
     val shown: Set<String> = emptySet(),
+    /**
+     * The days the Agenda card shows from today ([AgendaDays]), chosen on its settings page: 1, 3 or 7.
+     * Null: the default, 14. Only the Agenda card has them.
+     */
+    val days: Int? = null,
 ) {
     /**
      * This widget with the options its settings page sets taken from [was]: color, shape, the parts
-     * hidden and shown as they are (also ones this version doesn't know), album art and scene. Its
+     * hidden and shown as they are (also ones this version doesn't know), album art, scene and days. Its
      * place, size and look stay. Undo after Reset.
      */
     fun withOptionsOf(was: PlacedWidget): PlacedWidget = copy(
@@ -235,6 +240,7 @@ data class PlacedWidget(
         shown = was.shown,
         art = was.art,
         scene = was.scene,
+        days = was.days,
     )
 
     /** Whether it has a place on the page: a [column] and a [topDp]. */
@@ -416,7 +422,7 @@ object WidgetOrder {
 
 /**
  * Stores one record per line in SharedPreferences:
- * `id|provider|serial|height|order|location|span|look|column|top|shape|color|hidden|art|scene|shown`.
+ * `id|provider|serial|height|order|location|span|look|column|top|shape|color|hidden|art|scene|shown|days`.
  * - A pending entry has `-` as its id. So has a widget Kolahal draws itself: its provider field holds
  *   its source (`script:weather`, see [WidgetSource]).
  * - The location is the widget's page: `panel` for page 1, `panel:<id>` for a later one
@@ -426,10 +432,10 @@ object WidgetOrder {
  *   [WidgetLook.PLAIN], and [start] gives each widget the place it had ([WidgetPlacement.placeMissing]).
  *   An older Kolahal reads fields by position and ignores the ones after those it knows.
  * - The shape, the color, the hidden parts ([WidgetParts.write]), the Now playing card's album
- *   art ([MediaArt.write]), the scene ([CardScenes]) and the parts shown that are
- *   off by default are written only when set ([PlacedWidget.shape], [PlacedWidget.color],
- *   [PlacedWidget.hidden], [PlacedWidget.art], [PlacedWidget.scene],
- *   [PlacedWidget.shown]): a later one leaves
+ *   art ([MediaArt.write]), the scene ([CardScenes]), the parts shown that are
+ *   off by default and the Agenda card's days ([AgendaDays.write]) are written only when set
+ *   ([PlacedWidget.shape], [PlacedWidget.color], [PlacedWidget.hidden], [PlacedWidget.art],
+ *   [PlacedWidget.scene], [PlacedWidget.shown], [PlacedWidget.days]): a later one leaves
  *   the fields before it empty. A line without one, or with one this version doesn't know, has the
  *   card's own.
  * - [PlacedWidget.order] is still written, in reading order, so an older Kolahal shows the widgets
@@ -456,7 +462,7 @@ object WidgetCodec {
         ) + choices(it)).joinToString("|")
     }
 
-    /** The fields after the place: the shape, the color, the hidden parts, the album art, the scene and the shown parts, each empty when not set, none at all when none is. */
+    /** The fields after the place: the shape, the color, the hidden parts, the album art, the scene, the shown parts and the days, each empty when not set, none at all when none is. */
     private fun choices(w: PlacedWidget): List<String> =
         listOf(
             w.shape?.id.orEmpty(),
@@ -464,7 +470,8 @@ object WidgetCodec {
             WidgetParts.write(w.hidden),
             MediaArt.write(w.art),
             w.scene.orEmpty(),
-            WidgetParts.write(w.shown)
+            WidgetParts.write(w.shown),
+            AgendaDays.write(w.days)
         )
             .dropLastWhile { it.isEmpty() }
 
@@ -526,6 +533,7 @@ object WidgetCodec {
                 art = if (source) MediaArt.read(f.getOrNull(13)) else AlbumArt.NONE,
                 scene = if (source) CardScenes.read(f.getOrNull(14)) else null,
                 shown = hiddenOf(f.getOrNull(15), source),
+                days = if (source) AgendaDays.read(f.getOrNull(16)) else null,
             )
         }.toList()
 
@@ -562,7 +570,7 @@ object WidgetCodec {
             get() = if (statusCards > 0) "Status cards are gone: $statusCards removed from the widgets page. Status lines still show at the top of home." else null
     }
 
-    /** The backup form. Ids are device-specific, so they are left out. A shape, a color, hidden parts, album art other than None, a scene or shown parts are there only once set. */
+    /** The backup form. Ids are device-specific, so they are left out. A shape, a color, hidden parts, album art other than None, a scene, shown parts or days are there only once set. */
     fun export(all: List<PlacedWidget>): List<Map<String, Any?>> = WidgetOrder.sorted(all).map {
         mapOf(
             "provider" to it.provider,
@@ -581,6 +589,7 @@ object WidgetCodec {
             it.art.takeIf { a -> a != AlbumArt.NONE }?.let { a -> MediaArt.BACKUP to a.id },
             it.scene?.let { scene -> CardScenes.BACKUP to scene },
             it.shown.takeIf { s -> s.isNotEmpty() }?.let { s -> "shown" to s.sorted() },
+            AgendaDays.kept(it.days)?.let { d -> AgendaDays.BACKUP to d },
         )
     }
 
@@ -630,6 +639,7 @@ object WidgetCodec {
             art = if (sourced) MediaArt.fromBackup(m) else AlbumArt.NONE,
             scene = if (sourced) CardScenes.read(m[CardScenes.BACKUP]) else null,
             shown = hiddenOf(m["shown"], sourced),
+            days = if (sourced) AgendaDays.read(m[AgendaDays.BACKUP]) else null,
         )
     }
 

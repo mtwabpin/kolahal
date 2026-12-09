@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -21,8 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.control.LastPlayer
 import com.mtwabpin.kolahal.control.NowPlaying
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.takeWhole
@@ -39,6 +36,7 @@ import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -455,16 +453,17 @@ private val LARGE = 150.dp
  *   view model, in a test.
  * - [actions] takes the taps and the long-press. With null the card takes no touches: this is the
  *   Widgets screen.
+ * - [agendaDays] are the days the Agenda card shows, its own ([AgendaDays.of]).
  */
 @Composable
-internal fun OwnWidget(id: String, height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {
+internal fun OwnWidget(id: String, height: Dp, actions: WidgetCardActions?, own: OwnFeed?, agendaDays: Int = AgendaDays.DEFAULT) {
     when (id) {
         WidgetSource.TODOS -> TodosWidget(height, actions, own)
         WidgetSource.REMINDERS -> RemindersWidget(height, actions, own)
         WidgetSource.NOTES -> NotesWidget(height, actions, own)
         WidgetSource.SHORTCUTS -> ShortcutsWidget(height, actions, own)
         WidgetSource.MEDIA -> MediaWidget(height, actions, own)
-        WidgetSource.AGENDA -> AgendaWidget(height, actions, own)
+        WidgetSource.AGENDA -> AgendaWidget(height, actions, own, agendaDays)
     }
 }
 
@@ -633,7 +632,7 @@ private const val AGENDA_AGAIN_MS = 15 * 60_000L
  * - Without the calendar permission the card says "Allow calendar access", and a tap asks for it.
  */
 @Composable
-private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {
+private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, agendaDays: Int) {
     val read by (own?.agenda ?: NO_AGENDA).collectAsStateWithLifecycle()
     // Nothing is read yet: the card stays empty, and does not say "allow" before it knows.
     val known = read.at != 0L
@@ -641,11 +640,8 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?)
     val (minute, zoneChanges) = rememberNow()
     val zone = remember(zoneChanges) { ZoneId.systemDefault() }
     val clock24 = rememberClock24()
-    // The days it shows: widgets.agenda-days; the card fills with as many of its events as fit.
-    val context = LocalContext.current.applicationContext
-    val config = remember(context) { Config.get(context) }
-    val version by config.version.collectAsStateWithLifecycle()
-    val days = remember(config, version) { OwnData.agendaDays(config[Keys.AGENDA_WIDGET_DAYS]) }
+    // The days it shows: the card's own ([AgendaDays]); the card fills with as many of its events as fit.
+    val days = OwnData.agendaDays(agendaDays)
     val spec: WidgetSpec? = remember(read, zone, days) {
         when {
             !known -> null

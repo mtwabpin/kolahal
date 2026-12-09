@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,7 +12,6 @@ import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.sourceFile
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.OwnData
 import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
@@ -436,13 +435,13 @@ class OwnCardsTest {
         assertTrue(spec.events.all { it.tap?.url == null && it.tap?.label == "open event" })
     }
 
-    /** The Agenda card shows the days widgets.agenda-days says. 14 is as far ahead as Kolahal reads the calendar. */
+    /** The Agenda card shows the days it has ([com.mtwabpin.kolahal.widgets.AgendaDays]). 14 is as far ahead as Kolahal reads the calendar. */
     @Test
     fun theAgendaShowsTheDaysChosen() {
-        assertEquals(14, OwnData.agendaDays(Keys.AGENDA_WIDGET_DAYS.default))
-        assertEquals(1, OwnData.agendaDays("1"))
-        assertEquals(7, OwnData.agendaDays("7"))
-        assertEquals(OwnData.AGENDA_READ_DAYS, OwnData.agendaDays("99"))
+        assertEquals(14, OwnData.agendaDays(com.mtwabpin.kolahal.widgets.AgendaDays.DEFAULT))
+        assertEquals(1, OwnData.agendaDays(1))
+        assertEquals(7, OwnData.agendaDays(7))
+        assertEquals(OwnData.AGENDA_READ_DAYS, OwnData.agendaDays(99))
         // A script's agenda may show as many days as the built-in one reads.
         assertEquals(OwnData.AGENDA_READ_DAYS, WidgetParser.MAX_DAYS)
         val now = at(14, 16, 5)
@@ -452,13 +451,13 @@ class OwnCardsTest {
         )
         assertEquals(
             listOf("Standup"),
-            OwnCards.agenda(events, zone, now, OwnData.agendaDays("3")).events.map { it.title })
+            OwnCards.agenda(events, zone, now, OwnData.agendaDays(3)).events.map { it.title })
         assertEquals(
             listOf("Standup", "Dentist"),
-            OwnCards.agenda(events, zone, now, OwnData.agendaDays("14")).events.map { it.title })
+            OwnCards.agenda(events, zone, now, OwnData.agendaDays(14)).events.map { it.title })
         assertEquals(
             "No events in the next 14 days",
-            OwnCards.agenda(emptyList(), zone, now, OwnData.agendaDays("14")).empty
+            OwnCards.agenda(emptyList(), zone, now, OwnData.agendaDays(14)).empty
         )
     }
 

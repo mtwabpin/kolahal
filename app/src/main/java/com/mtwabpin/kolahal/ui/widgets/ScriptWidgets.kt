@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.home.networkIcon
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.CardCorners
 import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.MediaArt
@@ -1105,7 +1106,7 @@ internal fun SourceWidget(
             } else if (builtin == WidgetSource.BATTERY) {
                 BatteryWidget(height, actions, battery)
             } else if (builtin != null && OwnCards.draws(builtin)) {
-                OwnWidget(builtin, height, actions, feed.own)
+                OwnWidget(builtin, height, actions, feed.own, AgendaDays.of(w))
             } else {
                 val what = w.source?.let(WidgetSource::label).orEmpty()
                 // Nothing to tap here, so a tap opens the screen where the widget can be removed.

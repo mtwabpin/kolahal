@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -237,7 +237,6 @@ private val CATEGORIES = listOf(
                 Keys.WIDGETS_SHOW,
                 Keys.WIDGETS_START,
                 Keys.WIDGETS_WALLPAPER,
-                Keys.AGENDA_WIDGET_DAYS,
                 Keys.WIDGET_CORNERS,
             ),
         ),

@@ -123,8 +123,8 @@ Built, and not in the design:
 - *Capitals.* A label on a card starts with a capital, whatever the script wrote.
 - *Now playing* shows the track's cover, takes a drag on its bar to move in the track, and shows the
   player that played last, with Play, when nothing plays.
-- *Agenda* shows 1, 3, 7 or 14 days (14 by default)
-  (=widgets.agenda-days=).
+- *Agenda* shows 1, 3, 7 or 14 days (14 by default), chosen under Days on its settings page and
+  kept with the card (=PlacedWidget.days=, =widgets/AgendaDays.kt=).
 - *More library widgets*: Daily counter (=counter.lua=, =buttons=), Screen time (=screen-time.lua=,
   =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data this month
   (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
@@ -1016,7 +1016,8 @@ guide's =guides/widgets.mdx=. How each kind is drawn in each look is in its file
   location, the order, the width, the look, the column and the top
   ([[src:widgets/WidgetModel.kt::fun export][WidgetCodec.export]]). The built-in widgets keep their
   settings elsewhere (the Shortcuts list in home's
-  preferences, =widgets.agenda-days= in the settings).
+  preferences); the Agenda's days are in its entry (=days=). A backup's =widgets.agenda-days=, from
+  before the card kept its own, goes onto its Agenda card.
 - *They come back by themselves.* App widgets need "Add again", because their ids belong to one
   phone. A widget Kolahal draws is placed as it comes, where it was if that place is free, else in
   the first free space. An entry whose script is missing is placed too: its card says "Script removed".

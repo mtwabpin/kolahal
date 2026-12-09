@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -202,7 +202,9 @@ class Backup(private val context: Context) {
         val savedConfig = (root["config"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             if (k != null && v != null) k.toString().lowercase() to v.toString() else null
         }?.toMap()
-        savedConfig?.let(Keys::migrate)?.forEach { (k, v) ->
+        // widgets.agenda-days, from before the Agenda card kept its own days, goes onto the Agenda card below.
+        val agendaDays = savedConfig?.get(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)
+        savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let(Keys::migrate)?.forEach { (k, v) ->
             val key = Keys.byName(k)
             if (key != null && config.set(key, v)) settings++ else skipped += "config $k"
         }
@@ -293,6 +295,7 @@ class Backup(private val context: Context) {
                 com.mtwabpin.kolahal.widgets.WidgetHost.get(context).importWidgets(
                     list.filterIsInstance<Map<String, Any?>>(),
                     (root["widgetPages"] as? List<*>).orEmpty().filterIsInstance<Map<String, Any?>>(),
+                    agendaDays,
                 )
             }
                 .onFailure { skipped += "widgets" }

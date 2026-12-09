@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -443,12 +443,12 @@ internal class OwnData(context: Context, private val scope: CoroutineScope) {
     companion object {
         /**
          * The days the Agenda widget reads from the calendar: the most it can show. The card shows
-         * fewer when widgets.agenda-days says so, with no new read when that setting changes.
+         * fewer when its own days say so ([com.mtwabpin.kolahal.widgets.AgendaDays]), with no new read
+         * when they change.
          */
         const val AGENDA_READ_DAYS = 14
 
-        /** The days the Agenda card shows for widgets.agenda-days: 1 to as far as it reads. */
-        fun agendaDays(setting: String): Int =
-            setting.toIntOrNull()?.coerceIn(1, AGENDA_READ_DAYS) ?: AGENDA_READ_DAYS
+        /** The days the Agenda card shows for its own [days]: 1 to as far as it reads. */
+        fun agendaDays(days: Int): Int = days.coerceIn(1, AGENDA_READ_DAYS)
     }
 }

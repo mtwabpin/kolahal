@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -977,18 +977,6 @@ object Keys {
     val ASSISTANT_RICH: ConfigKey.Bool get() = AssistantConfig.RICH
     val ASSISTANT_INSTRUCTIONS: ConfigKey.Text get() = AssistantConfig.INSTRUCTIONS
     val ASSISTANT_HISTORY: ConfigKey.Bool get() = AssistantConfig.HISTORY
-    val AGENDA_WIDGET_DAYS = ConfigKey.Choice(
-        "widgets.agenda-days",
-        "14",
-        listOf("1", "3", "7", "14"),
-        "Days the Agenda widget shows from today, as many events as the card fits",
-        notes = mapOf(
-            "1" to "Today only",
-            "3" to "Today and the next 2 days",
-            "7" to "A week from today",
-            "14" to "Two weeks from today",
-        ),
-    )
 
     val GESTURE_DOUBLE_TAP = ConfigKey.Text(
         "gesture.double-tap",
@@ -1111,7 +1099,6 @@ object Keys {
         HOME_PAGES,
         WIDGETS_START,
         WIDGETS_WALLPAPER,
-        AGENDA_WIDGET_DAYS,
         WIDGET_CORNERS,
         LAB_ON,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
@@ -1277,9 +1264,6 @@ object Keys {
     /** `screen.bars`'s values until 0.5.17, as `screen.hide-bars` says them. */
     private val OLD_BARS = mapOf("show" to "none", "hide" to "status", "immersive" to "both")
 
-    /** `widgets.agenda-days` had `auto` until 0.5.35: it looked as far ahead as the card reads, 14 days. */
-    private const val OLD_AGENDA_AUTO = "auto"
-
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */
     private val OLD_START = mapOf("on" to "widgets", "true" to "widgets", "yes" to "widgets", "1" to "widgets", "off" to "off", "false" to "off", "no" to "off", "0" to "off")
 
@@ -1301,7 +1285,6 @@ object Keys {
             out[new] = when (new) {
                 SCREEN_HIDE_BARS.key -> OLD_BARS[value] ?: value
                 WIDGETS_START.key -> OLD_START[value.lowercase()] ?: value
-                AGENDA_WIDGET_DAYS.key -> if (value.lowercase() == OLD_AGENDA_AUTO) AGENDA_WIDGET_DAYS.default else value
                 else -> value
             }
         }

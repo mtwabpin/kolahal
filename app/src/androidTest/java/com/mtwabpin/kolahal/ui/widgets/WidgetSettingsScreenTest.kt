@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:38]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,7 +42,6 @@ import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
@@ -540,26 +539,32 @@ class WidgetSettingsScreenTest {
         }
     }
 
-    /** The Agenda card's page has its days, 14 at first; a tap saves another count. Other cards have none. */
+    /**
+     * The Agenda card's page has its days, 14 at first; a tap keeps another count with the card.
+     * Reset gives it 14 again, and Undo puts the count back.
+     */
     @Test
     fun theAgendaHasItsDaysOnItsPage() {
         assumeTrue(
             "the Agenda was on the widgets page before the test",
             t.host.placeBuiltin(WidgetSource.AGENDA, WidgetSize.S4X2)
         )
-        val config = com.mtwabpin.kolahal.data.Config.get(app)
-        try {
-            val vm = show()
-            open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
-            listOf("1", "3", "7", "14").forEach { compose.onNodeWithTag("days $it").performScrollTo().assertExists() }
-            compose.onNodeWithTag("days 14").assertIsSelected()
-            compose.onNodeWithTag("days 7").performClick()
-            compose.waitFor("the days aren't kept") { config[Keys.AGENDA_WIDGET_DAYS] == "7" }
-            compose.onNodeWithTag("days 7").assertIsSelected()
-            // A scene as on every card.
-            compose.onNodeWithTag(SCENE_ROW_TAG).performScrollTo().assertExists()
-        } finally {
-            config.reset(Keys.AGENDA_WIDGET_DAYS)
-        }
+        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
+        fun days() = t.host.widgets.value.firstOrNull { it.source == agenda }?.days
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
+        listOf("1", "3", "7", "14").forEach { compose.onNodeWithTag("days $it").performScrollTo().assertExists() }
+        compose.onNodeWithTag("days 14").assertIsSelected()
+        compose.onNodeWithTag("days 7").performClick()
+        compose.waitFor("the days aren't kept with the card") { days() == 7 }
+        compose.onNodeWithTag("days 7").assertIsSelected()
+        // A scene as on every card.
+        compose.onNodeWithTag(SCENE_ROW_TAG).performScrollTo().assertExists()
+
+        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.waitFor("Reset didn't give the card 14 days") { days() == null }
+        compose.onNodeWithTag("days 14").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't put the days back") { days() == 7 }
     }
 }

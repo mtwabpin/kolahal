@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:39]
+// LAST_UPDATED: [2026-12-09 Wed 18:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -101,7 +101,6 @@ class WidgetsScreenTest {
     @After
     fun tearDown() {
         config.reset(Keys.WIDGETS_SHOW)
-        config.reset(Keys.AGENDA_WIDGET_DAYS)
         t.close()
         widgets.releaseViews(compose.activity)
     }
