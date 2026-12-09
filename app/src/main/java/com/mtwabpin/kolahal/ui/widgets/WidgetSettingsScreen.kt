@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-09 Wed 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,6 +84,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.AlbumArt
+import com.mtwabpin.kolahal.widgets.ArrangeUndo
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetColors
@@ -93,6 +94,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetShape
+import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetStates
@@ -149,6 +151,12 @@ internal object WidgetSettingsWords {
 
     const val BATTERY = "Low and charging keep their own color: bad and good."
 
+    /** The heading of the card's sizes ([SizeGroup]). */
+    const val SIZE = "Size"
+
+    /** What a screen reader hears for a size: "2 by 1". */
+    fun sizeSaid(size: WidgetSize): String = "${size.cells} by ${size.rows}"
+
     /** The heading of the Agenda card's days ([DaysGroup]). */
     const val DAYS = "Days"
 
@@ -202,13 +210,15 @@ private const val PINNED_SHARE = 0.4f
  *   twin of one before it ([WidgetColors.offered]).
  * - Shape: in the Shape look, for a card with a choice of shape ([hasShapeChoice]), its own first,
  *   then the shapes it may take ([shapesFor]).
+ * - Size: the six preset sizes ([WidgetSize]), one tap each, with Undo ([SizeGroup]). The handles in
+ *   Arrange widgets resize it to any other.
  * - What shows: a switch for each part the card has to hide or show ([WidgetParts.offered]). A
  *   script's card has Last updated, off until turned on; at a size or in a look with no room for
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
  *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
  * - Reset to default: color, shape and what shows, and on the Agenda card its days. A script's
- *   options keep their values.
+ *   options and the card's size keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
  * An app's widget has no page: its button opens the app's own setup.
  */
@@ -291,6 +301,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             if (look == WidgetLook.SHAPE) {
                                 shapeChoicesFor(w, kind, spec, pageDp)?.let { ShapeGroup(widgets, w, it) }
                             }
+                            SizeGroup(widgets, w, undo)
                             PartsGroup(
                                 widgets,
                                 w,
@@ -786,6 +797,49 @@ private fun DaysGroup(widgets: WidgetHost, w: PlacedWidget) {
                 color = cellMarks(MaterialTheme.colorScheme, selected).ink,
                 modifier = Modifier.clearAndSetSemantics {},
             )
+        }
+    }
+}
+
+/**
+ * Size: the six preset sizes ([WidgetSize]), one tap each, each drawn as a small block of its
+ * proportions over its name. The one the card [w] has is chosen; none is when its handles gave it
+ * another size. A tap resizes it at once, widgets in the way moving down, and [undo] offers to put
+ * the page back as it was, as Arrange widgets does after a resize.
+ */
+@Composable
+private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, undo: UndoMessage) {
+    val current = widgets.sizeOf(w)
+    val sizes = WidgetSize.entries
+    GroupHeader(WidgetSettingsWords.SIZE)
+    ChoiceGrid(sizes.size, 6, "sizes") { i, modifier ->
+        val size = sizes[i]
+        val selected = current == size
+        GridCell(
+            name = size.label,
+            description = WidgetSettingsWords.sizeSaid(size),
+            selected = selected,
+            tag = "size " + size.label,
+            modifier = modifier,
+            onClick = {
+                if (!selected) {
+                    val before = widgets.widgets.value
+                    widgets.setSize(w.key, size)
+                    if (widgets.widgets.value != before) {
+                        undo(ArrangeUndo.Change.RESIZE.done) { widgets.putBack(before) }
+                    }
+                }
+            },
+        ) {
+            // A block as many cells wide and rows tall as the size: 4×4 is a square, 4×1 a strip.
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(width = (size.cells * 7).dp, height = (size.rows * 7).dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(cellMarks(MaterialTheme.colorScheme, selected).ink)
+                )
+            }
         }
     }
 }

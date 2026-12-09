@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-09 Wed 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -210,6 +210,17 @@ class WidgetTitlesTest {
         assertEquals(
             listOf("1 day: today", "3 days", "7 days: a week", "14 days: two weeks"),
             choices.map(WidgetSettingsWords::daysSaid)
+        )
+    }
+
+    /** A size on a card's page: its name as the screens write it, and a screen reader hears "2 by 1". */
+    @Test
+    fun theSizesSayTheirCellsAndRows() {
+        val sizes = com.mtwabpin.kolahal.widgets.WidgetSize.entries
+        assertEquals(listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4"), sizes.map { it.label })
+        assertEquals(
+            listOf("1 by 1", "2 by 1", "2 by 2", "4 by 1", "4 by 2", "4 by 4"),
+            sizes.map(WidgetSettingsWords::sizeSaid)
         )
     }
 }

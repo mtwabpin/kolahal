@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-09 Wed 20:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -46,6 +47,7 @@ import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.TestScriptWidgets
+import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetPages
@@ -566,5 +568,61 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag("days 14").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo didn't put the days back") { days() == 7 }
+    }
+
+    /**
+     * A card's page has the six sizes, the card's own chosen. A tap gives the card that width and
+     * height, and Undo puts the page back as it was. The page's line says the size too.
+     */
+    @Test
+    fun theSizesAreOnACardsPage() {
+        assumeTrue(
+            "the Battery card was on the widgets page before the test",
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X2)
+        )
+        val battery = WidgetSource.builtin(WidgetSource.BATTERY)
+        fun card() = t.host.widgets.value.first { it.source == battery }
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
+        listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
+            compose.onNodeWithTag("size $it").performScrollTo().assertExists()
+        }
+        compose.onNodeWithTag("size 2×2").assertIsSelected()
+        val before = card()
+        compose.onNodeWithTag("size 4×1").performClick()
+        compose.waitFor("the card isn't 4×1") { t.host.sizeOf(card()) == WidgetSize.S4X1 }
+        assertEquals(WidgetLayout.COLUMNS, card().span)
+        assertTrue("the row is shorter than 2×2", card().heightDp < before.heightDp)
+        compose.onNodeWithTag("size 4×1").assertIsSelected()
+        compose.onNodeWithTag("size 2×2").assertIsNotSelected()
+        compose.onNodeWithText("Built-in widget · 4×1", substring = true).assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't give the card its size back") { t.host.sizeOf(card()) == WidgetSize.S2X2 }
+        assertEquals(before.span, card().span)
+        assertEquals(before.heightDp, card().heightDp)
+    }
+
+    /**
+     * A script's card sized by its handles to none of the six has none chosen. A tap on 1×1, its
+     * smallest, makes it a quarter of the page. Reset leaves the size alone.
+     */
+    @Test
+    fun aCardResizedByHandHasNoSizeChosen() {
+        val s = t.place(t.create("-weather", code))
+        t.host.resizeTo(t.key(s.name), 7, t.entry(s.name)!!.heightDp)
+        assertNull(t.host.sizeOf(t.entry(s.name)!!))
+        val vm = show(s)
+        open(vm, title)
+        listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
+            compose.onNodeWithTag("size $it").performScrollTo().assertIsNotSelected()
+        }
+        compose.onNodeWithTag("size 1×1").performClick()
+        compose.waitFor("the card isn't 1×1") { t.entry(s.name)?.span == 3 }
+        compose.onNodeWithTag("size 1×1").assertIsSelected()
+        compose.onNodeWithTag("color link").performScrollTo().performClick()
+        compose.waitFor("the color isn't kept") { t.entry(s.name)?.color == ColorRole.LINK }
+        compose.onNodeWithTag("reset-own").performScrollTo().performClick()
+        compose.waitFor("Reset didn't clear the color") { t.entry(s.name)?.color == null }
+        assertEquals(WidgetSize.S1X1, t.host.sizeOf(t.entry(s.name)!!))
     }
 }
