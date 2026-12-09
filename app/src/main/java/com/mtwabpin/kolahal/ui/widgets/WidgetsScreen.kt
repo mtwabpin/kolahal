@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 16:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -90,8 +91,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.Screen
@@ -173,9 +176,10 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * ground (the phone's wallpaper through the window under the theme's color as `widgets.wallpaper` has
  * it, or the page's shader), and each widget live, where it was put ([WidgetGrid]), in the same place
  * on the page as on home. The frame keeps its place and size while the screen is open.
- * - The pages before and after it show at its sides, still ([PagePeek]); a swipe sideways, or a tap
- *   on one, arranges that page. After the last page, while there are fewer than
- *   [WidgetPages.MAX], a dashed card adds a page and arranges it ([AddPageCard]). The screen opens on
+ * - The pages are in home's order (`home.pages`, [ArrangeFrame.slots]), so the page left of one on
+ *   home is left of it here. The pages before and after it show at its sides, still ([PagePeek]); a
+ *   swipe sideways, or a tap on one, arranges that page. Where a new page would appear on home, while
+ *   there are fewer than [WidgetPages.MAX], a dashed card adds a page and arranges it ([AddPageCard]). The screen opens on
  *   the page the person came from ([WidgetHost.addTo]) or on the page of the widget it is asked to
  *   choose.
  * - Under the frame, the page's name is a button that opens the page's options in a sheet
@@ -399,10 +403,24 @@ fun WidgetsScreen(
         }
     }
 
-    // The other pages [w] can move to, for the toolbar's Move to… and a screen reader. The widget
-    // moves, and the screen goes with it to that page, still chosen.
-    fun movesOf(w: PlacedWidget): List<PageMove> = pages.mapIndexedNotNull { i, p ->
-        if (p.location == w.location) null
+    // The pages in home's order, from the left (home.pages, [ArrangeFrame.slots]): each a page's index, or
+    // the card that adds a page, where that page would appear on home.
+    val slots = remember(version, pages) {
+        ArrangeFrame.slots(
+            HomeOrder.listed(vm.config[Keys.HOME_PAGES]),
+            pages,
+            BuildConfig.ASSISTANT && vm.config[Keys.ASSISTANT_PAGE],
+        )
+    }
+    val latestSlots by rememberUpdatedState(slots)
+    // The page being arranged, by its place in the pager.
+    val frameSlot = slots.indexOf(pageIndex).coerceAtLeast(0)
+
+    // The other pages [w] can move to, in home's order, for the toolbar's Move to… and a screen reader.
+    // The widget moves, and the screen goes with it to that page, still chosen.
+    fun movesOf(w: PlacedWidget): List<PageMove> = slots.mapNotNull { i ->
+        val p = pages.getOrNull(i)
+        if (p == null || p.location == w.location) null
         else PageMove(WidgetPages.title(pages, i)) {
             widgets.moveToPage(w.key, p.location)
             noUndo()
@@ -418,21 +436,24 @@ fun WidgetsScreen(
         arranged(ArrangeUndo.Change.RESIZE, key, before)
     }
 
-    // The frame and the pages beside it: one page of the pager each, and the card that adds a page last.
-    val pager = rememberPagerState(initialPage = pageIndex) {
-        pages.size + if (pages.size < WidgetPages.MAX) 1 else 0
-    }
+    // The frame and the pages beside it, in home's order ([slots]): one page of the pager each, and the
+    // card that adds a page.
+    val pager = rememberPagerState(initialPage = frameSlot) { slots.size }
     // The page being arranged changed here (a widget moved to another page, a page added or removed):
     // the pager goes there.
-    LaunchedEffect(pageIndex) {
-        if (pager.currentPage == pageIndex && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
-        if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(pageIndex) else pager.scrollToPage(pageIndex)
+    LaunchedEffect(frameSlot) {
+        if (pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
+        if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(frameSlot) else pager.scrollToPage(frameSlot)
     }
     // The pager settled on another page, after a swipe or a tap on it: that page is arranged, from its
-    // top, with nothing chosen. Not the card that adds a page.
+    // top, with nothing chosen. Not the card that adds a page. The page it settled on before, moved to
+    // another place (a page added before it), is no new page: the screen is on its way elsewhere then.
     LaunchedEffect(pager) {
+        var settledOn: String? = null
         snapshotFlow { pager.settledPage }.collect { i ->
-            val to = widgets.pages.value.getOrNull(i)?.location ?: return@collect
+            val to = widgets.pages.value.getOrNull(latestSlots.getOrNull(i) ?: ArrangeFrame.ADD)?.location ?: return@collect
+            if (to == settledOn) return@collect
+            settledOn = to
             if (to == arranging) return@collect
             arranging = to
             selected = null
@@ -440,7 +461,7 @@ fun WidgetsScreen(
         }
     }
     // The pager rests on the card that adds a page: there is no page to arrange in the frame's place.
-    val onAddCard = pager.settledPage >= pages.size && pager.currentPage >= pages.size
+    val onAddCard = slots.getOrNull(pager.settledPage) == ArrangeFrame.ADD && slots.getOrNull(pager.currentPage) == ArrangeFrame.ADD
 
     fun addPage() {
         widgets.addPage()?.let { added ->
@@ -457,16 +478,16 @@ fun WidgetsScreen(
         val overRemove by remember { derivedStateOf { dragged?.let { removeAt.contains(it.window) } == true } }
         // Where the frame is in the window: held near its top or bottom, a widget scrolls the page.
         var frameAt by remember { mutableStateOf(Rect.Zero) }
-        // The page beside the frame a held widget is over, by its place: a drop there moves the widget to
+        // The page beside the frame a held widget is over, by its index: a drop there moves the widget to
         // it ([ArrangeFrame.dropStep]). Not while it is over Remove, nor over the card that adds a page.
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val dropPage by remember(pageIndex, pages.size, rtl) {
+        val dropPage by remember(frameSlot, slots, rtl) {
             derivedStateOf {
                 val d = dragged ?: return@derivedStateOf null
                 if (removeAt.contains(d.window)) return@derivedStateOf null
                 val f = frameAt
                 val step = ArrangeFrame.dropStep(d.window.x, d.window.y, f.left, f.top, f.right, f.bottom, rtl)
-                ArrangeFrame.dropPage(pageIndex, step, pages.size)
+                ArrangeFrame.dropPage(frameSlot, step, slots)
             }
         }
         val haptics = LocalHapticFeedback.current
@@ -523,19 +544,21 @@ fun WidgetsScreen(
                 contentPadding = PaddingValues(horizontal = sidePad),
                 pageSpacing = ArrangeFrame.GAP_DP.dp,
                 userScrollEnabled = dragged == null && resizing == null,
-                key = { i -> pages.getOrNull(i)?.location ?: "add" },
+                key = { slot -> pages.getOrNull(slots.getOrNull(slot) ?: ArrangeFrame.ADD)?.location ?: "add" },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = with(density) { top.toDp() })
                     .height(with(density) { frame.height.toDp() }),
-            ) { i ->
+            ) { slot ->
+                // The page in this place, by its index; the card that adds a page has none.
+                val i = slots.getOrNull(slot) ?: ArrangeFrame.ADD
                 val p = pages.getOrNull(i)
                 if (p == null) {
-                    AddPageCard(centered = pager.currentPage == i, peek = peek, onAdd = ::addPage)
+                    AddPageCard(centered = pager.currentPage == slot, peek = peek, onAdd = ::addPage, side = if (slot < frameSlot) -1 else 1)
                     return@HorizontalPager
                 }
-                DisposableEffect(i) { onDispose { holes.remove(i) } }
-                val hole = Modifier.onPlaced { if (holes[i] !== it) holes[i] = it }
+                DisposableEffect(slot) { onDispose { holes.remove(slot) } }
+                val hole = Modifier.onPlaced { if (holes[slot] !== it) holes[slot] = it }
                 if (i != pageIndex) {
                     val peekPanel = remember(all, p.location) {
                         WidgetPlacement.readingOrder(WidgetOrder.inLocation(all, p.location))
@@ -548,10 +571,10 @@ fun WidgetsScreen(
                         frame,
                         insets,
                         wallpaper,
-                        onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                        onClick = { scope.launch { pager.animateScrollToPage(slot) } },
                         modifier = hole,
                         target = dropPage == i,
-                        side = if (i < pageIndex) -1 else 1,
+                        side = if (slot < frameSlot) -1 else 1,
                         peek = peek,
                     )
                     return@HorizontalPager

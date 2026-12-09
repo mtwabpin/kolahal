@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 16:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -905,7 +905,8 @@ class WidgetsScreenTest {
     }
 
     /**
-     * With two pages, the page beside the frame is named for a screen reader, and the chosen widget's
+     * With two pages, the page beside the frame is named for a screen reader, and it is where home has it:
+     * page 2 left of page 1, as the default order puts it. The chosen widget's
      * Move to… lists the other page: a tap moves it there, the screen goes with it, and the widget is
      * still chosen. A screen reader has "Move to Page 1" on it then.
      */
@@ -920,6 +921,8 @@ class WidgetsScreenTest {
         arrangingPage("Page 1")
         compose.onNodeWithTag("arrange-peek Page 2")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Page 2")))
+        val beside = compose.onNodeWithTag("arrange-peek Page 2").getUnclippedBoundsInRoot()
+        assertTrue("page 2 $beside left of the frame ${frame()}", beside.right <= frame().left)
         choose(label)
         compose.onNodeWithTag(MOVE_TO_TAG).performClick()
         compose.onNodeWithTag("move-to Page 1").assertDoesNotExist()
@@ -932,8 +935,8 @@ class WidgetsScreenTest {
     }
 
     /**
-     * A held widget over the page beside the frame lights it with "Move to Page 2"; let go there, the
-     * widget moves to it, the screen goes with it, and Undo takes it back to page 1.
+     * A held widget over the page beside the frame, page 2 on the left as on home, lights it with "Move to
+     * Page 2"; let go there, the widget moves to it, the screen goes with it, and Undo takes it back to page 1.
      */
     @Test
     fun aWidgetDroppedOnThePageBesideMovesThere() {
@@ -949,7 +952,7 @@ class WidgetsScreenTest {
             down(Offset(((at.left + at.right) / 2).toPx(), y.toPx()))
             advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
             moveBy(Offset(0f, 8.dp.toPx()))
-            moveTo(Offset((screen.right - 8.dp).toPx(), y.toPx()))
+            moveTo(Offset((screen.left + 8.dp).toPx(), y.toPx()))
         }
         compose.waitForIdle()
         compose.onNodeWithTag("arrange-drop Page 2").assertExists()
@@ -963,16 +966,18 @@ class WidgetsScreenTest {
     }
 
     /**
-     * After the last page, + Add page adds one and arranges it. With nine pages it is still there; the
-     * tenth takes its place.
+     * Add page sits where home would show a new page, beyond the last one (left of it, with the default
+     * order), adds one and arranges it. With nine pages it is still there; the tenth takes its place.
      */
     @Test
-    fun addPageAfterTheLastPageAddsOneUpToTen() {
+    fun addPageBeyondTheLastPageAddsOneUpToTen() {
         assumeTrue("there were pages before the test", widgets.pages.value.size == 1)
         repeat(WidgetPages.MAX - 2) { assertNotNull(widgets.addPage()) }
         widgets.addTo = widgets.pages.value.last().location
         show()
         arrangingPage("Page ${WidgetPages.MAX - 1}")
+        val card = compose.onNodeWithTag("page-add").getUnclippedBoundsInRoot()
+        assertTrue("Add page $card left of the frame ${frame()}", card.right <= frame().left)
         compose.onNodeWithTag("page-add")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performSemanticsAction(SemanticsActions.OnClick)

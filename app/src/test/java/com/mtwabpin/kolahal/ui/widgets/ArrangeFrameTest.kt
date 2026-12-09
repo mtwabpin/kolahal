@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:50]
+// LAST_UPDATED: [2026-12-09 Wed 16:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import com.mtwabpin.kolahal.widgets.WidgetPage
+import com.mtwabpin.kolahal.widgets.WidgetPages
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,13 +66,44 @@ class ArrangeFrameTest {
         assertEquals(-1, step(950f, 1000f, rtl = true))
     }
 
-    /** The page dropped on is one of the pages: not past the first or the last, nor the card that adds one. */
+    private val add = ArrangeFrame.ADD
+    private fun pages(n: Int) = (1..n).map { if (it == 1) WidgetPage("panel") else WidgetPage("panel:$it") }
+
+    /**
+     * The default order, as home's: the log on the right, page 1 left of it and the others further out.
+     * The card that adds a page is where the next page would be, the far left; none with ten pages.
+     */
+    @Test
+    fun theDefaultOrderRunsAsHomes() {
+        assertEquals(listOf(add, 0), ArrangeFrame.slots(emptyList(), pages(1), assistant = false))
+        assertEquals(listOf(add, 2, 1, 0), ArrangeFrame.slots(emptyList(), pages(3), assistant = false))
+        assertEquals("the Assistant is no widgets page", listOf(add, 2, 1, 0), ArrangeFrame.slots(emptyList(), pages(3), assistant = true))
+        assertEquals((9 downTo 0).toList(), ArrangeFrame.slots(emptyList(), pages(WidgetPages.MAX), assistant = false))
+    }
+
+    /** With home.pages, its order; the card goes where home would put a page not listed, beyond its neighbor. */
+    @Test
+    fun aCustomOrderRunsAsHomes() {
+        // The log first, then page 1, page 3 and page 2: a new page goes beside page 3, its neighbor, away from the log.
+        assertEquals(listOf(0, 2, add, 1), ArrangeFrame.slots(listOf("log", "widgets", "widgets:3", "widgets:2"), pages(3), false))
+        assertEquals(listOf(0, 1, add), ArrangeFrame.slots(listOf("log", "widgets", "widgets:2"), pages(2), false))
+        // Page 2 left of the log, page 1 right of it.
+        assertEquals(listOf(add, 1, 0), ArrangeFrame.slots(listOf("widgets:2", "log", "widgets"), pages(2), false))
+    }
+
+    /**
+     * The page dropped on is the one beside the frame in home's order, the one before or after it in the
+     * pager: not past the first or the last, nor the card that adds one. A right-to-left layout's pager
+     * runs from the right, as home's does: [ArrangeFrame.dropStep] already turns the side into a step.
+     */
     @Test
     fun theDropIsOnAPageOnly() {
-        assertEquals(1, ArrangeFrame.dropPage(2, -1, 3))
-        assertEquals(null, ArrangeFrame.dropPage(2, 1, 3))
-        assertEquals(null, ArrangeFrame.dropPage(0, -1, 3))
-        assertEquals(1, ArrangeFrame.dropPage(0, 1, 3))
-        assertEquals(null, ArrangeFrame.dropPage(1, 0, 3))
+        val slots = listOf(add, 2, 1, 0)
+        assertEquals(1, ArrangeFrame.dropPage(3, -1, slots))
+        assertEquals(null, ArrangeFrame.dropPage(3, 1, slots))
+        assertEquals(2, ArrangeFrame.dropPage(2, -1, slots))
+        assertEquals(0, ArrangeFrame.dropPage(2, 1, slots))
+        assertEquals("the card that adds a page", null, ArrangeFrame.dropPage(1, -1, slots))
+        assertEquals(null, ArrangeFrame.dropPage(2, 0, slots))
     }
 }

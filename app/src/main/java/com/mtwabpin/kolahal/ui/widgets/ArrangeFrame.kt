@@ -1,6 +1,11 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:50]
+// LAST_UPDATED: [2026-12-09 Wed 16:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
+
+import com.mtwabpin.kolahal.data.HomeEntry
+import com.mtwabpin.kolahal.data.HomeOrder
+import com.mtwabpin.kolahal.widgets.WidgetPage
+import com.mtwabpin.kolahal.widgets.WidgetPages
 
 /**
  * The frame of Arrange widgets: the page being arranged, scaled down, with the pages before and after
@@ -69,10 +74,28 @@ internal object ArrangeFrame {
         }
     }
 
+    /** In [slots], the card that adds a page. */
+    const val ADD = -1
+
     /**
-     * The page a held widget is dropped on: [step] ([dropStep]) from the page at [current], when that
-     * is one of [count] pages. Null for none: the frame itself, or past the first or the last page.
+     * The overview's pages from the left, as home's pager shows them ([HomeOrder.of] with `home.pages`'
+     * ids [order], and [assistant]): each a page's index in [pages], or [ADD] for the card that adds
+     * one, where that page would appear on home (a page that might be added, [WidgetPages.added]). With
+     * the default order that is the far left, away from the log. No card with [WidgetPages.MAX] pages.
+     * The pager lays them out as home's does: from the right in a right-to-left layout.
      */
-    fun dropPage(current: Int, step: Int, count: Int): Int? =
-        if (step == 0) null else (current + step).takeIf { it in 0 until count }
+    fun slots(order: List<String>, pages: List<WidgetPage>, assistant: Boolean): List<Int> {
+        val all = WidgetPages.added(pages) ?: pages
+        return HomeOrder.of(order, all, assistant).entries
+            .filterIsInstance<HomeEntry.Widgets>()
+            .map { if (it.index >= pages.size) ADD else it.index }
+    }
+
+    /**
+     * The page a held widget is dropped on: the page's index at [step] ([dropStep]) from the slot
+     * [current] of [slots]. Null for none: the frame itself, past the first or the last page, or the
+     * card that adds a page.
+     */
+    fun dropPage(current: Int, step: Int, slots: List<Int>): Int? =
+        if (step == 0) null else slots.getOrNull(current + step)?.takeIf { it != ADD }
 }

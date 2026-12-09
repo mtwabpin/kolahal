@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:00]
+// LAST_UPDATED: [2026-12-09 Wed 16:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -240,12 +240,13 @@ internal fun PagePeek(
 }
 
 /**
- * The card after the last page, while there are fewer than [com.mtwabpin.kolahal.widgets.WidgetPages.MAX]:
+ * The card where a new page would appear on home, while there are fewer than [com.mtwabpin.kolahal.widgets.WidgetPages.MAX]:
  * a dashed outline with + and "Add page". A tap adds a page ([onAdd]). [centered]: it is in the
- * frame's place; else it peeks at the side, and its words keep to the [peek] that shows.
+ * frame's place; else it peeks at the side, and its words keep to the [peek] that shows: its end edge
+ * when it is before the frame ([side] -1), its start edge when it is after it.
  */
 @Composable
-internal fun AddPageCard(centered: Boolean, peek: Dp, onAdd: () -> Unit) {
+internal fun AddPageCard(centered: Boolean, peek: Dp, onAdd: () -> Unit, side: Int = 1) {
     val corner = ArrangeFrame.CORNER_DP.dp
     Box(
         Modifier
@@ -254,7 +255,11 @@ internal fun AddPageCard(centered: Boolean, peek: Dp, onAdd: () -> Unit) {
             .dashedBorder(MaterialTheme.colorScheme.outline, 2.dp, corner)
             .clickable(role = Role.Button, onClick = onAdd)
             .testTag("page-add"),
-        contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart,
+        contentAlignment = when {
+            centered -> Alignment.Center
+            side < 0 -> Alignment.CenterEnd
+            else -> Alignment.CenterStart
+        },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
