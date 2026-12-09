@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:07]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -947,10 +947,12 @@ private fun HomePages(
         }
         // The widgets pages' name and marks: one line over the pager, so it stays put while the pages move. It
         // shows over the widgets pages only, and its actions work on the page it names.
+        val showName = androidx.compose.runtime.remember(version) { vm.config[Keys.WIDGETS_PAGE_NAME] }
         if (pages.isNotEmpty()) WidgetsStrip(
             pager,
             order,
             pages,
+            showName = showName,
             fade = { vm.widgetsSelectorFade.floatValue },
             onAdd = { location -> widgets.addTo = location; vm.openScreen(Screen.WIDGET_PICKER) },
             onArrange = { location -> widgets.addTo = location; vm.openScreen(Screen.WIDGETS) },

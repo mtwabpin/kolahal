@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -125,6 +125,9 @@ internal object WidgetsStripLayout {
     /** What a screen reader hears: "Daily, page 3 of 4", for the page called [name] at [place] of [count]. */
     fun description(name: String, place: Int, count: Int): String = "$name, page ${place + 1} of $count"
 
+    /** The name's width on the line: [name] as it would like, or 0 when `widgets.page-name` is off. */
+    fun nameWidth(name: Int, show: Boolean): Int = if (show) name else 0
+
     /** Where the name and the marks go along the line: their x in the window's direction, and the width the name has (0: left out). */
     data class Places(val nameX: Int, val nameWidth: Int, val marksX: Int)
 
@@ -227,6 +230,7 @@ internal fun WidgetsStrip(
     pager: PagerState,
     order: HomeOrder,
     pages: List<WidgetPage>,
+    showName: Boolean = true,
     fade: () -> Float,
     onAdd: (location: String) -> Unit,
     onArrange: (location: String) -> Unit,
@@ -254,16 +258,16 @@ internal fun WidgetsStrip(
     val lineHeight = with(density) { style.lineHeight.roundToPx() }
     // The least of the name the line shows before it leaves the name out: three characters and the ellipsis.
     val measurer = rememberTextMeasurer()
-    val minName = remember(name, style, measurer) {
-        if (name.length <= 3) null else measurer.measure(name.take(3) + "…", style, maxLines = 1).size.width
+    val minName = remember(name, style, measurer, showName) {
+        if (!showName || name.length <= 3) null else measurer.measure(name.take(3) + "…", style, maxLines = 1).size.width
     }
     // The line's x in the window, for the cutout's and the corners' x. Known after placement: the measure
     // reads it as state and measures again when it changes.
     val originX = remember { mutableFloatStateOf(0f) }
     Layout(
         content = {
-            Text(name, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (marks.isNotEmpty()) WidgetPageDots(marks)
+            if (showName) Text(name, Modifier.testTag("widgets-strip-name"), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (marks.isNotEmpty()) WidgetPageDots(marks, Modifier.testTag("widgets-strip-dots"))
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -283,8 +287,10 @@ internal fun WidgetsStrip(
     ) { measurables, constraints ->
         val h = constraints.maxHeight
         val width = constraints.maxWidth
-        val marksPlaced = measurables.getOrNull(1)?.measure(Constraints())
-        val nameWidth = measurables[0].maxIntrinsicWidth(h)
+        // Off, the name isn't composed: the marks are the only child, in the same place.
+        val nameMeasurable = if (showName) measurables[0] else null
+        val marksPlaced = measurables.getOrNull(if (showName) 1 else 0)?.measure(Constraints())
+        val nameWidth = WidgetsStripLayout.nameWidth(nameMeasurable?.maxIntrinsicWidth(h) ?: 0, showName)
         val contentHeight = maxOf(lineHeight, marksPlaced?.height ?: 0)
         val corners = givenCorners ?: windowTopCorners(view)
         // The cards' side margin is the least the line keeps at each end.
@@ -301,9 +307,9 @@ internal fun WidgetsStrip(
             rtl = layoutDirection == LayoutDirection.Rtl,
             minName = minName ?: nameWidth,
         )
-        val namePlaced = measurables[0].measure(Constraints(maxWidth = places.nameWidth))
+        val namePlaced = nameMeasurable?.measure(Constraints(maxWidth = places.nameWidth))
         layout(width, h) {
-            if (places.nameWidth > 0) namePlaced.place(places.nameX, (h - namePlaced.height) / 2)
+            if (places.nameWidth > 0) namePlaced?.place(places.nameX, (h - namePlaced.height) / 2)
             marksPlaced?.place(places.marksX, (h - marksPlaced.height) / 2)
         }
     }

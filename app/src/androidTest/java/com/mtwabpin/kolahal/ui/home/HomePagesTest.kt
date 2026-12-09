@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -53,7 +53,7 @@ class HomePagesTest {
 
     @After
     fun tearDown() =
-        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_RIGHT)
+        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.WIDGETS_PAGE_NAME, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_RIGHT)
             .forEach(config::reset)
 
     @get:Rule
@@ -120,6 +120,30 @@ class HomePagesTest {
             config.reset(Keys.WIDGETS_START)
             waitFor(shown = false)
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("widgets-strip").fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    /** `widgets.page-name off` leaves the name out of the strip; the dots stay. */
+    @Test
+    fun stripNameIsHiddenWithPageNameOffAndTheDotsStay() {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        config.set(Keys.WIDGETS_START, "widgets")
+        config.set(Keys.SELECTOR_RAIL, "on")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { ViewModelProvider(it)[TerminalViewModel::class.java].openScreen(Screen.TERMINAL) }
+            waitFor(shown = true)
+            compose.onNodeWithTag("widgets-strip-name", useUnmergedTree = true).assertExists()
+            config.set(Keys.WIDGETS_PAGE_NAME, "off")
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("widgets-strip-name", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithTag("widgets-strip-dots", useUnmergedTree = true).assertExists()
+            config.reset(Keys.WIDGETS_PAGE_NAME)
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("widgets-strip-name", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
         }
     }
 

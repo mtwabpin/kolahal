@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -68,6 +68,7 @@ object SettingTitles {
         "user.name" to "Your name",
         "widgets.show" to "Show the widgets pages",
         "home.pages" to "Page order",
+        "widgets.page-name" to "Page name in the strip",
         "widgets.start" to "Start on a widgets page",
         "widgets.wallpaper" to "Transparency (%)",
         "widgets.agenda-days" to "Agenda days",

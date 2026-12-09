@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -95,6 +95,14 @@ class SettingsCatalogTest {
         assertEquals("180", ChoiceLabels.of(Keys.USAGE_SCREEN_TIME_LIMIT, 180))
         assertTrue(matches(Keys.USAGE_SCREEN_TIME_LIMIT, "screen time"))
         assertTrue(matches(Keys.USAGE_UNLOCK_LIMIT, "unlocks"))
+    }
+
+    @Test
+    fun thePageNameSettingIsConfigOnlyAndOnByDefault() {
+        assertTrue(Keys.WIDGETS_PAGE_NAME in Keys.ALL)
+        assertTrue(Keys.WIDGETS_PAGE_NAME in Keys.CONFIG_ONLY)
+        assertTrue(Keys.WIDGETS_PAGE_NAME.default)
+        assertEquals("Page name in the strip", SettingTitles[Keys.WIDGETS_PAGE_NAME.key])
     }
 
     /** Shaders is a tab, with no row on the main page; the search finds it by what it does and by its settings. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 18:58]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -55,6 +55,16 @@ class WidgetsStripLayoutTest {
      */
     private fun place(zones: List<IntRange>, name: Int = 100, rtl: Boolean = false, minName: Int = name) =
         WidgetsStripLayout.place(1000, zones, name, 60, 22, rtl, minName)
+
+    @Test
+    fun withThePageNameOffTheNameHasNoRoomAndTheMarksStay() {
+        assertEquals(100, WidgetsStripLayout.nameWidth(100, show = true))
+        assertEquals(0, WidgetsStripLayout.nameWidth(100, show = false))
+        val on = place(listOf(22..977))
+        val off = place(listOf(22..977), name = WidgetsStripLayout.nameWidth(100, show = false))
+        assertEquals(0, off.nameWidth)
+        assertEquals(on.marksX, off.marksX)
+    }
 
     @Test
     fun withNoCameraTheyGoToTheCorners() {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:21]
+// LAST_UPDATED: [2026-12-09 Wed 17:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -912,6 +912,11 @@ object Keys {
         true,
         "Show the widgets pages beside the terminal: swipe sideways on the home screen to reach them, a page at a time.\nPage order (home.pages) sets where they are",
     )
+    val WIDGETS_PAGE_NAME = ConfigKey.Bool(
+        "widgets.page-name",
+        true,
+        "Show the page's name in the strip at the top of a widgets page.\nOff shows only the page dots",
+    )
     val HOME_PAGES = ConfigKey.Text(
         "home.pages",
         "",
@@ -1103,6 +1108,7 @@ object Keys {
         FEEDS_BACKLOG_READ,
         FEEDS_WIFI,
         WIDGETS_SHOW,
+        WIDGETS_PAGE_NAME,
         HOME_PAGES,
         WIDGETS_START,
         WIDGETS_WALLPAPER,
@@ -1144,6 +1150,7 @@ object Keys {
         HEADER_LEFT,
         HEADER_RIGHT,
         HOME_PAGES,
+        WIDGETS_PAGE_NAME,
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
