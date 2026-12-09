@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-10 Thu 00:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -16,18 +16,19 @@ object LabCommands {
     /** What a feature adds to [command]: the [word] after it, its [args] in `help`'s list, and its [use] in `help <command>`. */
     private class Adds(val command: String, val word: String, val args: String, val use: Pair<String, String>)
 
-    private fun adds(feature: Lab.Feature): Adds = when (feature) {
+    private fun adds(feature: Lab.Feature): Adds? = when (feature) {
         Lab.Feature.PICTURE -> Adds(
             "wallpaper",
             PICTURE,
             "$PICTURE <name>",
             "wallpaper $PICTURE <name>" to "a still picture of a scene, to save to the gallery or set as your wallpaper (Lab)",
         )
+        Lab.Feature.HAPTICS -> null
     }
 
     /** [spec] as `help` shows it while [features] are on: with their words and uses added. */
     fun spec(spec: CommandSpec, features: List<Lab.Feature>): CommandSpec {
-        val more = features.map(::adds).filter { it.command == spec.name }
+        val more = features.mapNotNull(::adds).filter { it.command == spec.name }
         if (more.isEmpty()) return spec
         val uses = spec.uses.ifEmpty { listOf(spec.usage to spec.short) }
         return spec.copy(
@@ -38,5 +39,5 @@ object LabCommands {
 
     /** The words after [command] that [features] add, for completion: `wallpaper p` offers `picture`. */
     fun words(command: String, features: List<Lab.Feature>): List<String> =
-        features.map(::adds).filter { it.command == command }.map { it.word }
+        features.mapNotNull(::adds).filter { it.command == command }.map { it.word }
 }

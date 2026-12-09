@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-10 Thu 00:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -36,6 +36,7 @@ internal fun LazyListScope.labIntro() {
 /** The icon of a Lab feature's row. */
 private fun icon(feature: Lab.Feature): Int = when (feature) {
     Lab.Feature.PICTURE -> R.drawable.ic_image
+    Lab.Feature.HAPTICS -> R.drawable.ic_touch
 }
 
 /**

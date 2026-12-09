@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-10 Thu 00:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -24,6 +24,13 @@ object Lab {
             "Make a picture from a shader",
             "Open a scene on the Shaders screen, then Make a picture: save it to the gallery or set it as your wallpaper",
             Shaders.MIN_SDK,
+        ),
+
+        /** The haptics test: a page, opened from Settings' Lab page, that plays each kind of touch feedback and copies a report. */
+        HAPTICS(
+            "Haptics test",
+            "Play each kind of vibration, mark what you feel, and copy a report",
+            Build.VERSION_CODES.P,
         ),
     }
 

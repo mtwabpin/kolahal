@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-10 Thu 00:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -151,10 +151,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
     }
     val crashPage = openId == CRASHES_PAGE
     val aboutPage = openId == ABOUT_PAGE
-    // Crash reports open from About, so Back returns to About.
-    val closePage = { openId = if (crashPage) ABOUT_PAGE else null }
+    // Lab's haptics test opens from Lab's page.
+    val hapticsPage = openId == HAPTICS_PAGE
+    // Crash reports open from About, so Back returns to About; the haptics test returns to Lab.
+    val closePage = { openId = if (crashPage) ABOUT_PAGE else if (hapticsPage) LAB_CATEGORY else null }
     val pageSubtitle = open?.subtitle ?: when {
         crashPage -> "Kept on this phone"
+        hapticsPage -> "Lab"
         aboutPage -> "Kolahal"
         else -> null
     }
@@ -191,6 +194,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
         toasts[0]?.cancel()
         toasts[0] = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
     }
+    // Lab's haptics test: its taps and marks are kept while Settings is open, and the phone is asked once a visit.
+    val haptics = remember { HapticsTestState() }
+    val hapticSupport = remember(hapticsPage) { if (hapticsPage) readHapticSupport(context) else emptyList() }
     // For About → Crash reports. They are read off the main thread, and read again after a delete.
     var crashReads by remember { mutableIntStateOf(0) }
     var openCrash by remember { mutableStateOf<CrashRow?>(null) }
@@ -211,7 +217,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
     )
     val tapScope = rememberCoroutineScope()
     // The main page: the navigation bar at the bottom, and the search behind its button.
-    val mainPage = open == null && !aboutPage && !crashPage
+    val mainPage = open == null && !aboutPage && !crashPage && !hapticsPage
     // Search results fill the list from the top, the best first.
     val searching = mainPage && query.isNotBlank()
     // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
@@ -231,7 +237,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
     BackHandler {
         when {
             commandsOpen && commandQuery.isNotEmpty() -> commandQuery = ""
-            open != null || aboutPage || crashPage -> closePage()
+            open != null || aboutPage || crashPage || hapticsPage -> closePage()
             else -> vm.closeScreen()
         }
     }
@@ -251,14 +257,14 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
             }
             val labPage = open?.id == LAB_CATEGORY
-            LaunchedEffect(labOn, labPage) {
-                if (labPage && !labOn) {
+            LaunchedEffect(labOn, labPage, hapticsPage) {
+                if ((labPage || hapticsPage) && !labOn) {
                     openId = null
                     hint("Lab is off")
                 }
             }
 
-            val pageTitle = open?.title ?: if (crashPage) "Crash reports" else if (aboutPage) "About" else "Settings"
+            val pageTitle = open?.title ?: if (crashPage) "Crash reports" else if (hapticsPage) "Haptics test" else if (aboutPage) "About" else "Settings"
             GuiListPage(
                 title = { Text(pageTitle) },
                 subtitle = if (pageSubtitle != null) {
@@ -267,11 +273,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 // Opening a page moves it in, and Back moves it out (GuiListPage). Crash reports open from About.
                 page = ListPage(
                     key = if (mainPage) null else openId,
-                    depth = if (mainPage) 0 else if (crashPage) 2 else 1,
+                    depth = if (mainPage) 0 else if (crashPage || hapticsPage) 2 else 1,
                     title = pageTitle,
                     subtitle = pageSubtitle,
                 ),
-                onBack = { if (open != null || aboutPage || crashPage) closePage() else vm.closeScreen() },
+                onBack = { if (open != null || aboutPage || crashPage || hapticsPage) closePage() else vm.closeScreen() },
                 snackbar = snackbar,
                 // The eye is the page's one action: it floats at the bottom end, held there, rather than
                 // taking a bar of its own. It fades with the page, as the top bar does.
@@ -297,6 +303,10 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             floating = true,
                         )
                     }
+                } else null,
+                // The haptics test's Copy report, at the foot.
+                bottomBar = if (hapticsPage && labOn) {
+                    { HapticsCopyBar({ haptics.report(hapticSupport) }, say) }
                 } else null,
                 search = if (mainPage) PageSearch(
                     query,
@@ -411,6 +421,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         when (feature) {
                             // Make a picture is in a scene's details, on the Shaders tab.
                             Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
+                            Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
                         }
                     }
                     if (open.id == "look") {
@@ -476,6 +487,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         onLabOn = { config.set(Keys.LAB_ON, "on") },
                         sayNow = labToast,
                     )
+                    return@GuiListPage
+                }
+
+                if (hapticsPage) {
+                    if (labOn) hapticsPage(haptics, hapticSupport)
                     return@GuiListPage
                 }
 
