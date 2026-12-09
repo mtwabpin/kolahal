@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -785,6 +785,12 @@ class WidgetHost private constructor(context: Context) {
     fun moveToPage(key: String, location: String) {
         if (WidgetPages.indexOf(_pages.value, location) < 0) return
         update { WidgetPlacement.moveToPage(it, key, location) }
+    }
+
+    /** Moves the widget [key] to [column] and [topDp] on the page [location] ([WidgetPlacement.moveToPageAt]). */
+    fun moveToPageAt(key: String, location: String, column: Int, topDp: Int) {
+        if (WidgetPages.indexOf(_pages.value, location) < 0) return
+        update { WidgetPlacement.moveToPageAt(it, key, location, column, topDp) }
     }
 
     /** Sets how Kolahal draws the widget [key]. An app's widget draws itself, so it keeps [WidgetLook.PLAIN]. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,8 @@ import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -129,6 +132,7 @@ import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -195,11 +199,15 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  * - A tap chooses a widget: an outline, handles on its end and bottom edges, and its toolbar under the
  *   frame, in the room the frame leaves. Dragging a handle resizes the widget, by columns and 8 dp
  *   steps. A handle's touch target is 48 dp on the screen, however small the page is drawn.
- * - A long-press lifts a widget. Column guides show, a dashed box shows where it lands, and widgets
- *   in the way show where they will move down to. While it is held, a Remove target takes the bottom
- *   bar's place; dropping it there asks first. The pages at the sides are drop targets: over one, it
- *   is lit with "Move to" and its name, and a drop moves the widget there, the screen with it, with
- *   Undo in the snackbar.
+ * - A long-press lifts a widget. It is drawn above the pager, under the finger, at the frame's size
+ *   ([HeldCard]). Column guides show, a dashed box shows where it lands, and widgets in the way show
+ *   where they will move down to. While it is held, a Remove target takes the bottom bar's place;
+ *   dropping it there asks first. The pages at the sides are drop targets: over one, it is lit with
+ *   "Move to" and its name, and a drop moves the widget there, the screen with it, with Undo in the
+ *   snackbar. Held there for a moment ([ArrangeFrame.TURN_MS]), the pager turns to that page, which is
+ *   then arranged, the widget still held: page after page either way, and onto the card that adds a
+ *   page, where a drop does nothing. Let go over the frame, it lands on the page in it. Undo puts
+ *   back every page as it was when the widget was lifted.
  * - The toolbar of one of Kolahal's own widgets sets its look, one tap each. Either kind is resized
  *   by its handles; its settings page has the preset sizes.
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
@@ -468,8 +476,12 @@ fun WidgetsScreen(
     val pager = rememberPagerState(initialPage = frameSlot) { slots.size }
     // The page being arranged changed here (a widget moved to another page, a page added or removed):
     // the pager goes there. After a frame, once the pager has laid out the new places: a page added before
-    // the one shown moves that one along, and the pager with it, without a scroll.
-    LaunchedEffect(frameSlot, slots) {
+    // the one shown moves that one along, and the pager with it, without a scroll. While a widget is held,
+    // the pager turns where the widget is held ([ArrangeFrame.turnSlot]); let go, it comes to the page
+    // being arranged, also from the card that adds a page.
+    val dragging = dragged != null
+    LaunchedEffect(frameSlot, slots, dragging) {
+        if (dragging) return@LaunchedEffect
         withFrameNanos { }
         if (pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
         if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(frameSlot) else pager.scrollToPage(frameSlot)
@@ -484,10 +496,11 @@ fun WidgetsScreen(
     // top, with nothing chosen. Not the card that adds a page. Only the end of a scroll counts: a page added
     // before the one shown moves it to another place with no scroll, and the screen is on its way elsewhere.
     // Anything else that moved it, such as a request to bring something into view, never changes the page
-    // arranged: the pager goes back to the frame.
+    // arranged: the pager goes back to the frame. While a widget is held, the pager turns only where it is
+    // held, and the page it turns to is arranged at once.
     LaunchedEffect(pager) {
         snapshotFlow { pager.isScrollInProgress }.collect { moving ->
-            if (moving) return@collect
+            if (moving || dragged != null) return@collect
             val byUser = turned
             turned = false
             if (!byUser) {
@@ -550,20 +563,81 @@ fun WidgetsScreen(
         val overRemove by remember { derivedStateOf { dragged?.let { removeAt.contains(it.window) } == true } }
         // Where the frame is in the window: held near its top or bottom, a widget scrolls the page.
         var frameAt by remember { mutableStateOf(Rect.Zero) }
-        // The page beside the frame a held widget is over, by its index: a drop there moves the widget to
-        // it ([ArrangeFrame.dropStep]). Not while it is over Remove, nor over the card that adds a page.
+        // The side of the frame a held widget is over ([ArrangeFrame.dropStep]): -1, 1, or 0 over the frame,
+        // above or below it, and over Remove.
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val dropPage by remember(frameSlot, slots, rtl) {
+        val heldStep by remember(rtl) {
             derivedStateOf {
-                val d = dragged ?: return@derivedStateOf null
-                if (removeAt.contains(d.window)) return@derivedStateOf null
+                val d = dragged ?: return@derivedStateOf 0
+                if (removeAt.contains(d.window)) return@derivedStateOf 0
                 val f = frameAt
-                val step = ArrangeFrame.dropStep(d.window.x, d.window.y, f.left, f.top, f.right, f.bottom, rtl)
-                ArrangeFrame.dropPage(frameSlot, step, slots)
+                ArrangeFrame.dropStep(d.window.x, d.window.y, f.left, f.top, f.right, f.bottom, rtl)
+            }
+        }
+        // The page beside the frame a held widget is over, by its index: a drop there moves the widget to it.
+        // Beside the slot the pager is at or turning to. Not the card that adds a page.
+        val dropPage by remember(slots) {
+            derivedStateOf {
+                if (dragged == null) null else ArrangeFrame.dropPage(pager.targetPage, heldStep, slots)
+            }
+        }
+        // Held over a page beside the frame, or the card that adds a page, the widget turns the pager there
+        // after a moment ([ArrangeFrame.TURN_MS]): that page is arranged, and the widget stays held. Only
+        // once the pager rests: the next turn waits for this one. Moved off first, nothing turns.
+        val turnTo by remember(slots) {
+            derivedStateOf {
+                if (dragged == null || pager.isScrollInProgress) null
+                else ArrangeFrame.turnSlot(pager.currentPage, heldStep, slots.size)
             }
         }
         val haptics = LocalHapticFeedback.current
-        LaunchedEffect(dropPage) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        // A tick as a held widget comes over a page beside the frame, and as the pager turns.
+        LaunchedEffect(dropPage != null) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        LaunchedEffect(turnTo) {
+            val to = turnTo ?: return@LaunchedEffect
+            delay(ArrangeFrame.TURN_MS)
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            // In the screen's scope: the turn goes on after this waits again for the next one.
+            scope.launch {
+                if (dragged == null) return@launch
+                latestSlots.getOrNull(to)?.let { widgets.pages.value.getOrNull(it) }?.let { p ->
+                    if (p.location != arranging) {
+                        arranging = p.location
+                        page.scrollTo(0)
+                    }
+                }
+                if (ValueAnimator.areAnimatorsEnabled()) pager.animateScrollToPage(to, animationSpec = motion.defaultSpatialSpec())
+                else pager.scrollToPage(to)
+            }
+        }
+
+        // Let go, a held widget lands: on Remove, Remove asks first; on a page beside the frame, it moves
+        // there and the screen goes with it; over the frame, it lands on the page in it where the dashed box
+        // is, from whichever page it came ([Dragged.landing]). Over the card that adds a page nothing moves.
+        // Undo puts back every page as it was when it was lifted.
+        fun letGo(d: Dragged) {
+            val w = widgets.widgets.value.firstOrNull { it.key == d.key }
+            val onRemove = removeAt.contains(d.window)
+            val to = dropPage?.let { pages.getOrNull(it) }?.location
+            val landing = d.landing?.invoke()
+            dragged = null
+            if (w == null) return
+            when {
+                onRemove -> confirmRemove = w
+                to != null -> {
+                    widgets.moveToPage(w.key, to)
+                    arranging = to
+                    arranged(ArrangeUndo.Change.MOVE, w.key, d.before)
+                }
+                landing != null -> {
+                    if (landing.location == w.location) widgets.moveTo(w.key, landing.column, landing.topDp)
+                    else widgets.moveToPageAt(w.key, landing.location, landing.column, landing.topDp)
+                    arranged(ArrangeUndo.Change.MOVE, w.key, d.before)
+                }
+            }
+            selected = w.key
+        }
+        val latestLetGo by rememberUpdatedState { d: Dragged -> letGo(d) }
         // The pages drawn in the pager, by their place: the screen's color is drawn around them, so the
         // window's wallpaper shows through them as it does on home.
         val holes = remember { mutableStateMapOf<Int, LayoutCoordinates>() }
@@ -573,6 +647,36 @@ fun WidgetsScreen(
             Modifier
                 .fillMaxSize()
                 .onPlaced { screen = it }
+                // A held widget, from its lift ([ArrangedPage]) to its drop: the finger is followed here, above
+                // the pager, so the drag goes on while the pages turn under it.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var held: Dragged? = null
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val d = dragged
+                                held = d
+                                if (d == null) {
+                                    if (event.changes.none { it.pressed }) break
+                                    continue
+                                }
+                                val change = event.changes.firstOrNull { it.id == d.pointer } ?: break
+                                change.consume()
+                                screen?.takeIf { it.isAttached }?.let { d.window = it.localToWindow(change.position) }
+                                if (!change.pressed) {
+                                    held = null
+                                    latestLetGo(d)
+                                    break
+                                }
+                            }
+                        } finally {
+                            // Taken away without a drop: the widget stays where it was.
+                            if (held != null && dragged === held) dragged = null
+                        }
+                    }
+                }
                 .drawBehind {
                     // Read here, so a swipe draws the holes again where the pages are.
                     pager.currentPage + pager.currentPageOffsetFraction
@@ -650,8 +754,10 @@ fun WidgetsScreen(
                 DisposableEffect(slot) { onDispose { holes.remove(slot) } }
                 val hole = Modifier.onPlaced { if (holes[slot] !== it) holes[slot] = it }
                 if (i != pageIndex) {
-                    val peekPanel = remember(all, p.location) {
-                        WidgetPlacement.readingOrder(WidgetOrder.inLocation(all, p.location))
+                    // A held widget is drawn above the pager, not on the page it came from.
+                    val heldKey = dragged?.key
+                    val peekPanel = remember(all, p.location, heldKey) {
+                        WidgetPlacement.readingOrder(WidgetOrder.inLocation(all, p.location).filter { it.key != heldKey })
                     }
                     PagePeek(
                         p,
@@ -672,7 +778,10 @@ fun WidgetsScreen(
                 FramedPage(
                     frame,
                     hole
-                        .onGloballyPositioned { frameAt = it.boundsInWindow() }
+                        // Where the frame is at rest: not a page on its way in while the pager turns.
+                        .onGloballyPositioned {
+                            if (pager.currentPage == slot && pager.currentPageOffsetFraction == 0f) frameAt = it.boundsInWindow()
+                        }
                         .testTag(ARRANGE_FRAME_TAG),
                     round = { move.value },
                     overlay = {
@@ -710,7 +819,8 @@ fun WidgetsScreen(
                     },
                 ) {
                     PageGround(p, wallpaper, moves = true, shaderTag = FRAME_SHADER_TAG)
-                    if (panel.isNotEmpty()) Column(
+                    // While a widget is held, also on an empty page: it may land there.
+                    if (panel.isNotEmpty() || dragged != null) Column(
                         with(insets) {
                             Modifier
                                 .fillMaxSize()
@@ -720,6 +830,7 @@ fun WidgetsScreen(
                     ) {
                         ArrangedPage(
                             widgets = widgets,
+                            location = location,
                             all = all,
                             panel = panel,
                             // A widget long-pressed on home shows chosen once the zoom has ended.
@@ -733,15 +844,6 @@ fun WidgetsScreen(
                             // Held near the frame's top or bottom, a widget scrolls the page.
                             shown = { frameAt },
                             overRemove = { overRemove },
-                            // Dropped on a page beside the frame, the widget goes there, and so does the screen.
-                            overPage = { dropPage != null },
-                            onDropOnPage = { w, before ->
-                                dropPage?.let { pages.getOrNull(it) }?.location?.let { to ->
-                                    widgets.moveToPage(w.key, to)
-                                    arranging = to
-                                    arranged(ArrangeUndo.Change.MOVE, w.key, before)
-                                }
-                            },
                             labelOf = { labelOf(it) ?: it.provider },
                             profiles = { pausedKinds[it.key] },
                             feed = vm.widgetFeed,
@@ -870,7 +972,7 @@ fun WidgetsScreen(
                                 }
                             }
                             if (!onAddCard && panel.isNotEmpty()) PageHint(
-                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Drop it on the page at the side to move it there."
+                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Hold it over the page at the side to turn to that page, or drop it there."
                                 else "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
                                 top = 8.dp,
                             )
@@ -912,6 +1014,20 @@ fun WidgetsScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
             )
+            // The held widget, above the pager and the bars: it stays under the finger while the pages turn.
+            dragged?.let { d ->
+                all.firstOrNull { it.key == d.key }?.let { w ->
+                    HeldCard(
+                        d,
+                        w,
+                        labelOf(w) ?: w.provider,
+                        pausedKinds[w.key],
+                        vm.widgetFeed,
+                        screen = { screen },
+                        modifier = Modifier.align(AbsoluteAlignment.TopLeft),
+                    )
+                }
+            }
             // On the way back to home, over everything: a touch does nothing.
             if (leaving) Box(
                 Modifier

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 18:49]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -298,6 +298,14 @@ object WidgetPlacement {
         val rest = all.filterNot { it.key == key }
         return if (w.pending) renumber(rest + moved.copy(order = pendingOrder(rest, location))) else add(rest, moved)
     }
+
+    /**
+     * The widget [key] moved to the page [location], to [column] and [topDp] there ([moveTo]): widgets in
+     * the way on that page move down. On its own page, only [moveTo]. A held widget let go on a page
+     * the pager turned to.
+     */
+    fun moveToPageAt(all: List<PlacedWidget>, key: String, location: String, column: Int, topDp: Int): List<PlacedWidget> =
+        moveTo(moveToPage(all, key, location), key, column, topDp)
 
     /**
      * The order for one more widget waiting to be added again on the page [location]: after those

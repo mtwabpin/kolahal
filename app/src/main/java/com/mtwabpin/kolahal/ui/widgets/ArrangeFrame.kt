@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.geometry.Offset
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.widgets.WidgetPage
@@ -121,6 +122,26 @@ internal object ArrangeFrame {
      */
     fun dropPage(current: Int, step: Int, slots: List<Int>): Int? =
         if (step == 0) null else slots.getOrNull(current + step)?.takeIf { it != ADD }
+
+    /** How long a held widget rests over a page beside the frame before the pager turns to it, in milliseconds. */
+    const val TURN_MS = 600L
+
+    /**
+     * The slot the pager turns to while a widget is held at [step] ([dropStep]) from the slot [current],
+     * of [count]: the page beside the frame, or the card that adds a page. Null for none: over the frame,
+     * or past the first or the last slot.
+     */
+    fun turnSlot(current: Int, step: Int, count: Int): Int? =
+        if (step == 0) null else (current + step).takeIf { it in 0 until count }
+
+    /**
+     * How far a held widget has moved on the page in the frame, in the page's pixels: the finger from
+     * [start] to [now] in the window, on a page drawn at [scale], and the page scrolled from [scrollFrom]
+     * to [scroll] meanwhile. Every page in the frame shows at the same place, so it holds on a page the
+     * pager turned to while the widget was held.
+     */
+    fun heldMove(start: Offset, now: Offset, scale: Float, scrollFrom: Int, scroll: Int): Offset =
+        (now - start) / scale.coerceAtLeast(MIN_SCALE) + Offset(0f, (scroll - scrollFrom).toFloat())
 
     /**
      * How far the frame's page scrolls, in screen pixels, to show a chosen widget from [top] to [bottom]

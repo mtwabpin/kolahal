@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.geometry.Offset
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import org.junit.Assert.assertEquals
@@ -105,6 +106,43 @@ class ArrangeFrameTest {
         assertEquals(0, ArrangeFrame.dropPage(2, 1, slots))
         assertEquals("the card that adds a page", null, ArrangeFrame.dropPage(1, -1, slots))
         assertEquals(null, ArrangeFrame.dropPage(2, 0, slots))
+    }
+
+    /**
+     * Held over the page beside the frame, the pager turns one slot that way, onto the card that adds a
+     * page too; then from there, on through every page, either way. Over the frame, or past the first or
+     * the last slot, it doesn't turn. Each turn's drop is beside the slot it turned to.
+     */
+    @Test
+    fun aHeldWidgetTurnsThroughEveryPage() {
+        // Page 3, page 2, page 1 from the left, the card that adds one beyond page 3; the frame on page 1.
+        val slots = listOf(add, 2, 1, 0)
+        assertEquals(2, ArrangeFrame.turnSlot(3, -1, slots.size))
+        assertEquals("beside page 2 now: page 3", 2, ArrangeFrame.dropPage(2, -1, slots))
+        assertEquals(1, ArrangeFrame.turnSlot(2, -1, slots.size))
+        assertEquals("onto the card that adds a page", 0, ArrangeFrame.turnSlot(1, -1, slots.size))
+        assertEquals("nothing to drop on there", null, ArrangeFrame.dropPage(1, -1, slots))
+        assertEquals("past the first slot", null, ArrangeFrame.turnSlot(0, -1, slots.size))
+        assertEquals("and back", 1, ArrangeFrame.turnSlot(0, 1, slots.size))
+        assertEquals(3, ArrangeFrame.turnSlot(2, 1, slots.size))
+        assertEquals("past the last slot", null, ArrangeFrame.turnSlot(3, 1, slots.size))
+        assertEquals("over the frame", null, ArrangeFrame.turnSlot(2, 0, slots.size))
+    }
+
+    /**
+     * A held widget's move on the page is the finger's move on the screen, larger by as much as the page
+     * is drawn smaller, and the page's scroll since it was lifted. Every page in the frame shows at the
+     * same place, so a page the pager turned to, scrolled to its top, takes the same sum.
+     */
+    @Test
+    fun aHeldWidgetMovesOnWhicheverPageIsInTheFrame() {
+        val start = Offset(300f, 800f)
+        // 50 right and 100 down on a page drawn at half its size: 100 and 200 on the page.
+        assertEquals(Offset(100f, 200f), ArrangeFrame.heldMove(start, Offset(350f, 900f), 0.5f, 0, 0))
+        // The page scrolled 40 down meanwhile, under a finger that rested: 40 further down the page.
+        assertEquals(Offset(0f, 40f), ArrangeFrame.heldMove(start, start, 0.5f, 0, 40))
+        // Lifted on a page scrolled 300 down; the page turned to is at its top: 300 higher on it.
+        assertEquals(Offset(100f, -100f), ArrangeFrame.heldMove(start, Offset(350f, 900f), 0.5f, 300, 0))
     }
 
     /**

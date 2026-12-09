@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 11:21]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -214,6 +214,36 @@ class WidgetPlacementTest {
         assertEquals(0 to 96, got["b"])
         assertEquals(6 to 400, got["c"])
         assertEquals(6 to 96, got["d"])
+    }
+
+    /**
+     * A held widget let go on a page the pager turned to lands where it was let go there, and widgets in
+     * its way on that page move down; its own page keeps the others where they are. Let go on its own
+     * page, it is a plain move.
+     */
+    @Test
+    fun moveToPageAtLandsOnTheOtherPage() {
+        val two = "panel:2"
+        val all = listOf(
+            script("a", span = 6, column = 0, top = 0),
+            script("b", span = 6, column = 6, top = 0),
+            script("c", span = 12, column = 0, top = 0).copy(location = two),
+        )
+        val moved = WidgetPlacement.moveToPageAt(all, all[0].key, two, 6, 0)
+        val a = moved.single { it.key == all[0].key }
+        assertEquals(two, a.location)
+        assertEquals(6 to 0, a.column to a.topDp)
+        // c was in the way: under it, one gap down.
+        val c = moved.single { it.key == all[2].key }
+        assertEquals(two, c.location)
+        assertEquals(0 to 96, c.column to c.topDp)
+        val b = moved.single { it.key == all[1].key }
+        assertEquals(WidgetLocation.PANEL, b.location)
+        assertEquals(6 to 0, b.column to b.topDp)
+        assertEquals(
+            WidgetPlacement.moveTo(all, all[1].key, 0, 96),
+            WidgetPlacement.moveToPageAt(all, all[1].key, WidgetLocation.PANEL, 0, 96)
+        )
     }
 
     @Test

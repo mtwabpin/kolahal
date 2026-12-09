@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:22]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -951,6 +951,53 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("arrange-drop Page 2").assertDoesNotExist()
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo didn't take it back") { t.get(w.key)?.location == WidgetLocation.PANEL }
+    }
+
+    /**
+     * A held widget kept over the page beside the frame turns the pager to it after a moment, and on to
+     * the next one: page 2, then page 3, left of page 1 as on home. Still held, it is let go over the
+     * frame: it lands on page 3, and Undo takes it back to page 1, where it was.
+     */
+    @Test
+    fun aHeldWidgetTurnsThePagesAndLandsOnAnyPage() {
+        widgets.addTo = WidgetLocation.PANEL
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        val second = widgets.addPage()
+        val third = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null && third != null)
+        show(fresh = true)
+        val before = t.get(w.key)!!.let { it.column to it.topDp }
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val at = onScreen(card(label).getUnclippedBoundsInRoot())
+        val y = (at.top + at.bottom) / 2
+        compose.onRoot().performTouchInput {
+            down(Offset(((at.left + at.right) / 2).toPx(), y.toPx()))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            moveBy(Offset(0f, 8.dp.toPx()))
+            moveTo(Offset((screen.left + 8.dp).toPx(), y.toPx()))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("arrange-drop Page 2").assertExists()
+        // Kept there: the pager turns to page 2, and page 3 is beside it.
+        compose.mainClock.advanceTimeBy(ArrangeFrame.TURN_MS + 100)
+        compose.waitForIdle()
+        arrangingPage("Page 2")
+        compose.onNodeWithTag("arrange-drop Page 3").assertExists()
+        compose.mainClock.advanceTimeBy(ArrangeFrame.TURN_MS + 100)
+        compose.waitForIdle()
+        arrangingPage("Page 3")
+        // Still held, over the frame.
+        val framed = frame()
+        compose.onRoot().performTouchInput {
+            moveTo(Offset(((framed.left + framed.right) / 2).toPx(), ((framed.top + framed.bottom) / 3).toPx()))
+        }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitFor("the widget isn't on page 3") { t.get(w.key)?.location == third }
+        arrangingPage("Page 3")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't take it back") { t.get(w.key)?.location == WidgetLocation.PANEL }
+        assertEquals(before, t.get(w.key)!!.let { it.column to it.topDp })
     }
 
     /**

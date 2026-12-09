@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-09 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerId
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetPages
@@ -15,18 +16,30 @@ class ArrangeAndPreviewTest {
     private fun w(id: Int?, order: Int, column: Int = 0, top: Int = 0, location: String = WidgetLocation.PANEL) =
         PlacedWidget(id, "com.a/.W$order", 0L, 120, order, location, span = 6, column = column, topDp = top)
 
-    /** Held at the screen's edge, the widget goes to the next page and a new place: the card stays where it was lifted. */
+    /**
+     * A held widget lands where the finger shows it, on whichever page is in the frame: its top left when
+     * it was lifted, moved as far as the finger, which moves less on a page drawn smaller.
+     */
     @Test
-    fun aHeldCardStaysWhereItWasLifted() {
-        val lifted = w(1, 0, column = 6, top = 400)
-        val d = Dragged(lifted.key, Offset(500f, 1000f), Offset(520f, 1020f), 0, lifted.column, lifted.topDp)
-        // On the next page it has the first free place there.
-        val moved = lifted.copy(location = WidgetPages.locationOf(2), column = 0, topDp = 0)
-        assertEquals(6 to 400, cardPlace(moved, d, top = 0))
-        // The others, and every card while nothing is held, are where the page shows them.
-        val other = w(2, 1, column = 0, top = 136)
-        assertEquals(0 to 150, cardPlace(other, d, top = 150))
-        assertEquals(0 to 0, cardPlace(moved, null, top = 0))
+    fun aHeldWidgetLandsWhereTheFingerShowsIt() {
+        val d = Dragged(
+            key = "w1",
+            pointer = PointerId(0),
+            from = Offset(500f, 1000f),
+            grab = Offset(20f, 20f),
+            widthPx = 500,
+            widthDp = 190,
+            start = Offset(400f, 900f),
+            scroll = 0,
+            scale = 0.5f,
+            oneShape = false,
+            before = emptyList(),
+        )
+        assertEquals(Offset(500f, 1000f), d.from + d.moved(0))
+        d.window = Offset(450f, 950f)
+        assertEquals(Offset(600f, 1100f), d.from + d.moved(0))
+        // The page scrolled 30 down under the finger.
+        assertEquals(Offset(600f, 1130f), d.from + d.moved(30))
     }
 
     /** App widgets restored from a backup that wait for Add again aren't on the page, so the preview leaves them out. */
