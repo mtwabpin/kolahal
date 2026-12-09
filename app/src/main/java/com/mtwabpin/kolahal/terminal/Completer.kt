@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 11:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -393,20 +393,23 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun argumentLine(cmd: String, parts: List<String>): String? = runCatching {
         val list = choiceAt(cmd, parts, data.scripts) ?: return@runCatching null
-        val value = BestArgument.of(parts.last(), list.values, list.isWhole, list.offered, list.starts) ?: return@runCatching null
+        val value = BestArgument.of(parts.last(), list.values, list.isWhole, list.offered, list.starts, list.numbersStart)
+            ?: return@runCatching null
         (parts.dropLast(1) + value).joinToString(" ")
     }.getOrNull()
 
     /**
      * A fixed list an argument is chosen from ([BestArgument.of]): [values], every spelling the command
      * takes there, so all of them count when only one may fit; [offered], those Enter may pick, the ones the
-     * suggestions show; [isWhole], what else is taken as it is (an old setting's name, a file's name).
+     * suggestions show; [isWhole], what else is taken as it is (an old setting's name, a file's name);
+     * [numbersStart], a number typed starts a value rather than being one (`gui 2` for `2fa`).
      */
     private class FixedList(
         val values: Collection<String>,
         val offered: Collection<String> = values,
         val isWhole: (String) -> Boolean = { false },
         val starts: (String, String) -> Boolean = BestArgument.PREFIX,
+        val numbersStart: Boolean = false,
     )
 
     /**
@@ -472,7 +475,10 @@ class Completer(private val context: Context, private val data: Data) {
         val sub = parts.getOrNull(1)?.lowercase()
         val tty = tty()
         return when (cmd) {
-            "gui" -> if (place == 1) FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).flatMap { it.names }) else null
+            // `gui 2` is the start of `2fa`: the screens take no number.
+            "gui" -> if (place == 1) {
+                FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).flatMap { it.names }, numbersStart = true)
+            } else null
             "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
             "theme" -> if (place == 1) FixedList(Keys.THEME.choices) else null
             "font" -> when {

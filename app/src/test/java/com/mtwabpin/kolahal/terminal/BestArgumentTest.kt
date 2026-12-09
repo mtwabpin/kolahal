@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-09 Wed 11:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -50,6 +50,19 @@ class BestArgumentTest {
         assertNull(BestArgument.of("5", listOf("50", "up")))
         assertNull(BestArgument.of("1", listOf("15s", "30s")))
         assertNull(BestArgument.of("-r", listOf("--reset", "-raw")))
+    }
+
+    /** `gui 2` and `gui 2f`: where the values are names, a number starts one (`2fa`), as letters do. */
+    @Test
+    fun aNumberStartsANameWhereNamesTakeNone() {
+        val gui = screens + listOf("totp", "2fa")
+        assertEquals("2fa", BestArgument.of("2", gui, numbersStart = true))
+        assertEquals("2fa", BestArgument.of("2f", gui, numbersStart = true))
+        assertEquals("2fa", BestArgument.of("2f", gui))
+        assertEquals("totp", BestArgument.of("tot", gui, numbersStart = true))
+        assertNull(BestArgument.of("2", gui))
+        assertNull(BestArgument.of("2fa", gui, numbersStart = true))
+        assertNull(BestArgument.of("3", gui, numbersStart = true))
     }
 
     /** `script on we` with weather on already and webhook off: weather counts, so nothing is picked. */

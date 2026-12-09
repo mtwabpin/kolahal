@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-09 Wed 11:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -902,6 +902,10 @@ class CompleterReviewTest {
         assertEquals("GUI feeds", completer.enterLine("GUI Fe"))
         // settings, scripts, shaders, setup: the lists aren't ordered by likelihood, so none.
         entersAs("gui s", null)
+        // A screen's other name, even one that starts with a figure: `2fa` for the 2FA codes.
+        entersAs("gui 2", "gui 2fa")
+        entersAs("gui 2f", "gui 2fa")
+        entersAs("gui tot", "gui totp")
         // A whole value runs as typed, as before.
         entersAs("gui feeds", null)
         // A name that fits nothing stays, and `gui` says so.

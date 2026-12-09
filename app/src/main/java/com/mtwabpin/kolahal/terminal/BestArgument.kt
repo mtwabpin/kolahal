@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-09 Wed 11:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,7 +16,8 @@ object BestArgument {
 
     /**
      * The one value of [values] that [typed] starts, or null when Enter runs the line as typed:
-     * - nothing is typed, or a number (`usage 7`, `volume 5`: a number is a value of its own), or a flag (`-w`);
+     * - nothing is typed, or a number (`usage 7`, `volume 5`: a number is a value of its own), or a flag (`-w`).
+     *   With [numbersStart] a number counts as the start of a value instead: names such as `2fa` (`gui 2`);
      * - [typed] is a whole value already ([isWhole], or one of [values], whatever the case), even when longer
      *   ones start with it;
      * - no value or several start with it ([starts]). [values] holds every spelling the command takes there,
@@ -30,9 +31,10 @@ object BestArgument {
         isWhole: (String) -> Boolean = { false },
         offered: Collection<String> = values,
         starts: (value: String, typed: String) -> Boolean = PREFIX,
+        numbersStart: Boolean = false,
     ): String? {
         val t = typed.trim()
-        if (t.isEmpty() || t.all(Char::isDigit) || t.startsWith('-')) return null
+        if (t.isEmpty() || (!numbersStart && t.all(Char::isDigit)) || t.startsWith('-')) return null
         if (isWhole(t) || values.any { it.equals(t, ignoreCase = true) }) return null
         val one = values.filter { starts(it, t) }.distinctBy { it.lowercase() }.singleOrNull() ?: return null
         return one.takeIf { offered.any { o -> o.equals(one, ignoreCase = true) } }
