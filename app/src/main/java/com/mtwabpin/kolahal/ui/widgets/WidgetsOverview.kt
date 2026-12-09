@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:50]
+// LAST_UPDATED: [2026-12-09 Wed 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -172,11 +172,12 @@ internal fun PagePeek(
     val accent = MaterialTheme.colorScheme.primary
     FramedPage(
         frame,
-        modifier.testTag("arrange-peek $title"),
+        modifier,
         overlay = {
             Box(
                 Modifier
                     .matchParentSize()
+                    .testTag("arrange-peek $title")
                     .semantics { contentDescription = title }
                     .clickable(onClickLabel = "arrange", role = Role.Button, onClick = onClick)
             )

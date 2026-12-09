@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 10:37]
+// LAST_UPDATED: [2026-12-09 Wed 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,7 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Arrange widgets in home's own activity: closed with its back arrow, it stays closed through a dark
+ * Arrange widgets in home's own activity: closed with Done, it stays closed through a dark
  * mode change, a change of home style and a recreated activity (as a rotation would make one, if
  * Android made one); open, it stays open through them. With Android's animations on, it moves in
  * over Settings and out again, and Settings is as it was.
@@ -140,14 +139,14 @@ class ArrangeWidgetsAcrossChangesTest {
     }
 
     @Test
-    fun closedWithTheBackArrowItStaysClosed() {
+    fun closedWithDoneItStaysClosed() {
         launch().use { scenario ->
             assertHome(scenario, "at start")
             val model = vm(scenario)
             instrumentation.runOnMainSync { model.openScreen(Screen.WIDGETS) }
             assertArrange(scenario, "opened")
-            compose.onNodeWithContentDescription("Back").performClick()
-            assertHome(scenario, "after the back arrow")
+            compose.onNodeWithTag(ARRANGE_DONE_TAG).performClick()
+            assertHome(scenario, "after Done")
             switchDarkMode(scenario)
             assertHome(scenario, "after a dark mode change")
             config.set(Keys.HOME_STYLE, "tty")
@@ -172,8 +171,8 @@ class ArrangeWidgetsAcrossChangesTest {
             assertArrange(scenario, "after home.style tty")
             scenario.recreate()
             assertArrange(scenario, "after the activity was made again")
-            compose.onNodeWithContentDescription("Back").performClick()
-            assertHome(scenario, "after the back arrow")
+            compose.onNodeWithTag(ARRANGE_DONE_TAG).performClick()
+            assertHome(scenario, "after Done")
         }
     }
 

@@ -94,15 +94,15 @@ first: there it is your way to open apps. Turn it on in **Settings → App selec
 ### More than one page
 
 You can have up to ten widgets pages. Page 1 is next to the log, then page 2, and so on outward,
-unless [Page order](#page-order) puts them elsewhere. Add a page in [Arrange widgets](#arrange-and-resize) with
-the **+** after the page tabs.
+unless [Page order](#page-order) puts them elsewhere. Add a page in [Arrange widgets](#arrange-and-resize): swipe
+past the last page and tap **Add page**.
 
 - A swipe goes one page at a time. Back or Home goes from any page straight to the log, in one step.
   With `widgets.start`, page 1 is the one home opens on, and Back and Home go there.
 - Each page scrolls up and down on its own.
 - The top of each page shows its name, and its marks show which of home's pages you are on. It
   stays in place while you swipe. The log shows nothing new.
-- A page is "Page 2" until you name it. Long-press its tab in Arrange widgets to rename it. A name is
+- A page is "Page 2" until you name it. In Arrange widgets, tap its name under the page to rename it. A name is
   up to 16 characters and not only digits, and two pages can't share one.
 - Each page can have a shader behind its widgets: see [A page's background](#a-pages-background).
 - `widget page 2` turns home to page 2, and `widget page work` to the page called Work. The start of
@@ -128,7 +128,7 @@ to move it. The change applies at once. With TalkBack, each page has **Move up**
 <Cards items={[
   { src: pagesOne, alt: "The first widgets page with three pages: Page 1 in the top corner and, in the other, a mark for each widgets page, this one a dash, then the log's icon; under them the weather, battery, world clocks, forecast, unlocks and todos cards", width: 280, caption: "Page 1 of three" },
   { src: pagesTwo, alt: "The second page, its name Travel in the top corner and its mark the middle one of three, a dash: a weather card for Paris and two world clocks cards", width: 280, caption: "A page named Travel" },
-  { src: arrangePages, alt: "Arrange widgets with three tabs, Page 1, Travel and Health, and +; the Battery and network card chosen, its toolbar with Settings, the Look and Size rows and a Page row with the three pages", width: 280, caption: "The tabs and the Page row" },
+  { src: arrangePages, alt: "Arrange widgets with the page Travel small in a frame, the pages beside it at the screen's edges; the Battery and network card chosen, its toolbar under the frame with Settings, Move to, Remove and Done, and the Look and Size rows", width: 280, caption: "The page in its frame, and Move to" },
 ]} />
 
 ### A page's background
@@ -137,13 +137,13 @@ Any widgets page can show a [shader](/scripting/shaders/) behind its widgets, fr
 with a background and no widgets shows the shader alone: it has no **Add a widget** button, so it is a
 page to look at.
 
-1. Open [Arrange widgets](#arrange-and-resize) and long-press the page's tab.
-2. Under **Background**, tap **Shader…**, then tap a shader. The list has the shaders
-   that bring their own ground, Kolahal's and your own, by their names. Shaders that change text and
-   one-off shaders aren't in it.
-3. **None** takes the shader away.
+1. Open [Arrange widgets](#arrange-and-resize) and tap the page's name under the page.
+2. Under **Background**, tap a shader. The row scrolls sideways; it has the shaders that bring their
+   own ground, Kolahal's and your own, by their names. Shaders that change text and one-off shaders
+   aren't in it.
+3. **None**, first in the row, takes the shader away.
 
-Both apply at once; **Save** and **Cancel** are for the page's name.
+A tap applies at once, and the page shows it behind its widgets while the options are open.
 
 - Each page has its own background, or none. The log keeps the shader you turn on in the **Shaders**
   tab, so the log and each page can show a different one.
@@ -419,29 +419,32 @@ can take a sixth, a quarter, a third, half, two thirds or more of the page's wid
 a time.
 
 Open **Settings → Widgets → Arrange widgets**, or long-press a widget or an empty part of the widgets page. The
-screen shows the page as it is. Under the title is a tab for each page, and **+** to add a page
-(up to ten). The screen opens on the page you came from; tap a tab to arrange another page.
-With more tabs than fit, their row scrolls sideways.
+screen shows the page as home shows it, smaller, in a frame: the same background, and every widget in
+the same place. The pages before and after it show at the screen's edges. The screen opens on the page
+you came from; swipe sideways, or tap a page at the edge, to arrange another page. After the last page,
+**Add page** adds one (up to ten). The page's name is under the frame.
 
-- **Tap** a widget to choose it. A toolbar takes the place of the bar at the bottom, and the widget
-  gets handles on its right and bottom edges. **Done** puts the toolbar away.
+- **Tap** a widget to choose it. A toolbar takes the place of the page's name and the bar at the
+  bottom, under the frame, and the widget gets handles on its right and bottom edges. The page doesn't
+  move. **Done** puts the toolbar away.
 - **Long-press and drag** a widget to move it. Lines show the columns, and a dashed box shows where
   it will land. Dropped near another widget's edge, it lines up with it. Widgets in the way move
   down to make room. The space a widget leaves stays empty.
 - **Drag a handle** to make the widget wider, narrower, taller or shorter: a twelfth of the page or
   8dp at a time, never below the size the widget needs.
 - **Drop a widget on Remove**, at the bottom while you drag, to remove it. Kolahal asks first.
+- **Drop a widget on the page at the edge** while you drag to move it to that page. The page lights up
+  with **Move to** and its name. The screen goes with the widget.
 - **Close gaps**, in the bar at the bottom, moves every widget of the page up as far as it goes.
 - **Undo**, in the bar that shows for a few seconds after you close gaps, move a widget or resize one,
   puts the whole page back as it was before that change. It goes one change back.
 - **Add widget** (**+**), in the bar at the bottom, adds a widget to the page you are arranging.
-- **Long-press a tab** to rename its page, or to remove it. Its widgets move to page 1, under what is
-  there; Kolahal asks first. Page 1 stays.
-- **Hold a widget at the screen's edge** while you drag it to move it to the next page or the one
-  before. Let go where it should land.
+- **Done**, in the bar at the bottom, closes the screen, as Back does.
+- **Tap the page's name** under the frame for its options: its name, its
+  [background](#a-pages-background), and **Remove page**. Its widgets move to page 1, under what is
+  there; Kolahal asks first. Page 1 stays. **Done** closes the options.
 
-A page with no widgets says so, with **Add a widget** and **Remove page**. An empty page stays until
-you remove it.
+A page with no widgets says so. An empty page stays until you remove it.
 
 For one of Kolahal's widgets or a script's widget, the toolbar has:
 
@@ -449,13 +452,13 @@ For one of Kolahal's widgets or a script's widget, the toolbar has:
 | --- | --- |
 | Look | Plain, Tonal, Bold, Split, Shape, Poster, and for some widgets a look of their own: Now, Next or Stack ([below](#looks)) |
 | Size | 1×1, 2×1, 2×2, 4×1, 4×2, 4×4 |
-| Page (with more than one page) | one for each page: a tap moves the widget there |
 
-It also has **Settings**, which opens the widget's settings page ([below](#a-widgets-settings-page)), and
+It also has **Settings**, which opens the widget's settings page ([below](#a-widgets-settings-page)),
+**Move to…** (with more than one page: a menu of the other pages, where a tap moves the widget there),
 **Remove** and **Done**. The **Settings** button shows a dot in the widget's color and, in the
 Shape look, a small copy of its shape.
 
-<Cards items={[{ src: arrangeCard, alt: "Arrange widgets with the Habit streak card chosen, handles on its edges, and its toolbar: its name, 2×2 · Shape, Settings with a dot in its color, Remove and Done, the Look row and the Size row", width: 280, caption: "A widget chosen, with its toolbar" }]} />
+<Cards items={[{ src: arrangeCard, alt: "Arrange widgets with the Habit streak card chosen in the page's frame, handles on its edges, and its toolbar under the frame: its name, 2×2 · Shape, Settings with a dot in its color, Remove and Done, the Look row and the Size row", width: 280, caption: "A widget chosen, with its toolbar" }]} />
 
 For another app's widget, the toolbar has:
 
@@ -464,16 +467,16 @@ For another app's widget, the toolbar has:
 | Width − / + | narrower or wider, a twelfth of the page at a time |
 | Height − / + | shorter or taller, 8dp at a time (never below the size the widget needs) |
 | Square | as tall as it is wide, or as close as the widget allows |
-| Page (with more than one page) | one for each page: a tap moves the widget there |
 
 Hold − or + to repeat. Kolahal gives each widget its real width and height, so it fits the space.
 
 It also has **Widget settings** when the widget's app lets you change its setup ([below](#another-apps-widget-setup)),
-**Remove** and **Done**.
+**Move to…** (with more than one page), **Remove** and **Done**.
 
 With TalkBack, each widget on this screen has actions to move it up, down, left or right, to make it
-wider, narrower, taller or shorter, to open its **Settings** or **Widget settings** (when it has
-them), and to remove it.
+wider, narrower, taller or shorter, to move it to another page (**Move to Travel**), to open its
+**Settings** or **Widget settings** (when it has them), and to remove it. The page's name under the
+frame is a button, and each page at the edge is named after its page.
 
 ### A widget's settings page
 

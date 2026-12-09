@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-09 Wed 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -18,7 +18,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -27,8 +26,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -43,9 +40,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -133,18 +130,28 @@ class WidgetsScreenTest {
 
     /** A tap on the widget called [label]: its toolbar comes up. Another widget's toolbar is put away first, so it hides nothing. */
     private fun choose(label: String) {
-        if (compose.onAllNodes(hasContentDescription("Done")).fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithContentDescription("Done").performClick()
+        if (compose.onAllNodesWithTag(TOOLBAR_DONE_TAG).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
         }
         card(label).performClick()
-        compose.onNodeWithContentDescription("Done").assertExists()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertExists()
     }
 
-    /** A chosen card: selected, and no tab. The tab of the page being arranged is selected too. */
-    private fun isChosen() = isSelected() and !SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    /** A chosen card: selected. A choice of background in the page's options is selected too. */
+    private fun isChosen() = isSelected() and !SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
-    /** The chosen widget as drawn, in dp. */
+    /** The chosen widget as drawn, in dp on the screen: the frame draws it smaller than home does. */
     private fun chosenCard() = compose.onNode(isChosen()).getUnclippedBoundsInRoot()
+
+    /** The chosen widget's width and height as home draws them, in dp. */
+    private fun chosenWidth() = chosenCard().width.value / scale()
+    private fun chosenHeight() = chosenCard().height.value / scale()
+
+    /** The frame the page being arranged is drawn in, in dp. */
+    private fun frame() = compose.onNodeWithTag(ARRANGE_FRAME_TAG).getUnclippedBoundsInRoot()
+
+    /** How much smaller the frame draws the page than home does: home's page is as wide as the window. */
+    private fun scale() = frame().width.value / compose.onRoot().getUnclippedBoundsInRoot().width.value
 
     private fun panel() = WidgetOrder.inLocation(widgets.widgets.value, WidgetLocation.PANEL)
 
@@ -179,29 +186,28 @@ class WidgetsScreenTest {
         return t.get("s:" + WidgetSource.builtin(id))!! to WidgetSource.builtinTitle(id)!!
     }
 
-    /** With the widgets page off, the screen says so, rather than "swipe sideways", and turns it on in a tap. */
+    /** With the widgets page off, the screen offers to turn it on, in a tap, rather than saying "swipe sideways". */
     @Test
     fun withThePageOffItSaysSoAndTurnsItOn() {
         config.set(Keys.WIDGETS_SHOW, "off")
         show()
-        compose.onNodeWithText("The widgets page is off").assertExists()
-        compose.onNodeWithText("Turn on the widgets page").performClick()
+        compose.onNodeWithText("swipe sideways", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Turn on the widgets page").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(true, config[Keys.WIDGETS_SHOW])
         compose.onNodeWithText("Turn on the widgets page").assertDoesNotExist()
-        compose.onNodeWithText("The widgets page is off").assertDoesNotExist()
     }
 
-    /** No widgets yet: the screen says where they will show, and a tap opens the picker. Nothing to close up. */
+    /** No widgets yet: the frame says where they will show, and Add widget opens the picker. Nothing to close up. */
     @Test
     fun anEmptyPageOffersToAddOne() {
         assumeTrue("widgets were placed before the test", widgets.widgets.value.isEmpty())
         val vm = show()
-        compose.onNodeWithText("On the widgets page beside the terminal").assertExists()
-        compose.onNodeWithText("No widgets yet. They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.")
+        compose.onNodeWithText("No widgets yet").assertExists()
+        compose.onNodeWithText("They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it.")
             .assertExists()
         compose.onNodeWithContentDescription("Close gaps").assertDoesNotExist()
-        compose.onNodeWithText("Add a widget").performClick()
+        compose.onNodeWithContentDescription("Add widget").performClick()
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }
 
@@ -231,7 +237,7 @@ class WidgetsScreenTest {
         show(fresh = true)
         compose.waitForIdle()
         compose.onNode(isSelected() and hasClickLabel("change $label")).assertExists()
-        compose.onNodeWithContentDescription("Done").assertExists()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertExists()
         assertNull(widgets.toChoose.value)
     }
 
@@ -320,7 +326,7 @@ class WidgetsScreenTest {
         val (w, label) = placeBuiltin(WidgetSource.BATTERY)
         show()
         choose(label)
-        val half = chosenCard().width.value
+        val half = chosenWidth()
         compose.onNodeWithTag("size 4×1").performClick()
         compose.waitForIdle()
         val now = t.get(w.key)!!
@@ -330,8 +336,8 @@ class WidgetsScreenTest {
         compose.onNodeWithTag("size 4×1").assertIsOn()
         compose.onNodeWithText("4×1 · Plain").assertExists()
         val gap = WidgetLayout.GAP_DP.toFloat()
-        assertEquals((half + gap) * 2 - gap, chosenCard().width.value, 1f)
-        assertEquals(now.heightDp.toFloat(), chosenCard().height.value, 1f)
+        assertEquals((half + gap) * 2 - gap, chosenWidth(), 1f)
+        assertEquals(now.heightDp.toFloat(), chosenHeight(), 1f)
     }
 
     /** Each − or + makes the chosen widget 8dp shorter or taller, on the page as in the toolbar. */
@@ -339,20 +345,19 @@ class WidgetsScreenTest {
     fun heightStepsByEightWithMinusAndPlus() {
         val (w, label) = placeClock()
         show()
-        compose.onNodeWithText("${panel().size} on the widgets page").assertExists()
         choose(label)
         val h = w.heightDp
-        val drawn = chosenCard().height.value
+        val drawn = chosenHeight()
         compose.onNodeWithText("Full width · $h dp tall").assertExists()
         compose.onNodeWithContentDescription("Increase height").performClick()
         compose.onNodeWithText("Full width · ${h + 8} dp tall").assertExists()
         assertEquals(h + 8, t.get(w.key)!!.heightDp)
-        assertEquals(drawn + 8, chosenCard().height.value, 1f)
+        assertEquals(drawn + 8, chosenHeight(), 1f)
         compose.onNodeWithContentDescription("Decrease height").performClick()
         compose.onNodeWithContentDescription("Decrease height").performClick()
         compose.onNodeWithText("Full width · ${h - 8} dp tall").assertExists()
         assertEquals(h - 8, t.get(w.key)!!.heightDp)
-        assertEquals(drawn - 8, chosenCard().height.value, 1f)
+        assertEquals(drawn - 8, chosenHeight(), 1f)
     }
 
     /** A full-width widget can't be wider; − takes off a twelfth of the page, drawn narrower. */
@@ -361,13 +366,13 @@ class WidgetsScreenTest {
         val (w, label) = placeClock()
         show()
         choose(label)
-        val page = chosenCard().width.value
+        val page = chosenWidth()
         compose.onNodeWithContentDescription("Increase width").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Decrease width").performClick()
         compose.onNodeWithText("11/12 wide · ${w.heightDp} dp tall").assertExists()
         assertEquals(11, t.get(w.key)!!.span)
         val gap = WidgetLayout.GAP_DP.toFloat()
-        assertEquals((page + gap) * 11 / 12 - gap, chosenCard().width.value, 1f)
+        assertEquals((page + gap) * 11 / 12 - gap, chosenWidth(), 1f)
         compose.onNodeWithContentDescription("Increase width").assertIsEnabled().performClick()
         compose.onNodeWithText("Full width · ${w.heightDp} dp tall").assertExists()
     }
@@ -653,33 +658,38 @@ class WidgetsScreenTest {
     }
 
     /**
-     * With nothing chosen, Close gaps and Add widget are in the bar at the bottom, down to the screen's
-     * edge and under the page tabs. A chosen widget's toolbar takes the bar's place; Done gives it back.
+     * With nothing chosen, Add widget, Close gaps and Done are in the bar at the bottom, down to the screen's
+     * edge and under the frame. A chosen widget's toolbar takes the bar's place, under the frame too, and
+     * the frame doesn't move or change size; the toolbar's Done gives the bar back.
      */
     @Test
     fun closeGapsAndAddWidgetAreAtTheBottom() {
         val (_, label) = placeBuiltin(WidgetSource.BATTERY)
         show()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        val tab = compose.onNodeWithTag("page-tab Page 1").getUnclippedBoundsInRoot()
+        val framed = frame()
         val bar = compose.onNodeWithTag("arrange-bar").getUnclippedBoundsInRoot()
         assertTrue("bar $bar on screen $screen", bar.top > screen.top + screen.height / 2 && bar.bottom >= screen.bottom - 1.dp)
-        listOf("Close gaps", "Add widget").forEach {
+        listOf("Close gaps", "Add widget", "Done").forEach {
             val button = compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot()
             assertTrue("$it $button in bar $bar", button.top >= bar.top && button.bottom <= bar.bottom)
-            assertTrue("$it $button under tab $tab", button.top > tab.bottom)
+            assertTrue("$it $button under the frame $framed", button.top >= framed.bottom)
         }
         choose(label)
         compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add widget").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Done").performClick()
+        assertEquals(framed, frame())
+        val toolbar = compose.onNodeWithTag(TOOLBAR_DONE_TAG).getUnclippedBoundsInRoot()
+        assertTrue("toolbar $toolbar under the frame $framed", toolbar.top >= framed.bottom)
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
+        assertEquals(framed, frame())
         compose.onNodeWithTag("arrange-bar").assertExists()
         compose.onNodeWithContentDescription("Add widget").assertExists()
     }
 
     /**
      * While a widget is held, Remove takes the bottom bar's place, down to the screen's edge, and the
-     * page tabs stay at the top. Let go on it, the widget asks first; Cancel keeps it where it was.
+     * frame stays where it was. Let go on it, the widget asks first; Cancel keeps it where it was.
      */
     @Test
     fun aWidgetDroppedOnRemoveAtTheBottomAsksFirst() {
@@ -687,6 +697,7 @@ class WidgetsScreenTest {
         show()
         val before = t.get(w.key)!!.let { it.column to it.topDp }
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val framed = frame()
         val at = card(label).getUnclippedBoundsInRoot()
         compose.onRoot().performTouchInput {
             down(Offset(((at.left + at.right) / 2).toPx(), ((at.top + at.bottom) / 2).toPx()))
@@ -697,7 +708,7 @@ class WidgetsScreenTest {
         val target = compose.onNodeWithTag("remove-target").getUnclippedBoundsInRoot()
         assertTrue("Remove $target on screen $screen", target.top > screen.top + screen.height / 2 && target.bottom >= screen.bottom - 1.dp)
         compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
-        compose.onNodeWithTag("page-tab Page 1").assertExists()
+        assertEquals(framed, frame())
         compose.onRoot().performTouchInput {
             moveTo(Offset(((target.left + target.right) / 2).toPx(), ((target.top + target.bottom) / 2).toPx()))
         }
@@ -720,10 +731,10 @@ class WidgetsScreenTest {
         widgets.moveTo(w.key, 0, 1600)
         show()
         compose.waitForIdle()
-        // To the end of the page, by swipes beside the card, which is in the page's start half.
-        repeat(4) {
-            compose.onRoot().performTouchInput {
-                swipe(Offset(width * 0.9f, height * 0.7f), Offset(width * 0.9f, height * 0.3f))
+        // To the end of the page, by swipes in the frame beside the card, which is in the page's start half.
+        repeat(6) {
+            compose.onNodeWithTag(ARRANGE_FRAME_TAG).performTouchInput {
+                swipe(Offset(width * 0.85f, height * 0.8f), Offset(width * 0.85f, height * 0.2f))
             }
         }
         compose.waitForIdle()
@@ -841,7 +852,7 @@ class WidgetsScreenTest {
             compose.onNode(isChosen()).act("Move down")
             compose.waitForIdle()
             val card = chosenCard()
-            val bar = compose.onNodeWithContentDescription("Done").getUnclippedBoundsInRoot()
+            val bar = compose.onNodeWithTag(TOOLBAR_DONE_TAG).getUnclippedBoundsInRoot()
             assertTrue(
                 "step $step: card $card, screen $screen",
                 card.top >= screen.top && card.bottom > screen.top
@@ -870,63 +881,141 @@ class WidgetsScreenTest {
         compose.onNodeWithContentDescription("Remove").assertDoesNotExist()
     }
 
+    /** The button under the frame names the page being arranged. */
+    private fun arrangingPage(title: String) =
+        compose.onNode(hasTestTag(PAGE_OPTIONS_TAG) and hasText(title, substring = true)).assertExists()
+
     /**
-     * With two pages: a tab for each, the chosen widget's Page row moves it to the other page in one
-     * tap, the screen goes with it, and the first tab no longer shows it. To a screen reader each tab
-     * is a tab, "Selected" on the page being arranged, and + is a button, neither checked nor not.
+     * The frame draws home's page smaller, never larger than [ArrangeFrame.MAX_SCALE], and choosing a
+     * widget doesn't move it or change its size: the toolbar sits in the room under it.
      */
     @Test
-    fun thePageRowMovesAWidgetToAnotherPage() {
+    fun choosingAWidgetLeavesTheFrameWhereItIs() {
+        val (_, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        val before = frame()
+        assertTrue("scale ${scale()}", scale() <= ArrangeFrame.MAX_SCALE + 0.01f && scale() >= ArrangeFrame.MIN_SCALE)
+        choose(label)
+        assertEquals(before, frame())
+        card(label).assertExists()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).performClick()
+        assertEquals(before, frame())
+    }
+
+    /**
+     * With two pages, the page beside the frame is named for a screen reader, and the chosen widget's
+     * Move to… lists the other page: a tap moves it there, the screen goes with it, and the widget is
+     * still chosen. A screen reader has "Move to Page 1" on it then.
+     */
+    @Test
+    fun moveToMovesAWidgetToAnotherPage() {
         widgets.addTo = WidgetLocation.PANEL
         val (w, label) = placeBuiltin(WidgetSource.BATTERY)
         assertEquals(WidgetLocation.PANEL, w.location)
         val second = widgets.addPage()
-        assertNotNull(second)
+        assumeTrue("there are as many pages as there may be", second != null)
         show()
-        compose.onNodeWithTag("page-tab Page 1").assertIsSelected()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
-        compose.onNodeWithTag("page-tab Page 2").assertIsNotSelected()
-        compose.onNodeWithTag("page-add")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+        arrangingPage("Page 1")
+        compose.onNodeWithTag("arrange-peek Page 2")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Page 2")))
         choose(label)
-        compose.onNodeWithTag("page Page 2").performClick()
-        compose.waitUntil(5_000) { t.get(w.key)?.location == second }
-        compose.onNodeWithTag("page-tab Page 2").assertIsSelected()
-        card(label).assertExists()
-        compose.onNodeWithTag("page-tab Page 1").performClick()
-        card(label).assertDoesNotExist()
+        compose.onNodeWithTag(MOVE_TO_TAG).performClick()
+        compose.onNodeWithTag("move-to Page 1").assertDoesNotExist()
+        compose.onNodeWithTag("move-to Page 2").performClick()
+        compose.waitFor("the widget isn't on page 2") { t.get(w.key)?.location == second }
+        arrangingPage("Page 2")
+        card(label).assert(isChosen())
+        val labels = card(label).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertTrue("$labels", "Move to Page 1" in labels && "Move to Page 2" !in labels)
     }
 
     /**
-     * With nine pages + is still there; with ten it is gone, the tabs scroll sideways, the tenth
-     * shows "Page 10" whole once it is scrolled to, and a tap arranges it.
+     * A held widget over the page beside the frame lights it with "Move to Page 2"; let go there, the
+     * widget moves to it, the screen goes with it, and Undo takes it back to page 1.
      */
     @Test
-    fun theTenthPagesTabScrollsIntoViewWhole() {
-        assumeTrue("there were pages before the test", widgets.pages.value.size == 1)
-        repeat(WidgetPages.MAX - 2) { assertNotNull(widgets.addPage()) }
-        show()
-        compose.onNodeWithTag("page-add").assertExists()
-        assertNotNull(widgets.addPage())
-        compose.waitFor("+ is still there at ten pages") {
-            compose.onAllNodesWithTag("page-add").fetchSemanticsNodes().isEmpty()
+    fun aWidgetDroppedOnThePageBesideMovesThere() {
+        widgets.addTo = WidgetLocation.PANEL
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        show(fresh = true)
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val at = card(label).getUnclippedBoundsInRoot()
+        val y = ((at.top + at.bottom) / 2)
+        compose.onRoot().performTouchInput {
+            down(Offset(((at.left + at.right) / 2).toPx(), y.toPx()))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 200)
+            moveBy(Offset(0f, 8.dp.toPx()))
+            moveTo(Offset((screen.right - 8.dp).toPx(), y.toPx()))
         }
-        val tenth = compose.onNodeWithTag("page-tab Page 10").performScrollTo().assertIsDisplayed()
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText("Page 10") and hasAnyAncestor(hasTestTag("page-tab Page 10")), useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse(layouts.single().isLineEllipsized(0))
-        tenth.performClick()
-        compose.onNodeWithTag("page-tab Page 10").assertIsSelected()
-        compose.onNodeWithTag("page-tab Page 1").assertIsNotSelected()
+        compose.waitForIdle()
+        compose.onNodeWithTag("arrange-drop Page 2").assertExists()
+        compose.onNodeWithText("Move to").assertExists()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitFor("the widget isn't on page 2") { t.get(w.key)?.location == second }
+        arrangingPage("Page 2")
+        compose.onNodeWithTag("arrange-drop Page 2").assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't take it back") { t.get(w.key)?.location == WidgetLocation.PANEL }
     }
 
     /**
-     * A long-press on a page's tab opens its options, with Background: the shader's button lists the shaders by title,
-     * a tap on one sets it behind the page's cards at once, and the button then shows its title; None takes it away
-     * in one tap. Every page keeps its own. Still shaders, so the test's clock settles.
+     * After the last page, + Add page adds one and arranges it. With nine pages it is still there; the
+     * tenth takes its place.
+     */
+    @Test
+    fun addPageAfterTheLastPageAddsOneUpToTen() {
+        assumeTrue("there were pages before the test", widgets.pages.value.size == 1)
+        repeat(WidgetPages.MAX - 2) { assertNotNull(widgets.addPage()) }
+        widgets.addTo = widgets.pages.value.last().location
+        show()
+        arrangingPage("Page ${WidgetPages.MAX - 1}")
+        compose.onNodeWithTag("page-add")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitFor("no page was added") { widgets.pages.value.size == WidgetPages.MAX }
+        arrangingPage("Page ${WidgetPages.MAX}")
+        compose.waitFor("Add page is still there at ten pages") {
+            compose.onAllNodesWithTag("page-add").fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(widgets.pages.value.last().location, widgets.addTo)
+    }
+
+    /**
+     * The page's name under the frame opens its options in a sheet: a name that can't be one says why and
+     * Done waits; a good one is kept, and the button shows it. From page 2 on, Remove page removes an
+     * empty page at once; page 1 has none.
+     */
+    @Test
+    fun thePageOptionsNameAndRemoveAPage() {
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, second!!)
+        widgets.addTo = second
+        show()
+        compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+        compose.onNodeWithTag("page-name").performTextReplacement("12")
+        compose.onNodeWithText("A name can't be only digits").assertExists()
+        compose.onNodeWithTag(PAGE_OPTIONS_DONE_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag("page-name").performTextReplacement("Travel")
+        compose.onNodeWithTag(PAGE_OPTIONS_DONE_TAG).assertIsEnabled().performClick()
+        compose.waitFor("the page isn't named Travel") { widgets.pages.value[index].name == "Travel" }
+        compose.onNodeWithTag("page-name").assertDoesNotExist()
+        arrangingPage("Travel")
+        compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+        compose.onNodeWithText("Remove page").performScrollTo().performClick()
+        compose.waitFor("the page is still there") { WidgetPages.indexOf(widgets.pages.value, second) == -1 }
+        arrangingPage("Page 1")
+        compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+        compose.onNodeWithTag("page-name").assertExists()
+        compose.onNodeWithText("Remove page").assertDoesNotExist()
+    }
+
+    /**
+     * The page options' Background row: None is chosen, a tap on a shader sets it behind the page's cards at
+     * once, drawn in the frame while the sheet is open, and it is then the chosen one; None takes it away in
+     * one tap. Every page keeps its own. Still shaders, so the test's clock settles.
      */
     @Test
     fun theBackgroundChoiceSetsAPagesShader() {
@@ -935,13 +1024,11 @@ class WidgetsScreenTest {
         assumeTrue("there are as many pages as there may be", second != null)
         val index = WidgetPages.indexOf(widgets.pages.value, second!!)
         val firstBefore = widgets.pages.value[0].shader
+        widgets.addTo = second
         show()
-        val tab = "page-tab ${WidgetPages.title(widgets.pages.value, index)}"
-        compose.onNodeWithTag(tab).performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.onNodeWithTag("page-background none").assertIsOn()
-        compose.onNodeWithTag("page-background shader").assertIsOff().performClick()
+        compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
         compose.onNodeWithTag("background-none").assertIsSelected()
-        // The list is read off the main thread; Paper is further down it.
+        // The list is read off the main thread; Paper is further along it.
         compose.waitFor("Paper isn't among the shaders", 10_000) {
             runCatching {
                 compose.onNodeWithTag("background-choices").performScrollToNode(hasTestTag("background-choice paper"))
@@ -949,14 +1036,14 @@ class WidgetsScreenTest {
         }
         compose.onNodeWithTag("background-choice paper").assertIsNotSelected().performClick()
         compose.waitFor("the page's shader isn't paper") { widgets.pages.value[index].shader == "paper" }
-        // Back in the page's options: the button names the shader by its title, read off the main thread, and only
-        // this page has it.
-        compose.waitForNode(hasTestTag("page-background shader") and hasText("Paper"))
-        compose.onNode(hasTestTag("page-background shader") and hasText("Paper")).assertIsOn()
+        compose.onNodeWithTag("background-choice paper").assertIsSelected()
+        compose.onNodeWithTag("background-none").assertIsNotSelected()
+        compose.onNodeWithTag(FRAME_SHADER_TAG, useUnmergedTree = true).assertExists()
         assertEquals(firstBefore, widgets.pages.value[0].shader)
-        compose.onNodeWithTag("page-background none").performClick()
+        compose.onNodeWithTag("background-none").performClick()
         compose.waitFor("the page still has a shader") { widgets.pages.value[index].shader == null }
-        compose.onNodeWithTag("page-background none").assertIsOn()
+        compose.onNodeWithTag("background-none").assertIsSelected()
+        compose.onNodeWithTag(FRAME_SHADER_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     /** Back puts the toolbar away before it leaves the screen. */

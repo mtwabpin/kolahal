@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-09 Wed 16:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
@@ -331,7 +332,8 @@ class WidgetSettingsScreenTest {
     @Test
     fun anEmptyPageStaysWhileACardsPageIsOpen() {
         val before = t.host.pages.value.size
-        assumeTrue("there are as many pages as there may be", before < WidgetPages.MAX)
+        // Add page is beside page 1 then.
+        assumeTrue("there were pages before the test", before == 1)
         t.host.addTo = WidgetLocation.PANEL
         val s = t.place(
             t.create("-pages", "-- @title Wopts Pages\n-- @widget stat 2x1\nwidget.show{ value = 4 }")
@@ -339,17 +341,17 @@ class WidgetSettingsScreenTest {
         val vm = show(s)
         try {
             compose.waitForNode(hasClickLabel("change Wopts Pages"))
-            compose.onNodeWithTag("page-add").performClick()
+            compose.onNodeWithTag("page-add").performSemanticsAction(SemanticsActions.OnClick)
             compose.waitFor("no page was added") { t.host.pages.value.size == before + 1 }
             val added = WidgetPages.title(t.host.pages.value, before)
-            compose.onNodeWithTag("page-tab ${WidgetPages.title(t.host.pages.value, 0)}").performClick()
+            compose.onNodeWithTag("arrange-peek ${WidgetPages.title(t.host.pages.value, 0)}").performSemanticsAction(SemanticsActions.OnClick)
 
             open(vm, "Wopts Pages")
             assertEquals(before + 1, t.host.pages.value.size)
             back()
             compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
             assertEquals(before + 1, t.host.pages.value.size)
-            compose.onNodeWithTag("page-tab $added").assertExists()
+            compose.onNodeWithTag("arrange-peek $added").assertExists()
         } finally {
             t.host.addTo = WidgetLocation.PANEL
             t.host.pages.value.drop(before).forEach { t.host.removePage(it.location) }
