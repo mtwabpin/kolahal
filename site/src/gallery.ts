@@ -122,7 +122,7 @@ export const PICTURES: Picture[] = [
 	{ section: 'widgets', file: 'widgets/quicktoggles-4x1.png', caption: 'quick-toggles', alt: 'quick-toggles: Do Not Disturb on, and the work profile off', href: '/scripting/library/#widgets' },
 
 	// Scripts and the editor
-	{ section: 'scripts', file: 'shots/access/cards.png', caption: 'The script manager', alt: 'The script manager: a card for each script, with its file name, how it runs, a Run button and a switch', href: '/getting-started/parts/#scripts-tab' },
+	{ section: 'scripts', file: 'shots/access/cards.png', caption: 'The script manager', alt: 'The Scripts tab: Filters, Sort and a menu in the top bar, then a card for each script with its file name, how it runs, a Run button and a switch, a search button and Add script, and the Settings, Scripts, Shaders and Feeds tabs in a bar at the bottom', href: '/getting-started/parts/#scripts-tab' },
 	{ section: 'scripts', file: 'shots/access/switches.png', caption: 'A script’s sheet', alt: 'The weather script’s sheet: run, options, edit and share buttons, then Access with a switch for the internet and one for Pinned at the top, its options and its timer', href: '/scripting/overview/#what-a-script-may-use' },
 	{ section: 'scripts', file: 'shots/access/library.png', caption: 'The library', alt: 'The library: a search box, chips for templates, widgets and commands, and each script with what it is, a code button and Install, or Installed for the ones you have', href: '/scripting/library/' },
 	{ section: 'scripts', file: 'shots/scripts/editor.png', caption: 'The editor', alt: 'The script editor on unlock-chart.lua: line numbers, colored Lua and the symbol bar', href: '/scripting/editor/' },
@@ -172,7 +172,7 @@ export const PICTURES: Picture[] = [
 	{ section: 'shaders', file: 'scenes/candle.webp', caption: 'shader candle', alt: 'A lit candle in a brass dish on a dark table', href: '/scripting/shaders/#turning-a-shader-on' },
 
 	// Themes and settings
-	{ section: 'themes', file: 'shots/themes/settings.png', caption: 'Settings', alt: 'Settings: the Settings, Scripts, Shaders and Feeds tabs, a search box, and the pages Look and feel, Header, Widgets, Log, Suggestions, Keyboard, App selector and Launching and search', href: '/guides/themes-and-settings/#settings-screen' },
+	{ section: 'themes', file: 'shots/themes/settings.png', caption: 'Settings', alt: 'Settings: the pages Look and feel, Header, Widgets, Log, Suggestions, Keyboard, App selector, Launching and search and Commands, a search button, and the Settings, Scripts, Shaders and Feeds tabs in a bar at the bottom', href: '/guides/themes-and-settings/#settings-screen' },
 	{ section: 'themes', file: 'shots/themes/theme-picker.png', caption: 'Choosing a theme', alt: 'Look and feel: the theme picker with a card for each theme, Always dark, and the fonts', href: '/guides/themes-and-settings/#themes' },
 	{ section: 'themes', file: 'parts/settings.png', caption: 'Settings', alt: 'The Settings screen: Settings, Scripts, Shaders and Feeds tabs, a search box and the pages Look and feel, Header, Widgets, Log, Suggestions, Keyboard, App selector and Launching and search', href: '/getting-started/parts/#settings' },
 

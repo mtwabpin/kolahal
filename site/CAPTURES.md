@@ -42,15 +42,14 @@ were taken again on 25 November 2026, after the widgets' settings pages, pages a
 came in, with `ZONE=America/Argentina/Buenos_Aires` and the clocks in `Asia/Dhaka` (Lisbon then on
 the day before: "−1"). In Arrange widgets the script finds a button by what it says (`tap_ui`,
 through uiautomator): the Look row offers only the looks that change the card, so its buttons move.
-Settings (its four tabs since Shaders became one), the Scripts tab, the script manager, the library,
+The script manager, the library,
 the Shaders tab, weather.lua's sheet and the setup checklist were taken again on the evening of 25
 November 2026, in `Asia/Dhaka`. Every picture of "Parts of the app" (`parts/`, the widgets page
 drawn again by `WidgetGalleryTest#thePageIsDrawnAndSaved`) and Arrange widgets' `arrange.png` and
 `arrange-pages.png` were taken again on 9 December 2026 with the debug build of 0.5.35, in
 `Asia/Dhaka`, after Settings' navigation bar, the editors' floating Run button, the action sheet's
-chips and row, and Arrange widgets' frame came in. `shots/themes/settings.png` and
-`shots/access/cards.png` are still the 25 November screens, though `parts-settings` in `raw/` is the
-new one.
+chips and row, and Arrange widgets' frame came in. `shots/themes/settings.png` and `shots/access/cards.png` were taken again on 10 December 2026
+with the same build (the Settings tab and the Scripts tab as they open).
 
 ## The hero's phone (home page)
 
@@ -93,7 +92,7 @@ new one.
 | `shots/scripts/forecast.png` | `forecast lisbon` | `forecast` | `scripts-forecast` |
 | `shots/access/switches.png` | weather.lua's sheet: its switches and its city | `play_sheets` | `script-sheet-switches` |
 | `shots/access/library.png` | the library: its chips with their counts, setup's scripts Installed | `library` | `library` |
-| `shots/access/cards.png` | the Scripts tab as it opens: a card for each of setup's scripts | `parts_scripts` | `scripts-list` |
+| `shots/access/cards.png` | the Scripts tab as it opens, in its navigation bar: Filters, Sort and a card for each of setup's scripts | `parts_scripts` | `scripts-list` |
 | `shots/schedule/times.png` | night-dnd's sheet: Runs every, Daily at 07:00, 23:00 | `schedule_times` | `schedule-times` |
 | `shots/schedule/charger.png` | charge-reminder on unplugging: 62%, +12%, a bar | `schedule_charger` | `schedule-charger` |
 | `shots/pinning/pin.png` | weather's action sheet with *Pin weather to the top* | `pinning` | `pinning-pin` |
@@ -113,7 +112,7 @@ new one.
 | `shots/shaders/candle.png`, `lanterns.png`, `hourglass.png` | three scenes behind home | `play_scenes` | `scene-*` |
 | `shots/shader-parameters/follow.png`, `sliders.png` | Candle's and Mountains' details | `play_sheets` | `shader-details-follows`, `-slider` |
 | `shots/shaders/list.png` | the Shaders tab, searched for screen time: Record, Candle, Hourglass, Add shader | `play_sheets` | `shaders-list` |
-| `shots/themes/settings.png` | Settings: its four tabs and the first pages | `parts_settings` | `parts-settings` |
+| `shots/themes/settings.png` | Settings: its first pages and the navigation bar with its four tabs | `parts_settings` | `parts-settings` |
 | `shots/themes/theme-picker.png` | Look & feel's theme picker | (Play captures) | `theme-picker` |
 | `shots/wallpaper/preview.png` | Android's wallpaper preview with `pond` | `wallpaper` | `wallpaper-preview` |
 | `shots/wallpaper/lock.png` | the lock screen with `pond` behind the clock | `wallpaper` | `wallpaper-lock` |
