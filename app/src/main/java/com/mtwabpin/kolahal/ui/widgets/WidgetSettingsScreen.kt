@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:13]
+// LAST_UPDATED: [2026-12-09 Wed 21:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -86,7 +86,6 @@ import com.mtwabpin.kolahal.ui.scripts.OptionDialog
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
 import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
-import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.AgendaDays
@@ -296,11 +295,12 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding())
-                    .navigationBarScrim()
+                    // Between the bars: the list ends over the Size bar, never under it, so a row scrolled into view is one
+                    // a tap reaches. The bar covers the navigation bar itself.
+                    .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
             ) {
                 // The room between the top bar and the Size bar.
-                val room = maxHeight - padding.calculateBottomPadding()
+                val room = maxHeight
                 val pageDp = maxWidth.value.toInt() - 2 * WidgetLayout.GAP_DP
                 // The card and the space around it and its line.
                 val pinned = (w.heightDp + 56).dp <= room * PINNED_SHARE
@@ -316,7 +316,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             .weight(1f)
                             .testTag("widget-settings-list")
                             .verticalScroll(scroll)
-                            .padding(bottom = padding.calculateBottomPadding() + 16.dp)
+                            .padding(bottom = 16.dp)
                     ) {
                         if (!pinned) preview()
                         Column(Modifier.padding(horizontal = 16.dp)) {
