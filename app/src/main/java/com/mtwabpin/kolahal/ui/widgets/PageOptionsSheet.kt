@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 19:22]
+// LAST_UPDATED: [2026-12-09 Wed 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -259,20 +259,21 @@ private fun BackgroundStrip(chosen: String?, onPick: (String?) -> Unit) {
  */
 @Composable
 private fun BackgroundChoice(label: String, shader: String?, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    // Small corners, so they crop little of the shader: a page is nearly square at its corners.
+    val shape = RoundedCornerShape(4.dp)
     val ring = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(72.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag(tag),
     ) {
         val look = rememberPageShader(shader, moves = false)
         Box(
             Modifier
-                .border(3.dp, ring, RoundedCornerShape(17.dp))
+                .border(3.dp, ring, RoundedCornerShape(9.dp))
                 .padding(5.dp)
                 .size(width = 62.dp, height = 88.dp)
                 .clip(shape)
