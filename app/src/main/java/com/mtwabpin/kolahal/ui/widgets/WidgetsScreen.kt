@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:56]
+// LAST_UPDATED: [2026-12-09 Wed 22:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -587,7 +587,7 @@ fun WidgetsScreen(
         val turnTo by remember(slots) {
             derivedStateOf {
                 if (dragged == null || pager.isScrollInProgress) null
-                else ArrangeFrame.turnSlot(pager.currentPage, heldStep, slots.size)
+                else ArrangeFrame.turnSlot(pager.currentPage, heldStep, slots)
             }
         }
         val haptics = LocalHapticFeedback.current

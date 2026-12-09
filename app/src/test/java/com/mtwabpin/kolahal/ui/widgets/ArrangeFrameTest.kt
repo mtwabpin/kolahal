@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:43]
+// LAST_UPDATED: [2026-12-09 Wed 22:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -109,24 +109,27 @@ class ArrangeFrameTest {
     }
 
     /**
-     * Held over the page beside the frame, the pager turns one slot that way, onto the card that adds a
-     * page too; then from there, on through every page, either way. Over the frame, or past the first or
-     * the last slot, it doesn't turn. Each turn's drop is beside the slot it turned to.
+     * Held over the page beside the frame, the pager turns one slot that way, on through every page, either
+     * way. Over the frame, past the first or the last page, or over the card that adds a page (a widget
+     * can't go there), it doesn't turn. Each turn's drop is beside the slot it turned to.
      */
     @Test
     fun aHeldWidgetTurnsThroughEveryPage() {
         // Page 3, page 2, page 1 from the left, the card that adds one beyond page 3; the frame on page 1.
         val slots = listOf(add, 2, 1, 0)
-        assertEquals(2, ArrangeFrame.turnSlot(3, -1, slots.size))
+        assertEquals(2, ArrangeFrame.turnSlot(3, -1, slots))
         assertEquals("beside page 2 now: page 3", 2, ArrangeFrame.dropPage(2, -1, slots))
-        assertEquals(1, ArrangeFrame.turnSlot(2, -1, slots.size))
-        assertEquals("onto the card that adds a page", 0, ArrangeFrame.turnSlot(1, -1, slots.size))
+        assertEquals(1, ArrangeFrame.turnSlot(2, -1, slots))
+        assertEquals("not onto the card that adds a page", null, ArrangeFrame.turnSlot(1, -1, slots))
         assertEquals("nothing to drop on there", null, ArrangeFrame.dropPage(1, -1, slots))
-        assertEquals("past the first slot", null, ArrangeFrame.turnSlot(0, -1, slots.size))
-        assertEquals("and back", 1, ArrangeFrame.turnSlot(0, 1, slots.size))
-        assertEquals(3, ArrangeFrame.turnSlot(2, 1, slots.size))
-        assertEquals("past the last slot", null, ArrangeFrame.turnSlot(3, 1, slots.size))
-        assertEquals("over the frame", null, ArrangeFrame.turnSlot(2, 0, slots.size))
+        assertEquals("and back", 2, ArrangeFrame.turnSlot(1, 1, slots))
+        assertEquals(3, ArrangeFrame.turnSlot(2, 1, slots))
+        assertEquals("past the last page", null, ArrangeFrame.turnSlot(3, 1, slots))
+        assertEquals("over the frame", null, ArrangeFrame.turnSlot(2, 0, slots))
+        // With the card at the other end (a right-to-left order), the same.
+        val other = listOf(0, 1, 2, add)
+        assertEquals("not onto the card at that end either", null, ArrangeFrame.turnSlot(2, 1, other))
+        assertEquals("past the first page", null, ArrangeFrame.turnSlot(0, -1, other))
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:43]
+// LAST_UPDATED: [2026-12-09 Wed 22:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -127,12 +127,12 @@ internal object ArrangeFrame {
     const val TURN_MS = 600L
 
     /**
-     * The slot the pager turns to while a widget is held at [step] ([dropStep]) from the slot [current],
-     * of [count]: the page beside the frame, or the card that adds a page. Null for none: over the frame,
-     * or past the first or the last slot.
+     * The slot of [slots] the pager turns to while a widget is held at [step] ([dropStep]) from the slot
+     * [current]: the page beside the frame. Null for none: over the frame, past the first or the last page,
+     * and over the card that adds a page ([ADD]), where a widget can't go.
      */
-    fun turnSlot(current: Int, step: Int, count: Int): Int? =
-        if (step == 0) null else (current + step).takeIf { it in 0 until count }
+    fun turnSlot(current: Int, step: Int, slots: List<Int>): Int? =
+        if (step == 0) null else (current + step).takeIf { slots.getOrNull(it)?.let { s -> s != ADD } == true }
 
     /**
      * How far a held widget has moved on the page in the frame, in the page's pixels: the finger from
