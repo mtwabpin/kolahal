@@ -1,11 +1,14 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-09 Wed 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
 import android.content.Context
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.content.res.ResourcesCompat
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.FontFiles
 
@@ -14,20 +17,36 @@ import com.mtwabpin.kolahal.data.FontFiles
  * The names, the imported file and the import itself are in [FontFiles].
  */
 object TermFonts {
+    /** The bundled fonts' files, regular and bold, by name. */
+    private val files: Map<String, Pair<Int, Int>> = mapOf(
+        "jetbrains-mono" to (R.font.jetbrains_mono_regular to R.font.jetbrains_mono_bold),
+        "fira-code" to (R.font.fira_code_regular to R.font.fira_code_bold),
+        "ibm-plex-mono" to (R.font.ibm_plex_mono_regular to R.font.ibm_plex_mono_bold),
+        "source-code-pro" to (R.font.source_code_pro_regular to R.font.source_code_pro_bold),
+        "iosevka" to (R.font.iosevka_regular to R.font.iosevka_bold),
+    )
+
     private val bundled: Map<String, FontFamily> by lazy {
-        fun family(regular: Int, bold: Int) =
-            FontFamily(Font(regular, FontWeight.Normal), Font(bold, FontWeight.Bold))
-        mapOf(
-            "jetbrains-mono" to family(R.font.jetbrains_mono_regular, R.font.jetbrains_mono_bold),
-            "fira-code" to family(R.font.fira_code_regular, R.font.fira_code_bold),
-            "ibm-plex-mono" to family(R.font.ibm_plex_mono_regular, R.font.ibm_plex_mono_bold),
-            "source-code-pro" to family(
-                R.font.source_code_pro_regular,
-                R.font.source_code_pro_bold
-            ),
-            "iosevka" to family(R.font.iosevka_regular, R.font.iosevka_bold),
-        )
+        files.mapValues { (_, f) -> FontFamily(Font(f.first, FontWeight.Normal), Font(f.second, FontWeight.Bold)) }
     }
+
+    /**
+     * Reads the bundled font [name] ahead, on the calling thread, so that home's first text doesn't
+     * wait for it on the main thread. Compose loads a font through [ResourcesCompat], which keeps what
+     * it loaded. Laying out a line reads in the parts of the font file and of Android's line breaking
+     * that text needs. Other names (system, an imported font) do nothing.
+     */
+    fun preload(context: Context, name: String) {
+        val (regular, bold) = files[name] ?: return
+        for (id in listOf(regular, bold)) runCatching {
+            val face = ResourcesCompat.getFont(context, id) ?: return@runCatching
+            val paint = TextPaint().apply { typeface = face }
+            StaticLayout.Builder.obtain(LINE, 0, LINE.length, paint, 1_000).build()
+        }
+    }
+
+    /** A line like the log's: words, digits and signs. */
+    private const val LINE = "Kolahal, type 'help' or an app name: 0123456789 %"
 
     private class Loaded(val path: String, val stamp: Long, val family: FontFamily)
 

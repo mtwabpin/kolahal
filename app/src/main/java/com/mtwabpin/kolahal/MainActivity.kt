@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 17:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.contacts.ContactPicker
 import com.mtwabpin.kolahal.control.WallpaperMatch
 import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
@@ -85,6 +86,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.TermFonts
 import com.mtwabpin.kolahal.ui.theme.applyTermSettings
 import com.mtwabpin.kolahal.ui.theme.darkTheme
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
@@ -281,6 +283,8 @@ class MainActivity : ComponentActivity(), HidesBars {
         // we tried, the window kept an opaque surface, and the pages' faint color piled up over old
         // frames.) When no wallpaper shows, the page color behind everything keeps home looking solid.
         window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+        // The first frame's text waits for the terminal font: read it ahead on another thread.
+        Thread({ TermFonts.preload(applicationContext, Config.get(applicationContext)[Keys.FONT]) }, "font").start()
         followTheme()
         handleEvents()
         setHomeContent()
