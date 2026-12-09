@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:41]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -62,6 +62,8 @@ class HostApi(
     private val byScript: Boolean = false,
     /** What the script declares and the user allows ([ScriptAccess]). Null for code typed at the prompt, which may use anything. */
     private val grants: ScriptAccess.Grants? = null,
+    /** The hosts its requests may go to, from its `@connects` lines ([ScriptMeta.connects]). Null for code typed at the prompt, which may reach any. */
+    private val connects: ScriptMeta.Connects? = null,
     /** The script's `@secret` names and the values you set for them ([SecretStore]). Null for code typed at the prompt. */
     secrets: Secrets? = null,
     /** The line of the typed command that started this run. The run's lines are that command's output. */
@@ -224,6 +226,25 @@ class HostApi(
     private fun deny(item: String, message: String): Nothing {
         stoppedBy = RunStop.Denied(item, message)
         throw java.io.IOException(message)
+    }
+
+    /**
+     * Stops the run when [host] isn't one that its `@connects` lines list ([connects]). Every request
+     * the script makes is checked here: `http`, `rss`, each redirect of one, and a picture that a
+     * line or its widget asks home to fetch. A link that a person taps, and `web.open`, send nothing
+     * of the script's, so they aren't.
+     */
+    private fun reach(host: String) {
+        val allowed = connects ?: return
+        if (allowed.allows(host)) return
+        val message = "$scriptName can't reach $host"
+        stoppedBy = RunStop.Unlisted(host, allowed.hosts, message)
+        throw java.io.IOException(message)
+    }
+
+    /** [link]'s host, when it is a web address, checked as a request's ([reach]). */
+    private fun reachLink(link: String) {
+        link.toHttpUrlOrNull()?.let { reach(it.host) }
     }
 
     private val logs = LogRepository.get(context)
@@ -410,10 +431,14 @@ class HostApi(
         }
         // Buttons: only on a saved script's line, since a tap runs that script again.
         actionsJson(ctx?.get("actions"))?.let { m[LogContext.ACTIONS] = it }
-        // Home opens the link on a tap, and fetches the picture as soon as the line shows.
+        // Home opens the link on a tap, and fetches the picture as soon as the line shows: so the
+        // picture's host must be one the script may reach.
         for (key in listOf(LogContext.URL, LogContext.IMAGE)) {
             val link = m[key] ?: continue
-            safeWebUrl(link)?.let { m[key] = it } ?: m.remove(key)
+            safeWebUrl(link)?.let {
+                if (key == LogContext.IMAGE) reachLink(it)
+                m[key] = it
+            } ?: m.remove(key)
         }
         m[LogContext.COPY]?.let {
             if (!honestCopy(
@@ -534,6 +559,7 @@ class HostApi(
         }
         val target = url.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("not a web address: ${redact(url)}")
+        reach(target.host)
         // From here on, the request holds the values, so anything it throws is masked.
         try {
             return sendFilled(url, target, method, body, bodyIsJson, contentType, headers, timeoutMs)
@@ -575,6 +601,7 @@ class HostApi(
             .method(m, if (m != "GET" && m != "HEAD") reqBody else null)
             // Redirects too: every hop is checked, with what it carries, before it is sent.
             .tag(Net.HopCheck::class.java, Net.HopCheck { hop ->
+                reach(hop.url.host)
                 runSecrets.check(
                     hop.url.host,
                     listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) listOf(
@@ -797,7 +824,7 @@ class HostApi(
         if (!widgetCall("widget.show")) return placed
         val raw = desc
             ?: throw IllegalArgumentException("widget.show expects a description\nA table or object such as { value, label }")
-        val spec = WidgetParser.parse(raw, line.kind, text = ::redact, link = ::widgetLink)
+        val spec = WidgetParser.parse(raw, line.kind, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
         // The texts have limits of their own. A link has none, so this is what stops a huge one.
         val json = WidgetJson.encode(spec)
         require(json.toByteArray().size <= MAX_WIDGET_BYTES) { "widget: the description is over ${MAX_WIDGET_BYTES / 1024} KB" }

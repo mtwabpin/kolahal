@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -196,6 +196,7 @@ internal object ScriptRun {
             byScript = inputData.getBoolean(ScriptWorker.KEY_BY_SCRIPT, false),
             from = from,
             grants = script?.grants,
+            connects = script?.let { ScriptMeta.parse(it.code).connects },
             secrets = script?.let { s ->
                 ScriptMeta.secrets(s.code)
                     .let { d -> HostApi.Secrets(d, SecretStore(ctx).usable(s.name, d)) }

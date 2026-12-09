@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -276,12 +276,15 @@ object WidgetParser {
      *   here, before it is called: a style mark in the middle of a secret would hide it from the mask.
      * - [link] is called for every link, also a picture's. It returns the link as it may be stored,
      *   or throws for a link that is refused.
+     * - [picture] is called after [link] for a picture's link alone, which home fetches without a
+     *   tap. It returns the link, or throws for one that is refused.
      */
     fun parse(
         raw: Map<*, *>,
         default: WidgetKind,
         text: (String) -> String,
-        link: (String) -> String
+        link: (String) -> String,
+        picture: (String) -> String = { it },
     ): WidgetSpec {
         val kind = raw["kind"]?.let {
             WidgetKind.named(it as? String)
@@ -289,7 +292,7 @@ object WidgetParser {
         } ?: default
         // "an image widget", "an agenda widget".
         val a = if (kind.id.first() in "aeiou") "an" else "a"
-        return spec(Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link), kind)
+        return spec(Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind)
     }
 
     /**
@@ -889,6 +892,8 @@ object WidgetParser {
         private val link: (String) -> String,
         val stored: Boolean = false,
         private val prefix: String = "widget: ",
+        /** Called for a picture's link after [link] ([parse]). */
+        private val pictureLink: (String) -> String = { it },
     ) {
         private val values: Map<String, Any?> =
             raw.entries.associate { (k, v) -> k.toString() to v }
@@ -913,7 +918,7 @@ object WidgetParser {
 
         /** The table [v] as a table of its own, [where] in this one, with the fields [known]. */
         private fun nested(v: Map<*, *>, where: String, known: List<String>) =
-            Table(v, where, "no field", known, clean, link, stored, prefix)
+            Table(v, where, "no field", known, clean, link, stored, prefix, pictureLink)
 
         /**
          * A text field, or null when it is left out or empty. A number becomes text. Styles go
@@ -1159,10 +1164,10 @@ object WidgetParser {
         fun pictureOrNull(key: String): String? = values[key]?.let { picture(key, it) }
 
         private fun picture(key: String, v: Any): String {
-            val checked = if (stored) textOf(key, v, 0) else link(
+            val checked = if (stored) textOf(key, v, 0) else pictureLink(link(
                 (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
                     ?: fail("$key must be $PICTURE_IS, not ${if (v is String) "an empty text" else shown(v)}")
-            )
+            ))
             if (!WidgetJson.isHttps(checked)) fail("$key must start with https://: a widget's picture is not fetched over plain http")
             if (checked.length > WidgetJson.MAX_LINK) fail("$key is over ${WidgetJson.MAX_LINK} characters")
             return checked

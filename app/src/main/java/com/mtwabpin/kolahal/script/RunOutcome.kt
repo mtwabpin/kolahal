@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -15,6 +15,12 @@ sealed interface RunStop {
      * message tells this apart from a denial that the script caught before it went on.
      */
     data class Denied(val item: String, val message: String) : RunStop
+
+    /**
+     * A request went to [host], which isn't one of the [hosts] its `@connects` lines list, so the run
+     * stopped with [message]. As with [Denied], the message tells this apart from a stop the script caught.
+     */
+    data class Unlisted(val host: String, val hosts: List<String>, val message: String) : RunStop
 }
 
 /**
@@ -64,6 +70,13 @@ internal fun runOutcome(
             switchOff = true,
         )
     }
+    if (stop is RunStop.Unlisted && error.message.orEmpty().contains(stop.message)) {
+        // A request to a host its @connects doesn't list. Nothing to copy: the fix is in its code.
+        return RunOutcome(
+            unlistedLine(stop),
+            "stopped: can't reach ${stop.host}".take(ScriptRepository.STATUS_MAX),
+        )
+    }
     // An error can quote a URL or a header, so mask it like everything else a run shows.
     val message = error.message?.let(redact)
     // The first line as the script made it, without Lua's `hn:12: ` before it. It can be any
@@ -85,6 +98,14 @@ internal fun runOutcome(
         extra,
     )
 }
+
+/**
+ * The log line of a run that a request to a host its `@connects` doesn't list stopped
+ * ([RunStop.Unlisted]): "hn can't reach example.com", with what the line lists and how to allow it.
+ */
+internal fun unlistedLine(stop: RunStop.Unlisted): String =
+    stop.message + "\nIts @connects lists: " + stop.hosts.joinToString(", ").ifEmpty { "nothing" } +
+            "\nAdd the host to @connects to allow it"
 
 /** How many lines under its first line an error's log line keeps ([runOutcome]). */
 private const val MORE_LINES = 2

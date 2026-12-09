@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -20,6 +20,19 @@ class RunOutcomeTest {
     ) = runOutcome("hn", error, stop, repl, redact, { line }, timeoutS = 60)
 
     private val denied = RunStop.Denied(ScriptAccess.INTERNET, "internet is off for this script")
+
+    @Test
+    fun anUnlistedHostSaysWhatItListsAndHowToAllowIt() {
+        val stop = RunStop.Unlisted("example.com", listOf("api.a.com", "*.b.org"), "hn can't reach example.com")
+        val o = outcome(java.io.IOException("hn:3: hn can't reach example.com"), stop, line = 3)
+        assertEquals(
+            "hn can't reach example.com\nIts @connects lists: api.a.com, *.b.org\nAdd the host to @connects to allow it",
+            o.line,
+        )
+        assertEquals("stopped: can't reach example.com", o.status)
+        assertTrue(o.extra.isEmpty())
+        assertFalse(o.switchOff)
+    }
 
     @Test
     fun aTimeoutSaysSo() {
