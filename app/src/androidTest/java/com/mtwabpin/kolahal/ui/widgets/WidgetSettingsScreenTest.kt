@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:24]
+// LAST_UPDATED: [2026-12-09 Wed 20:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,12 +10,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -585,7 +587,7 @@ class WidgetSettingsScreenTest {
         val vm = show()
         open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
         listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
-            compose.onNodeWithTag("size $it").performScrollTo().assertExists()
+            compose.onNodeWithTag("size $it").assertIsDisplayed()
         }
         compose.onNodeWithTag("size 2×2").assertIsSelected()
         val before = card()
@@ -603,6 +605,29 @@ class WidgetSettingsScreenTest {
     }
 
     /**
+     * The sizes are at the top, over the card and out of the scroll: 4×4 makes the card tall, and the
+     * sizes stay where they were, in view, so another is one tap away.
+     */
+    @Test
+    fun aTallCardLeavesTheSizesInPlace() {
+        assumeTrue(
+            "the Battery card was on the widgets page before the test",
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X1)
+        )
+        val battery = WidgetSource.builtin(WidgetSource.BATTERY)
+        fun card() = t.host.widgets.value.first { it.source == battery }
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
+        val at = compose.onNodeWithTag("size 2×1").getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("size 4×4").performClick()
+        compose.waitFor("the card isn't 4×4") { t.host.sizeOf(card()) == WidgetSize.S4X4 }
+        compose.waitForIdle()
+        assertEquals(at, compose.onNodeWithTag("size 2×1").getUnclippedBoundsInRoot())
+        compose.onNodeWithTag("size 2×1").assertIsDisplayed().performClick()
+        compose.waitFor("the card isn't 2×1 again") { t.host.sizeOf(card()) == WidgetSize.S2X1 }
+    }
+
+    /**
      * A script's card sized by its handles to none of the six has none chosen. A tap on 1×1, its
      * smallest, makes it a quarter of the page. Reset leaves the size alone.
      */
@@ -614,7 +639,7 @@ class WidgetSettingsScreenTest {
         val vm = show(s)
         open(vm, title)
         listOf("1×1", "2×1", "2×2", "4×1", "4×2", "4×4").forEach {
-            compose.onNodeWithTag("size $it").performScrollTo().assertIsNotSelected()
+            compose.onNodeWithTag("size $it").assertIsDisplayed().assertIsNotSelected()
         }
         compose.onNodeWithTag("size 1×1").performClick()
         compose.waitFor("the card isn't 1×1") { t.entry(s.name)?.span == 3 }
