@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:43]
+// LAST_UPDATED: [2026-12-09 Wed 21:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -591,12 +591,13 @@ fun WidgetsScreen(
             }
         }
         val haptics = LocalHapticFeedback.current
-        // A tick as a held widget comes over a page beside the frame, and as the pager turns.
+        // A light tick as a held widget comes over a page beside the frame; a firmer one, as the app's swipes give at
+        // their threshold, as the pager turns to it, so the turn is felt as well as seen.
         LaunchedEffect(dropPage != null) { if (dropPage != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
         LaunchedEffect(turnTo) {
             val to = turnTo ?: return@LaunchedEffect
             delay(ArrangeFrame.TURN_MS)
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
             // In the screen's scope: the turn goes on after this waits again for the next one.
             scope.launch {
                 if (dragged == null) return@launch
