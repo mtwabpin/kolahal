@@ -37,6 +37,7 @@ Saved as `stars`; `stars neovim/neovim` logs the numbers. Asks for internet.
 ```lua
 -- @command
 -- @desc GitHub stars: stars [owner/repo]
+-- @connects api.github.com
 -- @usage [<owner/repo>]
 
 local repo = args[1] or "neovim/neovim"
@@ -58,6 +59,7 @@ Saved as `releases.js`; then `script notify releases on`, and `script pin releas
 ```js
 // @title Releases
 // @desc Tells you when a GitHub project has a new release
+// @connects api.github.com
 // @every 6h
 // @notify
 // @option repo neovim/neovim The project, as owner/name

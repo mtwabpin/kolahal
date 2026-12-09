@@ -1,6 +1,7 @@
 -- ip.lua — your public IP address (api.ipify.org, no API key).
 -- @command
 -- @desc Public IP address; long-press the line to copy it
+-- @connects api.ipify.org
 -- @usage
 -- @title Public IP
 -- @icon globe

@@ -1,5 +1,6 @@
 // @title Template: widget (JavaScript)
 // @desc A starting point for a widget, in JavaScript: a number from the web, large, on a card on the widgets page
+// @connects api.github.com
 // @author Kolahal
 // @version 1.1
 // @widget stat 2x1

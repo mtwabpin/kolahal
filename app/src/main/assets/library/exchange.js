@@ -1,6 +1,7 @@
 // exchange.js — currency conversion with daily rates from open.er-api.com (no key).
 // @command
 // @desc Convert currency: exchange [amount] <from> [to…] (e.g. exchange 100 usd inr eur)
+// @connects open.er-api.com
 // @usage [<amount>] <from> [<to…>]
 // @title Currency converter
 // @icon currency_exchange

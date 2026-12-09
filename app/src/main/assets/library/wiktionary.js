@@ -1,6 +1,7 @@
 // @title Wiktionary
 // @icon dictionary
 // @desc A word's meanings from Wiktionary, in any language: wiktionary <word>
+// @connects en.wiktionary.org
 // @author Kolahal
 // @version 1.1
 // @command

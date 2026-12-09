@@ -1,6 +1,7 @@
 // @title Air quality
 // @icon air
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
+// @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
 // @version 1.10
 // @command

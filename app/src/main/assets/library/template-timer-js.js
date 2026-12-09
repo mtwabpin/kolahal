@@ -1,5 +1,6 @@
 // @title Template: timer (JavaScript)
 // @desc A starting point for a script on a timer, in JavaScript: checks something, remembers it, tells you when it changes
+// @connects api.github.com
 // @author Kolahal
 // @version 1.0
 // @every 6h

@@ -1,5 +1,6 @@
 -- hn.lua — Hacker News front page, only stories you have not seen yet.
 -- @desc Hacker News front page: new stories since the last run
+-- @connects hnrss.org
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal

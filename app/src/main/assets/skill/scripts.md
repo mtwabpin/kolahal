@@ -11,7 +11,7 @@ return "hello, " .. (argline ~= "" and argline or "world")
 
 Saved as `hello`, `hello Asha` prints the line. What a run returns is printed (tables and objects as JSON). An error stops the run with a red line; a tap on it opens the editor at the failing line.
 
-Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs inside an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. There is no `require`, and no file, process or network access but the API below.
+Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs inside an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. No `require`, file, process or network access but the API below.
 
 ### Script header
 
@@ -29,6 +29,8 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@widget <kind> [<size>]` | It fills a card on the widgets page: see "Widgets". |
 | `@option <name> <default> <description>` | A setting the user changes without editing code, read as `options.<name>` (always text). |
 | `@secret <NAME> <site> <description>` | An API key the user sets on the phone, read with `secrets.get`, sent only to that site. |
+| `@connects <host> …` | Hosts it may request: `a.com`, `*.a.com`, `*`. |
+| `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
 | `@notify` | Suggests turning its notifications on. |
 | `@title <text>` | Its name for people, in Scripts. |
@@ -36,8 +38,8 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it works with. |
 
-- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Users set it in the script's sheet or with `script set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
-- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. The user sets it in the script's sheet or with `script secret <name> <NAME>`.
+- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `script set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
+- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `script secret <name> <NAME>`.
 - A script with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
 
 ### Runs
@@ -177,7 +179,7 @@ The usage calls return nil without usage access. With an `@uses` switch off, the
 
 ### What a script may use
 
-Internet has no `@uses` line: a script whose code mentions `http`, `rss`, `url`, `image`, `web` or `launcher.run` has it, unless the user switches it off. Each `@uses` item is a switch of its own.
+Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `web` or `launcher.run` has it unless switched off. Each `@uses` item is a switch of its own.
 
 | `@uses` | Allows | Also needs |
 | --- | --- | --- |

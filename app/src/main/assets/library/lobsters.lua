@@ -1,5 +1,6 @@
 -- lobsters.lua — Lobsters' front page, only stories you have not seen yet.
 -- @desc Lobsters front page: new stories since the last run, each with a link to its comments
+-- @connects lobste.rs
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal

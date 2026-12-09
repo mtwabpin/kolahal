@@ -1,6 +1,7 @@
 // @title Live football
 // @icon ball
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all
+// @connects site.api.espn.com
 // @author Kolahal
 // @version 2.1
 // @command

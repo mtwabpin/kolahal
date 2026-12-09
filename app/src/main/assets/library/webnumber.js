@@ -1,6 +1,7 @@
 // webnumber.js — one number from any JSON address, in a widget: a price, a count, a sensor at home.
 // @title Web number
 // @desc One number from a JSON address, set by its url and path options: a widget
+// @connects *
 // @author Kolahal
 // @version 1.1
 // @widget stat 2x1

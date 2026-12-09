@@ -1,5 +1,6 @@
 // @title Template: API key (JavaScript)
 // @desc A starting point for a script that needs an API key, in JavaScript: you set the key on the phone, never in the code
+// @connects api.github.com
 // @author Kolahal
 // @version 1.0
 // @every 6h

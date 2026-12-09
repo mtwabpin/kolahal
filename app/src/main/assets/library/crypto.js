@@ -1,6 +1,7 @@
 // crypto.js — cryptocurrency prices from CoinGecko (free public API, no key).
 // @command
 // @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options)
+// @connects api.coingecko.com
 // @usage [<ids…>] [--vs <currency>]
 // @title Crypto prices
 // @icon currency_bitcoin

@@ -1,5 +1,6 @@
 // @title Template: JavaScript
 // @desc A starting point in JavaScript: a command that fetches JSON and logs a line you can tap
+// @connects en.wikipedia.org
 // @author Kolahal
 // @version 1.3
 // @command

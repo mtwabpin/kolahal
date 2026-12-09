@@ -1,6 +1,7 @@
 // quote.js — a random quote from ZenQuotes (free, no key; ~5 requests / 30 s).
 // @command
 // @desc A random quote; long-press to copy it
+// @connects zenquotes.io
 // @usage
 // @title Quote of the day
 // @icon quote

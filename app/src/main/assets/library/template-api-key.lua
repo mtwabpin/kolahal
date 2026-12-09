@@ -1,5 +1,6 @@
 -- @title Template: API key
 -- @desc A starting point for a script that needs an API key: you set the key on the phone, never in the code
+-- @connects api.github.com
 -- @author Kolahal
 -- @version 1.4
 -- @every 6h

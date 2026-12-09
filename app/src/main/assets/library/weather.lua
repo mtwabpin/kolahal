@@ -1,6 +1,7 @@
 -- weather.lua — the current weather from wttr.in (no API key): temperature, sky, humidity, wind, UV.
 -- @command
 -- @desc Current weather: weather [city] (default: its city option, or your location)
+-- @connects wttr.in
 -- @usage [<city>]
 -- @title Weather
 -- @icon cloud

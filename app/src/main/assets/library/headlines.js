@@ -1,6 +1,7 @@
 // headlines.js — the newest items of one feed you choose, in a widget.
 // @title Feed headlines
 // @desc The newest items of one feed, set by its url option: a widget
+// @connects *
 // @author Kolahal
 // @version 1.4
 // @widget list 4x2

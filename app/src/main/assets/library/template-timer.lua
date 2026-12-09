@@ -1,5 +1,6 @@
 -- @title Template: timer
 -- @desc A starting point for a script on a timer: checks something, remembers it, tells you when it changes
+-- @connects api.github.com
 -- @author Kolahal
 -- @version 1.4
 -- @every 6h

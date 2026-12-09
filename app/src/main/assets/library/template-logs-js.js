@@ -1,6 +1,7 @@
 // @title Template: logs (JavaScript)
 // @icon terminal
 // @desc Every kind of line a script can log, each with the code that makes it, in JavaScript: copy what you need
+// @connects imgs.xkcd.com
 // @author Kolahal
 // @version 1.1
 // @command

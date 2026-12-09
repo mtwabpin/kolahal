@@ -14,7 +14,7 @@
 // the name, the way a built-in command's usage reads ([x] optional, <x> needed, a|b one of): Kolahal
 // suggests it as you type, and knows when the line is complete.
 //
-// The script runs inside an async function: `await` the http and rss calls, and `return` to stop early.
+// The script runs inside an async function: `await` the calls that wait, and `return` to stop early.
 
 // The words after the name: `args` is an array of them, `argline` the same words as one string.
 const name = argline || "world";

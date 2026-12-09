@@ -1,5 +1,6 @@
 -- @title Template: fetch
 -- @desc A starting point for a command that fetches JSON from the web and logs a line you can tap
+-- @connects en.wikipedia.org
 -- @author Kolahal
 -- @version 1.0
 -- @command

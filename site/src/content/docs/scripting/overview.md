@@ -410,6 +410,59 @@ them, and the [library](/scripting/library/) scripts have them too.
 The [Script check](/tools/script-check/) reads a script's header and syntax in your browser, as the
 editor would, before the script goes on the phone.
 
+## The sites a script reaches
+
+A script that makes requests lists the hosts they go to, with `@connects`. A script that uses an
+outside service names it too, so About this service can say what it is:
+
+```lua
+-- @connects api.urbandictionary.com
+-- @service Urban Dictionary
+-- @terms https://www.urbandictionary.com/tos.php
+-- @content people
+```
+
+| Line | What it does |
+| --- | --- |
+| `@connects <host> …` | Every host its requests go to: `api.github.com`, `*.example.com` for any subdomain of example.com (not example.com itself: list both if it needs both), or `*` alone for any address, for a script that fetches the addresses you give it, such as a feed reader. No scheme, path or port. Several lines add up, and case doesn't count. |
+| `@service <name>` | The service's name as people know it: `Urban Dictionary`. Without it, the notice names the first host. |
+| `@terms <https URL>` | The service's terms or privacy page. |
+| `@content ai\|people\|data` | What the service's answers are: written by an AI, written by people on the web, or facts such as weather or prices. `data` when the line is missing. |
+
+- `@connects` covers every request the script makes: `http`, `rss`, each redirect, and the pictures
+  that its lines and its widget ask Kolahal to fetch. A request to a host it doesn't list stops the
+  run, with a line such as:
+
+  ```text
+  urban can't reach example.com
+  Its @connects lists: api.urbandictionary.com
+  Add the host to @connects to allow it
+  ```
+
+- A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the script
+  sends nothing through them.
+- A script that makes requests without a `@connects` line can reach any address, as with `*`. The
+  editor's check and the script's sheet say "List the hosts it reaches with @connects". A later
+  version will require the line.
+- The script's sheet and its card's details list the hosts under Internet. `*` reads "any website
+  you give it".
+
+### About this service
+
+Before a script with `@connects` gets its access, a page shows what it talks to: what its answers
+are (an AI's, or people's on the web), that Kolahal isn't made by or connected to the service, that
+what it shows may be wrong or out of date, and that what you type into it is sent to the service.
+The terms are a link at the end. **Cancel** leaves the script off; **I understand** goes on to its
+access.
+
+- It shows when you install a script from Get more scripts or the library, and when you turn on a
+  script with `@connects` for the first time: with its switch, with `script on`, or from a line.
+- It shows again when the script's `@connects`, `@service`, `@terms` or `@content` lines change.
+  An update that changes them switches the script off, with a line to read the page and turn it on.
+- Your own edits to these lines don't ask again.
+- With the long-press menu on the grid (`tty.menu`), the page over home is a box in the grid's
+  style, with the same lines.
+
 ## Sandbox and limits
 
 Scripts run in a separate `:script` process. If an engine crashes, the home screen keeps working.
@@ -475,8 +528,9 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
 - `todos` is the only list a script can change, and only in one way: it can mark a todo done or
   open again. It can't add, change or delete one.
 - Code you type at the prompt (`lua`, `js`, `=`) may use everything.
-- Internet access has no `@uses` line, and it covers every address. A script with internet access
-  can also reach this phone and your local network ([HTTP](/scripting/api/#http)).
+- Internet access has no `@uses` line. It covers the hosts the script's
+  [`@connects`](#the-sites-a-script-reaches) lines list. With `@connects *` that is every address,
+  this phone and your local network too ([HTTP](/scripting/api/#http)).
 
 ### Switching access off
 
@@ -537,7 +591,7 @@ part of it, or its link.
 Private data here is what a script can read about you: your notifications, the clipboard, your app
 list, your to-dos, notes, reminders, calendar and feeds, your app usage, and the status of the work
 profile. A script that can read any of these and can also use the internet is able to send what it
-reads off the phone. Kolahal can't tell where it goes: internet access covers every address.
+reads off the phone, to the hosts its [`@connects`](#the-sites-a-script-reaches) lines list.
 
 So when a script has internet access together with any of these, its sheet says so under its
 access switches, and names what it can read:
@@ -668,8 +722,9 @@ chip and the search show.
 
 1. Tap a script to see what it does, what it uses and its code.
 2. Tap **Install**.
-3. Choose what it can use (everything starts on).
-4. The script switches on, with the timer it suggests.
+3. Read [About this service](#about-this-service), when the script has `@connects`, and tap **I understand**.
+4. Choose what it can use (everything starts on).
+5. The script switches on, with the timer it suggests.
 
 Updates:
 
@@ -678,6 +733,8 @@ Updates:
   Both use the list from the last time Get more scripts read it, so nothing is downloaded until
   you update.
 - Anything new that the update asks for starts switched off.
+- An update that changes the script's `@connects`, `@service`, `@terms` or `@content` lines shows
+  [About this service](#about-this-service) first.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
   newer shows **Edited · Reset**, which brings the shared version back.
 - Updates and resets change only the code, and **Undo** puts your copy back.
@@ -686,9 +743,9 @@ In the terminal:
 
 - `script get` lists the scripts, with the source of those from a
   [source you added](#your-own-scripts-repository).
-- `script get <name>` installs or updates one. A script that asks for access arrives switched
-  off, with a line naming what it asks for. Tap the line (or type `script on <name>`) to switch it
-  on and allow that.
+- `script get <name>` installs or updates one. A script that asks for access, or has `@connects`,
+  arrives switched off, with a line naming what it asks for. Tap the line (or type
+  `script on <name>`) to read About this service, switch it on and allow that.
 - The list is kept for an hour. `--refresh` reads it again.
 - `--replace` replaces a copy you edited.
 

@@ -2,6 +2,7 @@
 # Made by tools/library-history.sh; a copy matching one of these is a copy you never edited.
 aqi.js 048f67b61b57ddd5
 aqi.js 1e0709383c060562
+aqi.js 2961e5a6832c43d6
 aqi.js 36bd34e21a82874f
 aqi.js 547262a89d7c8351
 aqi.js 66b7f6417048c19c
@@ -51,6 +52,7 @@ cricket.js 419948ca930cee94
 cricket.js 7523d4c6acbb1abc
 cricket.js 855b72e131759099
 cricket.js bde4aa4f4ffcfd79
+cricket.js cf3c3be58b27e1ea
 cricket.js d907db1f453cdd6b
 cricket.js dd0ff998c45a47c8
 cricket.js e1da3a0e5b33f281
@@ -60,6 +62,7 @@ crypto.js 2e1f427999bf87d4
 crypto.js 386aa0cb5dfcebfe
 crypto.js 454c2ca0bdb81f4e
 crypto.js 640cb37fcb22e2f4
+crypto.js 66f6b6bc21e8aed6
 crypto.js 69b45d3d6ff64e84
 crypto.js 7245f09a7be27be0
 crypto.js 91b3c31f4beb14c3
@@ -90,6 +93,7 @@ exchange.js 696a85a3834cc985
 exchange.js 80fa600c68fac8be
 exchange.js a80850174a186602
 exchange.js a9d8038a64e1d40e
+exchange.js b439046dc03e5572
 exchange.js c7a86aaae9df4205
 exchange.js cb95756e6b153b4d
 exchange.js cfcde40c26aae233
@@ -101,6 +105,7 @@ football.js 562e927723957fb7
 football.js 5d8ad47b28b342cf
 football.js 7771aef4f68fc520
 football.js aea1ac82574e2d7c
+football.js c5f392d7168253dc
 football.js d11b2bef9b04fc03
 football.js e90f064e60edcce3
 football.js ea9733820d593dc6
@@ -121,6 +126,7 @@ forecast.js 643f4bbe23ff62aa
 forecast.js 6a03f26e1e015406
 forecast.js 853c8d86f8f1cbbe
 forecast.js b8fac2e78d48fc38
+forecast.js d44b030b5c53666b
 forecast.js e2877222519432a7
 forecast.js e3628f4961e6fceb
 forecast.js e8c59a32d5867cd9
@@ -139,6 +145,7 @@ habit.lua 7bb2637fed5fc9a3
 habit.lua a8724f60ab4b78ae
 habit.lua c98333156cc0e1d3
 habit.lua eae20eb3462c574f
+headlines.js 0ac455a62cf69e4a
 headlines.js 0b026a58b1ad9cc3
 headlines.js 289c4d79253585b4
 headlines.js 36bccbe7a148d2ef
@@ -148,6 +155,7 @@ headlines.js d76ffc6f427beb5f
 hn.lua 022db4083bfb71fd
 hn.lua 07f1fc775735591e
 hn.lua 23d2bbbed84c5e9c
+hn.lua 26cddb508e9e76eb
 hn.lua 3d1b1faf27b83155
 hn.lua 410e54d1649104b7
 hn.lua 542b6a456f28fc60
@@ -164,6 +172,7 @@ hn.lua c14a650f6f06ecb5
 hn.lua d5a2f668c983b26f
 hn.lua fa83b7ef888dec64
 ip.lua 2007b5ec03769b99
+ip.lua 21646131919eb498
 ip.lua 287bc25925f45214
 ip.lua 3d1d99fc9c4dfb1f
 ip.lua 48e820f2547929da
@@ -179,6 +188,7 @@ lobsters.lua 25adeda47dd78228
 lobsters.lua 4bc7d734067f90eb
 lobsters.lua bef43f44b63439f3
 lobsters.lua d886b1d89e92ec96
+lobsters.lua f2141b9bde70df5f
 night-dnd.lua 07f8b77f2288d40f
 night-dnd.lua 5f786052af428b7b
 night-dnd.lua 664dc78c53f01dad
@@ -201,6 +211,7 @@ quote.js 5b79fb46e29c055a
 quote.js 83d956fbad8e453b
 quote.js 91190c744033953b
 quote.js a534efc29093afeb
+quote.js a684339546c4402f
 quote.js db29b79188693299
 quote.js eefce5e3c5ca9402
 quote.js f7343314b5fe3948
@@ -209,6 +220,7 @@ quote.js f906545ad02718ad
 quote.js fd5468699406beef
 releases.lua 358f4d92b8700ed5
 releases.lua 3cc47504336078bd
+releases.lua 43e5f83a27e82569
 releases.lua 556256f165d1edb4
 releases.lua 789c7a5dda8e22a4
 releases.lua 7afffcb23660bede
@@ -242,6 +254,7 @@ screen-time-months.lua f99eaa3e0b3db09e
 sun.js 1263e8a14e78da70
 sun.js 22c69d371fab1098
 sun.js 2c143fb181931a42
+sun.js 35d1fc7b5ff03351
 sun.js 3b4206435de0c6bd
 sun.js 4e4622389a7013e8
 sun.js 4ebe69510ea910da
@@ -256,10 +269,13 @@ sun.js d401633910dab11e
 sun.js d924d427978f2348
 sun.js e5c67dd891bdb332
 template-api-key-js.js 2b4956ef343d9ab2
+template-api-key-js.js 76b795dd3e132a6d
 template-api-key.lua 418d996779d5b449
 template-api-key.lua 44c04cad522aeafa
 template-api-key.lua 5416ad7e8cd06bda
+template-api-key.lua c012e94637b19786
 template-command-js.js 164224702f7b3d6b
+template-command-js.js 591d94bf8fcf06e5
 template-command.lua 616e257346d966f1
 template-command.lua 6881a9842637a8c1
 template-command.lua a8aab768539137b3
@@ -267,23 +283,30 @@ template-event-js.js ee55be493a169829
 template-event.lua 22a07462d5ddf30a
 template-event.lua 96e2116aeb4d5b94
 template-event.lua e02932ed06577594
+template-fetch.lua 12f5020c26cfbca4
 template-fetch.lua 348f51bedb5a4714
 template-js.js 093d5593948fca6e
+template-js.js 17852e0ab80a7d40
 template-js.js 8da37f0dd553d457
 template-logs-js.js 7681a968a9c86960
+template-logs-js.js 8feb2d43e9f54636
 template-logs-js.js 9dd4ffe7a92bd857
 template-logs.lua 3e1d1c5c819ae86f
+template-logs.lua a304dbed5ebe0039
 template-logs.lua ad70fe6127e74bce
 template-screen-js.js a19f3e7b95181105
 template-screen-js.js a8a9d9f09ec64cfb
 template-screen.lua 0b926ff654cef745
 template-screen.lua 90a7fba888b758d8
+template-timer-js.js 3b81a3c39ae0634f
 template-timer-js.js e955a0fec12fc984
+template-timer.lua 0b9c21c705cb92d2
 template-timer.lua 0c68e84c129225a4
 template-timer.lua 5145a5c61ecd8c73
 template-timer.lua d9b29f717c37ae2c
 template-widget-form-js.js deeee4e544929cfd
 template-widget-form.lua 6bcea7d4be1ecbbd
+template-widget-js.js 5ae685cd3dc957a5
 template-widget-js.js 7ff520d60c9bb3ee
 template-widget-js.js 88e92d287c4e4365
 template-widget-js.js 8d65fd8e8b778bad
@@ -303,6 +326,7 @@ template-widget.lua 4be2b8ad14d5fb1f
 template-widget.lua 57cf21fc091a0322
 template-widget.lua 594842be803e3bd9
 template-widget.lua 8f823571156e01e0
+template-widget.lua ad4bdaad172ee0b5
 template-widget.lua d647691c3b07e52b
 template-widget.lua dd492699d3befb15
 template-widget.lua ef1a223cc14bb22f
@@ -336,6 +360,7 @@ unused-apps.lua 6bc1e9a277610c25
 unused-apps.lua c1c5618eff96f1d3
 weather.lua 0676f7f2b339aa96
 weather.lua 08fd82ab49c5424c
+weather.lua 15d6b9f6dae986e7
 weather.lua 2488a00cdebf768f
 weather.lua 4bc1e1f9d961ff89
 weather.lua 4d5cb544f9f16cf1
@@ -353,6 +378,7 @@ weather.lua e10119b75310166b
 weather.lua e98b0c2b5c399076
 weather.lua ef720bfa0c80c47f
 webnumber.js 6e1eba52052d8a99
+webnumber.js 6ee4877d6c6f6a61
 webnumber.js a1132bab879d159a
 webnumber.js bb6347eaf82d9c00
 webnumber.js feac13cc42186f88
@@ -361,12 +387,14 @@ wikipedia.js 969b424777558a7c
 wikipedia.js 97cb29c24ee29bdf
 wikipedia.js a5a59f8f98fe0a14
 wikipedia.js b08f5d7187df12a7
+wikipedia.js bdd31669808e231c
 wikipedia.js c982ebb64a8ef9b1
 wikipedia.js d35fe789bd694da6
 wikipedia.js d8cfc1924462f818
 wikipedia.js f81a8abc18988c76
 wiktionary.js 4b9f3ec2c64cae66
 wiktionary.js f962100b18dc8b21
+wiktionary.js fa5a7a2031774158
 world-clocks.lua 14e613721794298b
 world-clocks.lua 1c49b9a456e551d5
 world-clocks.lua 54042d1cbeaca93b
@@ -382,6 +410,7 @@ xkcd.js 331f996d34e65f12
 xkcd.js 37c29437a4f154d9
 xkcd.js 3f75bf2d82b5dc6a
 xkcd.js 621f386c60c20b9b
+xkcd.js bfc7e4719541c9e6
 xkcd.js c4e6ad3bfdeff9ce
 xkcd.js cf8d54aef74a5d91
 xkcd.js db0593bc94a46ac2
