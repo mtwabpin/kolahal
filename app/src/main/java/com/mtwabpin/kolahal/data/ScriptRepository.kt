@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 18:53]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.PlacedIds
@@ -51,6 +52,12 @@ data class Script(
     val access: Map<String, Boolean> = emptyMap(),
     /** When its code or name last changed. Null for a script not changed since Kolahal 0.5.1. */
     val changedAt: Long? = null,
+    /**
+     * The service lines you read About this service for ([ServiceNotice]), as their fingerprint
+     * ([ScriptMeta.Service.fingerprint]). Null when you never did. While it differs from the code's,
+     * turning the script on shows the notice first ([ServiceNotice.due]).
+     */
+    val serviceSeen: String? = null,
 ) {
     val grants: ScriptAccess.Grants get() = ScriptAccess.grants(code, access)
 }
@@ -77,8 +84,15 @@ class ScriptRepository private constructor(private val context: Context) {
      * Creates a new script.
      * - A script created switched on (one of yours, a library install) may use what it declares.
      * - Code from a file, a folder or a backup comes with [enabled] false, and asks when switched on.
+     * - [serviceSeen]: the fingerprint of the service lines you just read About this service for, if you did.
      */
-    fun create(name: String, lang: ScriptLang, code: String, enabled: Boolean = true): Script {
+    fun create(
+        name: String,
+        lang: ScriptLang,
+        code: String,
+        enabled: Boolean = true,
+        serviceSeen: String? = null,
+    ): Script {
         // Nothing from an earlier script with this name carries over: no status line a run left behind, no widget content, no values.
         StatusLines.clear(context, name)
         ShaderValues.forget(context, name)
@@ -100,6 +114,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 )
             )
             put("changed_at", System.currentTimeMillis())
+            serviceSeen?.let { put("service_seen", it) }
         })
         version.incrementAndGet()
         return byName(name)!!
@@ -151,11 +166,17 @@ class ScriptRepository private constructor(private val context: Context) {
      *   it is your choice of where its line shows, not something the code may do.
      * - Its place on the widgets page ([ScriptAccess.WIDGET]) stays in the same way: the placed list decides it.
      *   Code that gains a `@widget` line while a widget of its name waits on the page has it on at once.
+     * - Its service lines (`@connects`, `@service`, `@terms`, `@content`): yours count as read. Code from
+     *   elsewhere that changes them, in a switched-on script you haven't read them for, switches it off,
+     *   and a line offers to read About this service and turn it on ([ServiceNotice.due]). Code that
+     *   gains its first `@connects` stays on: it reached any address before, and the line only narrows
+     *   that. Its notice shows when it is next turned on.
      */
     fun saveCode(id: Long, code: String, byUser: Boolean = false) {
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
         val placed = placedAccess(byId(id)?.name ?: return, code)
         var asks = emptyList<String>()
+        var serviceOff = false
         val s = change(id) { found ->
             val declared = ScriptAccess.items(code).toSet()
             val kept =
@@ -177,7 +198,22 @@ class ScriptRepository private constructor(private val context: Context) {
                 putNull("at_times")
             }
             asks = newUses.toList() + newEvents + newInternet
+            val service = ScriptMeta.parse(code).service.fingerprint
+            // The lines before the change: null for code without `@connects`, which reached any address.
+            val before = ScriptMeta.parse(found.code).service.fingerprint
+            if (byUser) {
+                service?.let { put("service_seen", it) }
+            } else if (found.enabled && before != null && service != before && ServiceNotice.due(code, found.serviceSeen)) {
+                put("enabled", 0)
+                serviceOff = true
+            }
         } ?: return
+        if (serviceOff) {
+            StatusLines.clear(context, s.name)
+            ShaderValues.forget(context, s.name)
+            WidgetStates.forgetScript(context, s.name)
+            ScriptAccess.askToReadService(context, s.name)
+        }
         // Code that no longer sets a status line leaves none behind on its card, in `status` or pinned.
         if (ScriptMeta.setsStatus(s.code) && !ScriptMeta.setsStatus(code)) StatusLines.clear(
             context,
@@ -321,6 +357,12 @@ class ScriptRepository private constructor(private val context: Context) {
             )
         }
     }
+
+    /**
+     * Remembers that you read About this service for the service lines whose fingerprint is
+     * [fingerprint] ([Script.serviceSeen]).
+     */
+    fun setServiceSeen(id: Long, fingerprint: String) = update(id) { put("service_seen", fingerprint) }
 
     /** Sets a script's timer. One with a screen of its own has none. */
     fun setInterval(id: Long, minutes: Int) {
@@ -650,6 +692,7 @@ class ScriptRepository private constructor(private val context: Context) {
                     it
                 )
             },
+            serviceSeen = getString(getColumnIndexOrThrow("service_seen")),
         )
         // A script with a screen of its own has no timers, whatever was stored before it had the screen.
         val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()

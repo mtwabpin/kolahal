@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:11]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -296,7 +296,8 @@ internal fun ScriptSheet(
             base.forEach { item ->
                 SwitchRow(
                     ScriptAccess.label(item),
-                    ScriptAccess.help(item),
+                    // The internet names the hosts its requests go to.
+                    if (item == ScriptAccess.INTERNET) ScriptAccess.internetHelp(s.code) else ScriptAccess.help(item),
                     grants.allows(item)
                 ) { vm.scriptActions.setScriptAccess(s, item, it) }
             }

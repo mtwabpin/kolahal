@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 18:53]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,17 +141,24 @@ class ScriptLibrary(private val context: Context) {
      * Installs [entry] with its suggested timers, or updates it and keeps its own timers. It remembers
      * the installed text, so a later app update can tell "update available" from "you edited it".
      * A new copy gets the notifications its header suggests (`@notify`) unless [notifications] is false.
+     * [serviceSeen]: the fingerprint of the service lines read in About this service, if they were.
      */
-    fun install(entry: Entry, followTimers: Boolean = false, notifications: Boolean = true): Script {
+    fun install(
+        entry: Entry,
+        followTimers: Boolean = false,
+        notifications: Boolean = true,
+        serviceSeen: String? = null,
+    ): Script {
         // A command script with a built-in's name could never run by that name.
         require(entry.name !in com.mtwabpin.kolahal.commands.CommandCatalog.RESERVED_NAMES) { "'${entry.name}' is a built-in command" }
         val repo = ScriptRepository.get(context)
         val code = code(entry)
         val existing = repo.byName(entry.name)
         val script = if (existing == null) {
-            repo.create(entry.name, entry.lang, code).also { s -> repo.applySuggested(s.id, code, notifications) }
+            repo.create(entry.name, entry.lang, code, serviceSeen = serviceSeen).also { s -> repo.applySuggested(s.id, code, notifications) }
         } else {
             if (existing.lang != entry.lang) throw IllegalStateException("a ${existing.lang.ext} script '${entry.name}' already exists")
+            serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
             repo.saveCode(existing.id, code)
             // An update you didn't ask for keeps the timers you chose. The ones you left as the old
             // version had them follow the new version.

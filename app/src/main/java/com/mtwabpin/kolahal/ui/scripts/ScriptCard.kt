@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -502,6 +502,11 @@ private fun ScriptDetails(
                     ) { onAccess(item, !allowed) }
                 }
             }
+        }
+        // The hosts its requests go to, under the pill that switches the internet off.
+        if (ScriptAccess.INTERNET in access) {
+            val hosts = ScriptAccess.internetHosts(s.code)
+            Text(hosts, style = type.bodySmall, color = colors.onSurfaceVariant)
         }
         // The internet together with private data, under the pills that switch either side off.
         ScriptAccess.warning(info.privateOnline)?.let { text ->

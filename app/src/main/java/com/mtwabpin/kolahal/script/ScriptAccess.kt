@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -17,7 +17,8 @@ import com.mtwabpin.kolahal.data.Stores
  *   a script on allows the ones not decided yet (the Scripts screen asks first, with everything on).
  *   If code from outside declares more, the new ones stay off.
  * - [INTERNET]: a script whose code uses it ([ScriptMeta.usesInternet]) has it unless it is switched
- *   off. A script that doesn't use it never has it, so the switches shown are all it may do.
+ *   off. A script that doesn't use it never has it, so the switches shown are all it may do. Its
+ *   requests go only to the hosts its `@connects` lines list ([ScriptMeta.connects]).
  * - [HEADER], pinned at the top: a script that sets a status line ([ScriptMeta.setsStatus]) shows it
  *   at the top of home only after you pin it (`script pin`, or its menus). No script pins itself.
  * - [WIDGET], on the widgets page: a script with a `@widget` line has it only while its widget is
@@ -90,7 +91,7 @@ object ScriptAccess {
     }
 
     fun help(item: String): String = when (item) {
-        INTERNET -> "Web requests and feeds to any address, including your local network, links and images in its output, and links it opens; when off, a run that needs a request or opens a link stops"
+        INTERNET -> "Web requests, feeds and pictures to the hosts its @connects lists, links in its output, and links it opens; when off, a run that needs a request or opens a link stops"
         HEADER -> "Its status line at the top of home, in turns with what's playing and other pinned scripts; when off, it shows in its card and in status"
         WIDGET -> "Its widget on the widgets page, on while the widget is placed there; when off, what it shows is not stored"
         "notifications" -> "Reads your recent notifications; when off, it sees none"
@@ -108,6 +109,40 @@ object ScriptAccess {
         "tty" -> "Draws on the whole of home when you start it, and reads your taps and keys there until it closes; when off, it can't"
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
         else -> "Runs when this happens (@on $item)"
+    }
+
+    /**
+     * The help of [INTERNET] on the page of the script with [code]: [help] with its hosts in place of
+     * the words about `@connects`, and `*` read as "any website you give it" ([ServiceNotice.hostsText]).
+     * A script without a `@connects` line reaches any address, and the hint under it asks for the line.
+     */
+    fun internetHelp(code: String): String {
+        val connects = ScriptMeta.parse(code).connects
+        return help(INTERNET).replace("the hosts its @connects lists", ServiceNotice.hostsText(connects)) +
+                if (connects.declared || !ScriptMeta.makesRequests(code)) "" else "\n${ScriptCheck.CONNECTS_MISSING}"
+    }
+
+    /**
+     * The hosts on the card of the script with [code], under its Internet pill: "Internet: api.github.com",
+     * with the hint of [internetHelp] for a script that makes requests without `@connects`.
+     */
+    fun internetHosts(code: String): String {
+        val connects = ScriptMeta.parse(code).connects
+        return "Internet: " + ServiceNotice.hostsText(connects).ifEmpty { "no hosts" } +
+                if (connects.declared || !ScriptMeta.makesRequests(code)) "" else "\n${ScriptCheck.CONNECTS_MISSING}"
+    }
+
+    /**
+     * Logs that [name] was switched off because an update changed its service lines, with a tap
+     * that shows About this service and turns it on (`script on`).
+     */
+    fun askToReadService(context: Context, name: String) {
+        LogRepository.get(context).add(
+            LogKind.INFO,
+            "$name: turned off\nAn update changed its @connects, @service, @terms or @content\nTap to read About this service and turn it on",
+            name,
+            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+        )
     }
 
     /**
@@ -157,7 +192,7 @@ object ScriptAccess {
      * What a script can read about you. With [INTERNET] on as well, it can send that off the phone, so
      * the script's page, its card, the dialogs that grant access and `script access` warn of the pair
      * ([privateWithInternet], [warning]). They warn and block nothing.
-     * - [INTERNET] is the access itself: Kolahal doesn't look at addresses, so every address counts.
+     * - [INTERNET] is the access itself: a script with `@connects *` reaches every address.
      * - Each access is here or in [NOT_PRIVATE], with why (ScriptPrivacyTest fails on one in neither).
      */
     val PRIVATE: Map<String, Reads> = linkedMapOf(

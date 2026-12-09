@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
+import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -247,6 +248,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     var adding by remember { mutableStateOf(false) }
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
     var consentFor by remember { mutableStateOf<Script?>(null) }
+    // The service lines read in About this service before the access dialog, to remember once it is answered.
+    var consentSeen by remember { mutableStateOf<String?>(null) }
     // The script whose copy shows a dialog, and which one: the question before Update or Reset
     // (its edits would be lost), or Compare (next to its library version).
     var copyDialog by remember { mutableStateOf<Pair<Long, CopyDialog>?>(null) }
@@ -271,10 +274,17 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     }
     LaunchedEffect(vm) { vm.scriptActions.loadPageNotes() }
 
-    // If a script declares access that nobody has allowed yet, switching it on asks first. All access is on in that dialog.
+    // Switching a script on shows About this service first, when it is due ([ServiceAsks.before]). Then, if
+    // the script declares access that nobody has allowed yet, it asks for that. All access is on in that dialog.
+    // Cancel in either leaves it off.
     fun setEnabled(s: Script, on: Boolean) {
-        if (on && s.grants.undecided.isNotEmpty()) consentFor =
-            s else vm.scriptActions.setScriptEnabled(s, on)
+        if (!on) return vm.scriptActions.setScriptEnabled(s, false)
+        ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
+            if (s.grants.undecided.isNotEmpty()) {
+                consentSeen = seen
+                consentFor = s
+            } else vm.scriptActions.setScriptEnabled(s, true, seen)
+        }
     }
 
     // Update or Reset. An edited copy loses its edits, so it asks first. An unedited one has nothing to lose: Undo is enough.
@@ -599,7 +609,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 has = (ScriptAccess.PRIVATE.keys + ScriptAccess.INTERNET).filter(grants::allows),
                 onDismiss = { consentFor = null }) { choices ->
                 consentFor = null
-                vm.scriptActions.enableScript(s, choices)
+                vm.scriptActions.enableScript(s, choices, consentSeen)
             }
         }
 

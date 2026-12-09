@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -373,7 +373,9 @@ class ScriptCatalog(private val context: Context) {
         code: String,
         allow: Map<String, Boolean> = emptyMap(),
         replace: Boolean = false,
-        switchOn: Boolean = true
+        switchOn: Boolean = true,
+        /** The fingerprint of the service lines read in About this service, if they were ([ScriptRepository.setServiceSeen]). */
+        serviceSeen: String? = null,
     ): Script {
         val repo = ScriptRepository.get(context)
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
@@ -387,7 +389,7 @@ class ScriptCatalog(private val context: Context) {
         val existing = repo.byName(e.name)
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
-            repo.create(e.name, e.lang, code, enabled = false).also { s ->
+            repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen).also { s ->
                 repo.applySuggested(s.id, code)
                 if (switchOn) {
                     allow.filterKeys { it in uses }
@@ -401,6 +403,8 @@ class ScriptCatalog(private val context: Context) {
             if (origin.source != e.source) throw IllegalStateException("you installed ${e.name} from ${origin.source}")
             if (existing.lang != e.lang) throw IllegalStateException("your ${e.name} is a ${existing.lang.ext} script")
             if (existing.code != origin.code && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
+            // Read before the code changes, so the update doesn't switch it off to ask again.
+            serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
             repo.saveCode(existing.id, code)
             existing
         }

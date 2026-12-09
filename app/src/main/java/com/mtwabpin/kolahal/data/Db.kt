@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:57]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -53,7 +53,8 @@ class Db internal constructor(context: Context, name: String) :
                 last_status TEXT,
                 at_times TEXT,
                 access TEXT,
-                changed_at INTEGER
+                changed_at INTEGER,
+                service_seen TEXT
             )
             """.trimIndent()
         )
@@ -165,6 +166,13 @@ class Db internal constructor(context: Context, name: String) :
         ) db.execSQL("ALTER TABLE scripts ADD COLUMN changed_at INTEGER")
         // When a note was last edited (version 10), for the Notes screen's order. Older notes were never edited: their time is when they were made.
         if (oldVersion < 10) addNoteUpdated(db)
+        // The service lines of a script that you read About this service for (version 11). Older rows have none: it shows when they are next turned on.
+        if (oldVersion < 11 && !hasColumn(
+                db,
+                "scripts",
+                "service_seen"
+            )
+        ) db.execSQL("ALTER TABLE scripts ADD COLUMN service_seen TEXT")
     }
 
     /** The `updated` column of `notes` (version 10), set to `created` where it is empty. A database without notes (a test's) has nothing to change. */
@@ -204,7 +212,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 10
+        private const val VERSION = 11
 
         /** An index of only the starred lines, by kind. A trim counts them with it instead of reading every line. */
         private const val STARRED_INDEX =

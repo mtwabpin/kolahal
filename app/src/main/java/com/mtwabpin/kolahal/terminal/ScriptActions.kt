@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -113,13 +114,16 @@ class ScriptActions(
     }
 
     /** The switch on the Scripts screen. When there is something to decide, the screen asks first and uses [enableScript]. */
-    fun setScriptEnabled(s: Script, on: Boolean) = change {
+    fun setScriptEnabled(s: Script, on: Boolean, serviceSeen: String? = null) = change {
+        // About this service was read for these lines ([ServiceAsks.before]).
+        serviceSeen?.let { scripts.setServiceSeen(s.id, it) }
         changes.enabled(s, on)
         if (on) scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
     }
 
     /** Switches [s] on with the user's answers about what it asks to use. [choices] maps each item to allowed or not. */
-    fun enableScript(s: Script, choices: Map<String, Boolean>) = change {
+    fun enableScript(s: Script, choices: Map<String, Boolean>, serviceSeen: String? = null) = change {
+        serviceSeen?.let { scripts.setServiceSeen(s.id, it) }
         choices.forEach { (item, on) -> scripts.setAccess(s.id, item, on) }
         changes.enabled(s, true)
         scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
@@ -261,11 +265,16 @@ class ScriptActions(
     val library by lazy { ScriptLibrary(context) }
 
     /** Installs [entry] from the library. If you have a copy already, it updates it as [restore] does. */
-    fun installFromLibrary(entry: ScriptLibrary.Entry) {
+    fun installFromLibrary(entry: ScriptLibrary.Entry, serviceSeen: String? = null) {
         fileOp("install") {
             scripts.byName(entry.name)
                 ?.let { return@fileOp restoreNow(listOf(Restore(it, library = entry))) }
-            val s = changes.install(library, entry)
+            // A new copy is switched on, so About this service shows first when it has one. I understand installs it.
+            if (serviceSeen == null) ServiceNotice.of(entry.name, library.code(entry))?.let { notice ->
+                ServiceAsks.show(notice) { installFromLibrary(entry, notice.fingerprint) }
+                return@fileOp
+            }
+            val s = changes.install(library, entry, serviceSeen)
             refreshScriptCaches()
             // It may use what it declares: the internet together with private data is said under the line.
             notice(
@@ -576,19 +585,21 @@ class ScriptActions(
         withContext(Dispatchers.IO) { sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
 
     /**
-     * Installs or updates [e].
+     * Installs or updates [e]. The page shows About this service first ([ServiceAsks.before]).
      * - [allow]: the user's answers for the access it declares.
      * - [replace]: overwrite your own edits.
+     * - [serviceSeen]: the fingerprint of the service lines just read in About this service, if they were.
      */
     fun installSharedScript(
         e: ScriptCatalog.Entry,
         allow: Map<String, Boolean> = emptyMap(),
-        replace: Boolean = false
+        replace: Boolean = false,
+        serviceSeen: String? = null,
     ) {
         fileOp("install") {
             val code = sharedScriptCode(e)
             val update = scripts.byName(e.name) != null
-            val s = scriptCatalog.install(e, code, allow, replace)
+            val s = scriptCatalog.install(e, code, allow, replace, serviceSeen = serviceSeen)
             refreshScriptCaches()
             notice(if (update) "Updated ${s.name}.${s.lang.ext} to ${e.version}" else "Installed ${s.name}.${s.lang.ext}" + if (e.command) "\nRun it as '${s.name}'" else "")
         }

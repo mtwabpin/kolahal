@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:52]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.MenuLayout
@@ -238,6 +240,59 @@ internal fun TtySecretSheet(
         val bottom = remember(frame) { SheetCells.rule(frame.cols, bottom = true) }
         TtyBand(bottom, frame.cellH)
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    }
+}
+
+/**
+ * About this service on the grid ([ServiceNotice]): the GUI's page as a box, with its title in the
+ * top border, what the script uses, a line for each thing to know, the terms' address with a
+ * button that opens it, and Cancel and I understand at the bottom. A tap outside, Back or Esc is
+ * [onCancel]; Enter is I understand. TalkBack reads it top to bottom, the title as a heading. The
+ * buttons have the GUI's tags.
+ */
+@Composable
+internal fun TtyServiceSheet(notice: ServiceNotice, onCancel: () -> Unit, onAgree: () -> Unit) {
+    val uri = LocalUriHandler.current
+    TtyDialog(onCancel, onKey = { key ->
+        if (key == Key.Enter || key == Key.NumPadEnter) {
+            onAgree()
+            true
+        } else false
+    }) { frame ->
+        val top = remember(frame) { SheetCells.top(ServiceNotice.TITLE, frame.cols) }
+        TtyBand(top, frame.cellH, Modifier.semantics {
+            heading()
+            text = AnnotatedString(ServiceNotice.TITLE)
+        })
+        val texts = buildList {
+            add(notice.subtitle to CellStyle.of(Ink.DIM))
+            notice.lines.forEach { add(it.text to CellStyle.of(Ink.FG)) }
+            notice.termsShown?.let { add("${notice.termsLabel}: $it" to CellStyle.of(Ink.DIM)) }
+        }
+        for ((text, style) in texts) {
+            val cells = remember(text, frame) { SheetCells.text(text, style, frame.cols, 6) }
+            TtyBand(cells, cells.rows * frame.cellH, Modifier.semantics { this.text = AnnotatedString(text) })
+        }
+        val buttonHeight = with(LocalDensity.current) { ACTION_HEIGHT.roundToPx() }
+        notice.terms?.let { terms ->
+            val open = listOf("Open the terms" to true)
+            val cells = remember(frame) { SheetCells.buttons(open, frame.cols) }
+            TtyBand(cells, buttonHeight) {
+                SpotAction(onClick = { runCatching { uri.openUri(terms) } }, text = open[0].first)
+            }
+        }
+        val labels = listOf(ServiceNotice.CANCEL to true, ServiceNotice.AGREE to true)
+        val buttons = remember(frame) { SheetCells.buttons(labels, frame.cols) }
+        TtyBand(buttons, buttonHeight) { spot ->
+            val agree = spot.id == 1
+            SpotAction(
+                onClick = { if (agree) onAgree() else onCancel() },
+                text = labels[spot.id].first,
+                tag = if (agree) "service-notice-agree" else "service-notice-cancel",
+            )
+        }
+        val bottom = remember(frame) { SheetCells.rule(frame.cols, bottom = true) }
+        TtyBand(bottom, frame.cellH)
     }
 }
 

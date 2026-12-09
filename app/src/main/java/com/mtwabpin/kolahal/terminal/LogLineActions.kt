@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -345,7 +345,8 @@ class LogLineActions(
                     icon = icon(R.drawable.ic_power),
                     place = script,
                 ) {
-                    host.io {
+                    fun turn(seen: String?) = host.io {
+                        seen?.let { scripts.setServiceSeen(s.id, it) }
                         scripts.setEnabled(s.id, !s.enabled)
                         scripts.byId(s.id)?.let {
                             ScriptScheduler.sync(context, it)
@@ -357,6 +358,8 @@ class LogLineActions(
                             ctx = LogContext.of(LogContext.SCRIPT to name)
                         )
                     }
+                    // Turning it on shows About this service first, when it is due.
+                    if (s.enabled) turn(null) else ServiceAsks.before(s.name, s.code, s.serviceSeen, then = ::turn)
                 }
                 actions += LogAction(
                     if (s.notify) "Mute notifications" else "Notify on new items",

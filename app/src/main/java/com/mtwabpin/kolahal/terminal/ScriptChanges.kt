@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 09:15]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -89,8 +89,8 @@ internal class ScriptChanges(private val context: Context) {
         )
 
     /** Installs [entry] from [library], or updates your copy. For each of its keys that is not set, a line asks for it. */
-    fun install(library: ScriptLibrary, entry: ScriptLibrary.Entry): Script =
-        library.install(entry).also { ScriptAccess.askForSecrets(context, it) }
+    fun install(library: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String? = null): Script =
+        library.install(entry, serviceSeen = serviceSeen).also { ScriptAccess.askForSecrets(context, it) }
 
     private fun switchOn(s: Script) {
         if (s.enabled) return

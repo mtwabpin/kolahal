@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -26,8 +26,10 @@ import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ScriptChanges
+import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.runNowWithText
 
@@ -167,13 +169,15 @@ class ScriptCommands(
                         copy("script install ${entry.name} --replace"),
                     )
                 }
-                val s = changes.install(lib, entry)
-                info(
-                    "Installed ${s.name}.${s.lang.ext}" + (if (entry.command) "\nRun it as '${s.name}'" else "") +
-                            (if (s.intervalMin > 0) "\nRuns every ${CommandParsing.formatInterval(s.intervalMin)}" else "") +
-                            ScriptAccess.warningHint(ScriptAccess.privateWithInternet(s.grants)),
-                    scriptCtx(s) + copy(s.name.takeIf { entry.command }).values,
-                )
+                // A new copy is switched on, so About this service shows first when it has one.
+                val notice = ServiceNotice.of(entry.name, lib.code(entry))
+                if (scripts.byName(entry.name) == null && notice != null) {
+                    ServiceAsks.show(notice) {
+                        background("script install") { installFromLibrary(lib, entry, notice.fingerprint) }
+                    }
+                    return
+                }
+                installFromLibrary(lib, entry, null)
             }
             // Folder sync can be slow on SAF providers, so run it outside the serial command queue.
             "export" -> background("export") {
@@ -263,24 +267,17 @@ class ScriptCommands(
 
             "on", "off", "enable", "disable" -> withScript(target) { s ->
                 val enabled = sub == "on" || sub == "enable"
-                // You typed this, so it also allows what the script declares. The next line says what that is.
-                changes.enabled(s, enabled)
-                // Switching a script on allows what it declares that nobody has decided yet. Say what it may use.
-                val grants = scripts.byId(s.id)?.grants
-                // The internet together with private data is said under the line, as on the script's page.
-                val pair = grants?.takeIf { enabled }?.let { ScriptAccess.privateWithInternet(it) }.orEmpty()
-                info(
-                    "${s.name}: ${if (enabled) "turned on" else "turned off"}" + ScriptAccess.warningHint(pair),
-                    scriptCtx(s)
-                )
-                val uses = grants?.declared.orEmpty().filter { grants?.allows(it) == true }
-                if (enabled && uses.isNotEmpty()) {
-                    info(
-                        "${s.name} can use: ${uses.joinToString()}\n'script deny ${s.name} <what>' turns one off",
-                        scriptCtx(s)
-                    )
+                // About this service shows first when it is due. I understand turns it on; Cancel leaves it off.
+                if (enabled && ServiceNotice.due(s.code, s.serviceSeen)) {
+                    ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
+                        background("script on") {
+                            seen?.let { scripts.setServiceSeen(s.id, it) }
+                            scripts.byId(s.id)?.let { switch(it, true) }
+                        }
+                    }
+                    return@withScript
                 }
-                if (enabled) scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
+                switch(s, enabled)
             }
             // This uses the network, so run it outside the serial command queue.
             "get" -> background("script get") { getShared(args.drop(1)) }
@@ -466,7 +463,9 @@ class ScriptCommands(
         val update = scripts.byName(entry.name) != null
         val code = catalog.download(entry)
         val asks = ScriptAccess.asksFor(code)
-        val s = catalog.install(entry, code, replace = replace, switchOn = asks.isEmpty())
+        // One with About this service arrives off too: `script on` shows it first.
+        val notice = ServiceNotice.of(entry.name, code)
+        val s = catalog.install(entry, code, replace = replace, switchOn = asks.isEmpty() && notice == null)
         if (update) {
             info("Updated ${s.name}.${s.lang.ext} to ${entry.version}", scriptCtx(s))
             return
@@ -482,6 +481,14 @@ class ScriptCommands(
             return
         }
         info("$installed\nIt is off", scriptCtx(s))
+        if (asks.isEmpty()) return info(
+            "${s.name} is off until you read About this service\nTap to read it and turn it on",
+            LogContext.of(
+                LogContext.SCRIPT to s.name,
+                LogContext.RUN to "script on ${s.name}",
+                LogContext.COPY to "script on ${s.name}",
+            ),
+        )
         info(
             "${s.name} asks to use: ${asks.joinToString()}\nTap to switch it on and allow that\nOr run 'script on ${s.name}'" +
                     ScriptAccess.warningHint(ScriptAccess.privateWithInternet(asks)),
@@ -861,6 +868,39 @@ class ScriptCommands(
             )
         }
         info("Events: ${ScriptMeta.EVENTS.joinToString(" ")}")
+    }
+
+    /** `script install <name>`, once About this service is read: installs [entry] and says so. */
+    private fun installFromLibrary(lib: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String?) {
+        val s = changes.install(lib, entry, serviceSeen)
+        info(
+            "Installed ${s.name}.${s.lang.ext}" + (if (entry.command) "\nRun it as '${s.name}'" else "") +
+                    (if (s.intervalMin > 0) "\nRuns every ${CommandParsing.formatInterval(s.intervalMin)}" else "") +
+                    ScriptAccess.warningHint(ScriptAccess.privateWithInternet(s.grants)),
+            scriptCtx(s) + copy(s.name.takeIf { entry.command }).values,
+        )
+    }
+
+    /** `script on|off <name>`, once About this service is read: switches [s] and says what it may use. */
+    private fun switch(s: Script, enabled: Boolean) {
+        // You typed this, so it also allows what the script declares. The next line says what that is.
+        changes.enabled(s, enabled)
+        // Switching a script on allows what it declares that nobody has decided yet. Say what it may use.
+        val grants = scripts.byId(s.id)?.grants
+        // The internet together with private data is said under the line, as on the script's page.
+        val pair = grants?.takeIf { enabled }?.let { ScriptAccess.privateWithInternet(it) }.orEmpty()
+        info(
+            "${s.name}: ${if (enabled) "turned on" else "turned off"}" + ScriptAccess.warningHint(pair),
+            scriptCtx(s)
+        )
+        val uses = grants?.declared.orEmpty().filter { grants?.allows(it) == true }
+        if (enabled && uses.isNotEmpty()) {
+            info(
+                "${s.name} can use: ${uses.joinToString()}\n'script deny ${s.name} <what>' turns one off",
+                scriptCtx(s)
+            )
+        }
+        if (enabled) scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
     }
 
     private inline fun withScript(name: String?, action: (Script) -> Unit) {

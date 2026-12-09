@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:33]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
@@ -496,9 +497,18 @@ private fun SharedPage(
     val state = shared?.state
     var asking by remember(e.key) { mutableStateOf(false) }
     var confirmReplace by remember(e.key) { mutableStateOf(false) }
+    // The service lines read in About this service before the access dialog, to remember with the install.
+    var installSeen by remember(e.key) { mutableStateOf<String?>(null) }
     // Download the file and check it against the list, so the user can read it before installing.
     val code by produceState<Result<String>?>(null, e.sha256) {
         value = runCatching { vm.scriptActions.sharedScriptCode(e) }
+    }
+    // About this service comes first, when it is due: before a new install, and before an update or a
+    // replace that changes the service lines ([ServiceAsks.before]). Cancel installs nothing.
+    fun afterNotice(then: (String?) -> Unit) {
+        val downloaded = code?.getOrNull() ?: return
+        val installed = vm.scriptList.value.firstOrNull { it.name == e.name }
+        ServiceAsks.before(e.name, downloaded, installed?.serviceSeen, then = then)
     }
 
     Column(
@@ -569,9 +579,12 @@ private fun SharedPage(
                 ?: "One of your scripts, a command or an app already has the name ${e.name}.",
             ready = code?.isSuccess == true,
             onInstall = {
-                if (uses.isEmpty()) vm.scriptActions.installSharedScript(e) else asking = true
+                afterNotice { seen ->
+                    installSeen = seen
+                    if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
+                }
             },
-            onUpdate = { vm.scriptActions.installSharedScript(e) },
+            onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
             onReplace = { confirmReplace = true },
         )
 
@@ -591,7 +604,7 @@ private fun SharedPage(
             }),
             onDismiss = { asking = false }) { choices ->
             asking = false
-            vm.scriptActions.installSharedScript(e, choices)
+            vm.scriptActions.installSharedScript(e, choices, serviceSeen = installSeen)
         }
     }
     if (confirmReplace) {
@@ -600,7 +613,10 @@ private fun SharedPage(
             "Your copy differs from the shared one. Its code is replaced and your changes are lost. Export it first to keep a copy.",
             "Replace",
             onDismiss = { confirmReplace = false },
-        ) { confirmReplace = false; vm.scriptActions.installSharedScript(e, replace = true) }
+        ) {
+            confirmReplace = false
+            afterNotice { seen -> vm.scriptActions.installSharedScript(e, replace = true, serviceSeen = seen) }
+        }
     }
 }
 

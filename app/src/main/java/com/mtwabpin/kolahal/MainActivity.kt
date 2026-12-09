@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-10 Thu 01:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -448,6 +448,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                     onAllow = { vm.answerLockAccess(true) },
                     onDismiss = { vm.answerLockAccess(false) },
                 )
+                // About this service, before a script's access: from a script's switch, an install, or `script on`.
+                com.mtwabpin.kolahal.ui.scripts.ServiceNoticeHost(vm, overHome = screen == Screen.TERMINAL)
                 // A tap on an app whose profile is paused or locked, on any page of home: resume it and open the app?
                 val resuming by vm.resumeAsk.collectAsStateWithLifecycle()
                 resuming?.let { app ->
