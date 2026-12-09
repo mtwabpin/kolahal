@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 18:20]
+// LAST_UPDATED: [2026-12-09 Wed 16:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -130,10 +130,15 @@ class LauncherApp : Application(), Configuration.Provider {
     }
 
     /**
-     * What the first frame needs: custom themes and shaders before the theme is applied, the apps
-     * and the device status.
+     * What the first frame needs: the widget host, made on a thread of its own, custom themes and
+     * shaders before the theme is applied, the apps and the device status.
      */
     private fun prepareFirstFrame() {
+        // Home's onStart needs the widget host. Making it reads the placed widgets, and Android's
+        // AppWidgetManager waits for a thread of Android's to start: on the main thread that took
+        // up to tens of ms at a cold start. Made here, it is ready by then. If home asks while it is
+        // still being made, home waits for it (Singleton).
+        Thread({ runCatching { WidgetHost.get(this) } }, "widget-host").start()
         // Load custom themes before the theme is applied, because `theme.name` may name one of them.
         CustomThemes.load(this)
         // The same for the user's shaders: `screen.shader` may name one of them.
