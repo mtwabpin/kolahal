@@ -582,12 +582,13 @@ class WidgetsScreenTest {
         }
         compose.waitForIdle()
         // While it is held, Remove takes the bottom bar's place.
-        compose.onNodeWithText("Remove").assertExists()
+        compose.onNodeWithTag("remove-target").assertExists()
         card(label).performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(6, t.get(w.key)!!.column)
+        // Let go, it is chosen: its toolbar has a Remove of its own, and the target is gone.
         compose.onNode(isChosen()).assertExists()
-        compose.onNodeWithText("Remove").assertDoesNotExist()
+        compose.onNodeWithTag("remove-target").assertDoesNotExist()
     }
 
     /**
