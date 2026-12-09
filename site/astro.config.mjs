@@ -75,6 +75,8 @@ export default defineConfig({
 				{ icon: 'discord', label: 'Discord', href: DISCORD },
 			],
 			editLink: { baseUrl: `${REPO}/edit/master/site/` },
+			// Each page says when its file last changed, from git: the Website run checks out the whole history for it.
+			lastUpdated: true,
 			customCss: [
 				'@fontsource-variable/bricolage-grotesque/index.css',
 				'@fontsource-variable/instrument-sans/index.css',
