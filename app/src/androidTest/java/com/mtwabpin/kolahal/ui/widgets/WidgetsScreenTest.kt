@@ -1005,7 +1005,7 @@ class WidgetsScreenTest {
     /**
      * An empty page's message goes up to the page's top while a widget is held, out of the finger's way:
      * held over page 2 until the pager turns to it, "Nothing on Page 2 yet" is above the frame's middle.
-     * Let go over the card that adds a page, nothing moves, and the message is back across the middle.
+     * Let go beside the frame, over the card that adds a page, it lands on page 2, and the message is gone.
      */
     @Test
     fun anEmptyPagesMessageGoesUpWhileAWidgetIsHeld() {
@@ -1033,15 +1033,11 @@ class WidgetsScreenTest {
         val framed = frame()
         val held = compose.onNodeWithText("Nothing on Page 2 yet").getUnclippedBoundsInRoot()
         assertTrue("held: $held in $framed", held.top >= framed.top && held.top < framed.top + framed.height / 3)
-        // Over the card that adds a page: nothing moves, and page 2 stays empty.
+        // Over the card that adds a page, where it can't go: it lands on page 2, the page in the frame.
         compose.onRoot().performTouchInput { up() }
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        assertEquals(WidgetLocation.PANEL, t.get(w.key)?.location)
+        compose.waitFor("the widget isn't on page 2") { t.get(w.key)?.location == second }
         arrangingPage("Page 2")
-        val after = compose.onNodeWithText("Nothing on Page 2 yet").getUnclippedBoundsInRoot()
-        val middle = (framed.top + framed.bottom) / 2
-        assertTrue("let go: $after in $framed", after.top > framed.top + framed.height / 3 && after.top < middle)
+        compose.onNodeWithText("Nothing on Page 2 yet").assertDoesNotExist()
     }
 
     /**
