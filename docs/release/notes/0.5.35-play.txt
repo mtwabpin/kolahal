@@ -1,0 +1,7 @@
+What's new:
+• Arrange widgets, redesigned: the page zooms out into a frame, with the pages beside it.
+• Drag a widget to any page: hold it at the edge and the pages turn.
+• Choose which widgets page home opens on.
+• Sizes on a widget's settings page; drag a handle to resize.
+• Each Agenda card keeps its own days.
+• A faster start.
