@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:45]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -73,6 +73,28 @@ internal object ArrangeFrame {
             x > right -> -toStart
             else -> 0
         }
+    }
+
+    /**
+     * How the pager of Arrange widgets is drawn while home's page zooms out into the frame, or back:
+     * [scale] on both axes from the pager's top left corner, then moved by [x] and [y] pixels.
+     */
+    class Zoom(val scale: Float, val x: Float, val y: Float)
+
+    /**
+     * The pager's [Zoom] at [progress]: 0 is home's page, 1 the frame at rest. At rest the frame is
+     * [left] pixels from the pager's left side and [top] pixels from the screen's top (the pager's
+     * top), drawn at [scale] of home's page ([ArrangeFrame.scale]).
+     * - At 0 the frame fills the screen, as home's page does: drawn 1 / [scale] as large, with its top
+     *   left corner in the screen's. The pages beside it are off the screen then.
+     * - At 1 nothing moves. In between, the frame's edges move in straight lines.
+     * - Past 1 (a spring that overshoots) it goes on the same way; below 0 it stays as at 0, so the
+     *   page is never drawn larger than home's.
+     */
+    fun zoom(progress: Float, left: Float, top: Float, scale: Float): Zoom {
+        val p = progress.coerceAtLeast(0f)
+        val from = 1f / scale.coerceAtLeast(MIN_SCALE)
+        return Zoom(from + (1f - from) * p, -left * from * (1f - p), -top * (1f - p))
     }
 
     /** In [slots], the card that adds a page. */

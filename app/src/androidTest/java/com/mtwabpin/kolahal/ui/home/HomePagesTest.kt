@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:37]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -268,6 +271,48 @@ class HomePagesTest {
                 waitFor(shown = true)
                 compose.waitForIdle()
                 assertEquals(scrolled, vm.widgetsScroll[WidgetLocation.PANEL] ?: 0)
+            }
+        } finally {
+            t.close()
+        }
+    }
+
+    /**
+     * A long-press where no widget is on a widgets page opens Arrange widgets on that page, with the frame at
+     * its place: smaller than the screen, in the middle, under the top. Done returns to home on the same
+     * page. Device tests run with animations off, so the zoom from home and back is at once.
+     */
+    @Test
+    fun aLongPressOnThePageOpensArrangeWidgetsAndDoneReturnsThere() {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        val t = TestWidgets()
+        try {
+            // One small widget at the top: the rest of the page is free.
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X1)
+            t.host.chosen()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var vm: TerminalViewModel
+                var width = 0
+                scenario.onActivity {
+                    vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                    vm.onHomePressed()
+                    width = it.window.decorView.width
+                }
+                waitFor(shown = false)
+                instrumentation.runOnMainSync { vm.runCommand("widgets page") }
+                waitFor(shown = true)
+                widgetsPage().performTouchInput { longClick(Offset(centerX, height * 0.75f)) }
+                waitForTag("arrange-frame")
+                assertEquals(Screen.WIDGETS, vm.screen.value)
+                val frame = compose.onNodeWithTag("arrange-frame").fetchSemanticsNode().boundsInRoot
+                assertTrue("smaller than the screen: $frame", frame.width < width)
+                assertTrue("under the top: $frame", frame.top > 0f)
+                assertEquals("in the middle: $frame", frame.left, width - frame.right, 2f)
+                compose.onNodeWithTag("arrange-done").performClick()
+                waitFor(shown = true)
+                assertEquals(Screen.TERMINAL, vm.screen.value)
             }
         } finally {
             t.close()

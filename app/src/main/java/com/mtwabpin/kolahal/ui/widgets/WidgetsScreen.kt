@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:22]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -71,6 +73,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -83,6 +89,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -116,6 +123,7 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetOrder
+import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetSource
@@ -207,6 +215,10 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   ("Move to Travel"), the toolbar's Settings or Widget settings, remove it.
  * - An empty page other than page 1 says so, and stays until it is removed. An empty page with a
  *   background shows its background.
+ * - Opened by a long-press on a widgets page of home, home's page zooms out into the frame: it starts
+ *   where and as large as home shows it, with home's strip, and the pages beside it and the controls
+ *   under it come in. Done and Back zoom it back, then home shows that page. Opened another way, or
+ *   with Android's animations off, the screen comes and goes at once.
  * Entries restored from a backup show an "Add again" row under the page's name.
  */
 @Composable
@@ -218,6 +230,25 @@ fun WidgetsScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val widgets = remember { WidgetHost.get(context) }
+    // Opened by a long-press on a widgets page of home: home's page zooms out into the frame, and Done or
+    // Back zooms it back before home shows ([ArrangeFrame.zoom]). Opened another way, or with Android's
+    // animations off, the screen comes and goes at once.
+    val zoomIn = remember { widgets.takeFromHome() && ValueAnimator.areAnimatorsEnabled() }
+    val fromHome = rememberSaveable { zoomIn }
+    // How far the frame has come from home's page: 0 is home's page, 1 the frame at rest. [shown]: how far
+    // the controls under the frame and the screen around it have come in, and home's strip gone.
+    val move = remember { Animatable(if (zoomIn) 0f else 1f) }
+    val shown = remember { Animatable(if (zoomIn) 0f else 1f) }
+    // The zoom from home has ended; and the zoom back to home has begun, which takes no more taps.
+    var zoomed by remember { mutableStateOf(!zoomIn) }
+    var leaving by remember { mutableStateOf(false) }
+    val motion = MaterialTheme.motionScheme
+    LaunchedEffect(Unit) {
+        if (!zoomIn) return@LaunchedEffect
+        launch { shown.animateTo(1f, motion.defaultEffectsSpec()) }
+        move.animateTo(1f, motion.defaultSpatialSpec())
+        zoomed = true
+    }
     val all by widgets.widgets.collectAsStateWithLifecycle()
     val providersVersion by widgets.providersVersion.collectAsStateWithLifecycle()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
@@ -273,7 +304,6 @@ fun WidgetsScreen(
         }
     }
     val snackbar = rememberWidgetMessages(widgets)
-    BackHandler { if (selected != null) selected = null else vm.closeScreen() }
 
     val panel = remember(all, location) {
         WidgetPlacement.readingOrder(
@@ -367,8 +397,8 @@ fun WidgetsScreen(
     var dragged by remember { mutableStateOf<Dragged?>(null) }
     var resizing by remember { mutableStateOf<String?>(null) }
     val chosen = panel.firstOrNull { it.key == selected }
-    // How far the page being arranged is scrolled, inside the frame.
-    val page = rememberScrollState()
+    // How far the page being arranged is scrolled, inside the frame. Zooming out of home, where home had it.
+    val page = rememberScrollState(if (zoomIn) vm.widgetsScroll[location] ?: 0 else 0)
     val scope = rememberCoroutineScope()
 
     // Undo after Close gaps, a drop that moved a widget, and a resize ([ArrangeUndo]): in the page's
@@ -411,6 +441,9 @@ fun WidgetsScreen(
         )
     }
     val latestSlots by rememberUpdatedState(slots)
+    // Home's pages, and whether its strip names the page: for home's strip while its page zooms.
+    val homeOrder = remember(version, pages) { HomeOrder.of(vm.config, pages) }
+    val showName = remember(version) { vm.config[Keys.WIDGETS_PAGE_NAME] }
     // Each place's key in the pager, from the same pages as [slots]: `pages` is read again whenever it is asked, and
     // a page just removed would leave a place with no page, a second "add".
     val slotKeys = remember(slots) { slots.map { i -> pages.getOrNull(i)?.location ?: "add" } }
@@ -474,6 +507,34 @@ fun WidgetsScreen(
     // The pager rests on the card that adds a page: there is no page to arrange in the frame's place.
     val onAddCard = slots.getOrNull(pager.settledPage) == ArrangeFrame.ADD && slots.getOrNull(pager.currentPage) == ArrangeFrame.ADD
 
+    // Done and Back. Opened from home by a long-press, and on the way back there, the frame first grows back
+    // into home's page, and home shows that page, scrolled as the frame has it. Not while the pager is away
+    // from the frame (a swipe, the card that adds a page): then the screen closes at once, as from elsewhere.
+    fun close() {
+        if (leaving) return
+        val atFrame = pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f && !pager.isScrollInProgress
+        if (!fromHome || !atFrame || onAddCard || !ValueAnimator.areAnimatorsEnabled() || !vm.closesToHome()) {
+            vm.closeScreen()
+            return
+        }
+        leaving = true
+        vm.homePageShown = HomeOrder.idOf(location)
+        vm.widgetsScroll[location] = page.value
+        scope.launch {
+            val fading = launch { shown.animateTo(0f, motion.defaultEffectsSpec()) }
+            move.animateTo(0f, motion.defaultSpatialSpec())
+            fading.join()
+            vm.closeScreen()
+        }
+    }
+    BackHandler {
+        when {
+            leaving -> Unit
+            selected != null -> selected = null
+            else -> close()
+        }
+    }
+
     fun addPage() {
         widgets.addPage()?.let { added ->
             arranging = added
@@ -515,15 +576,22 @@ fun WidgetsScreen(
                 .drawBehind {
                     // Read here, so a swipe draws the holes again where the pages are.
                     pager.currentPage + pager.currentPageOffsetFraction
+                    // And so does the zoom from home and back: the holes move with the pages, and the color comes in.
+                    val zoom = move.value
                     val root = screen?.takeIf { it.isAttached }
                     val around = Path().apply {
                         fillType = PathFillType.EvenOdd
                         addRect(Rect(Offset.Zero, size))
-                        if (root != null) holes.values.filter { it.isAttached }.forEach { c ->
-                            addRoundRect(RoundRect(root.localBoundingBoxOf(c, clipBounds = false), CornerRadius(corner)))
+                        if (root != null) holes.forEach { (slot, c) ->
+                            if (!c.isAttached) return@forEach
+                            val box = root.localBoundingBoxOf(c, clipBounds = false)
+                            // Each page's corners as it is drawn now: larger while zoomed, and the frame's square as home's page.
+                            val drawn = if (c.size.width > 0) box.width / c.size.width else 1f
+                            val round = if (slot == frameSlot) zoom.coerceIn(0f, 1f) else 1f
+                            addRoundRect(RoundRect(box, CornerRadius(corner * drawn * round)))
                         }
                     }
-                    drawPath(around, surface)
+                    drawPath(around, surface, alpha = shown.value)
                 },
         ) {
             val window = LocalWindowInfo.current.containerSize
@@ -549,6 +617,8 @@ fun WidgetsScreen(
             // What shows of a page beside the frame.
             val peek = sidePad - ArrangeFrame.GAP_DP.dp
             val frameBottom = top + frame.height
+            // The frame's left side in the pager, in pixels: the same in a right-to-left layout.
+            val frameLeft = ((constraints.maxWidth - frame.width) / 2).coerceAtLeast(0).toFloat()
 
             HorizontalPager(
                 state = pager,
@@ -559,7 +629,16 @@ fun WidgetsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = with(density) { top.toDp() })
-                    .height(with(density) { frame.height.toDp() }),
+                    .height(with(density) { frame.height.toDp() })
+                    // Zooming from home's page into the frame, or back: drawn larger, read while drawing. At rest, as laid out.
+                    .graphicsLayer {
+                        val z = ArrangeFrame.zoom(move.value, frameLeft, top.toFloat(), frame.scale)
+                        scaleX = z.scale
+                        scaleY = z.scale
+                        translationX = z.x
+                        translationY = z.y
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    },
             ) { slot ->
                 // The page in this place, by its index; the card that adds a page has none.
                 val i = slots.getOrNull(slot) ?: ArrangeFrame.ADD
@@ -595,6 +674,7 @@ fun WidgetsScreen(
                     hole
                         .onGloballyPositioned { frameAt = it.boundsInWindow() }
                         .testTag(ARRANGE_FRAME_TAG),
+                    round = { move.value },
                     overlay = {
                         // An empty page says so, over its ground, at the screen's size.
                         val empty = when {
@@ -608,6 +688,7 @@ fun WidgetsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .align(Alignment.Center)
+                                .graphicsLayer { alpha = shown.value }
                                 .padding(16.dp),
                         ) {
                             Text(
@@ -641,7 +722,8 @@ fun WidgetsScreen(
                             widgets = widgets,
                             all = all,
                             panel = panel,
-                            selected = selected,
+                            // A widget long-pressed on home shows chosen once the zoom has ended.
+                            selected = if (zoomed) selected else null,
                             onSelect = { selected = it },
                             dragged = dragged,
                             onDrag = { dragged = it },
@@ -673,6 +755,8 @@ fun WidgetsScreen(
                             onArranged = { change, key, before -> arranged(change, key, before) },
                         )
                     }
+                    // Home's strip, while home's page zooms into the frame or back: it fades as the frame comes.
+                    if (!zoomed || leaving) ZoomStrip(homeOrder, homeOrder.placeOf(pageIndex), pages, showName) { shown.value }
                 }
             }
 
@@ -682,7 +766,12 @@ fun WidgetsScreen(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
+                    .height(with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() })
+                    // Zooming from home, they fade in and come up from the screen's foot with the frame's; back, the reverse.
+                    .graphicsLayer {
+                        alpha = shown.value
+                        translationY = (1f - move.value) * size.height
+                    },
             ) {
                 if (chosen != null && dragged == null) {
                     val chosenRef = WidgetSource.scriptRef(chosen.source)
@@ -809,7 +898,7 @@ fun WidgetsScreen(
                                     "Done",
                                     modifier = Modifier.testTag(ARRANGE_DONE_TAG),
                                     tone = ActionTone.DONE,
-                                    onClick = vm::closeScreen,
+                                    onClick = ::close,
                                 )
                             }
                         }
@@ -822,6 +911,16 @@ fun WidgetsScreen(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
+            )
+            // On the way back to home, over everything: a touch does nothing.
+            if (leaving) Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    },
             )
         }
 
@@ -861,6 +960,24 @@ fun WidgetsScreen(
                 },
             )
         }
+    }
+}
+
+/**
+ * Home's strip ([WidgetsStrip]) over the page at [place] of home's [order], drawn as home draws it, in the
+ * page laid out at home's size, while home's page zooms into the frame of Arrange widgets or back. It
+ * fades out as far as [shown] says, read while drawing. A screen reader doesn't hear it: the screen says
+ * the page's name under the frame.
+ */
+@Composable
+private fun ZoomStrip(order: HomeOrder, place: Int, pages: List<WidgetPage>, showName: Boolean, shown: () -> Float) {
+    if (place < 0) return
+    // Home's pager, still on the page: the strip reads only where it is.
+    val pager = remember(order, place) { PagerState(currentPage = place) { order.count } }
+    Box(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+        // Where home has it, inside the insets at the sides, wherever the frame is.
+        val left = sideInsets().getLeft(LocalDensity.current, LocalLayoutDirection.current).toFloat()
+        WidgetsStrip(pager, order, pages, showName = showName, fade = shown, onAdd = {}, onArrange = {}, windowX = left)
     }
 }
 

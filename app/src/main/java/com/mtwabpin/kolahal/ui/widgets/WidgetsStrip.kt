@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:37]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -221,6 +221,8 @@ internal fun Modifier.belowWidgetsStrip(): Modifier {
  * - It takes no touches. A screen reader hears one node, "Daily, page 3 of 4", with Add a widget
  *   ([onAdd]) and Arrange widgets ([onArrange]) as its actions, each given the page's location.
  * - [fade]: how far the app selector has faded the widgets out; the strip fades with them.
+ * - [windowX]: where the line starts in the window, where it is drawn somewhere else than it is laid out
+ *   (scaled in Arrange widgets); null reads it from where it is placed.
  * [pages] are the widgets pages, for their names ([HomeOrder.name]).
  * The pager's position is read in a derived state and in the draw phase: a swipe redraws the strip,
  * and composes it again only when the page it speaks for changes.
@@ -234,6 +236,7 @@ internal fun WidgetsStrip(
     fade: () -> Float,
     onAdd: (location: String) -> Unit,
     onArrange: (location: String) -> Unit,
+    windowX: Float? = null,
 ) {
     fun position() = pager.currentPage + pager.currentPageOffsetFraction
     val shown by remember(pager, order) { derivedStateOf { WidgetsStripLayout.shownPlace(order, position()) } }
@@ -263,7 +266,7 @@ internal fun WidgetsStrip(
     }
     // The line's x in the window, for the cutout's and the corners' x. Known after placement: the measure
     // reads it as state and measures again when it changes.
-    val originX = remember { mutableFloatStateOf(0f) }
+    val originX = remember { mutableFloatStateOf(windowX ?: 0f) }
     Layout(
         content = {
             if (showName) Text(name, Modifier.testTag("widgets-strip-name"), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -283,7 +286,7 @@ internal fun WidgetsStrip(
                     CustomAccessibilityAction(ARRANGE_WIDGETS) { onArrange(location); true },
                 )
             }
-            .onPlaced { originX.floatValue = it.positionInWindow().x },
+            .onPlaced { if (windowX == null) originX.floatValue = it.positionInWindow().x },
     ) { measurables, constraints ->
         val h = constraints.maxHeight
         val width = constraints.maxWidth

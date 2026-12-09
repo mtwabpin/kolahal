@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:22]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -337,6 +337,20 @@ class WidgetHost private constructor(context: Context) {
     fun chosen() {
         _toChoose.value = null
     }
+
+    @Volatile
+    private var fromHome = false
+
+    /**
+     * Arrange widgets is opening from a widgets page of home, by a long-press: on a widget, or where none
+     * is. The screen reads it once as it opens ([takeFromHome]): home's page zooms out into its frame.
+     */
+    fun openingFromHome() {
+        fromHome = true
+    }
+
+    /** Whether Arrange widgets is opening from home by a long-press ([openingFromHome]). It asks once. */
+    fun takeFromHome(): Boolean = fromHome.also { fromHome = false }
 
     /** Ids allocated by a bind/configure flow that is still running. [prune] leaves them alone. */
     private val inFlight = HashSet<Int>()

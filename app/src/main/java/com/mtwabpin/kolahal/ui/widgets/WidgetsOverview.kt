@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:46]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -98,17 +98,23 @@ internal fun rememberPageInsets(): PageInsets {
 /**
  * One page in Arrange widgets, as home draws it, scaled down to the frame ([frame]): [page] is laid out
  * at home's size, from the top left corner, and drawn at the frame's scale, so a touch reaches it where
- * it shows. [overlay] is drawn over it at the screen's own size. Its corners are rounded.
+ * it shows. [overlay] is drawn over it at the screen's own size. Its corners are rounded; [round], when
+ * given, says how much, from 0 (square, as home's page) to 1, and is read while drawing.
  */
 @Composable
 internal fun FramedPage(
     frame: FrameSize,
     modifier: Modifier = Modifier,
+    round: (() -> Float)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
     page: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    Box(modifier.fillMaxSize().clip(RoundedCornerShape(ArrangeFrame.CORNER_DP.dp))) {
+    val corners = if (round == null) Modifier.clip(RoundedCornerShape(ArrangeFrame.CORNER_DP.dp)) else Modifier.graphicsLayer {
+        shape = RoundedCornerShape(ArrangeFrame.CORNER_DP.dp.toPx() * round().coerceIn(0f, 1f))
+        clip = true
+    }
+    Box(modifier.fillMaxSize().then(corners)) {
         Box(
             Modifier
                 // The page is larger than the frame: laid out from the frame's top left, in either direction.

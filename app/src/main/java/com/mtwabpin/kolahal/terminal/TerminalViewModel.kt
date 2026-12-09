@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1615,6 +1615,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Back from a page: returns to the page it was opened from, or to the terminal. */
     fun closeScreen() = navigation.closeScreen()
+
+    /** Whether [closeScreen] goes to home ([Navigation.closesToHome]). */
+    fun closesToHome(): Boolean = navigation.closesToHome()
 
     private val _setup = MutableStateFlow<List<SetupCheck>>(emptyList())
     val setupChecks: StateFlow<List<SetupCheck>> = _setup.asStateFlow()

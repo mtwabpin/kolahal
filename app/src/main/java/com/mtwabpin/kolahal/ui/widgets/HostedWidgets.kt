@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:22]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -428,7 +428,7 @@ private fun WidgetPanelContent(
         }
     }
     val haptics = LocalHapticFeedback.current
-    val onArrange = remember(location) { { widgets.addTo = location; vm.openScreen(Screen.WIDGETS) } }
+    val onArrange = remember(location) { { widgets.addTo = location; widgets.openingFromHome(); vm.openScreen(Screen.WIDGETS) } }
     Column(
         Modifier
             .fillMaxSize()
@@ -472,7 +472,7 @@ private fun WidgetPanelContent(
                     key(w.key) {
                         // A long-press opens the Widgets screen with this widget chosen, or its menu where it has one.
                         val arrange =
-                            remember(w.key) { { widgets.choose(w.key); vm.openScreen(Screen.WIDGETS) } }
+                            remember(w.key) { { widgets.choose(w.key); widgets.openingFromHome(); vm.openScreen(Screen.WIDGETS) } }
                         val actions = remember(w.key, vm.widgetActions, onMenu) {
                             ArrangeOnLongPress(
                                 vm.widgetActions,

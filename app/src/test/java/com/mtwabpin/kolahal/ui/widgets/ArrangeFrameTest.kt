@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:45]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -121,5 +121,38 @@ class ArrangeFrameTest {
         assertEquals("all off below", 300f, ArrangeFrame.intoView(700f, 800f, 100f, 500f), 0f)
         assertEquals("taller, over all of it", 0f, ArrangeFrame.intoView(50f, 600f, 100f, 500f), 0f)
         assertEquals("taller, its top shows", 50f, ArrangeFrame.intoView(150f, 700f, 100f, 500f), 0f)
+    }
+
+    /**
+     * Home's page zooming out into the frame: a 1080 by 2400 page, framed at 0.75, 135 from the pager's
+     * left and 100 from the top. At 0 the frame is home's page, where home shows it; at 1 it is at rest;
+     * halfway its edges are halfway; below 0 it stays at home's size.
+     */
+    @Test
+    fun theFrameStartsAsHomesPageAndEndsAtRest() {
+        val s = 0.75f
+        val left = 135f
+        val top = 100f
+        // Where the frame shows on the screen at [p]: its left, top and width.
+        fun shown(p: Float): Triple<Float, Float, Float> {
+            val z = ArrangeFrame.zoom(p, left, top, s)
+            return Triple(z.x + left * z.scale, top + z.y, 1080f * s * z.scale)
+        }
+        val home = shown(0f)
+        assertEquals(0f, home.first, 0.01f)
+        assertEquals(0f, home.second, 0.01f)
+        assertEquals(1080f, home.third, 0.01f)
+        val rest = ArrangeFrame.zoom(1f, left, top, s)
+        assertEquals(1f, rest.scale, 0f)
+        assertEquals(0f, rest.x, 0f)
+        assertEquals(0f, rest.y, 0f)
+        val half = shown(0.5f)
+        assertEquals(left / 2, half.first, 0.01f)
+        assertEquals(top / 2, half.second, 0.01f)
+        assertEquals((1080f + 1080f * s) / 2, half.third, 0.01f)
+        val below = ArrangeFrame.zoom(-0.1f, left, top, s)
+        assertEquals(1f / s, below.scale, 0.0001f)
+        // A spring past 1 goes on the same way: smaller than at rest.
+        assertEquals(true, ArrangeFrame.zoom(1.02f, left, top, s).scale < 1f)
     }
 }

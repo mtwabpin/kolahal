@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:37]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -955,7 +955,7 @@ private fun HomePages(
             showName = showName,
             fade = { vm.widgetsSelectorFade.floatValue },
             onAdd = { location -> widgets.addTo = location; vm.openScreen(Screen.WIDGET_PICKER) },
-            onArrange = { location -> widgets.addTo = location; vm.openScreen(Screen.WIDGETS) },
+            onArrange = { location -> widgets.addTo = location; widgets.openingFromHome(); vm.openScreen(Screen.WIDGETS) },
         )
     }
 }

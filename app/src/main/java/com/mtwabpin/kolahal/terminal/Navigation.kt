@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-09 Wed 21:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -105,6 +105,9 @@ class Navigation(private val host: Host) {
         if (previous == Screen.SCRIPTS) host.refreshScripts()
         if (previous == Screen.SETUP || previous == Screen.ONBOARDING) host.refreshSetup()
     }
+
+    /** Whether [closeScreen] goes to home: no page is waiting under the open one. */
+    fun closesToHome(): Boolean = synchronized(backStack) { backStack.isEmpty() }
 
     /** [way], or [ScreenMove.HOME] when [screen] is home. */
     private fun moveTo(screen: Screen, way: ScreenMove) = if (screen == Screen.TERMINAL) ScreenMove.HOME else way
