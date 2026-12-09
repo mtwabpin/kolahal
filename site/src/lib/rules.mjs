@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.34, c91dfafef429), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.36, ef25afdc013e), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -111,6 +111,20 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+// As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet.
+const INTERNET = /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b/;
+// As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
+// address. A host has no scheme, path or port.
+const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
+// As Kolahal's ScriptMeta.content: what a service's answers are; data when there is no @content line.
+export const CONTENT = ['ai', 'people', 'data'];
+// AI services' API hosts: a script that reaches one says `@content ai`.
+export const AI_HOSTS = [
+  'api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'api.mistral.ai', 'api.groq.com',
+  'openrouter.ai', 'api.deepseek.com', 'api.x.ai', 'api.cohere.com', 'api.perplexity.ai', 'api.together.xyz',
+];
+// Kolahal's own website, and the domains kept for examples: no outside service.
+const OWN_HOSTS = ['mtwabpin.github.io', 'example.com', 'example.org', 'example.net'];
 // As Kolahal's ScriptMeta.options: `@option name default description`, read as options.name.
 const OPTION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 // The Kolahal each feature came in: an older one stops the script with an error, or reads the line wrong.
@@ -343,6 +357,10 @@ export const usesOf = (code) => {
   const named = new Set([...code.matchAll(/^\s*(--|\/\/)\s*@uses\b(.*)$/gm)].flatMap((m) => usesNames(m[2])));
   return USES.filter((u) => named.has(u));
 };
+/** The hosts on one `@connects` line, after it, in lower case: hosts compare without case. */
+const hostsOf = (rest) => rest.toLowerCase().split(/[\s,]+/).filter(Boolean);
+/** The hosts of every `@connects` line: several lines add up. */
+const connectsOf = (code) => [...new Set(every(code, 'connects').flatMap(({ rest }) => hostsOf(rest)))];
 /** As Kolahal's ScriptMeta.isScreen: it says `@uses tty`. */
 const isScreen = (code) => usesOf(code).includes('tty');
 
@@ -658,6 +676,38 @@ function libraryIssues(name, code, lang) {
   const unlockLimit = firstHit(/(?<![.\w])device\s*\.\s*unlockLimit\b/);
   if (unlockLimit) needs(unlockLimit, 'It calls device.unlockLimit', SINCE.unlockLimit);
 
+  // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
+  const mark = lang === 'lua' ? '--' : '//';
+  const connects = every(code, 'connects');
+  const hosts = connectsOf(code);
+  if (INTERNET.test(code) && !hosts.length) {
+    add(connects[0]?.line ?? 1, `It uses the internet, so it needs a \`${mark} @connects <host>\` line\nEvery host it reaches, such as api.example.com; * for any address you give it`);
+  }
+  for (const { line, rest } of connects) {
+    const words = hostsOf(rest);
+    if (!words.length) add(line, '@connects needs a host: such as api.example.com');
+    for (const h of words) {
+      if (h !== '*' && !CONNECTS_HOST.test(h)) add(line, `@connects ${h} isn't a host: such as api.example.com, *.example.com or *\nNo https://, path or port`);
+    }
+  }
+  if (hosts.includes('*') && hosts.length > 1) add(lineOf(code, 'connects'), '@connects * stands alone\nIt covers every host');
+  const needed = { service: 'the service\'s name: such as Urban Dictionary', terms: 'an address: such as https://example.com/terms', content: `a kind: ${CONTENT.join(', ')}` };
+  for (const [n, what] of Object.entries(needed)) {
+    const lines = every(code, n);
+    if (lines.length > 1) add(lines[1].line, `@${n} is there twice`);
+    if (lines.length && !lines[0].rest.trim()) add(lines[0].line, `@${n} needs ${what}`);
+  }
+  const terms = value(code, 'terms');
+  if (terms && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(terms)) add(lineOf(code, 'terms'), `@terms ${terms} isn't an https address\nThe service's terms or privacy page, such as https://example.com/terms`);
+  const content = value(code, 'content');
+  if (content && !CONTENT.includes(content.toLowerCase())) add(lineOf(code, 'content'), `@content ${content} isn't valid: ${CONTENT.join(', ')}`);
+  const ai = hosts.find((h) => AI_HOSTS.includes(h));
+  if (ai && content?.toLowerCase() !== 'ai') add(lineOf(code, content ? 'content' : 'connects'), `It reaches ${ai}, an AI service, so it needs a \`${mark} @content ai\` line`);
+  if (hosts.some((h) => h !== '*' && !OWN_HOSTS.includes(h))) {
+    const unsaid = ['service', 'terms'].filter((n) => !value(code, n));
+    if (unsaid.length) add(lineOf(code, 'connects'), `No ${unsaid.map((n) => `@${n}`).join(', ')} line${unsaid.length > 1 ? 's' : ''}\nKolahal's notice names the service and links its terms or privacy page`, 'warning');
+  }
+
   // Kolahal takes `@every off`; a shared script that suggests no timer has no @every line.
   const everyLine = every(code, 'every')[0];
   if (everyLine && parseInterval(everyLine.rest.trim()) === 0) add(everyLine.line, `@every ${everyLine.rest.trim()}: the library takes 15m, 1h or 1d\nOr no @every line`);
@@ -696,7 +746,11 @@ export function scriptHeader(code) {
     at,
     notify: has(code, 'notify'),
     uses,
-    internet: /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b/.test(code),
+    internet: INTERNET.test(code),
+    connects: connectsOf(code),
+    service: value(code, 'service'),
+    terms: value(code, 'terms'),
+    content: CONTENT.includes(value(code, 'content')?.toLowerCase()) ? value(code, 'content').toLowerCase() : 'data',
     secrets: every(code, 'secret').map(({ rest }) => /^(\S+)\s+([^\s,]+(?:\s*,\s*[^\s,]+)*)/.exec(rest.trim()))
       .filter((m) => m && SECRET_NAME.test(m[1]))
       .map(([, n, hosts]) => ({ name: n, hosts: hosts.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean) })),
