@@ -48,6 +48,8 @@ The list has two styles, chosen in the [2FA settings](#2fa-settings):
 | Rows | one compact row per account, the code in two groups (`482 913`) and a small ring for the time left. This is the default |
 | Cards | one card per account, with a bigger code and a thin bar for the time left |
 
+The ring and the bar move down smoothly each second, and fill again as a new code starts.
+
 By default each code shows as dots (`••• •••`) until you tap it, in either style. A tap shows that code
 until it changes, and copies it. Turn off **Hide codes until tapped** in the 2FA settings to see every
 code at once.

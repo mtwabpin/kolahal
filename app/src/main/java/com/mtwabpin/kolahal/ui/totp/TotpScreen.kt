@@ -2,6 +2,11 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -48,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -500,6 +506,12 @@ private fun CodesPage(
     }
 }
 
+/**
+ * How the time left and the last seconds' color move to each second's value: eased, over half the
+ * second, so each second still shows as a step.
+ */
+private fun <T> tick(): TweenSpec<T> = tween(durationMillis = 500, easing = FastOutSlowInEasing)
+
 /** The codes' figures: each as wide as the others, so a code doesn't move as it changes. */
 private fun codeStyle(base: TextStyle): TextStyle = base.copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum")
 
@@ -507,6 +519,8 @@ private fun codeStyle(base: TextStyle): TextStyle = base.copy(fontFamily = FontF
  * One account: its row (rows style) or card (cards style), and its long-press menu. With
  * [hideCodes] its code shows as dots until a tap reveals it ([revealedUntil]). [onTap] gets the code
  * shown now.
+ * - The time left moves smoothly to each second's value ([tick]), and back up to full as a new
+ *   period starts; the last seconds' color fades in. The code itself changes at once.
  */
 @Composable
 private fun AccountItem(
@@ -529,15 +543,20 @@ private fun AccountItem(
     val counter = Totp.counter(now, account.period)
     val code = remember(account, counter) { Totp.code(account, counter * account.period * 1000L) }
     val urgent = TotpText.urgent(now, account.period)
-    val color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val color by animateColorAsState(
+        if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        tick(),
+        label = "totp-urgent",
+    )
     val hidden = hideCodes && !TotpText.revealed(revealedUntil, now)
     val shownCode = if (hidden) TotpText.dots(account.digits) else TotpText.spaced(code)
-    val fraction = TotpText.leftFraction(now, account.period)
+    // Read only where it is drawn, so its frames redraw the ring or bar and nothing else.
+    val fraction by animateFloatAsState(TotpText.leftFraction(now, account.period), tick(), label = "totp-left")
     val codeColor = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color
     val title = TotpText.title(account)
     val subtitle = TotpText.subtitle(account)
     Box(modifier) {
-        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, codeColor, color, fraction, { onTap(code) }, { menu = true })
+        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, codeColor, color, { fraction }, { onTap(code) }, { menu = true })
         else SegmentedListItem(
             onClick = { onTap(code) },
             onLongClick = { menu = true },
@@ -557,7 +576,7 @@ private fun AccountItem(
                         modifier = Modifier.testTag("totp-code-${account.id}"),
                     )
                     Spacer(Modifier.width(12.dp))
-                    CountdownRing(fraction, color, Modifier.testTag("totp-ring-${account.id}"))
+                    CountdownRing({ fraction }, color, Modifier.testTag("totp-ring-${account.id}"))
                 }
             },
             modifier = Modifier
@@ -588,7 +607,7 @@ private fun CodeCard(
     shownCode: String,
     codeColor: Color,
     color: Color,
-    fraction: Float,
+    fraction: () -> Float,
     onTap: () -> Unit,
     onMenu: () -> Unit,
 ) {
@@ -626,9 +645,9 @@ private fun CodeCard(
         }
         Box(
             Modifier
-                .fillMaxWidth(fraction)
+                .fillMaxWidth()
                 .height(3.dp)
-                .background(color)
+                .drawBehind { drawRect(color, size = size.copy(width = size.width * fraction())) }
                 .testTag("totp-bar-${account.id}"),
         )
     }
@@ -636,7 +655,7 @@ private fun CodeCard(
 
 /** A small ring that empties as the code's period runs out, as a pie. Not read out: the code changes on its own. */
 @Composable
-private fun CountdownRing(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+private fun CountdownRing(fraction: () -> Float, color: Color, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Canvas(
         modifier
@@ -644,7 +663,7 @@ private fun CountdownRing(fraction: Float, color: Color, modifier: Modifier = Mo
             .clearAndSetSemantics {},
     ) {
         drawCircle(track)
-        drawArc(color, startAngle = -90f, sweepAngle = 360f * fraction, useCenter = true)
+        drawArc(color, startAngle = -90f, sweepAngle = 360f * fraction(), useCenter = true)
     }
 }
 
