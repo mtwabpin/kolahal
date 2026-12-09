@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:27]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -128,7 +128,10 @@ internal class TotpUi {
     /** The accounts, in order, while [phase] is [TotpPhase.Open]; null while they are read. */
     var accounts by mutableStateOf<List<TotpAccount>?>(null)
 
-    var style by mutableStateOf(TotpListStyle.HIDDEN)
+    var style by mutableStateOf(TotpListStyle.ROWS)
+
+    /** Codes show as dots until tapped, in either [style]. */
+    var hideCodes by mutableStateOf(true)
 
     var task by mutableStateOf<TotpTask?>(null)
 
@@ -184,6 +187,8 @@ internal interface TotpActions {
     fun restore(account: TotpAccount, index: Int) {}
 
     fun setStyle(style: TotpListStyle) {}
+
+    fun setHideCodes(hide: Boolean) {}
 
     /** Picks an Aegis file and imports it. */
     fun importAegis() {}
@@ -311,8 +316,8 @@ private fun OpenPages(ui: TotpUi, actions: TotpActions, clock: () -> Long) {
             snackbar.showSnackbar(notice.text)
         }
     }
-    if (settings) TotpSettingsPage(ui.style, actions, snackbar, onBack = { settings = false })
-    else CodesPage(ui.accounts, ui.style, actions, snackbar, clock, onSettings = { settings = true })
+    if (settings) TotpSettingsPage(ui.style, ui.hideCodes, actions, snackbar, onBack = { settings = false })
+    else CodesPage(ui.accounts, ui.style, ui.hideCodes, actions, snackbar, clock, onSettings = { settings = true })
     ui.task?.let { TaskDialog(it, actions) }
 }
 
@@ -335,7 +340,7 @@ private fun rememberNow(clock: () -> Long): Long {
 
 /**
  * The list of codes, in the chosen [style], with the bar at the bottom: Search, Settings and Add.
- * - A tap copies the code; in the hidden style it also shows it until its period ends.
+ * - A tap copies the code; with [hideCodes] it also shows it until its period ends.
  * - A long-press opens Rename, Move up, Move down and Remove. Remove has Undo in its snackbar,
  *   which keeps the account here until the snackbar goes.
  * - Search puts a field in the bar's place, focused; it keeps the accounts whose issuer or name has
@@ -345,6 +350,7 @@ private fun rememberNow(clock: () -> Long): Long {
 private fun CodesPage(
     accounts: List<TotpAccount>?,
     style: TotpListStyle,
+    hideCodes: Boolean,
     actions: TotpActions,
     snackbar: SnackbarHostState,
     clock: () -> Long,
@@ -372,7 +378,7 @@ private fun CodesPage(
     }
 
     fun tap(account: TotpAccount, code: String) {
-        if (style == TotpListStyle.HIDDEN) revealed[account.id] = TotpText.revealUntil(clock(), account.period)
+        if (hideCodes) revealed[account.id] = TotpText.revealUntil(clock(), account.period)
         if (actions.copy(account, code)) scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(TotpText.copied(account))
@@ -468,6 +474,7 @@ private fun CodesPage(
                     AccountItem(
                         account = account,
                         style = style,
+                        hideCodes = hideCodes,
                         index = i,
                         count = shown.size,
                         canMoveUp = position > 0,
@@ -497,13 +504,15 @@ private fun CodesPage(
 private fun codeStyle(base: TextStyle): TextStyle = base.copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum")
 
 /**
- * One account: its row (rows and hidden styles) or card (cards style), and its long-press menu.
- * [onTap] gets the code shown now.
+ * One account: its row (rows style) or card (cards style), and its long-press menu. With
+ * [hideCodes] its code shows as dots until a tap reveals it ([revealedUntil]). [onTap] gets the code
+ * shown now.
  */
 @Composable
 private fun AccountItem(
     account: TotpAccount,
     style: TotpListStyle,
+    hideCodes: Boolean,
     index: Int,
     count: Int,
     canMoveUp: Boolean,
@@ -521,13 +530,14 @@ private fun AccountItem(
     val code = remember(account, counter) { Totp.code(account, counter * account.period * 1000L) }
     val urgent = TotpText.urgent(now, account.period)
     val color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val hidden = style == TotpListStyle.HIDDEN && !TotpText.revealed(revealedUntil, now)
+    val hidden = hideCodes && !TotpText.revealed(revealedUntil, now)
     val shownCode = if (hidden) TotpText.dots(account.digits) else TotpText.spaced(code)
     val fraction = TotpText.leftFraction(now, account.period)
+    val codeColor = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color
     val title = TotpText.title(account)
     val subtitle = TotpText.subtitle(account)
     Box(modifier) {
-        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, color, fraction, { onTap(code) }, { menu = true })
+        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, codeColor, color, fraction, { onTap(code) }, { menu = true })
         else SegmentedListItem(
             onClick = { onTap(code) },
             onLongClick = { menu = true },
@@ -542,7 +552,7 @@ private fun AccountItem(
                     Text(
                         shownCode,
                         style = codeStyle(MaterialTheme.typography.titleLarge),
-                        color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color,
+                        color = codeColor,
                         maxLines = 1,
                         modifier = Modifier.testTag("totp-code-${account.id}"),
                     )
@@ -566,13 +576,17 @@ private fun AccountItem(
     }
 }
 
-/** The cards style: the names, a bigger code, and a thin bar along the bottom for the time left. */
+/**
+ * The cards style: the names, a bigger code (or its dots, in [codeColor]), and a thin bar along the
+ * bottom for the time left, in [color].
+ */
 @Composable
 private fun CodeCard(
     account: TotpAccount,
     title: String,
     subtitle: String,
     shownCode: String,
+    codeColor: Color,
     color: Color,
     fraction: Float,
     onTap: () -> Unit,
@@ -603,7 +617,7 @@ private fun CodeCard(
             Text(
                 shownCode,
                 style = codeStyle(MaterialTheme.typography.displaySmall),
-                color = color,
+                color = codeColor,
                 maxLines = 1,
                 modifier = Modifier
                     .padding(top = 8.dp)

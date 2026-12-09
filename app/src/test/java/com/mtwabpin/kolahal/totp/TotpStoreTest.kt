@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:37]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -336,19 +336,38 @@ class TotpStoreTest {
 
     @Test
     fun settingsDefaultsAndChanges() {
-        assertEquals(TotpListStyle.HIDDEN, store.settings.style)
+        assertEquals(TotpListStyle.ROWS, store.settings.style)
+        assertTrue(store.settings.hideCodes)
         assertNull(store.settings.betaAcceptedAt)
-        store.settings.style = TotpListStyle.ROWS
+        store.settings.style = TotpListStyle.CARDS
+        store.settings.hideCodes = false
         store.settings.acceptBeta(1_765_000_000_000L)
         // Another store over the same files reads them back.
         val again = TotpStore(files, wrapper).settings
-        assertEquals(TotpListStyle.ROWS, again.style)
+        assertEquals(TotpListStyle.CARDS, again.style)
+        assertFalse(again.hideCodes)
         assertEquals(1_765_000_000_000L, again.betaAcceptedAt)
         // A value it doesn't know gives the default.
-        files.map[TotpStore.SETTINGS_FILE] = "style=grid\nbeta=soon\n".toByteArray()
-        assertEquals(TotpListStyle.HIDDEN, again.style)
+        files.map[TotpStore.SETTINGS_FILE] = "style=grid\nhide_codes=maybe\nbeta=soon\n".toByteArray()
+        assertEquals(TotpListStyle.ROWS, again.style)
+        assertTrue(again.hideCodes)
         assertNull(again.betaAcceptedAt)
-        assertEquals(listOf("rows", "cards", "hidden"), TotpListStyle.entries.map { it.key })
+        assertEquals(listOf("rows", "cards"), TotpListStyle.entries.map { it.key })
+    }
+
+    /** The old hidden style reads as rows with the codes hidden, and either can then change on its own. */
+    @Test
+    fun theHiddenStyleReadsAsRowsWithCodesHidden() {
+        files.map[TotpStore.SETTINGS_FILE] = "style=hidden\nbeta=1765000000000\n".toByteArray()
+        val settings = store.settings
+        assertEquals(TotpListStyle.ROWS, settings.style)
+        assertTrue(settings.hideCodes)
+        settings.style = TotpListStyle.CARDS
+        assertTrue(settings.hideCodes)
+        settings.hideCodes = false
+        assertEquals(TotpListStyle.CARDS, settings.style)
+        assertFalse(settings.hideCodes)
+        assertEquals(1_765_000_000_000L, settings.betaAcceptedAt)
     }
 
     @Test

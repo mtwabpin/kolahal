@@ -41,13 +41,16 @@ Each account shows its issuer (the site) and its name there, with the current co
 countdown change color in its last 5 seconds. Tap an account to copy its code; the snackbar says **Copied GitHub code**. The
 copy is cleared from the clipboard after 45 seconds, if it is still the code there.
 
-The list has three styles, chosen in the [2FA settings](#2fa-settings):
+The list has two styles, chosen in the [2FA settings](#2fa-settings):
 
 | Style | What it shows |
 | --- | --- |
-| Rows | one compact row per account, the code in two groups (`482 913`) and a small ring for the time left |
+| Rows | one compact row per account, the code in two groups (`482 913`) and a small ring for the time left. This is the default |
 | Cards | one card per account, with a bigger code and a thin bar for the time left |
-| Hidden | rows, with each code as dots until you tap it. A tap shows that code until it changes, and copies it. This is the default |
+
+By default each code shows as dots (`••• •••`) until you tap it, in either style. A tap shows that code
+until it changes, and copies it. Turn off **Hide codes until tapped** in the 2FA settings to see every
+code at once.
 
 The bar at the bottom has:
 
@@ -77,7 +80,8 @@ can't have `0` (it may be the letter O).
 **Settings** in the bar opens the 2FA screen's own page. It is behind the same unlock, and is in none
 of Kolahal's settings, `set`, the Settings search, scripts or backups.
 
-- **List style**: Rows, Cards or Hidden.
+- **Style**: Rows or Cards.
+- **Hide codes until tapped**: on by default.
 - **Import from Aegis** and **Export**: see below.
 - **Start over** deletes every 2FA account on this phone, after asking. It can't be undone.
 

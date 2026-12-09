@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:27]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -156,9 +156,13 @@ class TotpActivity : WindowActivity() {
         // The sheets and dialogs are windows of their own, and their fields exclude them too.
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         lifecycleScope.launch {
-            val (accepted, style) = withContext(disk) { (store.settings.betaAcceptedAt != null) to store.settings.style }
+            val (accepted, style, hide) = withContext(disk) {
+                val settings = store.settings
+                Triple(settings.betaAcceptedAt != null, settings.style, settings.hideCodes)
+            }
             betaAccepted = accepted
             ui.style = style
+            ui.hideCodes = hide
             settingsRead = true
             decide()
         }
@@ -659,6 +663,11 @@ class TotpActivity : WindowActivity() {
         override fun setStyle(style: TotpListStyle) {
             ui.style = style
             lifecycleScope.launch { withContext(disk) { runCatching { store.settings.style = style } } }
+        }
+
+        override fun setHideCodes(hide: Boolean) {
+            ui.hideCodes = hide
+            lifecycleScope.launch { withContext(disk) { runCatching { store.settings.hideCodes = hide } } }
         }
 
         override fun importAegis() {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:44]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -445,16 +445,15 @@ class TotpVault internal constructor(
     }
 }
 
-/** How the 2FA screen lists the codes. */
+/** How the 2FA screen lists the codes. Whether they are hidden is [TotpSettings.hideCodes]. */
 enum class TotpListStyle(val key: String) {
+    /** The default. */
     ROWS("rows"),
-    CARDS("cards"),
-
-    /** Codes hidden until tapped. The default. */
-    HIDDEN("hidden");
+    CARDS("cards");
 
     companion object {
-        fun of(key: String?): TotpListStyle = entries.firstOrNull { it.key == key } ?: HIDDEN
+        /** The style stored as [key]; [ROWS] for anything else, the old "hidden" style included. */
+        fun of(key: String?): TotpListStyle = entries.firstOrNull { it.key == key } ?: ROWS
     }
 }
 
@@ -464,10 +463,18 @@ enum class TotpListStyle(val key: String) {
  * can be read before the unlock. A file that can't be read gives the defaults.
  */
 class TotpSettings internal constructor(private val files: TotpFiles) {
-    /** How the codes are listed. [TotpListStyle.HIDDEN] until set. */
+    /** How the codes are listed. [TotpListStyle.ROWS] until set. */
     var style: TotpListStyle
         get() = TotpListStyle.of(read()[STYLE])
         set(value) = write(STYLE, value.key)
+
+    /**
+     * Whether codes show as dots until tapped, in either style. True until set, so a stored
+     * `style=hidden`, a style of its own in early builds, reads as rows with the codes hidden.
+     */
+    var hideCodes: Boolean
+        get() = read()[HIDE_CODES]?.toBooleanStrictOrNull() ?: true
+        set(value) = write(HIDE_CODES, value.toString())
 
     /** When the beta notice was accepted (milliseconds since 1970), or null while it wasn't. */
     val betaAcceptedAt: Long?
@@ -489,6 +496,7 @@ class TotpSettings internal constructor(private val files: TotpFiles) {
 
     private companion object {
         const val STYLE = "style"
+        const val HIDE_CODES = "hide_codes"
         const val BETA = "beta"
     }
 }

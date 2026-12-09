@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,13 +29,13 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 
 /** The words of each list style on the settings page. */
 internal fun styleLabel(style: TotpListStyle): String = when (style) {
     TotpListStyle.ROWS -> "Rows"
     TotpListStyle.CARDS -> "Cards"
-    TotpListStyle.HIDDEN -> "Hidden"
 }
 
 /** The steps of an export, before the window asks for the unlock. */
@@ -43,14 +45,20 @@ private enum class ExportStep { CHOOSE, ENCRYPTED, PLAIN }
  * The 2FA screen's own settings, a page of its window behind the same unlock. It is in none of
  * Kolahal's settings, `set`, Settings search, scripts or backups: it changes only the 2FA store's
  * settings ([com.mtwabpin.kolahal.totp.TotpSettings]) and its accounts.
- * - List style: Rows, Cards or Hidden, one tap.
+ * - Style: Rows or Cards, one tap; under it, Hide codes until tapped, a switch.
  * - Import from Aegis, and Export (encrypted or plain, both in Aegis's format).
  * - Start over, after asking.
  * - The beta note at the foot.
  * Back returns to the list ([onBack]).
  */
 @Composable
-internal fun TotpSettingsPage(style: TotpListStyle, actions: TotpActions, snackbar: SnackbarHostState, onBack: () -> Unit) {
+internal fun TotpSettingsPage(
+    style: TotpListStyle,
+    hideCodes: Boolean,
+    actions: TotpActions,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+) {
     var export by remember { mutableStateOf<ExportStep?>(null) }
     var startOver by remember { mutableStateOf(false) }
     CommandScreen(
@@ -67,14 +75,20 @@ internal fun TotpSettingsPage(style: TotpListStyle, actions: TotpActions, snackb
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
                 .testTag("totp-settings"),
         ) {
-            GroupHeader("List style")
+            GroupHeader("Style")
             ConnectedChoices(
                 choices = TotpListStyle.entries.map { it.key },
                 selected = style.key,
                 tagPrefix = "totp-style-",
                 label = { styleLabel(TotpListStyle.of(it)) },
             ) { actions.setStyle(TotpListStyle.of(it)) }
-            PageHint("Hidden shows each code as dots until you tap it.", top = 8.dp)
+            Spacer(Modifier.height(8.dp))
+            SwitchRow(
+                "Hide codes until tapped",
+                "A tap shows the code until it changes, and copies it",
+                hideCodes,
+                onChange = actions::setHideCodes,
+            )
 
             GroupHeader("Import and export")
             ActionGroup(

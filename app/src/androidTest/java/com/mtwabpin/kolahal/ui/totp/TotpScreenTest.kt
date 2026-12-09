@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:27]
+// LAST_UPDATED: [2026-12-09 Wed 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -29,8 +29,8 @@ import org.junit.runner.RunWith
 
 /**
  * The 2FA screen ([TotpScreen]) drawn from made-up accounts and a fixed clock, without the Keystore:
- * the beta notice, the three styles, the search at the bottom, the settings page's style choice,
- * the Add sheet's errors and the long-press menu. [Fake] stands in for the window.
+ * the beta notice, the two styles, hidden codes in each, the search at the bottom, the settings
+ * page's style choice and switch, the Add sheet's errors and the long-press menu. [Fake] stands in for the window.
  */
 @RunWith(AndroidJUnit4::class)
 class TotpScreenTest {
@@ -77,6 +77,10 @@ class TotpScreenTest {
             ui.style = style
         }
 
+        override fun setHideCodes(hide: Boolean) {
+            ui.hideCodes = hide
+        }
+
         override fun move(account: TotpAccount, by: Int) {
             moves += account.id to by
         }
@@ -98,9 +102,10 @@ class TotpScreenTest {
 
     private val fake = Fake()
 
-    private fun show(style: TotpListStyle, accounts: List<TotpAccount> = listOf(github, mastodon, bank)) {
+    private fun show(style: TotpListStyle, accounts: List<TotpAccount> = listOf(github, mastodon, bank), hide: Boolean = false) {
         ui.phase = TotpPhase.Open
         ui.style = style
+        ui.hideCodes = hide
         ui.accounts = accounts
         compose.setContent { TotpScreen(ui, fake, clock) }
         compose.waitForText("GitHub")
@@ -154,10 +159,10 @@ class TotpScreenTest {
         }
     }
 
-    /** Hidden: dots until a tap, which shows that code (and copies it); the others stay dots. */
+    /** Rows with codes hidden: dots until a tap, which shows that code (and copies it); the others stay dots. */
     @Test
     fun hiddenShowsDotsUntilATap() {
-        show(TotpListStyle.HIDDEN)
+        show(TotpListStyle.ROWS, hide = true)
         for (a in listOf(github, mastodon, bank)) codeNode(a).assertTextEquals("••• •••")
         compose.onNodeWithTag("totp-b").performClick()
         compose.waitFor("Mastodon's code shows") {
@@ -166,6 +171,24 @@ class TotpScreenTest {
         codeNode(github).assertTextEquals("••• •••")
         codeNode(bank).assertTextEquals("••• •••")
         compose.waitForText("Copied Mastodon code")
+    }
+
+    /** Cards with codes hidden: the dots take the code's place, and a tap shows that card's code alone. */
+    @Test
+    fun hiddenCardsShowDotsUntilATap() {
+        show(TotpListStyle.CARDS, hide = true)
+        for (a in listOf(github, mastodon, bank)) {
+            codeNode(a).assertTextEquals("••• •••")
+            assertTrue(shown("totp-bar-${a.id}"))
+        }
+        compose.onNodeWithTag("totp-a").performClick()
+        compose.waitFor("GitHub's code shows") {
+            runCatching { codeNode(github).assertTextEquals(code(github)) }.isSuccess
+        }
+        codeNode(mastodon).assertTextEquals("••• •••")
+        codeNode(bank).assertTextEquals("••• •••")
+        compose.waitForText("Copied GitHub code")
+        compose.runOnIdle { assertEquals(listOf(Totp.code(github, now)), fake.copied) }
     }
 
     /**
@@ -192,7 +215,7 @@ class TotpScreenTest {
         compose.onNodeWithContentDescription("Search").assertExists()
     }
 
-    /** The settings page's List style changes how the list shows: rows, then cards. */
+    /** The settings page's Style changes how the list shows, rows then cards; its switch hides the codes. */
     @Test
     fun theStyleChoiceChangesTheList() {
         show(TotpListStyle.ROWS)
@@ -207,9 +230,11 @@ class TotpScreenTest {
         assertTrue(!shown("totp-ring-a"))
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForText("2FA settings")
-        compose.onNodeWithTag("totp-style-hidden").performClick()
+        compose.onNodeWithText("Hide codes until tapped").performClick()
+        compose.runOnIdle { assertEquals(true, ui.hideCodes) }
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitFor("the dots show") { runCatching { codeNode(github).assertTextEquals("••• •••") }.isSuccess }
+        assertTrue(shown("totp-bar-a"))
     }
 
     /** A secret that isn't Base32 is refused under its field, with the core's words, and nothing is added. */
