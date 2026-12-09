@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:01]
+// LAST_UPDATED: [2026-12-09 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -362,14 +362,12 @@ private fun CardPreview(w: PlacedWidget, pageDp: Int, vm: TerminalViewModel) {
             .testTag("widget-preview"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // The stage, as the picker's previews have it. The line goes under it, on the screen's own
-        // ground: on a light theme the stage is a mid grey, where it would not read.
+        // The card alone on the page, no stage around it: its corners are the ones widgets.corners gives every
+        // card ([rememberCardCorners]), and a frame of other corners around it would say otherwise.
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .padding(vertical = 12.dp),
+                .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             // A new size grows or shrinks the card with the theme's spatial motion; at once with animations off.
