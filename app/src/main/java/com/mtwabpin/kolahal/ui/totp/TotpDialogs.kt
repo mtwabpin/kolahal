@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:27]
+// LAST_UPDATED: [2026-12-09 Wed 12:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -69,6 +72,13 @@ internal const val BETA_TEXT = "This is a new feature and it may change. Your 2F
     "if Kolahal is uninstalled, its data is cleared, or the phone's screen lock is removed."
 
 internal const val PLAIN_WARNING = "Anyone with this file can make your codes. Keep it somewhere safe, and delete it when you're done."
+
+/** The password step of an encrypted import: one dialog, whatever the answer. */
+internal const val IMPORT_PASSWORD_TITLE = "Encrypted Aegis vault"
+internal const val IMPORT_PASSWORD_TEXT = "Enter the password it was exported with."
+
+/** Under the password, when it didn't open the vault. */
+internal const val WRONG_PASSWORD = "Wrong password"
 
 /**
  * The beta notice, before anything else the first time. A tap outside doesn't close it: Close
@@ -117,6 +127,9 @@ private fun TotpField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    errorLine: Boolean = false,
+    onDone: (() -> Unit)? = null,
 ) {
     val view = LocalView.current
     SideEffect { view.rootView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
@@ -127,11 +140,14 @@ private fun TotpField(
         onValueChange = onValue,
         label = { Text(label) },
         singleLine = true,
+        readOnly = readOnly,
         isError = error != null,
-        supportingText = if (error == null) null else {
-            { Text(error) }
+        // With [errorLine] the line under the field is always there, so an error appearing moves nothing.
+        supportingText = if (error == null && !errorLine) null else {
+            { Text(error.orEmpty()) }
         },
         keyboardOptions = keyboardOptions,
+        keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { onDone() }),
         visualTransformation = visualTransformation,
         trailingIcon = trailingIcon,
         modifier = Modifier
@@ -146,7 +162,17 @@ private fun TotpField(
  * button that shows it.
  */
 @Composable
-private fun SecretField(value: String, onValue: (String) -> Unit, label: String, tag: String, error: String? = null, done: ImeAction = ImeAction.Done) {
+private fun SecretField(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    tag: String,
+    error: String? = null,
+    done: ImeAction = ImeAction.Done,
+    readOnly: Boolean = false,
+    errorLine: Boolean = false,
+    onDone: (() -> Unit)? = null,
+) {
     var shown by remember { mutableStateOf(false) }
     TotpField(
         value = value,
@@ -154,6 +180,9 @@ private fun SecretField(value: String, onValue: (String) -> Unit, label: String,
         label = label,
         tag = tag,
         error = error,
+        readOnly = readOnly,
+        errorLine = errorLine,
+        onDone = onDone,
         keyboardOptions = secretKeyboard(done),
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
@@ -403,26 +432,46 @@ internal fun PlainExportDialog(onDismiss: () -> Unit, onExport: () -> Unit) {
 internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
     when (task) {
         is TotpTask.ImportPassword -> {
-            var password by remember(task) { mutableStateOf("") }
+            // One dialog from the first ask to the answer: checking and a wrong password change it in
+            // place, so nothing jumps and the keyboard stays up. Not keyed by the task, so it lives on.
+            var password by remember { mutableStateOf("") }
+            val submit = {
+                if (password.isNotEmpty() && !task.checking) {
+                    val chars = password.toCharArray()
+                    password = ""
+                    actions.importPassword(chars)
+                }
+            }
             AlertDialog(
-                onDismissRequest = actions::dismissTask,
+                onDismissRequest = actions::cancelTask,
                 properties = DialogProperties(dismissOnClickOutside = false),
                 modifier = Modifier.testTag("totp-import-password"),
-                title = { DialogBars(); Text(task.message.substringBefore('\n')) },
+                title = { DialogBars(); Text(IMPORT_PASSWORD_TITLE) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        task.message.substringAfter('\n', "").takeIf { it.isNotBlank() }?.let { Text(it) }
-                        SecretField(password, { password = it }, "Password", "totp-import-pw")
+                        Text(IMPORT_PASSWORD_TEXT)
+                        SecretField(
+                            password,
+                            { password = it },
+                            "Password",
+                            "totp-import-pw",
+                            error = task.error,
+                            readOnly = task.checking,
+                            errorLine = true,
+                            onDone = submit,
+                        )
                     }
                 },
                 confirmButton = {
-                    TextButton(shapes = ButtonDefaults.shapes(), enabled = password.isNotEmpty(), onClick = {
-                        val chars = password.toCharArray()
-                        password = ""
-                        actions.importPassword(chars)
-                    }) { Text("Import") }
+                    TextButton(shapes = ButtonDefaults.shapes(), enabled = password.isNotEmpty() && !task.checking, onClick = submit) {
+                        // The words keep their room while the indicator turns, so the button keeps its size.
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("Import", Modifier.alpha(if (task.checking) 0f else 1f))
+                            if (task.checking) LoadingIndicator(Modifier.size(24.dp).testTag("totp-import-checking"))
+                        }
+                    }
                 },
-                dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("Cancel") } },
+                dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::cancelTask) { Text("Cancel") } },
             )
         }
         is TotpTask.Working -> AlertDialog(

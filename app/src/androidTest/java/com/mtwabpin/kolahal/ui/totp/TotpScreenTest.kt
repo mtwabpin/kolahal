@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-09 Wed 12:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -314,5 +314,29 @@ class TotpScreenTest {
         assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("totp-skipped")).fetchSemanticsNodes().size)
         compose.onNodeWithText("Steam codes aren't supported").assertExists()
         compose.onNodeWithText("Already added").assertExists()
+    }
+
+    /**
+     * The password step of an encrypted import is one dialog: asking, checking and a wrong password
+     * change it in place, and the field doesn't move on the screen, so nothing jumps.
+     */
+    @Test
+    fun aWrongImportPasswordChangesTheDialogInPlace() {
+        show(TotpListStyle.ROWS)
+        fun field() = compose.onNodeWithTag("totp-import-pw").fetchSemanticsNode()
+        fun place() = field().let { it.positionOnScreen to it.size }
+        compose.runOnIdle { ui.task = TotpTask.ImportPassword() }
+        compose.waitForText(IMPORT_PASSWORD_TITLE)
+        val asked = place()
+
+        compose.runOnIdle { ui.task = TotpTask.ImportPassword(checking = true) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("totp-import-checking", useUnmergedTree = true).assertExists()
+        assertEquals(asked, place())
+
+        compose.runOnIdle { ui.task = TotpTask.ImportPassword(error = WRONG_PASSWORD) }
+        compose.waitForText(WRONG_PASSWORD)
+        assertEquals(asked, place())
+        assertTrue(gone("Opening the file"))
     }
 }

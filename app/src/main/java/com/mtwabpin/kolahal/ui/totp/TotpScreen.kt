@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-09 Wed 12:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -110,8 +110,11 @@ internal sealed interface TotpPhase {
 
 /** Work on a file from the 2FA settings, shown over the page. */
 internal sealed interface TotpTask {
-    /** An encrypted Aegis file waits for its password. [message] says so, or that the last one was wrong. */
-    data class ImportPassword(val message: String) : TotpTask
+    /**
+     * An encrypted Aegis file waits for its password. [checking]: the one given is being tried;
+     * [error]: the last one was wrong. One dialog shows all three, changing in place.
+     */
+    data class ImportPassword(val error: String? = null, val checking: Boolean = false) : TotpTask
 
     /** A file is being read or written: [what] says which. Cancel or Back stops it ([TotpActions.cancelTask]). */
     data class Working(val what: String) : TotpTask

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-09 Wed 12:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -451,7 +451,8 @@ class TotpActivity : WindowActivity() {
             return
         }
         val at = epoch
-        ui.task = TotpTask.Working(if (password == null) "Reading the file" else "Opening the file")
+        // With a password the dialog that asked for it stays, checking; without one, a plain read.
+        ui.task = if (password == null) TotpTask.Working("Reading the file") else TotpTask.ImportPassword(checking = true)
         taskJob = lifecycleScope.launch {
             val result = withContext(Dispatchers.Default) {
                 val work = coroutineContext
@@ -467,8 +468,8 @@ class TotpActivity : WindowActivity() {
             }
             if (at != epoch) return@launch
             when (result) {
-                is AegisReadResult.NeedsPassword -> ui.task = TotpTask.ImportPassword(result.message)
-                is AegisReadResult.WrongPassword -> ui.task = TotpTask.ImportPassword(result.message)
+                is AegisReadResult.NeedsPassword -> ui.task = TotpTask.ImportPassword()
+                is AegisReadResult.WrongPassword -> ui.task = TotpTask.ImportPassword(error = WRONG_PASSWORD)
                 is AegisReadResult.Unsupported -> endImport(TotpTask.Done(IMPORT_TITLE, result.message))
                 is AegisReadResult.Damaged -> endImport(TotpTask.Done(IMPORT_TITLE, result.message))
                 null -> endImport(TotpTask.Done(IMPORT_TITLE, "The file can't be read\nPick an Aegis export, a .json file"))
