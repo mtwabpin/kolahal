@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-09 Wed 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -342,9 +343,9 @@ class WidgetPickerScriptsTest {
         }
 
         // Remove asks first. Then the widget is off the page, and its script keeps nothing for it.
-        compose.onNodeWithContentDescription("Remove").performClick()
+        compose.onNodeWithTag(TOOLBAR_REMOVE_TAG).performClick()
         compose.onNodeWithText("Remove $title?").assertExists()
-        compose.onNodeWithText("Remove").performClick()
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
         compose.waitForIdle()
         assertNull(t.entry(s.name))
         t.host.settle()

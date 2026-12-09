@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:45]
+// LAST_UPDATED: [2026-12-09 Wed 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,9 +26,11 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -458,7 +460,7 @@ class WidgetsScreenTest {
         val actions = actionsOf(label)
         assertEquals(actions.indexOf("Remove") - 1, actions.indexOf("Widget settings"))
         choose(label)
-        compose.onNodeWithContentDescription("Widget settings").performClick()
+        compose.onNodeWithTag("widget-settings").performClick()
         compose.runOnIdle { assertEquals(listOf(w.key), asked) }
         card(label).act("Widget settings")
         assertEquals(listOf(w.key, w.key), asked)
@@ -486,7 +488,7 @@ class WidgetsScreenTest {
             val label = t.label(it)
             assertFalse(label, "Widget settings" in actionsOf(label))
             choose(label)
-            compose.onNodeWithContentDescription("Widget settings").assertDoesNotExist()
+            compose.onNodeWithText("Widget settings").assertDoesNotExist()
         }
         // One of Kolahal's own cards has Settings, which opens its page (Edit shortcuts is there).
         assertTrue("Settings" in actionsOf(shortcuts))
@@ -873,18 +875,18 @@ class WidgetsScreenTest {
         val (w, label) = placeClock()
         show()
         choose(label)
-        compose.onNodeWithContentDescription("Remove").performClick()
+        compose.onNodeWithTag(TOOLBAR_REMOVE_TAG).performClick()
         compose.onNodeWithText("Remove $label?").assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Remove $label?").assertDoesNotExist()
         assertNotNull(t.get(w.key))
-        compose.onNodeWithContentDescription("Remove").performClick()
-        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithTag(TOOLBAR_REMOVE_TAG).performClick()
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
         compose.waitForIdle()
         assertNull(t.get(w.key))
         assertFalse(w.id in t.ids())
         card(label).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Remove").assertDoesNotExist()
+        compose.onNodeWithTag(TOOLBAR_REMOVE_TAG).assertDoesNotExist()
     }
 
     /**
