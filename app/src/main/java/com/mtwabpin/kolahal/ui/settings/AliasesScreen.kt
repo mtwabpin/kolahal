@@ -1,17 +1,21 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 14:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -34,8 +38,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -262,7 +268,18 @@ private fun AliasDialog(
                         .testTag("alias-expansion"),
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // A box like the fields', its text 16 dp in as theirs is; a tap anywhere on it switches.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(TextFieldDefaults.roundedShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .toggleable(value = eager, role = Role.Switch, onValueChange = { eager = it })
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .testTag("alias-dialog-eager"),
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text("Eager", style = MaterialTheme.typography.bodyLarge)
                         Text(
@@ -271,11 +288,8 @@ private fun AliasDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
-                        checked = eager,
-                        onCheckedChange = { eager = it },
-                        modifier = Modifier.testTag("alias-dialog-eager"),
-                    )
+                    Spacer(Modifier.width(16.dp))
+                    Switch(checked = eager, onCheckedChange = null)
                 }
             }
         },
