@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:42]
+// LAST_UPDATED: [2026-12-10 Thu 15:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -125,9 +125,6 @@ private const val QUARTER = (PI / 2).toFloat()
 private const val STEPS = 32
 private const val TURNS = 16
 
-/** From how many slots the outer ring shares the turn by what labels need ([Ring.edges]). */
-private const val SHARED = 5
-
 /** Where a touch is on the quick menu: on the button, a section of the inner ring, a slot of the outer one, or outside. */
 internal sealed interface RingHit {
     data object Button : RingHit
@@ -152,10 +149,11 @@ internal class Ring(
     val line: Float = 0f,
 ) {
     /**
-     * What is at [d] from the centre, with [sections] on the inner ring and [slots] on the outer. With [far], anything
-     * past the inner ring in the quarter is on a slot, as a slide reaches for it; otherwise past the outer ring is outside.
+     * What is at [d] from the centre, with [sections] on the inner ring and [slots] on the outer, placed by the chosen
+     * [section] ([slots]). With [far], anything past the inner ring in the quarter is on a slot, as a slide reaches for
+     * it; otherwise past the outer ring is outside. The part of the quarter a short list leaves empty is outside.
      */
-    fun hit(d: Offset, sections: Int, slots: Int, far: Boolean): RingHit {
+    fun hit(d: Offset, sections: Int, section: Int, slots: Int, far: Boolean): RingHit {
         val r = d.getDistance()
         if (r < button) return RingHit.Button
         val a = atan2(-d.y, if (left) d.x else -d.x)
@@ -164,22 +162,36 @@ internal class Ring(
         return when {
             r < inner -> RingHit.Section((t * sections).toInt())
             far || r < outer + button / 2 -> {
-                val e = edges(slots.coerceAtLeast(1))
-                RingHit.Slot((1 until e.size - 1).count { e[it] <= t * QUARTER })
+                val e = slots(slots, section, sections)
+                val at = t * QUARTER
+                if (at < e.first() || at >= e.last()) RingHit.Outside
+                else RingHit.Slot((1 until e.size - 1).count { e[it] <= at })
             }
             else -> RingHit.Outside
         }
     }
 
     /**
-     * The angles where the outer ring's [n] slots meet, from 0 to a quarter turn. A level label takes more of the turn
-     * near the top, where the slots stand upright, than near the bottom, where they lie flat: each slot gets a share by
-     * what a typical label needs at its place, half of it evenly, so the slots still look alike. Fewer than [SHARED]
-     * slots are wide enough for any label: they share the turn evenly.
+     * The angles where the outer ring's [n] slots meet. They are slots of a full ring ([edges] of
+     * [QuickMenu.MAX_ITEMS]), so a short list keeps wedges of the usual size: the run of them nearest the chosen
+     * [section] of [sections], the rest of the quarter left empty.
+     */
+    fun slots(n: Int, section: Int, sections: Int): FloatArray {
+        val full = QuickMenu.MAX_ITEMS
+        val k = n.coerceIn(1, full)
+        val middle = (section + 0.5f) / sections.coerceAtLeast(1) * full
+        val start = (middle - k / 2f).roundToInt().coerceIn(0, full - k)
+        return edges(full).copyOfRange(start, start + k + 1)
+    }
+
+    /**
+     * The angles where [n] slots meet across the quarter. A level label takes more of the turn near the top, where the
+     * slots stand upright, than near the bottom, where they lie flat: each slot gets a share by what a typical label
+     * needs at its place, half of it evenly, so the slots still look alike.
      */
     fun edges(n: Int): FloatArray {
         val e = FloatArray(n + 1) { QUARTER * it / n }
-        if (n < SHARED || word <= 0f) return e
+        if (n < 2 || word <= 0f) return e
         repeat(6) {
             val need = FloatArray(n) { i -> ((e[i] + e[i + 1]) / 2).let { a -> word * sin(a) + line * cos(a) } }
             val mean = need.average().toFloat()
@@ -356,7 +368,7 @@ private class QuickMenuActions(
 
     /** A tap on the open ring at [d] from the centre. */
     fun tap(d: Offset, ring: Ring) {
-        when (val hit = ring.hit(d, state.sections.size, state.slots, far = false)) {
+        when (val hit = ring.hit(d, state.sections.size, state.section, state.slots, far = false)) {
             RingHit.Button, RingHit.Outside -> state.close()
             is RingHit.Section -> choose(hit.index)
             is RingHit.Slot -> pick(hit.index)
@@ -394,7 +406,7 @@ private class QuickMenuActions(
 
     fun slide(d: Offset, ring: Ring) {
         state.finger = d
-        val hit = ring.hit(d, state.sections.size, state.slots, far = true)
+        val hit = ring.hit(d, state.sections.size, state.section, state.slots, far = true)
         val was = state.hover
         when (hit) {
             is RingHit.Section -> choose(hit.index)
@@ -410,7 +422,7 @@ private class QuickMenuActions(
 
     /** The finger lifts at [d]: an item there runs; on the button or outside, the menu closes; elsewhere it stays open. */
     fun slideEnd(d: Offset, ring: Ring) {
-        val hit = ring.hit(d, state.sections.size, state.slots, far = true)
+        val hit = ring.hit(d, state.sections.size, state.section, state.slots, far = true)
         state.hover = null
         state.finger = null
         when (hit) {
@@ -545,8 +557,8 @@ private fun RingOverlay(
         val icon = with(density) { Size(ICON.toPx(), (ICON + ICON_GAP).toPx()) }
         placeLabels(measurer, ring, sections.map { it.short }, styles, even(sections.size), ring.button, ring.inner, margin, icon)
     }
-    val slotPlaces = remember(key, slotLabels) {
-        placeLabels(measurer, ring, slotLabels, styles, ring.edges(slots.coerceAtLeast(1)), ring.inner, ring.outer, margin, null)
+    val slotPlaces = remember(key, slotLabels, state.section, sections.size) {
+        placeLabels(measurer, ring, slotLabels, styles, ring.slots(slots, state.section, sections.size), ring.inner, ring.outer, margin, null)
     }
     Box(
         Modifier
@@ -587,7 +599,7 @@ private fun RingOverlay(
                     wedge(ring, e[i], e[i + 1], ring.button, ring.inner, gap, corner,
                         if (i == state.section) colors.primary else colors.surfaceContainerHighest)
                 }
-                val o = ring.edges(slots.coerceAtLeast(1))
+                val o = ring.slots(slots, state.section, sections.size)
                 for (i in 0 until slots) {
                     wedge(ring, o[i], o[i + 1], ring.inner, ring.outer, gap, corner,
                         if (hover == RingHit.Slot(i)) colors.primary else colors.surfaceContainerHigh)
