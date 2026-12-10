@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -117,7 +117,10 @@ class ScriptBoundsTest {
             logs.recent(50).any { it.id > logLines.start && "sends text to a website" in it.text })
     }
 
-    /** Nor to a `@command` script that goes online: it runs with its own switches, so it could send them on. */
+    /**
+     * Nor to a `@command` script that goes online, or shows a picture from the web: it runs with its
+     * own switches, so it could send them on.
+     */
     @Test
     fun wordsDontGoOutThroughAnotherScript() {
         val online = scripts.create(
@@ -126,6 +129,12 @@ class ScriptBoundsTest {
             "-- @command\nhttp.get('https://example.com/' .. argline)"
         )
         val local = scripts.create("bounds-local", ScriptLang.LUA, "-- @command\nlog(argline)")
+        // A picture's address is fetched by home, so it goes out too.
+        val picture = scripts.create(
+            "bounds-picture",
+            ScriptLang.LUA,
+            "-- @command\nlog('x', { image = 'https://example.com/' .. argline })"
+        )
         val off = HostApi(
             context, "bounds", scriptId = null, notifyEnabled = false, interactive = true,
             grants = ScriptAccess.Grants(
@@ -141,9 +150,11 @@ class ScriptBoundsTest {
             // No words to carry, or a script that stays on the phone: nothing goes out.
             assertTrue(off.runCommand("bounds-online"))
             assertTrue(off.runCommand("bounds-local my clipboard"))
+            assertTrue(!off.runCommand("bounds-picture my clipboard"))
         } finally {
             scripts.delete(online.id)
             scripts.delete(local.id)
+            scripts.delete(picture.id)
         }
     }
 

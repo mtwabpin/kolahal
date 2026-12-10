@@ -4522,7 +4522,8 @@ Runs a terminal command as if you typed it. This includes another script's comma
   you. For these, it logs an error and returns `false`.
 - The same applies when the script has no internet access, to:
   - `search`, `yt`, `wiki`, `maps` and `play` with search words,
-  - another `@command` script that goes online when it gets words.
+  - another `@command` script that goes online or shows a picture from the web (`http`, `rss`,
+    `image`) when it gets words.
 
   These send the words to a site.
 - A run sends at most 10 commands. A script started this way by another script can't send any.

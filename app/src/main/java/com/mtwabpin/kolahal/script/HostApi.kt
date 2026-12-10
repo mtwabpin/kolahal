@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:07]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1262,9 +1262,10 @@ class HostApi(
                 logError("launcher.run refused '$verb'\nIt sends text to a website\nThis script has no internet access")
                 return false
             }
-            // A `@command` script runs with its own switches, so it could pass them on itself.
+            // A `@command` script runs with its own switches, so it could pass them on itself: with a
+            // request, or with a picture that home fetches for its line or widget.
             val other = ScriptRepository.get(context).byName(verb)
-            if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.goesOnline(other.code)) {
+            if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.makesRequests(other.code)) {
                 logError("launcher.run refused '$verb'\nIt goes online\nThis script has no internet access")
                 return false
             }
