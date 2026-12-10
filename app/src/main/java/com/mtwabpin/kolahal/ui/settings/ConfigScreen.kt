@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:51]
+// LAST_UPDATED: [2026-12-10 Thu 12:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -66,6 +66,16 @@ internal fun configGroups(keys: List<ConfigKey<*>>): List<Pair<String, List<Conf
     return if (plain.isEmpty()) groups else groups + (OTHER to plain.sortedBy { it.key })
 }
 
+/**
+ * The settings of [keys] the page lists: with [changedOnly], only those in [changed]; with a [query],
+ * only those Settings search finds ([matches]: the title, the key, the description). A blank query
+ * finds every one.
+ */
+internal fun configShown(keys: List<ConfigKey<*>>, changed: Set<ConfigKey<*>>, query: String, changedOnly: Boolean): List<ConfigKey<*>> {
+    val q = query.trim()
+    return keys.filter { (!changedOnly || it in changed) && (q.isEmpty() || matches(it, q)) }
+}
+
 /** The top bar's subtitle: how many settings aren't at their default ([changed]), and whether only they show. */
 internal fun changedSubtitle(changed: Int, changedOnly: Boolean): String = when {
     changed == 0 -> "None changed"
@@ -112,7 +122,7 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
     val changed = remember(v, all) { all.filterNot(config::isDefault).toSet() }
     val q = query.trim()
     val groups = remember(all, changed, q, changedOnly) {
-        configGroups(all.filter { (!changedOnly || it in changed) && (q.isEmpty() || matches(it, q)) })
+        configGroups(configShown(all, changed, q, changedOnly))
     }
     val snackbar = remember { SnackbarHostState() }
     val undo = undoMessage(rememberCoroutineScope(), snackbar)

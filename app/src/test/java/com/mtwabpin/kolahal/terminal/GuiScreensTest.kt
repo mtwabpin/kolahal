@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-10 Thu 12:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "feeds", "totp", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "usage", "feeds", "totp", "config", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -52,17 +52,37 @@ class GuiScreensTest {
         assertTrue("icon = it.icon" in completer.substringAfter("\"gui\" -> GuiScreens.offered").substringBefore("\"tty\" ->"))
     }
 
-    /** Every entry resolves: to its own window, or to a command of the catalog that CommandProcessor runs. */
+    /**
+     * Every entry resolves: to its own window, to a page of home only `gui` opens (`config`), or to a
+     * command of the catalog that CommandProcessor runs. None is both a window and a page.
+     */
     @Test
     fun everyEntryResolves() {
         for (entry in GuiScreens.ALL) {
             assertEquals(entry, GuiScreens.named(entry.name))
-            if (entry.window != null) continue
+            assertFalse("${entry.name} is a window or a page, not both", entry.window != null && entry.screen != null)
+            if (entry.window != null || entry.screen != null) continue
             val command = CommandCatalog.COMMANDS.singleOrNull { it.name == entry.name }
             assertNotNull("${entry.name} is a command", command)
             assertFalse("${entry.name} opens without arguments", command!!.usage.startsWith("${entry.name} <"))
             assertTrue("${entry.name} has a branch in CommandProcessor", Regex("\"${entry.name}\"[^\\n]*->").containsMatchIn(processor))
         }
+    }
+
+    /**
+     * `gui config` opens the Config page of home, which only `gui` opens: the plain word `config`
+     * stays the command that writes in the log, and SystemCommands opens the page itself.
+     */
+    @Test
+    fun configIsAPageOnlyGuiOpens() {
+        val config = GuiScreens.named("config")
+        assertEquals(Screen.CONFIG, config?.screen)
+        assertNull(config?.window)
+        assertEquals(listOf(Screen.CONFIG), GuiScreens.ALL.mapNotNull { it.screen })
+        // Offered even with the plain word turned off.
+        assertTrue("config" in GuiScreens.offered(setOf("config")).map { it.name })
+        val commands = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/SystemCommands.kt").readText()
+        assertTrue("ui.openScreen(screen)" in commands.substringAfter("fun gui(").substringBefore("fun screenName"))
     }
 
     /** `feeds` alone still opens the Feeds tab; `gui feeds` opens the Feeds window instead. */
@@ -82,7 +102,7 @@ class GuiScreensTest {
     @Test
     fun theHelpNamesEveryScreen() {
         for (name in GuiScreens.names) assertTrue("$name in: ${spec.help}", name in spec.help)
-        for (entry in GuiScreens.ALL.filter { it.window != null }) {
+        for (entry in GuiScreens.ALL.filter { it.window != null || it.screen != null }) {
             assertTrue("gui ${entry.name} in the uses", spec.uses.any { it.first == "gui ${entry.name}" })
         }
     }
