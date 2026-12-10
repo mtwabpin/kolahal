@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:30]
+// LAST_UPDATED: [2026-12-10 Thu 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -20,6 +20,8 @@ import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -139,21 +141,36 @@ class ScriptCommandsTest {
         assertFalse(scripts.byId(on.id)!!.grants.allows(ScriptAccess.HEADER))
     }
 
-    /** The library lists its scripts; one installs, shows as installed, and an edited copy is replaced only when asked. */
+    /**
+     * The library lists its scripts; one installs after About this service is read, shows as
+     * installed, and an edited copy is replaced only when asked.
+     */
     @Test
     fun libraryInstallsAndKeepsYourEdits() {
         val library = ScriptLibrary(context)
-        // One that isn't on the emulator already, under a name the test owns: rename after installing.
-        val entry = library.entries.first { e -> scripts.byName(e.name) == null }
+        // One that isn't on the emulator already, with a service to read first ([ServiceAsks]).
+        val entry = library.entries.first { e ->
+            scripts.byName(e.name) == null && ServiceNotice.of(e.name, library.code(e)) != null
+        }
         val listed = run("script lib")
         assertTrue(
             listed.toString(),
             listed.any { it.startsWith("${entry.name}.${entry.lang.ext}") })
         try {
-            val installed = run("script install ${entry.name}")
-            assertTrue(
-                installed.toString(),
-                installed.any { it.startsWith("Installed ${entry.name}.${entry.lang.ext}") })
+            val from = logs.maxId()
+            // Nothing is installed until About this service is answered, as a person answers it.
+            run("script install ${entry.name}")
+            waitUntil("About this service shows") { ServiceAsks.ask.value?.notice?.script == entry.name }
+            assertNull(scripts.byName(entry.name))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(true) }
+            waitUntil("${entry.name} is installed") {
+                logs.recent(400, afterId = from)
+                    .any { it.text.startsWith("Installed ${entry.name}.${entry.lang.ext}") }
+            }
+            assertEquals(
+                ServiceNotice.of(entry.name, library.code(entry))!!.fingerprint,
+                scripts.byName(entry.name)!!.serviceSeen
+            )
             assertTrue(run("script lib").any { com.mtwabpin.kolahal.data.StyledText.plain(it) == "${entry.name}.${entry.lang.ext} installed" })
             val s = scripts.byName(entry.name)!!
             scripts.saveCode(s.id, s.code + "\n-- mine", byUser = true)
@@ -172,6 +189,10 @@ class ScriptCommandsTest {
             assertEquals("No library script 'nosuchscript'\n'script lib' lists them", missing.text)
             assertEquals("script lib", missing.ctx.values[LogContext.COPY])
         } finally {
+            // A notice left open would answer the next one's ask with Cancel.
+            if (ServiceAsks.ask.value != null) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(false) }
+            }
             scripts.byName(entry.name)
                 ?.let { ScriptScheduler.cancel(context, it.id); scripts.delete(it.id) }
         }
