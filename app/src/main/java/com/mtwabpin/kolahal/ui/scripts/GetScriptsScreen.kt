@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 15:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -511,9 +512,19 @@ private fun SharedPage(
         ServiceAsks.before(e.name, downloaded, installed?.serviceSeen, then = then)
     }
 
+    // Once the file is downloaded (and checked against the list), use it, because the file
+    // is what installing grants. Until then, use the list's values.
+    val text = code?.getOrNull()
+    val uses = remember(text) { text?.let { ScriptMeta.uses(it).toList() } ?: e.uses }
+    // The page scrolls above, and Install or Update stays at its foot, in thumb reach.
     Column(
         Modifier
             .testTag(sharedPageTag(e.source, e.name))
+            .fillMaxHeight()
+    ) {
+    Column(
+        Modifier
+            .weight(1f)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
     ) {
@@ -541,10 +552,6 @@ private fun SharedPage(
             Text(e.desc, style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(Modifier.height(12.dp))
-        // Once the file is downloaded (and checked against the list), use it, because the file
-        // is what installing grants. Until then, use the list's values.
-        val text = code?.getOrNull()
-        val uses = remember(text) { text?.let { ScriptMeta.uses(it).toList() } ?: e.uses }
         Fact(
             "Runs",
             remember(text) { text?.let { scriptRuns(it) } ?: runs(e) }.ifEmpty { "manually" })
@@ -571,25 +578,33 @@ private fun SharedPage(
         }
 
         Spacer(Modifier.height(16.dp))
-        SharedButtons(
-            state,
-            e.version,
-            e.requires,
-            taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
-                ?: "One of your scripts, a command or an app already has the name ${e.name}.",
-            ready = code?.isSuccess == true,
-            onInstall = {
-                afterNotice { seen ->
-                    installSeen = seen
-                    if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
-                }
-            },
-            onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
-            onReplace = { confirmReplace = true },
-        )
-
-        Spacer(Modifier.height(16.dp))
         SharedCode(code) { ReadOnlyCode(it, e.lang) }
+        Spacer(Modifier.height(16.dp))
+    }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, top = 12.dp)
+                .testTag("shared-actions"),
+        ) {
+            SharedButtons(
+                state,
+                e.version,
+                e.requires,
+                taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
+                    ?: "One of your scripts, a command or an app already has the name ${e.name}.",
+                ready = code?.isSuccess == true,
+                onInstall = {
+                    afterNotice { seen ->
+                        installSeen = seen
+                        if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
+                    }
+                },
+                onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
+                onReplace = { confirmReplace = true },
+            )
+        }
     }
 
     if (asking) {
