@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 01:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.widgets.WidgetBinder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -114,12 +115,13 @@ class PagesActivity : WindowActivity() {
 
     /**
      * While a page shows home through itself ([TerminalViewModel.peek]), the window shows the phone's
-     * wallpaper behind it when home's look does. It goes after the look ends and home has faded out.
+     * wallpaper behind it when home's look does: also once a slider being dragged turns it on. It goes
+     * after the look ends and home has faded out.
      */
     private fun followPeek() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.peek.collectLatest { peek ->
+                combine(vm.peek, config.version) { peek, _ -> peek }.collectLatest { peek ->
                     if (peek == null) {
                         if (showsWallpaper) delay(PEEK_FADE_MS.toLong())
                         showWallpaper(false)
