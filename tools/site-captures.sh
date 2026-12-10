@@ -112,6 +112,12 @@ tap_ui() {
   tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
+# agree "<command>": after `plugin install`, I understand on About this service, which a plugin
+# that uses a web service (weather: wttr.in) shows before it turns the plugin on.
+agree() {
+  case $1 in "plugin install "*) sleep 1; tap_ui "I understand" 2> /dev/null && sleep 2 || true ;; esac
+}
+
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
 # ✕ clears it first).
 w_search() { tap_ui "Add widget"; sleep 2; tap 975 621; sleep 0.5; tap 540 621; sleep 0.8; ty "$1"; sleep 1.5; kbdown; }
@@ -169,16 +175,16 @@ setup() {
     "config set selector.rail on" "config set suggestions.idle on" "config set log.tips off" \
     "config set log.fresh 0" \
     "todo Buy coffee beans" "todo Book the dentist" "todo Renew the passport" "todo Water the plants" \
-    "script install weather" "script install world-clocks" "script install habit" \
-    "script install forecast" "script install unlock-chart"; do t "$c" 1.5; done
+    "plugin install weather" "plugin install world-clocks" "plugin install habit" \
+    "plugin install forecast" "plugin install unlock-chart"; do t "$c" 1.5; agree "$c"; done
   # The cities before the scripts' first runs, then the lines they wrote are cleared.
-  for c in "script set weather city Tokyo" "script set forecast city Lisbon" \
-    "script set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
+  for c in "plugin set weather city Tokyo" "plugin set forecast city Lisbon" \
+    "plugin set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
     "clear"; do t "$c" 1; done
   for c in "habit done" "feed add https://www.nasa.gov/feeds/iotd-feed/" \
     "feed add https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" \
-    "rename kolahal debug = Kolahal" "script install countdown" "script install charge-reminder" \
-    "pin maps" "pin clock" "pin camera" "todo toggle #1"; do t "$c" 2; done
+    "rename kolahal debug = Kolahal" "plugin install countdown" "plugin install charge-reminder" \
+    "pin maps" "pin clock" "pin camera" "todo toggle #1"; do t "$c" 2; agree "$c"; done
   sh_ "cmd notification post -S bigtext -t Maya maya 'Are we still on for Saturday? I can bring the tent.'"
   t "alarm 7:00" 4   # the Clock app sets it; `restore` deletes it
   home; kbup
@@ -189,7 +195,7 @@ setup() {
   sed -n '/^\*\* The demo script/,/^#+end_src/p' docs/release/video.org \
     | sed -n '/^#+begin_src lua/,/^#+end_src/p' | sed '1d;$d' > "$TMP/focus.lua"
   for c in water focus; do
-    t "script new $c" 3
+    t "plugin new $c" 3
     tap 540 900; sleep 0.5; sh_ input keycombination 113 29; sleep 0.5; key 67; sleep 0.5   # select all, delete
     edtype "$TMP/$c.lua"; kbdown
     tap 1017 191; sleep 2; kbup
@@ -332,13 +338,13 @@ pinning() {
   sh_ input swipe 200 2187 200 2187 900; sleep 2   # long-press "Focus until …"
   tap 300 1290; sleep 4   # Pin focus to the top: the newest pinned line shows first
   cap pinning-bar; site_shot pinning-bar shots/pinning/bar.png
-  kbup; t "focus stop" 2; t "script unpin focus" 2; t "script unpin weather" 2; kbdown
+  kbup; t "focus stop" 2; t "plugin unpin focus" 2; t "plugin unpin weather" 2; kbdown
 }
 
 # shots/schedule/times.png: night-dnd's sheet at its end: Runs every, Daily at 07:00, 23:00.
 schedule_times() {
-  home; kbup; t "script install night-dnd" 3; t scripts 3
-  tap 300 2217; sleep 2.5   # Night Do Not Disturb, the sixth card by name
+  home; kbup; t "plugin install night-dnd" 3; agree "plugin install night-dnd"; t plugins 3
+  tap_ui "Night Do Not Disturb"; sleep 2.5   # its card, the sixth by name
   sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5
   cap schedule-times; site_shot schedule-times shots/schedule/times.png
   key KEYCODE_BACK; sleep 1; home
@@ -410,8 +416,8 @@ widget_looks() {
 # opens when it is placed, with Paris under This card. Run it before widget_looks, on setup's page:
 # a removed card leaves a hole on the page that the others don't close.
 widget_options() {
-  home; kbup; t "widget page" 3
-  t "widget add" 2.5   # the picker
+  home; kbup
+  t "widget add" 2.5   # the picker (typed at home: the widgets page has no prompt)
   tap 975 621; sleep 0.5; tap 540 621; sleep 0.8; ty Weather; sleep 1.5; kbdown
   tap 540 953; sleep 4   # placed; its own page opens
   tap_ui city; sleep 2
@@ -441,10 +447,10 @@ widget_settings() {
   tap_ui Link; sleep 1.5; tap_ui "4-leaf clover"; sleep 2.5
   sh_ input swipe 540 900 540 2000 400; sleep 2   # to the top
   cap widget-settings; site_shot widget-settings shots/widget-options/settings.png
-  sh_ input swipe 540 1900 540 900 600; sleep 2
+  sh_ input swipe 540 1900 540 1040 600; sleep 2
   cap widget-settings-shape; site_shot widget-settings-shape shots/widget-options/settings-shape.png
-  sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5   # Reset is at the page's end
-  tap_ui "Reset to the card's own"; sleep 2; key KEYCODE_BACK; sleep 2
+  sh_ input swipe 540 1800 540 400 300; sleep 1; sh_ input swipe 540 1800 540 400 300; sleep 1.5   # Reset is at the page's end; the swipes start above the Size bar
+  tap_ui "Reset to default"; sleep 2; key KEYCODE_BACK; sleep 2
   tap_ui Split last; sleep 1.5; tap_ui Done; sleep 1; tap_ui Done; sleep 2; home
 }
 
@@ -607,7 +613,7 @@ parts_scripts() {
 # shots/access/library.png: the library, from the Scripts tab's Add script: the search, the chips
 # with their counts, and the scripts from Air quality on (setup's are Installed).
 library() {
-  home; kbup; t scripts 3
+  home; kbup; t plugins 3
   tap 854 2052; sleep 2; tap_ui "From the library"; sleep 3   # Add script (uiautomator misses it)
   cap library; site_shot library shots/access/library.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
@@ -616,7 +622,7 @@ library() {
 # parts/editor.png: unlock-chart.lua in the editor with the keyboard up, from above its top bar to
 # the symbol bar. A letter typed and deleted hides the cursor's handle that a tap leaves.
 parts_editor() {
-  home; kbup; t "script edit unlock-chart" 3
+  home; kbup; t "plugin edit unlock-chart" 3
   tap 700 1000; sleep 2; sh_ input text x; sleep 0.5; key 67; sleep 1.5
   cap parts-editor; site_crop parts-editor 1080x1440+0+80 parts/editor.png
   kbdown; tap 1017 191; sleep 2; home
@@ -666,7 +672,7 @@ profiles() {
 # frame and a note).
 tty() {
   # parts_home's pinned countdown and its fourth todo go first: the TTY and blog pictures have neither.
-  home; kbup; t "script unpin countdown" 2; t "todo rm 4" 2
+  home; kbup; t "plugin unpin countdown" 2; t "todo rm 4" 2
   t "shader off" 2; t "config set home.style tty" 3; key KEYCODE_HOME; sleep 2; kbup
   t clear 1; t weather 5; t cal 2; t todo 2; kbdown; wait_cleared
   cap tty-home; site_shot tty-home shots/tty/home.png
@@ -771,22 +777,24 @@ play_scramble() {
 # raw/script-sheet-switches.png, shaders-list.png, shader-details-follows.png,
 # shader-details-slider.png: sheets in Settings (they once brought the status bar back):
 # weather.lua's sheet (its switches and its city), then the Shaders tab (`shaders`) with "screen
-# time" searched (its four tabs, the chips, Record, Candle and Hourglass, Add shader) and Candle's
-# ⓘ, then "mountains" and its ⓘ.
+# time" searched (the chips, Candle, Hourglass, Record and Seismograph, the search at the bottom)
+# and Candle's ⓘ, then "mountains" and its ⓘ. Each tab's search is the round button above Add
+# plugin / Add shader; its field sits at the bottom, where the navigation bar was.
 play_sheets() {
-  home; kbup; t scripts 3
-  tap 540 735; sleep 1; ty weather; sleep 1.5; key KEYCODE_BACK; sleep 1   # the search
-  tap 300 1010; sleep 2.5   # Weather, the one row
+  home; kbup; t plugins 3
+  tap 986 1896; sleep 1; ty weather; sleep 1.5; key KEYCODE_BACK; sleep 1   # the search
+  tap 300 430; sleep 2.5    # Weather, the one row
   cap script-sheet-switches; site_shot script-sheet-switches shots/access/switches.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1
   home; kbup; t shaders 3
-  tap 540 772; sleep 1; ty "screen time"; sleep 2; key KEYCODE_BACK; sleep 1.5
+  tap 986 1896; sleep 1; ty "screen time"; sleep 2; key KEYCODE_BACK; sleep 1.5
   cap shaders-list; site_shot shaders-list shots/shaders/list.png
-  tap 942 1514; sleep 3     # ⓘ on Candle, the second row
+  tap 943 526; sleep 3      # ⓘ on Candle, the first row
   cap shader-details-follows; site_shot shader-details-follows shots/shader-parameters/follow.png
   key KEYCODE_BACK; sleep 1.5
-  tap 975 772; sleep 1; tap 540 772; sleep 1; ty mountains; sleep 2; key KEYCODE_BACK; sleep 1.5
-  tap 942 1097; sleep 3     # ⓘ on Mountains
+  tap 975 2243; sleep 1     # ✕ closes the search
+  tap 986 1896; sleep 1; ty mountains; sleep 2; key KEYCODE_BACK; sleep 1.5
+  tap 943 526; sleep 3      # ⓘ on Mountains
   cap shader-details-slider; site_shot shader-details-slider shots/shader-parameters/sliders.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
 }
@@ -836,7 +844,7 @@ typing_styles() {
 # raw/reference-table-tty.png: the editor's reference, Log lines, fmt.table's entry with its Home
 # style set to TTY: the table drawn with box lines, as on the grid.
 reference_tty() {
-  home; kbup; t "script edit unlock-chart" 3; kbdown
+  home; kbup; t "plugin edit unlock-chart" 3; kbdown
   tap 639 191; sleep 2.5     # ?: the reference
   tap 848 527; sleep 2       # the Log lines tab
   tap 1017 1740; sleep 2.5   # fmt.table
