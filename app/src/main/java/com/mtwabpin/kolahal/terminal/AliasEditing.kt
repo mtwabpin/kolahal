@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,11 +30,14 @@ class AliasEditing(context: Context) {
     /**
      * Whether [name] may stand for [expansion] ([Aliases.define]); [editing] is the alias being
      * changed, null for a new one. Its old name doesn't count when the loop check reads the others.
+     * A misspelt [Aliases.EAGER] as the last word is refused, as `alias` refuses it ([Aliases.misspelt]).
      */
-    fun check(name: String, expansion: String, eager: Boolean, editing: String?): Aliases.Request =
-        Aliases.define(name.trim().lowercase(), expansion, eager, TtyCommands.reserved(HomeStyles.ttyNow(conf))) {
+    fun check(name: String, expansion: String, eager: Boolean, editing: String?): Aliases.Request {
+        expansion.trim().substringAfterLast(' ').takeIf(Aliases::misspelt)?.let { return Aliases.Request.UnknownOption(it) }
+        return Aliases.define(name.trim().lowercase(), expansion, eager, TtyCommands.reserved(HomeStyles.ttyNow(conf))) {
             if (it == editing) null else prefs.alias(it)
         }
+    }
 
     /** What is wrong with [request], in the words the `alias` command uses, one line; null when nothing is. */
     fun problem(request: Aliases.Request): String? = when (request) {

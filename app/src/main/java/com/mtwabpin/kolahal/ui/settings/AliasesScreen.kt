@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:09]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -211,6 +211,8 @@ private fun AliasDialog(
     // Nothing typed yet isn't a mistake; a name taken by another alias is said, not refused, as `alias` does.
     val problem = editing.problem(request).takeIf { name.isNotBlank() && (expansion.isNotEmpty() || request !is Aliases.Request.Usage) }
     val replaces = define != null && define.name != row?.name && editing.exists(define.name)
+    // A loop or a misspelt --eager is the expansion's mistake: it shows under that field.
+    val inExpansion = request is Aliases.Request.Loop || request is Aliases.Request.UnknownOption
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -227,11 +229,11 @@ private fun AliasDialog(
                     placeholder = { Text("m", style = Mono) },
                     textStyle = MaterialTheme.typography.bodyLarge.merge(Mono),
                     singleLine = true,
-                    isError = problem != null && request !is Aliases.Request.Loop,
+                    isError = problem != null && !inExpansion,
                     supportingText = {
                         Text(
                             when {
-                                problem != null && request !is Aliases.Request.Loop -> problem
+                                problem != null && !inExpansion -> problem
                                 replaces -> "Replaces your alias ${define?.name}"
                                 else -> "Typed at the start of the line"
                             },
@@ -252,11 +254,11 @@ private fun AliasDialog(
                     placeholder = { Text("open maps", style = Mono) },
                     textStyle = MaterialTheme.typography.bodyLarge.merge(Mono),
                     singleLine = true,
-                    isError = request is Aliases.Request.Loop,
+                    isError = problem != null && inExpansion,
                     supportingText = {
                         Text(
                             when {
-                                request is Aliases.Request.Loop -> problem.orEmpty()
+                                problem != null && inExpansion -> problem
                                 eager -> "A trailing space stays. End with RET to press Enter as well"
                                 else -> "A trailing space stays"
                             },
