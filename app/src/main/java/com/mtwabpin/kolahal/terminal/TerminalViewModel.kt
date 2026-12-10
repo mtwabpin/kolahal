@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 15:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -978,11 +978,27 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         prompt.submit(asTyped = true)
     }
 
+    /** The quick menu's Commands as last worked out ([quickCommands]): until then, the fill alone. */
+    @Volatile
+    private var quickUsed: List<String>? = null
+
+    /**
+     * Works out the quick menu's Commands again ([QuickMenu.commands]) from how often each line was typed, reading the log
+     * off the main thread, and gives them.
+     */
+    suspend fun quickCommands(): List<String> {
+        val tty = HomeStyles.ttyNow(config)
+        val locked = lockedPrivate(appsRepo.profiles.value)
+        val counts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { logs.commandCounts(locked) }
+        return QuickMenu.commands(counts, commandsOff(tty), appPrefs.aliases(), tty).also { quickUsed = it }
+    }
+
     /** What Lab's quick menu holds now, in the home style it shows in ([QuickMenu.sections]). */
     fun quickMenu(): List<QuickMenu.Section> {
         val tty = HomeStyles.ttyNow(config)
         return QuickMenu.sections(
             off = commandsOff(tty),
+            used = quickUsed ?: QuickMenu.commands(emptyMap(), commandsOff(tty), emptyMap(), tty),
             aliases = appPrefs.aliases().keys,
             scripts = offeredScripts(),
             pinned = pinned.value.map { it.name }.toSet(),

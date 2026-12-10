@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-10 Thu 15:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -516,6 +516,26 @@ class LogRepository private constructor(private val context: Context) {
                 limit.toString()
             ),
         ).use { c -> while (c.moveToNext()) out += c.getString(0) }
+        return out
+    }
+
+    /**
+     * How many times each command line was typed, over the history the log keeps (as [commandHistory] counts it), the
+     * newest [rows] lines at most. Lines of a locked private space ([locked], by serial) are skipped. Lines as stored.
+     */
+    fun commandCounts(locked: Set<Long>, rows: Int = 5_000): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        db.readableDatabase.rawQuery(
+            "SELECT text, substr(ctx, 1, $MAX_FIELD) FROM logs WHERE kind = ? AND id > ? ORDER BY id DESC LIMIT ?",
+            arrayOf(LogKind.COMMAND.key, marks.long(LogMarks.HISTORY_FROM).toString(), rows.toString()),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val user = if (locked.isEmpty()) null else profileOf(c.getString(1))
+                if (user != null && user in locked) continue
+                val text = c.getString(0)
+                out[text] = (out[text] ?: 0) + 1
+            }
+        }
         return out
     }
 

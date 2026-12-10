@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 15:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.TtyCommands
@@ -23,8 +25,11 @@ object QuickMenu {
     /** The most items a section shows on the outer ring at once. More go on further pages, behind "More…". */
     const val MAX_ITEMS = 8
 
-    /** The commands the Commands section offers, those this build has and that aren't sensitive ([commands]). */
-    val COMMANDS = listOf("torch", "wifi", "bt", "dnd", "battery", "weather", "timer 5m", "usage")
+    /** What fills the Commands section after your most used lines ([commands]): device toggles, then two more. */
+    val FILL = listOf("torch", "wifi", "bt", "dnd", "timer 5m", "usage")
+
+    /** How many times a line must have been typed to count as one of your most used. */
+    const val MIN_USES = 2
 
     /** What an empty section shows. */
     val NONE = Item("None yet", null)
@@ -32,15 +37,15 @@ object QuickMenu {
     /**
      * The four sections, in their order on the ring:
      * - Screens: the first [MAX_ITEMS] pages `gui` offers ([GuiScreens.offered]), each `gui <name>`.
-     * - Commands: [commands].
+     * - Commands: [commands], from your [used] lines.
      * - Aliases: your [aliases], A–Z; an alias runs its name.
      * - Scripts: your command [scripts] that the style offers, the ones with a [pinned] line first, then by name.
      * [off] is the commands turned off (commands.off), [tty] whether home is in the tty style.
      */
-    fun sections(off: Set<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>, tty: Boolean): List<Section> =
+    fun sections(off: Set<String>, used: List<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>, tty: Boolean): List<Section> =
         listOf(
             Section("Screens", R.drawable.ic_fullscreen, GuiScreens.offered(off).take(MAX_ITEMS).map { Item(label(it), "gui ${it.name}") }),
-            Section("Commands", R.drawable.ic_terminal, commands(off, tty).map { Item(it, it) }),
+            Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }),
             Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
             Section(
                 "Scripts",
@@ -49,12 +54,54 @@ object QuickMenu {
             ),
         ).map { if (it.items.isEmpty()) it.copy(items = listOf(NONE)) else it }
 
-    /** [COMMANDS] that are built-in commands of this build, not turned off ([off]), offered in the style and not sensitive. */
-    fun commands(off: Set<String>, tty: Boolean): List<String> = COMMANDS.filter { line ->
-        val head = InstantRun.canonical(line.substringBefore(' '))
-        head in CommandCatalog.COMMAND_NAMES && !CommandsOff.isOff(head, off) && (tty || head !in TtyCommands.ONLY) &&
-            !InstantRun.isSensitive(line, tty)
+    /**
+     * The Commands section: your most used lines, then [FILL], [MAX_ITEMS] in all. [counts] is how often each line was
+     * typed, as the log keeps them. A line counts once it was typed [MIN_USES] times, spaces tidied ([normal]). Left
+     * out: `gui …` lines (Screens has them), alias names (Aliases has them), and what one tap could do harm with
+     * ([harmful]). A [FILL] line shows when its command is in this build, not turned off ([off]) and offered in the style.
+     */
+    fun commands(counts: Map<String, Int>, off: Set<String>, aliases: Map<String, String>, tty: Boolean): List<String> {
+        val tidy = HashMap<String, Int>()
+        for ((line, n) in counts) normal(line).takeIf { it.isNotEmpty() }?.let { tidy[it] = (tidy[it] ?: 0) + n }
+        val used = tidy.entries
+            .filter { (line, n) ->
+                val head = line.substringBefore(' ')
+                n >= MIN_USES && InstantRun.canonical(head) != "gui" && line !in aliases && !harmful(line, aliases)
+            }
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
+        val fill = FILL.filter { line ->
+            val head = InstantRun.canonical(line.substringBefore(' '))
+            head in CommandCatalog.COMMAND_NAMES && !CommandsOff.isOff(head, off) && (tty || head !in TtyCommands.ONLY)
+        }
+        return (used + fill).distinct().take(MAX_ITEMS)
     }
+
+    /** [line] trimmed, its runs of spaces made one. */
+    fun normal(line: String): String = line.trim().split(Regex("\\s+")).joinToString(" ")
+
+    /**
+     * The commands one tap on could do harm with: calls and messages, uninstalling, clearing the log, switching a
+     * profile, and losing an alias or the running app. The rest of [CommandCatalog.SENSITIVE] is there so a prefix never
+     * runs it; a whole line of it, tapped, does what Enter does.
+     */
+    private val HARM = setOf("call", "sms", "uninstall", "clear", "work", "private", "unalias", "restart")
+
+    /**
+     * Whether one tap on [line] could do harm: a command of it is one of [HARM], opens a shortcut (`open phone:mom`, which
+     * may place a call) or resumes a profile (`--resume`), or sets a script's secret. An alias is followed to what it
+     * stands for ([aliases], up to 5 levels).
+     */
+    fun harmful(line: String, aliases: Map<String, String>, depth: Int = 0): Boolean =
+        depth > 5 || Chains.split(CommandParsing.spaces(line)).flatMap { it.split('|') }.any { part ->
+            val words = part.trim().split(' ').filter { it.isNotEmpty() }
+            val first = words.firstOrNull() ?: return@any false
+            aliases[first]?.let { return@any harmful((listOf(it) + words.drop(1)).joinToString(" "), aliases, depth + 1) }
+            val head = InstantRun.canonical(first)
+            val args = words.drop(1)
+            head in HARM || (head == "open" && (args.any { ':' in it } || "--resume" in args)) ||
+                (head == "script" && args.firstOrNull()?.lowercase() == "secret")
+        }
 
     /** A page's name on the ring: `totp` shows as 2FA, its other name; the rest capitalized. */
     private fun label(entry: GuiScreens.Entry): String =

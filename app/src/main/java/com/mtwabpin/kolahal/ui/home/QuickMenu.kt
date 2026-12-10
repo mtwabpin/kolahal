@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 15:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -179,6 +179,12 @@ internal class QuickMenuState {
         open = true
     }
 
+    /** Puts [lines] in the Commands section, once they are worked out. */
+    fun commands(lines: List<String>) {
+        val items = lines.map { QuickMenu.Item(it, it) }.ifEmpty { listOf(QuickMenu.NONE) }
+        sections = sections.map { if (it.label == "Commands") it.copy(items = items) else it }
+    }
+
     fun close() {
         open = false
         hover = null
@@ -306,6 +312,8 @@ internal fun QuickMenuButton(vm: TerminalViewModel, state: QuickMenuState, cover
     val actions = remember(vm, state, haptics) { QuickMenuActions(state, haptics, vm::quickMenu, vm::runAsTyped) }
     val ring = { with(density) { Ring.of(state.size, left, inset.toPx(), bottom.toPx(), this) } }
     BackHandler(enabled = state.open) { state.close() }
+    // Your most used lines are read from the log as the menu opens, off the main thread; until then, the last ones.
+    LaunchedEffect(state.open) { if (state.open) state.commands(vm.quickCommands()) }
 
     GuiTheme {
         Box(Modifier.fillMaxSize().onSizeChanged { state.size = it }) {
