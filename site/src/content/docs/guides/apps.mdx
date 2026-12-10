@@ -128,34 +128,34 @@ words first. Picking an alias from the suggestions expands it too.
 - Quotes keep the expansion exactly as written, spaces included: `alias gg = 'gui '` stands for
   `gui ` with its trailing space. `"…"` works too. Without quotes, spaces at either end are dropped.
 
-### Aggressive aliases
+### Eager aliases
 
 ```sh
-alias gg = 'gui ' --aggressive
-alias rrr = 'restart RET' --aggressive
+alias gg = 'gui ' --eager
+alias rrr = 'restart RET' --eager
 ```
 
-An aggressive alias doesn't wait for the space: as soon as the line is exactly its name, the prompt
+An eager alias doesn't wait for the space: as soon as the line is exactly its name, the prompt
 shows what it stands for. With the first line above, typing `gg` leaves `gui ` in the prompt, and from
 there everything works as if you had typed `gui ` yourself: the suggestions list the screens, and
 typing a screen's name opens it.
 
 - It only fires as you type the name at the start of the line. Pasting, ↑ and ↓, picking a suggestion
   or deleting back to the name leave it as it is.
-- While it exists, nothing else that starts with its name can be typed: with `gg` aggressive, typing
+- While it exists, nothing else that starts with its name can be typed: with `gg` eager, typing
   `ggg` gives `gui g`. Pick a name you don't type for anything else.
 - When the expansion ends with the word `RET`, Enter is pressed too. With `rrr` above, typing `rrr`
   runs `restart`. Anywhere else, and in a normal alias, `RET` is plain text.
-- `--aggressive` can also come right after `alias`: `alias --aggressive gg = 'gui '`. Defining the
+- `--eager` can also come right after `alias`: `alias --eager gg = 'gui '`. Defining the
   alias again without it makes it a normal one.
-- `alias` lists it with `(aggressive)` after it. An expansion that starts or ends with a space is
+- `alias` lists it with `(eager)` after it. An expansion that starts or ends with a space is
   shown in quotes.
-- A misspelling of `--aggressive`, such as `--agressive`, is refused, so it never becomes part of the
+- A misspelling of `--eager`, such as `--eagr`, is refused, so it never becomes part of the
   expansion. Other words that start with `--` are part of it as usual: `alias la = ls --all`.
 
 ### Aliases screen
 
-`gui alias` opens your aliases, A–Z. Tap one to edit it, switch Aggressive on or off, or remove it
+`gui alias` opens your aliases, A–Z. Tap one to edit it, switch Eager on or off, or remove it
 (with Undo). **Add alias** at the bottom asks for the name and the expansion, with the same rules as
 the `alias` command. The expansion is kept as typed, so a trailing space stays.
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -18,21 +18,21 @@ class AliasEditing(context: Context) {
     private val prefs = AppPrefs.get(context)
     private val conf = Config.get(context)
 
-    /** One alias: its [name], what it stands for, as written, and whether it is [aggressive]. */
-    data class Row(val name: String, val expansion: String, val aggressive: Boolean)
+    /** One alias: its [name], what it stands for, as written, and whether it is [eager]. */
+    data class Row(val name: String, val expansion: String, val eager: Boolean)
 
     /** Every alias, A–Z. */
     fun rows(): List<Row> {
-        val aggressive = prefs.aggressiveAliases()
-        return prefs.aliases().map { (name, expansion) -> Row(name, expansion, name in aggressive) }
+        val eager = prefs.eagerAliases()
+        return prefs.aliases().map { (name, expansion) -> Row(name, expansion, name in eager) }
     }
 
     /**
      * Whether [name] may stand for [expansion] ([Aliases.define]); [editing] is the alias being
      * changed, null for a new one. Its old name doesn't count when the loop check reads the others.
      */
-    fun check(name: String, expansion: String, aggressive: Boolean, editing: String?): Aliases.Request =
-        Aliases.define(name.trim().lowercase(), expansion, aggressive, TtyCommands.reserved(HomeStyles.ttyNow(conf))) {
+    fun check(name: String, expansion: String, eager: Boolean, editing: String?): Aliases.Request =
+        Aliases.define(name.trim().lowercase(), expansion, eager, TtyCommands.reserved(HomeStyles.ttyNow(conf))) {
             if (it == editing) null else prefs.alias(it)
         }
 
@@ -52,13 +52,13 @@ class AliasEditing(context: Context) {
     /** Saves [define]. An alias renamed from [old] leaves its old name. */
     fun save(define: Aliases.Request.Define, old: String?) {
         if (old != null && old != define.name) prefs.setAlias(old, null)
-        prefs.setAlias(define.name, define.expansion, define.aggressive)
+        prefs.setAlias(define.name, define.expansion, define.eager)
     }
 
-    fun setAggressive(row: Row, on: Boolean) = prefs.setAlias(row.name, row.expansion, on)
+    fun setEager(row: Row, on: Boolean) = prefs.setAlias(row.name, row.expansion, on)
 
     fun remove(row: Row) = prefs.setAlias(row.name, null)
 
     /** Puts [row] back as it was, for Undo. */
-    fun restore(row: Row) = prefs.setAlias(row.name, row.expansion, row.aggressive)
+    fun restore(row: Row) = prefs.setAlias(row.name, row.expansion, row.eager)
 }

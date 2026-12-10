@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -944,11 +944,11 @@ class Completer(private val context: Context, private val data: Data) {
 
             "alias", "unalias" -> if (parts.size == 2) appPrefs.aliases()
                 .filterKeys { it.startsWith(last, ignoreCase = true) }.map { (name, command) ->
-                    val aggressive = appPrefs.isAggressive(name)
-                    val shown = Aliases.shown(name, command, aggressive)
+                    val eager = appPrefs.isEager(name)
+                    val shown = Aliases.shown(name, command, eager)
                     if (cmd == "unalias") Suggestion.Completion(shown, "$head $name")
-                    // Picked, it defines the alias as it is, quotes and --aggressive kept, to edit.
-                    else Suggestion.Completion(shown, "$head $name = ${Aliases.quotedIfSpaced(command)}" + if (aggressive) " ${Aliases.AGGRESSIVE}" else "")
+                    // Picked, it defines the alias as it is, quotes and --eager kept, to edit.
+                    else Suggestion.Completion(shown, "$head $name = ${Aliases.quotedIfSpaced(command)}" + if (eager) " ${Aliases.EAGER}" else "")
                 } else emptyList()
             // `help to`: offer the command names.
             "help" -> if (parts.size == 2) tty().let { tty ->

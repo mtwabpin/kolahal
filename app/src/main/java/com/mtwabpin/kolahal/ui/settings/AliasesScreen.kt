@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:58]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -63,7 +63,7 @@ private val Mono = TextStyle(fontFamily = FontFamily.Monospace)
 /**
  * `gui alias`: your aliases, A–Z, to add and edit, by the rules of the `alias` command.
  * - Each row: the name and what it stands for, in the code font (quoted when it starts or ends with a
- *   space), and the Aggressive switch. A tap on the row edits it, and its box has Remove, with Undo.
+ *   space), and the Eager switch. A tap on the row edits it, and its box has Remove, with Undo.
  * - Add alias, at the bottom, opens the same box as Edit ([AliasDialog]).
  */
 @Composable
@@ -101,14 +101,14 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                 AliasRow(
                     row, i, rows.size,
                     onEdit = { open = row.name },
-                    onAggressive = { editing.setAggressive(row, it) },
+                    onEager = { editing.setEager(row, it) },
                 )
             }
             item(key = "about") {
                 PageHint(
-                    "The switch makes an alias aggressive: it becomes what it stands for as soon as its name is typed at the start of the " +
+                    "The switch makes an alias eager: it becomes what it stands for as soon as its name is typed at the start of the " +
                             "line, so nothing else starting with that name can be typed. Tap an alias to edit or remove it. Terminal: alias · " +
-                            "alias <name> = <command> [--aggressive] · unalias <name>",
+                            "alias <name> = <command> [--eager] · unalias <name>",
                 )
             }
         }
@@ -133,22 +133,22 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
     }
 }
 
-/** One alias: the name over what it stands for, the Aggressive switch and Remove. A tap edits it. */
+/** One alias: the name over what it stands for, the Eager switch and Remove. A tap edits it. */
 @Composable
 private fun AliasRow(
     row: AliasEditing.Row,
     index: Int,
     count: Int,
     onEdit: () -> Unit,
-    onAggressive: (Boolean) -> Unit,
+    onEager: (Boolean) -> Unit,
 ) {
     SegmentedListItem(
         onClick = onEdit,
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = {
-            // An aggressive alias's closing RET shows as the Enter key, as keyboards draw it: it presses Enter.
-            val (text, enter) = if (row.aggressive) Aliases.typed(row.expansion) else row.expansion to false
+            // An eager alias's closing RET shows as the Enter key, as keyboards draw it: it presses Enter.
+            val (text, enter) = if (row.eager) Aliases.typed(row.expansion) else row.expansion to false
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     Aliases.quotedIfSpaced(text),
@@ -171,11 +171,11 @@ private fun AliasRow(
         // The switch alone, as a setting's row has it; Remove is in the box a tap opens.
         trailingContent = {
             Switch(
-                checked = row.aggressive,
-                onCheckedChange = onAggressive,
+                checked = row.eager,
+                onCheckedChange = onEager,
                 modifier = Modifier
-                    .semantics { contentDescription = "Aggressive" }
-                    .testTag("alias-aggressive-${row.name}"),
+                    .semantics { contentDescription = "Eager" }
+                    .testTag("alias-eager-${row.name}"),
             )
         },
         modifier = Modifier
@@ -185,7 +185,7 @@ private fun AliasRow(
 }
 
 /**
- * Add alias, or Edit alias for [row]: the name, the expansion and the Aggressive switch. Save is
+ * Add alias, or Edit alias for [row]: the name, the expansion and the Eager switch. Save is
  * there once the alias would be accepted by `alias` ([AliasEditing.check]); otherwise the field
  * says why. The expansion is kept exactly as typed, spaces too.
  */
@@ -199,8 +199,8 @@ private fun AliasDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(row?.name.orEmpty()) }
     var expansion by rememberSaveable { mutableStateOf(row?.expansion.orEmpty()) }
-    var aggressive by rememberSaveable { mutableStateOf(row?.aggressive ?: false) }
-    val request = remember(name, expansion, aggressive) { editing.check(name, expansion, aggressive, row?.name) }
+    var eager by rememberSaveable { mutableStateOf(row?.eager ?: false) }
+    val request = remember(name, expansion, eager) { editing.check(name, expansion, eager, row?.name) }
     val define = request as? Aliases.Request.Define
     // Nothing typed yet isn't a mistake; a name taken by another alias is said, not refused, as `alias` does.
     val problem = editing.problem(request).takeIf { name.isNotBlank() && (expansion.isNotEmpty() || request !is Aliases.Request.Usage) }
@@ -251,7 +251,7 @@ private fun AliasDialog(
                         Text(
                             when {
                                 request is Aliases.Request.Loop -> problem.orEmpty()
-                                aggressive -> "A trailing space stays. End with RET to press Enter as well"
+                                eager -> "A trailing space stays. End with RET to press Enter as well"
                                 else -> "A trailing space stays"
                             },
                         )
@@ -264,7 +264,7 @@ private fun AliasDialog(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Aggressive", style = MaterialTheme.typography.bodyLarge)
+                        Text("Eager", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             "Expands as soon as the name is typed",
                             style = MaterialTheme.typography.bodySmall,
@@ -272,9 +272,9 @@ private fun AliasDialog(
                         )
                     }
                     Switch(
-                        checked = aggressive,
-                        onCheckedChange = { aggressive = it },
-                        modifier = Modifier.testTag("alias-dialog-aggressive"),
+                        checked = eager,
+                        onCheckedChange = { eager = it },
+                        modifier = Modifier.testTag("alias-dialog-eager"),
                     )
                 }
             }

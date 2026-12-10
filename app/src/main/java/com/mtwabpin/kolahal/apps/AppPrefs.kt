@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -19,7 +19,7 @@ import kotlin.math.exp
  * - custom labels
  * - launch history for frecency ranking
  *
- * It also stores command aliases, and which are aggressive.
+ * It also stores command aliases, and which are eager.
  */
 class AppPrefs private constructor(context: Context) {
     private val apps = Stores.APPS.open(context)
@@ -141,10 +141,10 @@ class AppPrefs private constructor(context: Context) {
     // ---- aliases --------------------------------------------------------------------------
 
     private var aliasCache: Map<String, String>? = null
-    private var aggressiveCache: Set<String>? = null
+    private var eagerCache: Set<String>? = null
     private val aliasLock = Any()
 
-    /** Every alias, name to expansion, A–Z. The aggressive names ([aggressiveAliases]) aren't one. */
+    /** Every alias, name to expansion, A–Z. The eager names ([eagerAliases]) aren't one. */
     fun aliases(): Map<String, String> = synchronized(aliasLock) {
         aliasCache ?: aliasPrefs.all
             .mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap().toSortedMap()
@@ -154,34 +154,34 @@ class AppPrefs private constructor(context: Context) {
     fun alias(name: String): String? = aliases()[name]
 
     /**
-     * The names of the aggressive aliases (`alias gg = gui --aggressive`): the prompt puts what one
+     * The names of the eager aliases (`alias gg = gui --eager`): the prompt puts what one
      * stands for in place of its name as soon as the name is typed. They are a set under
-     * [AGGRESSIVE] in the aliases' file, so an alias stored before has none.
+     * [EAGER] in the aliases' file, so an alias stored before has none.
      */
-    fun aggressiveAliases(): Set<String> = synchronized(aliasLock) {
-        aggressiveCache ?: runCatching { aliasPrefs.getStringSet(AGGRESSIVE, null) }.getOrNull().orEmpty().toSet()
-            .also { aggressiveCache = it }
+    fun eagerAliases(): Set<String> = synchronized(aliasLock) {
+        eagerCache ?: runCatching { aliasPrefs.getStringSet(EAGER, null) }.getOrNull().orEmpty().toSet()
+            .also { eagerCache = it }
     }
 
-    fun isAggressive(name: String): Boolean = name in aggressiveAliases()
+    fun isEager(name: String): Boolean = name in eagerAliases()
 
     /**
-     * Sets [name] to stand for [expansion], or removes it (null). [aggressive] marks it aggressive
-     * ([aggressiveAliases]); an alias set again without it is a normal one.
+     * Sets [name] to stand for [expansion], or removes it (null). [eager] marks it eager
+     * ([eagerAliases]); an alias set again without it is a normal one.
      */
-    fun setAlias(name: String, expansion: String?, aggressive: Boolean = false) {
-        if (name == AGGRESSIVE) return
+    fun setAlias(name: String, expansion: String?, eager: Boolean = false) {
+        if (name == EAGER) return
         synchronized(aliasLock) {
-            val flagged = aggressiveAliases()
-            val now = if (expansion != null && aggressive) flagged + name else flagged - name
+            val flagged = eagerAliases()
+            val now = if (expansion != null && eager) flagged + name else flagged - name
             aliasPrefs.edit {
                 if (expansion == null) remove(name) else putString(name, expansion)
                 if (now != flagged) {
-                    if (now.isEmpty()) remove(AGGRESSIVE) else putStringSet(AGGRESSIVE, now)
+                    if (now.isEmpty()) remove(EAGER) else putStringSet(EAGER, now)
                 }
             }
             aliasCache = null
-            aggressiveCache = null
+            eagerCache = null
         }
         _version.update { it + 1 }
     }
@@ -190,8 +190,8 @@ class AppPrefs private constructor(context: Context) {
         /** The key of the pinned apps in the "apps" file: their keys, one per line, in order. */
         const val PINNED = "pinned"
 
-        /** The key of the aggressive aliases' names in the "aliases" file. No alias has `=` in its name. */
-        const val AGGRESSIVE = "=aggressive"
+        /** The key of the eager aliases' names in the "aliases" file. No alias has `=` in its name. */
+        const val EAGER = "=eager"
 
         fun parsePinned(raw: String?): List<String> =
             raw?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()

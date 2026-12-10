@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -32,8 +32,8 @@ class PromptActions(private val host: Host) {
         /** What the alias [word] stands for, or null when it isn't one. */
         fun abbreviation(word: String): String?
 
-        /** What the aggressive alias [text] stands for, as written, or null when it isn't one. */
-        fun aggressive(text: String): String? = null
+        /** What the eager alias [text] stands for, as written, or null when it isn't one. */
+        fun eager(text: String): String? = null
 
         /**
          * What [line] in the prompt would change in the look ([LivePreview]), or null. It previews what Enter
@@ -84,9 +84,9 @@ class PromptActions(private val host: Host) {
         // Typing means one character at a time (or IME composition). Pasting a whole word is not typing.
         val typed = value.text.length - old.length == 1 || value.composition != null
         val forward = value.text.length > old.length && value.selection.collapsed && value.selection.end == value.text.length
-        // An aggressive alias's name typed as the whole line becomes what it stands for at once, and the
-        // line goes on as if that were typed. Its expansion never sets off another aggressive alias.
-        if (forward && typed && aggressive(value.text)) return
+        // An eager alias's name typed as the whole line becomes what it stands for at once, and the
+        // line goes on as if that were typed. Its expansion never sets off another eager alias.
+        if (forward && typed && eager(value.text)) return
         input = value
         afterTyping(value.text, forward, typed)
     }
@@ -104,12 +104,12 @@ class PromptActions(private val host: Host) {
     }
 
     /**
-     * When [text] is an aggressive alias's name ([Host.aggressive]), puts what it stands for in the
+     * When [text] is an eager alias's name ([Host.eager]), puts what it stands for in the
      * prompt, the cursor at the end, and true. What follows is what typing that line does; with
      * [Aliases.RET] at its end, Enter is pressed too ([submit]).
      */
-    private fun aggressive(text: String): Boolean {
-        val (line, enter) = Aliases.typed(host.aggressive(text) ?: return false)
+    private fun eager(text: String): Boolean {
+        val (line, enter) = Aliases.typed(host.eager(text) ?: return false)
         input = TextFieldValue(line, TextRange(line.length))
         if (enter) submit() else afterTyping(line, forward = true, typed = true)
         return true
@@ -176,8 +176,8 @@ class PromptActions(private val host: Host) {
         historyIndex = -1
         val value = TextFieldValue(newText, TextRange(v.selection.min + text.length))
         abbreviated(v.text, value)?.let { input = it; return }
-        // A touch key typed at the end of the line can finish an aggressive alias's name, as a key of the keyboard can.
-        if (text.length == 1 && value.selection.end == newText.length && aggressive(newText)) return
+        // A touch key typed at the end of the line can finish an eager alias's name, as a key of the keyboard can.
+        if (text.length == 1 && value.selection.end == newText.length && eager(newText)) return
         input = value
     }
 

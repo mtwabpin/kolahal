@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:49]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -41,8 +41,8 @@ object Aliases {
         /** `alias m`: show one. */
         data class Show(val name: String) : Request
 
-        /** `alias m = open maps`, and with `--aggressive`, [aggressive]. */
-        data class Define(val name: String, val expansion: String, val aggressive: Boolean = false) : Request
+        /** `alias m = open maps`, and with `--eager`, [eager]. */
+        data class Define(val name: String, val expansion: String, val eager: Boolean = false) : Request
 
         /** A name or an expansion is missing. */
         data object Usage : Request
@@ -56,18 +56,18 @@ object Aliases {
         /** The expansion leads back to [name] through the alias [via]: `a = b`, `b = a`. */
         data class Loop(val name: String, val via: String) : Request
 
-        /** A misspelt [AGGRESSIVE] ([misspelt]): `--agressive`. */
+        /** A misspelt [EAGER] ([misspelt]): `--eagr`. */
         data class UnknownOption(val word: String) : Request
     }
 
-    /** The word that marks an alias aggressive: at the end of the line, or right after `alias`. */
-    const val AGGRESSIVE = "--aggressive"
+    /** The word that marks an alias eager: at the end of the line, or right after `alias`. */
+    const val EAGER = "--eager"
 
     /**
      * Reads the words after `alias`.
      * - The name is lowercased, because typed lines are matched in lowercase. So `alias Help = …`
      *   can't hide behind the built-in.
-     * - [AGGRESSIVE] at the end, outside quotes, or right after `alias`, marks it aggressive. It isn't
+     * - [EAGER] at the end, outside quotes, or right after `alias`, marks it eager. It isn't
      *   part of the expansion. A misspelling of it there ([misspelt]) is a mistake
      *   ([Request.UnknownOption]), so it never joins the expansion. Any other `--word` is part of the
      *   expansion: `alias la = ls --all`.
@@ -77,55 +77,58 @@ object Aliases {
      */
     fun parse(rest: String, reserved: Set<String>, lookup: (String) -> String? = { null }): Request {
         var text = rest.trim()
-        var aggressive = false
-        // Right after `alias`: --aggressive, or a misspelling of it.
+        var eager = false
+        // Right after `alias`: --eager, or a misspelling of it.
         val first = text.substringBefore(' ')
-        if (first == AGGRESSIVE) {
-            aggressive = true
-            text = text.removePrefix(AGGRESSIVE).trim()
+        if (first == EAGER) {
+            eager = true
+            text = text.removePrefix(EAGER).trim()
         } else if (misspelt(first)) return Request.UnknownOption(first)
-        if (text.isEmpty()) return if (aggressive) Request.Usage else Request.ShowAll
+        if (text.isEmpty()) return if (eager) Request.Usage else Request.ShowAll
         val name = text.substringBefore('=').trim().substringBefore(' ').lowercase()
         if ('=' !in text) return Request.Show(name)
         var value = text.substringAfter('=').trim()
-        // The last word, outside quotes: --aggressive, or a misspelling of it, which never joins the expansion.
+        // The last word, outside quotes: --eager, or a misspelling of it, which never joins the expansion.
         val last = value.substringAfterLast(' ')
         val before = value.dropLast(last.length)
         if (outsideQuotes(before) && '\'' !in last && '"' !in last) {
-            if (last == AGGRESSIVE) {
-                aggressive = true
+            if (last == EAGER) {
+                eager = true
                 value = before.trim()
             } else if (misspelt(last)) return Request.UnknownOption(last)
         }
-        return define(name, unquoted(value), aggressive, reserved, lookup)
+        return define(name, unquoted(value), eager, reserved, lookup)
     }
 
     /**
-     * Whether [word] looks like a misspelt [AGGRESSIVE]: it starts with `--ag`, or what follows the
-     * dashes is at most two edits from `aggressive` (`--agressive`, `--aggresive`).
+     * Whether [word] looks like a misspelt [EAGER]: what follows the dashes starts with `e` and is
+     * one edit from `eager` (`--eagr`, `--eagre`, `--eagerr`). Other words, such as `--ear`,
+     * `--pager` or `--all`, are part of the expansion.
      */
     fun misspelt(word: String): Boolean {
-        if (!word.startsWith("--") || word == AGGRESSIVE) return false
-        val w = word.lowercase()
-        return w.startsWith("--ag") || distance(w.removePrefix("--"), AGGRESSIVE.removePrefix("--")) <= 2
-    }
-
-    /** The edit distance between [a] and [b]: insertions, deletions and changes of one letter. */
-    private fun distance(a: String, b: String): Int {
-        var prev = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            val cur = IntArray(b.length + 1)
-            cur[0] = i
-            for (j in 1..b.length) {
-                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
-            }
-            prev = cur
-        }
-        return prev[b.length]
+        if (!word.startsWith("--") || word == EAGER) return false
+        val w = word.lowercase().removePrefix("--")
+        return w.startsWith("e") && distance(w, EAGER.removePrefix("--")) <= 1
     }
 
     /**
-     * What an aggressive alias's [expansion] puts in the prompt, and whether Enter is pressed after
+     * The edit distance between [a] and [b]: insertions, deletions, changes of one letter and swaps
+     * of two letters side by side.
+     */
+    private fun distance(a: String, b: String): Int {
+        val d = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
+        for (i in 1..a.length) {
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+            }
+        }
+        return d[a.length][b.length]
+    }
+
+    /**
+     * What an eager alias's [expansion] puts in the prompt, and whether Enter is pressed after
      * it: when its last word is [RET] (`restart RET`), the line without it, and true.
      */
     fun typed(expansion: String): Pair<String, Boolean> = when {
@@ -134,7 +137,7 @@ object Aliases {
         else -> expansion to false
     }
 
-    /** The last word of an aggressive alias that presses Enter after the rest is in the prompt ([typed]). */
+    /** The last word of an eager alias that presses Enter after the rest is in the prompt ([typed]). */
     const val RET = "RET"
 
     /**
@@ -148,7 +151,7 @@ object Aliases {
     fun define(
         name: String,
         expansion: String,
-        aggressive: Boolean,
+        eager: Boolean,
         reserved: Set<String>,
         lookup: (String) -> String?,
     ): Request {
@@ -156,7 +159,7 @@ object Aliases {
         if (name.any { it.isWhitespace() || it == '=' }) return Request.BadName(name)
         if (name in reserved) return Request.BuiltIn(name)
         loopVia(name, expansion, reserved, lookup)?.let { return Request.Loop(name, it) }
-        return Request.Define(name, expansion, aggressive)
+        return Request.Define(name, expansion, eager)
     }
 
     /** The alias through which [expansion] leads back to [name], or null when it doesn't. */
@@ -185,11 +188,11 @@ object Aliases {
         else value
 
     /**
-     * How `alias` shows an alias: `gg = 'gui '  (aggressive)`. An expansion that starts or ends with
+     * How `alias` shows an alias: `gg = 'gui '  (eager)`. An expansion that starts or ends with
      * a space is in quotes, so the space shows.
      */
-    fun shown(name: String, expansion: String, aggressive: Boolean): String =
-        "$name = ${quotedIfSpaced(expansion)}" + if (aggressive) "  (aggressive)" else ""
+    fun shown(name: String, expansion: String, eager: Boolean): String =
+        "$name = ${quotedIfSpaced(expansion)}" + if (eager) "  (eager)" else ""
 
     /** [expansion] in quotes when it starts or ends with a space, so the space shows. */
     fun quotedIfSpaced(expansion: String): String = when {

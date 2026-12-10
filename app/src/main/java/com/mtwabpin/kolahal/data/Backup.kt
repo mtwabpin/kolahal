@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -31,7 +31,7 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  * { "kolahal": 3,
  *   "config":  { "theme.name": "gruvbox", ... },          // only changed settings
  *   "aliases": { "m": "open maps", "gg": "gui " },
- *   "aggressiveAliases": [ "gg" ],                           // the aliases that expand as their name is typed
+ *   "eagerAliases": [ "gg" ],                                // the aliases that expand as their name is typed
  *   "apps":    { "hidden": ["<component>#<user>"], "labels": { "<component>#<user>": "Name" }, "pinned": [...] },
  *   "scripts": [ { "name": "hn", "lang": "lua", "code": "...", "every": 30,
  *                  "at": ["08:00"], "notify": true, "enabled": true,
@@ -65,7 +65,7 @@ class Backup(private val context: Context) {
             "config" to Keys.ALL.filterNot(config::isDefault)
                 .associate { it.key to config.display(it) },
             "aliases" to prefs.aliases(),
-            "aggressiveAliases" to prefs.aggressiveAliases().sorted(),
+            "eagerAliases" to prefs.eagerAliases().sorted(),
             "apps" to mapOf(
                 "hidden" to prefs.hiddenKeys().filterNot { FullBackup.isPrivateApp(it, serials) },
                 "labels" to prefs.labels().filterKeys { !FullBackup.isPrivateApp(it, serials) },
@@ -213,7 +213,7 @@ class Backup(private val context: Context) {
 
         var aliases = 0
         // An older file has no list: its aliases are normal ones.
-        val aggressive = (root["aggressiveAliases"] as? List<*>)?.mapNotNull { it?.toString() }?.toSet().orEmpty()
+        val eager = (root["eagerAliases"] as? List<*>)?.mapNotNull { it?.toString() }?.toSet().orEmpty()
         (root["aliases"] as? Map<*, *>)?.forEach { (k, v) ->
             val name = k?.toString()
             when {
@@ -222,7 +222,7 @@ class Backup(private val context: Context) {
                 // a screen comes back: it works in the gui style, where that name is no command.
                 name in TtyCommands.ALWAYS_RESERVED -> skipped += "alias $name (built-in command)"
                 else -> {
-                    prefs.setAlias(name, v.toString(), name in aggressive); aliases++
+                    prefs.setAlias(name, v.toString(), name in eager); aliases++
                 }
             }
         }
