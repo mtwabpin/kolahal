@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -112,6 +112,12 @@ import java.time.ZoneId
  * a run for old content) and its picture fetched only while this is true.
  */
 val LocalWidgetsShown = compositionLocalOf { false }
+
+/**
+ * The name of the script whose widget this is, for its pictures: they come only from the hosts its
+ * `@connects` lists ([com.mtwabpin.kolahal.ui.home.LogImages.load]). Null for a built-in widget.
+ */
+val LocalPictureScript = compositionLocalOf<String?> { null }
 
 /**
  * True while some of this card is on screen. The widgets page scrolls, so a card below the fold is
@@ -1099,7 +1105,8 @@ internal fun SourceWidget(
             LocalHiddenParts provides w.hidden,
             LocalShownParts provides w.shown,
             LocalAlbumArt provides w.art,
-            LocalChosenScene provides w.scene
+            LocalChosenScene provides w.scene,
+            LocalPictureScript provides ref?.script
         ) {
             if (ref != null) {
                 ScriptWidget(ref, height, actions, feed)

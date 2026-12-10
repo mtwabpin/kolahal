@@ -1,9 +1,12 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.ui.home.LogImages
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,7 +20,8 @@ import kotlin.concurrent.thread
 
 /**
  * A script's requests go only to the hosts its `@connects` lines list: one to another host, a
- * redirect to one, or a picture on a line stops the run, with the line that says so.
+ * redirect to one, or a picture on a line stops the run, with the line that says so. The pictures
+ * that home fetches later for a saved script's line go only to those hosts too, each hop of them.
  */
 @RunWith(AndroidJUnit4::class)
 class ScriptConnectsRequestsTest {
@@ -109,5 +113,52 @@ class ScriptConnectsRequestsTest {
         assertTrue("$error", error?.message.orEmpty().contains("conntest can't reach pics.example.org"))
         // A link that a person taps isn't.
         assertNull(lua("log('x', nil, { url = 'https://pics.example.org/' })", host("api.example.com")))
+    }
+
+    /** Runs [block] with a saved script named [name] whose code is [code], and deletes it after. */
+    private fun withScript(name: String, code: String, block: () -> Unit) {
+        val scripts = ScriptRepository.get(context)
+        scripts.byName(name)?.let { scripts.delete(it.id) }
+        val script = scripts.create(name, ScriptLang.LUA, code, enabled = false)
+        try {
+            block()
+        } finally {
+            scripts.delete(script.id)
+        }
+    }
+
+    @Test
+    fun aLinesPictureRedirectedToAnUnlistedHostIsNotFetchedFromIt() {
+        TinyServer("HTTP/1.1 302 Found\r\nLocation: http://localhost:PORT/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").use { server ->
+            withScript("connpics", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
+                val url = server.url + "a.png"
+                assertNull(LogImages.load(context, url, 100, script = "connpics"))
+                // Only the first hop, to 127.0.0.1: localhost, on the same port, got no connection.
+                assertEquals(1, server.accepted.get())
+                // The link is not tried again for a while.
+                assertNull(LogImages.load(context, url, 100, script = "connpics"))
+                assertEquals(1, server.accepted.get())
+            }
+        }
+    }
+
+    @Test
+    fun aPictureFromAListedHostIsFetched() {
+        TinyServer().use { server ->
+            withScript("connpics", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })") {
+                // "ok" is no picture, but it was fetched.
+                assertNull(LogImages.load(context, server.url + "b.png", 100, script = "connpics"))
+                assertEquals(1, server.accepted.get())
+            }
+        }
+    }
+
+    @Test
+    fun aPictureOfAScriptThatIsGoneIsNotFetched() {
+        TinyServer().use { server ->
+            ScriptRepository.get(context).byName("connpicsgone")?.let { ScriptRepository.get(context).delete(it.id) }
+            assertNull(LogImages.load(context, server.url + "c.png", 100, script = "connpicsgone"))
+            assertEquals(0, server.accepted.get())
+        }
     }
 }

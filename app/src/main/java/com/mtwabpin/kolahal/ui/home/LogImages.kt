@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:51]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -29,12 +29,14 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.script.Net
+import com.mtwabpin.kolahal.script.PictureReach
 import com.mtwabpin.kolahal.ui.home.LogImages.MAX_BYTES
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -45,6 +47,8 @@ import kotlin.math.sqrt
  * `image` widget. For each picture:
  * - It is downloaded once into the cache directory (at most [MAX_BYTES]). A log line takes http and
  *   https links. A widget's picture is fetched over https only, redirects included.
+ * - A saved script's picture comes only from the hosts its `@connects` lists, redirects included
+ *   ([PictureReach]).
  * - It is decoded off the main thread, no larger than the log shows it, or than its card needs.
  * - It is kept in a small memory cache, so scrolling back does not decode it again.
  *
@@ -124,6 +128,10 @@ object LogImages {
      *   does a redirect to plain http. A widget's picture is fetched so.
      * - A download of more than [maxBytes] gives null: by its Content-Length before it starts, else
      *   when it gets there. Such a link is not downloaded again for a while.
+     * - With [script], the name of the script whose line or widget shows it, each hop goes only to a
+     *   host that script's `@connects` lists ([PictureReach]), redirects included. A hop to another
+     *   host, or a script that is gone, gives null, and the link is not tried again for a while. A
+     *   picture already on disk shows without a check.
      *
      * This blocks. Call it off the main thread, on [loader].
      */
@@ -135,6 +143,7 @@ object LogImages {
         httpsOnly: Boolean = false,
         maxHeightPx: Int = Int.MAX_VALUE,
         maxBytes: Long = MAX_BYTES,
+        script: String? = null,
     ): ImageBitmap? {
         cached(url, widthPx, maxPixels, maxHeightPx)?.let { return it }
         // A link that gave no picture a short while ago is not downloaded again yet.
@@ -152,6 +161,7 @@ object LogImages {
                     maxPixels,
                     httpsOnly,
                     maxBytes,
+                    script,
                 )
             }
         } finally {
@@ -167,8 +177,9 @@ object LogImages {
         maxPixels: Float,
         httpsOnly: Boolean,
         maxBytes: Long,
+        script: String?,
     ): ImageBitmap? {
-        val file = file(context, url, httpsOnly, maxBytes) ?: return null
+        val file = file(context, url, httpsOnly, maxBytes, script) ?: return null
         val bitmap = runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                 val w = info.size.width.toFloat()
@@ -206,7 +217,7 @@ object LogImages {
     private const val NOT_PICTURE_MS = 10 * 60_000L
 
     /**
-     * Links whose download was no picture, or too large, with the time. A link that could not be
+     * Links whose download was no picture, or too large, or went to a host its script doesn't list, with the time. A link that could not be
      * fetched (no network) is not here: it is tried again at once, when the network is back.
      */
     private val notPictures = LruCache<String, Long>(64)
@@ -250,8 +261,12 @@ object LogImages {
      * The cached download of [url], fetching it first if needed. With [httpsOnly], a link that
      * isn't https has no file, and the download stops at a hop that isn't https. A download of more
      * than [maxBytes] stops, and the link is noted in [notPictures].
+     *
+     * With [script], redirects are followed one hop at a time ([Net.follow]), and every hop is
+     * checked first ([PictureReach.check]): the https rule too. A hop that fails the check, or a
+     * script that is gone, gives no file, and the link is noted in [notPictures].
      */
-    private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long): File? {
+    private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long, script: String?): File? {
         val httpUrl = url.toHttpUrlOrNull()
         if (httpsOnly && httpUrl?.isHttps != true) return null
         val dir = File(context.cacheDir, "log-images").apply { mkdirs() }
@@ -262,14 +277,38 @@ object LogImages {
             return file
         }
         if (httpUrl == null) return null
+        // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, so nothing is fetched.
+        val connects = script?.let {
+            runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: run {
+                notPictures.put(url, System.currentTimeMillis())
+                return null
+            }
+        }
         val tmp = File(dir, "$name.${System.nanoTime()}.part")
         var tooLarge = false
+        var refused = false
         val ok = runCatching {
             val request =
                 okhttp3.Request.Builder().url(httpUrl).header("User-Agent", Net.USER_AGENT)
-                    .apply { if (httpsOnly) tag(Net.HopCheck::class.java, httpsHops) }
+                    .apply { if (httpsOnly && connects == null) tag(Net.HopCheck::class.java, httpsHops) }
                     .build()
-            Net.client.newCall(request).execute().use { resp ->
+            val response = if (connects == null) Net.client.newCall(request).execute() else {
+                // No longer than one call may take, redirects included.
+                val ends = System.currentTimeMillis() + Net.CALL_TIMEOUT_MS
+                Net.follow(request, check = { hop ->
+                    try {
+                        PictureReach.check(hop.url, httpsOnly, connects)
+                    } catch (e: PictureReach.Refused) {
+                        refused = true
+                        throw e
+                    }
+                }) { hop ->
+                    val left = ends - System.currentTimeMillis()
+                    if (left <= 0) throw java.io.InterruptedIOException("timeout")
+                    Net.oneHop.newCall(hop).apply { timeout().timeout(left, TimeUnit.MILLISECONDS) }
+                }
+            }
+            response.use { resp ->
                 if (!resp.isSuccessful) return@use false
                 // The length the server gives is checked before anything is downloaded.
                 val fits = resp.body.contentLength() <= maxBytes &&
@@ -286,7 +325,7 @@ object LogImages {
                 fits
             }
         }.getOrDefault(false)
-        if (tooLarge) notPictures.put(url, System.currentTimeMillis())
+        if (tooLarge || refused) notPictures.put(url, System.currentTimeMillis())
         if (!ok || !tmp.renameTo(file)) {
             tmp.delete()
             return file.takeIf { it.exists() }
@@ -336,7 +375,7 @@ internal fun pictureScale(w: Float, h: Float, widthPx: Int, maxHeightPx: Int, ma
  *   shows, at the size it has there. A card that is not in view asks so.
  * - When [enabled] goes back to false, what there is stays: a loaded picture is not dropped.
  * - On a new size, the picture for the old size stays until the new one is decoded. A new link starts over.
- * - [httpsOnly] and [maxBytes]: see [LogImages.load].
+ * - [httpsOnly], [maxBytes] and [script]: see [LogImages.load].
  */
 @Composable
 internal fun rememberWebImage(
@@ -347,6 +386,7 @@ internal fun rememberWebImage(
     httpsOnly: Boolean = false,
     maxHeightPx: Int = Int.MAX_VALUE,
     maxBytes: Long = LogImages.MAX_BYTES,
+    script: String? = null,
 ): Result<ImageBitmap>? {
     val context = LocalContext.current
     var state by remember(url) {
@@ -354,7 +394,7 @@ internal fun rememberWebImage(
             (LogImages.cached(url, widthPx, maxPixels, maxHeightPx)
                 ?: if (enabled) null else LogImages.cachedAny(url))?.let { Result.success(it) })
     }
-    if (enabled) LaunchedEffect(url, widthPx, maxPixels, httpsOnly, maxHeightPx) {
+    if (enabled) LaunchedEffect(url, widthPx, maxPixels, httpsOnly, maxHeightPx, script) {
         val image = LogImages.cached(url, widthPx, maxPixels, maxHeightPx)
             ?: withContext(LogImages.loader) {
                 LogImages.load(
@@ -365,6 +405,7 @@ internal fun rememberWebImage(
                     httpsOnly,
                     maxHeightPx,
                     maxBytes,
+                    script,
                 )
             }
         state =
@@ -382,9 +423,11 @@ internal fun rememberWebImage(
  * - A dim note shows while it loads, or if it cannot be loaded.
  * - A see-through picture whose lines barely show on the log gets a light or a dark backdrop ([pictureBackdrop]).
  * - While home is scrambled, a plain block stands in ([ScrambledPicture]), and nothing is fetched.
+ * - [script]: the name of the saved script that logged the line. Its picture comes only from the hosts
+ *   that script's `@connects` lists ([LogImages.load]). Null for a line typed code logged, which may show any.
  */
 @Composable
-fun LogImage(url: String, modifier: Modifier = Modifier) {
+fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null) {
     if (com.mtwabpin.kolahal.terminal.Scramble.isPicture(url)) return ScrambledPicture(modifier)
     val density = LocalDensity.current
     val maxHeightPx = LocalWindowInfo.current.containerSize.height * 0.75f
@@ -398,7 +441,8 @@ fun LogImage(url: String, modifier: Modifier = Modifier) {
             widthPx,
             LogImages.MAX_PIXELS,
             enabled = true,
-            maxHeightPx = ceil(maxHeightPx).toInt().coerceAtLeast(1)
+            maxHeightPx = ceil(maxHeightPx).toInt().coerceAtLeast(1),
+            script = script,
         )
         val image = state?.getOrNull()
         if (image == null) {

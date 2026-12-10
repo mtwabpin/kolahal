@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:01]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,7 +51,7 @@ private val PICTURE_SHAPE = RoundedCornerShape(12.dp)
  *   log, and the Widgets screen draws real cards too. Neither fetches or decodes anything.
  * - Where the page is not in view, a picture that is already in memory shows. Without one, the
  *   card shows the `alt` text. So no card says "Loading" for ever.
- * - Over https only, redirects included.
+ * - Over https only, and only from hosts its script's `@connects` lists ([LocalPictureScript]), redirects included.
  * - Decoded off the main thread, for the size of its place ([WidgetWords.pictureSize]).
  *
  * The picture is no item for a screen reader. The card's description says its `alt` text
@@ -76,7 +76,8 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 size.widthPx,
                 size.maxPixels,
                 enabled = inView,
-                httpsOnly = true
+                httpsOnly = true,
+                script = LocalPictureScript.current
             )
             val picture = state?.getOrNull()
             if (picture != null) {

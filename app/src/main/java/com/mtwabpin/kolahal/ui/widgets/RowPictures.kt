@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -103,7 +103,8 @@ internal object RowPictures {
  * ([ImageBody], [rememberWebImage]), with that card's rules:
  * - Only while the widgets page is in view ([LocalWidgetsShown]). Out of view, a picture already in
  *   memory shows.
- * - Over https only, redirects included. At most 10 MB, kept on disk with the log's pictures.
+ * - Over https only, and only from hosts its script's `@connects` lists ([LocalPictureScript]), redirects
+ *   included. At most 10 MB, kept on disk with the log's pictures.
  * - Decoded off the main thread, two at a time ([LogImages.loader]), for the size it is drawn at
  *   ([WidgetWords.pictureSize]): never its full size. The decoded picture goes in the cards' memory
  *   cache, which is bounded and let go when memory is short.
@@ -129,7 +130,8 @@ internal fun RowPicture(
         size.widthPx,
         size.maxPixels,
         enabled = LocalWidgetsShown.current,
-        httpsOnly = true
+        httpsOnly = true,
+        script = LocalPictureScript.current
     )
     val picture = state?.getOrNull()
     val color = row.color?.let { colorOf(it) } ?: role

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -649,7 +649,7 @@ fun LogLine(
                                     }
                                 }
                                 // The picture stays in sight under a folded line.
-                                model.image?.let { LogImage(it, Modifier.padding(vertical = 4.dp)) }
+                                model.image?.let { LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script) }
                                 if (buttons.isNotEmpty()) ActionPills(entry, buttons, onAction)
                             }
                         }

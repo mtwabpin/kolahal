@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -175,7 +175,8 @@ private fun PictureInShape(
             size.widthPx,
             size.maxPixels,
             enabled = inView,
-            httpsOnly = true
+            httpsOnly = true,
+            script = LocalPictureScript.current
         )
         val picture = state?.getOrNull()
         val icon = spec.base.icon
