@@ -213,9 +213,10 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   dropping it there asks first. The pages at the sides are drop targets: over one, it is lit with
  *   "Move to" and its name, and a drop moves the widget there, the screen with it, with Undo in the
  *   snackbar. Held there for a moment ([ArrangeFrame.TURN_MS]), the pager turns to that page, which is
- *   then arranged, the widget still held: page after page either way, and onto the card that adds a
- *   page, where a drop does nothing. Let go over the frame, it lands on the page in it. Undo puts
- *   back every page as it was when the widget was lifted.
+ *   then arranged, the widget still held: page after page either way, but never onto the card that
+ *   adds a page. Let go over the frame, it lands on the page in it; over the card that adds a page
+ *   too, at the frame page's edge, where the dashed box shows it. Undo puts back every page as it
+ *   was when the widget was lifted.
  * - The toolbar of one of Kolahal's own widgets sets its look, one tap each. Either kind is resized
  *   by its handles; its settings page has the preset sizes.
  * - The toolbar of one of Kolahal's own widgets has Settings, which opens its settings page
@@ -589,7 +590,7 @@ fun WidgetsScreen(
                 if (dragged == null) null else ArrangeFrame.dropPage(pager.targetPage, heldStep, slots)
             }
         }
-        // Held over a page beside the frame, or the card that adds a page, the widget turns the pager there
+        // Held over a page beside the frame, not the card that adds a page, the widget turns the pager there
         // after a moment ([ArrangeFrame.TURN_MS]): that page is arranged, and the widget stays held. Only
         // once the pager rests: the next turn waits for this one. Moved off first, nothing turns.
         val turnTo by remember(slots) {
@@ -624,7 +625,8 @@ fun WidgetsScreen(
 
         // Let go, a held widget lands: on Remove, Remove asks first; on a page beside the frame, it moves
         // there and the screen goes with it; over the frame, it lands on the page in it where the dashed box
-        // is, from whichever page it came ([Dragged.landing]). Over the card that adds a page nothing moves.
+        // is, from whichever page it came ([Dragged.landing]). Over the card that adds a page it lands the same
+        // way, at the frame page's edge, where the dashed box shows it.
         // Undo puts back every page as it was when it was lifted.
         fun letGo(d: Dragged) {
             haptics.play(Haptic.DROP)
