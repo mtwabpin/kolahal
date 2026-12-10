@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,6 +26,9 @@ class PromptActionsTest {
         /** What instant launch runs: a line for each typed text that should run. */
         var instant: Map<String, String> = emptyMap()
         var aliases: Map<String, String> = emptyMap()
+
+        /** The eager aliases ([PromptActions.Host.eager]), name to expansion. */
+        var eagerAliases: Map<String, String> = emptyMap()
         var preview: LivePreview? = null
         var suggestions: List<Suggestion> = emptyList()
 
@@ -57,6 +60,7 @@ class PromptActionsTest {
 
         override fun runsOnTap(line: String) = false
         override fun abbreviation(word: String) = aliases[word]
+        override fun eager(text: String) = eagerAliases[text]
         override fun livePreview(line: String, asTyped: Boolean): LivePreview? {
             if (asTyped) previewedAsTyped += line
             return preview
@@ -330,5 +334,90 @@ class PromptActionsTest {
     fun theKeyboardKeyAsksForThePrompt() {
         prompt.onKeyBar(KeyBarKey.KBD)
         assertEquals(listOf(UiEvent.FocusPrompt), host.events)
+    }
+
+    /**
+     * An eager alias's name typed as the whole line becomes its expansion at once, the cursor at the end,
+     * by the keyboard or the touch keys; the line then goes on as if typed.
+     */
+    @Test
+    fun anEagerAliasExpandsAsItsNameIsTyped() {
+        host.eagerAliases = mapOf("gg" to "gui ")
+        type("g")
+        assertEquals("g", prompt.input.text)
+        type("g")
+        assertEquals("gui ", prompt.input.text)
+        assertEquals(TextRange(4), prompt.input.selection)
+        assertTrue("the expansion goes on as typed", "gui " in host.asked)
+        type("f")
+        assertEquals("gui f", prompt.input.text)
+
+        prompt.setText("")
+        prompt.insert("g")
+        prompt.insert("g")
+        assertEquals("gui ", prompt.input.text)
+
+        // A keyboard that composes the word types it too.
+        prompt.setText("")
+        prompt.onInputChange(TextFieldValue("gg", TextRange(2), composition = TextRange(0, 2)))
+        assertEquals("gui ", prompt.input.text)
+    }
+
+    /** Only the whole line, typed forward at its end, is the name. */
+    @Test
+    fun anEagerAliasNeedsTheWholeLineTypedAtItsEnd() {
+        host.eagerAliases = mapOf("gg" to "gui ")
+        type("x gg")
+        assertEquals("x gg", prompt.input.text)
+        prompt.setText("g")
+        prompt.onInputChange(TextFieldValue("gg", TextRange(1)))
+        assertEquals("gg", prompt.input.text)
+    }
+
+    /** Pasting the name, recalling it with ↑, picking it as a suggestion or backspacing to it leaves it as it is. */
+    @Test
+    fun onlyTypingSetsOffAnEagerAlias() {
+        host.eagerAliases = mapOf("gg" to "gui ")
+        prompt.onInputChange(TextFieldValue("gg", TextRange(2)))
+        assertEquals("pasted", "gg", prompt.input.text)
+
+        prompt.setText("")
+        prompt.history = listOf("gg")
+        prompt.historyUp()
+        assertEquals("recalled", "gg", prompt.input.text)
+
+        prompt.setText("")
+        host.suggestions = listOf(Suggestion.Completion("gg", "gg"))
+        prompt.complete()
+        assertEquals("taken with Tab", "gg", prompt.input.text)
+        prompt.setText("")
+        prompt.onSuggestion(Suggestion.Completion("gg", "gg"))
+        assertEquals("tapped", "gg", prompt.input.text)
+
+        prompt.setText("ggg")
+        prompt.onInputChange(TextFieldValue("gg", TextRange(2)))
+        assertEquals("backspaced on the keyboard", "gg", prompt.input.text)
+        prompt.setText("ggg")
+        prompt.onKeyBar(KeyBarKey.BKSP)
+        assertEquals("backspaced on the key bar", "gg", prompt.input.text)
+        assertTrue(host.queued.isEmpty())
+    }
+
+    /** An eager alias's expansion never sets off another one. */
+    @Test
+    fun eagerAliasesDontChain() {
+        host.eagerAliases = mapOf("gg" to "hh", "hh" to "echo chained")
+        type("gg")
+        assertEquals("hh", prompt.input.text)
+    }
+
+    /** A closing RET presses Enter: the rest runs, and the prompt empties. */
+    @Test
+    fun aClosingRetPressesEnter() {
+        host.eagerAliases = mapOf("rr" to "echo hi RET")
+        type("rr")
+        assertEquals("", prompt.input.text)
+        host.drain()
+        assertEquals(listOf("echo hi"), host.ran)
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -44,6 +44,7 @@ class BackupAndLibraryTest {
     @After
     fun tearDown() {
         prefs.setAlias("bk", null)
+        prefs.setAlias("bk2", null)
         listOf("bktest", "bknew").forEach { n -> scripts.byName(n)?.let { scripts.delete(it.id) } }
         // What the round trip adds, also when it fails half way.
         val todos = com.mtwabpin.kolahal.productivity.TodoStore.get(context)
@@ -342,6 +343,58 @@ class BackupAndLibraryTest {
         assertEquals("interval below the minimum is clamped", 15, imported.intervalMin)
         assertEquals(30, scripts.byName("bktest")!!.intervalMin)
         file.delete()
+    }
+
+    /** Which aliases are eager is kept beside them: set again without the flag, or removed, one isn't. */
+    @Test
+    fun eagerAliasesAreStoredAndCleared() {
+        prefs.setAlias("bk", "gui ", eager = true)
+        assertTrue(prefs.isEager("bk"))
+        assertTrue("bk" in prefs.eagerAliases())
+        assertNull("the flags aren't an alias", prefs.aliases()[AppPrefs.EAGER])
+        prefs.setAlias("bk", "gui ")
+        assertFalse(prefs.isEager("bk"))
+        assertEquals("gui ", prefs.alias("bk"))
+        prefs.setAlias("bk", "gui ", eager = true)
+        prefs.setAlias("bk", null)
+        assertFalse(prefs.isEager("bk"))
+        assertNull(prefs.alias("bk"))
+        // No alias takes the flags' key.
+        prefs.setAlias(AppPrefs.EAGER, "echo x")
+        assertNull(prefs.alias(AppPrefs.EAGER))
+    }
+
+    /** A backup lists the eager aliases under "eagerAliases"; an older file without the list brings normal ones. */
+    @Test
+    fun eagerAliasesTravelInBackups() {
+        prefs.setAlias("bk", "gui ", eager = true)
+        prefs.setAlias("bk2", "echo two")
+        val file = File(context.cacheDir, "kolahal-backup-eager-test.json")
+        val uri = Uri.fromFile(file)
+        try {
+            Backup(context).export(uri)
+            val root = org.json.JSONObject(file.readText())
+            val eager = root.getJSONArray("eagerAliases").let { a -> (0 until a.length()).map(a::getString) }
+            assertTrue(eager.toString(), "bk" in eager)
+            assertFalse(eager.toString(), "bk2" in eager)
+            assertEquals("gui ", root.getJSONObject("aliases").getString("bk"))
+
+            prefs.setAlias("bk", null)
+            prefs.setAlias("bk2", null)
+            Backup(context).import(uri)
+            assertEquals("gui ", prefs.alias("bk"))
+            assertTrue(prefs.isEager("bk"))
+            assertEquals("echo two", prefs.alias("bk2"))
+            assertFalse(prefs.isEager("bk2"))
+
+            prefs.setAlias("bk", null)
+            file.writeText("""{"kolahal":3,"aliases":{"bk":"gui "}}""")
+            Backup(context).import(uri)
+            assertEquals("gui ", prefs.alias("bk"))
+            assertFalse(prefs.isEager("bk"))
+        } finally {
+            file.delete()
+        }
     }
 
     /** A restored feed item keeps only a web link: `feed open` opens it as given. */

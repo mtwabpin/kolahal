@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.terminal.commands.Aliases.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** How a line expands through aliases, and what an `alias …` line asks for. */
@@ -73,5 +75,80 @@ class AliasesTest {
             Request.Define("m", "open maps"),
             Aliases.parse("m extra = open maps", reserved)
         )
+    }
+
+    /** `--eager` at the end of the line, or right after `alias`, marks it eager and isn't part of the expansion. */
+    @Test
+    fun eagerAtTheEndOrRightAfterAlias() {
+        assertEquals(Request.Define("gg", "gui ", eager = true), Aliases.parse("gg = 'gui ' --eager", reserved))
+        assertEquals(Request.Define("gg", "gui ", eager = true), Aliases.parse("--eager gg = 'gui '", reserved))
+        assertEquals(Request.Define("rr", "restart RET", eager = true), Aliases.parse("rr = restart RET --eager", reserved))
+        assertEquals(Request.Define("m", "open maps", eager = false), Aliases.parse("m = open maps", reserved))
+        // In quotes, it is part of the expansion.
+        assertEquals(Request.Define("x", "echo --eager"), Aliases.parse("x = 'echo --eager'", reserved))
+        // Alone it names nothing.
+        assertEquals(Request.Usage, Aliases.parse("--eager", reserved))
+        assertEquals(Request.Usage, Aliases.parse("gg = --eager", reserved))
+    }
+
+    /** Quotes around the whole expansion keep it as written, spaces too; without them it is trimmed. */
+    @Test
+    fun quotesKeepSpaces() {
+        assertEquals(Request.Define("gg", "gui "), Aliases.parse("gg = 'gui '", reserved))
+        assertEquals(Request.Define("s", "  two  spaces  "), Aliases.parse("s = \"  two  spaces  \"", reserved))
+        assertEquals(Request.Define("s", "two  spaces"), Aliases.parse("s =   two  spaces   ", reserved))
+    }
+
+    /** A closing RET presses Enter after the rest is in the prompt; RET anywhere else is text. */
+    @Test
+    fun typedStripsAClosingRet() {
+        assertEquals("restart" to true, Aliases.typed("restart RET"))
+        assertEquals("" to true, Aliases.typed("RET"))
+        assertEquals("gui " to false, Aliases.typed("gui "))
+        assertEquals("echo RET hi" to false, Aliases.typed("echo RET hi"))
+        assertEquals("echo RETURN" to false, Aliases.typed("echo RETURN"))
+        assertEquals("echoRET" to false, Aliases.typed("echoRET"))
+        assertEquals("echo ret" to false, Aliases.typed("echo ret"))
+    }
+
+    /** One edit from --eager and starting with e is a misspelling; any other `--word` is part of the expansion. */
+    @Test
+    fun misspeltEager() {
+        for (word in listOf("--eagr", "--eagre", "--EAGER", "--eagerr", "--eaget")) assertTrue(word, Aliases.misspelt(word))
+        for (word in listOf("--eager", "--all", "--pager", "--ear", "--aggressive", "eagr", "-eagr")) assertFalse(word, Aliases.misspelt(word))
+        assertEquals(Request.UnknownOption("--eagr"), Aliases.parse("x = ls --eagr", reserved))
+        assertEquals(Request.UnknownOption("--eagre"), Aliases.parse("--eagre x = ls", reserved))
+        assertEquals(Request.UnknownOption("--EAGER"), Aliases.parse("x = ls --EAGER", reserved))
+        assertEquals(Request.Define("la", "ls --all"), Aliases.parse("la = ls --all", reserved))
+        assertEquals(Request.Define("p", "less --pager"), Aliases.parse("p = less --pager", reserved))
+        assertEquals(Request.Define("e", "echo --ear"), Aliases.parse("e = echo --ear", reserved))
+        assertEquals(Request.Define("a", "echo --aggressive"), Aliases.parse("a = echo --aggressive", reserved))
+        // Quoted, a misspelling is text.
+        assertEquals(Request.Define("x", "ls --eagr"), Aliases.parse("x = 'ls --eagr'", reserved))
+    }
+
+    /** An alias may not lead back to itself through others; one that starts with its own name may. */
+    @Test
+    fun loopsAreRefused() {
+        fun parse(line: String, vararg aliases: Pair<String, String>) = Aliases.parse(line, reserved, aliases.toMap()::get)
+        assertEquals(Request.Loop("a", "b"), parse("a = b x", "b" to "a"))
+        assertEquals(Request.Loop("a", "b"), parse("a = b", "b" to "c y", "c" to "a"))
+        assertEquals(Request.Loop("a", "b"), parse("a = b|grep x", "b" to "a"))
+        assertEquals(Request.Define("ls", "ls -a"), parse("ls = ls -a"))
+        assertEquals(Request.Define("a", "b"), parse("a = b", "b" to "echo hi"))
+        // Through a built-in the chain stops: it isn't expanded.
+        assertEquals(Request.Define("a", "echo a"), parse("a = echo a", "echo" to "a"))
+        assertEquals(Request.Loop("a", "b"), Aliases.define("a", "b", true, reserved, mapOf("b" to "a")::get))
+    }
+
+    /** How `alias` lists one: (eager) after an eager one, and an expansion that starts or ends with a space in quotes. */
+    @Test
+    fun listings() {
+        assertEquals("gg = 'gui '  (eager)", Aliases.shown("gg", "gui ", true))
+        assertEquals("m = open maps", Aliases.shown("m", "open maps", false))
+        assertEquals("rr = restart RET  (eager)", Aliases.shown("rr", "restart RET", true))
+        assertEquals("q = \" it's\"", Aliases.shown("q", " it's", false))
+        assertEquals("open maps", Aliases.quotedIfSpaced("open maps"))
+        assertEquals("' x'", Aliases.quotedIfSpaced(" x"))
     }
 }

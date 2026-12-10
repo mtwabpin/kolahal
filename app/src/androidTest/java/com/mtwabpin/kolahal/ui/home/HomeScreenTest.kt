@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:47]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeDown
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
@@ -456,6 +458,38 @@ class HomeScreenTest {
         val notifications = compose.onNodeWithText("Notifications").getUnclippedBoundsInRoot()
         val settings = compose.onNodeWithText("Settings").getUnclippedBoundsInRoot()
         assertTrue("Settings at ${settings.top}, Notifications at ${notifications.top}", settings.top > notifications.top)
+    }
+
+    /**
+     * An eager alias's name typed at the prompt, a key at a time, becomes what it stands for; one that
+     * ends in RET runs it at once.
+     */
+    @Test
+    fun anEagerAliasTypedAtThePromptExpandsOrRuns() {
+        val logs = LogRepository.get(app)
+        val prefs = AppPrefs.get(app)
+        // Nothing runs on its own while the names are typed.
+        config.set(Keys.LAUNCH_INSTANT, "off")
+        prefs.setAlias("zqg", "echo eager ", eager = true)
+        prefs.setAlias("zqr", "echo hi RET", eager = true)
+        try {
+            val vm = show(360.dp, 700.dp)
+            val prompt = compose.onNodeWithTag("prompt")
+            "zqg".forEach { prompt.performTextInput(it.toString()) }
+            compose.runOnIdle {
+                assertEquals("echo eager ", vm.input.text)
+                assertEquals(TextRange(11), vm.input.selection)
+            }
+
+            compose.runOnIdle { vm.onInputChange(TextFieldValue("")) }
+            "zqr".forEach { prompt.performTextInput(it.toString()) }
+            compose.waitUntil(5_000) { logs.recent(50, afterId = lines.start).any { it.text == "hi" } }
+            assertTrue(logs.recent(50, afterId = lines.start).any { it.kind == LogKind.COMMAND && it.text == "echo hi" })
+            compose.runOnIdle { assertEquals("", vm.input.text) }
+        } finally {
+            prefs.setAlias("zqg", null)
+            prefs.setAlias("zqr", null)
+        }
     }
 
     /** A tap on a quick action runs it and closes the sheet: Unlocks this week runs `unlocks 7`. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -166,8 +166,8 @@ class TtyCommandsTest {
         // The gui style: no command is called clock, so the app opens as soon as it is the only match.
         assertEquals(Target.App("Clock"), target("clock", listOf("Clock"), guiCommands, tty = false))
         assertEquals(Target.App("Topaz"), target("top", listOf("Topaz"), guiCommands, tty = false))
-        // An alias named after a screen is the user's own word there.
-        assertEquals(Target.Command("boot"), target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch"), tty = false))
+        // An alias named after a screen is the user's own word there: typed, it waits for a space or Enter, as any alias does.
+        assertNull(target("boot", emptyList(), guiCommands, aliases = mapOf("boot" to "fetch"), tty = false))
         // `tty` is offered to nobody in the gui style: no prefix of it stands in an app's way.
         assertFalse("tty" in guiCommands)
     }

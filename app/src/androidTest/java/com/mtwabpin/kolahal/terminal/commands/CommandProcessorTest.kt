@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-10 Thu 14:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -118,6 +118,40 @@ class CommandProcessorTest {
         // A script secret's value never shows in the prompt.
         prefs.setAlias("tsec", "script secret cptest KEY value")
         assertEquals(null, processor.abbreviation("tsec"))
+    }
+
+    /**
+     * `--eager` marks an alias eager: `alias` lists it with (eager), and the prompt gets its expansion as
+     * written. A misspelt flag and a loop are refused; set again without the flag, it is a normal one.
+     */
+    @Test
+    fun eagerAliases() {
+        val processor = commands.processor
+        run("alias tt = 'gui ' --eager")
+        assertEquals(listOf("tt = 'gui '  (eager)"), run("alias tt"))
+        assertEquals("gui ", processor.eager("tt"))
+        assertEquals("gui ", processor.eager("TT"))
+        run("alias --eager t2 = restart RET")
+        assertEquals("restart RET", processor.eager("t2"))
+
+        assertEquals(listOf("alias: unknown option --eagr\nDid you mean --eager?"), run("alias t2 = ls --eagr"))
+        assertEquals("restart RET", prefs.alias("t2"))
+        // Other `--` words are part of the expansion, and without the flag the alias is a normal one.
+        run("alias tt = ls --all")
+        assertEquals(listOf("tt = ls --all"), run("alias tt"))
+        assertEquals(null, processor.eager("tt"))
+
+        run("alias tt = tself x")
+        assertEquals(
+            listOf("'tself' would lead back to itself through 'tt'\nAn alias can't go in a circle"),
+            run("alias tself = tt"),
+        )
+        assertEquals(null, prefs.alias("tself"))
+        assertEquals(null, processor.eager("tt"))
+
+        // A script secret's value never shows in the prompt.
+        prefs.setAlias("tsec", "script secret cptest KEY value", eager = true)
+        assertEquals(null, processor.eager("tsec"))
     }
 
     @Test
