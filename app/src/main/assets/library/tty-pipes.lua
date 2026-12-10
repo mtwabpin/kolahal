@@ -1,5 +1,5 @@
 -- @title Pipes
--- @desc Pipes grow across the whole screen and turn at random, as pipes draws them, written as a script
+-- @desc Pipes grow across the whole screen and turn at random, as pipes draws them, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

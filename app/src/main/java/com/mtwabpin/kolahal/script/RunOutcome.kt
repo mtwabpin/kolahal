@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -64,9 +64,9 @@ internal fun runOutcome(
         // A switch the user turned off stopped the run. Say which one, with a tap to allow it.
         val off = ScriptAccess.label(stop.item).lowercase()
         return RunOutcome(
-            "$name: $off is off for this script\nTap to allow it",
+            "$name: $off is off for this plugin\nTap to allow it",
             "stopped: $off off",
-            mapOf(LogContext.RUN to "script allow $name ${stop.item}"),
+            mapOf(LogContext.RUN to "plugin allow $name ${stop.item}"),
             switchOff = true,
         )
     }

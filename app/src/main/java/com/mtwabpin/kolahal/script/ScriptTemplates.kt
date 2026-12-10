@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,7 +35,7 @@ object ScriptTemplates {
 
     fun forLang(lang: ScriptLang, name: String): String = when (lang) {
         ScriptLang.LUA -> """
-            -- $name.lua — runs on its timer in the :script process.
+            -- $name.lua — runs on its timer in the plugin process.
             -- API: log(title, body, ctx)  notify(title, body, ctx)  http.get(url)  rss.fresh(url)
             --      rss.fetch(url)  store.get(k)  store.set(k, v)  json.encode(v)  json.decode(s)
             -- @connects hnrss.org
@@ -51,7 +51,7 @@ object ScriptTemplates {
         """.trimIndent()
 
         ScriptLang.JS -> """
-            // $name.js — runs on its timer in the :script process. Top-level await works.
+            // $name.js — runs on its timer in the plugin process. Top-level await works.
             // API: log(title, body, ctx)  notify(title, body, ctx)  await http.get(url)  await rss.fresh(url)
             //      await rss.fetch(url)  store.get(k)  store.set(k, v)  JSON.*
             // @connects hnrss.org

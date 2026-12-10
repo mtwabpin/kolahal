@@ -1,4 +1,4 @@
-### Script: a widget you tap (Lua)
+### Plugin: a widget you tap (Lua)
 
 Saved as `water`; place it with `widget add`.
 
@@ -30,7 +30,7 @@ widget.show{
 }
 ```
 
-### Script: a command with arguments (Lua)
+### Plugin: a command with arguments (Lua)
 
 Saved as `stars`; `stars neovim/neovim` logs the numbers. Asks for internet.
 
@@ -52,9 +52,9 @@ log(d.full_name, fmt.stats({
 }), { url = d.html_url })
 ```
 
-### Script: a timer that notifies (JavaScript)
+### Plugin: a timer that notifies (JavaScript)
 
-Saved as `releases.js`; then `script notify releases on`, and `script pin releases` for its status line. Asks for internet.
+Saved as `releases.js`; then `plugin notify releases on`, and `plugin pin releases` for its status line. Asks for internet.
 
 ```js
 // @title Releases

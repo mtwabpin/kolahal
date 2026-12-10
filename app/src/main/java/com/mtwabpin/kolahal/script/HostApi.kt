@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -136,7 +136,7 @@ class HostApi(
     /** Stops the run as its timeout would. Lua's guards don't let a script catch this message. */
     private fun timedOut(): Nothing {
         stopForTimeout()
-        throw IllegalStateException("script timed out after ${timeoutS}s")
+        throw IllegalStateException("plugin timed out after ${timeoutS}s")
     }
 
     /**
@@ -211,7 +211,7 @@ class HostApi(
      */
     internal fun may(what: String, call: String): Boolean {
         val g = grants ?: return true
-        if (what !in g.declared) throw IllegalStateException("$call needs `@uses $what`\nAdd it at the top of the script")
+        if (what !in g.declared) throw IllegalStateException("$call needs `@uses $what`\nAdd it at the top of the plugin")
         if (!g.allows(what) && what in g.undecided) undecided += what
         return g.allows(what)
     }
@@ -550,7 +550,7 @@ class HostApi(
         flush() // show what was logged before a slow request
         // Don't return a made-up empty response: a script would take it for real data.
         if (grants != null && !grants.allows(ScriptAccess.INTERNET)) {
-            deny(ScriptAccess.INTERNET, "internet is off for this script")
+            deny(ScriptAccess.INTERNET, "internet is off for this plugin")
         }
         // A script names the site, not the server it lives on. A Host header of its own could send a request
         // (and a secret meant for the site) to another site behind the same address.
@@ -715,7 +715,7 @@ class HostApi(
         effects++
         flush()
         if (scriptId == null) {
-            log("status() only works in saved scripts", "It is keyed by the script's name")
+            log("status() only works in saved plugins", "It is keyed by the plugin's name")
             return
         }
         val unknown = opts?.keys?.map { it.toString() }?.filter { it !in STATUS_OPTIONS }.orEmpty()
@@ -766,14 +766,14 @@ class HostApi(
         live()
         effects++
         if (scriptId == null) {
-            log("shader.give() only works in saved scripts (it is keyed by script name)")
+            log("shader.give() only works in saved plugins (it is keyed by plugin name)")
             return
         }
         val key = name.trim().lowercase()
-        check(key in gives) { "shader.give needs `@gives $key`\nAdd it at the top of the script" }
+        check(key in gives) { "shader.give needs `@gives $key`\nAdd it at the top of the plugin" }
         val text = ShaderValues.clean(value)
         // Home shows it in a shader's details, so it must never hold a secret.
-        require(text == null || redact(text) == text) { "shader.give refused the value\nIt contains one of this script's secrets" }
+        require(text == null || redact(text) == text) { "shader.give refused the value\nIt contains one of this plugin's secrets" }
         if (gaveValues >= MAX_GIVES_PER_RUN) return
         if (ShaderValues.give(context, scriptName, key, text)) gaveValues++
     }
@@ -898,12 +898,12 @@ class HostApi(
      */
     private fun widgetLine(call: String): ScriptMeta.Widget? {
         if (scriptId == null) {
-            log("$call() only works in saved scripts", "It is keyed by the script's name")
+            log("$call() only works in saved plugins", "It is keyed by the plugin's name")
             return null
         }
         return widget
             ?: throw IllegalStateException(
-                widgetIssue ?: "$call needs `@widget <kind>`\nAdd it at the top of the script"
+                widgetIssue ?: "$call needs `@widget <kind>`\nAdd it at the top of the plugin"
             )
     }
 
@@ -932,7 +932,7 @@ class HostApi(
         )
         if (grants != null && !grants.allows(ScriptAccess.INTERNET)) deny(
             ScriptAccess.INTERNET,
-            "internet is off for this script"
+            "internet is off for this plugin"
         )
         // This throws for a link that carries a secret to a site its @secret line doesn't name.
         val web =
@@ -977,10 +977,10 @@ class HostApi(
         if (!may(ScreenSession.USES, "tty.screen")) {
             // Not decided yet: the run goes on without its screen, and the worker asks to allow it.
             if (ScreenSession.USES in undecided) return
-            deny(ScreenSession.USES, "tty.screen: full screen is off for this script")
+            deny(ScreenSession.USES, "tty.screen: full screen is off for this plugin")
         }
-        check(interactive) { "tty.screen only opens when you start the script\nNot on a timer or an event" }
-        check(!byScript) { "tty.screen only opens when you start the script\nNot when another script starts it" }
+        check(interactive) { "tty.screen only opens when you start the plugin\nNot on a timer or an event" }
+        check(!byScript) { "tty.screen only opens when you start the plugin\nNot when another plugin starts it" }
         check(screens) { "tty.screen needs `@uses tty`\nTyped code that says tty.screen can open it too" }
         check(screen == null) { "tty.screen: a run opens one screen" }
         screen = ScreenSession(
@@ -1032,7 +1032,7 @@ class HostApi(
         // A clip goes to Android in one transaction. A huge clip would make it fail, and the process with it.
         require(text.length <= MAX_CLIP) { "clipboard.set: text over ${MAX_CLIP / 1000}K characters" }
         // Keyboards keep clipboard history, and Android shows a preview, so never copy a secret.
-        require(redact(text) == text) { "clipboard.set refused the text\nIt contains one of this script's secrets" }
+        require(redact(text) == text) { "clipboard.set refused the text\nIt contains one of this plugin's secrets" }
         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             runCatching {
@@ -1226,11 +1226,11 @@ class HostApi(
         // Commands (and through them, other scripts) are only for scripts that declare them and are allowed them.
         if (!may("commands", "launcher.run")) return false
         if (!interactive) {
-            logError("launcher.run didn't run the command\nIt works only when the script is run from the prompt")
+            logError("launcher.run didn't run the command\nIt works only when the plugin is run from the prompt")
             return false
         }
         if (byScript) {
-            logError("launcher.run didn't run the command\nIt doesn't work in a script another script started")
+            logError("launcher.run didn't run the command\nIt doesn't work in a plugin another plugin started")
             return false
         }
         // Each command of a `&&` line counts, and each is checked below as if sent alone.
@@ -1243,7 +1243,7 @@ class HostApi(
         }
         // A command goes to the terminal, its log and its history, and on to apps and sites. So it must never hold a secret.
         if (redact(command) != command) {
-            logError("launcher.run refused a command\nIt contains one of this script's secrets")
+            logError("launcher.run refused a command\nIt contains one of this plugin's secrets")
             return false
         }
         // State-changing commands (clear, uninstall, notifs clear, config, …) stay with the user. Home checks
@@ -1259,14 +1259,14 @@ class HostApi(
                 com.mtwabpin.kolahal.commands.InstantRun.canonical(part.substringBefore(' '))
             // A search or a place sends its words to a site through another app, so it needs the internet.
             if (verb in WEB_COMMANDS) {
-                logError("launcher.run refused '$verb'\nIt sends text to a website\nThis script has no internet access")
+                logError("launcher.run refused '$verb'\nIt sends text to a website\nThis plugin has no internet access")
                 return false
             }
             // A `@command` script runs with its own switches, so it could pass them on itself: with a
             // request, or with a picture that home fetches for its line or widget.
             val other = ScriptRepository.get(context).byName(verb)
             if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.makesRequests(other.code)) {
-                logError("launcher.run refused '$verb'\nIt goes online\nThis script has no internet access")
+                logError("launcher.run refused '$verb'\nIt goes online\nThis plugin has no internet access")
                 return false
             }
         }
@@ -1294,7 +1294,7 @@ class HostApi(
         val link = WebOpen.address(url, ::redact)
         if (grants != null && !grants.allows(ScriptAccess.INTERNET)) deny(
             ScriptAccess.INTERNET,
-            "internet is off for this script"
+            "internet is off for this plugin"
         )
         when (val turn = webOpens.next(holdsSecret = redact(link) != link)) {
             is WebOpen.Turn.Refused -> {
@@ -1356,7 +1356,7 @@ class HostApi(
     fun storeSet(key: String, value: String?) {
         live()
         // A store goes into backups, so it must never hold a secret.
-        require(redact(key) == key && (value == null || redact(value) == value)) { "store.set refused the key or value\nIt contains one of this script's secrets" }
+        require(redact(key) == key && (value == null || redact(value) == value)) { "store.set refused the key or value\nIt contains one of this plugin's secrets" }
         store.set(key, value)
     }
 

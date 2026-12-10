@@ -33,7 +33,7 @@ const line = (argline || "").trim();
 // The default city was saved with --default before it was an option.
 const setDefault = line.match(/^--default\s+(.+)$/);
 if (setDefault) {
-  return log(fmt.color("muted", `The default city is an option now: script set forecast city ${setDefault[1].trim()}`));
+  return log(fmt.color("muted", `The default city is an option now: plugin set forecast city ${setDefault[1].trim()}`));
 }
 
 // A city saved with --default still counts until the option is set.

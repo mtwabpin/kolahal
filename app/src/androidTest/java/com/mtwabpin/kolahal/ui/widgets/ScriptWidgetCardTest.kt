@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:10]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1609,7 +1609,7 @@ class ScriptWidgetCardTest {
     @Test
     fun aRunStoppedByASwitchLeadsToScripts() {
         val asked = Asked()
-        val off = "internet is off for this script\nTap to allow it"
+        val off = "internet is off for this plugin\nTap to allow it"
         val plain = kept("switch", WidgetSpec.Stat(WidgetBase(title = "Weather"), "24"))
         val linked = kept(
             "switch-link",
@@ -1635,7 +1635,7 @@ class ScriptWidgetCardTest {
         draws(linked, "9")
         draws(failed, "25")
         // The card still says what is off.
-        draws(empty, "$empty: internet is off for this script")
+        draws(empty, "$empty: internet is off for this plugin")
         compose.onNode(inCard(plain) and hasClickLabel("open scripts")).performClick()
         compose.onNode(inCard(empty) and hasClickLabel("open scripts")).performClick()
         compose.onNode(inCard(linked) and hasClickLabel("open the project")).performClick()

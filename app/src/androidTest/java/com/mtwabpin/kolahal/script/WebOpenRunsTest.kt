@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 10:03]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,7 +141,7 @@ class WebOpenRunsTest {
                 assertEquals(lang.name, 1, lines.count { it.text == "webopen false" })
                 assertEquals(
                     lang.name,
-                    listOf("web.open didn't open the link\nIt works only when you start the script"),
+                    listOf("web.open didn't open the link\nIt works only when you start the plugin"),
                     lines.filter { it.kind == LogKind.ERROR }.map { it.text })
             }
         }

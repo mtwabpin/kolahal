@@ -8,7 +8,7 @@
 // @tags template, javascript
 // @requires 0.4.1
 //
-// The same building blocks as the Lua templates, in JavaScript (QuickJS). The script runs inside an
+// The same building blocks as the Lua templates, in JavaScript (QuickJS). The plugin runs inside an
 // async function: `await` the http and rss calls, and `return` to stop early. Try `template-js`,
 // then `template-js Lua (programming language)`. Talks to: en.wikipedia.org. template-fetch does the
 // same in Lua; every other template has a JavaScript version too (template-command-js, …).

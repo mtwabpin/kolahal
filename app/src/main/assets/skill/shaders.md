@@ -97,7 +97,7 @@ uniform float shape;
 | `unlocks.d1` … `unlocks.d7` | each of the last 7 days' unlocks, `d7` today, 0 to 1 (1: the busiest day) |
 | `screen.d1` … `screen.d7` | the same for screen time |
 | `screen.h1` … `screen.h8` | each three hours of today from midnight, 0 to 1: how much the screen was on |
-| `<script>.<name>` | a value a script gives with `shader.give` (`weather.rain`) |
+| `<plugin>.<name>` | a value a plugin gives with `shader.give` (`weather.rain`) |
 
 Screen time and `away` need usage access (`allow usage`).
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -260,8 +260,8 @@ class ScriptScreenHomeTest {
     fun anotherScriptOpensNone() {
         val vm = show()
         val s = script("sent", ScriptLang.LUA, life)
-        refuses(vm, "Not when another script starts it") { vm.runCommand(s.name, byScript = true) }
-        refuses(vm, "Not when another script starts it") {
+        refuses(vm, "Not when another plugin starts it") { vm.runCommand(s.name, byScript = true) }
+        refuses(vm, "Not when another plugin starts it") {
             ScriptScheduler.sentByScript { ScriptScheduler.eval(app, ScriptLang.LUA, "tty.screen{ start = function(g) end }") }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:34]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -117,7 +117,7 @@ class LogMessageFormTest {
         // Values, and a dash inside a sentence.
         for (ok in listOf(
             "Timer § — §", "§ § — §", "§ new — §", " - ", "Use lowercase letters, digits, - and _, up to 40",
-            "Invalid script name\nUse lowercase letters, digits, - and _, up to 40",
+            "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40",
         )) assertFalse(ok, joinsWithADash(ok))
         // A hint, or a second sentence, after the dash.
         for (bad in listOf(

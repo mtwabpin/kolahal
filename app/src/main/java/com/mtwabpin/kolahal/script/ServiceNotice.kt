@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -55,7 +55,7 @@ class ServiceNotice private constructor(
     ) + if (reachesNone) listOf(Line(Kind.SENT, LISTS_NONE)) else listOf(
         Line(Kind.NOT_MADE_BY, "Kolahal isn't made by or connected to $name."),
         Line(Kind.SHOWS, "What it shows comes from $name. It may be wrong or out of date: check anything important elsewhere."),
-        Line(Kind.SENT, "What you type into this script is sent to $name, under ${if (named) "its" else "their"} terms and privacy policy."),
+        Line(Kind.SENT, "What you type into this plugin is sent to $name, under ${if (named) "its" else "their"} terms and privacy policy."),
     )
 
     /** Its `@terms` address, or null. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 18:53]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -478,7 +478,7 @@ class LibraryScriptsTest {
             assertEquals(file, "Hello, Ada Lovelace!", titles.first())
             assertEquals(file, "You gave 2 words", lines().first().ctx.body?.let(StyledText::plain))
             // The returned "It's 10:42" is the run's result: this test runs the code, without logging it.
-            assertEquals("$file: $titles", "The scripting guide", titles.last())
+            assertEquals("$file: $titles", "The plugins guide", titles.last())
         }
     }
 
@@ -2069,7 +2069,7 @@ class LibraryScriptsTest {
         run("quick-toggles.lua", "wifi", before = standIns)
         assertEquals(
             Triple(
-                "Usage: script run quick-toggles [dnd|work]",
+                "Usage: plugin run quick-toggles [dnd|work]",
                 null,
                 StyledText.ColorRole.MUTED
             ), only()

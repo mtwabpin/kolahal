@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -11,7 +11,7 @@ class WidgetStatesTest {
     /** A run that a switch stopped is noted with its error, so the card can lead to the Scripts screen. */
     @Test
     fun aSwitchThatStoppedTheRunIsKeptWithItsError() {
-        val error = "weather: internet is off for this script\nTap to allow it"
+        val error = "weather: internet is off for this plugin\nTap to allow it"
         val text = WidgetStates.encodeMeta(5, 7, error, off = true)
         assertEquals(WidgetStates.Meta(5, 7, error, off = true), WidgetStates.parseMeta(text))
         // Any other failure, and a run that worked, say nothing of a switch.

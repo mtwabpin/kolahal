@@ -49,7 +49,7 @@ local line = trim(argline or "")
 -- The default city was saved with --default before it was an option.
 local saved = line:match("^%-%-default%s+(.+)$")
 if saved then
-  return log(fmt.color("muted", "The default city is an option now: script set weather city " .. trim(saved)))
+  return log(fmt.color("muted", "The default city is an option now: plugin set weather city " .. trim(saved)))
 end
 
 local city = line

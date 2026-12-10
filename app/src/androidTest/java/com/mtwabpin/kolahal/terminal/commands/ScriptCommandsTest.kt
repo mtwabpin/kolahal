@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:00]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -251,7 +251,7 @@ class ScriptCommandsTest {
      */
     @Test
     fun theInternetWithPrivateDataIsSaidWhereItIsGiven() {
-        val pair = "\nIt can read your clipboard and use the internet\nOnly allow both for a script you trust"
+        val pair = "\nIt can read your clipboard and use the internet\nOnly allow both for a plugin you trust"
         val s = create("pair", "-- @uses clipboard\nlocal r = http.get('https://example.com')", enabled = false)
         // A timer switches it on without allowing what it declares: the line that asks says what allowing it means.
         assertEquals(
@@ -343,7 +343,7 @@ class ScriptCommandsTest {
             "unlock"
         )) assertTrue("$item: $listed", listed.any { it.startsWith(item) })
         // The internet together with the clipboard: said under the first line.
-        val pair = "\nIt can read your clipboard and use the internet\nOnly allow both for a script you trust"
+        val pair = "\nIt can read your clipboard and use the internet\nOnly allow both for a plugin you trust"
         assertTrue(listed.first(), listed.first().endsWith("changes one$pair"))
         assertEquals(listOf("${s.name}: clipboard off"), run("script deny ${s.name} clipboard"))
         assertFalse(run("script access ${s.name}").first().endsWith(pair))
@@ -388,7 +388,7 @@ class ScriptCommandsTest {
             listOf("${s.name} already has that name"),
             run("script mv ${s.name} ${s.name}")
         )
-        assertTrue(run("script mv ${s.name} Bad!").single().startsWith("Invalid script name\n"))
+        assertTrue(run("script mv ${s.name} Bad!").single().startsWith("Invalid plugin name\n"))
         assertTrue(run("script mv ${s.name}").single().startsWith("Usage: script mv"))
         val to = "${prefix}moved"
         assertEquals(listOf("Renamed ${s.name}.lua to $to.lua"), run("script mv ${s.name} $to.lua"))
@@ -463,7 +463,7 @@ class ScriptCommandsTest {
                 "warning Kolahal doesn't check scripts from sctestowner/scripts\nOnly add repositories you trust",
                 com.mtwabpin.kolahal.data.StyledText.plain(added[1]),
             )
-            val count = waitForLine(from, "sctestowner/scripts has 1 script\n'script get' lists them")
+            val count = waitForLine(from, "sctestowner/scripts has 1 plugin\n'plugin get' lists them")
             assertEquals("script get", count.single().ctx.values[LogContext.COPY])
             assertEquals(listOf(source.index), catalog.added())
             assertEquals(
@@ -478,7 +478,7 @@ class ScriptCommandsTest {
             val desc = listed[1].ctx.values[LogContext.DESC].orEmpty()
             assertTrue(
                 desc,
-                desc.startsWith("${source.index} · not checked by Kolahal · 1 script · read ")
+                desc.startsWith("${source.index} · not checked by Kolahal · 1 plugin · read ")
             )
 
             assertEquals(

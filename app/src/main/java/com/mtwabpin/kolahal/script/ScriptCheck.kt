@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:44]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -169,7 +169,7 @@ object ScriptCheck {
             val off = name == "every" && CommandParsing.parseInterval(rest.trim()) == 0
             if (name in SCREEN_REFUSES && !off) out += Issue(
                 i + 1,
-                "@$name doesn't work with @uses tty: a script that draws a full screen runs only when you start it"
+                "@$name doesn't work with @uses tty: a plugin that draws a full screen runs only when you start it"
             )
         }
 

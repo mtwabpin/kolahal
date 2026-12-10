@@ -39,7 +39,7 @@ if s == nil then
     widget.show{ kind = "stat", title = "Screen time by month", icon = "timer", value = "–", label = "Needs usage access", tap = tap }
   end
   if started == nil or (args or {})[1] == "months" then
-    log("Screen time by month needs usage access", "Run allow usage, and turn on \"Your app usage\" on this script's sheet")
+    log("Screen time by month needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
   end
   return
 end

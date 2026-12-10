@@ -1,5 +1,5 @@
 -- @title Matrix rain
--- @desc Streams of characters fall down the whole screen, as matrix draws them, written as a script
+-- @desc Streams of characters fall down the whole screen, as matrix draws them, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

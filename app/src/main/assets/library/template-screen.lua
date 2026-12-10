@@ -8,12 +8,12 @@
 -- @tags template, screen
 -- @requires 0.5.29
 --
--- A starting point for a script that draws a screen of its own over home. Run `template-screen`: a
+-- A starting point for a plugin that draws a screen of its own over home. Run `template-screen`: a
 -- line of text in the middle, and a block that goes back and forth under it. A tap or Space changes
 -- the block's color; Q, Back or Home closes the screen. template-screen-js does the same in
 -- JavaScript.
 --
--- The @uses tty line lets it open a screen. Such a script is always a command: it runs when you
+-- The @uses tty line lets it open a screen. Such a plugin is always a command: it runs when you
 -- start it, never on a timer, an event or a widget.
 --
 -- How a screen works: the code runs to its end, and its last call, tty.screen{…}, opens the screen.
@@ -27,8 +27,8 @@
 -- read what the screen needs there.
 --
 -- To make it yours, copy it under a new name first, so a library update doesn't replace your
--- changes: `script mv template-screen myscreen`. Then change TEXT, and what frame draws. The
--- library's tty-… scripts are longer screens to read: tty-matrix, tty-pipes, tty-sl, tty-clock,
+-- changes: `plugin mv template-screen myscreen`. Then change TEXT, and what frame draws. The
+-- library's tty-… plugins are longer screens to read: tty-matrix, tty-pipes, tty-sl, tty-clock,
 -- tty-top, tty-decode and tty-boot.
 
 local TEXT = "Hello from a screen of your own"

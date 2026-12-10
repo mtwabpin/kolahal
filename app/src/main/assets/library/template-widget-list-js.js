@@ -12,14 +12,14 @@
 // thing in its items option, with a checkbox in front. A tap on a row ticks it, or takes the tick
 // away. Each new day starts with no ticks. Nothing leaves the phone.
 //
-// To see the card: install the script, run widget add, and pick "Template: checklist
+// To see the card: install the plugin, run widget add, and pick "Template: checklist
 // widget (JavaScript)" in the Kolahal group.
 //
 // How a tap works:
-// 1. Each row has tap: { args: "tick 2" }. A tap on it runs this script again with those words.
+// 1. Each row has tap: { args: "tick 2" }. A tap on it runs this plugin again with those words.
 // 2. In that run, event.name is "action", and args is ["tick", "2"].
-// 3. The script changes what it keeps, then calls widget.show with the new rows. Kolahal never
-//    ticks a box by itself: the card shows what the script tells it.
+// 3. The plugin changes what it keeps, then calls widget.show with the new rows. Kolahal never
+//    ticks a box by itself: the card shows what the plugin tells it.
 //
 // The @at line runs it a minute after midnight, so the card starts the new day with no ticks.
 
@@ -29,7 +29,7 @@ const started = event ? event.name : null;
 // The things to do, from the items option: "Water the plants, Vitamins" gives two rows.
 const things = (options.items || "").split(",").map((t) => t.trim()).filter(Boolean);
 
-// store keeps text between runs, for this script only. Each widget of this script keeps its own
+// store keeps text between runs, for this plugin only. Each widget of this plugin keeps its own
 // ticks: event.instance is "2", "3"… in a run for a second or third widget, and undefined for the first.
 const key = (event && event.instance) || "";
 const now = new Date();
@@ -55,7 +55,7 @@ const done = things.filter((t) => ticked.has(t)).length;
 // ticked, it is in the theme's good colour. A card too small for every row shows the first ones,
 // and "+2 more" under them.
 // Call widget.show in every run that a tap starts, even when nothing changed: the card shows
-// only what the script tells it.
+// only what the plugin tells it.
 const placed = widget.show({
   title: `Today · ${done} of ${things.length}`,
   icon: "check",

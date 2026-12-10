@@ -1,6 +1,6 @@
 ### Forms
 
-A form asks for values before an action runs (0.5.33: `@requires 0.5.33`). Put `form` on any action with `args`: a card's, row's, button's or event's `tap`, the card's `button`, a `menu` entry, or a log line's button (`ctx.actions` entry `{ label, args, form }`). A tap opens a sheet Kolahal draws (Material 3, both home styles); Save runs the script with the action's `args` and `event.values`. Not on a `url` action or a switch. Typed commands stay: keep the work in one function that both call.
+A form asks for values before an action runs (0.5.33: `@requires 0.5.33`). Put `form` on any action with `args`: a card's, row's, button's or event's `tap`, the card's `button`, a `menu` entry, or a log line's button (`ctx.actions` entry `{ label, args, form }`). A tap opens a sheet Kolahal draws (Material 3, both home styles); Save runs the plugin with the action's `args` and `event.values`. Not on a `url` action or a switch. Typed commands stay: keep the work in one function that both call.
 
 - Action: `args` (needed with a form), `label` (24: a menu entry's words, the sheet's title without one), `form`, `danger = true` (red entry and button: Remove).
 - Form: `title` (40; else the label, else "Save"), `button` (16; else "Save"), `fields` (0 to 6). No fields: a confirmation ("Remove Haircut?", Remove). A lone `choice` field has no button: a tap on a choice saves.

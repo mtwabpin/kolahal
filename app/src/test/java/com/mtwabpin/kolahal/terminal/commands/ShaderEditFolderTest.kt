@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -32,8 +32,8 @@ class ShaderEditFolderTest {
     @Test
     fun aFolderThatFailsSaysWhy() {
         assertEquals(
-            "not saved to the script folder: script folder is not accessible",
-            ShaderCommands.saveInFolder("my-tint", "new", names = { throw IllegalStateException("script folder is not accessible") }) { _, _ -> },
+            "not saved to the script folder: plugin folder is not accessible",
+            ShaderCommands.saveInFolder("my-tint", "new", names = { throw IllegalStateException("plugin folder is not accessible") }) { _, _ -> },
         )
         assertEquals(
             "not saved to the script folder: can't create my-tint.agsl",

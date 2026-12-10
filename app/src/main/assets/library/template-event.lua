@@ -1,12 +1,12 @@
 -- @title Template: event
--- @desc A starting point for a script that runs when something happens: here, plugging the charger in and out
+-- @desc A starting point for a plugin that runs when something happens: here, plugging the charger in and out
 -- @author Kolahal
 -- @version 1.3
 -- @on charger, unplug
 -- @tags template, battery
 -- @requires 0.4.1
 --
--- A starting point for a script that runs when something happens on the phone. This one tells you
+-- A starting point for a plugin that runs when something happens on the phone. This one tells you
 -- how much a charge added, and how long it took. Nothing leaves the phone.
 -- template-event-js does the same in JavaScript.
 --
@@ -15,7 +15,7 @@
 -- which one it was.
 
 if not event then
-  -- Run by hand (`script run template-event`): no event, so say what it does.
+  -- Run by hand (`plugin run template-event`): no event, so say what it does.
   return log(fmt.color("muted", "Runs when you plug the charger in and when you unplug it"))
 end
 

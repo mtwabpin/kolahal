@@ -1,5 +1,5 @@
 -- @title Steam locomotive
--- @desc A steam locomotive crosses the whole screen, and it closes by itself, as sl draws it, written as a script
+-- @desc A steam locomotive crosses the whole screen, and it closes by itself, as sl draws it, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

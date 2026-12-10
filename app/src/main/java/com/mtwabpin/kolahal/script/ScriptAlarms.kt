@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 16:30]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -59,7 +59,7 @@ object ScriptAlarms {
         // Android refuses an app's 500th alarm. A failure here must not stop the other alarms, but it is logged (once a day).
         com.mtwabpin.kolahal.data.Quietly.run(
             context,
-            "Setting a script's daily time"
+            "Setting a plugin's daily time"
         ) { ReminderScheduler.setAlarm(context, at, pi) }
     }
 
@@ -154,7 +154,7 @@ class ScriptRunService : Service() {
     private fun goForeground(name: String) {
         val notification = NotificationCompat.Builder(this, Notifier.CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_terminal)
-            .setContentTitle(if (name.isEmpty()) "Running a script" else "Running $name")
+            .setContentTitle(if (name.isEmpty()) "Running a plugin" else "Running $name")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setSilent(true)
             .build()

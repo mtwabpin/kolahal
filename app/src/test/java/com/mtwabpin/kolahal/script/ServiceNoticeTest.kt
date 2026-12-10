@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -27,7 +27,7 @@ class ServiceNoticeTest {
                 "Entries are written by people on the web and may be offensive.",
                 "Kolahal isn't made by or connected to Urban Dictionary.",
                 "What it shows comes from Urban Dictionary. It may be wrong or out of date: check anything important elsewhere.",
-                "What you type into this script is sent to Urban Dictionary, under its terms and privacy policy.",
+                "What you type into this plugin is sent to Urban Dictionary, under its terms and privacy policy.",
             ),
             n.lines.map { it.text },
         )
@@ -50,7 +50,7 @@ class ServiceNoticeTest {
         assertEquals(ServiceNotice.Kind.AI, n.lines.first().kind)
         assertEquals("Answers are written by an AI and can be wrong.", n.lines.first().text)
         assertEquals(
-            "What you type into this script is sent to the websites you give it, under their terms and privacy policy.",
+            "What you type into this plugin is sent to the websites you give it, under their terms and privacy policy.",
             n.lines.last().text,
         )
     }

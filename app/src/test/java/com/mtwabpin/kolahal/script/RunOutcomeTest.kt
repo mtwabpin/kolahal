@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -19,7 +19,7 @@ class RunOutcomeTest {
         redact: (String) -> String = { it },
     ) = runOutcome("hn", error, stop, repl, redact, { line }, timeoutS = 60)
 
-    private val denied = RunStop.Denied(ScriptAccess.INTERNET, "internet is off for this script")
+    private val denied = RunStop.Denied(ScriptAccess.INTERNET, "internet is off for this plugin")
 
     @Test
     fun anUnlistedHostSaysWhatItListsAndHowToAllowIt() {
@@ -36,23 +36,23 @@ class RunOutcomeTest {
 
     @Test
     fun aTimeoutSaysSo() {
-        val o = outcome(IllegalStateException("script timed out after 60s"), RunStop.Timeout)
+        val o = outcome(IllegalStateException("plugin timed out after 60s"), RunStop.Timeout)
         assertEquals(RunOutcome("hn: timed out after 60s", "timeout"), o)
     }
 
     @Test
     fun aScriptsOwnErrorAboutATimeoutIsAnError() {
-        val o = outcome(RuntimeException("script timed out"))
-        assertEquals("hn: script timed out", o.line)
-        assertEquals("error: script timed out", o.status)
+        val o = outcome(RuntimeException("plugin timed out"))
+        assertEquals("hn: plugin timed out", o.line)
+        assertEquals("error: plugin timed out", o.status)
     }
 
     @Test
     fun aSwitchThatIsOffSaysWhichWithATapToAllowIt() {
-        val o = outcome(java.io.IOException("hn:3: internet is off for this script"), denied)
-        assertEquals("hn: internet is off for this script\nTap to allow it", o.line)
+        val o = outcome(java.io.IOException("hn:3: internet is off for this plugin"), denied)
+        assertEquals("hn: internet is off for this plugin\nTap to allow it", o.line)
         assertEquals("stopped: internet off", o.status)
-        assertEquals(mapOf(LogContext.RUN to "script allow hn internet"), o.extra)
+        assertEquals(mapOf(LogContext.RUN to "plugin allow hn internet"), o.extra)
     }
 
     @Test
@@ -66,7 +66,7 @@ class RunOutcomeTest {
     fun aTimeoutAfterACaughtDenialIsATimeout() {
         assertEquals(
             "timeout",
-            outcome(RuntimeException("internet is off for this script"), RunStop.Timeout).status
+            outcome(RuntimeException("internet is off for this plugin"), RunStop.Timeout).status
         )
     }
 
@@ -123,9 +123,9 @@ class RunOutcomeTest {
     /** Only a switch that stopped the run marks it: the card then leads to the Scripts screen. */
     @Test
     fun onlyASwitchThatStoppedTheRunMarksIt() {
-        assertTrue(outcome(java.io.IOException("hn:3: internet is off for this script"), denied).switchOff)
+        assertTrue(outcome(java.io.IOException("hn:3: internet is off for this plugin"), denied).switchOff)
         assertFalse(outcome(RuntimeException("no stories"), denied).switchOff)
-        assertFalse(outcome(RuntimeException("script timed out after 60s"), RunStop.Timeout).switchOff)
+        assertFalse(outcome(RuntimeException("plugin timed out after 60s"), RunStop.Timeout).switchOff)
         assertFalse(outcome(RuntimeException("bad value"), line = 12).switchOff)
     }
 

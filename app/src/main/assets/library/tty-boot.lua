@@ -1,5 +1,5 @@
 -- @title Startup sequence
--- @desc A startup sequence typed out over the whole screen with facts from your phone, as boot shows it, written as a script
+-- @desc A startup sequence typed out over the whole screen with facts from your phone, as boot shows it, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

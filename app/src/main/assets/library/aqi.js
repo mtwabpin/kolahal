@@ -54,13 +54,13 @@ const line = (argline || "").trim();
 // The default city was saved with --default before it was an option.
 const setDefault = line.match(/^--default\s+(.+)$/);
 if (setDefault) {
-  return log(fmt.color("muted", `The default city is an option now: script set aqi city ${setDefault[1].trim()}`));
+  return log(fmt.color("muted", `The default city is an option now: plugin set aqi city ${setDefault[1].trim()}`));
 }
 
 // A city saved with --default still counts until the option is set.
 const city = line || (options.city || "").trim() || store.get("city");
-if (!city && quiet) throw new Error("No city yet: script set aqi city <city>");
-if (!city) return log(fmt.color("muted", "No city yet: aqi <city>, or script set aqi city <city> to keep one"));
+if (!city && quiet) throw new Error("No city yet: plugin set aqi city <city>");
+if (!city) return log(fmt.color("muted", "No city yet: aqi <city>, or plugin set aqi city <city> to keep one"));
 
 // From Kolahal 0.4.16: "Fetching…" at once, which turns into the answer in place (log returns the
 // line). An older Kolahal has no fmt.bar, and logs the answer when it comes, as before.
@@ -269,7 +269,7 @@ if (typeof fmt.stats === "function") {
 // Once, without a token: how to get the nearest station's reading instead of the model's.
 if (!quiet && !token && scale === "us" && !store.get("tokenHint")) {
   store.set("tokenHint", "1");
-  log(fmt.color("muted", "For the nearest station's reading: a free token from aqicn.org, then script secret aqi WAQI_TOKEN"),
+  log(fmt.color("muted", "For the nearest station's reading: a free token from aqicn.org, then plugin secret aqi WAQI_TOKEN"),
     { url: "https://aqicn.org/data-platform/token/" });
 }
 

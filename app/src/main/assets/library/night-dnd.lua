@@ -40,8 +40,8 @@ elseif event and event.time == OFF then
 else
   local now = device.dnd()
   if mine then
-    log("Do Not Disturb " .. tostring(now), "This script turned it on; it turns it off at " .. OFF)
+    log("Do Not Disturb " .. tostring(now), "This plugin turned it on; it turns it off at " .. OFF)
   else
-    log("Do Not Disturb " .. tostring(now), "On at " .. ON .. " unless it's on already, off at " .. OFF .. " if this script turned it on")
+    log("Do Not Disturb " .. tostring(now), "On at " .. ON .. " unless it's on already, off at " .. OFF .. " if this plugin turned it on")
   end
 end

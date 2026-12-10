@@ -41,7 +41,7 @@ if today == nil or days == nil then
       tap = { args = "today", page = "log", label = "Show what to do" } }
   end
   if started == nil or (args or {})[1] == "today" then
-    log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this script's sheet")
+    log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
   end
   return
 end

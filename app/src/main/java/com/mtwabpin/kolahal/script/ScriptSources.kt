@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -62,7 +62,7 @@ object ScriptSources {
     /** The list in [text], an index.json. Throws when it isn't one. */
     fun root(text: String): Map<*, *> =
         runCatching { Json.parse(text) }.getOrNull() as? Map<*, *>
-            ?: throw IOException("its index.json isn't a script list")
+            ?: throw IOException("its index.json isn't a plugin list")
 
     /**
      * A list kept between runs: the [list] as read, the version [folder] it came from (null: the
@@ -93,7 +93,7 @@ object ScriptSources {
         val list = root[KEPT_LIST] as? String
         if (root["format"] != null || list == null) return Kept(root, null, null)
         val folder = root[KEPT_FOLDER]?.toString()
-        if (folder != null && !FOLDER.matches(folder)) throw IOException("its index.json isn't a script list")
+        if (folder != null && !FOLDER.matches(folder)) throw IOException("its index.json isn't a plugin list")
         return Kept(root(list), folder, root[KEPT_BY]?.toString())
     }
 
@@ -235,7 +235,7 @@ object ScriptSources {
     }
 
     /** "1 script", "3 scripts". */
-    fun scriptCount(n: Int): String = if (n == 1) "1 script" else "$n scripts"
+    fun scriptCount(n: Int): String = if (n == 1) "1 plugin" else "$n plugins"
 
     /** "1 source", "2 sources". */
     fun sourceCount(n: Int): String = if (n == 1) "1 source" else "$n sources"
@@ -259,7 +259,7 @@ object ScriptSources {
         saved.fold(added) { list, item ->
             when (val p = parse(item?.toString().orEmpty())) {
                 is Parsed.Ok -> adding(list, p.source)
-                is Parsed.Bad -> list.also { skipped += "script source $item" }
+                is Parsed.Bad -> list.also { skipped += "plugin source $item" }
             }
         }
 }

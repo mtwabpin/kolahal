@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1943,8 +1943,8 @@ class WidgetWordsTest {
         )
         // A switch that is off stopped the run: the log line allows it.
         assertEquals(
-            "weather: internet is off for this script",
-            WidgetWords.cardError("weather: internet is off for this script\nTap to allow it")
+            "weather: internet is off for this plugin",
+            WidgetWords.cardError("weather: internet is off for this plugin\nTap to allow it")
         )
         // What an older version stored.
         assertEquals(
@@ -1953,8 +1953,8 @@ class WidgetWordsTest {
         )
         // A switch that is off stopped the run: the log line allows it.
         assertEquals(
-            "weather: internet is off for this script",
-            WidgetWords.cardError("weather: internet is off for this script — tap to allow")
+            "weather: internet is off for this plugin",
+            WidgetWords.cardError("weather: internet is off for this plugin — tap to allow")
         )
         // Any other error stays as it is.
         assertEquals(

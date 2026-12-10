@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -38,9 +38,9 @@ internal class RunSecrets(
      * - The mark holds this run's [nonce], so it means nothing outside the run.
      */
     fun mark(name: String): String? {
-        val s = secrets ?: throw IllegalStateException("secrets.get only works in saved scripts")
+        val s = secrets ?: throw IllegalStateException("secrets.get only works in saved plugins")
         if (s.declared.none { it.name == name }) {
-            throw IllegalStateException("secrets.get(\"$name\") needs a @secret line\nAdd `@secret $name <site> <description>` at the top of the script")
+            throw IllegalStateException("secrets.get(\"$name\") needs a @secret line\nAdd `@secret $name <site> <description>` at the top of the plugin")
         }
         return if (s.values[name] != null) "__kolahal_secret_${name}_${nonce}__" else null
     }

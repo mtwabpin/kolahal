@@ -26,7 +26,7 @@ if apps == nil then
     widget.show{ icon = "moon", items = {}, empty = "Needs usage access", tap = { args = "list", page = "log", label = "Show what to do" } }
   end
   if started == nil or (args or {})[1] == "list" then
-    log("Unused apps needs usage access", "Run allow usage, and turn on \"Your app usage\" on this script's sheet")
+    log("Unused apps needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
   end
   return
 end

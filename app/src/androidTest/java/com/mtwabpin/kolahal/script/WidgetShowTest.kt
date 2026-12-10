@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -306,7 +306,7 @@ class WidgetShowTest {
             for (call in listOf("widget.show", "widget.clear")) {
                 assertTrue(
                     "$lang $call: $said",
-                    said.any { it.contains("$call() only works in saved scripts") })
+                    said.any { it.contains("$call() only works in saved plugins") })
             }
             assertTrue(
                 "$lang: $said",
@@ -377,7 +377,7 @@ class WidgetShowTest {
             } catch (e: IllegalStateException) {
                 assertTrue(
                     e.message.orEmpty(),
-                    e.message.orEmpty().endsWith("needs `@widget <kind>`\nAdd it at the top of the script")
+                    e.message.orEmpty().endsWith("needs `@widget <kind>`\nAdd it at the top of the plugin")
                 )
             }
         }

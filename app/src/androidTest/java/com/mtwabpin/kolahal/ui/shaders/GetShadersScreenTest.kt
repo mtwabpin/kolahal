@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -281,7 +281,7 @@ class GetShadersScreenTest {
         }
         compose.setContent { ScriptSourcesScreen(vm) }
         compose.waitForNode(
-            hasText(ScriptCatalog.SOURCE) and hasText("Reviewed · 0 scripts · 2 shaders · Read just now")
+            hasText(ScriptCatalog.SOURCE) and hasText("Reviewed · 0 plugins · 2 shaders · Read just now")
         )
     }
 }

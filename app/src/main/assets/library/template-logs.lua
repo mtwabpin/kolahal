@@ -1,6 +1,6 @@
 -- @title Template: logs
 -- @icon terminal
--- @desc Every kind of line a script can log, each with the code that makes it: copy what you need
+-- @desc Every kind of line a plugin can log, each with the code that makes it: copy what you need
 -- @connects imgs.xkcd.com
 -- @author Kolahal
 -- @version 1.1
@@ -10,10 +10,10 @@
 --
 -- A reference for logging. Run `template-logs` and read its lines next to this code: each part
 -- below makes one kind of line. template-logs-js does the same in JavaScript.
--- The scripting guide's API page explains each call: mtwabpin.github.io/kolahal/scripting/api/
+-- The plugins guide's API page explains each call: mtwabpin.github.io/kolahal/scripting/api/
 -- Talks to: imgs.xkcd.com (the picture only).
 
--- A tap on a button below runs this script again with the button's words: event.name is "action".
+-- A tap on a button below runs this plugin again with the button's words: event.name is "action".
 if event and event.name == "action" then
   return log(fmt.color("good", "You tapped " .. event.label), "args: " .. argline)
 end
@@ -76,7 +76,7 @@ for i, story in ipairs({ "First story", "Second story", "Third story" }) do
   log("15 · " .. story, (i * 40) .. " points", { gap = true })
 end
 
--- 16. Buttons: up to 3 under a line. A tap runs this script again with the button's words.
+-- 16. Buttons: up to 3 under a line. A tap runs this plugin again with the button's words.
 log("16 · Buttons", "Tap one", { actions = { { "Snooze 30 min", "snooze 30" }, { "Done", "done" } } })
 
 -- 17. mono = "1": the terminal's font even when the log uses the phone's, so spaces line up columns.
@@ -85,7 +85,7 @@ log("17 · Monospace", "name    size\nkolahal  4 MB", { mono = "1" })
 -- 18. print() logs too: its arguments joined with tabs.
 print("18 · print()", 42)
 
--- 19. line.set changes a line where it is, while the script runs: "Working…" turns into the answer.
+-- 19. line.set changes a line where it is, while the plugin runs: "Working…" turns into the answer.
 local line = log(fmt.color("muted", "19 · Working…"))
 for step = 1, 5 do
   line.set("19 · Step " .. step .. " of 5", fmt.bar(step, { max = 5 }))
@@ -93,10 +93,10 @@ for step = 1, 5 do
 end
 line.set("19 · Done: line.set changed this line in place")
 
--- 20. The status line: a short line about this script. Pin the script (`script pin template-logs`)
+-- 20. The status line: a short line about this plugin. Pin the plugin (`plugin pin template-logs`)
 -- to see it at the top of home. status(nil) clears it.
 status("template-logs ran at " .. os.date("%H:%M"))
 
--- Also: error("…") stops the script and logs the message as an error line, in the theme's error colour.
--- And whatever the script returns is logged as its result line (a table as JSON):
+-- Also: error("…") stops the plugin and logs the message as an error line, in the theme's error colour.
+-- And whatever the plugin returns is logged as its result line (a table as JSON):
 return "21 · The returned value"

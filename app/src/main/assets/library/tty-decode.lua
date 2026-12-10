@@ -1,5 +1,5 @@
 -- @title Decode
--- @desc Text that scrambles and settles in waves over the whole screen, as decode does, written as a script
+-- @desc Text that scrambles and settles in waves over the whole screen, as decode does, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

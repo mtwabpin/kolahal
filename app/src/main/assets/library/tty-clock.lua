@@ -1,5 +1,5 @@
 -- @title Clock
--- @desc The time in big digits over the whole screen, as clock shows it, written as a script
+-- @desc The time in big digits over the whole screen, as clock shows it, written as a plugin
 -- @author Kolahal
 -- @version 1.1
 -- @command

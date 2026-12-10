@@ -1,6 +1,6 @@
-## Scripts
+## Plugins
 
-### The smallest script
+### The smallest plugin
 
 ```lua
 -- @command
@@ -13,16 +13,16 @@ Saved as `hello`, `hello Asha` prints the line. What a run returns is printed (t
 
 Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs inside an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. No `require`, file, process or network access but the API below.
 
-### Script header
+### Plugin header
 
 Header lines are comments at the top: `-- @name value` in Lua, `// @name value` in JavaScript.
 
 | Line | What it does |
 | --- | --- |
 | `@command` | Runs by its name at the prompt: `<name> args…`. |
-| `@desc <text>` | One line, shown in `help`, suggestions and Scripts. |
+| `@desc <text>` | One line, shown in `help`, suggestions and Plugins. |
 | `@usage [<args>]` | Its arguments, as a usage line: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
-| `@uses <what>, …` | What it may use: see "What a script may use". A call without its item stops with an error. |
+| `@uses <what>, …` | What it may use: see "What a plugin may use". A call without its item stops with an error. |
 | `@on <event>, …` | Events: `unlock`, `charger`, `unplug`, `wifi`, `offline`, `notification`, `boot`, `headset`. `notification <package> …` runs for those apps only. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Runs that go online wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute when Kolahal may set exact alarms (`allow alarms`), else within the hour. |
@@ -33,20 +33,20 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
 | `@notify` | Suggests turning its notifications on. |
-| `@title <text>` | Its name for people, in Scripts. |
+| `@title <text>` | Its name for people, in Plugins. |
 | `@icon <name>` | A widget icon name: the GUI log ends its lines with it, not its name. |
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it works with. |
 
-- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `script set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
-- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `script secret <name> <NAME>`.
-- A script with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
+- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
+- `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
+- A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
 
 ### Runs
 
-A script runs when typed as a command or by `script run`, on its timer or daily times, on an `@on` event, for its widget, on a tap on its widget or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
+A plugin runs when typed as a command or by `plugin run`, on its timer or daily times, on an `@on` event, for its widget, on a tap on its widget or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
 
-`event` says what started the run; `nil` / `null` for a run typed at the prompt or by `script run`.
+`event` says what started the run; `nil` / `null` for a run typed at the prompt or by `plugin run`.
 
 | `event.name` | Other fields |
 | --- | --- |
@@ -62,9 +62,9 @@ A script runs when typed as a command or by `script run`, on its timer or daily 
 | `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-In a run for the script's second or later widget, `event.instance` is its number as text (`"2"`).
+In a run for the plugin's second or later widget, `event.instance` is its number as text (`"2"`).
 
-### Script API
+### Plugin API
 
 `?` marks an optional argument. In JavaScript, write `await` before `http.*`, `rss.fetch`, `rss.fresh` and `sleep`.
 
@@ -78,11 +78,11 @@ In a run for the script's second or later widget, `event.instance` is its number
 | `console.error(...values)` | JavaScript only: logs them as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
 | `md.escape(text)` | → string: text with Markdown marks escaped, to put web text in `md.log`. |
-| `notify(title, body, ctx?)` | → bool. Posts a notification if they are on for this script; `ctx.url` opens on a tap. At most 10 a run. |
+| `notify(title, body, ctx?)` | → bool. Posts a notification if they are on for this plugin; `ctx.url` opens on a tap. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each a two-item list `{ "Snooze", "snooze 30" }`: label, then the words this script runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
+`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each a two-item list `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
 
 A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
 
@@ -110,13 +110,13 @@ Each returns text with styles, to join with other text in a title or body. Roles
 | Call | What it does |
 | --- | --- |
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
-| `http.cached(url, seconds?)` | A GET that reuses this script's stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
+| `http.cached(url, seconds?)` | A GET that reuses this plugin's stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
 | `http.request{ url, method, body, contentType, headers }` | Any method (JS: `http.request({ … })`). A string body is sent as text, a table / object as JSON. |
 | `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
-| `rss.fresh(url)` | Like `rss.fetch`, only items this script hasn't had; marked seen when the run succeeds. |
+| `rss.fresh(url)` | Like `rss.fetch`, only items this plugin hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
-| `store.get(key)` | → string or nil/null. This script's own store, kept between runs. |
-| `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a script. |
+| `store.get(key)` | → string or nil/null. This plugin's own store, kept between runs. |
+| `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a plugin. |
 | `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills in the value only in https requests to that line's site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
@@ -137,7 +137,7 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
-| `launcher.run(command)` | → bool. Runs a built-in or another script's command, as typed. Only in a run started from the prompt (a command, `script run`), at most 10 a run; commands that change things (`clear`, `uninstall`, `work`, `script`…) are refused. `@uses commands`. |
+| `launcher.run(command)` | → bool. Runs a built-in or another plugin's command, as typed. Only in a run started from the prompt (a command, `plugin run`), at most 10 a run; commands that change things (`clear`, `uninstall`, `work`, `plugin`…) are refused. `@uses commands`. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. `@uses work`. |
 | `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false when Android refuses (only in the foreground). `@uses work`. |
@@ -166,9 +166,9 @@ The usage calls return nil without usage access. With an `@uses` switch off, the
 
 | Call | What it does |
 | --- | --- |
-| `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<script>.<name>`. 40 changes a run. |
+| `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
 | `shader.play(name, seconds?)` | Plays a one-off shader (such as `hearts`) over home once, 1 to 10 s. `@uses effects`. |
-| `widget.show{ kind, title, … }` | Fills this script's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
+| `widget.show{ kind, title, … }` | Fills this plugin's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
 | `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full-screen screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
@@ -177,7 +177,7 @@ The usage calls return nil without usage access. With an `@uses` switch off, the
 | `event` | What started the run: see "Runs". |
 | `options` | Its `@option` values by name, as text. |
 
-### What a script may use
+### What a plugin may use
 
 Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `web` or `launcher.run` has it unless switched off. Each `@uses` item is a switch of its own.
 

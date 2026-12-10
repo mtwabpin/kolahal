@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:33]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -592,7 +592,7 @@ class GetScriptsScreenTest {
         compose.waitForText(clipWeb.title)
         compose.onNodeWithText(clipWeb.title).performClick()
         val line =
-            "This script can read your clipboard and use the internet. Only allow both for a script you trust."
+            "This plugin can read your clipboard and use the internet. Only allow both for a plugin you trust."
         compose.waitForText(line)
         tapWhenEnabled("Install")
         compose.waitForText("Install ${clipWeb.file}?")
@@ -989,12 +989,12 @@ class GetScriptsScreenTest {
         showSources()
         compose.waitForNode(
             hasText(ScriptCatalog.SOURCE) and hasText(ScriptSources.DEFAULT.index) and hasText(
-                "Reviewed · 2 scripts · Read just now"
+                "Reviewed · 2 plugins · Read just now"
             )
         )
         compose.waitForNode(
             hasText("gsowner/gsscripts") and hasText("https://gsowner.github.io/gsscripts/index.json") and hasText(
-                "2 scripts · Read just now"
+                "2 plugins · Read just now"
             )
         )
         // Only the one you added can be removed.
@@ -1023,9 +1023,9 @@ class GetScriptsScreenTest {
             .assertExists()
         shot(compose.onNode(isDialog()), "add-source.png")
         compose.onNode(hasText("Add") and hasClickAction()).performClick()
-        compose.waitForText("Added gsowner/gsscripts\n1 script")
+        compose.waitForText("Added gsowner/gsscripts\n1 plugin")
         assertEquals(listOf(other.index), catalog.added())
-        compose.waitForNode(hasText("gsowner/gsscripts") and hasText("1 script · Read just now"))
+        compose.waitForNode(hasText("gsowner/gsscripts") and hasText("1 plugin · Read just now"))
     }
 
     /** What isn't a source says why, and can't be added. */

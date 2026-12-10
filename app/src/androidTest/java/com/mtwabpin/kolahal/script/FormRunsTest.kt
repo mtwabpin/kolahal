@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -120,7 +120,7 @@ class FormRunsTest {
     /** A script that is gone or switched off runs nothing, and says so as a tap on its card does. */
     @Test
     fun aMissingOrSwitchedOffScriptRunsNothing() {
-        assertEquals(FormRuns.Outcome.NotRun("No script named '$name'"), run(name, mapOf("what" to "x")))
+        assertEquals(FormRuns.Outcome.NotRun("No plugin named '$name'"), run(name, mapOf("what" to "x")))
         val s: Script = scripts.create(name, ScriptLang.LUA, lua, enabled = false)
         assertEquals(FormRuns.Outcome.NotRun("$name is off"), run(s.name, mapOf("what" to "x")))
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -234,7 +234,7 @@ class ScriptSheetTest {
         create("-- @uses notifications, effects\nif false then log(http.get(\"https://example.com\").body) end")
         openSheet()
         val line =
-            "This script can read your notifications and use the internet. Only allow both for a script you trust."
+            "This plugin can read your notifications and use the internet. Only allow both for a plugin you trust."
         fun gone() = compose.waitFor("the line is gone") {
             compose.onAllNodesWithText(line).fetchSemanticsNodes().isEmpty()
         }
@@ -343,7 +343,7 @@ class ScriptSheetTest {
         compose.onNodeWithText("Enabled").performClick()
         val title = "Turn on sstest.lua?"
         val line =
-            "This script can read your clipboard and use the internet. Only allow both for a script you trust."
+            "This plugin can read your clipboard and use the internet. Only allow both for a plugin you trust."
         inDialog(line, title = title).assertExists()
         inDialog("Clipboard", title = title).performClick()
         compose.waitFor("the line is gone") {
@@ -472,7 +472,7 @@ class ScriptSheetTest {
         inDialog("'echo' is a built-in command").assertExists()
         inDialog("Rename").assertIsNotEnabled()
         box.performTextReplacement("sstother")
-        inDialog("There is already a script named sstother").assertExists()
+        inDialog("There is already a plugin named sstother").assertExists()
         inDialog("Rename").assertIsNotEnabled()
         box.performTextReplacement("sstnew")
         inDialog("Rename").assertIsEnabled().performClick()

@@ -1,6 +1,6 @@
 ### Widgets
 
-A script describes a card on the widgets page; Kolahal draws it.
+A plugin describes a card on the widgets page; Kolahal draws it.
 
 `@widget <kind> [<size>]`. Sizes: `1x1`, `2x1`, `2x2`, `4x1`, `4x2`, `4x4` (columns × rows; 4 columns). A card draws for its space: put what matters first.
 
@@ -38,6 +38,6 @@ Each kind's own:
 - `versus`: `sides` (needed, 2 `{ name, mark, color, value, text, detail, score, clock, lines }`, `name` needed, `value` ≥ 0, `lines` ≤ 3), `score` ("2–1" splits; optional with side scores, clocks), `turn` (1, 2), `moving`, `caption` (60). `score`, `clock`, `lines`: 0.5.23.
 - `sky`: `rises`, `sets` (needed, seconds; `sets` under a day after `rises`; the moon's next set after its rise), `phase` (0 to 1: the moon), `waxing`, `phases` (with `phase`, up to 4 `{ phase, waxing, at }`).
 
-A tap has one of: `{ args = "add 1" }` runs the script with those words (`event.name` is `"action"`); `{ url = "https://…" }` opens a link. It may add `label` (24, spoken) and, with `args`, `page = "log"` to show the log, `form` (fields a sheet asks for first; the run gets `event.values`) and `danger = true` (red: it removes something). A card without `tap` refreshes on a tap.
+A tap has one of: `{ args = "add 1" }` runs the plugin with those words (`event.name` is `"action"`); `{ url = "https://…" }` opens a link. It may add `label` (24, spoken) and, with `args`, `page = "log"` to show the log, `form` (fields a sheet asks for first; the run gets `event.values`) and `danger = true` (red: it removes something). A card without `tap` refreshes on a tap.
 
 Rules: an unknown or misplaced field, a wrong type, or too many buttons or stages is an error naming it; Kolahal capitalizes labels; a text keeps only `fmt.bold`, `.italic`, `.underline`, `.strike` and `.color` (in `text`, `caption`, a row's `title`, `detail` and `trailing`, a stat's `label`); Markdown isn't read. A description is at most 32 KB; a run calls `widget.show` and `widget.clear` up to 20 times.

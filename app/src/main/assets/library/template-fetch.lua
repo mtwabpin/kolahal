@@ -11,7 +11,7 @@
 -- The Lua version of template-js. It looks up a Wikipedia article's summary. Try `template-fetch`,
 -- then `template-fetch Lua (programming language)`. Talks to: en.wikipedia.org.
 --
--- In Lua, http.get waits for the answer and returns it: no await. `return` stops the script early.
+-- In Lua, http.get waits for the answer and returns it: no await. `return` stops the plugin early.
 
 -- Lua has no URL encoder built in: this one keeps letters, digits and - _ . ~, and escapes the rest.
 local function urlencode(s)

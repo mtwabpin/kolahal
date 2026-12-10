@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -180,7 +180,7 @@ class ScriptCardsTest {
 
         compose.onNode(expandAll).performClick()
         val line =
-            "This script can read your notifications and use the internet. Only allow both for a script you trust."
+            "This plugin can read your notifications and use the internet. Only allow both for a plugin you trust."
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("scpills.lua") and hasText(line))
         val pill = hasText("Notifications") and hasAnyAncestor(card("scpills.lua"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(pill)

@@ -1,5 +1,5 @@
 -- @title Template: API key
--- @desc A starting point for a script that needs an API key: you set the key on the phone, never in the code
+-- @desc A starting point for a plugin that needs an API key: you set the key on the phone, never in the code
 -- @connects api.github.com
 -- @author Kolahal
 -- @version 1.4
@@ -8,21 +8,21 @@
 -- @tags template, github
 -- @requires 0.4.1
 --
--- A starting point for a script that calls an API with a key. This one keeps your GitHub followers
--- as its status line: pin it (`script pin template-api-key`) to see it at the top of home.
+-- A starting point for a plugin that calls an API with a key. This one keeps your GitHub followers
+-- as its status line: pin it (`plugin pin template-api-key`) to see it at the top of home.
 -- Talks to: api.github.com. template-api-key-js does the same in JavaScript.
 --
 -- The @secret line names the key (GITHUB_TOKEN), the site it may be sent to, and what it is. You
--- set the value on the phone: Scripts → tap this script → Secrets, or
--- `script secret template-api-key GITHUB_TOKEN`. It is kept encrypted, never in the code, backups
--- or the log, and a request that carries it anywhere but api.github.com stops the script.
+-- set the value on the phone: Plugins → tap this plugin → Secrets, or
+-- `plugin secret template-api-key GITHUB_TOKEN`. It is kept encrypted, never in the code, backups
+-- or the log, and a request that carries it anywhere but api.github.com stops the plugin.
 
 -- nil until you set it: say how, instead of failing.
 local token = secrets.get("GITHUB_TOKEN")
 if not token then
   status("GitHub: set GITHUB_TOKEN")
   -- A hint, muted: fmt.color takes one of the theme's colours by role.
-  return log(fmt.color("muted", "Set GITHUB_TOKEN"), "Scripts → template-api-key → Secrets")
+  return log(fmt.color("muted", "Set GITHUB_TOKEN"), "Plugins → template-api-key → Secrets")
 end
 
 local r = http.get("https://api.github.com/user", {

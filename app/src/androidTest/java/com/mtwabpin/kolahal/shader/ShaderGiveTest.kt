@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -93,7 +93,7 @@ class ShaderGiveTest {
         assertEquals("0.25", given()["giver.rainamount"])
         // Not on the line: the error names it as the line would.
         val e = assertThrows(IllegalStateException::class.java) { host(s).shaderGive("snowAmount", 1) }
-        assertEquals("shader.give needs `@gives snowamount`\nAdd it at the top of the script", e.message)
+        assertEquals("shader.give needs `@gives snowamount`\nAdd it at the top of the plugin", e.message)
     }
 
     @Test

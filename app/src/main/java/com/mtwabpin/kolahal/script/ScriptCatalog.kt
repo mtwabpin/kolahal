@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -272,7 +272,7 @@ class ScriptCatalog(private val context: Context) {
     ): Index {
         val format = (root["format"] as? Number)?.toInt()
         if (format != FORMAT) {
-            throw IOException(if (format != null && format > FORMAT) "its script list is newer than this Kolahal: update it" else "its index.json isn't a script list")
+            throw IOException(if (format != null && format > FORMAT) "its plugin list is newer than this Kolahal: update it" else "its index.json isn't a plugin list")
         }
         fun Map<*, *>.str(key: String) = this[key]?.toString()?.takeIf { it.isNotBlank() }
         fun Map<*, *>.list(key: String) = (this[key] as? List<*>).orEmpty().map { it.toString() }
@@ -380,7 +380,7 @@ class ScriptCatalog(private val context: Context) {
         val repo = ScriptRepository.get(context)
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
         val uses = ScriptMeta.uses(code)
-        if (uses != e.uses.toSet()) throw IllegalStateException("${e.name} doesn't match the script list; refresh it and try again")
+        if (uses != e.uses.toSet()) throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
         if (ScriptMeta.needsNewer(
                 code,
                 BuildConfig.VERSION_NAME
@@ -399,9 +399,9 @@ class ScriptCatalog(private val context: Context) {
             }
         } else {
             val origin = origin(e.name)
-                ?: throw IllegalStateException("you have your own script named ${e.name}")
+                ?: throw IllegalStateException("you have your own plugin named ${e.name}")
             if (origin.source != e.source) throw IllegalStateException("you installed ${e.name} from ${origin.source}")
-            if (existing.lang != e.lang) throw IllegalStateException("your ${e.name} is a ${existing.lang.ext} script")
+            if (existing.lang != e.lang) throw IllegalStateException("your ${e.name} is a ${existing.lang.ext} plugin")
             if (existing.code != origin.code && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }

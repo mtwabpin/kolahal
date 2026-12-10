@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -65,7 +65,7 @@ class ScreenScriptsTest {
         val issues = ScriptCheck.check(screen, ScriptLang.LUA).filter { "doesn't work with @uses tty" in it.text }
         assertEquals(listOf(2, 3, 4, 5), issues.map { it.line })
         assertEquals(
-            "@every doesn't work with @uses tty: a script that draws a full screen runs only when you start it",
+            "@every doesn't work with @uses tty: a plugin that draws a full screen runs only when you start it",
             issues.first().text
         )
         assertEquals(listOf("@every", "@at", "@on", "@widget"), issues.map { it.text.substringBefore(' ') })

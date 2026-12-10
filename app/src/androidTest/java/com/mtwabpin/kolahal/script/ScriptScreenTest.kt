@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -363,7 +363,7 @@ class ScriptScreenTest {
             val off = host(grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to false)))
             val error = runCatching { run(lang, code, off) }.exceptionOrNull()
             assertTrue("$lang: $error", error != null && "full screen is off" in error.toString())
-            assertEquals("$lang", RunStop.Denied("tty", "tty.screen: full screen is off for this script"), off.stoppedBy)
+            assertEquals("$lang", RunStop.Denied("tty", "tty.screen: full screen is off for this plugin"), off.stoppedBy)
         }
     }
 
@@ -373,7 +373,7 @@ class ScriptScreenTest {
         for ((lang, code) in opens) {
             val host = host(interactive = false, grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to true)))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
-            assertTrue("$lang: $error", error != null && "only opens when you start the script" in error.toString())
+            assertTrue("$lang: $error", error != null && "only opens when you start the plugin" in error.toString())
             assertTrue("$lang", frames.isEmpty())
         }
     }
@@ -395,7 +395,7 @@ class ScriptScreenTest {
         for ((lang, code) in opens) {
             val host = host(byScript = true, grants = ScriptAccess.Grants(setOf("tty"), mapOf("tty" to true)))
             val error = runCatching { run(lang, code, host) }.exceptionOrNull()
-            assertTrue("$lang: $error", error != null && "Not when another script starts it" in error.toString())
+            assertTrue("$lang: $error", error != null && "Not when another plugin starts it" in error.toString())
             assertFalse("$lang", host.hasScreen)
         }
     }

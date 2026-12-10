@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -163,7 +163,7 @@ class ScriptSourcesTest {
         )
         assertEquals(listOf(carol, bob.index, alice.index), restored)
         assertEquals(
-            listOf("script source http://plain.example/index.json", "script source null"),
+            listOf("plugin source http://plain.example/index.json", "plugin source null"),
             skipped
         )
     }

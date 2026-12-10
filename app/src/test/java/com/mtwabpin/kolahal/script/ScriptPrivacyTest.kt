@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -118,21 +118,21 @@ class ScriptPrivacyTest {
     @Test
     fun theWarningNamesWhatItCanRead() {
         assertEquals(
-            "This script can read your notifications and use the internet. Only allow both for a script you trust.",
+            "This plugin can read your notifications and use the internet. Only allow both for a plugin you trust.",
             ScriptAccess.warning(listOf("notifications")),
         )
         assertEquals(
-            "This script can read your clipboard and app usage, and use the internet. Only allow both for a script you trust.",
+            "This plugin can read your clipboard and app usage, and use the internet. Only allow both for a plugin you trust.",
             ScriptAccess.warning(listOf("clipboard", "usage")),
         )
         assertEquals(
-            "This script can read your notifications, notes and calendar, and use the internet. Only allow both for a script you trust.",
+            "This plugin can read your notifications, notes and calendar, and use the internet. Only allow both for a plugin you trust.",
             ScriptAccess.warning(listOf("notifications", "notes", "calendar")),
         )
         assertNull(ScriptAccess.warning(emptyList()))
         // Each private item reads as a thing of yours.
         for (item in ScriptAccess.PRIVATE.keys) {
-            assertTrue(item, ScriptAccess.warning(listOf(item))!!.startsWith("This script can read your ${ScriptAccess.PRIVATE.getValue(item).what} and use"))
+            assertTrue(item, ScriptAccess.warning(listOf(item))!!.startsWith("This plugin can read your ${ScriptAccess.PRIVATE.getValue(item).what} and use"))
         }
     }
 
@@ -140,7 +140,7 @@ class ScriptPrivacyTest {
     @Test
     fun theHintIsLinesUnderTheLine() {
         assertEquals(
-            "\nIt can read your to-dos and use the internet\nOnly allow both for a script you trust",
+            "\nIt can read your to-dos and use the internet\nOnly allow both for a plugin you trust",
             ScriptAccess.warningHint(listOf("todos")),
         )
         assertEquals("", ScriptAccess.warningHint(emptyList()))

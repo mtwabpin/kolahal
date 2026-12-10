@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -42,7 +42,7 @@ class RunWatchdogTest {
         assertEquals(
             listOf(
                 "half way",
-                "$other: stopped, because $stuck had to be stopped (scripts run in one process)"
+                "$other: stopped, because $stuck had to be stopped (plugins run in one process)"
             ), lines(other)
         )
         assertEquals(emptyList<String>(), lines(stuck))

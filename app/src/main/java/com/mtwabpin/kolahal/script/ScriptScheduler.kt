@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -157,7 +157,7 @@ object ScriptScheduler {
 
     /** Syncs every script again. One bad script can't stop the rest, and its failure is logged once a day ([com.mtwabpin.kolahal.data.Quietly]). */
     fun syncAll(context: Context) {
-        com.mtwabpin.kolahal.data.Quietly.run(context, "Removing timers of scripts with a screen") {
+        com.mtwabpin.kolahal.data.Quietly.run(context, "Removing timers of plugins with a screen") {
             ScriptRepository.get(context).dropScreenTimers()
         }
         Stores.DAILY_SCHEDULE.open(context)

@@ -1,6 +1,6 @@
 // @title Template: logs (JavaScript)
 // @icon terminal
-// @desc Every kind of line a script can log, each with the code that makes it, in JavaScript: copy what you need
+// @desc Every kind of line a plugin can log, each with the code that makes it, in JavaScript: copy what you need
 // @connects imgs.xkcd.com
 // @author Kolahal
 // @version 1.1
@@ -10,10 +10,10 @@
 //
 // A reference for logging. Run `template-logs-js` and read its lines next to this code: each part
 // below makes one kind of line. template-logs does the same in Lua.
-// The scripting guide's API page explains each call: mtwabpin.github.io/kolahal/scripting/api/
+// The plugins guide's API page explains each call: mtwabpin.github.io/kolahal/scripting/api/
 // Talks to: imgs.xkcd.com (the picture only).
 
-// A tap on a button below runs this script again with the button's words: event.name is "action".
+// A tap on a button below runs this plugin again with the button's words: event.name is "action".
 if (event && event.name === "action") {
   return log(fmt.color("good", `You tapped ${event.label}`), `args: ${argline}`);
 }
@@ -73,7 +73,7 @@ log("14 · A picture", { image: "https://imgs.xkcd.com/comics/exploits_of_a_mom.
   log(`15 · ${story}`, `${(i + 1) * 40} points`, { gap: true });
 });
 
-// 16. Buttons: up to 3 under a line. A tap runs this script again with the button's words.
+// 16. Buttons: up to 3 under a line. A tap runs this plugin again with the button's words.
 log("16 · Buttons", "Tap one", { actions: [["Snooze 30 min", "snooze 30"], ["Done", "done"]] });
 
 // 17. mono: "1": the terminal's font even when the log uses the phone's, so spaces line up columns.
@@ -83,7 +83,7 @@ log("17 · Monospace", "name    size\nkolahal  4 MB", { mono: "1" });
 console.log("18 · console.log()", 42);
 console.error("18 · console.error() logs an error line");
 
-// 19. line.set changes a line where it is, while the script runs: "Working…" turns into the answer.
+// 19. line.set changes a line where it is, while the plugin runs: "Working…" turns into the answer.
 const line = log(fmt.color("muted", "19 · Working…"));
 for (let step = 1; step <= 5; step++) {
   line.set(`19 · Step ${step} of 5`, fmt.bar(step, { max: 5 }));
@@ -91,11 +91,11 @@ for (let step = 1; step <= 5; step++) {
 }
 line.set("19 · Done: line.set changed this line in place");
 
-// 20. The status line: a short line about this script. Pin the script (`script pin template-logs-js`)
+// 20. The status line: a short line about this plugin. Pin the plugin (`plugin pin template-logs-js`)
 // to see it at the top of home. status(null) clears it.
 const now = new Date();
 status(`template-logs-js ran at ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
 
-// Also: throw new Error("…") stops the script and logs the message as an error line.
-// And whatever the script returns is logged as its result line (an object as JSON):
+// Also: throw new Error("…") stops the plugin and logs the message as an error line.
+// And whatever the plugin returns is logged as its result line (an object as JSON):
 return "21 · The returned value";

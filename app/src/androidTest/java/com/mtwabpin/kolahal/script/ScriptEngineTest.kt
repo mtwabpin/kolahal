@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -219,7 +219,7 @@ class ScriptEngineTest {
             if (at < 0) return emptyList()
             // recent() is oldest first: what the run logged after the marker.
             return recent.drop(at + 1).map { it.text }
-                .filter { "killed script process" in it || "memory" in it.lowercase() }
+                .filter { "killed plugin process" in it || "memory" in it.lowercase() }
         }
 
         val deadline = System.currentTimeMillis() + 30_000

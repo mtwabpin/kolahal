@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -42,11 +42,11 @@ class LuaEngine : ScriptEngine {
         val watchdog = RunWatchdog(host, timeoutMs, NATIVE_LIMIT_MB)
         try {
             lua.openLibraries()
-            lua.push(guarded("script stopped") { l ->
+            lua.push(guarded("plugin stopped") { l ->
                 // A request that asked to wait longer may have moved the end ([HostApi.stretchedTo]).
                 if (!ctx.isActive || System.currentTimeMillis() > maxOf(deadline, host.stretchedTo)) {
                     host.stopForTimeout()
-                    l.push("script timed out after ${timeoutMs / 1000}s")
+                    l.push("plugin timed out after ${timeoutMs / 1000}s")
                     -1
                 } else 0
             })
@@ -88,7 +88,7 @@ class LuaEngine : ScriptEngine {
                         // The hook stops a canceled run in the same words: that is no slow call.
                         ctx.ensureActive()
                         // The hook's word, or a host call's, that the time was up.
-                        if (host.stoppedBy == RunStop.Timeout || "script timed out" in e.message.orEmpty()) throw ScreenSession.TimedOut()
+                        if (host.stoppedBy == RunStop.Timeout || "plugin timed out" in e.message.orEmpty()) throw ScreenSession.TimedOut()
                         throw e
                     }
                     val closed = lua.isBoolean(-1) && !lua.toBoolean(-1)
@@ -472,7 +472,7 @@ class LuaEngine : ScriptEngine {
             local function fatal(e)
               -- Lowercased: the hook raises "Memory limit exceeded (64 MB)".
               local s = type(e) == "string" and slower(e)
-              return s and (sfind(s, "script timed out", 1, true) or sfind(s, "memory limit exceeded", 1, true)) ~= nil
+              return s and (sfind(s, "plugin timed out", 1, true) or sfind(s, "memory limit exceeded", 1, true)) ~= nil
             end
             local function rethrow(res)
               if not res[1] and fatal(res[2]) then error(res[2], 0) end

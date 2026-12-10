@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,9 +35,9 @@ class ScriptFolder(private val context: Context) {
     }
 
     private fun folder(): DocumentFile {
-        val tree = uri ?: throw IllegalStateException("no script folder\nRun 'script dir' to pick one")
+        val tree = uri ?: throw IllegalStateException("no plugin folder\nRun 'plugin dir' to pick one")
         val dir = DocumentFile.fromTreeUri(context, tree)
-        if (dir == null || !dir.canWrite()) throw IllegalStateException("script folder is not accessible\nRun 'script dir' to pick it again")
+        if (dir == null || !dir.canWrite()) throw IllegalStateException("plugin folder is not accessible\nRun 'plugin dir' to pick it again")
         return dir
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -277,7 +277,7 @@ internal object ScriptRun {
             // and then failed otherwise ends in its own error.
             val stop = if (e is com.dokar.quickjs.QuickJsInterruptedException) RunStop.Timeout
             else host.stoppedBy?.takeUnless {
-                it == RunStop.Timeout && !e.message.orEmpty().contains("script timed out")
+                it == RunStop.Timeout && !e.message.orEmpty().contains("plugin timed out")
             }
             val outcome = runOutcome(
                 name,

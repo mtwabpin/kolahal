@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -117,7 +117,7 @@ class ScriptActionsTest {
         assertTrue(now(s).grants.allows("clipboard"))
         assertTrue(list.value.single { it.name == "sa-one" }.enabled)
         val ask = newLines().single { it.text == "sa-one needs KEY\nYour key\nTap to set it" }
-        assertEquals("script secret sa-one KEY", ask.ctx.values[LogContext.RUN])
+        assertEquals("plugin secret sa-one KEY", ask.ctx.values[LogContext.RUN])
 
         actions.setScriptEnabled(now(s), false)
         assertFalse(now(s).enabled)
@@ -213,7 +213,7 @@ class ScriptActionsTest {
         assertTrue(on.enabled)
         assertFalse(on.grants.allows("clipboard"))
         val ask = newLines().single { it.text == "sa-one requests clipboard\nTap to allow" }
-        assertEquals("script allow sa-one clipboard", ask.ctx.values[LogContext.RUN])
+        assertEquals("plugin allow sa-one clipboard", ask.ctx.values[LogContext.RUN])
         waitUntil("its timer is set") { work(s).any { !it.isFinished } }
 
         actions.setScriptInterval(now(s), 0)
@@ -281,7 +281,7 @@ class ScriptActionsTest {
         actions.renameScript(renamed, "Bad Name")
         assertEquals(
             RecordingHost.Notice(
-                "Invalid script name\nUse lowercase letters, digits, - and _, up to 40",
+                "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40",
                 true
             ), host.lastNotice()
         )
@@ -289,7 +289,7 @@ class ScriptActionsTest {
         assertEquals(RecordingHost.Notice("'help' is a built-in command", true), host.lastNotice())
         actions.renameScript(renamed, "sa-three")
         assertEquals(
-            RecordingHost.Notice("There is already a script named sa-three", true),
+            RecordingHost.Notice("There is already a plugin named sa-three", true),
             host.lastNotice()
         )
         assertEquals("sa-two", now(s).name)
@@ -617,7 +617,7 @@ class ScriptActionsTest {
         read[wrong.sha256] = "-- @command\nlog('v3')"
         actions.installSharedScript(wrong)
         assertEquals(
-            listOf("install" to "sa-shared doesn't match the script list; refresh it and try again"),
+            listOf("install" to "sa-shared doesn't match the plugin list; refresh it and try again"),
             host.failures.toList()
         )
         assertEquals("-- @command\nlog('v2')", repo.byName("sa-shared")!!.code)

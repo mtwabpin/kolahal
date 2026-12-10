@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -46,9 +46,9 @@ object ScriptNames {
         reserved: Set<String> = CommandCatalog.RESERVED_NAMES,
         taken: (String) -> Boolean,
     ): String? = when {
-        !NAME.matches(name) -> "Invalid script name\nUse lowercase letters, digits, - and _, up to 40"
+        !NAME.matches(name) -> "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40"
         name in reserved -> "'$name' is a built-in command"
-        taken(name) -> "There is already a script named $name"
+        taken(name) -> "There is already a plugin named $name"
         else -> null
     }
 }

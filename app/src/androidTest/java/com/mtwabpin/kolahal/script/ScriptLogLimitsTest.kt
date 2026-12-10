@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -162,7 +162,7 @@ class ScriptLogLimitsTest {
         assertFalse(host.runCommand("date"))
         host.flush()
         assertEquals(
-            listOf("launcher.run didn't run the command\nIt doesn't work in a script another script started"),
+            listOf("launcher.run didn't run the command\nIt doesn't work in a plugin another plugin started"),
             lines().map { it.text })
     }
 }

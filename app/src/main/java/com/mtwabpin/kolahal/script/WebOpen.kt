@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 10:03]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,9 +21,9 @@ internal object WebOpen {
     /** The most links one run may open. */
     const val MAX_PER_RUN = 3
 
-    const val NOT_STARTED = "web.open didn't open the link\nIt works only when you start the script"
-    const val BY_SCRIPT = "web.open didn't open the link\nIt doesn't work in a script another script started"
-    const val SECRET = "web.open refused a link\nIt contains one of this script's secrets"
+    const val NOT_STARTED = "web.open didn't open the link\nIt works only when you start the plugin"
+    const val BY_SCRIPT = "web.open didn't open the link\nIt doesn't work in a plugin another plugin started"
+    const val SECRET = "web.open refused a link\nIt contains one of this plugin's secrets"
     const val TOO_MANY = "web.open: more than $MAX_PER_RUN links in one run\nThe rest don't open"
 
     private val scheme = Regex("""^([A-Za-z][A-Za-z0-9+.-]*):""")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -25,7 +25,7 @@ object PictureReach {
      */
     fun check(url: HttpUrl, httpsOnly: Boolean, connects: ScriptMeta.Connects?) {
         if (httpsOnly && !url.isHttps) throw Refused("this picture is only fetched over https")
-        if (connects != null && !connects.allows(url.host)) throw Refused("the script can't reach ${url.host}")
+        if (connects != null && !connects.allows(url.host)) throw Refused("the plugin can't reach ${url.host}")
     }
 
     @Volatile

@@ -1,5 +1,5 @@
 -- @title Top
--- @desc Live facts over the whole screen: the battery, the network and today's screen time, as top shows them, written as a script
+-- @desc Live facts over the whole screen: the battery, the network and today's screen time, as top shows them, written as a plugin
 -- @author Kolahal
 -- @version 1.2
 -- @command
@@ -45,7 +45,7 @@ local HEAD = { bold = true, inverse = true }
 -- first, and in a frame only once a minute. usage.today is nil without usage access.
 local today, readAt = usage.today(30), os.time()
 if not today then
-  log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this script's sheet")
+  log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
 end
 
 -- The second on the screen, so a frame in the same second draws nothing.
@@ -145,7 +145,7 @@ local function mostUsed(g, top)
   right(g, timeEnd, top, "TIME", HEAD)
   if share then right(g, cols - 1, top, "SHARE", HEAD) end
   if not today then
-    if top + 1 < g.rows then g.put(1, top + 1, cut("Run allow usage, and turn on \"Your app usage\" for this script", cols - 1), "muted") end
+    if top + 1 < g.rows then g.put(1, top + 1, cut("Run allow usage, and turn on \"Your app usage\" for this plugin", cols - 1), "muted") end
     return
   end
   if #today.apps == 0 and top + 1 < g.rows then g.put(1, top + 1, "No app used a minute yet today", "muted") end

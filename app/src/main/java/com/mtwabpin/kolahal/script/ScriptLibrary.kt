@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -157,7 +157,7 @@ class ScriptLibrary(private val context: Context) {
         val script = if (existing == null) {
             repo.create(entry.name, entry.lang, code, serviceSeen = serviceSeen).also { s -> repo.applySuggested(s.id, code, notifications) }
         } else {
-            if (existing.lang != entry.lang) throw IllegalStateException("a ${existing.lang.ext} script '${entry.name}' already exists")
+            if (existing.lang != entry.lang) throw IllegalStateException("a ${existing.lang.ext} plugin '${entry.name}' already exists")
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
             repo.saveCode(existing.id, code)
             // An update you didn't ask for keeps the timers you chose. The ones you left as the old
@@ -209,7 +209,7 @@ class ScriptLibrary(private val context: Context) {
         if (updated.isNotEmpty()) {
             com.mtwabpin.kolahal.data.LogRepository.get(context).add(
                 com.mtwabpin.kolahal.data.LogKind.INFO,
-                "Library scripts updated with Kolahal: " + updated.joinToString(", "),
+                "Library plugins updated with Kolahal: " + updated.joinToString(", "),
             )
         }
         return updated

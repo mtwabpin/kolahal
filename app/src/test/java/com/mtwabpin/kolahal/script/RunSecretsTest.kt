@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -46,7 +46,7 @@ class RunSecretsTest {
     fun onlyADeclaredNameHasAMark() {
         val undeclared = assertThrows(IllegalStateException::class.java) { run().mark("OTHER") }
         assertEquals(
-            "secrets.get(\"OTHER\") needs a @secret line\nAdd `@secret OTHER <site> <description>` at the top of the script",
+            "secrets.get(\"OTHER\") needs a @secret line\nAdd `@secret OTHER <site> <description>` at the top of the plugin",
             undeclared.message
         )
         // Code typed at the prompt has no secrets at all.
@@ -56,7 +56,7 @@ class RunSecretsTest {
                 uriEncode
             ).mark("KEY")
         }
-        assertEquals("secrets.get only works in saved scripts", prompt.message)
+        assertEquals("secrets.get only works in saved plugins", prompt.message)
     }
 
     /** A mark holds its run's own number, so another run neither fills it nor takes it for one of its own. */

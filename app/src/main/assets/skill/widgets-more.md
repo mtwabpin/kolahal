@@ -1,6 +1,6 @@
 ### Sizes and looks
 
-The `@widget` size is where a card starts; the user picks any of the six sizes and the look, never the script (an unknown size gives the kind's own). Each kind is made for some sizes and offers some looks:
+The `@widget` size is where a card starts; the user picks any of the six sizes and the look, never the plugin (an unknown size gives the kind's own). Each kind is made for some sizes and offers some looks:
 
 | Kind | Made for | Looks |
 | --- | --- | --- |
@@ -39,9 +39,9 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 
 ### Options of a card
 
-The first card of a script reads the script's options (`script set`, the script's sheet). Another card, with its `event.instance`, reads its own values where the user set them on the card's settings page, under **This card**, and the script's elsewhere. Saving an option runs the script again for each card that reads it; so does switching on an access it uses. The others fill on `"widget"` runs and taps.
+The first card of a plugin reads the plugin's options (`plugin set`, the plugin's sheet). Another card, with its `event.instance`, reads its own values where the user set them on the card's settings page, under **This card**, and the plugin's elsewhere. Saving an option runs the plugin again for each card that reads it; so does switching on an access it uses. The others fill on `"widget"` runs and taps.
 
-The card's settings page also has its color (the script's or a role), its shape, its scene, and **What shows**: Name, Icon and **Last updated**.
+The card's settings page also has its color (the plugin's or a role), its shape, its scene, and **What shows**: Name, Icon and **Last updated**.
 
 ### When it runs, and what the card says
 
@@ -55,16 +55,16 @@ Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` 
 
 ### Taps
 
-- A tap with `args` runs the script with `event.name` `"action"`, `event.widget` true, `event.label` when the tap has a `label`, and `event.instance` on a further card. It counts as a run the user started.
+- A tap with `args` runs the plugin with `event.name` `"action"`, `event.widget` true, `event.label` when the tap has a `label`, and `event.instance` on a further card. It counts as a run the user started.
 - One run each 2 seconds for a card: a second quick tap waits, then runs. A switch shows it is working and ignores taps meanwhile.
-- A long press on a card opens Arrange widgets, never the script; on a card, row or event with a `menu`, it shows the menu, with Arrange widgets last.
-- With the script off, or without its `@widget` line, a tap opens Scripts.
+- A long press on a card opens Arrange widgets, never the plugin; on a card, row or event with a `menu`, it shows the menu, with Arrange widgets last.
+- With the plugin off, or without its `@widget` line, a tap opens Plugins.
 
 ### Mistakes it refuses
 
 Each error starts with `widget:` and names the place: `widget: a stat widget has no field 'colour'; use kind, title, …`; `item 2 of items: …`; `… must be a time in seconds, not in milliseconds: divide it by 1000`; `items has 9 buttons: give 8 at most`. Also refused: more than 6 switches, an empty `items` of buttons or switches, `sides` other than 2.
 
-`widget.show` checks the description even when it returns false (no card placed, or access off), so `script run <name>` finds mistakes early. Code typed at the prompt can't fill a card.
+`widget.show` checks the description even when it returns false (no card placed, or access off), so `plugin run <name>` finds mistakes early. Code typed at the prompt can't fill a card.
 
 ### Icons
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -95,7 +95,7 @@ class ScriptFiles(private val context: Context) {
                 is ScriptImport.Outcome.Skipped -> skipped += when (val why = outcome.why) {
                     // Written for a newer Kolahal, so it may call things this version doesn't have.
                     is ScriptImport.Why.NeedsNewer -> "$fileName (needs Kolahal ${why.version})"
-                    is ScriptImport.Why.OtherLanguage -> "$fileName (a ${why.has.ext} script '$name' exists)"
+                    is ScriptImport.Why.OtherLanguage -> "$fileName (a ${why.has.ext} plugin '$name' exists)"
                 }
 
                 is ScriptImport.Outcome.Imported -> when (outcome.change) {

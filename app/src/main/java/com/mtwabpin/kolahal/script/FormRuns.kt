@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -83,7 +83,7 @@ object FormRuns {
     internal const val OUT_FAILED = "form_failed"
 
     /** What the sheet says when the run's work failed without an error of the script's: it named nothing that can run. */
-    const val DID_NOT_RUN = "The script didn't run"
+    const val DID_NOT_RUN = "The plugin didn't run"
 
     /**
      * Runs [request]'s script with [values] ([com.mtwabpin.kolahal.widgets.FormChecks.values]) and waits for the outcome, up to [timeoutMs].
@@ -94,7 +94,7 @@ object FormRuns {
      */
     suspend fun run(context: Context, request: FormRequest, values: Map<String, Any>, timeoutMs: Long = TIMEOUT_MS): Outcome {
         val script = withContext(Dispatchers.IO) { ScriptRepository.get(context).byName(request.script) }
-            ?: return Outcome.NotRun("No script named '${request.script}'")
+            ?: return Outcome.NotRun("No plugin named '${request.script}'")
         if (!script.enabled) return Outcome.NotRun("${request.script} is off")
         val id = withContext(Dispatchers.IO) {
             ScriptScheduler.runForm(context, script, words(request.args), event(request, values))

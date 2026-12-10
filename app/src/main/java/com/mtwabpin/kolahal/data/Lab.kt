@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -39,7 +39,7 @@ object Lab {
          */
         QUICK_MENU(
             "Quick menu",
-            "A button on home that opens a ring of screens, commands, aliases and scripts",
+            "A button on home that opens a ring of screens, commands, aliases and plugins",
             Build.VERSION_CODES.P,
         ),
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -45,7 +45,7 @@ object ApiDocs {
      * kind of the `@widget` line. The fields of each kind come last.
      */
     private val WIDGET_SHOW =
-        "Fill this script's widget (it needs an @widget line); true when you placed it, false when it was only checked. " +
+        "Fill this plugin's widget (it needs an @widget line); true when you placed it, false when it was only checked. " +
                 "kind is the card to draw; without it, the kind on the @widget line. " +
                 WidgetKind.forScripts.joinToString(" ") { "${it.id}: ${widgetFields(it)}." } + " " +
                 "Every kind: " + WidgetFields.COMMON.drop(1).joinToString { it.described } + ". " +
@@ -60,7 +60,7 @@ object ApiDocs {
 
     /** What `tty.screen` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
     private val TTY_SCREEN =
-        "Open a full-screen screen over home once the script has run, only when you start it. " +
+        "Open a full-screen screen over home once the plugin has run, only when you start it. " +
                 "Give it start(g) or frame(g, t, dt), or both. frame runs fps times a second " +
                 "(0 to ${ScreenSession.MAX_FPS}, ${ScreenSession.DEFAULT_FPS} by default; with 0, only start, key and tap draw); " +
                 "t and dt are milliseconds. key(k) gets each key (\"a\", \"up\", \"down\", \"left\", \"right\", \"enter\", \"space\", \"escape\", " +
@@ -69,13 +69,13 @@ object ApiDocs {
                 "g.cols and g.rows are the size in cells, counted from 0. Draw with g.put(col, row, text, style?), g.fill(col, row, width, height, char?, style?), " +
                 "g.clear(style?), g.box(col, row, width, height, style?) and g.bar(col, row, width, value, style?); style is a color role or " +
                 "{ color, bg, bold, faint, italic, underline, strike, inverse }. Each call has ${ScreenSession.CALL_MS / 1000} s; " +
-                "the screen stays for as long as you leave it open. A script with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
+                "the screen stays for as long as you leave it open. A plugin with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(
             "log",
             "log(title, body?, ctx?) -> line",
-            "Append a line to the terminal: the title bold, the body muted under it; ctx.url makes it a tappable link, ctx.copy is what Copy text copies, ctx.image shows an image under it, ctx.actions puts up to 3 buttons under it that run this script again, ctx.gap = true puts a small space above it to start a new item of a list, ctx.mono = \"1\" keeps it in the terminal font. line.set(title, body?, ctx?) changes it in place while the script runs"
+            "Append a line to the terminal: the title bold, the body muted under it; ctx.url makes it a tappable link, ctx.copy is what Copy text copies, ctx.image shows an image under it, ctx.actions puts up to 3 buttons under it that run this plugin again, ctx.gap = true puts a small space above it to start a new item of a list, ctx.mono = \"1\" keeps it in the terminal font. line.set(title, body?, ctx?) changes it in place while the plugin runs"
         ),
         ApiDoc(
             "logs",
@@ -176,25 +176,25 @@ object ApiDocs {
         ApiDoc(
             "notify",
             "notify(title, body, ctx?) -> bool",
-            "Post a notification if enabled for the script; ctx.url opens on tap"
+            "Post a notification if enabled for the plugin; ctx.url opens on tap"
         ),
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "This script's status line, in its card and status, and at the top of home once you pin the script; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it"
+            "This plugin's status line, in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it"
         ),
         // Every `@uses` item is named, from the list itself: a new item can't be left out here.
         ApiDoc(
             "allowed",
             "allowed(what) -> bool",
-            "Whether this script may use `what`: internet, header, widget (true once you placed its widget), ${
+            "Whether this plugin may use `what`: internet, header, widget (true once you placed its widget), ${
                 ScriptMeta.USES.joinToString(", ")
             } or an @on event"
         ),
         ApiDoc(
             "widget",
             "widget",
-            "This script's widget on the widgets page: show, clear",
+            "This plugin's widget on the widgets page: show, clear",
             kind = NS
         ),
         ApiDoc("widget.show", "widget.show{ kind, title, … } -> bool", WIDGET_SHOW, LUA),
@@ -208,7 +208,7 @@ object ApiDocs {
         ApiDoc(
             "form.error",
             "form.error(message, field?)",
-            "In a form's run, refuse its values: the form stays open with the message under the field named field, or under its title, and your values; the last call counts, and the script goes on unless it returns. In any other run, an error line in the log"
+            "In a form's run, refuse its values: the form stays open with the message under the field named field, or under its title, and your values; the last call counts, and the plugin goes on unless it returns. In any other run, an error line in the log"
         ),
         ApiDoc("shader", "shader", "Values that shaders' parameters can follow, and one-off shaders: give, play", kind = NS),
         ApiDoc(
@@ -258,13 +258,13 @@ object ApiDocs {
         ApiDoc(
             "http.cached",
             "http.cached(url, seconds?=600) -> response",
-            "GET, reusing this script's stored response while fresh; adds `cached`",
+            "GET, reusing this plugin's stored response while fresh; adds `cached`",
             LUA
         ),
         ApiDoc(
             "http.cached",
             "await http.cached(url, seconds?=600) -> response",
-            "GET, reusing this script's stored response while fresh; adds `cached`",
+            "GET, reusing this plugin's stored response while fresh; adds `cached`",
             JS
         ),
         ApiDoc(
@@ -311,10 +311,10 @@ object ApiDocs {
             "Parse feed XML. image and icon are https addresses; duration and time are seconds; date is the feed's own text"
         ),
 
-        ApiDoc("store", "store", "Persistent per-script strings: get, set", kind = NS),
+        ApiDoc("store", "store", "Persistent per-plugin strings: get, set", kind = NS),
         ApiDoc("store.get", "store.get(key) -> string?", "Read a stored string"),
         ApiDoc("store.set", "store.set(key, value)", "Store a string; nil/null deletes it"),
-        ApiDoc("secrets", "secrets", "API keys and tokens you set for this script: get", kind = NS),
+        ApiDoc("secrets", "secrets", "API keys and tokens you set for this plugin: get", kind = NS),
         ApiDoc(
             "secrets.get",
             "secrets.get(name) -> string?",
@@ -468,7 +468,7 @@ object ApiDocs {
         ApiDoc(
             "web.open",
             "web.open(url) -> bool",
-            "Open a web link (http or https, up to 2000 characters) in your browser or the app for it; true when it went to open. Only in a run you started (not by another script), at most 3 per run, never with one of its secrets; needs the internet"
+            "Open a web link (http or https, up to 2000 characters) in your browser or the app for it; true when it went to open. Only in a run you started (not by another plugin), at most 3 per run, never with one of its secrets; needs the internet"
         ),
 
         ApiDoc("json", "json", "JSON: encode, decode", LUA, NS),
@@ -570,7 +570,7 @@ object ApiDocs {
     /** Every `@` line, for the editor's reference. Each line says what the script is, how it runs or what it may use. */
     val directives: List<Directive> = listOf(
         Directive("command", "", "Run it by its name from the prompt"),
-        Directive("desc", "<text>", "One-line description, in help, suggestions and Scripts"),
+        Directive("desc", "<text>", "One-line description, in help, suggestions and Plugins"),
         Directive("usage", "[<args>]", "Its arguments, like a usage line in help: [<city>]"),
         Directive(
             "widget", "<kind> [<size>]",
@@ -612,7 +612,7 @@ object ApiDocs {
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests"),
         Directive("notify", "", "Suggests allowing notifications"),
-        Directive("title", "<text>", "Display name, shown in Scripts"),
+        Directive("title", "<text>", "Display name, shown in Plugins"),
         Directive("icon", "<name>", "An icon name, as a widget's icon: its log lines end with the icon in place of its name"),
         Directive("author", "<name>", "Who wrote it"),
         Directive("version", "<x.y>", "Raise it when sharing an update"),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:04]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -250,21 +250,21 @@ class Backup(private val context: Context) {
             val code = m["code"]?.toString()
             // Your own scripts: a name that an app also has is kept (the script arrives switched off, as all do).
             if (name == null || lang == null || code == null || !ScriptImport.named(name)) {
-                skipped += "script ${m["name"]}"
+                skipped += "plugin ${m["name"]}"
                 return@forEach
             }
             // The entry holds the script's timers and switch. Access that was switched off travels with a
             // backup too; what a script may use is only allowed on this phone.
             when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true)) {
                 is ScriptImport.Outcome.Skipped -> skipped += when (val why = outcome.why) {
-                    is ScriptImport.Why.NeedsNewer -> "script $name (needs Kolahal ${why.version})"
-                    is ScriptImport.Why.OtherLanguage -> "script $name (language differs)"
+                    is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
+                    is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
                 }
 
                 is ScriptImport.Outcome.Imported -> {
                     // New or changed scripts from a backup arrive switched off. Review them before they run.
                     if (outcome.off) disabled++
-                    if (outcome.timersFailed) skipped += "timers of script $name"
+                    if (outcome.timersFailed) skipped += "timers of plugin $name"
                     count++
                 }
             }
@@ -293,7 +293,7 @@ class Backup(private val context: Context) {
         val sourcesBefore = catalog.added().toSet()
         (root["scriptSources"] as? List<*>)?.let { catalog.restore(it, skipped) }
         val newSources =
-            (catalog.added() - sourcesBefore).map { "script source ${ScriptSources.nameOf(it)}" }
+            (catalog.added() - sourcesBefore).map { "plugin source ${ScriptSources.nameOf(it)}" }
         runCatching { com.mtwabpin.kolahal.widgets.WidgetHost.get(context).importGiven(root["widgetIds"] as? Map<*, *>) }
         (root["widgets"] as? List<*>)?.let { list ->
             @Suppress("UNCHECKED_CAST")
@@ -324,7 +324,7 @@ class Backup(private val context: Context) {
                 context,
                 "Scheduling feeds"
             ) { com.mtwabpin.kolahal.feeds.FeedScheduler.sync(context) }
-            Quietly.run(context, "Scheduling scripts") { ScriptScheduler.syncAll(context) }
+            Quietly.run(context, "Scheduling plugins") { ScriptScheduler.syncAll(context) }
         }
         // A backup decides where searches go, what a gesture runs and what an alias runs. List those worth a look:
         // the settings that aren't the defaults, and the aliases that run code or change settings, or press Enter as
@@ -378,6 +378,8 @@ class Backup(private val context: Context) {
             "unalias",
             "script",
             "scripts",
+            "plugin",
+            "plugins",
             "clear",
             "uninstall",
             "update",

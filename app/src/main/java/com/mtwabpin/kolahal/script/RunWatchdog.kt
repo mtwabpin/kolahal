@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -75,7 +75,7 @@ internal class RunWatchdog(
                 System.currentTimeMillis() > endsAt() -> "still running after timeout"
                 else -> null
             } ?: continue
-            runCatching { host.logStopped("${host.scriptName}: $reason, killed script process") }
+            runCatching { host.logStopped("${host.scriptName}: $reason, killed plugin process") }
             if (Singleton.inScriptProcess) {
                 stopOthers(host)
                 Process.killProcess(Process.myPid())
@@ -122,7 +122,7 @@ internal class RunWatchdog(
             if (others.isEmpty()) return
             val logging = thread(isDaemon = true, name = "script-watchdog-others") {
                 for (other in others) runCatching {
-                    other.logStopped("${other.scriptName}: stopped, because ${culprit.scriptName} had to be stopped (scripts run in one process)")
+                    other.logStopped("${other.scriptName}: stopped, because ${culprit.scriptName} had to be stopped (plugins run in one process)")
                 }
             }
             logging.join(1_000)

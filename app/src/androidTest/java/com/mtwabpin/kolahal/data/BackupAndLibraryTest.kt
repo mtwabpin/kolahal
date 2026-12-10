@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -292,13 +292,13 @@ class BackupAndLibraryTest {
                 result.review.toString(),
                 result.review.containsAll(
                     listOf(
-                        "script source bkowner/scripts",
-                        "script source bk.example/k"
+                        "plugin source bkowner/scripts",
+                        "plugin source bk.example/k"
                     )
                 )
             )
             // Imported again, nothing is new.
-            assertTrue(Backup(context).import(Uri.fromFile(file)).review.none { it.startsWith("script source") })
+            assertTrue(Backup(context).import(Uri.fromFile(file)).review.none { it.startsWith("plugin source") })
             assertEquals(listOf(here.index, owner.index, site.index), catalog.added())
         } finally {
             listOf(owner, site, here).forEach { catalog.remove(it.name) }
@@ -1151,7 +1151,7 @@ class BackupAndLibraryTest {
             assertEquals(older + "\n-- mine", scripts.byName(edited.name)!!.code)
             assertTrue(
                 LogRepository.get(context).recent(20)
-                    .any { it.text == "Library scripts updated with Kolahal: ${kept.name}" })
+                    .any { it.text == "Library plugins updated with Kolahal: ${kept.name}" })
             // The Scripts tab notes it, with this version.
             val note = lib.selfUpdate()!!
             assertEquals(com.mtwabpin.kolahal.BuildConfig.VERSION_NAME, note.version)
@@ -1178,7 +1178,7 @@ class BackupAndLibraryTest {
                 }
             }.commit()
             LogRepository.get(context).recent(20)
-                .filter { it.text.startsWith("Library scripts updated") }
+                .filter { it.text.startsWith("Library plugins updated") }
                 .forEach { LogRepository.get(context).delete(it.id) }
         }
     }
@@ -1222,7 +1222,7 @@ class BackupAndLibraryTest {
                 lib.forget(e.name)
             }
             LogRepository.get(context).recent(20)
-                .filter { it.text.startsWith("Library scripts updated") }
+                .filter { it.text.startsWith("Library plugins updated") }
                 .forEach { LogRepository.get(context).delete(it.id) }
         }
     }

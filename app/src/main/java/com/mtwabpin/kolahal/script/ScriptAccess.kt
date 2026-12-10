@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:00]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -92,12 +92,12 @@ object ScriptAccess {
 
     fun help(item: String): String = when (item) {
         INTERNET -> "Web requests, feeds and pictures to the hosts its @connects lists, links in its output, and links it opens; when off, a run that needs a request or opens a link stops"
-        HEADER -> "Its status line at the top of home, in turns with what's playing and other pinned scripts; when off, it shows in its card and in status"
+        HEADER -> "Its status line at the top of home, in turns with what's playing and other pinned plugins; when off, it shows in its card and in status"
         WIDGET -> "Its widget on the widgets page, on while the widget is placed there; when off, what it shows is not stored"
         "notifications" -> "Reads your recent notifications; when off, it sees none"
         "apps" -> "Lists your installed apps; when off, it sees none"
         "clipboard" -> "Reads and sets the clipboard; when off, it can't"
-        "commands" -> "Runs terminal commands and other scripts when you start it from the prompt; when off, it can't"
+        "commands" -> "Runs terminal commands and other plugins when you start it from the prompt; when off, it can't"
         "dnd" -> "Reads and turns Do Not Disturb on and off; when off, it can't"
         "work" -> "Reads, pauses and resumes the work profile; when off, it can't"
         "todos" -> "Reads your to-do list, and marks to-dos done or open; when off, it sees none and changes none"
@@ -139,7 +139,7 @@ object ScriptAccess {
             LogKind.INFO,
             "$name: turned off\nAn update changed its @connects, @service, @terms or @content\nTap to read About this service and turn it on",
             name,
-            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+            LogContext.of(LogContext.RUN to "plugin on $name", LogContext.COPY to "plugin on $name"),
         )
     }
 
@@ -152,7 +152,7 @@ object ScriptAccess {
             LogKind.INFO,
             "$name: still off\nThe timer starts once it is on\nTap to read About this service and turn it on",
             name,
-            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+            LogContext.of(LogContext.RUN to "plugin on $name", LogContext.COPY to "plugin on $name"),
         )
     }
 
@@ -166,7 +166,7 @@ object ScriptAccess {
             LogKind.INFO,
             "$name: turned off\nAn update removed its @connects line\nIt no longer lists the sites it reaches, so it may reach any website\nTap to turn it on",
             name,
-            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+            LogContext.of(LogContext.RUN to "plugin on $name", LogContext.COPY to "plugin on $name"),
         )
     }
 
@@ -277,7 +277,7 @@ object ScriptAccess {
     }
 
     /** What to do about the pair, after what the script can do. */
-    const val TRUST = "Only allow both for a script you trust"
+    const val TRUST = "Only allow both for a plugin you trust"
 
     /** The pair's name: the filter that finds such scripts, and their tag in `script ls`. */
     const val PAIR_NAME = "Internet and private data"
@@ -288,7 +288,7 @@ object ScriptAccess {
      * internet. Only allow both for a script you trust."
      */
     fun warning(items: List<String>): String? =
-        if (items.isEmpty()) null else "This script ${canRead(items)}. $TRUST."
+        if (items.isEmpty()) null else "This plugin ${canRead(items)}. $TRUST."
 
     /** The same as hint lines, under a log line about the script. Empty when [items] is empty. */
     fun warningHint(items: List<String>): String =
@@ -369,7 +369,7 @@ object ScriptAccess {
                 LogKind.INFO,
                 text,
                 s.name,
-                LogContext.of(LogContext.RUN to "script secret ${s.name} ${d.name}")
+                LogContext.of(LogContext.RUN to "plugin secret ${s.name} ${d.name}")
             )
         }
     }
@@ -396,7 +396,7 @@ object ScriptAccess {
         }.orEmpty().takeIf { p -> items.any { it == INTERNET || it in p } }.orEmpty()
         LogRepository.get(context).add(
             LogKind.INFO, "$name $what ${items.joinToString(", ")}\nTap to allow" + warningHint(pair), name,
-            LogContext.of(LogContext.RUN to "script allow $name ${items.joinToString(" ")}"),
+            LogContext.of(LogContext.RUN to "plugin allow $name ${items.joinToString(" ")}"),
         )
     }
 }

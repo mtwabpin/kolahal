@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -116,7 +116,7 @@ class SkillTextTest {
     /** The whole guide has every part; the shaders guide no script API or widgets; the widgets guide no shaders. */
     @Test
     fun eachGuideHasItsParts() {
-        val scriptParts = listOf("### Script header", "### Script API", "### What a script may use", "### Widgets", "### Runs")
+        val scriptParts = listOf("### Plugin header", "### Plugin API", "### What a plugin may use", "### Widgets", "### Runs")
         val shaderParts = listOf("## Shaders", "### Shader header", "### Uniforms", "### Parameters")
         for (part in scriptParts) assertEquals(part, listOf(Guide.ALL, Guide.WIDGETS), having(part))
         for (part in shaderParts) assertEquals(part, listOf(Guide.ALL, Guide.SHADERS), having(part))
@@ -161,8 +161,8 @@ class SkillTextTest {
     /** Each function of [ApiDocs] has its row: a code span that starts with its name (`http.get(url, …)`, `args`). */
     @Test
     fun namesEveryFunctionOfTheScriptApi() {
-        for (guide in having("### Script API")) {
-            val named = spans(section(guide, "### Script API"))
+        for (guide in having("### Plugin API")) {
+            val named = spans(section(guide, "### Plugin API"))
             val missing = api.filter { name ->
                 named.none { it == name || Regex("^(await )?${Regex.escape(name)}[ ({]").containsMatchIn(it) }
             }
@@ -181,7 +181,7 @@ class SkillTextTest {
                     .map { "$table.${it.groupValues[1]}" }.toList()
             }
             assertEquals(guide.command, emptyList<String>(), calls.filter { it !in api }.distinct())
-            val table = sectionOrNull(text, "### Script API") ?: continue
+            val table = sectionOrNull(text, "### Plugin API") ?: continue
             val rows = firstCells(table).flatMap(::spans).mapNotNull { lead.find(it)?.groupValues?.get(1) }
             assertTrue(rows.toString(), rows.size >= api.size)
             assertEquals(guide.command, emptyList<String>(), rows.filter { it !in api })
@@ -193,8 +193,8 @@ class SkillTextTest {
     @Test
     fun namesEveryScriptHeaderLine() {
         val word = Regex("@(\\w+)")
-        for (guide in having("### Script header")) {
-            val header = section(guide, "### Script header")
+        for (guide in having("### Plugin header")) {
+            val header = section(guide, "### Plugin header")
             val said = word.findAll(header).map { it.groupValues[1] }.toSet()
             assertEquals(guide.command, emptyList<String>(), ScriptCheck.DIRECTIVES.filter { it !in said }.sorted())
             val rows = firstCells(header).flatMap { cell -> word.findAll(cell).map { it.groupValues[1] }.toList() }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -80,7 +80,7 @@ object Keys {
     val HEADER_SHOW = ConfigKey.Bool(
         "header.show",
         false,
-        "Show the header, the line at the top of home: the time, the date, the battery and the header modules you chose.\nOff: only the pinned header shows, while music plays or a script is pinned. Open Settings with the settings command"
+        "Show the header, the line at the top of home: the time, the date, the battery and the header modules you chose.\nOff: only the pinned header shows, while music plays or a plugin is pinned. Open Settings with the settings command"
     )
     val HEADER_BELOW_BAR = ConfigKey.Bool(
         "header.below-bar",
@@ -384,7 +384,7 @@ object Keys {
     )
     val FONT_SANS = ConfigKey.Choice(
         "font.sans", "off", listOf("off", "prompt", "all"),
-        "Use the system font instead of the terminal font: off, in the prompt only, or in all of the terminal.\nLists with aligned columns and the script editor stay monospace",
+        "Use the system font instead of the terminal font: off, in the prompt only, or in all of the terminal.\nLists with aligned columns and the plugin editor stay monospace",
         notes = mapOf(
             "off" to "The terminal font everywhere",
             "prompt" to "The system font in the prompt only",
@@ -612,7 +612,7 @@ object Keys {
         "tty.menu",
         "gui",
         listOf("gui", "tty"),
-        "How the long-press menu (on a line, an app or the pinned header) and the script secret box are shown.\nWith gui, a bottom sheet with icons. With tty, a box on the character grid, without icons",
+        "How the long-press menu (on a line, an app or the pinned header) and the plugin secret box are shown.\nWith gui, a bottom sheet with icons. With tty, a box on the character grid, without icons",
         notes = mapOf(
             "gui" to "A bottom sheet with icons",
             "tty" to "A box on the character grid, without icons",
@@ -699,7 +699,7 @@ object Keys {
         "log.spacing",
         5,
         0..40,
-        "Gap (dp) above each output group: a command and its output, or a background batch such as feeds or scripts.\nIn the tty home style, any value but 0 is one empty line"
+        "Gap (dp) above each output group: a command and its output, or a background batch such as feeds or plugins.\nIn the tty home style, any value but 0 is one empty line"
     )
     val LOG_ITEM_SPACING = ConfigKey.Num(
         "log.item-spacing",
@@ -760,7 +760,7 @@ object Keys {
         "log.tables",
         "boxed",
         listOf("boxed", "plain"),
-        "How tables in script lines look: boxed (on a shaded box, with lines between rows) or plain (columns only)",
+        "How tables in plugin lines look: boxed (on a shaded box, with lines between rows) or plain (columns only)",
         notes = mapOf(
             "boxed" to "On a shaded box, with lines between rows",
             "plain" to "Columns only",
@@ -977,7 +977,7 @@ object Keys {
     val LAB_QUICK_MENU = ConfigKey.Bool(
         "lab.quick-menu",
         false,
-        "A button in a bottom corner of home that opens a ring of screens, commands, aliases and scripts.\nTap it, or press it and slide to one"
+        "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one"
     )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
@@ -1225,7 +1225,7 @@ object Keys {
         *COMPACT_GONE.map { it to "the header is one line, the same while typing" }.toTypedArray(),
         "header.autohide" to "the header is one line and stays as it is",
         "header.icons" to "the header shows icons",
-        "header.status" to "a script's status line shows at the top once you pin it (script pin <name>)",
+        "header.status" to "a plugin's status line shows at the top once you pin it (plugin pin <name>)",
         "header.compact-carried" to "the header is one line",
         "a2ui.page" to "the trial page is now the Assistant (assistant.page)",
         "a2ui.model" to "the Assistant asks the model in assistant.model",

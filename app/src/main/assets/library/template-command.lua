@@ -8,7 +8,7 @@
 -- @requires 0.4.1
 --
 -- A starting point for a command of your own. Try `template-command`, then `template-command Ada`.
--- Edit this one, or start your own with `script new <name> --cmd` and copy what you need from here.
+-- Edit this one, or start your own with `plugin new <name> --cmd` and copy what you need from here.
 -- template-command-js does the same in JavaScript.
 --
 -- The @command line makes the file's name a command you type. The @usage line says what may follow
@@ -28,9 +28,9 @@ md.log("**Try**", "- `template-command Ada`\n- `template-command` on its own")
 
 -- fmt styles parts of any line, and text from the web needs no escaping in it. Colours come from
 -- the theme by role (good, warn, bad, muted, accent, …), so they read in every theme.
-log("The scripting guide", fmt.color("muted", "mtwabpin.github.io/kolahal"), {
+log("The plugins guide", fmt.color("muted", "mtwabpin.github.io/kolahal"), {
   url = "https://mtwabpin.github.io/kolahal/scripting/overview/",
 })
 
--- Whatever the script returns is printed as its result line (a table prints as JSON).
+-- Whatever the plugin returns is printed as its result line (a table prints as JSON).
 return os.date("It's %H:%M")
