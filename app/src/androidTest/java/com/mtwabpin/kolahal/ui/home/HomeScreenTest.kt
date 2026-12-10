@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-10 Thu 17:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -519,8 +519,9 @@ class HomeScreenTest {
         compose.runOnIdle { config.set(Keys.SUGGESTIONS_WRAP, "on") }
         val wrapped = help.layout()
         assertTrue("${wrapped.lineCount} lines", wrapped.lineCount > 1)
+        // The setting's name exactly: a line of the history that holds it (`config set header.show on`) may be suggested too.
         val name =
-            compose.onNodeWithText(Keys.HEADER_SHOW.key, substring = true, useUnmergedTree = true)
+            compose.onNodeWithText(Keys.HEADER_SHOW.key, useUnmergedTree = true)
         val nameBounds = name.getUnclippedBoundsInRoot()
         val helpBounds = help.getUnclippedBoundsInRoot()
         assertTrue(
