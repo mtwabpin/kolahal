@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -659,6 +659,20 @@ class SettingsScreenTest {
             }
             // The caught dialog answers "no", so the page follows; without a dialog it comes first.
             compose.waitUntil(5_000) { page.intents.isNotEmpty() }
+        }
+    }
+
+    /** About in a profile (work profile, private space, clone): no home app row, as Android chooses the home app in the personal profile. */
+    @Test
+    fun aboutLeavesOutTheHomeAppInAProfile() {
+        com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = false
+        try {
+            show(ABOUT_PAGE)
+            compose.waitUntil(5_000) { !vm.canBeHome.value }
+            compose.onNodeWithText("Discord").assertIsDisplayed()
+            compose.onNodeWithText("Default home app").assertDoesNotExist()
+        } finally {
+            com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = null
         }
     }
 

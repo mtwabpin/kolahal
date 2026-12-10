@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -347,6 +347,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val undoOffer by vm.undo.collectAsStateWithLifecycle()
     state.motion.Follow(undoOffer)
     val isHome by vm.isHome.collectAsStateWithLifecycle()
+    val canBeHome by vm.canBeHome.collectAsStateWithLifecycle()
+    val asksForHome = showsHomeBand(isHome, canBeHome)
     val todoCount by vm.todoCount.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
     // Made once, so the body's lines and lists can skip recomposition.
@@ -556,7 +558,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             filter = filter,
             filterCount = filterCount,
             undoOffer = undoOffer,
-            isHome = isHome,
+            asksForHome = asksForHome,
             livePreview = livePreview,
             selectorFade = vm.selectorFade,
             prompt = prompt,
@@ -612,7 +614,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             filter = filter,
             filterCount = filterCount,
             undoOffer = undoOffer,
-            isHome = isHome,
+            asksForHome = asksForHome,
             livePreview = livePreview,
             timeFormat = lineTimeFormat,
             today = today,

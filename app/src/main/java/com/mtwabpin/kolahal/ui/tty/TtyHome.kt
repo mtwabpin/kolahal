@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -117,7 +117,7 @@ internal fun TtyHome(
     filter: LogFilter?,
     filterCount: Int,
     undoOffer: UndoOffer?,
-    isHome: Boolean,
+    asksForHome: Boolean,
     livePreview: LivePreview?,
     selectorFade: FloatState,
     prompt: @Composable (typing: Boolean) -> Unit,
@@ -325,7 +325,7 @@ internal fun TtyHome(
                     if (result.resultCode != Activity.RESULT_OK) homeSettings()
                     calls.onRefreshIsHome()
                 }
-                TtyDefaultHomeBand(!isHome && livePreview == null) {
+                TtyDefaultHomeBand(asksForHome && livePreview == null) {
                     SetupChecks.homeRoleRequest(context)?.let { askHome.launch(it) } ?: homeSettings()
                 }
             }

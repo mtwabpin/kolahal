@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:41]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -444,6 +444,22 @@ class OnboardingTest {
         shows("Permissions")
         compose.waitUntil(5_000) { vm.setupChecks.value.isNotEmpty() }
         compose.onNodeWithText("Default home app").performScrollTo().assertIsDisplayed()
+    }
+
+    /** In a profile (work profile, private space, clone) the permissions page leaves out the home app: Android chooses it in the personal profile. */
+    @Test
+    fun thePermissionsPageLeavesOutTheHomeAppInAProfile() {
+        com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = false
+        try {
+            show()
+            repeat(7) { next() }
+            shows("Permissions")
+            compose.waitUntil(5_000) { vm.setupChecks.value.isNotEmpty() }
+            compose.onNodeWithText("Default home app").assertDoesNotExist()
+            compose.onNodeWithText(vm.setupChecks.value.first { it.fix in TOUR_CHECKS }.title).performScrollTo().assertIsDisplayed()
+        } finally {
+            com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = null
+        }
     }
 
     /** The last page says what plugins are, and its `plugins` button goes home and opens the Plugins screen. */

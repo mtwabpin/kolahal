@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -150,6 +150,21 @@ class SetupScreenTest {
         val done = checks.count { it.ok || it.fix == null }
         compose.waitForText("$done of ${checks.size} done")
         compose.onAllNodesWithText("Checking…").assertCountEquals(0)
+    }
+
+    /** In a profile (work profile, private space, clone) the checklist has no home app row, and the count leaves it out. */
+    @Test
+    fun aProfileHasNoHomeAppRow() {
+        com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = false
+        try {
+            show()
+            val checks = checks()
+            assertTrue(checks.none { it.fix == "home" })
+            compose.onNodeWithText("Default home app").assertDoesNotExist()
+            compose.waitForText("${checks.count { it.ok || it.fix == null }} of ${checks.size} done")
+        } finally {
+            com.mtwabpin.kolahal.terminal.SetupChecks.canBeHomeForTest = null
+        }
     }
 
     /** Each check says what it is for, with a tick when done, Fix when it can be, and a dash when there's nothing to do; each is read as a word. */

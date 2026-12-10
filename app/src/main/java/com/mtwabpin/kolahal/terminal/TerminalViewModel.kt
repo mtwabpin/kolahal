@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1683,11 +1683,19 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     private val _isHome = MutableStateFlow(true)
 
-    /** Whether Kolahal is the home app. Checked at each resume; home shows a band while it isn't. */
+    /** Whether Kolahal is the home app. Checked at each resume; home shows a band while it isn't and [canBeHome]. */
     val isHome: StateFlow<Boolean> = _isHome.asStateFlow()
 
+    private val _canBeHome = MutableStateFlow(true)
+
+    /** Whether this user can make Kolahal its home app: not in a work profile, private space or clone ([SetupChecks.canBeHome]). */
+    val canBeHome: StateFlow<Boolean> = _canBeHome.asStateFlow()
+
     /** Checks off the main thread: it is a call to the system, on the way back to home. */
-    fun refreshIsHome() = io { _isHome.value = SetupChecks.isDefaultLauncher(context) }
+    fun refreshIsHome() = io {
+        _canBeHome.value = SetupChecks.canBeHome(context)
+        _isHome.value = SetupChecks.isDefaultLauncher(context)
+    }
 
     /** Opens the system page for a check. The list refreshes when the user comes back. */
     fun fixSetup(check: SetupCheck) {

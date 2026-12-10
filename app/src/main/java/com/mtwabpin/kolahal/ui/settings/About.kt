@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -120,6 +120,8 @@ internal fun asksForHome(isHome: Boolean, sdk: Int): Boolean = !isHome && sdk >=
  * reports, email and the version.
  * - [crashCount]: how many crash reports are kept. Null while they are read.
  * - [isHome]: whether Kolahal is the home app now. [onRefreshIsHome] reads that again.
+ * - [canBeHome]: whether this user can make Kolahal its home app. In a work profile, a private space or a clone it
+ *   can't, as Android chooses the home app in the personal profile, so the home app's row is left out.
  * - [onTour] and [onCrashReports] open those pages.
  * - [say] shows a message, when no app on the phone can open a link or send email.
  * - Version copies the version. Tapped 8 times in one go it turns Lab on ([LabTaps]): [labOn] says whether it is,
@@ -131,6 +133,7 @@ internal fun asksForHome(isHome: Boolean, sdk: Int): Boolean = !isHome && sdk >=
 internal fun LazyListScope.aboutItems(
     crashCount: Int?,
     isHome: Boolean,
+    canBeHome: Boolean,
     onRefreshIsHome: () -> Unit,
     onTour: () -> Unit,
     onCrashReports: () -> Unit,
@@ -164,7 +167,7 @@ internal fun LazyListScope.aboutItems(
             else -> "$crashCount reports kept on this phone"
         }
         ActionGroup(
-            listOf(
+            listOfNotNull(
                 Action(
                     R.drawable.ic_book,
                     "Guide",
@@ -179,10 +182,10 @@ internal fun LazyListScope.aboutItems(
                     chevron = true,
                     onClick = onTour
                 ),
-                Action(R.drawable.ic_home, "Default home app", homeAppLine(isHome)) {
+                if (canBeHome) Action(R.drawable.ic_home, "Default home app", homeAppLine(isHome)) {
                     val ask = if (asksForHome(isHome, Build.VERSION.SDK_INT)) SetupChecks.homeRoleRequest(context) else null
                     if (ask != null) askHome.launch(ask) else homeSettings()
-                },
+                } else null,
                 Action(
                     R.drawable.ic_forum,
                     "Discord",

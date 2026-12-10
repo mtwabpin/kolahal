@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -40,6 +40,13 @@ internal fun LivePreviewBand(live: LivePreview?) {
     if (live != null) shown[0] = live
     PromptBand(live != null, "Preview: ${shown[0]?.label}  ·  Enter to apply", "live-preview")
 }
+
+/**
+ * Whether home shows the band that asks to make Kolahal the home app ([DefaultHomeBand], [com.mtwabpin.kolahal.ui.tty.TtyDefaultHomeBand]):
+ * while it isn't ([isHome]), and only where this user can choose it ([canBeHome]). A work profile, a private space
+ * or a clone can't: Android chooses the home app in the personal profile.
+ */
+internal fun showsHomeBand(isHome: Boolean, canBeHome: Boolean): Boolean = !isHome && canBeHome
 
 /**
  * Tells the user that Kolahal is not the phone's home app, in the same kind of band.

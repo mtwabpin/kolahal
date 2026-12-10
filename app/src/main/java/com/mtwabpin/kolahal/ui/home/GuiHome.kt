@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -147,7 +147,7 @@ internal fun GuiHome(
     filter: LogFilter?,
     filterCount: Int,
     undoOffer: UndoOffer?,
-    isHome: Boolean,
+    asksForHome: Boolean,
     livePreview: LivePreview?,
     timeFormat: SimpleDateFormat,
     today: LocalDate,
@@ -568,8 +568,9 @@ internal fun GuiHome(
         // keybar.auto: the bar shows only while typing, so an idle home shows more of the log.
         val keyBarAuto = remember(configVersion) { config[Keys.KEYBAR_AUTO] }
         val keyBarOn = remember(configVersion) { config[Keys.KEYBAR_SHOW] }
-        // If Kolahal is not the home app, a band asks the user to pick it, unless a preview band uses
-        // that place. The view model checks at each resume, so the band goes once Kolahal is picked.
+        // If Kolahal is not the home app and this user can pick it ([showsHomeBand]), a band asks for
+        // it, unless a preview band uses that place. The view model checks at each resume, so the band goes
+        // once Kolahal is picked.
         if (!preview) {
             val context = LocalContext.current
             // Android's settings page for the home app: for Android 9, and when its dialog doesn't make
@@ -581,7 +582,7 @@ internal fun GuiHome(
                     if (result.resultCode != Activity.RESULT_OK) homeSettings()
                     calls.onRefreshIsHome()
                 }
-            DefaultHomeBand(!isHome && livePreview == null) {
+            DefaultHomeBand(asksForHome && livePreview == null) {
                 SetupChecks.homeRoleRequest(context)?.let { askHome.launch(it) } ?: homeSettings()
             }
         }

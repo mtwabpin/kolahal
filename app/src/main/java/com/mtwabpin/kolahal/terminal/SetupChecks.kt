@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:20]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.UserManager
+import androidx.annotation.VisibleForTesting
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.Access
@@ -28,14 +30,7 @@ object SetupChecks {
     fun run(context: Context): List<SetupCheck> {
         val profiles =
             AppRepository.get(context).profiles.value.filter { it.kind != ProfileKind.PERSONAL && com.mtwabpin.kolahal.apps.PrivateSpace.shows(it) }
-        return listOf(
-            SetupCheck(
-                "Default home app",
-                "Kolahal opens on Home and can pause or resume the work profile",
-                isDefaultLauncher(context),
-                "home",
-            ),
-        ) + accesses(context).map {
+        return listOfNotNull(homeCheck(canBeHome(context)) { isDefaultLauncher(context) }) + accesses(context).map {
             SetupCheck(it.access.title, it.access.detail, it.allowed, it.run)
         } + SetupCheck(
             "Work profile / private space",
@@ -70,6 +65,42 @@ object SetupChecks {
         Accesses.OVERLAY -> com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS && android.provider.Settings.canDrawOverlays(context)
         else -> false
     }
+
+    /**
+     * The checklist's home app row, or null where this user can't make Kolahal its home app ([canBeHome]):
+     * in a profile there is nothing to set. [isHome] is asked only when the row is shown.
+     */
+    internal fun homeCheck(canBeHome: Boolean, isHome: () -> Boolean): SetupCheck? =
+        if (!canBeHome) null
+        else SetupCheck(
+            "Default home app",
+            "Kolahal opens on Home and can pause or resume the work profile",
+            isHome(),
+            "home",
+        )
+
+    /** Set by a device test to act as a profile (false) or as the personal profile (true). Null asks Android. */
+    @VisibleForTesting
+    @Volatile
+    internal var canBeHomeForTest: Boolean? = null
+
+    /**
+     * Whether this user can make Kolahal its home app. Android chooses the home app per full user, so a
+     * work profile, a private space or a clone profile can't: the personal profile's home serves them.
+     * - Android 11 and newer: whether this user is a profile ([UserManager.isProfile]), which covers every kind.
+     * - Android 10: whether Android offers the home role here ([RoleManager.isRoleAvailable]).
+     * - Android 9: whether this is the phone's first user ([UserManager.isSystemUser]). It also says no for a
+     *   second full user (Settings → System → Multiple users), which could choose a home app of its own.
+     */
+    fun canBeHome(context: Context): Boolean = canBeHomeForTest ?: runCatching {
+        val users = context.getSystemService(UserManager::class.java)
+        when {
+            Build.VERSION.SDK_INT >= 30 -> !users.isProfile
+            Build.VERSION.SDK_INT >= 29 ->
+                context.getSystemService(RoleManager::class.java).isRoleAvailable(RoleManager.ROLE_HOME)
+            else -> users.isSystemUser
+        }
+    }.getOrDefault(true)
 
     fun isDefaultLauncher(context: Context): Boolean = if (Build.VERSION.SDK_INT >= 29) {
         context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)

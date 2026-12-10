@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-10 Thu 22:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -456,6 +456,8 @@ class AppCommands(
         val list = apps.shortcuts(app)
         if (list.isEmpty()) {
             return if (SetupChecks.isDefaultLauncher(context)) info("${app.label} has no shortcuts")
+            // A profile can't choose its home app, so 'home' can't help there.
+            else if (!SetupChecks.canBeHome(context)) info("Shortcuts need Kolahal as the home app\nHome apps are chosen in your personal profile")
             else info("Shortcuts need Kolahal as the home app\n'home' chooses the default launcher", copying("home"))
         }
         list.forEach { s ->
