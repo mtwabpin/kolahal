@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-10 Thu 23:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -762,7 +762,10 @@ fun WidgetsScreen(
                 val i = slots.getOrNull(slot) ?: ArrangeFrame.ADD
                 val p = pages.getOrNull(i)
                 if (p == null) {
-                    AddPageCard(centered = pager.currentPage == slot, peek = peek, onAdd = ::addPage, side = if (slot < frameSlot) -1 else 1)
+                    // How far the card is in the frame's place, read from the pager's scroll: its words move
+                    // with a swipe or a held widget's turn of the page instead of jumping when it passes halfway.
+                    val centered = 1f - kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - slot)
+                    AddPageCard(centered = centered, peek = peek, onAdd = ::addPage, side = if (slot < frameSlot) -1 else 1)
                     return@HorizontalPager
                 }
                 DisposableEffect(slot) { onDispose { holes.remove(slot) } }
