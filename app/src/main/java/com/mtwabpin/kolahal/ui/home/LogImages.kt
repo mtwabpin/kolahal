@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-10 Thu 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -146,8 +146,8 @@ object LogImages {
         script: String? = null,
     ): ImageBitmap? {
         cached(url, widthPx, maxPixels, maxHeightPx)?.let { return it }
-        // A link that gave no picture a short while ago is not downloaded again yet.
-        if (notPicture(url)) return null
+        // A link that gave no picture a short while ago is not downloaded again yet; nor one refused for this script.
+        if (notPicture(url) || (script != null && notPicture(refusedFor(script, url)))) return null
         // When several lines show the same image, only one download and one decode happen. The others wait for it.
         val key = pictureKey(url, widthPx, maxPixels, maxHeightPx)
         val lock = locks.getOrPut(key) { Any() }
@@ -217,13 +217,16 @@ object LogImages {
     private const val NOT_PICTURE_MS = 10 * 60_000L
 
     /**
-     * Links whose download was no picture, or too large, or went to a host its script doesn't list, with the time. A link that could not be
+     * Links whose download was no picture or too large, with the time; and, under [refusedFor]'s key, links refused for one script. A link that could not be
      * fetched (no network) is not here: it is tried again at once, when the network is back.
      */
     private val notPictures = LruCache<String, Long>(64)
 
-    private fun notPicture(url: String): Boolean =
-        notPictures.get(url)?.let { System.currentTimeMillis() - it < NOT_PICTURE_MS } == true
+    private fun notPicture(key: String): Boolean =
+        notPictures.get(key)?.let { System.currentTimeMillis() - it < NOT_PICTURE_MS } == true
+
+    /** The key under which [url] is noted as refused for [script] alone: another script that lists its hosts may still fetch it. */
+    private fun refusedFor(script: String, url: String): String = "$script\u0000$url"
 
     /** What is known of a picture's ink: null for a picture with a background of its own. */
     private class Ink(val ink: PictureInk?)
@@ -280,7 +283,7 @@ object LogImages {
         // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, so nothing is fetched.
         val connects = script?.let {
             runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: run {
-                notPictures.put(url, System.currentTimeMillis())
+                notPictures.put(refusedFor(it, url), System.currentTimeMillis())
                 return null
             }
         }
@@ -325,7 +328,8 @@ object LogImages {
                 fits
             }
         }.getOrDefault(false)
-        if (tooLarge || refused) notPictures.put(url, System.currentTimeMillis())
+        if (tooLarge) notPictures.put(url, System.currentTimeMillis())
+        if (refused && script != null) notPictures.put(refusedFor(script, url), System.currentTimeMillis())
         if (!ok || !tmp.renameTo(file)) {
             tmp.delete()
             return file.takeIf { it.exists() }
