@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -47,9 +47,8 @@ class AliasCommands(context: Context) : CommandGroup(context) {
     }
 
     companion object {
-        /** The error for a word like `--agressive`: a misspelt --aggressive, or one that needs quotes. */
-        fun unknownOption(word: String) = "alias: unknown option $word\n" +
-            if (word.startsWith("--ag")) "Did you mean ${Aliases.AGGRESSIVE}?" else "Put the expansion in quotes to keep $word in it"
+        /** The error for a misspelt --aggressive, such as `--agressive` ([Aliases.misspelt]). */
+        fun unknownOption(word: String) = "alias: unknown option $word\nDid you mean ${Aliases.AGGRESSIVE}?"
 
         const val USAGE = "Usage: alias <name> = <command> [--aggressive]"
 

@@ -150,8 +150,8 @@ typing a screen's name opens it.
   alias again without it makes it a normal one.
 - `alias` lists it with `(aggressive)` after it. An expansion that starts or ends with a space is
   shown in quotes.
-- A misspelt option, such as `--agressive`, is refused. To keep a word that starts with `--` at the
-  end of an expansion, put the expansion in quotes.
+- A misspelling of `--aggressive`, such as `--agressive`, is refused, so it never becomes part of the
+  expansion. Other words that start with `--` are part of it as usual: `alias la = ls --all`.
 
 ### Aliases screen
 

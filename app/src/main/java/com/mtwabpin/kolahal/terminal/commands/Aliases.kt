@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -56,7 +56,7 @@ object Aliases {
         /** The expansion leads back to [name] through the alias [via]: `a = b`, `b = a`. */
         data class Loop(val name: String, val via: String) : Request
 
-        /** A word starting with `--` that isn't [AGGRESSIVE]: `--agressive`. */
+        /** A misspelt [AGGRESSIVE] ([misspelt]): `--agressive`. */
         data class UnknownOption(val word: String) : Request
     }
 
@@ -68,8 +68,9 @@ object Aliases {
      * - The name is lowercased, because typed lines are matched in lowercase. So `alias Help = …`
      *   can't hide behind the built-in.
      * - [AGGRESSIVE] at the end, outside quotes, or right after `alias`, marks it aggressive. It isn't
-     *   part of the expansion. Another word starting with `--` there is a mistake ([Request.UnknownOption]),
-     *   so a misspelt option never joins the expansion. Quotes keep such a word in it.
+     *   part of the expansion. A misspelling of it there ([misspelt]) is a mistake
+     *   ([Request.UnknownOption]), so it never joins the expansion. Any other `--word` is part of the
+     *   expansion: `alias la = ls --all`.
      * - Quotes around the whole expansion are dropped, and what they hold is kept as written, spaces
      *   too: `'gui '` stands for `gui ` with its space. Without quotes the expansion is trimmed.
      * - [lookup] says what another alias stands for, to find a circle ([define]).
@@ -77,26 +78,50 @@ object Aliases {
     fun parse(rest: String, reserved: Set<String>, lookup: (String) -> String? = { null }): Request {
         var text = rest.trim()
         var aggressive = false
-        // A word starting with `--` right after `alias` is an option: --aggressive, or a misspelt one.
-        if (text.startsWith("--")) {
-            val word = text.substringBefore(' ')
-            if (word != AGGRESSIVE) return Request.UnknownOption(word)
+        // Right after `alias`: --aggressive, or a misspelling of it.
+        val first = text.substringBefore(' ')
+        if (first == AGGRESSIVE) {
             aggressive = true
             text = text.removePrefix(AGGRESSIVE).trim()
-        }
+        } else if (misspelt(first)) return Request.UnknownOption(first)
         if (text.isEmpty()) return if (aggressive) Request.Usage else Request.ShowAll
         val name = text.substringBefore('=').trim().substringBefore(' ').lowercase()
         if ('=' !in text) return Request.Show(name)
         var value = text.substringAfter('=').trim()
-        // The last word, outside quotes, may be an option too. A misspelt one never joins the expansion.
+        // The last word, outside quotes: --aggressive, or a misspelling of it, which never joins the expansion.
         val last = value.substringAfterLast(' ')
         val before = value.dropLast(last.length)
-        if (last.startsWith("--") && outsideQuotes(before) && '\'' !in last && '"' !in last) {
-            if (last != AGGRESSIVE) return Request.UnknownOption(last)
-            aggressive = true
-            value = before.trim()
+        if (outsideQuotes(before) && '\'' !in last && '"' !in last) {
+            if (last == AGGRESSIVE) {
+                aggressive = true
+                value = before.trim()
+            } else if (misspelt(last)) return Request.UnknownOption(last)
         }
         return define(name, unquoted(value), aggressive, reserved, lookup)
+    }
+
+    /**
+     * Whether [word] looks like a misspelt [AGGRESSIVE]: it starts with `--ag`, or what follows the
+     * dashes is at most two edits from `aggressive` (`--agressive`, `--aggresive`).
+     */
+    fun misspelt(word: String): Boolean {
+        if (!word.startsWith("--") || word == AGGRESSIVE) return false
+        val w = word.lowercase()
+        return w.startsWith("--ag") || distance(w.removePrefix("--"), AGGRESSIVE.removePrefix("--")) <= 2
+    }
+
+    /** The edit distance between [a] and [b]: insertions, deletions and changes of one letter. */
+    private fun distance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
     }
 
     /**
