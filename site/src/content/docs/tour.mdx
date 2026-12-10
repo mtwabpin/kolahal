@@ -69,69 +69,69 @@ main action, swipe it right to copy it or left to delete it, and long-press it f
 
 Try `= 5 km in mi`, `date tokyo london` and `fresh`. More in [The log](/getting-started/basics/#the-log).
 
-## Scripts as commands
+## Plugins as commands
 
-A script in Lua or JavaScript can be a command. Ready-made scripts come with Kolahal, such as
-`weather` and `forecast`, and you can read and change any script in the editor on the phone.
-
-<Shots
-	items={[
-		{ file: 'shots/scripts/weather.png', alt: 'The weather script\'s answer in the log over the pond scene: Tokyo, 16 °C and moderate rain, humidity, wind and UV', caption: '<code>weather</code>' },
-		{ file: 'shots/scripts/forecast.png', alt: 'The forecast script\'s answer: three days, each with its low and its high', caption: '<code>forecast lisbon</code>' },
-		{ file: 'shots/scripts/editor.png', alt: 'The script editor on unlock-chart.lua: line numbers, colored Lua and the symbol bar', caption: 'The editor on the phone.' },
-	]}
-/>
-
-Try `weather tokyo`, or `forecast lisbon`. More in [Command scripts](/scripting/overview/#command-scripts) and [the library](/scripting/library/).
-
-## What a script may use
-
-You see what a script uses before you install it. Each thing a script uses, such as the internet or
-Do Not Disturb, has a switch of its own, and a script that never goes online gets no internet.
+A plugin in Lua or JavaScript can be a command. Ready-made plugins come with Kolahal, such as
+`weather` and `forecast`, and you can read and change any plugin in the editor on the phone.
 
 <Shots
 	items={[
-		{ file: 'shots/access/library.png', alt: 'The library: a search box, chips for templates, widgets and commands, and each script with what it is, a code button and Install, or Installed for the ones you have', caption: 'The library: read a script\'s code before you install it.' },
-		{ file: 'shots/access/switches.png', alt: 'The weather script\'s sheet: run, options, edit and share buttons, then Access with a switch for the internet and one for Pinned at the top', caption: 'A switch for each thing it uses.' },
-		{ file: 'shots/access/cards.png', alt: 'The Scripts tab: Filters, Sort and a menu in the top bar, then a card for each script with its file name, how it runs, a Run button and a switch, a search button and Add script, and the tabs in a bar at the bottom', caption: 'The script manager.' },
+		{ file: 'shots/scripts/weather.png', alt: 'The weather plugin\'s answer in the log over the pond scene: Tokyo, 16 °C and moderate rain, humidity, wind and UV', caption: '<code>weather</code>' },
+		{ file: 'shots/scripts/forecast.png', alt: 'The forecast plugin\'s answer: three days, each with its low and its high', caption: '<code>forecast lisbon</code>' },
+		{ file: 'shots/scripts/editor.png', alt: 'The plugin editor on unlock-chart.lua: line numbers, colored Lua and the symbol bar', caption: 'The editor on the phone.' },
 	]}
 />
 
-Try `scripts`. More in [What a script may use](/scripting/overview/#what-a-script-may-use).
+Try `weather tokyo`, or `forecast lisbon`. More in [Command plugins](/scripting/overview/#command-plugins) and [the library](/scripting/library/).
+
+## What a plugin may use
+
+You see what a plugin uses before you install it. Each thing a plugin uses, such as the internet or
+Do Not Disturb, has a switch of its own, and a plugin that never goes online gets no internet.
+
+<Shots
+	items={[
+		{ file: 'shots/access/library.png', alt: 'The library: a search box, chips for templates, widgets and commands, and each plugin with what it is, a code button and Install, or Installed for the ones you have', caption: 'The library: read a plugin\'s code before you install it.' },
+		{ file: 'shots/access/switches.png', alt: 'The weather plugin\'s sheet: run, options, edit and share buttons, then Access with a switch for the internet and one for Pinned at the top', caption: 'A switch for each thing it uses.' },
+		{ file: 'shots/access/cards.png', alt: 'The Plugins tab: Filters, Sort and a menu in the top bar, then a card for each plugin with its file name, how it runs, a Run button and a switch, a search button and Add plugin, and the tabs in a bar at the bottom', caption: 'The plugin manager.' },
+	]}
+/>
+
+Try `gui plugins`. More in [What a plugin may use](/scripting/overview/#what-a-plugin-may-use).
 
 ## Timers, times and events
 
-A script can run at times of day, on a timer, or when something happens on the phone, such as
+A plugin can run at times of day, on a timer, or when something happens on the phone, such as
 plugging in the charger.
 
 <Shots
 	items={[
-		{ file: 'shots/schedule/times.png', alt: 'A script\'s sheet: Runs every, and Daily at 07:00 and 23:00', caption: 'At times of day, or every so often.' },
+		{ file: 'shots/schedule/times.png', alt: 'A plugin\'s sheet: Runs every, and Daily at 07:00 and 23:00', caption: 'At times of day, or every so often.' },
 		{ file: 'shots/schedule/charger.png', alt: 'A line from charge-reminder: unplugged at 62 %, with the charge added and the time it took, over a bar', caption: 'When the charger is unplugged.' },
 	]}
 />
 
-Try `script every weather 30m`. More in [Running scripts](/scripting/overview/#running-scripts) and [Event triggers](/scripting/overview/#event-triggers).
+Try `plugin every weather 30m`. More in [Running plugins](/scripting/overview/#running-plugins) and [Event triggers](/scripting/overview/#event-triggers).
 
-## A script's line at the top
+## A plugin's line at the top
 
-A script can keep one line of status. Pin it to the top of home: a script never pins itself. A line
+A plugin can keep one line of status. Pin it to the top of home: a plugin never pins itself. A line
 can carry a bar that shows how far along it is, and pinned lines take turns.
 
 <Shots
 	items={[
-		{ file: 'shots/pinning/pin.png', alt: 'The action sheet of the weather script\'s line, with Pin weather to the top', caption: 'Pin it from any line it wrote.' },
-		{ file: 'shots/pinning/pinned.png', alt: 'Home with a script\'s line pinned under the header', caption: 'The pinned line under the header.' },
+		{ file: 'shots/pinning/pin.png', alt: 'The action sheet of the weather plugin\'s line, with Pin weather to the top', caption: 'Pin it from any line it wrote.' },
+		{ file: 'shots/pinning/pinned.png', alt: 'Home with a plugin\'s line pinned under the header', caption: 'The pinned line under the header.' },
 		{ file: 'shots/pinning/bar.png', alt: 'A pinned line with a bar under it: Focus, 2 min left', caption: 'A line with a bar.' },
 	]}
 />
 
-Try `script pin weather`. More in [The pinned header](/getting-started/basics/#the-pinned-header) and [Status lines](/scripting/overview/#status-lines).
+Try `plugin pin weather`. More in [The pinned header](/getting-started/basics/#the-pinned-header) and [Status lines](/scripting/overview/#status-lines).
 
-## Widgets that scripts fill
+## Widgets that plugins fill
 
-Scripts fill cards on a page beside home. A tap on a card runs its script again. You place a
-script's widget: it never places itself.
+Plugins fill cards on a page beside home. A tap on a card runs its plugin again. You place a
+plugin's widget: it never places itself.
 
 <Shots
 	items={[
@@ -140,13 +140,13 @@ script's widget: it never places itself.
 	]}
 />
 
-Swipe sideways on home, or try `widget page`. More in [Widgets from scripts](/guides/widgets/#widgets-from-scripts).
+Swipe sideways on home, or try `widget page`. More in [Widgets from plugins](/guides/widgets/#widgets-from-plugins).
 
 ## A widget's options, size and look
 
 Long-press a card to arrange it. Each card has its own size, from 1×1 to 4×4, and its own look:
 Plain, Tonal, Bold, Split, Shape or Poster, Next or Stack on Todos, Reminders and Notes, and Now
-on the agenda. A script's options set what it shows, such as a second weather card for another city.
+on the agenda. A plugin's options set what it shows, such as a second weather card for another city.
 
 <Shots
 	items={[
@@ -178,7 +178,7 @@ Try `shader mountains`, and `shader off` to turn it off. More in [Shaders](/scri
 
 Some shaders have parameters, such as the number of birds over the mountains. Drag a slider and the
 preview follows. A parameter can also follow a value: the battery, the time, your screen time or
-unlocks, or a script's.
+unlocks, or a plugin's.
 
 <Shots
 	items={[

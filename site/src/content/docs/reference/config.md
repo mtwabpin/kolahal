@@ -43,7 +43,7 @@ The old names still work in `config`, which tells you the new name. Older backup
 | `header.clock`, `header.date`, `header.battery` | removed in 0.4.14: the [header](/getting-started/basics/#the-header) always shows the time, the date and the battery |
 | `header.unlocks`, `header.network`, `header.alarm`, `header.todo`, `header.settings`, `header.profiles` | removed in 0.4.14: choose the header modules with `header.left` and `header.right` (the first two that were on moved over) |
 | `header.device` | removed in 0.4.14: `fetch` shows `name@device` |
-| `header.status` | removed in 0.4.14: a script's status line shows at the top after you [pin the script](/getting-started/basics/#the-pinned-header) |
+| `header.status` | removed in 0.4.14: a plugin's status line shows at the top after you [pin the plugin](/getting-started/basics/#the-pinned-header) |
 | `header.autohide`, `header.icons`, `header.compact.*` | removed in 0.4.14: the header is one line with icons, and it looks the same all the time |
 | `feeds.notify` | removed in 0.5.32: each feed has its own choice, `feed notify <id> on` or its settings on the [Feeds tab](/guides/feeds/#feeds-tab) |
 
@@ -89,7 +89,7 @@ The `theme` and `font` commands didn't change.
 | `theme.always-dark` | bool | `off` | always use the theme's dark version, even in light mode |
 | `screen.hide-bars` | choice: `none` `status` `both` | `none` | which of Android's bars Kolahal hides: `status` hides the status bar at the top (time, battery, notifications), and `both` hides it and the navigation bar at the bottom. A swipe from its edge shows a hidden bar for a moment. In Settings it is **Hide system bars** |
 | `font.family` | choice: `system` `jetbrains-mono` `fira-code` `ibm-plex-mono` `source-code-pro` `iosevka` `custom` | `jetbrains-mono` | terminal font (also `font <name>`). `custom` is a .ttf/.otf file you imported with `font import` |
-| `font.sans` | choice: `off` `prompt` `all` | `off` | use the system font instead of the terminal font, for the prompt or for the whole terminal (also `font sans <mode>`). Lists with aligned columns and the script editor keep the terminal font |
+| `font.sans` | choice: `off` `prompt` `all` | `off` | use the system font instead of the terminal font, for the prompt or for the whole terminal (also `font sans <mode>`). Lists with aligned columns and the plugin editor keep the terminal font |
 | `font.size` | number 10–24 | `14` | terminal font size (sp). Pinching the log also changes it |
 
 ## Screens
@@ -112,7 +112,7 @@ no pictures (an image shows its text, a person their initials). The widgets page
 style, or `tty`, on the grid. Not in Settings.
 
 The full-screen [screens](/reference/commands/#screens) (`matrix`, `clock`, `top`…) are commands of this
-style only, and so are scripts that draw a screen of their own. The grid has whole lines only, so
+style only, and so are plugins that draw a screen of their own. The grid has whole lines only, so
 three settings of the log differ here:
 
 - `log.spacing`: any value but 0 is one empty line above each group, and 0 is none.
@@ -126,7 +126,7 @@ three settings of the log differ here:
 | `tty.selector` | choice: `gui` `tty` | `gui` | the app selector on the edge (`selector.rail`). On the grid it has one font size and no icons |
 | `tty.keybar` | choice: `gui` `tty` | `gui` | the key bar. On the grid its keys are text |
 | `tty.quick-actions` | choice: `gui` `tty` | `gui` | the quick actions (`$`): a bottom sheet, or a box on the grid |
-| `tty.menu` | choice: `gui` `tty` | `gui` | the menu that a long press opens on a line, an app or the pinned header, and the `script secret` box: a bottom sheet, or a box on the grid |
+| `tty.menu` | choice: `gui` `tty` | `gui` | the menu that a long press opens on a line, an app or the pinned header, and the `plugin secret` box: a bottom sheet, or a box on the grid |
 
 ## Log
 
@@ -134,12 +134,12 @@ three settings of the log differ here:
 | --- | --- | --- | --- |
 | `log.time` | choice: `off` `commands` `groups` | `groups` | times on the right of log lines. `groups`: on the first line of each group and when the minute changes. `commands`: on the lines you type |
 | `log.dim` | bool | `off` | dim output older than the latest command |
-| `log.spacing` | number 0–40 | `5` | gap (dp) above each output group. A group is a command and its output, or a background batch (feeds, scripts). With `home.style tty` any value but 0 is one empty line |
+| `log.spacing` | number 0–40 | `5` | gap (dp) above each output group. A group is a command and its output, or a background batch (feeds, plugins). With `home.style tty` any value but 0 is one empty line |
 | `log.item-spacing` | number 0–40 | `5` | gap (dp) between the items of a list in one group, such as stories, contacts or feed items. The color bar runs through it. The default home style only: with `home.style tty` there is no gap |
-| `log.gutter` | bool | `on` | thin color bar at the left of each log line: the accent color for commands, the script's color for background output, red for errors |
-| `log.line-height` | number 10–56 | `22` | minimum height of a log line, in sp. 22 is 22 dp at the default text size, and it scales with the phone's text size. With `log.taller-taps`, lines you can tap get +10, and two-column rows get +14. A line has up to 3 dp of padding above and below. The padding gets smaller as the height gets close to one line of text (19 at text size 14), and there is none at that height. A line is never shorter than its text. Script status lines in the header also use this height |
+| `log.gutter` | bool | `on` | thin color bar at the left of each log line: the accent color for commands, the plugin's color for background output, red for errors |
+| `log.line-height` | number 10–56 | `22` | minimum height of a log line, in sp. 22 is 22 dp at the default text size, and it scales with the phone's text size. With `log.taller-taps`, lines you can tap get +10, and two-column rows get +14. A line has up to 3 dp of padding above and below. The padding gets smaller as the height gets close to one line of text (19 at text size 14), and there is none at that height. A line is never shorter than its text. Plugin status lines in the header also use this height |
 | `log.taller-taps` | bool | `off` | make lines you can tap a little taller, so they're easier to hit. When off, every line has the same height. The default home style only: with `home.style tty` every line is one row |
-| `log.tables` | choice: `boxed` `plain` | `boxed` | how tables in script lines look: boxed (on a shaded box, with lines between rows) or plain (columns only); wider tables scroll sideways. Only `config` changes it |
+| `log.tables` | choice: `boxed` `plain` | `boxed` | how tables in plugin lines look: boxed (on a shaded box, with lines between rows) or plain (columns only); wider tables scroll sideways. Only `config` changes it |
 | `log.fold` | number 0–60 | `8` | fold a log line taller than this many lines of text, under "▾ N more lines"; a tap shows the rest. A line only a line or two longer shows whole. `0`: never fold |
 | `log.wallpaper` | number 0–100 | `0` | how much of the phone's wallpaper shows behind the log, in percent. `0` is none. A higher number shows less of the theme's color. A [scene shader](/scripting/shaders/#what-it-works-well-over) hides it while it is on |
 | `chips.height` | number 20–64 | `44` | height (dp) of suggestion chips, the suggestion list's rows and app chips in the log |
@@ -171,7 +171,7 @@ you. Both are in **Settings → Header → Daily limits**.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `usage.screen-time-limit` | number 0–1440 | `0` | a daily limit for screen time, in minutes: `180` is 3 hours. It colors today's screen time in `usage` (with a line that says how far over it is) and in `top`, and scripts read it with `usage.today`. 0: no limit |
+| `usage.screen-time-limit` | number 0–1440 | `0` | a daily limit for screen time, in minutes: `180` is 3 hours. It colors today's screen time in `usage` (with a line that says how far over it is) and in `top`, and plugins read it with `usage.today`. 0: no limit |
 | `usage.unlock-limit` | number 0–500 | `0` | a daily limit for unlocks. It colors today's count in the header's `unlocks` module, in `unlocks` (with a line that says how far over it is, and each day's line by its own count), in `top` and in `fetch`. 0: no limit |
 
 ## Launching and suggestions

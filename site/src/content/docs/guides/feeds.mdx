@@ -6,7 +6,7 @@ description: Built-in RSS and Atom subscriptions with unread counts, per-feed in
 import { Image } from 'astro:assets';
 import terminal from '../../../assets/terminal-feeds.png';
 
-Kolahal has a small built-in feed reader. You don't need a script to use it.
+Kolahal has a small built-in feed reader. You don't need a plugin to use it.
 
 ## Subscribe
 
@@ -175,7 +175,7 @@ feed rm 2                # unsubscribe and delete its items; saved items stay
   kept as well, and don't count.
 - If a scheduled fetch fails, Kolahal only records it in the feed's status (shown by `feed`).
   If a manual fetch (`feed fetch`) fails, Kolahal also logs the error.
-- Feeds run in the launcher process, not in the script sandbox.
+- Feeds run in the launcher process, not in the plugin sandbox.
 - To look at a feed once without subscribing, use `rss <url>`. It prints up to 15 items in the log.
 
 ### Pictures
@@ -187,9 +187,9 @@ feed rm 2                # unsubscribe and delete its items; saved items stay
 - They download only over https, up to 1 MB each, and only while their row is on the screen.
 - The background job that fetches feeds downloads no pictures.
 
-## Feeds or a script?
+## Feeds or a plugin?
 
-Built-in feeds are the simplest option. Write a script with
+Built-in feeds are the simplest option. Write a plugin with
 [`rss.fresh(url)`](/scripting/api/#rssfreshurl) if you want to:
 
 - filter items
@@ -197,4 +197,4 @@ Built-in feeds are the simplest option. Write a script with
 - score items
 - show a status line at the top
 
-The bundled [`hn` script](/scripting/library/#hn) is an example.
+The bundled [`hn` plugin](/scripting/library/#hn) is an example.

@@ -1,6 +1,6 @@
 ---
 title: Widgets
-description: Host Android home-screen widgets on a widgets page beside the terminal, with Kolahal's own widgets and your scripts' widgets.
+description: Host Android home-screen widgets on a widgets page beside the terminal, with Kolahal's own widgets and your plugins' widgets.
 ---
 
 import Cards from "../../../components/Cards.astro";
@@ -36,7 +36,7 @@ import countdownSun from "../../../assets/widgets/shape-kind-countdown-sun-2x2.p
 Kolahal can show the same home-screen widgets as any other launcher: clocks, weather, calendar,
 music, notes. The widgets are on a separate **widgets page** beside the terminal, so they take no space from it.
 The page also has [Kolahal's own widgets](#kolahals-own-widgets), such as your todos and what is
-playing, and [widgets that scripts fill](#widgets-from-scripts).
+playing, and [widgets that plugins fill](#widgets-from-plugins).
 
 ## The widgets page
 
@@ -70,7 +70,7 @@ The log has its own setting for this (`log.wallpaper`, under **Settings → Log*
 more or less of the wallpaper.
 
 **Settings → Widgets → Widget corners** (`widgets.corners`) sets how round the corners of Kolahal's
-widgets and scripts' widgets are: **Its own** (24 dp on a 1×1, 28 dp on a larger one, the default),
+widgets and plugins' widgets are: **Its own** (24 dp on a 1×1, 28 dp on a larger one, the default),
 **Square**, **Slightly rounded** (8 dp), **Rounded** (16 dp) or **Very rounded** (40 dp). Your widgets
 page shows under the choice and changes as you pick. In the **Split** look the tiles are the widget's
 outline: they take the chosen corner on the widget's outside corners, and a smaller one where they meet, so
@@ -193,7 +193,7 @@ Kolahal has seven widgets of its own. They show what Kolahal knows itself: your 
 reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 
 - The picker lists them first, in the **Kolahal** group.
-- They are live. A card changes when its data changes. No script runs for them, and they have no
+- They are live. A card changes when its data changes. No plugin runs for them, and they have no
   setup screen.
 - Each is placed once. After that its row in the picker says **Added**.
 - A long-press on a card opens **Arrange widgets**. There you move and resize it like any other
@@ -268,7 +268,7 @@ To edit your shortcuts:
    - **Command**: what you would type in the terminal, such as `torch`. While you type its first
      word, the commands that start so are offered under the box. Tap one to take it.
    - **Label**: what the button says. If you leave it empty, the button says the command.
-   - **Icon**: if you like, an icon name such as `torch` or `pin` (the [scripting guide](/scripting/api/#icons) lists them), or an emoji.
+   - **Icon**: if you like, an icon name such as `torch` or `pin` (the [plugins guide](/scripting/api/#icons) lists them), or an emoji.
      The icon names are offered under the box as you type, each with its icon.
 3. Tap **Add**.
 
@@ -284,8 +284,8 @@ Each change is saved at once, and the card follows.
 - The card has up to 8 buttons. A small card shows the first ones only, and never makes a button
   smaller. So put the important ones first.
 - The command can be any command, also one such as `torch` or `dnd` that a
-  [script](/scripting/overview/) may not run. You chose it yourself.
-- A script can't change your shortcuts.
+  [plugin](/scripting/overview/) may not run. You chose it yourself.
+- A plugin can't change your shortcuts.
 - Your shortcuts are in a [backup](/guides/backup/). After an import, the result lists each
   shortcut that the file brought.
 
@@ -341,24 +341,24 @@ command reads the same calendar.
 - Kolahal reads the calendar when the widgets page comes into view, and every 15 minutes while you
   stay there.
 
-## Widgets from scripts
+## Widgets from plugins
 
-A [script](/scripting/overview/#widgets) can have a widget too: a card that Kolahal draws from what the
-script tells it. For example the weather, a feed's headlines, or your unlocks of the last 7 days.
+A [plugin](/scripting/overview/#widgets) can have a widget too: a card that Kolahal draws from what the
+plugin tells it. For example the weather, a feed's headlines, or your unlocks of the last 7 days.
 
-- The picker lists these in the **Kolahal** group, after Kolahal's own: a row for each of your scripts
+- The picker lists these in the **Kolahal** group, after Kolahal's own: a row for each of your plugins
   that has a widget, with its kind and the size it starts with. Many
-  [library scripts](/scripting/library/#widgets) have one. To make your own, start from a
+  [library plugins](/scripting/library/#widgets) have one. To make your own, start from a
   [widget template](/scripting/library/#templates).
-- A script's [status line](/scripting/overview/#status-lines) is not a widget. It shows at the top
+- A plugin's [status line](/scripting/overview/#status-lines) is not a widget. It shows at the top
   of home.
-- You can place a script's widget more than once ([below](#the-same-widget-more-than-once)).
+- You can place a plugin's widget more than once ([below](#the-same-widget-more-than-once)).
 - The card is drawn in the theme's colors.
-- The card's labels start with a capital, whatever the script wrote. Units, versions and names
+- The card's labels start with a capital, whatever the plugin wrote. Units, versions and names
   such as "iOS" stay as written ([Capitals in a widget](/scripting/api/#capitals-in-a-widget)).
-- A tap does what the script chose: it runs the script again, opens a link, or refreshes the card.
+- A tap does what the plugin chose: it runs the plugin again, opens a link, or refreshes the card.
 - A card can ask for values first: a tap opens a sheet with fields, such as a name and a day, and
-  **Save** (or the action's own word, such as **Add**) runs the script with them. Back, or a tap
+  **Save** (or the action's own word, such as **Add**) runs the plugin with them. Back, or a tap
   above the sheet, closes it and runs nothing. See [Forms](/scripting/forms/).
 - A card may have a button at the end of its title row, such as a **+** that adds a row.
 - A long-press opens **Arrange widgets**. There you move and resize the card like any other widget,
@@ -382,13 +382,13 @@ The [library](/scripting/library/#widgets) shows all of them.
 
 ### The same widget more than once
 
-A script's widget can be on the page several times, each with its own settings: the weather for
+A plugin's widget can be on the page several times, each with its own settings: the weather for
 two cities, a countdown to two days.
 
-1. Place the script's widget as usual. Its row in the picker then says
+1. Place the plugin's widget as usual. Its row in the picker then says
    **Added · tap to add another**.
-2. Tap that row. One more widget is added. If the script has options, its settings page opens.
-3. Set what this widget should show: its city, its day. These are the script's
+2. Tap that row. One more widget is added. If the plugin has options, its settings page opens.
+3. Set what this widget should show: its city, its day. These are the plugin's
    [options](/scripting/overview/#options).
 
 <Cards items={[
@@ -399,25 +399,25 @@ two cities, a countdown to two days.
 To change a widget's options later:
 
 1. Open **Settings → Widgets → Arrange widgets**.
-2. Tap the script's card.
+2. Tap the plugin's card.
 3. Tap **Settings** in the toolbar at the bottom. The options are under **This card**.
    An `icon` option offers the icon names as you type its value.
 
 What to know:
 
-- A script can have 6 widgets at most. Then its row in the picker says **Added · 6 of 6**.
-- A further widget follows the script's own options until you set one for that widget. After
+- A plugin can have 6 widgets at most. Then its row in the picker says **Added · 6 of 6**.
+- A further widget follows the plugin's own options until you set one for that widget. After
   that it keeps its own value for that option.
-- The first widget has no options of its own. Its options are the script's, the same as in the
-  script's sheet and `script set`. A change on the first widget's settings page also runs the
+- The first widget has no options of its own. Its options are the plugin's, the same as in the
+  plugin's sheet and `plugin set`. A change on the first widget's settings page also runs the
   further widgets that follow it.
-- The script's timer fills the first widget only. A further widget runs the script for itself:
+- The plugin's timer fills the first widget only. A further widget runs the plugin for itself:
   when you place it, when you look at it and its content is old, when you tap it, and when you
-  change an option it reads: on its settings page, in the script's sheet on the Scripts screen,
-  or with `script set`. So more widgets don't run anything more in the background.
+  change an option it reads: on its settings page, in the plugin's sheet on the Plugins screen,
+  or with `plugin set`. So more widgets don't run anything more in the background.
 - If you removed the first widget and a further one is still placed, a tap on the row brings the
   first widget back. The timer fills only the first.
-- Removing a widget deletes what it showed and its own options. The script and its other widgets
+- Removing a widget deletes what it showed and its own options. The plugin and its other widgets
   stay.
 - Kolahal's own widgets are placed once.
 
@@ -461,7 +461,7 @@ will be on home, beyond the last page, and adds one (up to ten). The page's name
 
 A page with no widgets says so. An empty page stays until you remove it.
 
-For one of Kolahal's widgets or a script's widget, the toolbar has **Look**: Plain, Tonal, Bold,
+For one of Kolahal's widgets or a plugin's widget, the toolbar has **Look**: Plain, Tonal, Bold,
 Split, Shape, Poster, and for some widgets a look of their own: Now, Next or Stack ([below](#looks)).
 The handles resize it; the preset sizes are on its [settings page](#a-widgets-settings-page).
 
@@ -483,7 +483,7 @@ frame is a button, and each page at the edge is named after its page.
 
 ### A widget's settings page
 
-**Settings** in the toolbar of one of Kolahal's widgets or a script's widget opens a page for that
+**Settings** in the toolbar of one of Kolahal's widgets or a plugin's widget opens a page for that
 widget. **Size** is in a bar at the foot of the page: 1×1, 2×1, 2×2, 4×1, 4×2 or 4×4, one tap each.
 It stays there, so a widget made tall never pushes it away. Widgets in the way move down, and **Undo** in the message
 that follows puts the page back. After you resize the widget by its handles to another size, none
@@ -491,17 +491,17 @@ is chosen. At the top is the widget itself, at its real size; it changes as you 
 shrinks to a new size. It stays there while the page scrolls; a tall one, such as a 4×4, scrolls
 away with it, to leave room for the rest. Back returns to Arrange widgets, with the widget still chosen.
 
-- **This card**: a script's options, as in the script's sheet ([below](#the-same-widget-more-than-once)).
+- **This card**: a plugin's options, as in the plugin's sheet ([below](#the-same-widget-more-than-once)).
   A change runs the widget again at once. For Shortcuts, **Edit shortcuts**.
 - **Days**: on the Agenda card, how many days it shows: 1, 3, 7 or 14 (14 by default) ([above](#agenda)).
 - **Color**: the theme's colors, the widget's own first ([below](#looks)).
 - **Shape**: in the Shape look, for a widget that is one shape, its shapes ([below](#looks)).
 - **What shows**: switches for the widget's **Name**, wherever its look writes it, and its **Icon**,
   where its look draws one. Each shows only for a widget that has that part.
-  A script's widget also has **Last updated**, off at first: the card then says when its content
+  A plugin's widget also has **Last updated**, off at first: the card then says when its content
   was last refreshed, always, under it: "Updated just now", "Updated 3 min ago", "Updated 2 h ago",
   then "Updated yesterday" or the day. It changes on its own as the minutes pass and never runs the
-  script. It shows on a large card; on a 2×1 or 4×1 card in Plain and Tonal when the content
+  plugin. It shows on a large card; on a 2×1 or 4×1 card in Plain and Tonal when the content
   leaves a line free under it (a number, a text, a bar, a countdown, a picture); and on a match's
   score (`versus`) from 4×1 in each of its looks. A card whose content fills it (a chart, a list,
   a clock, buttons), a 1×1 card, and a look that is all value (Bold, Split, Shape, Poster) leave it
@@ -515,12 +515,12 @@ away with it, to leave room for the rest. Back returns to Arrange widgets, with 
   shows in **Plain**, **Tonal** and **Bold**, and in **Next**, **Stack** and **Now**; **Split**, **Shape**
   and **Poster** keep their own, and the row says so. It is one still frame: it never moves and
   costs nothing while the card sits there. On Now playing with album art on Background, the cover
-  shows while there is one, and the scene when there isn't. A script's number card that names its
-  own scene has **As the script sets** first; your choice, **None** too, takes its place. Without it
+  shows while there is one, and the scene when there isn't. A plugin's number card that names its
+  own scene has **As the plugin sets** first; your choice, **None** too, takes its place. Without it
   the card is plain: on Android 12 and older, and with TalkBack on.
 - **Reset to default**: its own color, shape, name and icon again, Last updated off, album
   art None, its own scene, and on the Agenda card 14 days. A
-  script's options keep their values; its look and size stay. **Undo** in the message that follows
+  plugin's options keep their values; its look and size stay. **Undo** in the message that follows
   puts them back.
 
 <Cards items={[
@@ -542,7 +542,7 @@ setup can run again. For other widgets, remove the widget and add it again.
 
 ### Looks
 
-Kolahal's own widgets and scripts' widgets share most looks, and a few widgets have a look of
+Kolahal's own widgets and plugins' widgets share most looks, and a few widgets have a look of
 their own. Each placed widget has its own look, so two weather widgets can look different. Choose
 it in the toolbar's **Look** row.
 
@@ -572,16 +572,16 @@ it in the toolbar's **Look** row.
 The **Look** row shows only the looks that change the card. Buttons, switches and Now playing
 have no **Bold**, a picture has only **Plain**, **Tonal** and **Shape**, and a match's score
 (`versus`) has no **Shape**. Todos has no **Shape** either: its rows have checkboxes where Shape
-draws its shapes. It has **Next** instead. If a script shows another kind of card later, a look you
+draws its shapes. It has **Next** instead. If a plugin shows another kind of card later, a look you
 chose for it comes back when the kind has it.
 
 **Color**, on the widget's settings page, gives the card one of the theme's colors: accent, link, info,
 good, warning, bad, muted or text. A color the theme draws the same as one before it is left out:
 info, where it is the link's color. **Default**, first, a ring open in the middle, is the card's
-own color, the one its script gives, so one tap gives it back. Tap another and the card takes it at once,
+own color, the one its plugin gives, so one tap gives it back. Tap another and the card takes it at once,
 wherever it uses its own color: its ring, bar or chart, its big value in **Bold**, its shape in
-**Shape**, its tinted card in **Tonal**. A script that changes its color with what it shows, such as
-air quality turning bad, keeps doing so until you pick a color. Colors a script gives to a part,
+**Shape**, its tinted card in **Tonal**. A plugin that changes its color with what it shows, such as
+air quality turning bad, keeps doing so until you pick a color. Colors a plugin gives to a part,
 such as a gauge's zones or a row, stay as they are. The Battery and network card keeps its warning
 colors: bad when low, good while charging.
 
@@ -604,7 +604,7 @@ from the page.
 
 ## Backups
 
-A [backup](/guides/backup/) records which widgets you placed, with their page, size, place, look, shape, color, what shows and the Agenda's days, your pages with their names, and the numbers your scripts' cards have had. But other apps'
+A [backup](/guides/backup/) records which widgets you placed, with their page, size, place, look, shape, color, what shows and the Agenda's days, your pages with their names, and the numbers your plugins' cards have had. But other apps'
 widgets themselves can't move between installs. So after an import:
 
 1. Open **Settings → Widgets → Arrange widgets**. The widgets that aren't on the page already are
@@ -617,12 +617,12 @@ Each widget keeps its size and position. A backup's pages join yours in order: i
 page 2, and gives it its name if yours has none. A backup made before there were pages puts every
 widget on page 1.
 
-Kolahal's own widgets and your scripts' widgets need no **Add again**. They are back on the page after
+Kolahal's own widgets and your plugins' widgets need no **Add again**. They are back on the page after
 the import.
 
 - A backup holds where a card is, not what it showed. Each card fills again by itself.
-- A script's further widgets come back too, each with the options you set for it.
-- An imported script arrives switched off. Its card says "Script is off" until you turn the script on.
+- A plugin's further widgets come back too, each with the options you set for it.
+- An imported plugin arrives switched off. Its card says "Plugin is off" until you turn the plugin on.
 - Your shortcuts come back with the Shortcuts widget. The import result lists each shortcut that
   the file brought, so you can check what its button runs.
 

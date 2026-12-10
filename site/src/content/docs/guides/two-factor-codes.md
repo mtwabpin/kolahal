@@ -80,7 +80,7 @@ can't have `0` (it may be the letter O).
 ## 2FA settings
 
 **Settings** in the bar opens the 2FA screen's own page. It is behind the same unlock, and is in none
-of Kolahal's settings, `set`, the Settings search, scripts or backups.
+of Kolahal's settings, `set`, the Settings search, plugins or backups.
 
 - **Style**: Rows or Cards.
 - **Hide codes until tapped**: on by default.

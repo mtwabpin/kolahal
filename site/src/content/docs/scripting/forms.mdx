@@ -1,24 +1,24 @@
 ---
 title: Forms
-description: "Ask for values in a sheet before a script runs: the fields, the card's button, menus, event.values and form.error."
+description: "Ask for values in a sheet before a plugin runs: the fields, the card's button, menus, event.values and form.error."
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 A form is the values an action needs before it runs. You add it to an action as `form`, beside
 `args`. A tap on that action opens a sheet that Kolahal draws, with the form's fields. On **Save**
-the script runs with the action's `args`, as for a tap without a form, and the values in
+the plugin runs with the action's `args`, as for a tap without a form, and the values in
 [`event.values`](#eventvalues).
 
-The script describes the form; Kolahal draws it. Every form looks and works the same, in both home
-styles: a Material 3 sheet from the bottom of the screen, its button at the bottom. The script
+The plugin describes the form; Kolahal draws it. Every form looks and works the same, in both home
+styles: a Material 3 sheet from the bottom of the screen, its button at the bottom. The plugin
 never draws fields itself.
 
-Forms need Kolahal 0.5.33. A script that uses one has `@requires 0.5.33`.
+Forms need Kolahal 0.5.33. A plugin that uses one has `@requires 0.5.33`.
 
 ## Where a form goes
 
-Any action that runs the script can have a form:
+Any action that runs the plugin can have a form:
 
 - a card's `tap`, a `list` row's `tap`, a button of a `buttons` card, an agenda event's `tap`
   ([Taps](/scripting/api/#taps));
@@ -28,7 +28,7 @@ Any action that runs the script can have a form:
 
 A link (`url`) and a switch of a `toggles` card take no form.
 
-Commands you type stay as they are. A form only gives the script the same values without the
+Commands you type stay as they are. A form only gives the plugin the same values without the
 prompt. Keep the code that does the work in one function, and call it from the typed command and
 from the form's run.
 
@@ -38,7 +38,7 @@ An action with a form has these fields:
 
 | Field | Value | What it is |
 | --- | --- | --- |
-| `args` | text, up to 200 | Needed with a form. The script runs with these arguments on Save. |
+| `args` | text, up to 200 | Needed with a form. The plugin runs with these arguments on Save. |
 | `label` | text, up to 24 | What a screen reader says, the entry's words in a menu, and the sheet's title when the form has none. |
 | `form` | a form | The fields to fill in before the run. |
 | `danger` | true or false | The action removes something: its menu entry and its form's button are in the error color. |
@@ -85,7 +85,7 @@ event. Each entry is `{ label, args, form, danger }` or `{ label, url }`; `label
   card's menu the same way: the button's action first, then the menu's entries.
 - Without a menu, a long-press opens **Arrange widgets** at once.
 - An entry with `danger = true` is in the error color. Put it last.
-- An entry with `args` runs the script, after its form when it has one. An entry with `url` opens
+- An entry with `args` runs the plugin, after its form when it has one. An entry with `url` opens
   the link.
 
 ## The field kinds
@@ -99,9 +99,9 @@ Every field has these:
 | `label` | text, up to 24 | The words over the field. Without it: the name. |
 | `value` | as the kind takes | What the field starts with. |
 | `optional` | true or false | Fields are needed unless it says `true`. A needed field that is empty keeps Save off and says "Required". An optional field's label ends with "(optional)": "Due every (optional)". |
-| `default` | as the kind takes | Only with `optional = true`, on any kind but `switch`. What the script gets when the field is left empty. The field still starts empty, and its label ends with the default as the field shows it: "Due every (default: 30 days)". It passes the same checks as `value`. |
+| `default` | as the kind takes | Only with `optional = true`, on any kind but `switch`. What the plugin gets when the field is left empty. The field still starts empty, and its label ends with the default as the field shows it: "Due every (default: 30 days)". It passes the same checks as `value`. |
 
-| Kind | What you see | What the script gets | Settings |
+| Kind | What you see | What the plugin gets | Settings |
 | --- | --- | --- | --- |
 | `text` | one line, the keyboard up | the text, without spaces around it | `max` (up to 200, 80 without it), `hint` (up to 60), `notIn` |
 | `number` | the number keyboard, the unit at the end of the field | a number | `min`, `max`, `decimals` (0 to 6, 0 without it), `unit` (up to 8) |
@@ -121,10 +121,10 @@ Every field has these:
 
 ### number
 
-- `decimals` is how many digits may follow the point. With 0, the script gets a whole number, and
+- `decimals` is how many digits may follow the point. With 0, the plugin gets a whole number, and
   the field says "Whole numbers only" for "2.5".
 - `min` and `max` hold the range: "From 1 to 3650", "At least 1", "At most 3650". Without them,
-  the field says "Too large" for a number too long for the script to get.
+  the field says "Too large" for a number too long for the plugin to get.
 - `unit` shows at the end of the field from the start, before anything is typed: `"kg"`, `"days"`.
 
 ### date
@@ -136,12 +136,12 @@ Every field has these:
 ### time
 
 - `value` is a time, `"07:30"`. The picker shows the clock's 12 or 24-hour form
-  ([`clock.24h`](/reference/config/)); the script gets 24-hour time.
+  ([`clock.24h`](/reference/config/)); the plugin gets 24-hour time.
 
 ### choice
 
 - `choices` is 1 to 12 choices: words, `{ "good", "fine", "bad" }`, or tables
-  `{ value, label, icon }`. `value` is what the script gets; `label` (up to 24) is on the chip,
+  `{ value, label, icon }`. `value` is what the plugin gets; `label` (up to 24) is on the chip,
   `value` without it; `icon` is an [icon](/scripting/api/#icons) name or an emoji, shown in the GUI
   style.
 - `value` on the field picks a choice to start with.
@@ -152,7 +152,7 @@ Every field has these:
 
 ### app
 
-- The sheet lists your apps as the app list shows them. The script gets the package name you
+- The sheet lists your apps as the app list shows them. The plugin gets the package name you
   picked, such as `"org.example.maps"`.
 - It needs no access switch: you picked the one app, as a contact picker hands one contact to an
   app.
@@ -180,7 +180,7 @@ A form's run is a run that a tap starts: `event.name` is `"action"`, `event.labe
 
 ## form.error(message, field?)
 
-Some things only the script can check: the list is full, there is no such repository. `form.error`
+Some things only the plugin can check: the list is full, there is no such repository. `form.error`
 refuses the values:
 
 ```lua
@@ -198,7 +198,7 @@ if not found then return form.error("No such repository", "repo") end
 
 1. Kolahal checks the fields: empty, too long, out of range, not a real day, `notIn`. Save stays off
    until they pass, and each field says what is wrong.
-2. The script runs with the action's `args`, `event.name` `"action"`, `event.label`, and
+2. The plugin runs with the action's `args`, `event.name` `"action"`, `event.label`, and
    `event.values`.
 3. The button shows it is working. When the run ends, the sheet closes, and the card shows the
    run's `widget.show`.
@@ -213,7 +213,7 @@ if not found then return form.error("No such repository", "repo") end
    error line in the log, with "The form's values weren't saved" under it. A log line's button
    then stays, so you can try again.
 
-The values reach only this script, as typed arguments do. A form's run isn't held by the 2-second
+The values reach only this plugin, as typed arguments do. A form's run isn't held by the 2-second
 gate of taps: the sheet can't be saved twice.
 
 ## Limits
@@ -238,7 +238,7 @@ A text over its limit is cut, with "…" at its end, as in the rest of a widget.
 
 ## Mistakes
 
-A form that can't work is an error in the script, so the card never has a form that does nothing:
+A form that can't work is an error in the plugin, so the card never has a form that does nothing:
 
 - a `kind` that isn't one of the seven; the error lists them;
 - a field without a `name`, a name with other characters, or two fields with one name;

@@ -6,7 +6,7 @@ description: Every built-in Kolahal command with its usage, aliases and subcomma
 This page lists every built-in command, in about the same sections as `help`.
 
 If what you type isn't a command, an [alias](/guides/apps/#aliases) or a
-[script command](/scripting/overview/#command-scripts), Kolahal matches it against app names. You can
+[plugin command](/scripting/overview/#command-plugins), Kolahal matches it against app names. You can
 [turn off](#turning-commands-off) the commands you don't use.
 
 How to read the usage:
@@ -143,52 +143,54 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `alarms` / `stopwatch` | | open the clock app |
 | `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
 
-## Scripts
+## Plugins
 
 | Usage | Description |
 | --- | --- |
-| `scripts` | open the script manager (the Scripts tab in Settings); `scripts <sub>` works like `script <sub>` |
+| `plugins` | open the plugin manager (the Plugins tab in Settings); `plugins <sub>` works like `plugin <sub>` |
 | `shaders` | open the Shaders tab; `shaders <sub>` works like `shader <sub>` |
-| `script <sub> <name>` | manage scripts; see the subcommands below |
+| `plugin <sub> <name>` | manage plugins; see the subcommands below |
 | `lua <code>` | run Lua 5.4 code |
 | `js <code>` | run JavaScript code (QuickJS) |
-| `api [lua\|js]` | open the [scripting reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
+| `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
 | `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
-| `status [clear <name\|all>]` | show scripts' status lines, with the pinned ones marked; `clear` removes them |
+| `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes them |
 
-`script` subcommands:
+`plugin` subcommands:
 
 | Subcommand | Description |
 | --- | --- |
-| `script ls` | list scripts with their timers, flags and last result (plain `script` does the same) |
-| `script lib` | show the bundled [library](/scripting/library/) |
-| `script install <name> [--replace]` | install or update a library script; `--replace` overwrites a copy you edited |
-| `script get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared scripts](/scripting/overview/#getting-scripts-from-others) of every source, or install or update one; a name goes to the first source that has it; one that asks for access arrives switched off |
-| `script sources` | list the [sources](/scripting/overview/#your-own-scripts-repository) of Get more scripts, with their addresses, how many scripts each has and when it was read |
-| `script source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its scripts |
-| `script source rm <name>` | remove a source you added; the scripts you installed from it stay |
-| `script new <name>[.lua\|.js] [lua\|js] [--cmd]` | create a script from a template and open the editor |
-| `script edit <name>` | open the script in the [editor](/scripting/editor/), a window of its own with its own card in Recents |
-| `script run <name> [<words>]` | run now; the words become its `args`, as when you run it by name |
-| `script cat <name>` | print the code with line numbers (alias `show`) |
-| `script diff <name>` | compare your copy with the library version. Lines only in the library show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
-| `script every <name> <15m\|30m\|2h\|1d\|off>` | set an interval timer |
-| `script at <name> <HH:mm[,HH:mm…]\|off>` | set daily times |
-| `script notify <name> on\|off` | allow `notify()` for this script, or not |
-| `script on\|off <name>` | turn a script on or off (aliases `enable`, `disable`) |
-| `script triggers` | list scripts with `@on` lines and the events they run on (alias `events`) |
-| `script access <name>` | show each [access switch](/scripting/overview/#switching-access-off), on or off; tap one to put the command that changes it in the prompt. It also says when the script has [internet and private data](/scripting/overview/#internet-and-private-data) |
-| `script allow\|deny <name> <what…>` | turn access on or off: `internet`, `header` (pinned at the top), an `@uses` item, an `@on` event, or `notify` |
-| `script pin\|unpin <name>` | show the script's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
-| `script secret <name> [<NAME> [--clear]]` | list the script's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it) |
-| `script set <name> [<option> [<value>\|--reset]]` | list the script's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`--reset` restores the default) |
-| `script mv <name> <new-name>` | [rename the script](/scripting/overview/#renaming-a-script) (alias `rename`) |
-| `script rm <name>` | delete the script with its timers, data and status line (alias `delete`) |
-| `script dir` | pick a sync folder |
-| `script export` | write every script and `kolahal.json` to the folder |
-| `script import` | read scripts back from the folder |
+| `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` does the same) |
+| `plugin lib` | show the bundled [library](/scripting/library/) |
+| `plugin install <name> [--replace]` | install or update a library plugin; `--replace` overwrites a copy you edited |
+| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that asks for access arrives switched off |
+| `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get more plugins, with their addresses, how many plugins each has and when it was read |
+| `plugin source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its plugins |
+| `plugin source rm <name>` | remove a source you added; the plugins you installed from it stay |
+| `plugin new <name>[.lua\|.js] [lua\|js] [--cmd]` | create a plugin from a template and open the editor |
+| `plugin edit <name>` | open the plugin in the [editor](/scripting/editor/), a window of its own with its own card in Recents |
+| `plugin run <name> [<words>]` | run now; the words become its `args`, as when you run it by name |
+| `plugin cat <name>` | print the code with line numbers (alias `show`) |
+| `plugin diff <name>` | compare your copy with the library version. Lines only in the library show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
+| `plugin every <name> <15m\|30m\|2h\|1d\|off>` | set an interval timer |
+| `plugin at <name> <HH:mm[,HH:mm…]\|off>` | set daily times |
+| `plugin notify <name> on\|off` | allow `notify()` for this plugin, or not |
+| `plugin on\|off <name>` | turn a plugin on or off (aliases `enable`, `disable`) |
+| `plugin triggers` | list plugins with `@on` lines and the events they run on (alias `events`) |
+| `plugin access <name>` | show each [access switch](/scripting/overview/#switching-access-off), on or off; tap one to put the command that changes it in the prompt. It also says when the plugin has [internet and private data](/scripting/overview/#internet-and-private-data) |
+| `plugin allow\|deny <name> <what…>` | turn access on or off: `internet`, `header` (pinned at the top), an `@uses` item, an `@on` event, or `notify` |
+| `plugin pin\|unpin <name>` | show the plugin's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
+| `plugin secret <name> [<NAME> [--clear]]` | list the plugin's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it) |
+| `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`--reset` restores the default) |
+| `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
+| `plugin rm <name>` | delete the plugin with its timers, data and status line (alias `delete`) |
+| `plugin dir` | pick a sync folder |
+| `plugin export` | write every plugin and `kolahal.json` to the folder |
+| `plugin import` | read plugins back from the folder |
 
-Script names can use lowercase letters, digits, `-` and `_` (up to 40 characters). A script name can't be the name of a built-in command.
+Plugin names can use lowercase letters, digits, `-` and `_` (up to 40 characters). A plugin name can't be the name of a built-in command.
+
+The old forms `script` and `gui scripts` still work when typed in full.
 
 ## Terminal
 
@@ -198,10 +200,10 @@ Script names can use lowercase letters, digits, `-` and `_` (up to 40 characters
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
 | `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups) to your backup folder now, set automatic backups, or pick the folder |
-| `log only <name\|kind>` / `log all` | | show only the lines of one script, feed or app, or of one kind (`commands`, `scripts`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
+| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `scripts`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |
-| `restart [scripts]` | `reboot` | restart the launcher, or stop running scripts |
+| `restart [scripts]` | `reboot` | restart the launcher, or stop running plugins |
 | `update [install]` | | checks whether a newer release is out. `install` downloads it, checks it's signed with Kolahal's key and opens Android's installer. In the Google Play build, `update` opens Kolahal's page on Google Play, where Play shows Update if one is due, and `update install` says so |
 | `alias [name = command] [--eager]` | | list or define [aliases](/guides/apps/#aliases). With `--eager` the alias expands as soon as its name is typed, and `RET` at the end of the expansion presses Enter too. Quotes keep spaces: `alias gg = 'gui '`. `gui alias` opens them on a screen, to add and edit |
 | `unalias <name>` | | remove an alias |
@@ -221,7 +223,7 @@ How home looks: its colors, its font, what is drawn over it and what is behind i
 | `font [<name>\|import\|sans [off\|prompt\|all]]` | | terminal font: `system` `jetbrains-mono` `fira-code` `ibm-plex-mono` `source-code-pro` `iosevka` `custom`. With no arguments, lists them (tap one to use it). `import` picks a .ttf/.otf file. `sans prompt` uses the system font for the prompt, and `sans all` for everything (`font.sans`) |
 | `shader [<name>\|ls\|on\|off]` | | a [shader](/scripting/shaders/) over home and the screens, on Android 13 and newer: `crt`, `paper`, `aurora` and others, or one of yours. Alone, it lists them. `off` always works |
 | `shader set <name> <parameter> <value>` · `shader reset <name>` | | change a shader's [parameters](/scripting/shaders/#parameters), such as the amount of snow, and reset them |
-| `shader follow <name> <parameter> <value>` · `shader values` | | let a parameter [follow a value](/scripting/shaders/#values-to-follow), such as `battery` or one a script gives; `values` lists them |
+| `shader follow <name> <parameter> <value>` · `shader values` | | let a parameter [follow a value](/scripting/shaders/#values-to-follow), such as `battery` or one a plugin gives; `values` lists them |
 | `shader play <name>` · `shader words <name> <words>` | | play a [one-off shader](/scripting/shaders/#one-off-shaders), such as `hearts`, once over home; `words` plays it when a notification has one of them, also [over the app in front](/scripting/shaders/#over-other-apps) |
 | `shader get [<name>]` · `shader get --update` | | [shared shaders](/scripting/shaders/#getting-shaders-from-others): `get` lists them and marks those with a newer version, or installs or updates one; `--update` updates every one you installed |
 | `shader check\|save\|rm <name>` · `shader reload` | | work with the shaders of [your own](/scripting/shaders/#adding-your-own) |
@@ -251,12 +253,12 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these four open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui scripts`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these four open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui plugins`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
 | `unlocks [<days> \| week \| month]` | | unlock counts (1–30 days); `week` and `month` as a chart; `month` also with the trend and a line per week |
-| `fetch` | `neofetch`, `fastfetch` | a summary of this phone and Kolahal, in fastfetch style, under `name@device` (`user.name`). It shows Kolahal's icon next to the Android version, device, kernel, uptime, Kolahal's version, apps, scripts, feeds, theme, font, display, CPU, memory, storage, battery, network and today's unlocks, then the theme's colors |
+| `fetch` | `neofetch`, `fastfetch` | a summary of this phone and Kolahal, in fastfetch style, under `name@device` (`user.name`). It shows Kolahal's icon next to the Android version, device, kernel, uptime, Kolahal's version, apps, plugins, feeds, theme, font, display, CPU, memory, storage, battery, network and today's unlocks, then the theme's colors |
 | `allow [<what>]` | | the Android permissions Kolahal can use, each with whether it is allowed; tap one to allow it. `allow <what>` asks for one, or opens its page in Android's settings ([below](#allow)) |
 | `crashes [share\|clear] [<n>]` | | crash reports kept on this phone, newest first (tap one to share it). `share` opens the share sheet with report `n` (by default, the newest). `clear` deletes all reports. See [Privacy](/reference/privacy/#crash-reports) |
 | `home` | | choose the default home app |
@@ -274,20 +276,20 @@ instead. The [setup checklist](/getting-started/setup/) has the same list.
 | Usage | Android's name | What it is for |
 | --- | --- | --- |
 | `allow usage` | Usage access | screen time, data use and accurate unlock counts |
-| `allow send-notifications` | Notifications | Kolahal sends you notifications: reminders, scripts, feeds |
-| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `media`, scripts with `@uses notifications` |
+| `allow send-notifications` | Notifications | Kolahal sends you notifications: reminders, plugins, feeds |
+| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `media`, plugins with `@uses notifications` |
 | `allow lock` | Accessibility (Kolahal screen lock) | `lock` and double-tap to lock. Kolahal first says what the service does and asks |
-| `allow dnd` | Do Not Disturb access | `dnd`, `ring silent` and scripts with `@uses dnd` |
+| `allow dnd` | Do Not Disturb access | `dnd`, `ring silent` and plugins with `@uses dnd` |
 | `allow settings` | Modify system settings | `brightness`, `rotate` and `screen-timeout` |
 | `allow contacts` | Contacts | `call`, `sms` and `contacts` by name. Full build only: the Play build uses Android's contact picker |
-| `allow calendar` | Calendar | `agenda`, the agenda widget and scripts with `@uses calendar` |
+| `allow calendar` | Calendar | `agenda`, the agenda widget and plugins with `@uses calendar` |
 | `allow calls` | Call log | calls in the log, and `calls`. Full build only |
-| `allow alarms` | Alarms & reminders | reminders and scripts' daily times on the minute (Android 12 and newer) |
-| `allow battery` | Unrestricted battery | timer scripts and feeds run on time |
+| `allow alarms` | Alarms & reminders | reminders and plugins' daily times on the minute (Android 12 and newer) |
+| `allow battery` | Unrestricted battery | timer plugins and feeds run on time |
 | `allow overlay` | Display over other apps | a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front (Android 13 and newer). Not on Android Go and other low-memory phones, which can't allow it |
 
-`allow` is about Kolahal's own permissions. What one script may use is its own switches:
-`script allow|deny <name> <what>`.
+`allow` is about Kolahal's own permissions. What one plugin may use is its own switches:
+`plugin allow|deny <name> <what>`.
 
 ## Screens
 
@@ -320,11 +322,11 @@ What the screens show:
 - `top`: this phone and Kolahal at a glance, as the Unix `top` shows a computer, updated every
   second. The first line has the time, how long Kolahal has been running and today's unlocks. Under
   it are bars for the battery, the phone's memory, Kolahal's own memory and today's screen time
-  (with usage access: `allow usage`). Then comes a table of your scripts: when each one last ran,
+  (with usage access: `allow usage`). Then comes a table of your plugins: when each one last ran,
   how it ended, and when its timer runs it next. The latest run is at the top. From a
   [daily limit](/guides/apps/#daily-limits), today's unlocks and screen time are in the warning or
   error color, with the limit after them.
-- `boot`: a short startup sequence with this phone's counts: apps, scripts, theme, font and today's
+- `boot`: a short startup sequence with this phone's counts: apps, plugins, theme, font and today's
   unlocks.
 
 They pause while the screen is off or another app is open, and close if you're away for more than
@@ -332,15 +334,15 @@ They pause while the screen is off or another app is open, and close if you're a
 Android's accessibility settings, `matrix`, `pipes`, `sl` and `boot` show a single still frame, and
 `decode` shows the plain text.
 
-Instant launch never opens them, and scripts can't run them: type the whole name and press Enter.
-In the TTY style a screen's name is Kolahal's command, so it runs the screen, not an alias, a script
+Instant launch never opens them, and plugins can't run them: type the whole name and press Enter.
+In the TTY style a screen's name is Kolahal's command, so it runs the screen, not an alias, a plugin
 or an app of that name. To open your clock app by typing `clock` there, turn the command off in
-**Settings → Commands**. A script of yours named `clock` still runs with `script run clock`, and
-`script mv clock <new-name>` renames it. In the default style the name is yours again: your alias,
-your script or the app.
+**Settings → Commands**. A plugin of yours named `clock` still runs with `plugin run clock`, and
+`plugin mv clock <new-name>` renames it. In the default style the name is yours again: your alias,
+your plugin or the app.
 
-A script can draw a full-screen screen of its own with [`tty.screen`](/scripting/api/#ttyscreenspec). Such
-a script is a command: type its name. In the default style it isn't suggested or listed, but its
+A plugin can draw a full-screen screen of its own with [`tty.screen`](/scripting/api/#ttyscreenspec). Such
+a plugin is a command: type its name. In the default style it isn't suggested or listed, but its
 whole name still runs it.
 
 **Screensaver.** With `screen.saver` set to `matrix`, `clock`, `pipes` or `decode`, that screen opens over
@@ -368,10 +370,10 @@ A command that is off:
 
 - isn't suggested, and `help` doesn't list it (`help` names the commands that are off at the end);
 - doesn't run, by its name or its other names: with `yt` off, `youtube` opens the YouTube app;
-- can't be run by scripts or gestures either, or by a tap on a command line you typed.
+- can't be run by plugins or gestures either, or by a tap on a command line you typed.
 
 Kolahal's own buttons still work: a tap on the header's todo count still runs `todo`, and "tap to
-allow" lines still run `script` and `allow`, even with those commands off. So does the setup
+allow" lines still run `plugin` and `allow`, even with those commands off. So does the setup
 checklist.
 
 `help`, `config` and `settings` always stay on, so you can turn the others back on. From the

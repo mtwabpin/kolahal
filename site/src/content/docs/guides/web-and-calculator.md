@@ -118,4 +118,4 @@ Three-letter codes that aren't units are read as currencies:
 
 Rates come from [open.er-api.com](https://open.er-api.com). Kolahal caches them on the device for six
 hours per base currency. This is the only network request the calculator makes. For a
-more complete converter, see the [`exchange` script](/scripting/library/#exchange).
+more complete converter, see the [`exchange` plugin](/scripting/library/#exchange).

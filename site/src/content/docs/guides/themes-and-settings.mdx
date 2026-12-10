@@ -18,7 +18,7 @@ preview, with a banner above the prompt.
 
 `font <name>` and `config set font.size 18` work the same way.
 
-There are thirteen themes. Each has a dark and a light version. Nine of them have their own colors for the prompt, links, script output, errors and the
+There are thirteen themes. Each has a dark and a light version. Nine of them have their own colors for the prompt, links, plugin output, errors and the
 work and private profile tags:
 
 <div class="palettes">
@@ -86,7 +86,7 @@ This theme has no colors of its own. It uses the colors that Android takes from 
 - **It changes with the wallpaper.** Set another wallpaper, or pick other colors in the phone's wallpaper settings, and Kolahal changes too.
 - **It follows dark mode**, like the other themes.
 - **Three colors do the work.** The wallpaper's main color is for the prompt and personal apps. The second is for Kolahal's messages and the private space. The third is for links and work apps.
-- **Some colors stay the same.** Errors are red, and the good and warning colors of scripts are green and amber, with every wallpaper. So they keep their meaning.
+- **Some colors stay the same.** Errors are red, and the good and warning colors of plugins are green and amber, with every wallpaper. So they keep their meaning.
 - **The theme builder can copy it.** **Start from → Material You** copies the colors as they are now. The copy is a theme of your own, so it doesn't change with the wallpaper.
 - **[`wallpaper theme`](/reference/faq/#what-wallpaper-theme-does) doesn't work with it.** The theme follows the wallpaper, so the wallpaper can't follow the theme.
 
@@ -129,8 +129,8 @@ These are the colors, from the top of the builder:
 | Background, Surface | behind everything; chips, the key bar and raised panels |
 | Text, Muted text | commands and their output; times and hints |
 | Accent | the prompt, `$` and highlights (Settings use it too) |
-| Links, Info, Script output, Errors | links and feed items; messages from Kolahal; your scripts' lines; errors |
-| Good, Warning | script success states and warnings ([`fmt.color`](/scripting/api/#styles-fmt)); a theme made before these colors existed uses its personal and work colors |
+| Links, Info, Plugin output, Errors | links and feed items; messages from Kolahal; your plugins' lines; errors |
+| Good, Warning | plugin success states and warnings ([`fmt.color`](/scripting/api/#styles-fmt)); a theme made before these colors existed uses its personal and work colors |
 | Personal apps, Work apps, Private space | apps in each profile, if you have them |
 
 **Dark** and **Light** at the top choose which version you are editing. The preview shows that
@@ -167,7 +167,7 @@ font sans prompt     # the system font for the prompt (or: all, off)
 ```
 
 Kolahal uses the terminal font everywhere the terminal shows text: the log, prompt, header,
-suggestions, key bar and the script editor. The choices are:
+suggestions, key bar and the plugin editor. The choices are:
 
 | Name | Font |
 | --- | --- |
@@ -206,8 +206,8 @@ Set it with `font sans prompt` (or `all`, `off`), or under **Settings → Look &
 
 With `all`, a few things still use the terminal font, because they only line up in a monospace font:
 
-- lists with columns: `unlocks`, `todo`, `notes`, `reminders`, `agenda`, `toggles`, `font` and `script cat`
-- the script editor
+- lists with columns: `unlocks`, `todo`, `notes`, `reminders`, `agenda`, `toggles`, `font` and `plugin cat`
+- the plugin editor
 
 Wrapped lines, and the dimmed lines under an entry, still line up with the text above them.
 
@@ -216,9 +216,9 @@ Wrapped lines, and the dimmed lines under an entry, still line up with the text 
 To open the settings screen, run `settings`, or `config` with no arguments. You can also tap ⚙︎ if it is one of the header modules.
 It is a Material 3 screen with grouped lists: switches, connected button groups, sliders and theme preview cards.
 
-The navigation bar at the bottom has four tabs: **Settings**, **Scripts**, **Shaders** and **Feeds**.
-The [Scripts](/scripting/overview/#running-scripts), [Shaders](/scripting/shaders/) and [Feeds](/guides/feeds/#feeds-tab) tabs are those screens.
-`scripts`, `shaders` and `feeds` open them.
+The navigation bar at the bottom has four tabs: **Settings**, **Plugins**, **Shaders** and **Feeds**.
+The [Plugins](/scripting/overview/#running-plugins), [Shaders](/scripting/shaders/) and [Feeds](/guides/feeds/#feeds-tab) tabs are those screens.
+`plugins`, `shaders` and `feeds` open them.
 Swipe left or right on a tab to go to the tab beside it.
 
 The search button, above the navigation bar at the right, finds any setting, including feed settings. Tap it and the

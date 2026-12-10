@@ -4,7 +4,7 @@ description: Open, edit and save any text file on the phone, in a window that st
 ---
 
 Kolahal has an editor for any text file on the phone: notes, Markdown, configuration files, JSON, code.
-It is the same editor as the [script editor](/scripting/editor/), in a window of its own.
+It is the same editor as the [plugin editor](/scripting/editor/), in a window of its own.
 
 ## Opening a file
 
@@ -16,7 +16,7 @@ edit recent           # the files you opened lately; tap one to open it
 edit todo.md          # open one of those by its name
 ```
 
-- `edit` always needs Enter. A script can't run it.
+- `edit` always needs Enter. A plugin can't run it.
 - After you type `edit` and a space, the suggestion strip lists your recent files.
 - `edit <name>` takes the start of a name too, when only one recent file starts with it.
 - The picker shows every file, not only text files. Some apps mark a `.lua`, `.toml` or `.conf` file as
@@ -133,7 +133,7 @@ encoding, the line endings (when they are not LF), and how many lines and charac
 
 ## Editing
 
-Editing works as in the [script editor](/scripting/editor/):
+Editing works as in the [plugin editor](/scripting/editor/):
 
 - the [symbol bar](/scripting/editor/#symbol-bar) above the keyboard, with undo, redo and **Ln** (Go to line);
 - [find and replace](/scripting/editor/#find-and-replace), from the magnifier at the top, in a bar at the bottom;

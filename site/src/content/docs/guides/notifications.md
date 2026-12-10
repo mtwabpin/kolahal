@@ -1,12 +1,12 @@
 ---
 title: Notifications
-description: Your notifications in the terminal log, muting apps, and notifications posted by scripts and feeds.
+description: Your notifications in the terminal log, muting apps, and notifications posted by plugins and feeds.
 ---
 
 Kolahal works with notifications in two separate ways:
 
 1. **Notification access** lets Kolahal *read* your notifications, so they appear in the log.
-2. The **notifications permission** lets Kolahal *post* notifications for scripts and feeds.
+2. The **notifications permission** lets Kolahal *post* notifications for plugins and feeds.
 
 ## Notifications in the log
 
@@ -56,8 +56,8 @@ notifs clear           # dismiss everything and clear the list
 
 To open the notification shade, swipe down on the header or the prompt (see [Gestures](/guides/gestures/)).
 
-While Kolahal has access, scripts can read recent notifications with
-[`notifications.recent(n)`](/scripting/api/#notificationsrecentn). A script can also run when a
+While Kolahal has access, plugins can read recent notifications with
+[`notifications.recent(n)`](/scripting/api/#notificationsrecentn). A plugin can also run when a
 notification arrives, with `@on notification`: for every app, or
 [only for the apps it names](/scripting/overview/#notifications-from-some-apps).
 
@@ -78,7 +78,7 @@ shade and the lock screen too.
 
 To only remove lines from the log, run `config set notifs.dismiss-on-delete off`.
 
-## Notifications from scripts and feeds
+## Notifications from plugins and feeds
 
 To allow Kolahal to post notifications, run `allow send-notifications`:
 
@@ -88,8 +88,8 @@ To allow Kolahal to post notifications, run `allow send-notifications`:
 
 Then:
 
-- A script posts with [`notify(title, body, ctx)`](/scripting/api/#notifytitle-body-ctx).
-  This only works if notifications are on for that script. Turn them on with `script notify <name> on`,
-  or with the switch in the script's sheet in the script manager.
+- A plugin posts with [`notify(title, body, ctx)`](/scripting/api/#notifytitle-body-ctx).
+  This only works if notifications are on for that plugin. Turn them on with `plugin notify <name> on`,
+  or with the switch in the plugin's sheet in the plugin manager.
 - A feed with notifications on (`feed notify <id> on`) posts one notification for each fetch that finds
   new items. See [Feeds](/guides/feeds/).

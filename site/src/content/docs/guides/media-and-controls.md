@@ -25,7 +25,7 @@ Kolahal controls the session that is playing. If nothing is playing, it controls
 ### In the pinned header
 
 If Kolahal has notification access, the [pinned header](/getting-started/basics/#the-pinned-header)
-shows what's playing. It appears under the header, before the scripts you pinned:
+shows what's playing. It appears under the header, before the plugins you pinned:
 
 - `♪ Title — Artist` while something plays
 - `‖ Title — Artist` while it is paused
@@ -65,7 +65,7 @@ the line opens the page where you can grant it.
 Both kinds of access are optional. The [setup checklist](/getting-started/setup/) has a
 row for each:
 
-- **Do Not Disturb access** (`allow dnd`): used by `dnd`, `ring silent` and scripts with `@uses dnd`.
+- **Do Not Disturb access** (`allow dnd`): used by `dnd`, `ring silent` and plugins with `@uses dnd`.
 - **Modify system settings** (`allow settings`): used by `brightness`, `rotate` and
   `screen-timeout`.
 

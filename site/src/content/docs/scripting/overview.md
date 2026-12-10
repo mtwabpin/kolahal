@@ -1,9 +1,9 @@
 ---
-title: Scripting overview
-description: Lua 5.4 and JavaScript scripts in Kolahal, timers, notifications, status lines, command scripts and the sandbox.
+title: Plugins overview
+description: Lua 5.4 and JavaScript plugins in Kolahal, timers, notifications, status lines, command plugins and the sandbox.
 ---
 
-Scripts are small programs that run inside the launcher. A script can:
+Plugins are small programs that run inside the launcher. A plugin can:
 
 - fetch things from the web,
 - print lines into the log,
@@ -11,30 +11,32 @@ Scripts are small programs that run inside the launcher. A script can:
 - set a status line that you can pin at the top,
 - become a new terminal command.
 
-You write scripts in **Lua 5.4** or **JavaScript** (QuickJS). Both languages get the same
+You write plugins in **Lua 5.4** or **JavaScript** (QuickJS). Both languages get the same
 [API](/scripting/api/).
 
-## Your first script
+<span id="your-first-script"></span>
+
+## Your first plugin
 
 ```sh
-script new hn              # hn.lua from an RSS template, opens the editor
-script new news.js         # JavaScript instead (or: script new news js)
-script new weather --cmd   # a command template that takes arguments
+plugin new hn              # hn.lua from an RSS template, opens the editor
+plugin new news.js         # JavaScript instead (or: plugin new news js)
+plugin new weather --cmd   # a command template that takes arguments
 ```
 
-You can also open the script manager (`scripts`) and tap **Add script → New script**. Then:
+You can also open the plugin manager (`gui plugins`) and tap **Add plugin → New plugin**. Then:
 
 ```sh
-script run hn              # run it now
-script every hn 30m        # and every 30 minutes
+plugin run hn              # run it now
+plugin every hn 30m        # and every 30 minutes
 ```
 
-The fastest way to start is the [script library](/scripting/library/). `script lib` lists its
-ready-made scripts. `script install weather` installs one, with useful timers already set.
+The fastest way to start is the [plugin library](/scripting/library/). `plugin lib` lists its
+ready-made plugins. `plugin install weather` installs one, with useful timers already set.
 
 ## Writing one with an assistant
 
-`skill.md` copies a guide for an AI assistant: how to write scripts and
+`skill.md` copies a guide for an AI assistant: how to write plugins and
 [shaders](/scripting/shaders/) for Kolahal, with the whole API, the header lines, the uniforms and
 a few examples. Kolahal doesn't suggest it or list it in `help`, so type it in full.
 
@@ -42,35 +44,35 @@ Two focused guides go deeper into one thing:
 
 - `skill.md shaders`: shaders only, with more examples, how Kolahal sets each uniform, and what it
   refuses.
-- `skill.md widgets`: scripts that fill a [widget](/scripting/api/#widgets), with the whole API,
+- `skill.md widgets`: plugins that fill a [widget](/scripting/api/#widgets), with the whole API,
   what a card shows at each size and look, and an example of each kind.
 
 1. Type `skill.md`, `skill.md shaders` or `skill.md widgets`. A line in the log says which guide was
    copied and how long it is.
 2. Paste it into the assistant you use, and say what to build: "a widget that shows my next
    train", "a shader that looks like rain on glass".
-3. Add what it writes, as the guide tells it to explain: `script new <name>` and paste the code
+3. Add what it writes, as the guide tells it to explain: `plugin new <name>` and paste the code
    into the editor, or `shader save template-tint`, then `shader edit my-tint` for a shader.
 
-Read the code before you allow what it asks for, as for any script you didn't write.
+Read the code before you allow what it asks for, as for any plugin you didn't write.
 
 ## Lua or JavaScript?
 
 |  | Lua 5.4 | JavaScript (QuickJS) |
 | --- | --- | --- |
-| Network calls | block (this is fine: scripts never run on the UI thread) | `async`: `await http.get(…)`; `Promise.all` works |
+| Network calls | block (this is fine: plugins never run on the UI thread) | `async`: `await http.get(…)`; `Promise.all` works |
 | JSON | `json.encode` / `json.decode` | built-in `JSON` |
 | Print | `log(…)` or `print(…)` | `log(…)`, `console.log`, `console.error` |
 | Arguments | `args` (table), `argline` (string) | `args` (array), `argline` (string) |
 | Top level | `return value` prints it | `return value` prints it; top-level `await` works |
 
-Use the language you like. The bundled library has scripts in both.
+Use the language you like. The bundled library has plugins in both.
 
 ### How fast each is
 
-For most scripts the speed of the language doesn't matter: a script that fetches a page waits
+For most plugins the speed of the language doesn't matter: a plugin that fetches a page waits
 longer for the network than it spends running, and a widget or screen waits on drawing. The numbers
-below help when a script does a lot of work of its own.
+below help when a plugin does a lot of work of its own.
 
 How it was measured:
 
@@ -79,13 +81,13 @@ How it was measured:
 - Each test ran 3 times to warm up, then 20 times timed. The tables give the median; the 90th
   percentile was close to it, except in the shortest tests, where a single pause shows.
 - The time is taken in Kotlin around the call into the engine, so it includes starting the engine
-  and loading the script.
+  and loading the plugin.
 - A phone is slower than a desktop processor. The times won't carry over, but the ratios between
   the two languages do.
 - The debug build makes calls into Kolahal (`store`, `md`, and the rest of the API) a little more
   expensive than in a release build.
 
-| Test | What the script does | Lua | JavaScript | Faster |
+| Test | What the plugin does | Lua | JavaScript | Faster |
 | --- | --- | --- | --- | --- |
 | Empty | nothing | 1.1 ms | 2.0 ms | Lua, 1.9× |
 | Additions | adds the numbers 1 to 1,000,000 in a loop | 12 ms | 19 ms | Lua, 1.5× |
@@ -97,32 +99,32 @@ How it was measured:
 | `store.get` | 10,000 calls to `store.get` | 197 ms | 309 ms | Lua, 1.6× |
 | `md.escape` | 10,000 calls to `md.escape` | 84 ms | 157 ms | Lua, 1.9× |
 
-The whole run of an empty script, median and (in brackets) 90th percentile:
+The whole run of an empty plugin, median and (in brackets) 90th percentile:
 
 | What is timed | Lua | JavaScript |
 | --- | --- | --- |
 | The engine alone | 1.1 ms (2.9 ms) | 2.0 ms (2.7 ms) |
-| A run as Kolahal makes it: reading the script from the database, the log, recording the run | 3.3 ms (3.9 ms) | 4.6 ms (5.4 ms) |
-| The same run, started in the separate script process | 31 ms (36 ms) | 26 ms (30 ms) |
+| A run as Kolahal makes it: reading the plugin from the database, the log, recording the run | 3.3 ms (3.9 ms) | 4.6 ms (5.4 ms) |
+| The same run, started in the separate plugin process | 31 ms (36 ms) | 26 ms (30 ms) |
 
-Scripts run in a process of their own, apart from the launcher. Handing a run to that process adds
-about 20 to 30 ms, whatever the script does, and every run pays it: by a timer, an event or a
+Plugins run in a process of their own, apart from the launcher. Handing a run to that process adds
+about 20 to 30 ms, whatever the plugin does, and every run pays it: by a timer, an event or a
 command.
 
-What it means for a script:
+What it means for a plugin:
 
-- The network, or drawing a widget or screen, takes most of the time in most scripts.
+- The network, or drawing a widget or screen, takes most of the time in most plugins.
 - Calls into Kolahal cost the most: about 8 to 30 µs each. In a loop, call once and keep the
   result in a variable.
 - In Lua, build a long string with `table.concat`, not with `..` in a loop.
-- Lua's `json` is several times slower than JavaScript's built-in `JSON`. For a script that reads
+- Lua's `json` is several times slower than JavaScript's built-in `JSON`. For a plugin that reads
   or writes a lot of JSON, JavaScript is the better choice.
 - Otherwise, use the language you like.
 
 <details>
 <summary>The code of each test</summary>
 
-Empty: a script with no code.
+Empty: a plugin with no code.
 
 Additions:
 
@@ -239,63 +241,65 @@ for (let i = 0; i < 10000; i++) md.escape("x");
 
 </details>
 
-## Running scripts
+<span id="running-scripts"></span>
 
-A script runs in these cases:
+## Running plugins
 
-- **On demand**: with `script run <name> [args…]`, the **Run** button, or `Ctrl+R` in the editor.
-- **On an interval**: `script every <name> 30m`. You can use `15m`, `2h`, `1d`, a number of
+A plugin runs in these cases:
+
+- **On demand**: with `plugin run <name> [args…]`, the **Run** button, or `Ctrl+R` in the editor.
+- **On an interval**: `plugin every <name> 30m`. You can use `15m`, `2h`, `1d`, a number of
   minutes, or `off`.
-- **At daily times**: `script at <name> 08:00,18:30` (or `off`). You can also set them in the
-  script's sheet: type them in **Daily at**, or tap its clock to pick a time.
-- **As a command**, if it has an [`@command`](#command-scripts) line.
+- **At daily times**: `plugin at <name> 08:00,18:30` (or `off`). You can also set them in the
+  plugin's sheet: type them in **Daily at**, or tap its clock to pick a time.
+- **As a command**, if it has an [`@command`](#command-plugins) line.
 - **On an event**, if it has an [`@on`](#event-triggers) line.
 
 Timer rules:
 
 - The shortest interval is 15 minutes. This is Android's limit.
-- A script can have an interval and daily times at the same time.
-- Setting a timer turns a disabled script back on. A script whose
+- A plugin can have an interval and daily times at the same time.
+- Setting a timer turns a disabled plugin back on. A plugin whose
   [About this service](#about-this-service) you haven't read stays off, with a line that shows the
   page and turns it on; the timer starts then.
-- `script off <name>` disables a script but keeps its timers.
-- A run on an interval waits for a network only if the script goes online (`http`, `rss`).
-- The script can tell a run on its interval from one you typed
+- `plugin off <name>` disables a plugin but keeps its timers.
+- A run on an interval waits for a network only if the plugin goes online (`http`, `rss`).
+- The plugin can tell a run on its interval from one you typed
   ([`event.name`](/scripting/api/#event) is `"every"`).
 
 Daily times are alarms:
 
 - If you allow **Alarms & reminders** for Kolahal (an Android setting; `allow alarms` asks for
-  it), the script runs on the exact minute, even while the phone sleeps. It runs in the foreground
+  it), the plugin runs on the exact minute, even while the phone sleeps. It runs in the foreground
   for its few seconds.
 - Without that permission, it runs within the hour.
-- The script can tell which daily time started it ([`event.time`](/scripting/api/#event)).
-- It waits for a network only if the script makes requests and there is no network.
+- The plugin can tell which daily time started it ([`event.time`](/scripting/api/#event)).
+- It waits for a network only if the plugin makes requests and there is no network.
 
-`script ls` shows every script with its timers, whether it is a command, its notification setting
-and the result of its last run. A tag after a script's name says when it is off, and when it has
+`plugin ls` shows every plugin with its timers, whether it is a command, its notification setting
+and the result of its last run. A tag after a plugin's name says when it is off, and when it has
 [internet and private data](#internet-and-private-data).
 
-The script manager (`scripts`, or the **Scripts** tab in Settings;
-[its parts, numbered](/getting-started/parts/#scripts-tab)) shows one card per script. A card
+The plugin manager (`gui plugins`, or the **Plugins** tab in Settings;
+[its parts, numbered](/getting-started/parts/#plugins-tab)) shows one card per plugin. A card
 shows:
 
-- the script's title and file. The file of a script from Get more scripts says "Shared" (or the name of
-  [a source you added](#your-own-scripts-repository)); one of yours says "Yours".
+- the plugin's title and file. The file of a plugin from Get more plugins says "Shared" (or the name of
+  [a source you added](#your-own-plugins-repository)); one of yours says "Yours".
 - how it runs and how its last run went (red if it failed),
 - **Run**, for a command,
 - its on/off switch,
 - a pill when something needs doing:
   - **New version · Update**: the library or GitHub has a newer version.
-  - **Edited · Reset**: you edited a library or shared script, and nothing newer exists.
+  - **Edited · Reset**: you edited a library or shared plugin, and nothing newer exists.
   - **Add key**: it needs a key ([`@secret`](#api-keys-and-other-secrets)) that has no value yet.
     The pill opens the box for the key.
 - a small shield mark after its file, when it has internet access together with access to
   private data ([what that means](#internet-and-private-data)).
 
-A card is tinted in the theme's color when its script is on, and faded when it is off.
+A card is tinted in the theme's color when its plugin is on, and faded when it is off.
 
-A script that draws a [full-screen screen](/scripting/api/#screens) belongs to the
+A plugin that draws a [full-screen screen](/scripting/api/#screens) belongs to the
 [TTY home style](/reference/config/#tty-home-style). With the other style, its card is faded,
 says **TTY style only** and has no **Run**, and home doesn't suggest its name. Typed in full, the
 name still runs it.
@@ -311,7 +315,7 @@ details are, from the top:
   - **Newer version in the library** · **Update** (and **Compare** when you edited it; then
     updating replaces your edits).
 - lines with a small icon in front:
-  - clock: how it runs, its next run and its last run. An event script has a pill for each event
+  - clock: how it runs, its next run and its last run. An event plugin has a pill for each event
     here.
   - terminal: how to call it (commands only).
   - shield: a pill for each thing it may do (internet, pinned at the top, notifications, what it
@@ -322,37 +326,37 @@ A pill is filled in the theme's color when it is on and faded when it is off. Ta
 it. While the details are open, the pill next to the summary is hidden: the lines have the buttons.
 
 At the top, beside the title, are **Filters**, **Sort** and the arrow for all details. The search button sits over
-**Add script**: tap it and the search field takes the navigation bar's place, on the keyboard. ✕ empties it and closes it.
+**Add plugin**: tap it and the search field takes the navigation bar's place, on the keyboard. ✕ empties it and closes it.
 
-- **Search** finds a script by its name, title, description, author or tags.
+- **Search** finds a plugin by its name, title, description, author or tags.
 - **Filters** (the sliders) opens the filter chips, in groups:
   - Status: On, Off, Failed, Needs a key.
   - How it runs: Command, Timer, Event, Pinned.
-  - Source: Library, Shared (from Get more scripts), Yours.
-  - Library version: Up to date, New version, Edited. For library and shared scripts.
-  - Access: Internet and private data, for scripts that have both
+  - Source: Library, Shared (from Get more plugins), Yours.
+  - Library version: Up to date, New version, Edited. For library and shared plugins.
+  - Access: Internet and private data, for plugins that have both
     ([why](#internet-and-private-data)).
-  - Uses: what scripts declare with `@uses`.
+  - Uses: what plugins declare with `@uses`.
   - Language: Lua, JavaScript.
 
   In a group, any chip may match: Library *or* Shared. Across groups, all must: Command *and*
-  (Library or Shared). Each chip shows how many scripts it would show with the chips of the other
-  groups. A chip with 0 is gray, but it still works. **Show N scripts** closes the sheet.
+  (Library or Shared). Each chip shows how many plugins it would show with the chips of the other
+  groups. A chip with 0 is gray, but it still works. **Show N plugins** closes the sheet.
 - The chips that are on show above the cards, each with ×. **Clear** turns them all off. The
   badge on Filters counts them.
-- **Sort**: by name, last run, or recently changed (the latest change to a script's code or name
+- **Sort**: by name, last run, or recently changed (the latest change to a plugin's code or name
   first). Name is the default: the name a card shows, its title or else its file name, with case
-  and accents ignored. Scripts that never ran or never changed come last. Another sort shows as a
+  and accents ignored. Plugins that never ran or never changed come last. Another sort shows as a
   chip above the cards, such as "Sorted by last run"; tap it to sort by name again. **Clear**
   leaves the sort as it is.
-- A line says how many scripts show, for example "4 of 11 scripts", and the sort while it is Name.
-- The search, the filters and the sort stay while you open a script, the editor or another page.
+- A line says how many plugins show, for example "4 of 11 plugins", and the sort while it is Name.
+- The search, the filters and the sort stay while you open a plugin, the editor or another page.
   Going home resets them.
 
-When library or shared scripts differ from their source, a banner says how many: new versions and
+When library or shared plugins differ from their source, a banner says how many: new versions and
 edited ones. **Review** shows only those. **Update all…** lists them: those with a new version are
 ticked, edited ones with nothing newer are not. **Update N** updates the ticked ones. × hides the
-banner until another script differs. After an app update, one line says which library scripts
+banner until another plugin differs. After an app update, one line says which library plugins
 Kolahal updated by itself ([updates](/scripting/library/)). **Show** lists them; × closes the line.
 
 Update and Reset change only the code. The timers, options, access and pinning stay. A copy you
@@ -361,14 +365,14 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
 
 - Tap a card for its sheet: its name and what it is at the top, then access, notifications, timers and
   **Delete**. **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
-  A command, or a script with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
+  A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
-- **Add script** creates a new script. It can also add one from the library, from
-  [the scripts people share](#getting-scripts-from-others), or from a file.
+- **Add plugin** creates a new plugin. It can also add one from the library, from
+  [the plugins people share](#getting-plugins-from-others), or from a file.
 
-The script's **return value** is printed into the log. Tables and objects are printed as JSON.
-The first line of a run ends with the script's name, unless the line is right under the command
-that ran it. When a script fails, you can tap the error line. It opens the editor at the line that
+The plugin's **return value** is printed into the log. Tables and objects are printed as JSON.
+The first line of a run ends with the plugin's name, unless the line is right under the command
+that ran it. When a plugin fails, you can tap the error line. It opens the editor at the line that
 failed.
 
 ### One-liners
@@ -385,45 +389,45 @@ js [1, 2, 3].map(x => x * 2)
 ## Notifications
 
 `notify(title, body, ctx)` posts a notification only when notifications are **on for that
-script**:
+plugin**:
 
 ```sh
-script notify hn on
+plugin notify hn on
 ```
 
-When notifications are off, `notify` shows nothing. The script's log lines still show the content.
+When notifications are off, `notify` shows nothing. The plugin's log lines still show the content.
 If Android blocks Kolahal's notifications, a "tap to allow" line appears (once a day). See
-[Notifications](/guides/notifications/#notifications-from-scripts-and-feeds).
+[Notifications](/guides/notifications/#notifications-from-plugins-and-feeds).
 
 ## Status lines
 
-`status(text)` sets one line for this script, for example `weather ▸ Tokyo: ☀️ +27°C`.
+`status(text)` sets one line for this plugin, for example `weather ▸ Tokyo: ☀️ +27°C`.
 `status(nil)` (or `null` in JS) clears it. Kolahal uses only the first line of the text, up to 80
 characters.
 
-- The line shows on the script's card in Scripts and in `status`.
-- If you pin the script, the line also shows at the top of home, in the
+- The line shows on the plugin's card in Plugins and in `status`.
+- If you pin the plugin, the line also shows at the top of home, in the
   [pinned header](/getting-started/basics/#the-pinned-header). It takes turns there with what's
-  playing and with your other pinned scripts. There it shows the text alone, without the script's
+  playing and with your other pinned plugins. There it shows the text alone, without the plugin's
   name, so it has room.
-- A script can't pin itself.
+- A plugin can't pin itself.
 - [`status(text, opts)`](/scripting/api/#statustext-opts) adds a bar there, and quicker updates
   while the line shows.
 
 ```sh
 status                # list status lines, the pinned ones marked
-script pin weather    # show its line at the top (script unpin weather takes it away)
+plugin pin weather    # show its line at the top (plugin unpin weather takes it away)
 status clear weather  # remove one (or: status clear all)
 ```
 
-Tap a line at the top to run its script again. Long-press it for Run, Unpin and Edit. Every line
-that a script logged also has **Pin to top** (or **Unpin**) in its long-press sheet, under the script's name.
+Tap a line at the top to run its plugin again. Long-press it for Run, Unpin and Edit. Every line
+that a plugin logged also has **Pin to top** (or **Unpin**) in its long-press sheet, under the plugin's name.
 
 ## Widgets
 
-A script can fill a card on the [widgets page](/guides/widgets/): a big number, a few lines of
+A plugin can fill a card on the [widgets page](/guides/widgets/): a big number, a few lines of
 text, a list, a ring, a chart, a countdown, buttons, switches, clocks, an agenda, a picture, a
-match's score or the sun's path. The script says what to show. Kolahal draws it, in the theme's
+match's score or the sun's path. The plugin says what to show. Kolahal draws it, in the theme's
 colors.
 
 ```lua
@@ -440,7 +444,7 @@ widget.show{
 }
 ```
 
-- The `@widget` line says that the script has a widget, which kind of card it is, and how large it
+- The `@widget` line says that the plugin has a widget, which kind of card it is, and how large it
   starts: `@widget <kind> [<size>]`.
   - The kinds are `stat`, `text`, `list`, `progress`, `chart`, `countdown`, `buttons`, `toggles`,
     `clock`, `agenda`, `image`, `versus` and `sky`.
@@ -448,34 +452,36 @@ widget.show{
 - `widget.show{…}` fills the card. Each kind has its own fields:
   [the API reference](/scripting/api/#widgets) lists them.
 - You place the widget yourself. Run `widget add` (or tap **Add widget** in Arrange widgets) and pick
-  it in the **Kolahal** group. A script can't place itself.
+  it in the **Kolahal** group. A plugin can't place itself.
 - Until you place it, `widget.show` only checks what it gets, and stores nothing.
-- A tap on the card can run the script again with arguments, or open a web link
+- A tap on the card can run the plugin again with arguments, or open a web link
   ([Taps](/scripting/api/#taps)). Without either, a tap refreshes the card. After a run that an
-  access switch stopped, the tap opens Scripts instead, where you can allow it.
+  access switch stopped, the tap opens Plugins instead, where you can allow it.
 - A row, a button, a switch and an event can have a tap of their own.
-- A script can't put a terminal command behind a tap.
+- A plugin can't put a terminal command behind a tap.
 
-When the script runs:
+When the plugin runs:
 
-- on its own timers and events, as any script does;
+- on its own timers and events, as any plugin does;
 - when you place the widget;
 - when the widgets page shows the widget with content older than one hour. The description's
   `staleAfter` changes the hour.
 
-In the last two cases `event.name` is `"widget"`, and the run is quiet: what the script returns
-isn't logged ([when a widget's script runs](/scripting/api/#when-a-widgets-script-runs)).
+In the last two cases `event.name` is `"widget"`, and the run is quiet: what the plugin returns
+isn't logged ([when a widget's plugin runs](/scripting/api/#when-a-widgets-plugin-runs)).
 
-A script with no timer is a good widget. It runs only when you look at it or tap it, so it uses no
+A plugin with no timer is a good widget. It runs only when you look at it or tap it, so it uses no
 battery in the background.
 
-Widgets need Kolahal 0.5.8 or newer. Many [library](/scripting/library/#widgets) scripts have one,
+Widgets need Kolahal 0.5.8 or newer. Many [library](/scripting/library/#widgets) plugins have one,
 for example weather, hn and countdown. Three [templates](/scripting/library/#templates) are a start
 for your own: **template-widget**, **template-widget-list** and **template-widget-form**.
 
-## Command scripts
+<span id="command-scripts"></span>
 
-Add `@command` in a comment, and the script becomes a terminal command with the script's name.
+## Command plugins
+
+Add `@command` in a comment, and the plugin becomes a terminal command with the plugin's name.
 
 - `@desc` gives it a one-line description in `help` and in suggestions.
 - `@usage` lists its arguments, in the same form as the usage lines in `help`: `[a|b]` is a
@@ -497,21 +503,21 @@ weather paris
 
 In JavaScript, use `// @command` and `// @desc …`. The arguments are in `args` and `argline`.
 
-A command script that you run from the prompt can also call
-[`launcher.run`](/scripting/api/#launcherruncommand) (with `@uses commands`). When the same script
-runs on a timer, it gets no arguments. Most library scripts use this to tell the two cases apart.
+A command plugin that you run from the prompt can also call
+[`launcher.run`](/scripting/api/#launcherruncommand) (with `@uses commands`). When the same plugin
+runs on a timer, it gets no arguments. Most library plugins use this to tell the two cases apart.
 
 When `launch.instant` is `all`, a command that takes no arguments runs as soon as you have typed
-enough of its name, like the built-in commands. A script counts as taking no arguments if:
+enough of its name, like the built-in commands. A plugin counts as taking no arguments if:
 
 - it has an empty `@usage` line, or
 - it never reads `args` or `argline`.
 
-A script that reads them but has no `@usage` line always waits for Enter.
+A plugin that reads them but has no `@usage` line always waits for Enter.
 
 ## Event triggers
 
-A script can also run when something happens on the device. Add one or more `@on` lines:
+A plugin can also run when something happens on the device. Add one or more `@on` lines:
 
 ```lua
 -- @on unlock
@@ -519,7 +525,7 @@ A script can also run when something happens on the device. Add one or more `@on
 ```
 
 The supported events are `unlock`, `charger`, `unplug`, `wifi`, `offline`, `notification`,
-`boot` and `headset`. In an event run, the script gets an `event` object. `event.name` is the
+`boot` and `headset`. In an event run, the plugin gets an `event` object. `event.name` is the
 event. Some events add [more details](/scripting/api/#event).
 
 ```lua
@@ -531,7 +537,7 @@ status((b.charging and "charging " or "on battery ") .. tostring(b.level) .. "%"
 
 ### Notifications from some apps
 
-`@on notification` runs the script for a notification from any app. To run it only for some apps,
+`@on notification` runs the plugin for a notification from any app. To run it only for some apps,
 write their package names after `notification`, separated by spaces. A comma ends the list, so
 other events can follow:
 
@@ -540,23 +546,25 @@ other events can follow:
 -- @uses notifications
 ```
 
-- A notification from any other app doesn't start the script at all.
+- A notification from any other app doesn't start the plugin at all.
 - Several `@on notification` lines add up. One without package names runs it for every app.
-- An app that isn't installed is no error: the script runs once it is installed and posts a
+- An app that isn't installed is no error: the plugin runs once it is installed and posts a
   notification.
 - A package name is letters, digits, `_` and dots, such as `com.example.chat`. Saving points out a
-  word that isn't one; until it is fixed, that line runs the script for no app.
-- The script's sheet shows the apps under **Events**, each on a line of its own by its name, with
+  word that isn't one; until it is fixed, that line runs the plugin for no app.
+- The plugin's sheet shows the apps under **Events**, each on a line of its own by its name, with
   its icon when it is installed.
 - **Run with…** in the editor simulates a notification from the first app on the line.
 
 To find an app's package name, long-press the app in the [apps grid](/guides/apps/) and choose
 **Copy package**.
 
-## Describing a script
+<span id="describing-a-script"></span>
 
-More comment lines describe a script, so the file is complete on its own. The script manager shows
-them, and the [library](/scripting/library/) scripts have them too.
+## Describing a plugin
+
+More comment lines describe a plugin, so the file is complete on its own. The plugin manager shows
+them, and the [library](/scripting/library/) plugins have them too.
 
 ```lua
 -- @title Hacker News
@@ -572,22 +580,24 @@ them, and the [library](/scripting/library/) scripts have them too.
 | Line | What it does |
 | --- | --- |
 | `@title <text>` | The display name, shown above the file name. |
-| `@icon <name>` | An [icon](/scripting/api/#icons) at the end of the script's lines in the log, in place of its name: Kolahal's own names or Material Symbols Rounded names, as a widget's `icon` takes. It is drawn in the line's dim color, and a screen reader reads the script's name. The TTY style shows the name. |
-| `@desc <text>` | A one-line description, shown in `help`, suggestions and the script manager. |
-| `@author <name>`, `@version <x.y>` | Shown in the script's sheet in the script manager. |
-| `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the script from a file, a folder or the library. |
-| `@notify` | Suggests notifications. Kolahal switches them on when you add the script. |
+| `@icon <name>` | An [icon](/scripting/api/#icons) at the end of the plugin's lines in the log, in place of its name: Kolahal's own names or Material Symbols Rounded names, as a widget's `icon` takes. It is drawn in the line's dim color, and a screen reader reads the plugin's name. The TTY style shows the name. |
+| `@desc <text>` | A one-line description, shown in `help`, suggestions and the plugin manager. |
+| `@author <name>`, `@version <x.y>` | Shown in the plugin's sheet in the plugin manager. |
+| `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the plugin from a file, a folder or the library. |
+| `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
-| `@widget <kind> [<size>]` | The script has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
-| `@tags <word>[, …]` | Search keywords for Get more scripts. |
-| `@requires <x.y.z>` | The oldest Kolahal version the script works with. Kolahal won't add it from a file, a folder, a backup or Get more scripts until you have that version or newer. |
+| `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
+| `@tags <word>[, …]` | Search keywords for Get more plugins. |
+| `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get more plugins until you have that version or newer. |
 
-The [Script check](/tools/script-check/) reads a script's header and syntax in your browser, as the
-editor would, before the script goes on the phone.
+The [Plugin check](/tools/script-check/) reads a plugin's header and syntax in your browser, as the
+editor would, before the plugin goes on the phone.
 
-## The sites a script reaches
+<span id="the-sites-a-script-reaches"></span>
 
-A script that makes requests may list the hosts they go to, with `@connects`. A script that uses an
+## The sites a plugin reaches
+
+A plugin that makes requests may list the hosts they go to, with `@connects`. A plugin that uses an
 outside service may name it too, so About this service can say what it is:
 
 ```lua
@@ -599,12 +609,12 @@ outside service may name it too, so About this service can say what it is:
 
 | Line | What it does |
 | --- | --- |
-| `@connects <host> …` | Every host its requests go to: `api.github.com`, `*.example.com` for any subdomain of example.com (not example.com itself: list both if it needs both), or `*` alone for any address, for a script that fetches the addresses you give it, such as a feed reader. No scheme, path or port. Several lines add up, and case doesn't count. |
+| `@connects <host> …` | Every host its requests go to: `api.github.com`, `*.example.com` for any subdomain of example.com (not example.com itself: list both if it needs both), or `*` alone for any address, for a plugin that fetches the addresses you give it, such as a feed reader. No scheme, path or port. Several lines add up, and case doesn't count. |
 | `@service <name>` | The service's name as people know it: `Urban Dictionary`. Without it, the notice names the first host. |
 | `@terms <https URL>` | The service's terms or privacy page. |
 | `@content ai\|people\|data` | What the service's answers are: written by an AI, written by people on the web, or facts such as weather or prices. `data` when the line is missing. |
 
-- `@connects` covers every request the script makes: `http`, `rss`, each redirect, and the pictures
+- `@connects` covers every request the plugin makes: `http`, `rss`, each redirect, and the pictures
   that its lines and its widget ask Kolahal to fetch. A request to a host it doesn't list stops the
   run, with a line such as:
 
@@ -615,32 +625,32 @@ outside service may name it too, so About this service can say what it is:
   ```
 
 - Kolahal fetches a line's or a widget's picture later, when it shows. Each hop of that fetch,
-  redirects included, goes only to a host the script lists; a picture from another host doesn't
-  show. Nothing is fetched while the script, or its Internet access, is off. A picture that Kolahal
+  redirects included, goes only to a host the plugin lists; a picture from another host doesn't
+  show. Nothing is fetched while the plugin, or its Internet access, is off. A picture that Kolahal
   already keeps for that address shows as it is.
-- A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the script
+- A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the plugin
   sends nothing through them.
-- The line is optional. A script that makes requests without it may reach any site its Internet
+- The line is optional. A plugin that makes requests without it may reach any site its Internet
   access allows, as with `*`; its page reads "Internet: any website you give it". Declaring it adds
-  the hosts on the script's page and card, [About this service](#about-this-service) before the
-  script gets its access, and a block on every other host.
-- The script's sheet and its card's details list the hosts under Internet. `*` reads "any website
+  the hosts on the plugin's page and card, [About this service](#about-this-service) before the
+  plugin gets its access, and a block on every other host.
+- The plugin's sheet and its card's details list the hosts under Internet. `*` reads "any website
   you give it".
 
 ### About this service
 
-Before a script with `@connects` gets its access, a page shows what it talks to: what its answers
+Before a plugin with `@connects` gets its access, a page shows what it talks to: what its answers
 are (an AI's, or people's on the web), that Kolahal isn't made by or connected to the service, that
 what it shows may be wrong or out of date, and that what you type into it is sent to the service.
-The terms are a link at the end. **Cancel** leaves the script off; **I understand** goes on to its
+The terms are a link at the end. **Cancel** leaves the plugin off; **I understand** goes on to its
 access.
 
-- It shows when you install a script from Get more scripts or the library, and when you turn on a
-  script with `@connects` for the first time: with its switch, with `script on`, or from a line.
-  A timer doesn't turn such a script on until you have read the page.
-- It shows again when the script's `@connects`, `@service`, `@terms` or `@content` lines change.
-  An update that changes them switches the script off, with a line to read the page and turn it on.
-- An update that removes `@connects` from a script that makes requests switches it off too, as it
+- It shows when you install a plugin from Get more plugins or the library, and when you turn on a
+  plugin with `@connects` for the first time: with its switch, with `plugin on`, or from a line.
+  A timer doesn't turn such a plugin on until you have read the page.
+- It shows again when the plugin's `@connects`, `@service`, `@terms` or `@content` lines change.
+  An update that changes them switches the plugin off, with a line to read the page and turn it on.
+- An update that removes `@connects` from a plugin that makes requests switches it off too, as it
   may then reach any website. The line it leaves turns it on again; there is no page to read.
 - Your own edits to these lines don't ask again.
 - With the long-press menu on the grid (`tty.menu`), the page over home is a box in the grid's
@@ -648,7 +658,7 @@ access.
 
 ## Sandbox and limits
 
-Scripts run in a separate `:script` process. If an engine crashes, the home screen keeps working.
+Plugins run in a separate `:script` process. If an engine crashes, the home screen keeps working.
 
 - A run can take at most **60 seconds** and use at most **64 MB** of memory.
   - A request with a longer [`timeout`](/scripting/api/#httprequestopts) makes the run longer, so
@@ -656,11 +666,11 @@ Scripts run in a separate `:script` process. If an engine crashes, the home scre
   - A [screen of its own](/scripting/api/#ttyscreenspec) goes on after the code, for as long as you leave it
     open. Each call of its functions has 1 second.
   - In Lua, `string.rep` refuses results over 16 MB.
-  - If memory grows past 128 MB between checks, the run is stopped and the script process restarts.
+  - If memory grows past 128 MB between checks, the run is stopped and the plugin process restarts.
 - A run can log at most **500 lines** and **256K characters**. Error lines count, and so do each
   line's link and other details. Past either limit, one line says that the rest wasn't logged.
-- A run can send at most **10 commands** with `launcher.run`. A script started by another script's
-  `launcher.run` can't send any. This stops scripts from starting each other without end.
+- A run can send at most **10 commands** with `launcher.run`. A plugin started by another plugin's
+  `launcher.run` can't send any. This stops plugins from starting each other without end.
 - A run can open at most **3 links** with [`web.open`](/scripting/api/#webopenurl), and only a run you
   started opens any.
 - **Lua**:
@@ -670,16 +680,18 @@ Scripts run in a separate `:script` process. If an engine crashes, the home scre
   - Only text chunks can be loaded.
   - An instruction-count hook enforces the timeout and the memory cap. The hook also covers
     coroutines, and `pcall`, `xpcall` and `coroutine.resume` can't catch these errors.
-  - If a C function runs past the deadline, a watchdog kills the script process.
+  - If a C function runs past the deadline, a watchdog kills the plugin process.
 - **JavaScript**: QuickJS with only the bindings in the [API](/scripting/api/), a 64 MB memory limit
   and an evaluation timeout. There is no file, process or network access except through the API.
 - `sleep(ms)` waits at most 5000 ms per call.
-- If something is stuck, `restart scripts` stops the script process. Scheduled scripts start it
+- If something is stuck, `restart scripts` stops the plugin process. Scheduled plugins start it
   again.
 
-## What a script may use
+<span id="what-a-script-may-use"></span>
 
-Some things need permission. A script can use your notifications, the clipboard, the list of your
+## What a plugin may use
+
+Some things need permission. A plugin can use your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
 feeds), your app usage, a full-screen screen and the work profile only if it asks for them with a
 `@uses` line at the top:
@@ -693,7 +705,7 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
 | `notifications` | [`notifications.recent`](/scripting/api/#notificationsrecentn) and the [`@on notification`](#notifications-from-some-apps) trigger |
 | `clipboard` | [`clipboard.get` and `clipboard.set`](/scripting/api/#clipboardget--clipboardsettext) |
 | `apps` | [`apps.list`](/scripting/api/#appslist) |
-| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other scripts by name, when you start the script from the prompt |
+| `commands` | [`launcher.run`](/scripting/api/#launcherruncommand): terminal commands, and other plugins by name, when you start the plugin from the prompt |
 | `dnd` | [`device.dnd` and `device.setDnd`](/scripting/api/#devicednd--devicesetdndmode): reading and setting Do Not Disturb |
 | `todos` | [`todos.list`](/scripting/api/#todoslist) and [`todos.setDone`](/scripting/api/#todossetdoneid-done): reading your todos, and marking one done or open again |
 | `notes` | [`notes.list`](/scripting/api/#noteslistn): reading your notes |
@@ -701,30 +713,30 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
 | `calendar` | [`calendar.events`](/scripting/api/#calendareventsdays): reading the events of the next days from the phone's calendar. Kolahal also needs Android's calendar permission |
 | `feeds` | [`feeds.unread`](/scripting/api/#feedsunreadn): reading the unread items of the feeds you follow |
 | `usage` | [`usage.today`](/scripting/api/#usagetodayn), [`usage.days`](/scripting/api/#usagedaysn), [`usage.data`](/scripting/api/#usagedatasince), [`usage.unused`](/scripting/api/#usageunuseddays), [`usage.summary`](/scripting/api/#usagesummaryperiod-app): your screen time, data use and the apps you don't open |
-| `tty` | [`tty.screen`](/scripting/api/#ttyscreenspec): a full-screen screen of its own over home, with the taps and keys there, when you start the script. Such a script is a command, with no timer, event or widget |
+| `tty` | [`tty.screen`](/scripting/api/#ttyscreenspec): a full-screen screen of its own over home, with the taps and keys there, when you start the plugin. Such a plugin is a command, with no timer, event or widget |
 | `effects` | [`shader.play`](/scripting/api/#shaderplayname-seconds): a one-off shader, such as hearts, over home for some seconds |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
-- If a script calls one of these without its `@uses` line, it stops with an error. The error says
+- If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
   what to add.
-- Each item is separate. A script with `@uses notes` can't read your todos or your calendar.
-- `todos` is the only list a script can change, and only in one way: it can mark a todo done or
+- Each item is separate. A plugin with `@uses notes` can't read your todos or your calendar.
+- `todos` is the only list a plugin can change, and only in one way: it can mark a todo done or
   open again. It can't add, change or delete one.
 - Code you type at the prompt (`lua`, `js`, `=`) may use everything.
 - Internet access has no `@uses` line. With
-  [`@connects`](#the-sites-a-script-reaches) lines it covers only the hosts they list. Without the
+  [`@connects`](#the-sites-a-plugin-reaches) lines it covers only the hosts they list. Without the
   line, or with `@connects *`, that is every address, this phone and your local network too ([HTTP](/scripting/api/#http)).
 
 ### Switching access off
 
-Open a script's sheet (Scripts → tap the script). It has two groups:
+Open a plugin's sheet (Plugins → tap the plugin). It has two groups:
 
-- **Access**: a switch for each thing the script uses.
+- **Access**: a switch for each thing the plugin uses.
 - **Events**: a switch for each event in its `@on` lines.
 
 The pills in the card's details switch the same things, in the same two groups.
 
-Kolahal reads what a script uses from its code:
+Kolahal reads what a plugin uses from its code:
 
 - **Internet**: when it uses `http` or `rss`, puts links or pictures on its lines (`url`, `image`),
   runs commands (`launcher.run`, because a search goes to a site), or opens links (`web.open`).
@@ -732,11 +744,11 @@ Kolahal reads what a script uses from its code:
 - **Post notifications**: when it calls `notify`.
 - Everything its `@uses` line names.
 
-A script gets only these. For example, a script that never mentions `http` can't go online.
+A plugin gets only these. For example, a plugin that never mentions `http` can't go online.
 
-When a switch is off, a call returns nothing if that is a valid result. Otherwise the script stops:
+When a switch is off, a call returns nothing if that is a valid result. Otherwise the plugin stops:
 
-| Switch | When it is off, the script… |
+| Switch | When it is off, the plugin… |
 | --- | --- |
 | Internet | stops at its first `http`, `rss` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
@@ -744,24 +756,24 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run` and `todos.setDone` return false. |
 | An `@on` event | doesn't run on that event. |
 
-- A script's [widget](#widgets) has no switch. Placing the widget on the widgets page turns it on,
+- A plugin's [widget](#widgets) has no switch. Placing the widget on the widgets page turns it on,
   and removing it turns it off. While it is off, `widget.show` stores nothing.
-- To unpin a script, long-press its line at the top of home and tap **Unpin**.
-- In the terminal, `script access <name>` lists the switches. `script allow <name> <what…>` and
-  `script deny <name> <what…>` change them. `notify` is the name of the notifications switch.
-- A script can check a switch with [`allowed(what)`](/scripting/api/#allowedwhat) and do something
+- To unpin a plugin, long-press its line at the top of home and tap **Unpin**.
+- In the terminal, `plugin access <name>` lists the switches. `plugin allow <name> <what…>` and
+  `plugin deny <name> <what…>` change them. `notify` is the name of the notifications switch.
+- A plugin can check a switch with [`allowed(what)`](/scripting/api/#allowedwhat) and do something
   else when it is off.
 
-Imported scripts and updates:
+Imported plugins and updates:
 
-- Scripts you import (from a file, a folder or a backup) are **switched off**. So is a script whose
+- Plugins you import (from a file, a folder or a backup) are **switched off**. So is a plugin whose
   code an import replaces. You have to allow its access again.
-- When you switch a script on in the script manager, it lists everything the script declares with
+- When you switch a plugin on in the plugin manager, it lists everything the plugin declares with
   `@uses`, all on. You can switch off what you don't want first.
-- `script on <name>` allows everything and lists it.
-- If you turn a script on another way (you give it a timer, or you import one that was on), it
+- `plugin on <name>` allows everything and lists it.
+- If you turn a plugin on another way (you give it a timer, or you import one that was on), it
   doesn't get what it asks for. A line in the log lets you allow it.
-- If an update from the library or Get more scripts declares something new, or runs on a new event,
+- If an update from the library or Get more plugins declares something new, or runs on a new event,
   that new item starts switched off. A line in the log offers to allow it.
 - Restoring a backup brings back only the switches you turned off, never the ones you turned on.
 
@@ -771,27 +783,27 @@ part of it, or its link.
 
 ### Internet and private data
 
-Private data here is what a script can read about you: your notifications, the clipboard, your app
+Private data here is what a plugin can read about you: your notifications, the clipboard, your app
 list, your to-dos, notes, reminders, calendar and feeds, your app usage, and the status of the work
-profile. A script that can read any of these and can also use the internet is able to send what it
-reads off the phone: to the hosts its [`@connects`](#the-sites-a-script-reaches) lines list, or to any
+profile. A plugin that can read any of these and can also use the internet is able to send what it
+reads off the phone: to the hosts its [`@connects`](#the-sites-a-plugin-reaches) lines list, or to any
 site when it has no such line.
 
-So when a script has internet access together with any of these, its sheet says so under its
+So when a plugin has internet access together with any of these, its sheet says so under its
 access switches, and names what it can read:
 
-> This script can read your notifications and use the internet. Only allow both for a script you
+> This plugin can read your notifications and use the internet. Only allow both for a plugin you
 > trust.
 
 - The line goes as soon as you switch either side off. What counts is what is switched on, not
-  what the script declares.
-- The same line shows where access is given: when you switch a script on, when you install one
-  from Get more scripts, and on a library script's page. An install from the library says it in
-  its message. In the editor, a save that gives your script both says what it can now do.
+  what the plugin declares.
+- The same line shows where access is given: when you switch a plugin on, when you install one
+  from Get more plugins, and on a library plugin's page. An install from the library says it in
+  its message. In the editor, a save that gives your plugin both says what it can now do.
 - Its card has a small shield mark after its file, and the card's details have the line. The
-  **Access** filter, **Internet and private data**, shows only these scripts.
-- In the terminal, `script ls` tags these scripts. `script access`, `script on`, `script allow`,
-  `script install` and `script get` say it under their first line.
+  **Access** filter, **Internet and private data**, shows only these plugins.
+- In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on`, `plugin allow`,
+  `plugin install` and `plugin get` say it under their first line.
 - It is a warning only: nothing stops working, and nothing asks again.
 
 Running commands, Do Not Disturb, a full-screen screen, effects, events, pinning, widgets and
@@ -800,7 +812,7 @@ false, never what a command shows.
 
 ## API keys and other secrets
 
-A script that needs an API key or a token doesn't keep it in its code. Instead, it names the key
+A plugin that needs an API key or a token doesn't keep it in its code. Instead, it names the key
 with an `@secret` line, and you set the value on the phone:
 
 ```lua
@@ -817,42 +829,42 @@ The `@secret` line gives:
    commas; `*` means any site),
 3. a short description.
 
-Set the value in the script's sheet (Scripts → tap the script → **Secrets**), or with
-`script secret <name> <NAME>`. That command opens an input box that the keyboard doesn't learn
-from. If you switch on a script whose keys aren't set, a line appears in the log. Tap it to set
+Set the value in the plugin's sheet (Plugins → tap the plugin → **Secrets**), or with
+`plugin secret <name> <NAME>`. That command opens an input box that the keyboard doesn't learn
+from. If you switch on a plugin whose keys aren't set, a line appears in the log. Tap it to set
 them.
 
 - **Storage**: values are encrypted with a key kept in Android's Keystore. They stay on this phone:
-  they are not in the [backup file](/guides/backup/), Android's backups or exported scripts.
-  Deleting a script deletes its values.
-- **What the script gets**: `secrets.get` returns a placeholder, never the value. It returns nil
+  they are not in the [backup file](/guides/backup/), Android's backups or exported plugins.
+  Deleting a plugin deletes its values.
+- **What the plugin gets**: `secrets.get` returns a placeholder, never the value. It returns nil
   until the value is set.
-  - The script puts the placeholder where the request needs the key.
+  - The plugin puts the placeholder where the request needs the key.
   - Kolahal puts the value in its place only in a request over https to a site that the `@secret`
     line names.
   - The placeholder can't be part of the site's name (`https://<key>.example.com`), because the
     name goes to the address lookup unencrypted.
-  - A script can't work on the key itself (encode it, sign with it).
-  - Reading a name that has no `@secret` line stops the script with an error.
+  - A plugin can't work on the key itself (encode it, sign with it).
+  - Reading a name that has no `@secret` line stops the plugin with an error.
   - Code typed at the prompt can't read secrets.
 - **Display**: a value must be at least 4 characters. It is never shown: in log lines, the header,
   notifications, results and errors it appears as `••••`.
 - **Where it can go**: a value goes only to the sites that its `@secret` line named when you set
   it.
-  - A request that carries it anywhere else stops the script. This includes redirects.
-  - The clipboard, the script's store and `launcher.run` reject a placeholder. Anywhere else (a
+  - A request that carries it anywhere else stops the plugin. This includes redirects.
+  - The clipboard, the plugin's store and `launcher.run` reject a placeholder. Anywhere else (a
     line, a notification's link) it stays a placeholder, shown as `••••`.
   - If an update or another file names other sites for the key, Kolahal doesn't use the key until
     you set it again. A line in the log tells you.
   - If new code has no `@secret` line for the key, its value is deleted.
-- **Trust**: a script never holds the value, so it can't send it anywhere else. But it can still use
-  the key at its site in any way the site allows. Give keys only to scripts you trust.
+- **Trust**: a plugin never holds the value, so it can't send it anywhere else. But it can still use
+  the key at its site in any way the site allows. Give keys only to plugins you trust.
 
 ## Options
 
-Options are settings that a script reads when it runs, such as a city, a feed's address or units.
+Options are settings that a plugin reads when it runs, such as a city, a feed's address or units.
 They are `@option` lines, so you can change them without editing the code. If you edit a library
-script, it stops getting the library's updates. If you only change its options, it still gets
+plugin, it stops getting the library's updates. If you only change its options, it still gets
 them.
 
 ```lua
@@ -868,57 +880,59 @@ The `@option` line gives:
    choice, and the first choice is the default.
 3. a short description.
 
-The script reads `options.city`. The value is always text, so convert it with `tonumber` or
+The plugin reads `options.city`. The value is always text, so convert it with `tonumber` or
 `Number()` if you need a number.
 
 An option named `icon`, or whose name ends in `_icon` or `Icon`, offers the [icon names](/scripting/api/#icons)
-as you type its value, each with its icon, and `script set` completes them. An emoji still works.
+as you type its value, each with its icon, and `plugin set` completes them. An emoji still works.
 
 To change an option:
 
-- in the script's sheet: Scripts → tap the script → **Options**, or
-- with `script set <name> <option> <value>`. `script set <name>` lists the options, and `--reset`
+- in the plugin's sheet: Plugins → tap the plugin → **Options**, or
+- with `plugin set <name> <option> <value>`. `plugin set <name>` lists the options, and `--reset`
   puts the default back.
 
-Your values are stored apart from the code, by script name.
+Your values are stored apart from the code, by plugin name.
 
 - They are kept through updates and renames.
 - They are included in the [backup file](/guides/backup/).
-- They are deleted with the script.
-- If a value is no longer one of the choices (for example, an update removed it), the script reads
+- They are deleted with the plugin.
+- If a value is no longer one of the choices (for example, an update removed it), the plugin reads
   the default.
-- When the script's widget is on the widgets page more than once, each further widget can have
+- When the plugin's widget is on the widgets page more than once, each further widget can have
   values of its own ([the same widget more than once](/guides/widgets/#the-same-widget-more-than-once)).
 
-## Getting scripts from others
+<span id="getting-scripts-from-others"></span>
 
-**Scripts → Add script → Get more scripts** lists the scripts that people share in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub. Each script is reviewed
+## Getting plugins from others
+
+**Plugins → Add plugin → Get more plugins** lists the plugins that people share in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub. Each plugin is reviewed
 before it is added. Kolahal asks for the list of its own version first, and for the general list when
 there is none.
 
-The end of each row says where that script stands: **Update** when a newer version is shared,
+The end of each row says where that plugin stands: **Update** when a newer version is shared,
 **Installed**, **Edited** for a copy you changed, **Name taken**, or **Needs** and the Kolahal
-version it needs. The chips under the search field show **All**, **Installed** (every script you
-have a copy of) or **Updates**, each with how many scripts the search finds. Installed and Updates
-show only when they have scripts. A sideways swipe on a script's sheet goes through the list the
+version it needs. The chips under the search field show **All**, **Installed** (every plugin you
+have a copy of) or **Updates**, each with how many plugins the search finds. Installed and Updates
+show only when they have plugins. A sideways swipe on a plugin's sheet goes through the list the
 chip and the search show.
 
-1. Tap a script to see what it does, what it uses and its code.
+1. Tap a plugin to see what it does, what it uses and its code.
 2. Tap **Install**.
-3. Read [About this service](#about-this-service), when the script has `@connects`, and tap **I understand**.
+3. Read [About this service](#about-this-service), when the plugin has `@connects`, and tap **I understand**.
 4. Choose what it can use (everything starts on).
-5. The script switches on, with the timer it suggests.
+5. The plugin switches on, with the timer it suggests.
 
 Updates:
 
-- When Get more scripts (or `script get`) finds a newer version of a shared script, its card in the
-  script manager shows **New version · Update**. The script's sheet has an **Update to …** button.
-  Both use the list from the last time Get more scripts read it, so nothing is downloaded until
+- When Get more plugins (or `plugin get`) finds a newer version of a shared plugin, its card in the
+  plugin manager shows **New version · Update**. The plugin's sheet has an **Update to …** button.
+  Both use the list from the last time Get more plugins read it, so nothing is downloaded until
   you update.
 - Anything new that the update asks for starts switched off.
-- An update that changes the script's `@connects`, `@service`, `@terms` or `@content` lines shows
-  [About this service](#about-this-service) first. One that removes `@connects` switches the script
+- An update that changes the plugin's `@connects`, `@service`, `@terms` or `@content` lines shows
+  [About this service](#about-this-service) first. One that removes `@connects` switches the plugin
   off: turn it on again to let it reach any website.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
   newer shows **Edited · Reset**, which brings the shared version back.
@@ -927,56 +941,58 @@ Updates:
 
 In the terminal:
 
-- `script get` lists the scripts, with the source of those from a
-  [source you added](#your-own-scripts-repository).
-- `script get <name>` installs or updates one. A script that asks for access, or has `@connects`,
+- `plugin get` lists the plugins, with the source of those from a
+  [source you added](#your-own-plugins-repository).
+- `plugin get <name>` installs or updates one. A plugin that asks for access, or has `@connects`,
   arrives switched off, with a line naming what it asks for. Tap the line (or type
-  `script on <name>`) to read About this service, switch it on and allow that.
+  `plugin on <name>`) to read About this service, switch it on and allow that.
 - The list is kept for an hour. `--refresh` reads it again.
 - `--replace` replaces a copy you edited.
 
-To share one of your scripts, see the repository's
+To share one of your plugins, see the repository's
 [contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md).
 
-The scripts named `template-…` are starting points. Their comments explain each part. There is a
+The plugins named `template-…` are starting points. Their comments explain each part. There is a
 template for a command, a timer, an API key, an event and fetching from the web, each in Lua and in
-JavaScript (the JavaScript one ends in `-js`). `template-logs` shows every kind of line a script can
+JavaScript (the JavaScript one ends in `-js`). `template-logs` shows every kind of line a plugin can
 log, next to the code that makes it. `template-screen` opens a full-screen screen of its own
-with `tty.screen`, and the library's `tty-…` scripts, such as `tty-matrix`, draw Kolahal's own
-screens as longer examples. Install one and [rename it](#renaming-a-script) to make it yours.
+with `tty.screen`, and the library's `tty-…` plugins, such as `tty-matrix`, draw Kolahal's own
+screens as longer examples. Install one and [rename it](#renaming-a-plugin) to make it yours.
 See [Templates](/scripting/library/#templates).
 
-### Your own scripts repository
+<span id="your-own-scripts-repository"></span>
 
-Get more scripts can also list scripts from other repositories, yours or someone else's. Tap
-**Sources** at the bottom of Get more scripts to see them:
+### Your own plugins repository
 
-- Each source shows its name, the address Kolahal reads, how many scripts it has, when it was last
+Get more plugins can also list plugins from other repositories, yours or someone else's. Tap
+**Sources** at the bottom of Get more plugins to see them:
+
+- Each source shows its name, the address Kolahal reads, how many plugins it has, when it was last
   read, and why it couldn't be read, if it couldn't.
 - kolahal-scripts is always first, and stays.
 - **Add source** takes a GitHub repository as `owner/name`, or an `https://` link to an
   `index.json`. Before you add it, the dialog shows the address it reads, for example
   `https://owner.github.io/name/index.json`.
-- **Remove** takes a source off the list. Scripts you installed from it stay.
+- **Remove** takes a source off the list. Plugins you installed from it stay.
 
-Kolahal doesn't check the scripts of a source you add: only kolahal-scripts is reviewed. Only add
+Kolahal doesn't check the plugins of a source you add: only kolahal-scripts is reviewed. Only add
 repositories you trust. The rest works as for kolahal-scripts:
 
-- A script from a source you added names that source, in Get more scripts and on its card.
+- A plugin from a source you added names that source, in Get more plugins and on its card.
 - Installing it shows what it uses, and you choose what it can use.
 - Each file must match the checksum in its list, or it isn't installed.
 - Its updates come from the source you installed it from.
-- When two sources have a script with the same name, Get more scripts shows both. One that is
+- When two sources have a plugin with the same name, Get more plugins shows both. One that is
   installed from the other source shows **Name taken**, and its sheet says where you installed it from.
-- A source that can't be read shows why, and the other sources' scripts still show.
+- A source that can't be read shows why, and the other sources' plugins still show.
 
 To make a repository of your own:
 
 1. Open [kolahal-scripts-template](https://github.com/mtwabpin/kolahal-scripts-template) and tap
    **Use this template**.
 2. In your new repository, go to **Settings → Pages** and set the source to **GitHub Actions**.
-3. Add each script as `scripts/<name>/<name>.lua` (or `.js`), and push. The repository's GitHub
-   Action checks the scripts and publishes the list. [Shaders](/scripting/shaders/#getting-shaders-from-others)
+3. Add each plugin as `scripts/<name>/<name>.lua` (or `.js`), and push. The repository's GitHub
+   Action checks the plugins and publishes the list. [Shaders](/scripting/shaders/#getting-shaders-from-others)
    go in `shaders/<name>/<name>.agsl`.
 4. In Kolahal, add `owner/name` in **Sources**.
 
@@ -989,27 +1005,31 @@ each branch named like a version, such as `0.5.17`, in that version's folder.
 
 In the terminal:
 
-- `script sources` lists the sources.
-- `script source add <owner/name or link>` adds one, and says that Kolahal doesn't check its scripts.
-- `script source rm <name>` removes one.
-- `script get <name>` installs from the first source that has the name. `script get <source>/<name>`
-  picks the source, for example `script get owner/name/tide`.
+- `plugin sources` lists the sources.
+- `plugin source add <owner/name or link>` adds one, and says that Kolahal doesn't check its plugins.
+- `plugin source rm <name>` removes one.
+- `plugin get <name>` installs from the first source that has the name. `plugin get <source>/<name>`
+  picks the source, for example `plugin get owner/name/tide`.
 
 The sources you added are part of the [backup file](/guides/backup/).
 
-## Renaming a script
+<span id="renaming-a-script"></span>
 
-Tap the ✎ next to a script's name in its sheet (Scripts → tap the script), or run
-`script mv <name> <new-name>`.
+## Renaming a plugin
 
-- A command script then runs by its new name.
+Tap the ✎ next to a plugin's name in its sheet (Plugins → tap the plugin), or run
+`plugin mv <name> <new-name>`.
+
+- A command plugin then runs by its new name.
 - Its timers, access switches, stored data, keys and status line stay with it.
-- A script from the library or Get more scripts becomes yours. It no longer gets updates, and you
+- A plugin from the library or Get more plugins becomes yours. It no longer gets updates, and you
   can install the original again.
 - Lines already in the log keep the old name.
 
-## Moving scripts
+<span id="moving-scripts"></span>
 
-Scripts are part of the [backup file](/guides/backup/). You can also import and export them as
-single `.lua` / `.js` files, or sync them with a folder (`script dir`, `script export`,
-`script import`). [Shaders](/scripting/shaders/) travel the same way, as `.agsl` files.
+## Moving plugins
+
+Plugins are part of the [backup file](/guides/backup/). You can also import and export them as
+single `.lua` / `.js` files, or sync them with a folder (`plugin dir`, `plugin export`,
+`plugin import`). [Shaders](/scripting/shaders/) travel the same way, as `.agsl` files.

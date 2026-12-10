@@ -217,7 +217,7 @@ of Play Console, and put the row back in the table above.
 Ready to paste into Play Console → Grow users → Store presence → Main store listing. It describes
 the Play build: no calls in the log, so they aren't mentioned. The screen lock is, as Play wants for an
 accessibility service (the line under BY TOUCH). Play allows 4000 characters;
-this is 3999. Keep it in step with the app when features change.
+this is 3995. Keep it in step with the app when features change.
 
 Since 5 December 2026 the descriptions present Kolahal as a touch optimized terminal style launcher,
 the short description's words: people care little for the typing (from 24 November to then, "a home
@@ -238,6 +238,8 @@ made shorter to make room. The same day this text, the new feature graphic and t
 screenshots went into Play Console and were sent for review. Play's AI asset declaration on the
 listing's Review step is answered "Don't label assets": the pictures are captures of the app, not
 made with generative AI.
+On 10 December 2026 the app's scripts became plugins: both descriptions say plugins where they said
+scripts, at the same lengths. Play Console has the old words until they are pasted again.
 
 App name (30 characters at most; this is 27):
 
@@ -251,7 +253,7 @@ audience the style of the app. The descriptions say it is touch optimized.
 Short description (80 at most; this is 78):
 
 #+begin_example
-A touch optimized terminal style launcher, extensible with scripts and shaders
+A touch optimized terminal style launcher, extensible with plugins and shaders
 #+end_example
 
 Google flagged "A keyboard-first home screen: type part of an app's name and press Enter."
@@ -272,7 +274,7 @@ BY TOUCH
 • Swipe a line right to copy it, left to delete it.
 • Gestures that run any command: a double-tap, a swipe up on the prompt, a swipe down on the header if shown.
 • Up to ten widgets pages a swipe away, and a touch key bar while you type.
-• Notes, to-dos, usage and the script and shader editors open in their own windows, for Recents and split screen.
+• Notes, to-dos, usage and the plugin and shader editors open in their own windows, for Recents and split screen.
 • Double-tap to lock the screen, with an optional accessibility service that only locks it.
 
 BY TYPING
@@ -295,20 +297,20 @@ LITTLE TOOLS BUILT IN
 
 WIDGETS
 • Kolahal's own widgets for to-dos, shortcuts, your agenda, notes and what's playing, and other apps' widgets.
-• Scripts fill widgets too: weather, a countdown, a habit streak and more.
+• Plugins fill widgets too: weather, a countdown, a habit streak and more.
 • Each widget has its size, color and look, such as Bold, Shape or Poster.
 
-SCRIPTS IN LUA OR JAVASCRIPT
-• Run a script on a timer, at set times, or on an unlock, plugging in and more.
-• Make a script into a command of your own that takes arguments.
+PLUGINS IN LUA OR JAVASCRIPT
+• Run a plugin on a timer, at set times, or on an unlock, plugging in and more.
+• Make a plugin into a command of your own that takes arguments.
 • Pin a status line at the top, post a notification, fetch from the web.
-• Start from 38 ready-made scripts, such as weather, live scores and seven terminal screens, in an editor with completion.
-• Each script has a switch for each thing it uses, and runs sandboxed in a separate process.
+• Start from 38 ready-made plugins, such as weather, live scores and seven terminal screens, in an editor with completion.
+• Each plugin has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
 • On Android 13 and newer, 49 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
 • Some are drawn from your screen time and unlocks, such as a candle that burns down through the day.
-• Sliders change a shader, or follow the battery, the time of day or a script.
+• Sliders change a shader, or follow the battery, the time of day or a plugin.
 • A scene can also be your phone's live wallpaper, and you can write shaders of your own.
 • Off by default: a word in a notification can play a shader over the app you're in. It needs "Display over other apps".
 

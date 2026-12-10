@@ -60,7 +60,7 @@ export default defineConfig({
 		canvaskit(),
 		starlight({
 			title: 'Kolahal',
-			description: 'A touch optimized terminal style launcher for Android, extensible with scripts and shaders. Scripts and widgets in Lua 5.4 or JavaScript, and work profile support.',
+			description: 'A touch optimized terminal style launcher for Android, extensible with plugins and shaders. Plugins and widgets in Lua 5.4 or JavaScript, and work profile support.',
 			logo: { src: './src/assets/logo.svg', replacesTitle: false },
 			favicon: '/favicon.svg',
 			// Every page names the blog's feed (src/pages/blog/rss.xml.js), so a feed reader finds it from any address.
@@ -180,7 +180,7 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Scripting',
+					label: 'Plugins',
 					items: [
 						{ slug: 'scripting/overview' },
 						{ slug: 'scripting/api' },

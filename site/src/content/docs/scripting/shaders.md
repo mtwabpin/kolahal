@@ -40,7 +40,7 @@ off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bo
   with a small chart of their values. Tap it to show or hide each of them. There, a parameter's **Follow** button is
   its link icon: hold it to see what it follows.
 - **Check** compiles it and says which [uniforms](#uniforms) it uses.
-- **Save to folder** writes its file into the script folder, to edit it there, and **Share** passes its code on.
+- **Save to folder** writes its file into the plugin folder, to edit it there, and **Share** passes its code on.
 - **Update** brings a newer version of a shared shader.
 - **Remove** deletes one of yours. **Undo** brings it back.
 
@@ -152,7 +152,7 @@ list of live wallpapers, for a phone whose wallpaper settings don't link to it.
 
 - It is apart from the shader over home: both can be on, or one of them.
 - Its parameters, and what they follow, are the same as on home. The theme's colors are Kolahal's.
-- Kolahal works out the values it follows (your screen time, your unlocks, what scripts give) while it is your home
+- Kolahal works out the values it follows (your screen time, your unlocks, what plugins give) while it is your home
   app or open. Behind another launcher they stay as they were when Kolahal was last open.
 - It moves only while you can see it: behind an app and with the screen off its frames stop. In battery saver, with **Remove
   animations** on, when the phone is hot or nearly out of battery, and after a minute without a touch unless it charges, a moving
@@ -178,9 +178,9 @@ this: without it, the field is "Needs notification access" and an **Allow notifi
 typed come back once it is allowed. Notifications from the private space don't count. `shader words hearts Alex, picnic` does the same, and
 `shader words hearts off` ends it. It can also play [over the app you are in](#over-other-apps).
 
-A script can play one too, with [`shader.play`](/scripting/api/#shaderplayname-seconds).
+A plugin can play one too, with [`shader.play`](/scripting/api/#shaderplayname-seconds).
 
-- One plays at a time. Another that comes meanwhile, from `shader play`, a notification or a script, is left out. Only a
+- One plays at a time. Another that comes meanwhile, from `shader play`, a notification or a plugin, is left out. Only a
   tap on the **Shaders** tab takes the place of the one that plays.
 - It waits for home, or the Shaders screen, to be in front, for half an hour at most.
 - It isn't played in battery saver, with **Remove animations** on, when the phone is hot or nearly out of battery, or with a
@@ -224,7 +224,7 @@ Otherwise it waits for home, as before. One that played over an app doesn't play
 - Some screens hide the windows of other apps, as Android's own Settings and Files do. Nothing shows over them.
 - After Kolahal starts again in the background, as after an update, one-offs wait for home until home has been in
   front once.
-- `shader play` and a script's `shader.play` play over home only.
+- `shader play` and a plugin's `shader.play` play over home only.
 - Android Go and other phones with little memory can't allow Display over other apps, so Kolahal doesn't offer it there.
 
 To let a shader of yours play there, add `apps good` (or `apps fair`) to its `@suits` line, and draw on a clear ground:
@@ -267,16 +267,16 @@ is `my-glow`. A file can have at most 64 KB. A few words that `shader` uses itse
 
 There are three ways to add one, all under **Shaders → Add shader**:
 
-- **Import a file.** Pick one or more `.agsl` files. (**Add script → Import a file** in the Scripts screen
+- **Import a file.** Pick one or more `.agsl` files. (**Add plugin → Import a file** in the Plugins screen
   takes them too.)
-- **Read the script folder again.** Put the file in the folder you picked with `script dir`, at the top or
-  in its `shaders` folder. [`script import`](/scripting/overview/#moving-scripts) reads it as well.
+- **Read the plugin folder again.** Put the file in the folder you picked with `plugin dir`, at the top or
+  in its `shaders` folder. [`plugin import`](/scripting/overview/#moving-plugins) reads it as well.
 - **Start from a template.** A short shader to edit, with comments. See [Writing one](#writing-one).
 
 Your shaders are listed under **Shaders → Your shaders**, and are part of the
 [backup file](/guides/backup/).
 
-`script export` also writes your shaders into the folder's `shaders` folder, so you can keep them in
+`plugin export` also writes your shaders into the folder's `shaders` folder, so you can keep them in
 git or edit them on a computer. `shader save <name>` writes a copy of any shader there. After editing
 a file, run `shader reload` to use it. To change one on the phone, open it in the
 [editor](#editing-one).
@@ -288,21 +288,21 @@ Kolahal is used instead of it, until you remove it.
 | --- | --- |
 | `shader check <name>` | compiles the shader and says which uniforms it uses |
 | `shader edit <name>` | opens the shader's code in the [editor](#editing-one) |
-| `shader reload` | reads the `.agsl` files in the script folder again |
-| `shader save <name>` | writes a shader into the script folder's `shaders` folder, to edit it there. A template's name, such as `template-tint`, makes a shader of yours from it |
+| `shader reload` | reads the `.agsl` files in the plugin folder again |
+| `shader save <name>` | writes a shader into the plugin folder's `shaders` folder, to edit it there. A template's name, such as `template-tint`, makes a shader of yours from it |
 | `shader rm <name>` | deletes your shader. `shader delete <name>` does the same |
 
 ### Editing one
 
 **Edit** in a shader's details (**Shaders**, then the details button of its row) opens its code
-in the same editor as [scripts](/scripting/editor/). `shader edit <name>` does the same at the prompt.
+in the same editor as [plugins](/scripting/editor/). `shader edit <name>` does the same at the prompt.
 Each shader opens in a window of its own, with a card in Recents named after its file (`rain.agsl`), so
 the editor can stay beside home in split screen while you watch the shader there. Back closes the window.
 
 - The code is colored as AGSL: its types, the word of each [header](#the-header) line, such as `@name`, and
   the names Kolahal sets, such as `time` and `content`.
-- Find, undo, Go to line and the symbol bar work as for a script. There is no **Run**, API reference or
-  completion: those are a script's.
+- Find, undo, Go to line and the symbol bar work as for a plugin. There is no **Run**, API reference or
+  completion: those are a plugin's.
 - **Save** (the floating button at the bottom right, or `Ctrl+S`) saves the shader and checks it as `shader check` does. The message line says
   **Saved · compiles**, or in red why it can't be used, such as `line 12: unknown identifier 'x'`. Tap it to
   go to that line. A shader that doesn't compile is saved all the same, as a file you import is: home goes on
@@ -313,7 +313,7 @@ the editor can stay beside home in split screen while you watch the shader there
 - If the shader changes elsewhere while its editor is open (`shader reload`, an update), the editor shows it as
   it is now when you have no unsaved changes. With unsaved changes, **Save** asks first: **Overwrite** or
   **Reload**. If it is removed, **Save** asks whether to make it again.
-- When the script folder (`script dir`) has a file of the shader, saving writes that file too, so `shader reload`
+- When the plugin folder (`plugin dir`) has a file of the shader, saving writes that file too, so `shader reload`
   reads what you saved.
 
 A shader that comes with Kolahal isn't changed in place. Saving it makes a file of yours with the same
@@ -323,7 +323,7 @@ from you, and **Remove** brings Kolahal's back.
 ## Getting shaders from others
 
 **Shaders → Add shader → Get more shaders** lists the shaders that people share in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, beside its scripts. Each is
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, beside its plugins. Each is
 reviewed before it is added.
 
 1. Tap a shader to see what it looks like, its license and its code.
@@ -333,9 +333,9 @@ reviewed before it is added.
 It is then one of your shaders. When the list has a newer version, its row says **Update to …**. One you
 edited is replaced only when you ask, and **Undo** puts your copy back.
 
-The sources are the same as for scripts: [add your own](/scripting/overview/#your-own-scripts-repository)
+The sources are the same as for plugins: [add your own](/scripting/overview/#your-own-plugins-repository)
 with **Sources**, at the bottom of the page. Kolahal doesn't check the shaders of a source you add. As for
-scripts, Kolahal asks a source for the list of its own version first, and for the general list when the
+plugins, Kolahal asks a source for the list of its own version first, and for the general list when the
 source has none.
 
 | Command | What it does |
@@ -346,7 +346,7 @@ source has none.
 
 The list is kept for an hour. `--refresh` reads it again, and `--replace` replaces a copy you edited.
 
-To share a shader from [a repository of your own](/scripting/overview/#your-own-scripts-repository), put it
+To share a shader from [a repository of your own](/scripting/overview/#your-own-plugins-repository), put it
 in `shaders/<name>/<name>.agsl` with a full [header](#the-header).
 
 ## Writing one
@@ -355,13 +355,13 @@ The quickest start is a template: a working shader of 20 to 50 lines whose comme
 
 1. **Shaders → Add shader → Start from a template**, and pick one: each row shows a small picture of the
    screen with it on. A copy becomes one of your shaders: `my-tint`, or `my-tint-2` when that name is taken. With a
-   script folder (`script dir`), its file is written into the folder's `shaders` folder. Without one, Kolahal asks
+   plugin folder (`plugin dir`), its file is written into the folder's `shaders` folder. Without one, Kolahal asks
    for a folder, and **Save to folder** in the shader's details writes the file there. `shader save template-tint` does the
    same at the prompt.
 2. Edit it: **Edit** in its details opens it in the [editor](#editing-one). Or edit the file on a computer. Its
    comments say what to change first.
 3. In the editor, **Save** checks it at once. For a file you changed elsewhere, run `shader reload`, or
-   **Add shader → Read the script folder again**. If it doesn't compile, a line in the log says why.
+   **Add shader → Read the plugin folder again**. If it doesn't compile, a line in the log says why.
 
 On a computer, the [shader preview](/tools/shader-preview/) compiles a file in the browser and draws it over home as
 Kolahal does, with its parameters, the themes and touches.
@@ -491,16 +491,16 @@ values out only while a shader on home or the live wallpaper follows one, or whi
 shaders it lists: after you unlock the phone, when home comes back after five minutes or more, and every five minutes
 while home stays in front.
 
-Scripts give more, with [`shader.give`](/scripting/api/#shadergivename-value). The library's `weather` gives `weather.rain` and
+Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). The library's `weather` gives `weather.rain` and
 `weather.snow`: let the amount of `rain` follow `weather.rain`, and it rains on home as hard as it rains outside.
 
-- A number is spread over the parameter's range: a full battery is its most and an empty one its least. A script's number
+- A number is spread over the parameter's range: a full battery is its most and an empty one its least. A plugin's number
   from 0 to 1 is spread the same way. The parameter glides there in two seconds.
 - Or add a **formula** for it, with **Add formula** in its **Follow** menu: with `battery / 20`, a caravan has 5 camels at 100% and 2 at 40%. The result is the
   parameter's value, taken into its range. The value is in it by its name, and the rest is what the
   [calculator](/guides/web-and-calculator/) knows: `+ - * /`, parentheses, `min`, `max`, `round` and more.
 - A word picks the parameter's word of that name.
-- While there is no value (the script is off or hasn't run yet, or there is no usage access), the value it was set to counts.
+- While there is no value (the plugin is off or hasn't run yet, or there is no usage access), the value it was set to counts.
 - A parameter can suggest a value: end its line with `@follow`, as in
   `// @param amount 0.0..2.0 = 1.0 Amount of rain @follow weather.rain`. A formula can be there as well. It follows that until you pick
   something else.

@@ -1,6 +1,6 @@
 ---
-title: Script library
-description: The 58 ready-made Lua and JavaScript scripts bundled with Kolahal.
+title: Plugin library
+description: The 58 ready-made Lua and JavaScript plugins bundled with Kolahal.
 ---
 
 import Cards from "../../../components/Cards.astro";
@@ -24,18 +24,18 @@ import webnumber from "../../../assets/widgets/webnumber-2x1.png";
 import football from "../../../assets/widgets/bold-kind-versus-2x2.png";
 import sun from "../../../assets/widgets/shape-kind-sky-2x2.png";
 
-Kolahal includes 58 ready-made scripts, 20 of them templates to start your own from. You can install one with a single tap in the script manager
-(**Add script → From the library**), or from the prompt:
+Kolahal includes 58 ready-made plugins, 20 of them templates to start your own from. You can install one with a single tap in the plugin manager
+(**Add plugin → From the library**), or from the prompt:
 
 ```sh
-script lib                 # list them, with a tag on the installed ones
-script install weather     # install (or update) one
+plugin lib                 # list them, with a tag on the installed ones
+plugin install weather     # install (or update) one
 ```
 
-**Reading a script before you install it**
+**Reading a plugin before you install it**
 
-On **Add script → From the library**, each row has a code button (`<>`) beside Install. It
-opens the script:
+On **Add plugin → From the library**, each row has a code button (`<>`) beside Install. It
+opens the plugin:
 
 - what it is, its version and its author;
 - how it runs (a command, a timer, daily times, events), what private things it uses, and whether
@@ -43,22 +43,22 @@ opens the script:
 - its code, as Kolahal would install it, colored as in the editor. It is read-only: you can
   select a part to copy, but not change it.
 
-Install is there too. **Get more scripts** shows a shared script the same way.
+Install is there too. **Get more plugins** shows a shared plugin the same way.
 
-**Finding a script**
+**Finding a plugin**
 
-**Add script → From the library** has a search field at the top, and a row of chips under it.
-The scripts that do something come first; the [templates](#templates) come after them, under
-"Templates". **Get more scripts** lists its templates last too.
+**Add plugin → From the library** has a search field at the top, and a row of chips under it.
+The plugins that do something come first; the [templates](#templates) come after them, under
+"Templates". **Get more plugins** lists its templates last too.
 
-- **Search**: type a few letters. The list keeps the scripts that have every word you type, in
+- **Search**: type a few letters. The list keeps the plugins that have every word you type, in
   their name, their title or their description. `clock` finds World clocks; `live score` finds
   Live cricket and Live football. Upper and lower case are the same.
-- **Chips**: each chip shows one kind of script. Its number is how many scripts it shows.
+- **Chips**: each chip shows one kind of plugin. Its number is how many plugins it shows.
 
-  | Chip | Shows the scripts that |
+  | Chip | Shows the plugins that |
   | --- | --- |
-  | Template | you start your own script from: the [templates](#templates) |
+  | Template | you start your own plugin from: the [templates](#templates) |
   | Widget | have a [widget](#widgets) for the widgets page |
   | Command | you run by typing their name |
   | Timer | suggest a timer: every hour, or daily at a set time |
@@ -66,30 +66,30 @@ The scripts that do something come first; the [templates](#templates) come after
   | Internet | use the internet. Once installed, they have the **Internet** switch |
   | Offline | never use the internet |
 
-- With several chips on, the list shows the scripts of any of them: **Widget** and **Template**
+- With several chips on, the list shows the plugins of any of them: **Widget** and **Template**
   show every widget and every template. Swipe the row sideways to see all the chips.
-- The search and the chips work together: the list shows the scripts that the search finds among
-  those the chips show. With a search, a chip's number counts only the scripts found.
-- To see every script again, tap × in the search field and tap the chips that are on. Back empties
+- The search and the chips work together: the list shows the plugins that the search finds among
+  those the chips show. With a search, a chip's number counts only the plugins found.
+- To see every plugin again, tap × in the search field and tap the chips that are on. Back empties
   the search too.
-- You don't set these kinds: Kolahal reads them from each script, from its `@widget`, `@command`,
+- You don't set these kinds: Kolahal reads them from each plugin, from its `@widget`, `@command`,
   `@every`, `@at` and `@on` lines and from what its code uses.
 
-People who use Kolahal share more scripts. Find them in **Scripts → Add script → Get more scripts**
-or with `script get` ([getting scripts from others](/scripting/overview/#getting-scripts-from-others)).
+People who use Kolahal share more plugins. Find them in **Plugins → Add plugin → Get more plugins**
+or with `plugin get` ([getting plugins from others](/scripting/overview/#getting-plugins-from-others)).
 
-These ready-made scripts are also in the
+These ready-made plugins are also in the
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) repository on GitHub, the same files,
-to read or download there. Get more scripts leaves them out: in the app they are here.
+to read or download there. Get more plugins leaves them out: in the app they are here.
 
-When you install a script, Kolahal sets its suggested timers and turns its notifications on or off
-as suggested. These are only suggestions. Change them with `script every`, `script at` and
-`script notify`, or in the script manager.
+When you install a plugin, Kolahal sets its suggested timers and turns its notifications on or off
+as suggested. These are only suggestions. Change them with `plugin every`, `plugin at` and
+`plugin notify`, or in the plugin manager.
 
-Some scripts have [options](/scripting/overview/#options), for example weather's city, the coins
-that crypto shows, or how many stories hn logs. Change them in the script's sheet (**Options**) or
-with `script set weather city Tokyo`. `script set weather` lists them. Changing options doesn't count
-as editing, so the script still updates with Kolahal.
+Some plugins have [options](/scripting/overview/#options), for example weather's city, the coins
+that crypto shows, or how many stories hn logs. Change them in the plugin's sheet (**Options**) or
+with `plugin set weather city Tokyo`. `plugin set weather` lists them. Changing options doesn't count
+as editing, so the plugin still updates with Kolahal.
 
 **Updates**
 
@@ -101,38 +101,38 @@ as editing, so the script still updates with Kolahal.
     they become what the new version sets.
   - Anything new that it asks for with `@uses` or `@on` stays off until you allow it. A line in the
     log lets you allow it.
-  - The log lists the updated scripts. The script manager shows one line, for example "Kolahal 0.5.1
-    updated 3 scripts". **Show** lists them, and their cards say "Updated in 0.5.1" until you close
+  - The log lists the updated plugins. The plugin manager shows one line, for example "Kolahal 0.5.1
+    updated 3 plugins". **Show** lists them, and their cards say "Updated in 0.5.1" until you close
     the line with ×.
-- If you edited your copy, it isn't updated. It is marked **(edited)** in `script lib`. In the
-  script manager, its card shows a pill:
+- If you edited your copy, it isn't updated. It is marked **(edited)** in `plugin lib`. In the
+  plugin manager, its card shows a pill:
   - **Edited · Reset** when the library has nothing newer;
   - **New version · Update** when the library changed since you installed it.
 
   The **Library version** filters (Up to date, New version, Edited) list them. When any differ, a
   banner says how many; **Review** shows them, and **Update all…** updates the ones you tick. New
   versions start ticked; edited copies with nothing newer don't.
-- **Compare** (in the card's details, the script's sheet, or the question before a reset) shows the
+- **Compare** (in the card's details, the plugin's sheet, or the question before a reset) shows the
   differences. Lines only in the library version are red. Lines only in yours are in the theme's
-  color. `script diff weather` prints the same in the log.
-- Your edited copy is replaced only when you ask: run `script install weather --replace`, or tap the
+  color. `plugin diff weather` prints the same in the log.
+- Your edited copy is replaced only when you ask: run `plugin install weather --replace`, or tap the
   pill, or **Reset to library version** in the card's details, in the sheet or at
   the bottom of Compare. The app asks first, and offers **Compare first** and **Export your copy first**.
 - A reset or an update changes only the code. The timers, options, access and pinning stay. The
   message after it ("lobsters.lua is back to the library version", "hn.lua is updated") has
   **Undo** for 10 seconds: it puts your copy back.
-- **Add script → From the library** lists your copies that differ first, under "Your copy differs",
+- **Add plugin → From the library** lists your copies that differ first, under "Your copy differs",
   with Compare and Update or Reset.
 
-Some scripts keep a status line (weather, countdown, cricket and others). To show it at the top of home,
-pin the script: run `script pin weather`, or long-press the line.
+Some plugins keep a status line (weather, countdown, cricket and others). To show it at the top of home,
+pin the plugin: run `plugin pin weather`, or long-press the line.
 
-Twenty-four scripts have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
+Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
 and three [templates](#templates), each in Lua and in JavaScript, show how to make your own.
 
-None of the network scripts need an API key.
+None of the network plugins need an API key.
 
-| Script | Lang | Command | Suggested timer | Notifies |
+| Plugin | Lang | Command | Suggested timer | Notifies |
 | --- | --- | --- | --- | --- |
 | [hn](#hn) | Lua | | every 1h | yes |
 | [lobsters](#lobsters) | Lua | | every 1h | yes |
@@ -195,14 +195,14 @@ None of the network scripts need an API key.
 
 ## Widgets
 
-Twenty-four scripts have a [widget](/scripting/overview/#widgets): a card on the
-[widgets page](/guides/widgets/) that the script fills. To use one:
+Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
+[widgets page](/guides/widgets/) that the plugin fills. To use one:
 
-1. Install the script.
+1. Install the plugin.
 2. Tap **Add a widget** on an empty widgets page, or **Add widget** in Arrange widgets, or run `widget add`.
-3. Pick the script in the **Kolahal** group.
+3. Pick the plugin in the **Kolahal** group.
 
-| Script | Its widget shows | A tap |
+| Plugin | Its widget shows | A tap |
 | --- | --- | --- |
 | [weather](#weather) | the temperature, large, with the sky, humidity and wind | runs `weather`, and home turns to the log |
 | [forecast](#forecast) | three days, each with its low and its high and a bar between them, all on one scale | runs `forecast`, and home turns to the log |
@@ -251,7 +251,7 @@ Twenty-four scripts have a [widget](/scripting/overview/#widgets): a card on the
   { src: toggles, alt: "quick-toggles: Do Not Disturb on, and the work profile off", size: "4x1", caption: "quick-toggles" },
 ]} />
 
-- A script fills its widget on its own timer. The widgets page also runs it when you place the
+- A plugin fills its widget on its own timer. The widgets page also runs it when you place the
   widget, and when it shows the widget with old content.
 - weather, forecast, aqi, crypto and exchange fill the widget only in runs with no arguments. So
   `weather Paris` at the prompt doesn't change the card.
@@ -307,14 +307,14 @@ release's tag, and how old that release is ("3 days ago").
 under the feed's own title. A tap on a row opens that item.
 
 ```sh
-script set headlines url https://example.com/feed.xml
+plugin set headlines url https://example.com/feed.xml
 ```
 
 - Its `url` option is the feed's address. It starts as the front page of Hacker News.
 - An item with a picture of its own (a thumbnail, an image enclosure, a picture in its text) shows
   it in its row. It works in Kolahal 0.5.31 and later.
 - It reads the feed every hour, and only while its widget is on the widgets page.
-- After you change the feed, the card shows it at the script's next run. To run it at once, tap the
+- After you change the feed, the card shows it at the plugin's next run. To run it at once, tap the
   card outside its headlines.
 - It logs no headlines. To read feeds in the log, with unread counts, use
   [`feed`](/guides/feeds/).
@@ -328,11 +328,11 @@ its status line.
 ```sh
 weather                      # its city option (or your IP's location)
 weather Paris
-script set weather city Tokyo # the city when you type none
+plugin set weather city Tokyo # the city when you type none
 ```
 
 - A second weather widget can show another city: set its `city` on its settings page (**Settings**
-  in Arrange widgets). The status line and the values for shaders stay the script's own city's.
+  in Arrange widgets). The status line and the values for shaders stay the plugin's own city's.
 
 ## forecast
 
@@ -352,15 +352,15 @@ it on the scale, and the other readings in a table. A typed `aqi` shows
 
 ```sh
 aqi Delhi
-script set aqi city Delhi      # the city when you type none
-script set aqi scale in        # us (default), in or eu
-script pin aqi                 # at the top of home, with a colored bar
+plugin set aqi city Delhi      # the city when you type none
+plugin set aqi scale in        # us (default), in or eu
+plugin pin aqi                 # at the top of home, with a colored bar
 ```
 
 - Pinned, its status line has a bar in its band's color. While the air is good, the bar fills
   toward the top of the good band (50, or 20 on the European scale). Past it, the air isn't safe,
   so the bar is full and its color, orange then red, says how bad.
-- With a free token from aqicn.org (`script secret aqi WAQI_TOKEN`), it reads the nearest
+- With a free token from aqicn.org (`plugin secret aqi WAQI_TOKEN`), it reads the nearest
   station instead of Open-Meteo's model.
 ## sun
 
@@ -370,7 +370,7 @@ with a bar of how much of today's daylight has gone. `sun Lisbon` or `sun 12.97 
 location. After that, just type `sun`.
 
 Its widget is the [sky](/scripting/api/#kinds-and-their-fields) of the saved location: the sun on
-its path from sunrise to sunset. Kolahal moves the sun as the day goes, and the script gives the
+its path from sunrise to sunset. Kolahal moves the sun as the day goes, and the plugin gives the
 times once a day. Where the sun doesn't rise or set that day, it shows the day's length. A tap runs
 `sun`, and home turns to the log.
 
@@ -417,9 +417,9 @@ notifies you only when the IP changes. This helps you notice when a VPN drops.
 a sensor at home. The number is large, with its label under it. A tap opens the address.
 
 ```sh
-script set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
-script set webnumber path bitcoin.usd
-script set webnumber label BTC
+plugin set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
+plugin set webnumber path bitcoin.usd
+plugin set webnumber label BTC
 ```
 
 - `url` is the address of a JSON document.
@@ -442,7 +442,7 @@ script set webnumber label BTC
 
 - It tries the exact title first, then the best search match.
 - With no topic, it shows a random article.
-- Its `lang` option picks another language edition: `script set wikipedia lang de`.
+- Its `lang` option picks another language edition: `plugin set wikipedia lang de`.
 
 ## wiktionary
 
@@ -450,7 +450,7 @@ script set webnumber label BTC
 
 - One line per meaning, its part of speech first, with an example under it when Wiktionary has one.
   Tap a line to open the entry.
-- Its `lang` option picks the language, as Wiktionary names it: `script set wiktionary lang German`.
+- Its `lang` option picks the language, as Wiktionary names it: `plugin set wiktionary lang German`.
   `all` shows the first three languages that have the word.
 - A word with no entry in your language shows the languages that have one: `wiktionary Hund`.
 
@@ -499,14 +499,14 @@ notice.
 ```sh
 cricket IND                  # India's match, followed while it's on
 cricket live                 # every live match, as a table
-script pin cricket           # the score at the top of home
+plugin pin cricket           # the score at the top of home
 ```
 
 - `cricket <team>` shows the match with a tag (LIVE, RESULT or UPCOMING), then a table of each
   side's score and, while it's on, the batting side's score large (with the runs to win and the
   balls left in a chase) and the overs as a bar. A typed command shows "Fetching scores…" at
   once, which turns into the answer. If the match is live, the
-  script follows that match until it ends, and its result stays 2 hours.
+  plugin follows that match until it ends, and its result stays 2 hours.
 - A team matches its name or its abbreviation. A name also matches teams whose name starts with it:
   `India` matches India A too. Use the abbreviation (`IND`, `NZ`) to pick the senior side.
 - Its `team` option is the team its timer looks for (`any`: the first live international), and
@@ -556,8 +556,8 @@ doesn't use the network.
   library install turns them on; the copy a new install starts with has them off.
 - When you run it yourself, it shows the last session.
 
-A new install of Kolahal has it installed and switched on. Switch it off or delete it in Scripts,
-like any other script.
+A new install of Kolahal has it installed and switched on. Switch it off or delete it in Plugins,
+like any other plugin.
 
 ## screen-time
 
@@ -574,7 +574,7 @@ and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.28 and lat
 - A 2x2 card in the Plain or Tonal look names the app you used most today on its last line
   ("Maps 48m").
 - A tap on the card logs the apps you used most today, each with its bar, and home turns to the
-  log. `script run screen-time` logs them too.
+  log. `plugin run screen-time` logs them too.
 - The times are the ones the built-in [`usage`](/guides/apps/#screen-time-and-unlocks) command shows.
 
 ## screen-time-months
@@ -588,7 +588,7 @@ each month Android keeps (about 6), the oldest first. It doesn't use the network
 - With a [daily limit](/guides/apps/#daily-limits) for screen time, the limit is a dashed line
   across the bars, so the months whose average day went over it stand above it.
 - A tap on the card logs a row for each month (its dates, its total and its time a day), and home
-  turns to the log. `script run screen-time-months` logs them too.
+  turns to the log. `plugin run screen-time-months` logs them too.
 
 
 ## data-month
@@ -628,12 +628,12 @@ Kolahal 0.5.28 and later.
 - It runs when you unlock the phone, at most once in 30 seconds. So the count is right when you
   reach the widgets page.
 - A tap on the card logs the 7 days, each with its bar, and home turns to the log.
-  `script run unlock-chart` logs them too.
+  `plugin run unlock-chart` logs them too.
 - The counts are the ones the built-in [`unlocks`](/guides/apps/#screen-time-and-unlocks) command
   shows. They are most accurate with usage access (`allow usage`).
 - While its widget isn't on the widgets page, a run for an unlock does nothing. To stop these runs
-  too, switch its `unlock` event off in the script's sheet.
-- It isn't named `unlocks`, because a script can't have a built-in command's name.
+  too, switch its `unlock` event off in the plugin's sheet.
+- It isn't named `unlocks`, because a plugin can't have a built-in command's name.
 
 ## habit
 
@@ -654,14 +654,14 @@ habit undo                   # take today's mark away
 - Once today is done, a tap on the card takes the mark away again, so a tap by mistake is easy to
   undo. The streak and the dots are then as they were before the mark. `habit undo` does the same.
 - While today is still open, the streak counts up to yesterday. A missed day starts it again at 0.
-- Its `name` option is the card's title: what you count (`script set habit name Read`).
+- Its `name` option is the card's title: what you count (`plugin set habit name Read`).
 - To follow two habits, place the widget twice and give the second its own `name` on its settings
   page. Each widget keeps its own days.
 - It runs at 00:01, so the card starts the new day with an open dot. A second card starts it when
   it is next on screen.
 - A `2x1` card has the last 7 days in one row. A `4x2` card has the streak at the start and five
   weeks beside it.
-- It counts one habit. For a second one, rename your copy (`script mv habit read`) and install
+- It counts one habit. For a second one, rename your copy (`plugin mv habit read`) and install
   habit again. Each copy has its own days and its own widget.
 
 ## counter
@@ -685,8 +685,8 @@ counter undo                 # take one back
   - `unit`: what you count it in (glasses). Leave it empty for a number alone.
   - `target`: how many a day (8). `0` or nothing means no target.
   - `icon`: an [icon name](/scripting/api/#icons) such as `drop` or `coffee`, or an emoji.
-- To count coffee instead: `script set counter name Coffee`, `script set counter unit cups`,
-  `script set counter target 0` and `script set counter icon coffee`. Then type `counter`: the card
+- To count coffee instead: `plugin set counter name Coffee`, `plugin set counter unit cups`,
+  `plugin set counter target 0` and `plugin set counter icon coffee`. Then type `counter`: the card
   shows the change at once.
 - To count two things, place the widget twice. For the second one, open **Arrange widgets**,
   select it and tap **Settings**. Each widget keeps its own count.
@@ -696,12 +696,12 @@ counter undo                 # take one back
 ## world-clocks
 
 **World clocks**: a [widget](#widgets) with the time in up to 4 places. Kolahal moves the clocks
-itself, so the script uses no battery while you look at them. It doesn't use the network, and it
+itself, so the plugin uses no battery while you look at them. It doesn't use the network, and it
 needs no access.
 
 ```sh
-script set world-clocks zones "Asia/Tokyo Europe/London America/New_York"
-script set world-clocks zones "Asia/Tokyo=Tokyo_office Asia/Dubai=Head_office UTC"
+plugin set world-clocks zones "Asia/Tokyo Europe/London America/New_York"
+plugin set world-clocks zones "Asia/Tokyo=Tokyo_office Asia/Dubai=Head_office UTC"
 ```
 
 - Its `zones` option lists the places: time zones by name, such as `Asia/Tokyo`,
@@ -728,7 +728,7 @@ script set world-clocks zones "Asia/Tokyo=Tokyo_office Asia/Dubai=Head_office UT
 **Quick toggles**: a [widget](#widgets) with a switch for Do Not Disturb, and one for the work
 profile when the phone has one. It doesn't use the network.
 
-- A tap on a switch runs the script. It changes the thing, waits until Android has done it, and
+- A tap on a switch runs the plugin. It changes the thing, waits until Android has done it, and
   shows the new state. Until then the switch shows that it is working.
 - Kolahal needs Do Not Disturb access for the first switch. Run `allow dnd` once.
 - Since Android 15, the switch turns Kolahal's own Do Not Disturb mode on and off. If you turned
@@ -739,21 +739,21 @@ profile when the phone has one. It doesn't use the network.
   says why.
 - Both can change outside Kolahal. So the card counts as old after a minute: the widgets page then
   reads both again when you open it.
-- It has `@uses dnd, work`. `script run quick-toggles` logs both states.
+- It has `@uses dnd, work`. `plugin run quick-toggles` logs both states.
 - Wi-Fi and Bluetooth have no switch here: Android lets an app only open their panels.
 
 ## night-dnd
 
 **Night Do Not Disturb**: turns Do Not Disturb on at 11 PM and off at 7 AM.
 
-- If Do Not Disturb is already on at 11 PM, you turned it on. The script then changes nothing, at
+- If Do Not Disturb is already on at 11 PM, you turned it on. The plugin then changes nothing, at
   11 PM or at 7 AM. It only turns off what it turned on.
 - Since Android 15, it turns on Kolahal's own Do Not Disturb mode. So if you turn on Do Not Disturb
   yourself, yours stays on in the morning.
 - Kolahal needs Do Not Disturb access. Run `allow dnd` once.
 - Its `mode` option is `priority` (the default), `alarms` (alarms only) or `none` (total silence).
-- To change the times, change `ON` and `OFF` at the top of the script, and change its daily times
-  to match (`script at night-dnd 22:30, 06:30`).
+- To change the times, change `ON` and `OFF` at the top of the plugin, and change its daily times
+  to match (`plugin at night-dnd 22:30, 06:30`).
 - When you run it yourself, it shows what it will do.
 - It has `@uses dnd`. It doesn't use the network.
 
@@ -762,9 +762,9 @@ profile when the phone has one. It doesn't use the network.
 **Night work profile**: pauses the work profile at 11 PM and resumes it at 7 AM.
 
 - It works like night-dnd: if the work profile is already paused at 11 PM, you paused it, and the
-  script changes nothing at either time.
+  plugin changes nothing at either time.
 - Android lets only the default launcher pause and resume the work profile, and only while the
-  launcher is in the foreground. So at its daily times, Kolahal runs the script in the foreground.
+  launcher is in the foreground. So at its daily times, Kolahal runs the plugin in the foreground.
   This needs **Alarms & reminders** allowed for Kolahal.
 - If your work profile needs its PIN to resume, Android asks you for it.
 - Change the times in the same way as for night-dnd.
@@ -772,29 +772,29 @@ profile when the phone has one. It doesn't use the network.
 
 ## Screens
 
-Seven scripts draw Kolahal's own full-screen screens as a script does, with
+Seven plugins draw Kolahal's own full-screen screens as a plugin does, with
 [`tty.screen`](/scripting/api/#screens): to run, and to read as longer examples. Each is a
 command: type its name. A tap, a key or Back closes it; tty-sl and tty-boot also close by
-themselves. Where the script API can't read what the built-in shows, the script shows the nearest
+themselves. Where the plugin API can't read what the built-in shows, the plugin shows the nearest
 thing it can read, and says so in its comments. To start a screen of your own, use
 [template-screen](#templates).
 
 They belong to the [TTY home style](/reference/config/#tty-home-style). With the other style,
 the library marks each **TTY style only**, and home doesn't suggest them.
 
-| Script | Draws | Not as the built-in |
+| Plugin | Draws | Not as the built-in |
 | --- | --- | --- |
 | tty-matrix | `matrix`: streams of characters fall, each with a bright head that fades toward its tail | |
-| tty-pipes | `pipes`: pipes grow and turn at random, in a new color at each edge | 7 colors, the ones a script can name |
+| tty-pipes | `pipes`: pipes grow and turn at random, in a new color at each edge | 7 colors, the ones a plugin can name |
 | tty-sl | `sl`: a steam locomotive crosses once, with smoke, and the screen closes | |
 | tty-clock | `clock`: the time in big digits, the date under them | 12- or 24-hour time from its `hours` option; the date in English |
-| tty-top | `top`: the time, today's unlocks, the battery and today's screen time, each second | the network instead of memory, and the apps used most today instead of your scripts. It has `@uses usage` |
+| tty-top | `top`: the time, today's unlocks, the battery and today's screen time, each second | the network instead of memory, and the apps used most today instead of your plugins. It has `@uses usage` |
 | tty-decode | `decode`: lines scramble and settle in waves of five kinds | its own lines, or the words you give it, instead of home's log. Only plain letters, digits and signs scramble |
-| tty-boot | `boot`: a boot log typed out with an OK before each line, then the screen closes | the apps, the battery, the network and the unlocks; not the versions, theme, font or scripts. It has `@uses apps` |
+| tty-boot | `boot`: a boot log typed out with an OK before each line, then the screen closes | the apps, the battery, the network and the unlocks; not the versions, theme, font or plugins. It has `@uses apps` |
 
 ## Templates
 
-Short, commented scripts to start your own from. Each shows one way of working. Most come in Lua
+Short, commented plugins to start your own from. Each shows one way of working. Most come in Lua
 and in JavaScript: the JavaScript one has `-js` at the end of its name.
 
 - **template-command** / **template-command-js**: a command you type. It reads its words and logs
@@ -804,7 +804,7 @@ and in JavaScript: the JavaScript one has `-js` at the end of its name.
 - **template-event** / **template-event-js**: runs when something happens on the phone (here,
   plugging the charger in and out).
 - **template-api-key** / **template-api-key-js**: uses an API key that you set on the phone, never
-  in the code (`script secret template-api-key GITHUB_TOKEN`).
+  in the code (`plugin secret template-api-key GITHUB_TOKEN`).
 - **template-fetch** / **template-js**: a command that fetches JSON from the web and logs a line you
   can tap (here, a Wikipedia article's summary).
 - **template-logs** / **template-logs-js**: a reference for logging. Run it, and each of its lines
@@ -818,7 +818,7 @@ and in JavaScript: the JavaScript one has `-js` at the end of its name.
   differs from a run by hand.
 - **template-widget-list** / **template-widget-list-js**: a widget you tap. A checklist for each
   day, with a checkbox on each row (its `items` option lists the things). A tap on a row runs the
-  script again, which ticks the row and fills the card again. Each new day starts with no ticks,
+  plugin again, which ticks the row and fills the card again. Each new day starts with no ticks,
   and each placed widget keeps its own.
 - **template-widget-form** / **template-widget-form-js**: a widget that asks for values with a
   [form](/scripting/forms/). The **+** in the card's title row opens a sheet with one text field,
@@ -829,7 +829,7 @@ and in JavaScript: the JavaScript one has `-js` at the end of its name.
   drawn with `tty.screen` on the character grid: a line of text, and a block that goes back and
   forth under it. A tap or Space changes the block's color, and Q closes the screen. Its comments
   say what each part of a screen is for, how time passes and how the grid is addressed, and the
-  limits a screen has. The [tty- scripts](#screens) are longer screens to read.
+  limits a screen has. The [tty- plugins](#screens) are longer screens to read.
 
 Install one, then copy it under a new name to make it yours, so library updates don't replace your
-changes: `script mv template-command mycommand`.
+changes: `plugin mv template-command mycommand`.

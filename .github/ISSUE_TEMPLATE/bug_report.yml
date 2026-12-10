@@ -51,7 +51,7 @@ body:
     id: steps
     attributes:
       label: How to make it happen
-      description: The steps, from a fresh start if you can. If a script is involved, include it, without its secrets.
+      description: The steps, from a fresh start if you can. If a plugin is involved, include it, without its secrets.
       placeholder: |
         1. Type `...`
         2. ...

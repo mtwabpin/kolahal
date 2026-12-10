@@ -11,7 +11,7 @@ import selectorSlide from '../../../assets/parts/selector-slide.png';
 import selectorPick from '../../../assets/parts/selector-pick.png';
 import selectorOpen from '../../../assets/parts/selector-open.png';
 
-<Image src={terminal} alt="The Kolahal home screen: the header with clock, date, alarm, todos and battery, a pinned script's line, then a countdown, the feed list and a unit conversion in the log, and the prompt" class="shot shot-single" width={320} />
+<Image src={terminal} alt="The Kolahal home screen: the header with clock, date, alarm, todos and battery, a pinned plugin's line, then a countdown, the feed list and a unit conversion in the log, and the prompt" class="shot shot-single" width={320} />
 
 The home screen has four parts, from top to bottom:
 
@@ -28,7 +28,7 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
 
 - **Commands** come first. `help` lists all commands in sections: each one's name, what it does, and its arguments under that. `help todo` shows one command in full, with each way to use it. See the [command reference](/reference/commands/).
 - **Aliases** expand before anything else. You define them like this: `alias m = open maps`.
-- **Script commands** are scripts marked [`@command`](/scripting/overview/#command-scripts). You run them by name, with arguments.
+- **Plugin commands** are plugins marked [`@command`](/scripting/overview/#command-plugins). You run them by name, with arguments.
 - **Anything else is an app name.** Enter opens the best match, which is the highlighted first
   suggestion. In detail:
   - If an app's label matches exactly, it opens.
@@ -48,7 +48,7 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
   - A line with arguments also runs as soon as it is complete. This works when you type it, pick it from the suggestions or tap it
     in the log. Examples: `torch on`, `dnd off`, `ring silent`, `media pause`, `gui notes`.
   - Some lines wait for Enter because more could follow: `torch o`, `volume up` (a number could come next) and `apps work` (`-l` could come next).
-  - Sensitive commands never run without Enter: `call`, `sms`, `uninstall`, `clear`, `restart`, `lock`, `script`, `config`,
+  - Sensitive commands never run without Enter: `call`, `sms`, `uninstall`, `clear`, `restart`, `lock`, `plugin`, `config`,
     `alias`, `work`, `private` and similar commands.
   - Calls are an exception: they open the dialer, where you confirm the call. So one tap is enough. If you tap a contact in
     the suggestions for `call`, or tap a `call` line in the log, the dialer opens at once.
@@ -68,7 +68,7 @@ The suggestions above the prompt change as you type:
 - **Empty prompt**: your [pinned favorites](/guides/apps/#favorites) first, then your most-used apps. Apps are ranked by how
   often and how recently you opened them (each launch counts as 1, and this halves every week).
   This is off by default. Turn it on with `config set suggestions.idle on`.
-- **First word**: up to three matching commands, aliases or script commands, and matching apps.
+- **First word**: up to three matching commands, aliases or plugin commands, and matching apps.
   When Enter would open an app, that app is the first, highlighted suggestion. So Enter, Tab and the highlight always pick the same app.
   After the apps come commands and settings related to what you typed. For example, `flash` suggests `torch`, `silent` suggests
   `ring`, `music` suggests `media`, and `24` suggests the 24-hour clock setting (as `config set clock.24h`).
@@ -78,7 +78,7 @@ The suggestions above the prompt change as you type:
   - Contacts after `call`, `sms` and `contacts`: favorites first, then everyone. They appear even before you
     type a name. A contact with several numbers has one row for each number. Choosing a row fills in
     that number. In the Play build, you see the people you've picked ([People](/guides/people/#in-the-play-build)).
-  - Script names after `script run|edit|…`, keys and values after `config`, theme and font names,
+  - Plugin names after `plugin run|edit|…`, keys and values after `config`, theme and font names,
     feeds after `feed read|rm|…`, aliases after `unalias`, and status lines after `status clear`.
   - The options listed in a command's usage, such as `clear history|all`, `torch on|off`,
     `dnd alarms` or `apps work|personal|…`.
@@ -95,7 +95,7 @@ prompt, not chips.
 - The best match is at the bottom, nearest your thumb. Tab inserts it.
 - When Enter would also run the best match, it is highlighted with a ⏎. This happens for a command typed in full (`clear`, shown above its
   options `clear history` and `clear all`), or for the app that Enter opens.
-- When only one value fits what you typed after a command (a screen, a theme, a setting, a script…), it is highlighted,
+- When only one value fits what you typed after a command (a screen, a theme, a setting, a plugin…), it is highlighted,
   and Enter runs it: `gui fe` runs `gui feeds`, and `theme ro` runs `theme rose-pine`. When several fit (`gui s`), none is
   highlighted, and Enter runs the line as you typed it.
 - When Enter would run the line as you typed it, no row is highlighted. For example, `torch ` toggles the torch, and no row shows that.
@@ -203,8 +203,8 @@ When the selector is on the left edge, everything is mirrored. The list opens on
 
 The log is split into **groups**, with a gap above each one (`log.spacing`, 0–40 dp; with the [TTY home style](/reference/config/#tty-home-style), one empty line or none). A group is one of these:
 
-- a command you typed and its output (and a script's lines, if you ran the script)
-- a script's or a feed's lines from one background run
+- a command you typed and its output (and a plugin's lines, if you ran the plugin)
+- a plugin's or a feed's lines from one background run
 - lines that arrived together
 
 A line that arrives alone, more than 3 seconds after the previous line, starts its own group. Examples are an app you opened
@@ -216,7 +216,7 @@ contacts, feed items. The colored bar runs through it, so the items still read a
 A thin colored bar next to each line shows where the line came from:
 
 - the accent color for commands
-- the script's color for background output
+- the plugin's color for background output
 - red for errors
 
 Hide the bar with `log.gutter off`. To dim output older than the latest command, turn on `log.dim`.
@@ -225,30 +225,30 @@ Hide the bar with `log.gutter off`. To dim output older than the latest command,
   - `groups` (the default): on the first line of each group, and again when the minute changes.
   - `commands`: only on lines you type.
   - `off`: no times.
-- **Columns and grids.** `help`, `config` and `script ls` show their output in two columns. `apps` shows a grid of chips you can tap.
+- **Columns and grids.** `help`, `config` and `plugin ls` show their output in two columns. `apps` shows a grid of chips you can tap.
 - **Bars, tags and links.** Some lines draw a bar after or under their text: `unlocks 7`, `usage`, `volume`, `brightness`,
-  `toggles`, `media`, `status` (for a status line with a bar) and scripts such as `forecast` and `aqi`. `toggles`,
-  `dnd status`, `rotate status` and `script access` show on and off as tags; `script lib` and `script get` tag the scripts
-  you have; `script ls` and `feeds` tag what is switched off. Scripts can show tags too (LIVE, new). A script's line can have links in its text: a tap on a link opens it, and a tap
+  `toggles`, `media`, `status` (for a status line with a bar) and plugins such as `forecast` and `aqi`. `toggles`,
+  `dnd status`, `rotate status` and `plugin access` show on and off as tags; `plugin lib` and `plugin get` tag the plugins
+  you have; `plugin ls` and `feeds` tag what is switched off. Plugins can show tags too (LIVE, new). A plugin's line can have links in its text: a tap on a link opens it, and a tap
   anywhere else does what a tap on the line does.
 - **People have pictures.** A call (in the log, and in `calls`) and a contact in `contacts` start with the person's photo, or
   with their first letters on a color of the theme when there's no photo or Kolahal can't read it. `#` stands for a
   number with no name, `?` for a hidden one.
 - **Big numbers.** An answer that is mainly a number shows it large, with a label under it: `date` (the time), `date tokyo`,
-  the calculator (`= 5 km in mi`), `unlocks` and `usage` (screen time), and scripts such as `weather` and `countdown`.
+  the calculator (`= 5 km in mi`), `unlocks` and `usage` (screen time), and plugins such as `weather` and `countdown`.
   A result too long for big type stays a line of text.
-- **Buttons.** A script can put buttons under its line, which run that script again.
+- **Buttons.** A plugin can put buttons under its line, which run that plugin again.
 - **Space between items.** In a list where an item takes more than a line (stories, calls, notes, feed items, `help`'s
   sections), the items have a small gap between them (`log.item-spacing`).
 - **Long lines fold.** A line taller than 8 lines of text (`log.fold`) folds under "▾ N more lines". Tap it to see the rest,
   and "▴ Show less" to fold it again.
-- **Sources.** Script, feed and notification lines show their source at the end, dimmed (`Show HN: … · Hacker News`). The source
+- **Sources.** Plugin, feed and notification lines show their source at the end, dimmed (`Show HN: … · Hacker News`). The source
   appears on the first line of each run from that source. Lines directly below the command that ran them don't show it, because
   the command already names it. Long-press a line to see where it came from and its exact time.
 - **New lines.** Lines that arrived while you were away are marked `•`, under a line that says "N new since you left".
 - **Clean screen** (`log.fresh`, 10 minutes). When you come back to the home screen after this time, it starts clean, so old output
   and app grids are out of the way. Nothing is deleted. Tap "▴ N earlier lines" to show it again. `fresh` does the same at any time
-  (and isn't added to the log). Script lines that arrived while you were away stay visible. To start the screen at a line of your
+  (and isn't added to the log). Plugin lines that arrived while you were away stay visible. To start the screen at a line of your
   choice, long-press it and pick **Fresh from here**: the lines above it are hidden the same way, and "▴ N earlier lines" brings them back.
 - **Daily tips** (`log.tips`, on by default). For your first two weeks, the first time you open the home screen each day, the log shows
   a tip. The tip is about something you haven't used yet (`todo`, `remind`, `=`, `alias`…), based on the commands you typed. Tap it to put
@@ -268,17 +268,17 @@ Type `/` and some words at the prompt. The log then shows only the lines that co
 by a clean screen. The words are highlighted, and each line shows its time.
 
 The search looks at a line's text, the commands you typed, and each line's source and link. For example, `/weather` finds the weather
-script's lines, and `/github.com` finds lines that link there.
+plugin's lines, and `/github.com` finds lines that link there.
 
 ```sh
 /battery              # every line about the battery
 /hacker news rust     # feed items from Hacker News that mention Rust
-/@xkcd                # every line from the xkcd script
+/@xkcd                # every line from the xkcd plugin
 /@hackernews rust     # Rust, only in Hacker News's lines
-/@scripts error       # errors from any script
+/@scripts error       # errors from any plugin
 ```
 
-`@` and a name shows only the lines from that source. The source can be a script, a feed or an app. Use the name shown at the end of
+`@` and a name shows only the lines from that source. The source can be a plugin, a feed or an app. Use the name shown at the end of
 its lines, in any case and without spaces. Or use a whole kind of source:
 
 - `@commands`: what you typed and what it printed
@@ -306,7 +306,7 @@ To keep a line, long-press it and tap **Star**. A starred line looks the same as
 
 To show only the lines from one source, do one of these:
 
-- Long-press a line and tap **Only this**: it shows only that line's script, feed or app (xkcd, say). On a command line, it shows only commands.
+- Long-press a line and tap **Only this**: it shows only that line's plugin, feed or app (xkcd, say). On a command line, it shows only commands.
 - Type `log only xkcd` or `log only feeds`.
 
 The log then shows only those lines, including new ones. A bar above the prompt tells you the filter is on. The filter stays on, even
@@ -336,7 +336,7 @@ Rules:
 
 - If a `grep` pattern takes more than a second, you get an error. If it is still running, `restart` stops it.
 - Error lines are never filtered out.
-- Only output that the command prints at once is filtered. Output that arrives later (network requests, scripts) appears as usual.
+- Only output that the command prints at once is filtered. Output that arrives later (network requests, plugins) appears as usual.
 - A `|` starts a filter only when a filter name follows it. So `js a || b` and Lua code aren't affected.
 - The spaces around `|` are optional. But if there is no space before it, the `|` stays part of a `grep` pattern, code, quoted text
   and text you're saving. For example, `grep head|tail` finds either word, and `grep feed |head 3` is a second filter.
@@ -350,7 +350,7 @@ feed fetch && feed read       # read the feeds once they're fetched
 ```
 
 - A command fails when it prints an error. Then the commands after it don't run. Opening an app, a link or a screen counts as success.
-- If a command starts a script, a fetch or a download, the next one waits until it's done, for up to 3 minutes.
+- If a command starts a plugin, a fetch or a download, the next one waits until it's done, for up to 3 minutes.
 - A pipe belongs to its own command: `help | grep feed && feeds` filters only `help`.
 - `&&` in quotes (`note "milk && eggs"`), in an alias's definition and in `js` code is kept as typed. A single `&` is plain text.
 
@@ -362,17 +362,17 @@ feed fetch && feed read       # read the feeds once they're fetched
 | --- | --- |
 | A command you typed | puts it back in the prompt |
 | An app line or chip | opens the app |
-| A link (feed item, search, script line with a URL) | opens it |
+| A link (feed item, search, plugin line with a URL) | opens it |
 | A phone number or contact | opens the dialer |
 | A notification | opens it (or the app, if the notification is gone) |
 | An app shortcut | starts it |
 | A setup or hint line | runs its fix command |
-| A script error | opens the editor at the line that failed |
+| A plugin error | opens the editor at the line that failed |
 
 **Long-press** a line to open an action sheet with every action that applies to it. The line is at the top, with
 where it came from and when. Under it:
 
-- A group for each thing the line is about, under a heading that names it: the command, the script, the
+- A group for each thing the line is about, under a heading that names it: the command, the plugin, the
   app, the notification, the person, each link, the todo. Its actions are chips (**Run now**, **Edit**,
   **Mute app**…). A red chip at the end of a group removes something: **Uninstall**, **Dismiss**, **Delete with output**.
 - Last, nearest your thumb, a row of icons, each with a word under it, for what every line has: **Copy**, **Fresh**
@@ -390,15 +390,15 @@ What the sheet offers, for example:
 - open, share or copy a link
 - call, message or copy a number
 - app shortcuts, app info, hide, uninstall, open the app in another profile
-- run or edit a script
+- run or edit a plugin
 - dismiss a notification or mute its app
 - copy text
-- delete the line, or a command with all its output (including a script's lines, which can appear later, under other lines)
+- delete the line, or a command with all its output (including a plugin's lines, which can appear later, under other lines)
 
 ### One-handed use
 
 - **Quick actions:** tap the `$` at the start of the prompt. You get everything the header offers, the most used at the bottom, nearest your thumb:
-  settings at the bottom, then notifications, alarms, battery, network, unlocks, apps, widgets, feeds, scripts and lock at the top. They have the header's
+  settings at the bottom, then notifications, alarms, battery, network, unlocks, apps, widgets, feeds, plugins and lock at the top. They have the header's
   icons (battery and network show their current state). You can also set any gesture to open quick actions (`quick`).
   Pause / resume for the work profile and lock / unlock for the private space sit between unlocks and apps.
 - **Swipe a log line:** swipe right to copy it ("Copied" shows above the prompt). Swipe left to delete it (with Undo for a few seconds). With the log first in [Page order](/guides/widgets/#page-order), the two trade places. Deleting a notification's line [dismisses the notification](/guides/notifications/#deleting-a-line-dismisses-its-notification) too, once Undo is gone.
@@ -464,7 +464,7 @@ Settings with `settings`.
 
 ### The pinned header
 
-The pinned header is one line under the header. It shows what's playing and the scripts you pin, such as a live score.
+The pinned header is one line under the header. It shows what's playing and the plugins you pin, such as a live score.
 
 - If there is more than one item, they take turns. Each one shows for 5 seconds (`config header.pinned-seconds`), then the next slides up.
 - Dots at the end show which item is on the screen, for up to 3 items (`config header.pinned-dots`). Tap them to show the next item.
@@ -476,17 +476,17 @@ The pinned header is one line under the header. It shows what's playing and the 
 What it shows:
 
 - **What's playing** comes first. It needs notification access. Tap to play or pause. Tap **⏭** to skip. Long-press for **Next track**, **Previous track** and **Open** the player.
-- **A script you pinned** shows its status line. If the script reports its progress, a bar appears under the line.
-  Tap the line to run the script. Long-press it for Run, Unpin and Edit.
+- **A plugin you pinned** shows its status line. If the plugin reports its progress, a bar appears under the line.
+  Tap the line to run the plugin. Long-press it for Run, Unpin and Edit.
 
-A script never pins itself. Its [status line](/scripting/overview/#status-lines) shows on its card in Scripts and in `status`.
-To show it at the top, pin the script in one of these ways:
+A plugin never pins itself. Its [status line](/scripting/overview/#status-lines) shows on its card in Plugins and in `status`.
+To show it at the top, pin the plugin in one of these ways:
 
 - long-press a line it logged and tap **Pin to top** under its name
-- turn on **Pinned at the top** on its card in Scripts
-- type `script pin cricket` (`script unpin cricket` removes it)
+- turn on **Pinned at the top** on its card in Plugins
+- type `plugin pin cricket` (`plugin unpin cricket` removes it)
 
-Pinned scripts come after what's playing, in the order of their names.
+Pinned plugins come after what's playing, in the order of their names.
 
 ## The key bar
 
@@ -548,4 +548,4 @@ config reset keybar.row1      # back to the default row
 | `Ctrl+L` | clear the screen |
 | `Ctrl+A` / `Ctrl+E` | start / end of line |
 
-The script editor has its own shortcuts. See [Editor](/scripting/editor/).
+The plugin editor has its own shortcuts. See [Editor](/scripting/editor/).

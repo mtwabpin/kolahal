@@ -8,4 +8,4 @@ contact_links:
     about: Ask on Kolahal's Discord server.
   - name: How things work
     url: https://mtwabpin.github.io/kolahal/
-    about: The guide, with every command, setting and the scripting API.
+    about: The guide, with every command, setting and the plugin API.

@@ -33,7 +33,7 @@
 			<div class="sc-file">
 				<label class="sc-name">
 					<span class="sc-label">Name</span>
-					<input type="text" data-name placeholder="script" spellcheck="false" autocomplete="off" />
+					<input type="text" data-name placeholder="plugin" spellcheck="false" autocomplete="off" />
 				</label>
 				<label class="sc-lang">
 					<span class="sc-label">Language</span>
@@ -56,7 +56,7 @@
 						autocomplete="off"
 						autocapitalize="off"
 						aria-label="Code to check"
-						placeholder="Drop a .lua, .js or .agsl file here, or paste a script"></textarea>
+						placeholder="Drop a .lua, .js or .agsl file here, or paste a plugin"></textarea>
 				</div>
 				<p class="sc-drop-hint" aria-hidden="true">Drop the file to check it</p>
 			</div>
@@ -66,7 +66,7 @@
 			<p class="sc-count" role="status" data-count>Nothing to check yet</p>
 			<ol class="sc-log" data-log></ol>
 			<h2 class="sc-heading">What Kolahal reads</h2>
-			<ul class="sc-reads" data-reads><li class="dim">The header's lines, once there is a script</li></ul>
+			<ul class="sc-reads" data-reads><li class="dim">The header's lines, once there is a plugin</li></ul>
 			<h2 class="sc-heading">Not checked here</h2>
 			<ul class="sc-not" data-not></ul>
 		</section>
@@ -572,7 +572,7 @@
 				}
 				if (h.every) out.push(item(`Runs every ${every(h.every)}`));
 				if (h.at.length) out.push(item(`Runs at ${h.at.join(', ')}`));
-				if (!h.command && !h.widget && !h.events.length && !h.every && !h.at.length) out.push(item('Runs when you start it from Scripts'));
+				if (!h.command && !h.widget && !h.events.length && !h.every && !h.at.length) out.push(item('Runs when you start it from Plugins'));
 				for (const o of h.options) out.push(item(`Option: ${o.name}, ${o.choices.length ? o.choices.join(' or ') : o.default || '""'}`));
 				for (const s of h.secrets) out.push(item(`Key: ${s.name}, sent only to ${s.hosts.join(', ')}`));
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
@@ -607,12 +607,12 @@
 			const text = code.value;
 			const lang = langSelect.value;
 			const typed = nameInput.value.trim();
-			const name = typed || 'script';
+			const name = typed || 'plugin';
 			if (!text.trim()) {
 				countOut.textContent = 'Nothing to check yet';
 				countOut.classList.remove('ok', 'bad');
 				log.replaceChildren();
-				reads.replaceChildren(item('The header\'s lines, once there is a script', 'dim'));
+				reads.replaceChildren(item('The header\'s lines, once there is a plugin', 'dim'));
 				drawNot(lang);
 				drawGutter(new Set());
 				return;

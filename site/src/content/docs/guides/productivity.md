@@ -37,7 +37,7 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
 - Open items come first, finished ones after them, struck through.
 - Tap an item to tick or untick it. Long-press it for **Edit** and **Delete**. Delete shows **Undo** for a while.
 - The menu (⋮), at the end of **Add a todo**, has **Delete finished**, as `todo clear` does, with Undo too.
-- The list follows changes made from the prompt, the widget or a script.
+- The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
 
 ## Notes

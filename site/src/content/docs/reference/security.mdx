@@ -8,7 +8,7 @@ import Downloads from '../../../components/Downloads.astro';
 Kolahal is young, and its code is still being reviewed. Treat it as beta software:
 
 - Keep a [backup](/guides/backup/).
-- Give scripts only what they need.
+- Give plugins only what they need.
 - Report anything that looks wrong.
 
 ## What keeps you safe
@@ -17,37 +17,37 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   [Privacy & permissions](/reference/privacy/) lists every request and every permission.
 - **You control permissions.** Everything beyond the basics is optional. Kolahal asks for it the first time you use it.
   Before you turn on notification access, Kolahal explains what it reads, before Display over other apps, what it draws, and before the screen lock's accessibility service, that it only locks the screen. The Play build has no call log at all.
-- **Scripts run separately.** They run in their own process, for at most one minute, with limited memory. A
+- **Plugins run separately.** They run in their own process, for at most one minute, with limited memory. A
   [screen of its own](/scripting/api/#ttyscreenspec) stays after that, for as long as you leave it open, with
-  one second for each thing it does. Even a script stuck in
+  one second for each thing it does. Even a plugin stuck in
   a loop that the engine can't interrupt is stopped.
-- **A script gets only what you allow.**
+- **A plugin gets only what you allow.**
   - It can use your notifications, clipboard, apps, terminal commands, Do Not Disturb and work profile only if it has an
     `@uses` line and you approve it.
   - It can read your todos, notes, reminders, calendar and feeds only in the same way: an `@uses` line for each list,
     and your approval for each. The only thing it can change there is whether a todo is done.
   - It can show a full-screen screen of its own, and see your taps and keys there, only with `@uses tty` and your
-    approval, and only when you start it: never by a timer, an event or another script. Back always closes it.
+    approval, and only when you start it: never by a timer, an event or another plugin. Back always closes it.
   - It gets internet access only if its code uses the internet.
   - It gets a place at the top of home only when you pin it.
-  - Each of these has a switch for each script ([switching access off](/scripting/overview/#switching-access-off)).
-- **A script with internet access can reach your local network.** As with any Android app, internet access includes this phone
-  and your local network. So don't give it to a script you don't trust. On Android 17 and newer, Android itself blocks access
+  - Each of these has a switch for each plugin ([switching access off](/scripting/overview/#switching-access-off)).
+- **A plugin with internet access can reach your local network.** As with any Android app, internet access includes this phone
+  and your local network. So don't give it to a plugin you don't trust. On Android 17 and newer, Android itself blocks access
   to your local network.
-- **A script with internet access and private data is marked.** A script that can read your notifications, clipboard,
+- **A plugin with internet access and private data is marked.** A plugin that can read your notifications, clipboard,
   app list, lists, app usage or the work profile's status, and can also use the internet, could send what it reads off the
   phone. Its sheet, its card and the dialogs that give it access say so, and name what it can read
   ([internet and private data](/scripting/overview/#internet-and-private-data)). It is a warning: nothing is blocked.
-- **Imported scripts start switched off.** A script from a file, a folder or a backup asks for permission before it runs.
+- **Imported plugins start switched off.** A plugin from a file, a folder or a backup asks for permission before it runs.
   If an update asks for more (including internet access), the new access starts off.
-- **Only kolahal-scripts is reviewed.** Get more scripts can also read
-  [sources you add](/scripting/overview/#your-own-scripts-repository). Kolahal doesn't check their scripts, so only add
-  repositories you trust. A script from one still shows what it uses before you install it, and must match the checksum
+- **Only kolahal-scripts is reviewed.** Get more plugins can also read
+  [sources you add](/scripting/overview/#your-own-plugins-repository). Kolahal doesn't check their plugins, so only add
+  repositories you trust. A plugin from one still shows what it uses before you install it, and must match the checksum
   in its list.
-- **A script never holds your keys.** `secrets.get` gives the script a placeholder. The real value goes only to the
+- **A plugin never holds your keys.** `secrets.get` gives the plugin a placeholder. The real value goes only to the
   sites that its `@secret` line names, over https. Values are encrypted with a key kept in Android's
   Keystore, and they are not included in backups ([API keys and other secrets](/scripting/overview/#api-keys-and-other-secrets)).
-- **A script can't act for you.** When you tap its lines, they can't run a command or call a number. A script
+- **A plugin can't act for you.** When you tap its lines, they can't run a command or call a number. A plugin
   can't run commands that change things (`clear`, `uninstall`, `config` and similar).
 
 ## Checking a download
@@ -86,7 +86,7 @@ repository's **Security** tab). Include:
 
 - the version and build (`fetch` shows them), the phone and its Android version
 - what someone could do with the problem
-- how to make it happen: the steps, or a small script that shows it
+- how to make it happen: the steps, or a small plugin that shows it
 
 We reply there, fix the problem in a release and mention the fix in the release notes. Tell us if you'd like credit.
 Only the latest release gets fixes.
@@ -96,7 +96,7 @@ If a report is only a tool's output and nobody reproduced it, we close it withou
 
 ### What's in scope
 
-- A way around a script's limits or switches. For example, a script reaches data, the network or commands it wasn't
+- A way around a plugin's limits or switches. For example, a plugin reaches data, the network or commands it wasn't
   allowed, or a secret goes somewhere its `@secret` line doesn't name.
 - Anything that sends your data off the phone, or to another app, without you asking.
 - Problems with the release builds or their signing.
@@ -106,4 +106,4 @@ Out of scope:
 - a rooted phone
 - someone holding your unlocked phone
 - bugs in Android itself
-- scripts doing what you allowed them to do
+- plugins doing what you allowed them to do

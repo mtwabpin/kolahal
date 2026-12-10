@@ -8,8 +8,8 @@ import Downloads from '../../../components/Downloads.astro';
 Kolahal has no account, no analytics, no ads and no crash reporting service. A
 [crash report](#crash-reports) stays on your phone until you share it.
 
-Kolahal uses these libraries: AndroidX, Jetpack Compose, WorkManager, OkHttp and the two script engines (LuaJava and quickjs-kt).
-Your log, settings, scripts, feeds and notifications are stored in the app's private storage on the phone.
+Kolahal uses these libraries: AndroidX, Jetpack Compose, WorkManager, OkHttp and the two plugin engines (LuaJava and quickjs-kt).
+Your log, settings, plugins, feeds and notifications are stored in the app's private storage on the phone.
 
 The [text editor](/guides/text-editor/) opens only the files you pick, or that another app hands to it. Kolahal has no
 storage permission. The editor keeps your unsaved text, and the names of the files you opened lately, in the same
@@ -19,19 +19,19 @@ private storage. Android's cloud backup leaves both out.
 
 Kolahal itself makes network requests in exactly six cases:
 
-1. **Scripts** that you write or install. They make requests through `http.*` and `rss.*`. If a log line links to an image (`image`),
-   the home screen downloads the image when the line appears. If a script's [widget](/scripting/api/#widgets) is a picture
+1. **Plugins** that you write or install. They make requests through `http.*` and `rss.*`. If a log line links to an image (`image`),
+   the home screen downloads the image when the line appears. If a plugin's [widget](/scripting/api/#widgets) is a picture
    (`@widget image`), or a row of its list has a picture, the home screen downloads the picture when the widgets page
    comes into view.
-   - Scripts connect only to the URLs in their code.
-   - The [library scripts](/scripting/library/) use wttr.in, Open-Meteo (`api.open-meteo.com`,
+   - Plugins connect only to the URLs in their code.
+   - The [library plugins](/scripting/library/) use wttr.in, Open-Meteo (`api.open-meteo.com`,
      `geocoding-api.open-meteo.com`, `air-quality-api.open-meteo.com`), `api.waqi.info`, CoinGecko, open.er-api.com,
      api.ipify.org, Wikipedia, Wiktionary (`en.wiktionary.org`), xkcd.com, ZenQuotes, GitHub (`github.com`,
      `api.github.com`), hnrss.org, `lobste.rs` and ESPN (`site.api.espn.com`, `site.web.api.espn.com`). Their pictures
      come from the hosts these services name, and their lines can link to other pages, such as `aqicn.org`, which open
      in your browser.
-   - Requests send the `User-Agent` `Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)`, unless the script sets its own.
-   - A script has internet access only if its code makes requests, puts links on its lines or runs commands. You can switch
+   - Requests send the `User-Agent` `Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)`, unless the plugin sets its own.
+   - A plugin has internet access only if its code makes requests, puts links on its lines or runs commands. You can switch
      it off ([switching access off](/scripting/overview/#switching-access-off)).
 2. **Feeds** you subscribe to: one request for each feed when it is due.
    - The Feeds window (`gui feeds`) shows the items' pictures a feed names, and the Feeds tab's list
@@ -41,11 +41,11 @@ Kolahal itself makes network requests in exactly six cases:
      for new items download no pictures.
 3. **Currency conversion** with `= 100 usd in eur`: a request to open.er-api.com for the base
    currency. The result is cached for six hours.
-4. **Getting scripts and shaders**: when you open Get more scripts or Get more shaders, refresh it, or run `script get`
-   or `shader get`, Kolahal downloads the list of shared scripts and shaders from mtwabpin.github.io and from each
-   [source you added](/scripting/overview/#your-own-scripts-repository) (and keeps each for an hour).
+4. **Getting plugins and shaders**: when you open Get more plugins or Get more shaders, refresh it, or run `plugin get`
+   or `shader get`, Kolahal downloads the list of shared plugins and shaders from mtwabpin.github.io and from each
+   [source you added](/scripting/overview/#your-own-plugins-repository) (and keeps each for an hour).
    It asks each for the list of its own version first, and for the general list when there is none.
-   It also downloads the file of a script or shader you look at or install.
+   It also downloads the file of a plugin or shader you look at or install.
 5. **Updates**, in the full build only, and only when you run them. `update` asks GitHub for the
    latest release, and `update install` downloads its APK from GitHub. Nothing checks in the background.
 6. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to
@@ -63,7 +63,7 @@ The [Assistant](/guides/assistant/) is in the full build only, and off until you
 - **What is sent:** your question, the conversation so far (your questions, the answers, and the buttons you tapped
   in an answer), your custom instructions, and the instructions Kolahal gives the model about the answer's form.
   Nothing else from the phone is in the request: not the log, notifications, apps, files, your lists or anything a
-  script wrote.
+  plugin wrote.
 - **Where it goes:** only to the service you chose, over https:
 
   | Service | Host | The key goes in |
@@ -74,7 +74,7 @@ The [Assistant](/guides/assistant/) is in the full build only, and off until you
 
   A key is never in the address, and never goes to another service's host. Each service handles what you send under
   its own terms. Kolahal asks OpenAI not to keep the conversation (`store: false`).
-- **Your API keys** are encrypted with a key kept in Android's Keystore, as scripts' [secrets](/scripting/overview/#api-keys-and-other-secrets) are, and each
+- **Your API keys** are encrypted with a key kept in Android's Keystore, as plugins' [secrets](/scripting/overview/#api-keys-and-other-secrets) are, and each
   is saved for its own service's host. They are never shown again, never logged, and never in a backup.
 - **Conversations** are kept in the app's private storage, the newest 50, while **Keep history** is on. They aren't
   in Kolahal's backup file or in Android's cloud backup. **Delete all conversations** removes them.
@@ -91,7 +91,7 @@ If Kolahal stops unexpectedly, it keeps a report on the phone. The report has:
 - the error with its stack trace (the code that was running)
 
 On Android 11 and newer, the report also notes when Kolahal froze ("not responding") or crashed inside native code, such as the
-script engines. This comes from what Android recorded.
+plugin engines. This comes from what Android recorded.
 
 On Android 12 and newer, a native crash's report also has Android's abort message, its short note on the cause
 (such as "null pointer dereference") with the memory address involved, and the stack of the thread that crashed:
@@ -127,7 +127,7 @@ header: `scrambled`, first on its left. So it shows only while the header is on 
 While it is on:
 
 - every line of the log keeps its length, its colors, its styles and its place, but each letter and digit is
-  replaced, in every script, with its accents and vowel signs, and each emoji is another one. A table, a bar or
+  replaced, in every plugin, with its accents and vowel signs, and each emoji is another one. A table, a bar or
   a button stays where it is, with its words scrambled. The replacements are new each time you turn it on, and
   don't come from your text.
   In the gui style, the lines scramble and settle as in `decode` when the log scrolls and when a line comes.
@@ -140,7 +140,7 @@ While it is on:
   scrambled words. The suggestions show no app icons.
 - it stays on when Kolahal restarts.
 
-It doesn't change what is stored: the log, searches, scripts, backups and what scripts read stay as they are. A
+It doesn't change what is stored: the log, searches, plugins, backups and what plugins read stay as they are. A
 tap, a swipe or a long press works on the real line, and a copy is marked so that Android's clipboard preview
 hides it. A tap that puts a line in the prompt, and **Edit in prompt**, show its real text there.
 
@@ -148,7 +148,7 @@ Some things stay readable:
 
 - the prompt, what you type and what ↑ recalls into it, and the suggestions for commands, aliases and settings;
 - the header's time, date, alarm, battery and counts, and the hints and bands around the log;
-- the app selector, the widgets page, the app list and every other screen, such as Settings and the script
+- the app selector, the widgets page, the app list and every other screen, such as Settings and the plugin
   manager;
 - notifications in Android's own shade, the share sheet, and anything another app shows.
 
@@ -158,10 +158,10 @@ And a recording still shows:
 - punctuation and symbols as they are, so the form of an amount, a phone number, an address or a link, though
   none of its letters or digits;
 - the form of a time and a date;
-- which script a line is in, and how many emoji it has;
+- which plugin a line is in, and how many emoji it has;
 - which lines are notifications, calls or errors, their order, and when they come;
 - which lines a search finds for what you type;
-- the screens over home, such as `tty top`, and what a script draws with `tty.screen`;
+- the screens over home, such as `tty top`, and what a plugin draws with `tty.screen`;
 - with `keyboard.suggestions` on, the keyboard's own suggestions.
 
 ## Permissions
@@ -189,26 +189,26 @@ Permissions declared in the manifest:
 
 | Permission | Why |
 | --- | --- |
-| `INTERNET` | scripts, feeds and currency rates (see above) |
+| `INTERNET` | plugins, feeds and currency rates (see above) |
 | `ACCESS_NETWORK_STATE` | the network item in the header and `device.network()` |
 | `READ_CONTACTS` | `call`, `sms` and `contacts` find people by name. Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `READ_CALL_LOG` | calls in the log, and `calls`. Kolahal asks the first time you use them. Optional. Not in the Play build |
 | `REQUEST_INSTALL_PACKAGES` | `update install` passes the new version to Android's installer. Android asks you to allow it the first time, and the installer asks before it installs. Optional. Not in the Play build |
-| `READ_CALENDAR` | `agenda` lists upcoming events, and the Agenda widget shows them. A script with `@uses calendar` that you allow can read the events of the next days. Kolahal asks the first time you use `agenda`, or when you tap the widget. A script can't ask. Optional. Kolahal itself sends nothing of it anywhere |
+| `READ_CALENDAR` | `agenda` lists upcoming events, and the Agenda widget shows them. A plugin with `@uses calendar` that you allow can read the events of the next days. Kolahal asks the first time you use `agenda`, or when you tap the widget. A plugin can't ask. Optional. Kolahal itself sends nothing of it anywhere |
 | `SET_ALARM` | `timer` and `alarm` pass the timer or alarm to your clock app |
-| `SCHEDULE_EXACT_ALARM` | `remind` and scripts' daily times run on time. Android 12 and newer lets you turn it off. Then they can be up to an hour late |
-| `RECEIVE_BOOT_COMPLETED` | pending reminders and scripts' daily times are set again after a restart |
-| `FOREGROUND_SERVICE` | a script runs at its daily time in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
-| `POST_NOTIFICATIONS` | notifications from scripts and feeds. Android 13 and newer asks for this when the app runs |
+| `SCHEDULE_EXACT_ALARM` | `remind` and plugins' daily times run on time. Android 12 and newer lets you turn it off. Then they can be up to an hour late |
+| `RECEIVE_BOOT_COMPLETED` | pending reminders and plugins' daily times are set again after a restart |
+| `FOREGROUND_SERVICE` | a plugin runs at its daily time in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
+| `POST_NOTIFICATIONS` | notifications from plugins and feeds. Android 13 and newer asks for this when the app runs |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
 | `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
 | `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it |
 | `PACKAGE_USAGE_STATS` | Usage Access, which you grant in Settings: accurate unlock counts, `usage` screen time, the screen time that [shaders can follow](/scripting/shaders/#values-to-follow) and `tty top` |
-| `ACCESS_NOTIFICATION_POLICY` | lists Kolahal on the Do Not Disturb access page, for `dnd`, `ring silent` and scripts with `@uses dnd`. You still have to grant it |
+| `ACCESS_NOTIFICATION_POLICY` | lists Kolahal on the Do Not Disturb access page, for `dnd`, `ring silent` and plugins with `@uses dnd`. You still have to grant it |
 | `WRITE_SETTINGS` | "Modify system settings", which you grant in Settings: `brightness`, `rotate`, `screen-timeout` |
 | `SYSTEM_ALERT_WINDOW` | "Display over other apps", which you grant in Settings: a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front when a notification has one of its words. Its window takes no touches, and Kolahal reads nothing of the app under it. Optional, and off until you turn it on. Android Go and other low-memory phones can't allow it |
 | `ACCESS_WIFI_STATE` | whether Wi-Fi is on, for `toggles` |
-| `WAKE_LOCK` | keeps the phone awake while a script runs at its daily time. Android's work scheduler also uses it |
+| `WAKE_LOCK` | keeps the phone awake while a plugin runs at its daily time. Android's work scheduler also uses it |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | added by AndroidX, private to Kolahal. It stops other apps from receiving Kolahal's own broadcasts |
 | `USE_BIOMETRIC` | the [2FA codes](/guides/two-factor-codes/#the-unlock) open with your fingerprint or the screen lock, in Android's own prompt. Kolahal never sees your fingerprint |
 | `ACCESS_HIDDEN_PROFILES` | lets the default launcher see the private space (Android 15 and newer) |
@@ -240,11 +240,11 @@ These are off until you turn them on, usually from the [setup checklist](/gettin
 | Default home app | opens when you press Home; app shortcuts, pausing and resuming profiles, private space | works as a normal app |
 | Usage access | accurate unlock counts, `usage`, the screen time that shaders follow, `tty top` | unlocks are counted only while the launcher runs; no `usage`, and a shader that follows screen time stays at its own setting |
 | Notification access | notifications in the log, `notifs`, `notifications.recent()`, `media` and the header's now-playing line (reading media sessions), and the words that play a [one-off shader](/scripting/shaders/#one-off-shaders) | none of these |
-| Do Not Disturb access | `dnd`, `ring silent`, scripts with `@uses dnd` | those commands print a line you can tap to grant it; scripts can't change Do Not Disturb |
+| Do Not Disturb access | `dnd`, `ring silent`, plugins with `@uses dnd` | those commands print a line you can tap to grant it; plugins can't change Do Not Disturb |
 | Modify system settings | `brightness`, `rotate`, `screen-timeout` | those commands print a line you can tap to grant it |
 | Display over other apps (Android 13+) | a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front when a notification has one of its words | the shader waits for home |
 | Accessibility service **Kolahal screen lock** | double-tap and `lock` lock the screen. It can't read window content, receives no events, and collects and sends nothing | no lock gesture |
-| Alarms & reminders (Android 12+) | `remind` and scripts' daily times run on the minute | up to an hour late; a script can't pause the work profile at night |
+| Alarms & reminders (Android 12+) | `remind` and plugins' daily times run on the minute | up to an hour late; a plugin can't pause the work profile at night |
 | Unrestricted battery | timers and feeds run on time | Android may delay them |
 
 **Notification access.** Before Android's Notification access screen opens (from `allow read-notifications` or Setup), Kolahal explains
@@ -253,12 +253,12 @@ what it reads and why. It opens the screen only if you tap **Allow**.
 Notification text that Kolahal reads stays on the device:
 
 - It goes into the log and into a list in memory.
-- Kolahal keeps a copy of the 50 most recent notifications, so scripts can call `notifications.recent()`.
-- Only scripts that ask for it with `@uses notifications`, and that you allow, can read them. They never get the private space's notifications.
+- Kolahal keeps a copy of the 50 most recent notifications, so plugins can call `notifications.recent()`.
+- Only plugins that ask for it with `@uses notifications`, and that you allow, can read them. They never get the private space's notifications.
 
-A script could send what it reads somewhere else. So install only scripts you trust, and read the code of scripts you get from
-other people. For this reason, scripts imported from a file or a backup start switched off. Each script's access switches can
-take away what it may read. When a script has internet access together with access to private data, its sheet and its card
+A plugin could send what it reads somewhere else. So install only plugins you trust, and read the code of plugins you get from
+other people. For this reason, plugins imported from a file or a backup start switched off. Each plugin's access switches can
+take away what it may read. When a plugin has internet access together with access to private data, its sheet and its card
 say so ([internet and private data](/scripting/overview/#internet-and-private-data)).
 
 **The screen lock.** Before Android's accessibility settings open (from `allow lock`, Setup or the tour), Kolahal says
@@ -266,11 +266,11 @@ that the service only locks the screen when you ask, that Android lets an app lo
 doesn't read the screen, what you type or other apps, or collect or send anything. It opens the settings only if you tap
 **Allow**. The service is in both builds; it isn't marked as an accessibility tool.
 
-**Your lists.** A script can read your todos, notes, reminders, calendar events and unread feed items
+**Your lists.** A plugin can read your todos, notes, reminders, calendar events and unread feed items
 ([your lists](/scripting/api/#your-lists)). It can read a list only if it asks for that list with an `@uses` line and you
-allow it. Each list has a switch of its own, and each is off until you allow it. The same care applies: a script that also
+allow it. Each list has a switch of its own, and each is off until you allow it. The same care applies: a plugin that also
 has internet access could send what it reads.
 
-**Secrets.** API keys you set for scripts ([secrets](/scripting/overview/#api-keys-and-other-secrets)) are
+**Secrets.** API keys you set for plugins ([secrets](/scripting/overview/#api-keys-and-other-secrets)) are
 encrypted with a key kept in Android's Keystore. They leave the phone only in requests to the sites that their `@secret` line
-names, over https. The script itself holds only a placeholder. Secrets are not in backups, exported scripts or the log.
+names, over https. The plugin itself holds only a placeholder. Secrets are not in backups, exported plugins or the log.

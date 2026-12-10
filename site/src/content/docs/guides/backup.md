@@ -1,6 +1,6 @@
 ---
 title: Backup & restore
-description: Back up everything to one JSON file — settings, apps, scripts, todos, notes, reminders, feeds and the log — or sync scripts with a folder.
+description: Back up everything to one JSON file — settings, apps, plugins, todos, notes, reminders, feeds and the log — or sync plugins with a folder.
 ---
 
 You can keep your setup safe, or move it to another phone, in four ways.
@@ -15,14 +15,14 @@ the system file picker. The file contains:
 - the font you imported with `font import`
 - aliases
 - hidden apps, custom labels and pinned favorites
-- every script with its code, timers, notification flag and on/off state
+- every plugin with its code, timers, notification flag and on/off state
 - your own [shaders](/scripting/shaders/), and where the installed ones came from
 - the widgets you placed, with their pages, sizes, looks, colors and shapes ([Backups](/guides/widgets/#backups))
-- the [sources you added](/scripting/overview/#your-own-scripts-repository) to Get more scripts (their addresses only)
+- the [sources you added](/scripting/overview/#your-own-plugins-repository) to Get more plugins (their addresses only)
 - **everything else** under `data`:
   - todos, notes and reminders
   - feed subscriptions, with their items and read state
-  - each script's `store` values
+  - each plugin's `store` values
   - the whole log and ↑ history
   - app launch history and unlock history
   - notification and trigger settings
@@ -44,16 +44,16 @@ When you import a file:
 
 - The `data` section **replaces** what is on the phone: todos, notes, reminders, feeds, the log and so on.
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
-- Script stores are matched to their script by name.
+- Plugin stores are matched to their plugin by name.
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
 - Older backups without a `data` section still import as before.
 - Unknown or invalid settings are skipped and listed.
 - Aliases with the same name as a built-in command are skipped.
-- **New scripts are imported switched off.** This lets you review them before they run on a timer.
-- A script that already exists (same name and language) keeps its `enabled` flag only if its code
+- **New plugins are imported switched off.** This lets you review them before they run on a timer.
+- A plugin that already exists (same name and language) keeps its `enabled` flag only if its code
   hasn't changed. If its code changed, it is also imported switched off.
-- Scripts with the same name as a built-in command are skipped.
-- A script with the same name as an existing script but a different language is skipped.
+- Plugins with the same name as a built-in command are skipped.
+- A plugin with the same name as an existing plugin but a different language is skipped.
 - Restored log lines keep their text. When you tap them, they can't run commands, open app shortcuts
   or screens, or dial a number. They keep only web, map and store links.
 - Restored feed items keep only web links.
@@ -66,7 +66,7 @@ When you import a file:
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button
   of that widget runs its command at one tap.
-- Sources of Get more scripts that the phone doesn't have yet are added after its own, and listed
+- Sources of Get more plugins that the phone doesn't have yet are added after its own, and listed
   for you to check. Sources already on the phone stay.
 - Timer intervals under 15 minutes are raised to 15, because that is Android's minimum.
 
@@ -74,7 +74,7 @@ Hidden apps and labels are saved per component and profile. They only carry over
 
 Some things can't move between phones, so they are not in the file:
 
-- the folder you picked with `script dir` (you must grant this storage permission again)
+- the folder you picked with `plugin dir` (you must grant this storage permission again)
 - the live ids of home-screen widgets (the widgets are listed, so you can add them again)
 
 Some things always stay on the phone:
@@ -84,8 +84,8 @@ Some things always stay on the phone:
 - the `call` and `sms` lines you type
 - your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
 - a private space's lines, and its apps' pins, labels, hidden flags and launch history
-- responses that scripts have cached
-- the copy of recent notifications kept for scripts
+- responses that plugins have cached
+- the copy of recent notifications kept for plugins
 - this phone's record of its calls and apps (a restore keeps the new phone's record, so it doesn't log every app as installed)
 
 The file can still contain private things, such as notes and the rest of the log. Keep it somewhere safe.
@@ -117,38 +117,38 @@ folder your cloud drive app syncs, or a memory card.
 ## Moving to a new phone
 
 On Android 12 and newer, Android can transfer your data from your old phone to the new one, over a cable or Wi-Fi.
-This carries your settings and everything else: scripts, todos, notes, reminders, feeds and the log.
+This carries your settings and everything else: plugins, todos, notes, reminders, feeds and the log.
 
-Script secrets don't work on the new phone, because only the old phone's Keystore can read them. Set them again.
+Plugin secrets don't work on the new phone, because only the old phone's Keystore can read them. Set them again.
 
 Android's cloud backup carries only your settings. For everything else, use the backup file.
 
-## Single script files
+## Single plugin files
 
-To import scripts from files:
+To import plugins from files:
 
-1. Open the script manager (`scripts`).
-2. Tap **Add script → Import a file**.
+1. Open the plugin manager (`gui plugins`).
+2. Tap **Add plugin → Import a file**.
 3. Pick one or more files in the file manager.
 
-The file name becomes the script name. If you import a file with the same name again, it updates the script.
-Imported scripts are switched off. Review the script, then turn it on with its switch or with `script on <name>`.
+The file name becomes the plugin name. If you import a file with the same name again, it updates the plugin.
+Imported plugins are switched off. Review the plugin, then turn it on with its switch or with `plugin on <name>`.
 
-To save a script as a file, tap the script and use **Export** in its sheet.
+To save a plugin as a file, tap the plugin and use **Export** in its sheet.
 
 ## Folder sync
 
 ```sh
-script dir       # pick a folder (any Storage Access Framework location)
-script export    # write every script plus kolahal.json (timers and flags) there
-script import    # read them back: new scripts are created, changed ones updated
+plugin dir       # pick a folder (any Storage Access Framework location)
+plugin export    # write every plugin plus kolahal.json (timers and flags) there
+plugin import    # read them back: new plugins are created, changed ones updated
 ```
 
 On import, `kolahal.json` sets the timers and flags it lists. This replaces any changes you made to them since the export.
-If a script changed but `kolahal.json` doesn't list it, the script keeps your timers and flags. The exception is when its `@every` or `@at` line changed.
+If a plugin changed but `kolahal.json` doesn't list it, the plugin keeps your timers and flags. The exception is when its `@every` or `@at` line changed.
 
-Folder sync is useful if you keep scripts in a synced folder or in a git repository on your computer.
+Folder sync is useful if you keep plugins in a synced folder or in a git repository on your computer.
 
-- An export deletes only the files of scripts you deleted on this phone since its last export.
+- An export deletes only the files of plugins you deleted on this phone since its last export.
   It never deletes files that another phone put there.
-- Scripts from a backup or from the folder are imported switched off, like scripts from any file.
+- Plugins from a backup or from the folder are imported switched off, like plugins from any file.

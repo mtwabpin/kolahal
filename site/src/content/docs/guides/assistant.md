@@ -117,7 +117,7 @@ Conversations stay on this phone. They aren't in Kolahal's backup file or in And
 ## What is sent
 
 Your questions, the conversation so far and your custom instructions go to the service you chose, with your own
-API key. Nothing else from the phone is sent: not the log, notifications, apps, files or anything a script wrote.
+API key. Nothing else from the phone is sent: not the log, notifications, apps, files or anything a plugin wrote.
 
-Each key is kept sealed on the phone, the same way as scripts' secrets, and is sent only to its own service.
+Each key is kept sealed on the phone, the same way as plugins' secrets, and is sent only to its own service.
 It is never in a backup. See [Privacy & permissions](/reference/privacy/#the-assistant).

@@ -1,11 +1,11 @@
 ---
 title: Examples
-description: Complete scripts to copy, from a battery logger to an uptime checker and command scripts.
+description: Complete plugins to copy, from a battery logger to an uptime checker and command plugins.
 ---
 
-Each example is a complete script. To use one:
+Each example is a complete plugin. To use one:
 
-1. Create a script with `script new <name>` (add `.js` for JavaScript).
+1. Create a plugin with `plugin new <name>` (add `.js` for JavaScript).
 2. Paste the code into the editor.
 3. Save with `Ctrl+S` or **Save**.
 
@@ -14,7 +14,7 @@ Each example is a complete script. To use one:
 Records the battery level on each run. Its status line shows the change since the last run.
 
 ```lua
--- batterylog.lua — run with: script every batterylog 30m
+-- batterylog.lua — run with: plugin every batterylog 30m
 -- @desc Battery level history
 
 local b = device.battery()
@@ -39,7 +39,7 @@ end
 Checks several sites at the same time. It notifies you only when a site goes down or comes back up.
 
 ```js
-// uptime.js — script every uptime 15m · script notify uptime on
+// uptime.js — plugin every uptime 15m · plugin notify uptime on
 // @desc Site uptime checker
 
 const SITES = ["https://example.com", "https://github.com", "https://lwn.net"];
@@ -129,7 +129,7 @@ Runs at 07:30. It sends one notification with the weather and the number of wait
 notifications.
 
 ```lua
--- morning.lua — script at morning 07:30 · script notify morning on
+-- morning.lua — plugin at morning 07:30 · plugin notify morning on
 -- @desc Morning summary
 -- @uses notifications
 
@@ -151,9 +151,9 @@ notify("Good morning", summary)
 
 ## Morning routine (Lua, command driving the launcher)
 
-`launcher.run` works only when the script starts from the prompt, so it suits command scripts.
-Commands that change settings or data (`work`, `notifs`, `clear`, `script` and similar) must be
-typed by you. A script can't run them.
+`launcher.run` works only when the plugin starts from the prompt, so it suits command plugins.
+Commands that change settings or data (`work`, `notifs`, `clear`, `plugin` and similar) must be
+typed by you. A plugin can't run them.
 
 ```lua
 -- routine.lua

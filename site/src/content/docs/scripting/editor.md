@@ -1,72 +1,72 @@
 ---
 title: Editor
-description: The built-in script editor, its symbol bar and keyboard shortcuts.
+description: The built-in plugin editor, its symbol bar and keyboard shortcuts.
 ---
 
 There are three ways to open the editor:
 
-- run `script edit <name>`,
-- tap **Edit** in a script's sheet in the script manager,
-- tap a script error.
+- run `plugin edit <name>`,
+- tap **Edit** in a plugin's sheet in the plugin manager,
+- tap a plugin error.
 
 The editor is a monospace text area with line numbers. It colors Lua and JavaScript code lightly,
-in the terminal theme. [Parts of the app](/getting-started/parts/#script-editor) shows each part of
+in the terminal theme. [Parts of the app](/getting-started/parts/#plugin-editor) shows each part of
 it, numbered.
 
 A [shader's code](/scripting/shaders/#editing-one) opens in the same editor, with **Save** as the
 floating button and **Close** at the top.
 
-Each script opens in a window of its own, with a card in Recents named after its file (`clock.lua`):
+Each plugin opens in a window of its own, with a card in Recents named after its file (`clock.lua`):
 
 - Home closes nothing. Recents, the quick switch and split screen go between the editor, home, Notes and
-  other scripts' editors.
-- Opening the same script again brings its window back as you left it. From an error, the cursor goes
-  to the line that failed. Another script opens another window.
+  other plugins' editors.
+- Opening the same plugin again brings its window back as you left it. From an error, the cursor goes
+  to the line that failed. Another plugin opens another window.
 - Back, `Esc` and **Close** save your changes, then close the window and its card.
 
 - The title shows `name.lua`, with `*` while there are unsaved changes.
 - Next to the title are icon buttons: **Find** (magnifier), **API reference** (question mark),
   **Save** and **Close** (×). TalkBack reads each button's name.
 - **Run** (play) is the floating button at the bottom right of the code. It saves first, then runs
-  the script. It stays above the run's output, the find bar and the symbol bar, and while the
+  the plugin. It stays above the run's output, the find bar and the symbol bar, and while the
   keyboard is up it shows its icon only. The code scrolls past it, so the last lines can be read
   and the line you type on stays above it.
 - A long press on **Run** (or `Ctrl+Shift+R`) opens **Run with**. Type words in **Arguments**: the
-  script gets them in [`args`](/scripting/api/#args-and-argline), as when it runs as a command. If
-  the script has [`@on`](/scripting/overview/#event-triggers) or `@at` lines, you can also pick an
+  plugin gets them in [`args`](/scripting/api/#args-and-argline), as when it runs as a command. If
+  the plugin has [`@on`](/scripting/overview/#event-triggers) or `@at` lines, you can also pick an
   event under **Simulate event**, with sample values (a charger at 64%, a message from Alice).
-  A command, or a script with `@on` or `@at`, also has **Run with…** on its sheet (Scripts → tap
-  the script).
+  A command, or a plugin with `@on` or `@at`, also has **Run with…** on its sheet (Plugins → tap
+  the plugin).
 - A message line above the symbol bar shows what a button did:
   - **Saved** (or **No changes to save**),
   - **Saved · running…**, then the run's result (`Ran in 812ms · 3 lines below`). After a plain
-    run of a command, or of a script with `@on` or `@at`, it adds **Long-press Run for arguments or
+    run of a command, or of a plugin with `@on` or `@at`, it adds **Long-press Run for arguments or
     an event**,
   - how many replacements **Replace all** made.
 
   A failed run stays there in red, as `Line 13: attempt to …`. Tap it to go to that line. Tap any
   other message to close it.
 - A run's output appears under the code, and also in the log. Errors are red. The output stays
-  until you tap **✕** or run the script again.
-- Saving also tells you what else changed. A new or changed `@every` or `@at` line sets the script's
+  until you tap **✕** or run the plugin again.
+- Saving also tells you what else changed. A new or changed `@every` or `@at` line sets the plugin's
   timers (`Saved · runs every 1h`). Removing the line removes the timers it set.
 - Saving also marks likely mistakes in red, with the line number. Tap it to go there. It finds:
   - a name the API doesn't have (`http.gte`, with the hint `http.get?`),
-  - a call that needs a `@uses` line the script doesn't have (`clipboard.get`),
+  - a call that needs a `@uses` line the plugin doesn't have (`clipboard.get`),
   - `@` lines Kolahal doesn't know or can't read (`@evrey`, `@at 25:00`, `@on unlok`).
 
-  The script is saved in every case.
+  The plugin is saved in every case.
 - When you open the editor from an error, it selects the line that failed and highlights it for a
   few seconds.
 - Your changes are saved when you close the editor, press Back or switch to another app. If you
   close with unsaved changes, the log shows `Saved name.lua`.
-- If the script changes elsewhere while its editor is open (a `script` command, the script folder
+- If the plugin changes elsewhere while its editor is open (a `plugin` command, the plugin folder
   read again, an update), the editor shows it as it is now when you have no unsaved changes. With
   unsaved changes, it says so, and **Save** asks first: **Overwrite** with your text, or **Reload**
-  the script as it is now. After a reload, undo brings your text back.
-- If the script is deleted while its editor is open, your text stays in the window until you close
+  the plugin as it is now. After a reload, undo brings your text back.
+- If the plugin is deleted while its editor is open, your text stays in the window until you close
   it. Closing then offers to copy the text.
-- A script that draws a [screen of its own](/scripting/api/#screens) shows it over home: **Run**
+- A plugin that draws a [screen of its own](/scripting/api/#screens) shows it over home: **Run**
   brings home to the front. The editor stays in Recents.
 
 ## Symbol bar
@@ -118,7 +118,7 @@ details and examples.
 ## Reference
 
 **API reference** (the question mark in the top bar) opens the reference: a page over the code,
-for the script's language. **Back** returns to the script, with the text and the cursor as they
+for the plugin's language. **Back** returns to the plugin, with the text and the cursor as they
 were.
 
 At the top is one search field, then a tab for each part:
@@ -127,9 +127,9 @@ At the top is one search field, then a tab for each part:
   own line, and the functions outside a namespace (`log`, `print`, `args`) under **Globals**. The
   chips above the list show one group; **All** shows them all. Each `fmt` function also shows what
   it makes, as the log draws it: a bold word for `fmt.bold`, a row of tags for `fmt.tag`.
-- **Directives** lists every `@` line a script can start with:
-  [`@command`](/scripting/overview/#command-scripts), `@desc`, `@on`, `@uses`, `@every` and the
-  others, as in [describing a script](/scripting/overview/#describing-a-script). The language's
+- **Directives** lists every `@` line a plugin can start with:
+  [`@command`](/scripting/overview/#command-plugins), `@desc`, `@on`, `@uses`, `@every` and the
+  others, as in [describing a plugin](/scripting/overview/#describing-a-plugin). The language's
   keywords are at the end.
 - **Widgets** has a row for each kind of [widget](/scripting/api/#widgets) card, with a small
   picture of it.
@@ -143,7 +143,7 @@ comment line, above the cursor's line. An icon's name goes in quotes, unless the
 after a quote. Long-press a Material Symbols icon to insert its filled form, such as `"rocket_launch.fill"`.
 
 Tap a widget or log example to open it. Its view shows the card or the lines as Kolahal draws
-them, then its code in the script's language: the same examples as the scripting guide.
+them, then its code in the plugin's language: the same examples as the plugins guide.
 
 - **Example** picks the guide's example or a variant of it: more rows or switches, another style.
   Only kinds with variants have it.
@@ -155,7 +155,7 @@ them, then its code in the script's language: the same examples as the scripting
   your home has. Changing it here doesn't change `home.style`; the other log examples, and the
   small previews in the list, follow it until the reference closes.
 - **Copy** puts the code on the clipboard. **Insert** puts it in at the cursor, on lines of its
-  own, and returns to the script. Both take the code of what you chose.
+  own, and returns to the plugin. Both take the code of what you chose.
 
 The card and the lines only show: a tap on one of their buttons or links does nothing. TalkBack
 reads a card as its description.
@@ -165,14 +165,14 @@ icon names. The results come in groups by tab, with how many each has, and the w
 marked. A tap on a result does what it does in its tab. **Back** from an example opened there
 returns to the results; clearing the search returns to the tabs.
 
-The `api` command opens the same reference from the prompt, without a script: `api` for Lua, `api js`
+The `api` command opens the same reference from the prompt, without a plugin: `api` for Lua, `api js`
 for JavaScript. There a tap copies what it would insert, and an example's view has **Copy** alone.
 
 
 ## Editing elsewhere
 
-For longer scripts, you may prefer a computer. You can:
+For longer plugins, you may prefer a computer. You can:
 
-- export a script as a file,
-- sync a folder (`script dir`, `script export`, `script import`),
+- export a plugin as a file,
+- sync a folder (`plugin dir`, `plugin export`, `plugin import`),
 - edit the [backup file](/guides/backup/) directly.

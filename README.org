@@ -1,13 +1,13 @@
 #+TITLE: Kolahal 
 #+CAPTION: Kolahal logo
 [[file:site/public/favicon.svg]]
-#+SUBTITLE: A touch optimized terminal style launcher for Android, extensible with scripts and shaders
+#+SUBTITLE: A touch optimized terminal style launcher for Android, extensible with plugins and shaders
 
 Kolahal (=com.mtwabpin.kolahal=) is a touch optimized terminal style launcher for Android 9 and newer.
 Slide a thumb along the edge of the screen to any app, or type a few letters and press Enter to open an
 app or run a command; every command and its output is kept in a log you can tap, swipe and
 long-press. It reads RSS and Atom feeds, keeps todos, notes and reminders, shows widgets, draws
-shaders behind the log or as the wallpaper, controls media and the device, runs your own scripts in
+shaders behind the log or as the wallpaper, controls media and the device, runs your own plugins in
 *Lua 5.4* or *JavaScript (QuickJS)*, and works with the work profile and private space.
 
 #+begin_quote
@@ -35,7 +35,7 @@ The user guide is at [[https://mtwabpin.github.io/kolahal/][mtwabpin.github.io/k
   [[https://mtwabpin.github.io/kolahal/guides/people/][People]] · [[https://mtwabpin.github.io/kolahal/guides/productivity/][Productivity]] · [[https://mtwabpin.github.io/kolahal/guides/web-and-calculator/][Web, calculator & units]] · [[https://mtwabpin.github.io/kolahal/guides/widgets/][Widgets]] ·
   [[https://mtwabpin.github.io/kolahal/guides/gestures/][Gestures]] · [[https://mtwabpin.github.io/kolahal/guides/themes-and-settings/][Themes & settings]] · [[https://mtwabpin.github.io/kolahal/guides/backup/][Backup & moving devices]] ·
   [[https://mtwabpin.github.io/kolahal/guides/profiles/][Work profile & private space]]
-- Scripting :: [[https://mtwabpin.github.io/kolahal/scripting/overview/][Overview]] · [[https://mtwabpin.github.io/kolahal/scripting/api/][API reference]] · [[https://mtwabpin.github.io/kolahal/scripting/library/][Script library]] · [[https://mtwabpin.github.io/kolahal/scripting/editor/][Editor]] ·
+- Plugins :: [[https://mtwabpin.github.io/kolahal/scripting/overview/][Overview]] · [[https://mtwabpin.github.io/kolahal/scripting/api/][API reference]] · [[https://mtwabpin.github.io/kolahal/scripting/library/][Plugin library]] · [[https://mtwabpin.github.io/kolahal/scripting/editor/][Editor]] ·
   [[https://mtwabpin.github.io/kolahal/scripting/examples/][Examples]]
 - Reference :: [[https://mtwabpin.github.io/kolahal/reference/commands/][Commands]] · [[https://mtwabpin.github.io/kolahal/reference/config/][Configuration keys]] · [[https://mtwabpin.github.io/kolahal/reference/privacy/][Privacy & permissions]] ·
   [[https://mtwabpin.github.io/kolahal/reference/security/][Security]]
@@ -76,7 +76,7 @@ bug reports: reproduce the problem yourself first.
 * Tests
 
 JVM unit tests (=app/src/test=) cover pure logic: parsing, ranking, layout maths and formats.
-On-device tests (=app/src/androidTest=) cover the script engines and sandbox, commands, storage and
+On-device tests (=app/src/androidTest=) cover the plugin engines and sandbox, commands, storage and
 backup, and the home and settings screens. The on-device ones install the debug build (package
 suffix =.debug=) and change its settings; run them on an emulator.
 

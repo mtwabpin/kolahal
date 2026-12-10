@@ -27,16 +27,16 @@ From top to bottom, the home screen has the **header** (1–2), the **pinned hea
 
 <Annotated
 	src={home}
-	alt="Kolahal's home screen: the header with clock, date, alarm, open todos and battery, a pinned script's line under it, the log with four groups, and the prompt"
+	alt="Kolahal's home screen: the header with clock, date, alarm, open todos and battery, a pinned plugin's line under it, the log with four groups, and the prompt"
 	marks={[[41.0, 2.7], [56.5, 2.7], [45.0, 6.4], [50.0, 30.0], [62.0, 71.0], [3.1, 79.0], [85.0, 76.9], [59.0, 86.0], [52.0, 89.0], [9.5, 95.1], [88.9, 95.1], [94.5, 60.0]]}
 >
 
 1. **Clock and date.** Tap to see your alarms.
 2. **Header modules** on the right side (here, the next alarm, open todos and the battery). Tap one to open it.
-3. **Pinned header**: the line of a script that you pinned (here, the *countdown* script). Tap it to run the script. Long-press it for more.
+3. **Pinned header**: the line of a plugin that you pinned (here, the *countdown* plugin). Tap it to run the plugin. Long-press it for more.
 4. **Empty log space.** Tap it to open the keyboard. Double-tap it to lock the screen, once you allow it (`allow lock`).
 5. **A group**: a command and its output, with a gap above it.
-6. **Colored bar**: the accent color next to commands, the script's color next to a script's lines, and red next to errors.
+6. **Colored bar**: the accent color next to commands, the plugin's color next to a plugin's lines, and red next to errors.
 7. **Time**, on the first line of each group.
 8. **A command you typed.** Tap it to put it back in the prompt.
 9. **Output.** Long-press any line to see its actions. Swipe it sideways to copy or delete it.
@@ -144,7 +144,7 @@ The [first-run tour](/getting-started/setup/#the-tour) turns it on, and its page
 
 <Annotated
 	src={quick}
-	alt="Quick actions, from the top: Lock screen, Scripts, Feeds, Widgets page, Widgets, Apps, Unlocks this week, Network, Battery, Alarms and clock, Notifications and, last, Settings"
+	alt="Quick actions, from the top: Lock screen, Plugins, Feeds, Widgets page, Widgets, Apps, Unlocks this week, Network, Battery, Alarms and clock, Notifications and, last, Settings"
 	marks={[[34.4, 3.9], [30.0, 66.0]]}
 >
 
@@ -176,18 +176,18 @@ no widgets shows **Add a widget**.
 ## Settings
 
 To open Settings, type `settings` or tap Settings in the quick actions. If ⚙︎ is one of your header modules,
-you can also tap it in the header. Its tabs, in the navigation bar at the bottom, are **Settings**, **Scripts**, [**Shaders**](/scripting/shaders/)
+you can also tap it in the header. Its tabs, in the navigation bar at the bottom, are **Settings**, **Plugins**, [**Shaders**](/scripting/shaders/)
 and **Feeds**, with the search button above them. Swipe left or right to go to the tab beside it.
 See [Themes & settings](/guides/themes-and-settings/).
 
 <Annotated
 	src={settings}
-	alt="The Settings screen: Back and the title at the top, the pages Look and feel, Header, Widgets, Log, Suggestions, Keyboard, App selector, Launching and search and Commands, the search button at the bottom right, and the tabs Settings, Scripts, Shaders and Feeds in the navigation bar at the bottom"
+	alt="The Settings screen: Back and the title at the top, the pages Look and feel, Header, Widgets, Log, Suggestions, Keyboard, App selector, Launching and search and Commands, the search button at the bottom right, and the tabs Settings, Plugins, Shaders and Feeds in the navigation bar at the bottom"
 	marks={[[20.7, 92.75], [43.0, 92.75], [67.8, 92.75], [92.6, 92.75], [81.5, 85.5], [70.0, 16.0]]}
 >
 
 1. **Settings** tab: every setting, page by page.
-2. **Scripts** tab: the [script manager](#scripts-tab).
+2. **Plugins** tab: the [plugin manager](#plugins-tab).
 3. **Shaders** tab: the [shaders](/scripting/shaders/), to search, preview and turn on.
 4. **Feeds** tab.
 5. **Search**: find any setting. The search field takes the navigation bar's place.
@@ -195,54 +195,54 @@ See [Themes & settings](/guides/themes-and-settings/).
 
 </Annotated>
 
-## Scripts tab
+## Plugins tab
 
-The script manager, with a card for each script. See [Scripting](/scripting/overview/).
+The plugin manager, with a card for each plugin. See [Scripting](/scripting/overview/).
 
 <Annotated
 	src={scripts}
-	alt="The Scripts tab: the Filters, Sort and details buttons at the top, tinted cards for scripts that are on, Countdowns with its details open, a faded card for Focus, which is off, the search and Add script buttons at the bottom right, and the navigation bar"
+	alt="The Plugins tab: the Filters, Sort and details buttons at the top, tinted cards for plugins that are on, Countdowns with its details open, a faded card for Focus, which is off, the search and Add plugin buttons at the bottom right, and the navigation bar"
 	marks={[[69.8, 11.25], [81.5, 11.25], [93.1, 11.25], [70.0, 64.7], [4.5, 38.6], [39.0, 37.7], [55.5, 38.6], [68.9, 38.6], [86.7, 35.6], [76.0, 42.1], [60.0, 45.4], [88.5, 56.2], [38.0, 64.7], [55.0, 73.8], [82.4, 78.9], [64.0, 85.5]]}
 >
 
-1. **Filters**: a sheet of chips by status, how a script runs (command, timer, event, pinned), source,
+1. **Filters**: a sheet of chips by status, how a plugin runs (command, timer, event, pinned), source,
    library version, what it uses and language. Each chip shows a count.
-2. **Sort**: by name, by last run, or recently changed first. The line under the title says how many scripts show and how they are sorted.
+2. **Sort**: by name, by last run, or recently changed first. The line under the title says how many plugins show and how they are sorted.
 3. **All details**: opens or closes the details of every card.
-4. **A script that's on**: its card is tinted with the theme's color.
+4. **A plugin that's on**: its card is tinted with the theme's color.
 5. **Dot**: on, failed (red) or off (gray).
 6. **Title and file name.**
-7. **Run**, for a command script.
+7. **Run**, for a command plugin.
 8. **Details arrow**: shows or hides the details of this card.
 9. **On/off switch.**
-10. **Summary**: how the script runs and when it last ran.
+10. **Summary**: how the plugin runs and when it last ran.
 11. **Its status line**, as it is now.
-12. **Details**: what it does, how to call it, and when it runs next. For a library script you
+12. **Details**: what it does, how to call it, and when it runs next. For a library plugin you
     changed, **Compare** and **Reset to library version** are here too.
-13. **Pills**: what the script may use. A pill is filled when on and faded when off. Tap a pill to turn it on or off.
-    *Pinned* puts the script's status line in the pinned header.
-14. **A script that's off**: its card is faded.
-15. **Search**, the button over Add script: find a script by name. The search field takes the navigation bar's place.
-16. **Add script**: write a new script, or add one from the library, from other people or from a file.
+13. **Pills**: what the plugin may use. A pill is filled when on and faded when off. Tap a pill to turn it on or off.
+    *Pinned* puts the plugin's status line in the pinned header.
+14. **A plugin that's off**: its card is faded.
+15. **Search**, the button over Add plugin: find a plugin by name. The search field takes the navigation bar's place.
+16. **Add plugin**: write a new plugin, or add one from the library, from other people or from a file.
 
 </Annotated>
 
-## Script editor
+## Plugin editor
 
-To open the editor, run `script edit <name>`, or tap **Edit** in a script's sheet. See [Editor](/scripting/editor/).
+To open the editor, run `plugin edit <name>`, or tap **Edit** in a plugin's sheet. See [Editor](/scripting/editor/).
 
 <Annotated
 	src={editor}
-	alt="The script editor with the keyboard up: the file name and the Find, API reference, Save and Close buttons at the top, numbered lines of code, the floating Run button at the bottom right of the code, and the symbol bar with undo and redo"
+	alt="The plugin editor with the keyboard up: the file name and the Find, API reference, Save and Close buttons at the top, numbered lines of code, the floating Run button at the bottom right of the code, and the symbol bar with undo and redo"
 	marks={[[30.5, 7.8], [59.1, 7.8], [70.9, 7.8], [82.6, 7.8], [94.1, 7.8], [84.0, 82.9], [3.4, 38.7], [11.7, 95.4], [70.0, 95.4]]}
 >
 
 1. **File name**. It shows `*` while there are unsaved changes.
 2. **Find** (and replace). Its bar opens at the bottom, above the symbol bar.
-3. **API reference** (the question mark): opens the [reference](/scripting/editor/#reference), a page with the whole scripting API, the `@` lines, the widget and log examples, and the icons.
+3. **API reference** (the question mark): opens the [reference](/scripting/editor/#reference), a page with the whole plugin API, the `@` lines, the widget and log examples, and the icons.
 4. **Save**.
 5. **Close**: saves and closes the editor.
-6. **Run**, the floating button at the bottom right of the code: saves the script, then runs it. Its output appears under the code. While the keyboard is up it shows its icon only. Long-press it to run the script with arguments, or as one of its events.
+6. **Run**, the floating button at the bottom right of the code: saves the plugin, then runs it. Its output appears under the code. While the keyboard is up it shows its icon only. Long-press it to run the plugin with arguments, or as one of its events.
 7. **Line numbers.**
 8. **Undo and redo.**
 9. **Symbol bar**: the brackets and symbols code needs, above the keyboard.

@@ -1,6 +1,6 @@
 ---
 title: API reference
-description: Every function scripts can call, in Lua and JavaScript, with return values and examples.
+description: Every function plugins can call, in Lua and JavaScript, with return values and examples.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
@@ -55,7 +55,7 @@ Both languages have the same API.
 - In JavaScript, the network calls (`http.*`, `rss.fetch`, `rss.fresh`) and `sleep` return
   promises, so you `await` them.
 - Everything else is synchronous in both languages.
-- In Lua, calls simply block. This is fine, because scripts never run on the UI thread.
+- In Lua, calls simply block. This is fine, because plugins never run on the UI thread.
 
 In the descriptions below, a Lua table and a JS object mean the same thing. For example,
 `{ status, ok }` means a table with those keys in Lua, and an object with those properties in JS.
@@ -78,7 +78,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`line.set(title, body?, ctx?)`](#lineset) | changes a line in place |
 | [`notify(title, body, ctx?)`](#notifytitle-body-ctx) | `true` if a notification was posted |
 | [`status(text, opts?)`](#statustext-opts) | nothing; sets or clears its status line |
-| [`allowed(what)`](#allowedwhat) | `true` if you let this script use `what` |
+| [`allowed(what)`](#allowedwhat) | `true` if you let this plugin use `what` |
 | [`widget.show(desc)`](#widgetshowdesc) | `true` if its widget is placed; fills its [widget](#widgets) |
 | [`widget.clear()`](#widgetclear) | nothing; empties its widget |
 | [`shader.give(name, value)`](#shadergivename-value) | nothing; gives a value that shaders' parameters can follow |
@@ -125,14 +125,14 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 
 Adds a line to the log.
 
-- `title` shows in the script's color (in the link color if the line has a `url`). With a `body`, the title is bold, as a heading over the body. On its own it is in normal weight, so a list of lines stays easy to read.
-- The first line of a run ends with the script's name, muted (`… · weather`), unless the line is
+- `title` shows in the plugin's color (in the link color if the line has a `url`). With a `body`, the title is bold, as a heading over the body. On its own it is in normal weight, so a list of lines stays easy to read.
+- The first line of a run ends with the plugin's name, muted (`… · weather`), unless the line is
   right under the command that ran it.
 - `body` is optional. It shows muted under the title, on as many lines as it needs.
-- Each line a script logs is a title. To log several lines, call `log` for each one, or use
+- Each line a plugin logs is a title. To log several lines, call `log` for each one, or use
   [`logs`](#logstitles).
 - `log(title, ctx)` also works, without a body.
-- `log` returns the line. While the script runs, [`line.set`](#lineset) changes it in place.
+- `log` returns the line. While the plugin runs, [`line.set`](#lineset) changes it in place.
 - A body taller than `log.fold` lines (8 by default) folds, with a tap to show the rest.
 
 `ctx` is an optional table / object of strings. It sets what happens when you tap or long-press the
@@ -144,15 +144,15 @@ line:
 | `copy` | What "Copy text" copies instead of the title and body. It must be all or part of what the line shows, or its `url`. Anything else is dropped. |
 | `image` | An image URL (http or https). The picture shows under the line, as wide as the log. Long-press offers "Open image". A see-through picture whose lines barely show on the log (dark lines on a dark theme, as Wikipedia's diagrams have) is drawn on a light backdrop, or a dark one on a light theme. |
 | `mono` | `"1"`: the line keeps the terminal font even with `font.sans all`, so columns padded with spaces line up. |
-| `actions` | Up to 3 [buttons](#buttons) under the line, each `{ label, args }`. A tap runs this script again with those args. |
+| `actions` | Up to 3 [buttons](#buttons) under the line, each `{ label, args }`. A tap runs this plugin again with those args. |
 | `gap` | `true`: the line starts a new item of a list, such as a story with its points under it. A small space shows above it (`log.item-spacing`, 5 dp by default), and the color bar runs through it, so the items stand apart but stay one group. It has no effect on a group's first line or on the line right under the command. From Kolahal 0.5.0; an older one ignores it. |
 
 A link or a picture counts as a network request:
 
-- If internet is switched off for the script, both are removed from the line.
+- If internet is switched off for the plugin, both are removed from the line.
 - If one contains a secret, it must go over https to the site that the `@secret` line names.
 
-Other keys are dropped. Whatever keys the launcher uses itself, a script can't add a line that runs
+Other keys are dropped. Whatever keys the launcher uses itself, a plugin can't add a line that runs
 a command or dials a number when you tap it.
 
 <Tabs syncKey="lang">
@@ -362,7 +362,7 @@ Nothing else in the line is read as a style.
 | `fmt.italic(text)` | italic | <Image src={fItalic} alt="Simplicity first in italics, then Dijkstra" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.underline(text)` | underlined | <Image src={fUnderline} alt="Read the terms first, with terms underlined" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.strike(text)` | struck through | <Image src={fStrike} alt="Price 520 480, with 520 struck through" width={240} densities={[1, 2]} class="fmt-shot" /> |
-| `fmt.code(text)` | on a shaded chip, in the terminal font | <Image src={fCode} alt="Run, then script lib on a shaded chip" width={240} densities={[1, 2]} class="fmt-shot" /> |
+| `fmt.code(text)` | on a shaded chip, in the terminal font | <Image src={fCode} alt="Run, then plugin lib on a shaded chip" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.color(role, text)` | in one of the theme's colors: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn` or `bad` | <Image src={fColor} alt="Each role's name in its color: accent, link, info, muted, text, good, warn and bad" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.tag(role?, text)` | a short label on a shaded chip: see [Tags](#tags) | <Image src={fTag} alt="Three tags: a red LIVE, an accent NEW and a teal v1.2" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.link(text, url)` | text that opens a link: see [Links](#links) | <Image src={fLink} alt="Read the guide, with the guide underlined in the link color" width={240} densities={[1, 2]} class="fmt-shot" /> |
@@ -371,7 +371,7 @@ Nothing else in the line is read as a style.
 | `fmt.table(rows, opts?)` | a table, for a body: see [Tables](#tables) | <Image src={fTable} alt="Rates, then a table: USD 84.40 and EUR 91.20" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.plain(text)` | the text without its styles | the same text, with no styles |
 
-Each picture is one line, such as `log("Rent " .. fmt.bold("due today"))`. The script editor's API
+Each picture is one line, such as `log("Rent " .. fmt.bold("due today"))`. The plugin editor's API
 reference shows the same lines under these functions, drawn in your theme.
 
 Colors:
@@ -534,7 +534,7 @@ line does what a tap on the line does (opens its `url`, if it has one).
   notes and a diff.
 - Links are in the link color and underlined.
 - They follow the rules of a line's `url`: web links only (http and https), none when internet is
-  off for the script, and none that carries a secret anywhere but the sites its `@secret` line
+  off for the plugin, and none that carries a secret anywhere but the sites its `@secret` line
   names. A link that breaks a rule shows its text as plain text.
 - Long-press the line for **Open "…"** for each link (up to 4).
 - In `md.log`, `[text](https://…)` makes a link too.
@@ -757,14 +757,14 @@ log(
 ### Buttons
 
 `ctx.actions` puts up to 3 buttons under a line: `{ { label, args }, … }`. A tap on one runs
-**this script** again, with that button's `args` (as if typed after its name) and
+**this plugin** again, with that button's `args` (as if typed after its name) and
 `event.name` `"action"` (with `event.label`). A button never runs any other command.
 
-- Only a saved script's lines get buttons: code typed at the prompt has no script for them to run.
+- Only a saved plugin's lines get buttons: code typed at the prompt has no plugin for them to run.
 - A label is one line, at most 24 characters. More than 3 buttons, or one without a label, is an
   error that says so.
 - Once tapped, the line shows that button alone, with a ✓, so it can't run twice.
-- If the script is switched off, a tap says so instead of running it.
+- If the plugin is switched off, a tap says so instead of running it.
 - A button written `{ label = …, args = …, form = … }` opens a sheet with the
   [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`. It shows as
   done once a run ends without `form.error`.
@@ -816,13 +816,13 @@ log(
 in place, where it is in the log. In Lua, `line:set(…)` works too.
 
 - Show something at once, then the answer in the same place: "Fetching…" turns into the result.
-  A slow script then doesn't look stuck, and leaves one line, not two.
+  A slow plugin then doesn't look stuck, and leaves one line, not two.
 - Show progress: "Checking 3 of 5 sites…", with a [bar](#bars).
 - It takes what `log` takes. A line from `md.log` reads Markdown again.
-- It works only while the script runs. After that, the line stays as it was last set.
+- It works only while the plugin runs. After that, the line stays as it was last set.
 - A run can change its lines 300 times. Later changes are ignored.
 - Changes show about every 300 ms, and before each request.
-- Kolahal versions before 0.4.16 return nothing from `log`. A script for those too can check
+- Kolahal versions before 0.4.16 return nothing from `log`. A plugin for those too can check
   `typeof fmt.bar === "function"` (JavaScript) or `fmt.bar ~= nil` (Lua) first.
 
 <Tabs syncKey="lang">
@@ -857,7 +857,7 @@ line.set(`${up} of ${sites.length} sites up`);
 
 Posts an Android notification. This works only if:
 
-- notifications are on **for this script** (`script notify <name> on`, or the switch in the script
+- notifications are on **for this plugin** (`plugin notify <name> on`, or the switch in the plugin
   manager), and
 - notifications are allowed for Kolahal.
 
@@ -881,15 +881,15 @@ notify("Build finished", "main is green", { url: "https://ci.example.org" });
 
 ### status(text, opts?)
 
-Sets this script's status line. Kolahal uses the first line of `text`, at most 80 characters.
+Sets this plugin's status line. Kolahal uses the first line of `text`, at most 80 characters.
 
-- The line shows on the script's card in Scripts and in `status`.
-- After you pin the script, it also shows in the
+- The line shows on the plugin's card in Plugins and in `status`.
+- After you pin the plugin, it also shows in the
   [pinned header](/getting-started/basics/#the-pinned-header) at the top of home. Pin it with
-  `script pin <name>` or **Pin to the top** in its menus. A script can't pin itself.
+  `plugin pin <name>` or **Pin to the top** in its menus. A plugin can't pin itself.
 - `status(nil)` / `status(null)` or an empty string clears the line.
-- It works only in saved scripts, because the line is stored under the script's name.
-- Tapping the line at the top runs the script.
+- It works only in saved plugins, because the line is stored under the plugin's name.
+- Tapping the line at the top runs the plugin.
 - A run can change the line at most 20 times. Setting the same line again doesn't count.
 
 `opts` can have:
@@ -900,11 +900,11 @@ Sets this script's status line. Kolahal uses the first line of `text`, at most 8
   `accent` (the default), `link`, `muted` or `text`. The theme picks the color, so it reads on
   every theme. For example, an air quality bar in `warn` or `bad` when the air is poor. Kolahal
   versions before 0.4.16 ignore it.
-- `refresh`: run the script again every this many seconds (10 at the fastest, up to 3600) while
+- `refresh`: run the plugin again every this many seconds (10 at the fastest, up to 3600) while
   home shows the line at the top. This keeps the line current.
-  - In these runs, [`event.name`](#event) is `"refresh"`. The script can use this to skip work that
+  - In these runs, [`event.name`](#event) is `"refresh"`. The plugin can use this to skip work that
     only a typed command needs.
-  - These runs happen only while home is on screen and the script is pinned.
+  - These runs happen only while home is on screen and the plugin is pinned.
   - When the line stops changing, set it without `refresh`.
   - If these runs fail, the error shows once, until a run works again.
   - What these runs return isn't logged. Their own `log` lines are.
@@ -936,13 +936,13 @@ status(null);
 
 Gives a value that [shaders' parameters can follow](/scripting/shaders/#values-to-follow), such as how hard it rains.
 
-- `name` is one of the names on the script's `@gives` line: small letters, digits, `-` and `_`, at most 20
-  characters. A script can have 8. Shaders see it as `<script>.<name>`: `weather.rain`.
+- `name` is one of the names on the plugin's `@gives` line: small letters, digits, `-` and `_`, at most 20
+  characters. A plugin can have 8. Shaders see it as `<plugin>.<name>`: `weather.rain`.
 - `value` is a number, or a word of letters, digits and `-`. `true` is 1 and `false` 0. A number from 0 to 1 is spread over a
   parameter's range; others, such as a temperature, are for a formula. `nil` / `null` takes the value away.
-- It stays until the script changes it, also after a restart. It goes when the script is switched off or deleted.
-- It works only in saved scripts. A run can change values 40 times. Giving the same value again doesn't count.
-- The script's sheet shows which parameters follow it.
+- It stays until the plugin changes it, also after a restart. It goes when the plugin is switched off or deleted.
+- It works only in saved plugins. A run can change values 40 times. Giving the same value again doesn't count.
+- The plugin's sheet shows which parameters follow it.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -986,22 +986,22 @@ if (event && (event.text ?? "").includes("Alex")) shader.play("hearts");
 
 ### allowed(what)
 
-Returns whether this script may use `what`. `what` is one of:
+Returns whether this plugin may use `what`. `what` is one of:
 
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
   `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
-You switch these on and off for each script
-([switching access off](/scripting/overview/#switching-access-off)). When one is off, the script
+You switch these on and off for each plugin
+([switching access off](/scripting/overview/#switching-access-off)). When one is off, the plugin
 can do something else instead.
 
-- A script has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `launcher.run` or
+- A plugin has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `launcher.run` or
   `web.open`.
-- `"header"` means you pinned the script, so its status line shows at the top of home. A script has
+- `"header"` means you pinned the plugin, so its status line shows at the top of home. A plugin has
   it only if it calls `status`.
-- `"widget"` means you placed the script's [widget](#widgets) on the widgets page. A script has it
+- `"widget"` means you placed the plugin's [widget](#widgets) on the widgets page. A plugin has it
   only if it has an `@widget` line. It has no switch: placing the widget turns it on, and removing
   the widget turns it off.
 - Code typed at the prompt gets `true` for everything.
@@ -1021,25 +1021,25 @@ if (allowed("header")) status(text); else log(text);
 
 ### Return value
 
-Whatever the script returns is printed as an output line. Tables and objects are printed as JSON.
+Whatever the plugin returns is printed as an output line. Tables and objects are printed as JSON.
 Long-press the line to copy it. If a one-liner run with `lua` / `js` produces nothing, it prints
 `nil`.
 
 ## Widgets
 
-A script can fill a card on the [widgets page](/guides/widgets/), or
-[several](#several-widgets-from-one-script). The script says what to show: a
-kind of card, and that kind's fields. Kolahal draws the card, in the theme's colors. A script
+A plugin can fill a card on the [widgets page](/guides/widgets/), or
+[several](#several-widgets-from-one-plugin). The plugin says what to show: a
+kind of card, and that kind's fields. Kolahal draws the card, in the theme's colors. A plugin
 draws nothing itself.
 
 To have an AI assistant write one, type `skill.md widgets` in full and paste the guide it copies into
 the assistant ([more](/scripting/overview/#writing-one-with-an-assistant)).
 
-1. Put an [`@widget` line](#the-widget-line) at the top of the script.
+1. Put an [`@widget` line](#the-widget-line) at the top of the plugin.
 2. Call [`widget.show`](#widgetshowdesc) with a description: a table in Lua, an object in
    JavaScript.
-3. Place the widget: run `widget add`, or tap **Add widget** in Arrange widgets. The picker lists your scripts'
-   widgets in the **Kolahal** group. A script can't place its own widget.
+3. Place the widget: run `widget add`, or tap **Add widget** in Arrange widgets. The picker lists your plugins'
+   widgets in the **Kolahal** group. A plugin can't place its own widget.
 
 Widgets need Kolahal 0.5.8 or newer. To start from a widget that works, install a template from the
 [library](/scripting/library/#templates): **template-widget** shows a number from the web,
@@ -1102,8 +1102,8 @@ widget.show({
   ([Arrange and resize](/guides/widgets/#arrange-and-resize)). It can be as small as a quarter of
   the page wide and 72dp tall.
 - A card draws for the space it has, not for the size on this line. A small card shows less.
-- A script has one `@widget` line. You can place its widget more than once, each with its own
-  options ([several widgets from one script](#several-widgets-from-one-script)).
+- A plugin has one `@widget` line. You can place its widget more than once, each with its own
+  options ([several widgets from one plugin](#several-widgets-from-one-plugin)).
 - Without this line, `widget.show` is an error that says to add it.
 
 | Kind | Shows | Size without one |
@@ -1123,26 +1123,26 @@ widget.show({
 | `sky` | the sun's path from its rise to its set, or the moon's. Kolahal moves it, with no run | `2x2` |
 
 Kolahal has one more kind, `media`, for its own
-[Now playing widget](/guides/widgets/#kolahals-own-widgets). A script can't use it: it is an error
+[Now playing widget](/guides/widgets/#kolahals-own-widgets). A plugin can't use it: it is an error
 on the `@widget` line and in `kind`.
 
 ### widget.show(desc)
 
-Checks the description `desc` and stores it as this script's widget. The card then shows it.
+Checks the description `desc` and stores it as this plugin's widget. The card then shows it.
 
 - `kind` names the card to draw, such as `kind = "stat"`. It may be left out: the card is then the
-  kind on the script's `@widget` line. A `kind` in the description wins over that line.
-- When the script has [several widgets](#several-widgets-from-one-script), it fills the one the
+  kind on the plugin's `@widget` line. A `kind` in the description wins over that line.
+- When the plugin has [several widgets](#several-widgets-from-one-plugin), it fills the one the
   run is for. A run that is for no widget fills the first one.
 - It returns `true` when you placed the widget.
 - It returns `false` when you didn't. The description is still checked, so a mistake shows either
   way. But nothing is stored.
-- [`allowed("widget")`](#allowedwhat) tells the same before the call. A script can skip its work
+- [`allowed("widget")`](#allowedwhat) tells the same before the call. A plugin can skip its work
   when it is `false`.
-- It works only in saved scripts, like `status`. Code typed at the prompt gets a line that says so.
+- It works only in saved plugins, like `status`. Code typed at the prompt gets a line that says so.
 - A run can call `widget.show` and `widget.clear` 20 times in all. Later calls change nothing.
 - A description can be 32 KB at most.
-- Kolahal before 0.5.8 has no `widget`. A script that must also run there checks first:
+- Kolahal before 0.5.8 has no `widget`. A plugin that must also run there checks first:
   `if widget then … end` in Lua, `if (typeof widget !== "undefined") …` in JavaScript.
 
 Rules for every description:
@@ -1158,7 +1158,7 @@ Rules for every description:
 - Text is plain, except in a few fields that keep some styles from [`fmt`](#styles-fmt)
   ([styles in a widget](#styles-in-a-widget)). Everywhere else, styles are removed. A secret's
   value is masked, as in the log.
-- A label starts with a capital, whatever the script writes
+- A label starts with a capital, whatever the plugin writes
   ([capitals in a widget](#capitals-in-a-widget)).
 - A color is a role, never a color value. The theme picks the color, so the card reads on every
   theme.
@@ -1168,15 +1168,15 @@ Every kind takes these fields. All are optional.
 | Field | Value | What it is |
 | --- | --- | --- |
 | `kind` | a kind's name | The card to draw. Without it: the kind on the `@widget` line. |
-| `title` | text, up to 40 characters | The card's name. A card has no title line: the name shows small where the content doesn't say what it is, over a large list or text, or as the label of a number, a bar, a ring, a chart or a countdown that has none. A screen reader always says it. Without it: the script's `@title`, or its name. |
+| `title` | text, up to 40 characters | The card's name. A card has no title line: the name shows small where the content doesn't say what it is, over a large list or text, or as the label of a number, a bar, a ring, a chart or a countdown that has none. A screen reader always says it. Without it: the plugin's `@title`, or its name. |
 | `icon` | an icon name, or text up to 4 characters | An icon from the list in [Icons](#icons), such as `"sun"`, drawn in the card's color by the Bold, Split and Shape looks; or an emoji or a letter. |
-| `color` | a role | The color of the bar, the ring, the chart or the note: `accent` (without it), `link`, `info`, `muted`, `text`, `good`, `warn` or `bad`. The user can choose another for a placed card on its settings page in Arrange widgets; that one then wins, also over a color the script changes with what it shows. |
+| `color` | a role | The color of the bar, the ring, the chart or the note: `accent` (without it), `link`, `info`, `muted`, `text`, `good`, `warn` or `bad`. The user can choose another for a placed card on its settings page in Arrange widgets; that one then wins, also over a color the plugin changes with what it shows. |
 | `shape` | `cookie4`, `cookie6`, `cookie9`, `cookie12`, `clover4`, `clover8`, `sun`, `burst`, `circle`, `pixel`, `gem`, `slanted`, `arch`, `ghost` or `pill` | The card's shape in the **Shape** look, until the user chooses one on its settings page: a 4-, 6-, 9- or 12-sided cookie, a 4-leaf or 8-leaf clover, a sun, a burst, a circle, a pixel circle, a gem, a slanted square, an arch, a ghost or a pill. Only for a card that is one shape, or whose main value sits in one: a `stat`, `text`, `progress` (not its bars), `chart` (not a habit's week), `clock` or `image`. A `clock`, a gauge and rings draw a round dial in it, so they take neither `slanted`, `arch`, `ghost` nor `pill`. Without it, or with one the card can't take: the card's own at its size: a 12-sided cookie for a `stat`, a `chart`, rings and an `image` (a 4-leaf clover for an `image` in a 1-row card), a 4-leaf clover for a `progress` and a `text`'s mark (stages beside their words, in a card that isn't square, are a 9-sided cookie), and a 9-sided cookie for a `clock`. Needs Kolahal 0.5.17. |
 | `tap` | an action | What a tap on the card does ([Taps](#taps)). Without it, a tap refreshes the card. |
 | `button` | `{ icon, tap }` | An icon button at the end of the title row, on `list` and `text` cards (its action also leads the card's long-press menu), for the card's main input: Add a thing. `tap` is an action, and needs a `label` ([Forms](/scripting/forms/#the-cards-button)). Needs Kolahal 0.5.33. |
 | `menu` | a list of up to 6 actions | A long-press on the card shows them, each with its `label`, with **Arrange widgets** last ([Menus](/scripting/forms/#menus)). Needs Kolahal 0.5.33. |
 | `staleAfter` | seconds, 60 to 604800 | How long the content counts as current. Without it: one hour, or one minute for `toggles`. |
-| `refresh` | seconds, 10 to 3600 | Run the script again this often while the widget is on screen. A widget scrolled out of sight waits, and runs as soon as it is back if its time has passed. |
+| `refresh` | seconds, 10 to 3600 | Run the plugin again this often while the widget is on screen. A widget scrolled out of sight waits, and runs as soon as it is back if its time has passed. |
 | `note` | text, up to 16 characters | A few words in the card's color on a large card's last line, before the content's age: `Done today`. A wide or small card has no room for that line; a screen reader still says the note. Needs Kolahal 0.5.11. |
 | `badge` | text, up to 8 characters | A small pill at the top: a count or a word, `3`, `live`, `Sat`. A large card in the **Plain** and **Tonal** looks has it at the end of its first line; **Bold** and **Split** at the top end. Where a line can't hold both, the badge gives way to the content. A `1x1` card, **Poster**, a card that is one shape and a cropped picture leave it out. `buttons` and `toggles` take none: every cell is a tap. A screen reader says it after the card's name. Needs Kolahal 0.5.22; a `versus` card has taken it since 0.5.17. |
 | `footer` | text, up to 60 | Quiet words on the card's last line, such as a source: `City sensors`. Plain text, with no styles. The note comes first, then the footer, then the content's age or "Failed 10:42", which is never cut: the footer is cut first, with "…". It shows on a large card in the **Plain** and **Tonal** looks, and on a wide one where the age may show; a `1x1` card and the **Bold**, **Split**, **Shape** and **Poster** looks leave it out. Unlike `note`, it doesn't turn the card **Plain**. A screen reader says it last, before the age. Needs Kolahal 0.5.22. |
@@ -1264,9 +1264,9 @@ widget.show({
 
 A widget's `icon` can be the name of a line icon. Kolahal draws it in the card's color, so it follows the theme, where an emoji keeps its own colors. Names are lower case. Any other text of up to 4 characters is drawn as it is: an emoji or a letter. A lower-case word longer than 4 letters that is no name is an error, so a typo such as `"sunn"` doesn't pass unseen.
 
-Kolahal's own names are in the table below. Any [Material Symbols Rounded](https://fonts.google.com/icons?icon.style=Rounded) name works too, as Google writes it: `"rocket_launch"` draws the outline icon, `"rocket_launch.fill"` the filled one. Where a name is in both, Kolahal's own icon is drawn. The script editor's [reference](/scripting/editor/#reference) lists every name. The icons are Material Symbols (Apache License 2.0).
+Kolahal's own names are in the table below. Any [Material Symbols Rounded](https://fonts.google.com/icons?icon.style=Rounded) name works too, as Google writes it: `"rocket_launch"` draws the outline icon, `"rocket_launch.fill"` the filled one. Where a name is in both, Kolahal's own icon is drawn. The plugin editor's [reference](/scripting/editor/#reference) lists every name. The icons are Material Symbols (Apache License 2.0).
 
-A script's `@icon` line takes the same names, without emoji or letters: its log lines end with that icon in place of the script's name ([Describing a script](/scripting/overview/#describing-a-script)).
+A plugin's `@icon` line takes the same names, without emoji or letters: its log lines end with that icon in place of the plugin's name ([Describing a plugin](/scripting/overview/#describing-a-plugin)).
 
 | Group | Names |
 | --- | --- |
@@ -1372,7 +1372,7 @@ of the card's color, strongest where they are, so they read on a light and a dar
   shader is missing or doesn't compile.
 - **Scene** on the card's [settings page](/guides/widgets/#a-widgets-settings-page) overrides it:
   the person who placed the card can choose another scene or **None**. Every other kind of card
-  can have a scene only from there, never from its script.
+  can have a scene only from there, never from its plugin.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -1836,7 +1836,7 @@ widget.show({
 | `summary` | text, up to 200 | What a screen reader says for the chart. |
 | `marks` | a list of up to 3 `{ at, label }` | Points to call out, such as a release day. `at` is the point's place in `points` as given, a whole number from 1; a mark on a point the 60-point cut dropped is left out. `label` is text, up to 12. On a line, a ring on the point; on bars, its bar in full color. A large card writes the labels at the plot's top, with a hairline down to a line's ring; of two labels that would touch, the later one shows. A wide card has the rings without labels; a `1x1` card, **Bold**, **Shape** and `dots` leave marks out. Needs Kolahal 0.5.28. |
 | `goal` | `{ value, label }` | A level to reach or to stay under, such as a budget: a dashed line across the plot. `value` is a number, needed; the scale takes it in, so a line under the goal is drawn under it. `label` is text, up to 16, beside the line at the plot's end on a large card. A wide card, **Bold** and **Shape** draw the line without the label; a `1x1` card and `dots` leave it out. Needs Kolahal 0.5.28. |
-| `series` | a list of 2 or 3 `{ points, label, color }` | Lines or bars to compare, such as this week and last week, given in place of `points` (both is an error). Each `points` is as the chart's: the last 60 are kept. `label` is text, up to 16, and needed: the legend names each series. `color` is a role; without one, the first is in the card's color, the second in `link` and the third in `warn`. The second line is dashed and the third dotted, so they part without color too. All share one scale, and series of different lengths line up at their newest point, at the right. The first keeps the line's wash and its dot; bars stand in a group a point, each at most 12 dp, the latest group in full color. A 4x2 card has the legend at the end of the label's line, a 2x2 in the label's place; a wide card draws every series without a legend; a `1x1` card, **Bold** and **Shape** draw the first only. `marks` count the first series' points, and the scale takes in the goal and every series. `dots` takes no series: a dot a day holds one number. Needs Kolahal 0.5.28: an older one says `points` is needed, so give the script `@requires 0.5.28`. |
+| `series` | a list of 2 or 3 `{ points, label, color }` | Lines or bars to compare, such as this week and last week, given in place of `points` (both is an error). Each `points` is as the chart's: the last 60 are kept. `label` is text, up to 16, and needed: the legend names each series. `color` is a role; without one, the first is in the card's color, the second in `link` and the third in `warn`. The second line is dashed and the third dotted, so they part without color too. All share one scale, and series of different lengths line up at their newest point, at the right. The first keeps the line's wash and its dot; bars stand in a group a point, each at most 12 dp, the latest group in full color. A 4x2 card has the legend at the end of the label's line, a 2x2 in the label's place; a wide card draws every series without a legend; a `1x1` card, **Bold** and **Shape** draw the first only. `marks` count the first series' points, and the scale takes in the goal and every series. `dots` takes no series: a dot a day holds one number. Needs Kolahal 0.5.28: an older one says `points` is needed, so give the plugin `@requires 0.5.28`. |
 
 Without a `summary`, a screen reader says the goal and the marks after the points: "Budget 1500;
 marked: Rent, point 5; Trip, point 15". With series it says each one by its label, also where the
@@ -1899,7 +1899,7 @@ widget.show({
 </TabItem>
 </Tabs>
 
-**`countdown`**: the time to a moment. The script gives the moment once, and Kolahal counts. No
+**`countdown`**: the time to a moment. The plugin gives the moment once, and Kolahal counts. No
 run is needed as time passes.
 
 | Field | Value | What it is |
@@ -2137,15 +2137,15 @@ Each button is `{ label, icon, color, tap, value }`. `label` and `tap` are neede
 | `label` | text, up to 24 | The button's text. |
 | `icon` | an icon name, or text up to 4 | An [icon](#icons), an emoji or a letter in front of the text. |
 | `color` | a role | The button's color. |
-| `tap` | an action | Needed. What the button does: `{ args }` runs this script again, `{ url }` opens a web link ([Taps](#taps)). |
+| `tap` | an action | Needed. What the button does: `{ args }` runs this plugin again, `{ url }` opens a web link ([Taps](#taps)). |
 | `value` | text, up to 12 | A short text on a line under the label: a reading such as `21°`. A narrow cell that shows the icon alone, and a low one, leave it out. A screen reader says it after the label. Needs Kolahal 0.5.22. |
 
 - A small card shows fewer buttons, never smaller ones. So put the important ones first.
 - A button is at least 48dp tall. The same goes for `toggles`.
-- A button can't run a terminal command. In a run that a button starts, the script can use
+- A button can't run a terminal command. In a run that a button starts, the plugin can use
   [`launcher.run`](#launcherruncommand), under its rules.
 
-**`toggles`**: 1 to 6 switches. Each has a state, on or off, that the script reports.
+**`toggles`**: 1 to 6 switches. Each has a state, on or off, that the plugin reports.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -2158,7 +2158,7 @@ Each switch is `{ label, icon, on, tap, value }`. `label`, `on` and `tap` are ne
 | `label` | text, up to 24 | The switch's text. |
 | `icon` | an icon name, or text up to 4 | An [icon](#icons), an emoji or a letter in front of the text. |
 | `on` | true or false | Needed. The state now. |
-| `tap` | `{ args }` | Needed. The arguments that switch it. A link is an error: a switch always runs this script again. |
+| `tap` | `{ args }` | Needed. The arguments that switch it. A link is an error: a switch always runs this plugin again. |
 | `value` | text, up to 12 | A short text in place of "On" or "Off": `21°`, `40%`. A narrow cell that shows the icon alone, and a low one, leave it out. A screen reader says it after the label, then the state. Needs Kolahal 0.5.22. |
 
 A switch is filled while it is on. Where there is room, it says "On" or "Off" under its label, or
@@ -2167,11 +2167,11 @@ its `value`.
 How a switch works:
 
 1. You tap it. The switch shows that it is working.
-2. The script runs with the tap's arguments. [`event.name`](#event) is `"action"`.
-3. The script changes the thing, for example with
+2. The plugin runs with the tap's arguments. [`event.name`](#event) is `"action"`.
+3. The plugin changes the thing, for example with
    [`device.setDnd`](#devicednd--devicesetdndmode). Then it calls `widget.show` with the new
    state.
-4. When the run ends, the switch stops waiting. It shows the state that the script reported.
+4. When the run ends, the switch stops waiting. It shows the state that the plugin reported.
 
 - Kolahal never guesses the new state. So call `widget.show` in every run that a tap starts, also
   when the change didn't work. The same description as before is fine.
@@ -2181,10 +2181,10 @@ How a switch works:
 - With no answer in 10 seconds, the switch stops waiting and shows the state it had.
 - A second tap on the same switch within 2 seconds does nothing. No run starts for it.
 - The thing can change outside Kolahal. So without `staleAfter`, the content of a `toggles`
-  widget counts as old after one minute, not one hour. The widgets page then runs the script when
+  widget counts as old after one minute, not one hour. The widgets page then runs the plugin when
   it shows the widget. The card says its age only after an hour, so the line doesn't come and go.
 
-**`clock`**: the time in up to 4 places. The script gives the places once, and Kolahal moves the
+**`clock`**: the time in up to 4 places. The plugin gives the places once, and Kolahal moves the
 clocks. No run is needed as time passes.
 
 | Field | Value | What it is |
@@ -2217,13 +2217,13 @@ Each place is `{ zone, label }`. `zone` is needed.
 - Tap a strip to move the line to that hour: every place then shows its time at that hour of your
   day, from 00:00 to 23:00. Swipe sideways along the strips and the line follows, hour by hour.
   Tap the line again, or tap **Now** under the strips, to go back to now. Leaving the widgets page,
-  or a new day, goes back to now too. A tap or a swipe on a strip doesn't run the script.
+  or a new day, goes back to now too. A tap or a swipe on a strip doesn't run the plugin.
 - A sideways swipe on the strips moves the line, so the page is turned by swiping beside or below
   them. A swipe up or down on them scrolls the page.
 - A clock never gets old. Give it a long `staleAfter`, such as a week (604800), so the widgets
-  page doesn't run the script each hour for nothing.
+  page doesn't run the plugin each hour for nothing.
 
-**`agenda`**: events by day. The script gives the events with their times, and Kolahal writes the
+**`agenda`**: events by day. The plugin gives the events with their times, and Kolahal writes the
 times and the days.
 
 | Field | Value | What it is |
@@ -2659,7 +2659,7 @@ widget.show({
   { src: wAgenda, alt: 'A 4×2 agenda card called Plans: Lunch with Asha at 13:00 tomorrow at Cafe Goodluck, and the Goa trip all day after it', size: '4x2', caption: 'agenda' },
 ]} />
 
-**`image`**: a picture from the web. The script gives the picture's link, and home fetches the
+**`image`**: a picture from the web. The plugin gives the picture's link, and home fetches the
 picture.
 
 | Field | Value | What it is |
@@ -2672,11 +2672,11 @@ picture.
 - The link must start with `https://`. A link with plain `http://` is an error here. A line's
   [`ctx.image`](#logtitle-body-ctx) still takes one.
 - The link is never cut. One over 2000 characters is an error.
-- It is checked as every link of a widget is ([Taps](#taps)): the script's internet access must be
-  on, and a link that is refused is an error in the script.
+- It is checked as every link of a widget is ([Taps](#taps)): the plugin's internet access must be
+  on, and a link that is refused is an error in the plugin.
 - `alt` is for a screen reader, which can't see the picture. The card also shows it while it has
   no picture: before the picture has come, with no network, and when the picture can't be read.
-- Home fetches the picture when the widgets page comes into view, not when the script runs. It
+- Home fetches the picture when the widgets page comes into view, not when the plugin runs. It
   fetches a link once and keeps the picture, as it does for the pictures on log lines.
 - A picture file can be 10 MB at most. A larger one is not shown, and the card keeps its `alt`.
 - A see-through picture whose lines barely show on the card gets a light or a dark backdrop, as on
@@ -2685,7 +2685,7 @@ picture.
   a `2x1` card a clover with the caption beside it. It always covers its shape, also with
   `fit = "fit"`.
 - **Arrange widgets** shows the picture only when home has it already. It fetches nothing.
-- The script itself needs no request for the picture. It makes one only to learn the link.
+- The plugin itself needs no request for the picture. It makes one only to learn the link.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -3005,7 +3005,7 @@ widget.show({
 
 <Cards items={[{ src: wVersus, alt: 'A 2×2 versus card called League: Lisbon 2–1 Paris with a mark for each side, 67’ at the top, possession 58% to 42% as a two-sided bar, and 64’ Goal', size: '2x2', caption: 'versus' }]} />
 
-**`sky`**: the sun on its path across the sky, or the moon in its phase on its own path. The script
+**`sky`**: the sun on its path across the sky, or the moon in its phase on its own path. The plugin
 gives the times once, and Kolahal moves the sun or the moon. No run is needed as time passes. Needs
 Kolahal 0.5.17.
 
@@ -3036,7 +3036,7 @@ Each phase is `{ phase, waxing, at }`. `phase` and `at` are needed.
 - Times of an earlier day still work: Kolahal moves them by whole days to the day now, so the card
   stays close for a few days with no run. A day of the moon is 24 h 50 min.
 - The times change little from day to day. Give it a `staleAfter` of a day (86400), so the widgets
-  page runs the script once a day, not each hour.
+  page runs the plugin once a day, not each hour.
 - On a day the sun doesn't set or doesn't rise, it has no path: a set a whole day after the rise is
   an error. Show another kind then, such as a `stat` with the day's length, as the library's `sun`
   does.
@@ -3143,7 +3143,7 @@ What a description keeps, and what it refuses.
 
 ### Capitals in a widget
 
-A card's labels start with a capital, as the rest of Kolahal's text does, whatever the script
+A card's labels start with a capital, as the rest of Kolahal's text does, whatever the plugin
 writes: `label = "unlocks today"` shows "Unlocks today". This goes for the `label` of a card, of a
 `lead`, of a `progress` bar, of a button and of a switch, the names of `stages` and their
 `details`, each `caption`, `footer`, a row's and a side's `detail`, `empty`, `reached` and a
@@ -3237,7 +3237,7 @@ widget.show({
 
 | Action | What a tap does |
 | --- | --- |
-| `{ args = "add 1" }` | This script runs again with these arguments. They are up to 200 characters, split at spaces. `args` can be empty: the script then runs with no arguments. |
+| `{ args = "add 1" }` | This plugin runs again with these arguments. They are up to 200 characters, split at spaces. `args` can be empty: the plugin then runs with no arguments. |
 | `{ url = "https://…" }` | The web link opens. It is up to 2000 characters, and never cut: a longer one is an error. |
 
 An action can also have:
@@ -3245,7 +3245,7 @@ An action can also have:
 - `label`: what a screen reader says for it, up to 24 characters.
 - `page = "log"`, with `args`: home turns to the log after the tap. Use it for a run that logs
   something.
-- `form`, with `args`: a tap opens a sheet with the form's fields, and the script runs on Save with
+- `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
   the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
 - `danger = true`: the action removes something. Its menu entry and its form's button are in the
   error color. Needs Kolahal 0.5.33.
@@ -3264,16 +3264,16 @@ Rules:
 - In a run that a tap starts, [`event.name`](#event) is `"action"`, as for a
   [button](#buttons) under a line. `event.widget` is `true`, and `event.label` is the action's
   `label`, when it has one. The arguments are in `args`.
-- A link must be a web link (`http` or `https`), and the script's internet access must be on. A link
-  that is refused is an error in the script, so the card never has a tap that does nothing.
+- A link must be a web link (`http` or `https`), and the plugin's internet access must be on. A link
+  that is refused is an error in the plugin, so the card never has a tap that does nothing.
 - One card, row, button, switch or event starts at most one run in 2 seconds. A quick second tap on a
   card, row, button or event waits and runs when the 2 seconds are over, so two taps on a counter's +
   add two. A third quick tap is ignored, and so is a quick second tap on a switch.
 - A run that a tap started is a run like any other that you start: what it logs is in the log,
   and so is its error. If it fails, the card also says "Failed 10:42" under its content, as after
-  a failed [`"widget"` run](#when-a-widgets-script-runs). The next run that works clears that.
+  a failed [`"widget"` run](#when-a-widgets-plugin-runs). The next run that works clears that.
 - A card with no `tap` refreshes when you tap it.
-- A script can't put a terminal command behind a tap.
+- A plugin can't put a terminal command behind a tap.
 - A long-press on a card opens **Arrange widgets**, or its [menu](/scripting/forms/#menus) when it
   has one.
 
@@ -3344,13 +3344,15 @@ widget.show({
 
 <Cards items={[{ src: wWater, alt: 'A 2×1 progress card called Water: 5 / 8 large, the card filled five eighths of the way up', size: '2x1' }]} />
 
-This script has no timer. It runs when you place its widget, when you tap it, and when the widgets
+This plugin has no timer. It runs when you place its widget, when you tap it, and when the widgets
 page shows it with old content.
 
-### When a widget's script runs
+<span id="when-a-widgets-script-runs"></span>
 
-The script's own timers and events fill the widget, as they run the script
-([`@every`, `@at`](/scripting/overview/#running-scripts), [`@on`](/scripting/overview/#event-triggers)).
+### When a widget's plugin runs
+
+The plugin's own timers and events fill the widget, as they run the plugin
+([`@every`, `@at`](/scripting/overview/#running-plugins), [`@on`](/scripting/overview/#event-triggers)).
 A run fills it only when it calls `widget.show`.
 
 The widgets page asks for runs too. In these runs, [`event.name`](#event) is `"widget"`:
@@ -3363,66 +3365,68 @@ The widgets page asks for runs too. In these runs, [`event.name`](#event) is `"w
 
 Rules for a `"widget"` run:
 
-- It is quiet. What the script returns isn't logged. Its own `log` lines are, so a script skips
+- It is quiet. What the plugin returns isn't logged. Its own `log` lines are, so a plugin skips
   them when `event.name` is `"widget"`.
-- There are never two at once for one script. A script that goes online (`http`, `rss`) waits for a
+- There are never two at once for one plugin. A plugin that goes online (`http`, `rss`) waits for a
   network.
 - If it fails, the card keeps its content and says "Failed 10:42" under it. A card with no content
   shows the error's first line. The error shows in the log once, until a run works again.
 - The next `widget.show` clears the failure.
-- A script that is switched off isn't run.
+- A plugin that is switched off isn't run.
 
 Content older than `staleAfter` stays on the card. A large card says its age under it: "Updated 2 h ago".
 Switches (`toggles`) say it only after an hour, whatever `staleAfter` is.
 With **Last updated** on, on the card's [settings page](/guides/widgets/#a-widgets-settings-page),
 the user has the age shown always, "Updated 3 min ago", on smaller cards too where there is room.
-Nothing changes for the script: the age comes from its last `widget.show`.
+Nothing changes for the plugin: the age comes from its last `widget.show`.
 
-### Several widgets from one script
+<span id="several-widgets-from-one-script"></span>
 
-You can place a script's widget more than once: the weather for two cities, a countdown to two
+### Several widgets from one plugin
+
+You can place a plugin's widget more than once: the weather for two cities, a countdown to two
 days. Each widget is a card of its own, with its own content and its own
 [options](/scripting/overview/#options).
 
-- In the picker, the row of a script whose widget is placed says **Added · tap to add another**. A
-  tap places one more widget and, if the script has options, opens its settings page.
-- A script can have 6 widgets at most.
-- The script needs no change. It reads `options` and calls `widget.show`, as for one widget.
+- In the picker, the row of a plugin whose widget is placed says **Added · tap to add another**. A
+  tap places one more widget and, if the plugin has options, opens its settings page.
+- A plugin can have 6 widgets at most.
+- The plugin needs no change. It reads `options` and calls `widget.show`, as for one widget.
 
 Which widget a run fills:
 
-- A run for one widget fills that widget: a [`"widget"` run](#when-a-widgets-script-runs) that the
+- A run for one widget fills that widget: a [`"widget"` run](#when-a-widgets-plugin-runs) that the
   widgets page asks for, and a run that a [tap](#taps) on that card starts. In such a run,
   [`options`](#options) has that widget's values, and `widget.show` and `widget.clear` change
   that widget only.
-- Every other run fills the first widget, with the script's own options: a timer, a daily time,
+- Every other run fills the first widget, with the plugin's own options: a timer, a daily time,
   an event, a run you type, a pinned line's refresh.
-- So a further widget is not filled by the script's timer. It gets a quiet run of its own when
+- So a further widget is not filled by the plugin's timer. It gets a quiet run of its own when
   you place it, when it is in view with old content, on its `refresh`, on a tap, and after you
   change one of its options on its settings page. Nothing more runs in the background.
-- One script's runs go one after another, also for two of its widgets.
+- One plugin's runs go one after another, also for two of its widgets.
 
-How a script tells its widgets apart:
+How a plugin tells its widgets apart:
 
 - [`event.instance`](#event) is the widget's number, as text: `"2"`, `"3"` and so on for the
   further widgets. For the first widget it is nil (undefined in JavaScript).
 - A widget keeps its number while it is placed. When you remove a widget, its number is not given
-  again: the next further widget you place gets a new one, so it never finds what the script
+  again: the next further widget you place gets a new one, so it never finds what the plugin
   stored for the removed one. If the first widget was removed, the picker brings it back before it
   adds a further one.
 - It is there only in a run for one widget: a `"widget"` run, or a tap on a card.
 - `event.widget` is `true` in a tap's run, as for one widget.
-- Kolahal sets it. A script can't choose which widget it fills.
-- Most scripts don't need it, because `options` is that widget's already. Use it for a
+- Kolahal sets it. A plugin can't choose which widget it fills.
+- Most plugins don't need it, because `options` is that widget's already. Use it for a
   [`store`](#storegetkey--storesetkey-value) key that each widget needs for itself.
 
 A widget's options:
 
-- A further widget follows the script's options until you set one for that widget. After that,
-  it keeps its own value for that option, and follows the script for the others.
+- A further widget follows the plugin's options until you set one for that widget. After that,
+  it keeps its own value for that option, and follows the plugin for the others.
 - To change them, open **Arrange widgets**, select the card and tap **Settings**: its options are
-  under **This card** ([Widgets from scripts](/guides/widgets/#widgets-from-scripts)).
-- The first widget has no options of its own: its settings page shows the script's.
+  under **This card** ([Widgets from plugins](/guides/widgets/#widgets-from-plugins)).
+- The first widget has no options of its own: its settings page shows the plugin's.
 - Removing a widget deletes its content and its own options.
 
 <Tabs syncKey="lang">
@@ -3471,11 +3475,11 @@ store.set(key, String((Number(store.get(key)) || 0) + 1));
 ### widget.clear()
 
 Removes the widget's content. The card then says "Nothing to show". Like `widget.show`, it needs
-the `@widget` line and works only in saved scripts.
+the `@widget` line and works only in saved plugins.
 
 ## Screens
 
-A script can open a full-screen screen of its own over home, and draw on the character grid, as
+A plugin can open a full-screen screen of its own over home, and draw on the character grid, as
 `matrix` and `clock` do. It is the same in both home styles, in your theme's colors and font.
 
 To start from a screen that works, install the library's
@@ -3487,26 +3491,26 @@ how it works.
 
 ### tty.screen(spec)
 
-Needs `@uses tty`. Opens a screen once the script's code has run to its end. `spec` says what it
+Needs `@uses tty`. Opens a screen once the plugin's code has run to its end. `spec` says what it
 draws and what it does with a tap or a key.
 
-- A script with `@uses tty` is always a command, with or without `@command`. It has no timer, event
+- A plugin with `@uses tty` is always a command, with or without `@command`. It has no timer, event
   or widget: `@every`, `@at`, `@on` and `@widget` don't work in it, and the editor says so.
-- It opens only when you start the script: from the prompt, with a tap, a shortcut or a gesture, or
-  with Run in the editor. In any other run it is an error: a timer, an event, or another script's
+- It opens only when you start the plugin: from the prompt, with a tap, a shortcut or a gesture, or
+  with Run in the editor. In any other run it is an error: a timer, an event, or another plugin's
   `launcher.run`.
 - A run opens one screen, and goes on until it closes. The screen stays for as long as you leave it
   open. Lines a function logs are in the log at once, under the screen.
-- Any tap or key closes it, unless the script has a function for it. Back, Home or leaving home for
+- Any tap or key closes it, unless the plugin has a function for it. Back, Home or leaving home for
   more than 30 seconds always closes it. Like any app, it doesn't keep the phone's screen on.
 - A function that returns `false` closes it. Any other result, or none, leaves it open.
 
 | Field | What it is |
 | --- | --- |
 | `fps` | how many frames a second, `0` to `30` (10 by default). With `0` there are no frames, and the screen draws in `start`, `key` and `tap` only. Home gives fewer in battery saver |
-| `title` | what a screen reader says for the screen. The script's name without one |
+| `title` | what a screen reader says for the screen. The plugin's name without one |
 | `start(g)` | runs once, when the screen is there. `g` is the [grid](#the-grid) |
-| `frame(g, t, dt)` | runs for each frame. `t` is how long the screen has been there and `dt` how long since the last frame, both in milliseconds. A script that is slow gets fewer frames, and the time that went by in `dt` |
+| `frame(g, t, dt)` | runs for each frame. `t` is how long the screen has been there and `dt` how long since the last frame, both in milliseconds. A plugin that is slow gets fewer frames, and the time that went by in `dt` |
 | `key(k)` | runs for each key on a hardware keyboard: a letter or digit as it is typed (`"a"`, `"?"`), or `"up"`, `"down"`, `"left"`, `"right"`, `"enter"`, `"space"`, `"escape"`, `"tab"` or `"delete"` |
 | `tap(col, row)` | runs for each tap, with the cell it was on |
 | `resize(g)` | runs when the grid's size changed (the phone was turned, the font size changed). The grid is blank by then |
@@ -3777,12 +3781,12 @@ tty.screen({
 - A frame that takes over 50 ms, 30 times in a row, closes the screen too, with an error that says
   so. Draw less each time, or use a lower `fps`.
 - The code before the screen has the limit of any run, 60 seconds. The screen itself has none.
-- If Android stops the script's process, the screen closes, and a line in the log says so.
+- If Android stops the plugin's process, the screen closes, and a line in the log says so.
 - `http`, `rss` and `sleep` work in a function, but they count towards its second and the screen
   stands still meanwhile. A request's `timeout` doesn't make a call longer. Fetch what a screen
   needs before `tty.screen`. In JavaScript, a call in a
   function that isn't awaited is dropped when the function ends.
-- In one call a script can draw as much as 8 full screens, and more is an error. The whole screen
+- In one call a plugin can draw as much as 8 full screens, and more is an error. The whole screen
   each frame is one of them.
 
 ## HTTP
@@ -3801,7 +3805,7 @@ Requests:
 - A network error raises an error (Lua) or rejects the promise (JS).
 - An HTTP error status does **not**, so check `ok`.
 - Plain `http://` URLs are allowed.
-- A script with [`@connects`](/scripting/overview/#the-sites-a-script-reaches) lines reaches only the
+- A plugin with [`@connects`](/scripting/overview/#the-sites-a-plugin-reaches) lines reaches only the
   hosts they list: a request to another host, or a redirect to one, stops the run. Without the line,
   or with `@connects *`, it can go to any address: this phone, your local network (a router, a home server) and a VPN address
   such as Tailscale's 100.x too. On Android 17 and newer, Android itself blocks your local network,
@@ -3880,7 +3884,7 @@ const r2 = await http.request({
 
 ### http.cached(url, seconds?)
 
-A GET request that reuses this script's stored response while the response is less than `seconds`
+A GET request that reuses this plugin's stored response while the response is less than `seconds`
 old (default 600).
 
 - The result has an extra `cached` field. It is `true` when the result came from the cache.
@@ -3888,9 +3892,9 @@ old (default 600).
   empty `headers`.
 - A response is not cached when:
   - its body is half the store's value limit or more (512 KB of text), or
-  - its body contains one of the script's secrets.
-- Cached responses count toward the script's [store](#storegetkey--storesetkey-value) limits. When
-  the store is full, the script's other cached responses are deleted to make room.
+  - its body contains one of the plugin's secrets.
+- Cached responses count toward the plugin's [store](#storegetkey--storesetkey-value) limits. When
+  the store is full, the plugin's other cached responses are deleted to make room.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -3934,11 +3938,11 @@ Parses feed XML that you already have. It is synchronous in both languages.
 
 ### rss.fresh(url)
 
-Works like `rss.fetch`, but returns only the items this script hasn't seen before.
+Works like `rss.fetch`, but returns only the items this plugin hasn't seen before.
 
 - Items are matched by their id. Kolahal remembers the last 500 ids for each URL. For a longer feed
   it remembers more: the feed's item count plus 100.
-- Items are marked as seen only **if the run succeeds**. So if a script fails halfway, it gets the
+- Items are marked as seen only **if the run succeeds**. So if a plugin fails halfway, it gets the
   same items next time.
 
 <Tabs syncKey="lang">
@@ -3963,19 +3967,19 @@ for (const item of feed.items.slice(0, 5)) log(item.title, { url: item.link });
 
 ### store.get(key) / store.set(key, value)
 
-Strings that are kept between runs. Each script has its own private store.
+Strings that are kept between runs. Each plugin has its own private store.
 
 - `store.get` returns `nil` / `null` for a missing key.
 - `store.set(key, nil)` deletes the key.
 - To store structured data, encode it as JSON.
-- Deleting a script deletes its store.
+- Deleting a plugin deletes its store.
 - One-liners typed at the prompt share one scratch store.
 
 Limits:
 
 - A value can hold up to 1 MB.
 - A key can be up to 512 characters.
-- A script's store can hold up to 1,000 keys and 16 MB, keys included.
+- A plugin's store can hold up to 1,000 keys and 16 MB, keys included.
 - Sizes are counted as stored: an accented letter or a CJK character takes more than one byte.
 - Past these limits, `store.set` raises an error: "value too large", "key too long" or "store full".
 - `store.set` rejects a secret, because the store is included in backups.
@@ -3999,16 +4003,16 @@ store.set("list", JSON.stringify(["a", "b"]));
 
 ### secrets.get(name)
 
-Returns a placeholder for the API key or token that the script names with `@secret`. It never
+Returns a placeholder for the API key or token that the plugin names with `@secret`. It never
 returns the value itself. Until you set the value, it returns `nil` / `null`.
 
 - Put the placeholder where the request needs the key: a header, the URL's path or query, or the
   body. You can use it alone or joined with other text. It can't be in the site's name.
 - Kolahal puts the value in its place when the request goes over https to a site that the
   `@secret` line names.
-- A request that carries it anywhere else stops the script
+- A request that carries it anywhere else stops the plugin
   ([API keys and other secrets](/scripting/overview/#api-keys-and-other-secrets)).
-- The placeholder shows as `••••`. A script can't turn it into the value: if the script encodes,
+- The placeholder shows as `••••`. A plugin can't turn it into the value: if the plugin encodes,
   reverses or cuts it, it is just text.
 - Reading a name that has no `@secret` line is an error.
 - Code typed at the prompt can't read secrets.
@@ -4049,7 +4053,7 @@ return json.encode({ ip = data.ip, ok = true })
 
 ### clipboard.get() / clipboard.set(text)
 
-Needs `@uses clipboard` ([what a script may use](/scripting/overview/#what-a-script-may-use)).
+Needs `@uses clipboard` ([what a plugin may use](/scripting/overview/#what-a-plugin-may-use)).
 
 - Android lets only the focused app read the clipboard. So `clipboard.get()` usually returns `nil`
   in timer runs.
@@ -4148,8 +4152,8 @@ Needs `@uses dnd`.
   `"none"` (total silence).
 - `device.setDnd(mode)` sets one of those modes (`"on"` means `"priority"`). It returns `true`, or
   `false` when Kolahal has no Do Not Disturb access. Run `allow dnd` once to give it access.
-- Since Android 15, a script turns on Kolahal's own Do Not Disturb mode, separate from yours. When
-  the script turns it off again, it never turns off one that you turned on yourself.
+- Since Android 15, a plugin turns on Kolahal's own Do Not Disturb mode, separate from yours. When
+  the plugin turns it off again, it never turns off one that you turned on yourself.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -4199,7 +4203,7 @@ end
 
 ## Your lists
 
-A script can read the lists you keep in Kolahal: your todos, notes and reminders, the phone's
+A plugin can read the lists you keep in Kolahal: your todos, notes and reminders, the phone's
 calendar, and the unread items of your feeds. Its [widget](#widgets) can then show them your way.
 
 | Call | Needs | Returns |
@@ -4213,11 +4217,11 @@ calendar, and the unread items of your feeds. Its [widget](#widgets) can then sh
 
 What is true for all of them:
 
-- Each list has its own [`@uses` item](/scripting/overview/#what-a-script-may-use), with a switch
-  of its own. A script that may read your notes can't read your calendar.
+- Each list has its own [`@uses` item](/scripting/overview/#what-a-plugin-may-use), with a switch
+  of its own. A plugin that may read your notes can't read your calendar.
 - Without its `@uses` line, a call is an error that names the line.
 - With the line and its switch off, a call returns an empty list.
-  [`allowed("todos")`](#allowedwhat) tells a script which it is.
+  [`allowed("todos")`](#allowedwhat) tells a plugin which it is.
 - They only read what is on the phone. No call makes a request, so none needs internet access.
 - One call changes something: [`todos.setDone`](#todossetdoneid-done).
 - They don't wait. In JavaScript they need no `await`.
@@ -4228,8 +4232,8 @@ What is true for all of them:
   a fraction is dropped. Anything that isn't a number is an error.
 - They need Kolahal 0.5.8 or newer.
 
-A script that reads a list could send it somewhere, if it also has internet access. So read the
-code of a script from someone else before you allow it a list
+A plugin that reads a list could send it somewhere, if it also has internet access. So read the
+code of a plugin from someone else before you allow it a list
 ([switching access off](/scripting/overview/#switching-access-off)).
 
 ### todos.list()
@@ -4254,7 +4258,7 @@ return open .. " open"
 
 ### todos.setDone(id, done)
 
-Needs `@uses todos`, the same item as reading. A script that may read your todos may tick them.
+Needs `@uses todos`, the same item as reading. A plugin that may read your todos may tick them.
 
 Marks a todo done with `true`, or open again with `false`.
 
@@ -4361,7 +4365,7 @@ Needs `@uses calendar`. Returns the events of the next days from the phone's cal
   today. One of several days is in the list once.
 - `id` is the calendar's number for the event. Every day of a repeating event has the same one.
 - It returns 100 events at most.
-- Kolahal also needs Android's calendar permission. Without it, the list is empty. A script can't
+- Kolahal also needs Android's calendar permission. Without it, the list is empty. A plugin can't
   ask for the permission: run [`agenda`](/guides/productivity/#agenda) once, or tap the Agenda
   widget.
 
@@ -4402,7 +4406,7 @@ the newest first: `[{ id, feed, title, link, date, summary, image, author, durat
   `date` is text, as the feed wrote it; `time` is that date in seconds.
 - Each field but `id`, `feed` and `title` is nil (null in JavaScript) when the feed gave none.
 - `n` is how many: 10 without it, 50 at most.
-- A row's `tap` with a `url`, like any link, needs the script's internet access.
+- A row's `tap` with a `url`, like any link, needs the plugin's internet access.
 
 ```lua
 -- @title Unread
@@ -4421,7 +4425,7 @@ widget.show{ kind = "list", items = rows, empty = "Nothing unread" }
 Screen time, data use and the apps you don't open, as `usage`, `data today` and `storage` show
 them, and `usage month`. All five need `@uses usage`, and Kolahal needs **Usage access** (`allow usage`). Each gives
 nil (null in JavaScript) when it can tell nothing: Kolahal has no usage access, or you switched the
-script's "Your app usage" off. So a widget can say so, instead of showing 0. They read only what
+plugin's "Your app usage" off. So a widget can say so, instead of showing 0. They read only what
 Android keeps. They work in Kolahal 0.5.12 and later; `usage.summary` in 0.5.15 and later.
 
 | Call | Gives |
@@ -4513,20 +4517,20 @@ end
 
 ### launcher.run(command)
 
-Runs a terminal command as if you typed it. This includes another script's command. Needs
+Runs a terminal command as if you typed it. This includes another plugin's command. Needs
 `@uses commands`.
 
-- It works **only when the script was started from the prompt**: a command script, `script run`, or
+- It works **only when the plugin was started from the prompt**: a command plugin, `plugin run`, or
   a one-liner. In timer and event runs, it logs an error and returns `false`.
-- Sensitive commands (`clear`, `uninstall`, `work`, `notifs`, `script` and similar) must be typed by
+- Sensitive commands (`clear`, `uninstall`, `work`, `notifs`, `plugin` and similar) must be typed by
   you. For these, it logs an error and returns `false`.
-- The same applies when the script has no internet access, to:
+- The same applies when the plugin has no internet access, to:
   - `search`, `yt`, `wiki`, `maps` and `play` with search words,
-  - another `@command` script that goes online or shows a picture from the web (`http`, `rss`,
+  - another `@command` plugin that goes online or shows a picture from the web (`http`, `rss`,
     `image`) when it gets words.
 
   These send the words to a site.
-- A run sends at most 10 commands. A script started this way by another script can't send any.
+- A run sends at most 10 commands. A plugin started this way by another plugin can't send any.
 
 ```lua
 -- @command
@@ -4541,18 +4545,18 @@ launcher.run("open news")
 Opens a web link, as a tap on a link in a line does: in your browser, or in the app Android chooses
 for that link. Returns `true` if the link went to open, `false` if it didn't.
 
-- It opens a link **only in a run you started**: a command script, `script run`, a one-liner, a tap
-  on the script's widget, button or line, or Run in the editor. In a timer or event run, a widget's
-  own refresh, or a run another script started, it opens nothing. It logs an error once and returns
+- It opens a link **only in a run you started**: a command plugin, `plugin run`, a one-liner, a tap
+  on the plugin's widget, button or line, or Run in the editor. In a timer or event run, a widget's
+  own refresh, or a run another plugin started, it opens nothing. It logs an error once and returns
   `false`.
 - The link is an `http` or `https` address, up to 2000 characters. Anything else is an error, and
   nothing opens: another kind of address (`intent:`, `tel:`, `content:`, `file:`, `javascript:` and
   so on), an empty link, one with spaces, or a longer one.
-- It needs the script's internet access, as every link does: an address can carry data to its site.
+- It needs the plugin's internet access, as every link does: an address can carry data to its site.
   Without it, the run stops at the call, as at a request.
 - A run opens at most 3 links. Past that, it logs an error once and returns `false`. A link that
-  holds one of the script's [secrets](#secretsgetname) doesn't open either.
-- It needs Kolahal 0.5.20 or newer. A script that calls it has `@requires 0.5.20`.
+  holds one of the plugin's [secrets](#secretsgetname) doesn't open either.
+- It needs Kolahal 0.5.20 or newer. A plugin that calls it has `@requires 0.5.20`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -4579,7 +4583,7 @@ Pauses for up to 5000 ms per call. In JS, use `await sleep(1000)`.
 
 ### args and argline
 
-When a script runs as a command:
+When a plugin runs as a command:
 
 - `args` holds the words after its name (a table in Lua, an array in JS). Quotes group words.
 - `argline` holds the same words joined by spaces.
@@ -4594,12 +4598,12 @@ return `hello, ${argline || "world"} (${args.length} args)`;
 
 ### options
 
-The script's [`@option`](/scripting/overview/#options) settings by name, as text. Each value is the
-one you set in its sheet or with `script set`, or else the default from its line. In code typed at
+The plugin's [`@option`](/scripting/overview/#options) settings by name, as text. Each value is the
+one you set in its sheet or with `plugin set`, or else the default from its line. In code typed at
 the prompt, `options` is empty.
 
-In a run for a [further widget](#several-widgets-from-one-script) of the script, each value is
-the one you set for that widget, or else the script's value, or else the default.
+In a run for a [further widget](#several-widgets-from-one-plugin) of the plugin, each value is
+the one you set for that widget, or else the plugin's value, or else the default.
 
 ```lua
 -- @option city London The city to show
@@ -4624,24 +4628,24 @@ happened. `event.name` is the event: `unlock`, `charger`, `unplug`, `wifi`, `off
 
 Other runs:
 
-- A run at one of the script's [daily times](/scripting/overview/#running-scripts) gets
+- A run at one of the plugin's [daily times](/scripting/overview/#running-plugins) gets
   `event.name` `"at"` and `event.time`, the scheduled time (`"23:00"`). This is true even when the
-  run is late. A script with two times can tell them apart.
-- A run on the script's [timer](/scripting/overview/#running-scripts) gets `event.name` `"every"`.
-  A script can stay quiet on its timer when nothing changed, and still answer when you type it.
+  run is late. A plugin with two times can tell them apart.
+- A run on the plugin's [timer](/scripting/overview/#running-plugins) gets `event.name` `"every"`.
+  A plugin can stay quiet on its timer when nothing changed, and still answer when you type it.
 - A run that a [status line](#statustext-opts) asks for with `refresh` gets `event.name`
   `"refresh"`.
-- A run that a [button](#buttons) under one of the script's lines starts gets `event.name`
+- A run that a [button](#buttons) under one of the plugin's lines starts gets `event.name`
   `"action"` and `event.label`, the button's label. Its arguments are in `args`.
-- A run that a [tap on the script's widget](#taps) starts gets the same, and `event.widget` is
+- A run that a [tap on the plugin's widget](#taps) starts gets the same, and `event.widget` is
   `true`. `event.label` is the tap's `label`, when it has one.
 - A run that a [form](/scripting/forms/) starts on Save gets the same, and `event.values`: the
   values by field name ([event.values](/scripting/forms/#eventvalues)).
 - A run that the widgets page asks for gets `event.name` `"widget"`
-  ([when a widget's script runs](#when-a-widgets-script-runs)).
-- A run for a [further widget](#several-widgets-from-one-script) of the script also gets
+  ([when a widget's plugin runs](#when-a-widgets-plugin-runs)).
+- A run for a [further widget](#several-widgets-from-one-plugin) of the plugin also gets
   `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run and in a
-  run that a tap on that card starts. For the script's first widget, `event.instance` is not there.
+  run that a tap on that card starts. For the plugin's first widget, `event.instance` is not there.
 - All other runs get nil (null in JavaScript).
 
 ## Work profile
@@ -4659,7 +4663,7 @@ Android limits this:
 
 - Only the default launcher can do it, only while it is in the foreground, and only on Android 10
   and newer.
-- A script run at one of its [daily times](/scripting/overview/#running-scripts) counts as in the
+- A plugin run at one of its [daily times](/scripting/overview/#running-plugins) counts as in the
   foreground when Kolahal may set exact alarms.
 - A run on an interval or an event usually doesn't count, and gets `false`.
 - Resuming also returns `false` when your work profile asks for its PIN. Android then asks you for

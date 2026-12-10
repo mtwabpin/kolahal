@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. One idea per request, please, and check the [guide](https://mtwabpin.github.io/kolahal/) and the open issues first: it may be there already, as a command, a setting or a script.
+        Thanks for the idea. One idea per request, please, and check the [guide](https://mtwabpin.github.io/kolahal/) and the open issues first: it may be there already, as a command, a setting or a plugin.
 
         Want to talk it over first? Ask on the [Discord server](https://discord.gg/3D25w6gXR5).
   - type: textarea
@@ -32,7 +32,7 @@ body:
         - The app selector
         - The header
         - Widgets
-        - Scripts
+        - Plugins
         - Feeds
         - Notifications and media
         - Settings and themes
@@ -49,7 +49,7 @@ body:
     id: alternatives
     attributes:
       label: What else you tried
-      description: Other ways you've found to do it, a script for example, and why they fall short.
+      description: Other ways you've found to do it, a plugin for example, and why they fall short.
   - type: checkboxes
     id: checks
     attributes:
