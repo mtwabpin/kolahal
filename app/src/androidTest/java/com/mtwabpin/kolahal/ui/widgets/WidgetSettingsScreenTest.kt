@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:46]
+// LAST_UPDATED: [2026-12-10 Thu 16:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -499,7 +499,7 @@ class WidgetSettingsScreenTest {
         // Album art is the Now playing card's alone.
         compose.onNodeWithTag(ALBUM_ART_TAG).assertDoesNotExist()
         // The Agenda's days are its own.
-        compose.onNodeWithTag("days Auto").assertDoesNotExist()
+        compose.onNodeWithTag("days 14").assertDoesNotExist()
         back()
         compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
     }

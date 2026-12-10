@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:37]
+// LAST_UPDATED: [2026-12-10 Thu 16:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -249,7 +249,7 @@ class WidgetsScreenTest {
         choose(agenda)
         // An agenda's own look, beside the five it shares.
         compose.onNodeWithTag("look Now").assertExists()
-        compose.onNodeWithTag("days Auto").assertDoesNotExist()
+        compose.onNodeWithTag("days 14").assertDoesNotExist()
     }
 
     /**
