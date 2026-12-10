@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.TtyCommands
@@ -326,14 +327,10 @@ class Backup(private val context: Context) {
             Quietly.run(context, "Scheduling scripts") { ScriptScheduler.syncAll(context) }
         }
         // A backup decides where searches go, what a gesture runs and what an alias runs. List those worth a look:
-        // the settings that aren't the defaults, and the aliases that run code or change settings ([toReview]). An
-        // alias can have an app's name, so typing that name would run it. (Read from the file: the raw data skips the cache.)
-        val sensitiveAliases = Stores.ALIASES.open(context).all
-            .mapNotNull { (name, body) ->
-                (body as? String)?.takeIf(::toReview)?.let { name to it }
-            }
-            .sortedBy { it.first }
-            .map { (name, body) -> "alias $name = ${if (body.length > 60) body.take(59) + "…" else body}" }
+        // the settings that aren't the defaults, and the aliases that run code or change settings, or press Enter as
+        // their name is typed ([aliasReview]). An alias can have an app's name, so typing that name would run it.
+        // (Read from the file: the raw data skips the cache.)
+        val sensitiveAliases = aliasReview(Stores.ALIASES.open(context).all, prefs.eagerAliases())
         // A button of the Shortcuts widget runs its command at one tap, as a gesture does. So every shortcut
         // that the file brought is listed, whatever it runs ([Shortcuts.review]).
         val shortcuts = Shortcuts.review(
@@ -391,13 +388,33 @@ class Backup(private val context: Context) {
             "url",
         )
 
-        /** Whether an alias that runs [body] is worth a look after an import ([REVIEW], or the calculator `=`, which runs Lua). */
-        internal fun toReview(body: String): Boolean {
-            val line = body.trim()
-            return line.startsWith("=") || InstantRun.canonical(
-                line.substringBefore(' ').lowercase()
-            ) in REVIEW
-        }
+        /**
+         * Whether an alias that runs [body] is worth a look after an import: a command of it (each part of a `&&` chain and
+         * of a pipe) is in [REVIEW], or is the calculator `=`, which runs Lua.
+         */
+        internal fun toReview(body: String): Boolean =
+            Chains.split(body).flatMap { it.split('|') }.any { part ->
+                val line = part.trim()
+                line.startsWith("=") || InstantRun.canonical(line.substringBefore(' ').lowercase()) in REVIEW
+            }
+
+        /**
+         * The review's lines for the [aliases] (name to expansion, as the aliases' file holds them; what isn't text is
+         * skipped), A–Z: each one [toReview] lists, and each [eager] one that ends in `RET`, which runs as soon as its name
+         * is typed, as a gesture does. An eager one says so after it, as `alias` lists it.
+         */
+        internal fun aliasReview(aliases: Map<String, *>, eager: Set<String>): List<String> =
+            aliases.mapNotNull { (name, body) ->
+                val isEager = name in eager
+                (body as? String)?.takeIf { toReview(it) || (isEager && pressesEnter(it)) }?.let { Triple(name, it, isEager) }
+            }
+                .sortedBy { it.first }
+                .map { (name, body, isEager) ->
+                    "alias $name = ${if (body.length > 60) body.take(59) + "…" else body}" + if (isEager) "  (eager)" else ""
+                }
+
+        /** Whether an eager alias's [body] presses Enter: its last word is `RET`, as the prompt reads it. */
+        private fun pressesEnter(body: String): Boolean = body == "RET" || body.endsWith(" RET")
 
         const val VERSION = 3
         const val FILE_NAME = "kolahal-backup.json"
