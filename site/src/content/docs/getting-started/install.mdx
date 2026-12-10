@@ -73,8 +73,8 @@ In the full build:
 
 The first time, Android asks you to allow Kolahal to install apps.
 
-The Play build updates through Google Play. The Play build APK from GitHub has no `update` command, so you
-must install each new version yourself.
+The Play build updates through Google Play. In the Play build, `update` opens Kolahal's page on Google Play
+instead of downloading anything.
 
 ### Upgrading from 0.3.0 or earlier
 
@@ -107,7 +107,7 @@ The Play build is different from the full build in these ways:
 
 - **No call log.** Play doesn't let a launcher read the call log. So the Play build has no calls in the log and no `calls`.
 - **No contacts permission.** Play requires apps to use Android's contact picker when the picker is enough. So `call`, `sms` and `contacts` open the picker and remember who you pick ([People](/guides/people/#in-the-play-build)).
-- **No `update`.** Apps on Play update only through Play.
+- **`update` opens Google Play.** Apps on Play update only through Play: `update` opens Kolahal's page there.
 - **No Assistant.** The [Assistant](/guides/assistant/), a page where you chat with Claude, Gemini or ChatGPT using your own API key, is in the full build only.
 
 Everything else is the same, including notification access, [one-off shaders over other apps](/scripting/shaders/#over-other-apps)
