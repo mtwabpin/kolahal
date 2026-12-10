@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 13:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -167,7 +167,8 @@ class Db internal constructor(context: Context, name: String) :
         // When a note was last edited (version 10), for the Notes screen's order. Older notes were never edited: their time is when they were made.
         if (oldVersion < 10) addNoteUpdated(db)
         // The service lines of a script that you read About this service for (version 11). Older rows have none: it shows when they are next turned on.
-        if (oldVersion < 11 && !hasColumn(
+        // A database without scripts (a test's) has nothing to change.
+        if (oldVersion < 11 && hasTable(db, "scripts") && !hasColumn(
                 db,
                 "scripts",
                 "service_seen"
@@ -233,6 +234,10 @@ fun SQLiteDatabase.number(sql: String, vararg args: String): Long =
     rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
 /** Whether [table] has a column named [column]. The upgrade steps check it, so each is safe to run twice. */
+/** Whether the database has the table [name]. */
+internal fun hasTable(db: SQLiteDatabase, name: String): Boolean =
+    db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { it.moveToFirst() }
+
 internal fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
     db.rawQuery("PRAGMA table_info($table)", null).use { c ->
         generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
