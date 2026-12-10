@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -95,7 +95,9 @@ class InstantRunTest {
 
     @Test
     fun aliasesFollowTheirExpansion() {
-        assertEquals(Target.Command("st"), target("st", aliases = mapOf("st" to "settings")))
+        // Typed, an alias waits for a space or Enter; only an eager one acts as it is typed. Tapped, it follows its expansion.
+        assertNull("a typed alias waits", target("st", aliases = mapOf("st" to "settings")))
+        assertNull("so does its prefix", target("s", aliases = mapOf("st" to "settings")))
         assertFalse(InstantRun.canRun("mom", commands, mapOf("mom" to "call mom"), emptyList()))
         assertTrue(InstantRun.canRun("s", commands, mapOf("s" to "settings"), emptyList()))
         assertFalse(
@@ -126,8 +128,8 @@ class InstantRunTest {
         )
         // Quoted, `&&` is text: one command.
         assertTrue(InstantRun.canRun("quoted", usages, mapOf("quoted" to "setup \"a && b\""), emptyList()))
-        // The aliases of one command still run.
-        assertEquals(Target.Command("greet"), target("gree"))
+        // The aliases of one command still run when tapped; typed, they wait.
+        assertNull("a typed alias waits for a space or Enter", target("gree"))
         assertTrue(InstantRun.canRun("greet", usages, aliases, emptyList(), tapped = true))
         assertTrue(InstantRun.canRun("s", usages, aliases, emptyList()))
     }

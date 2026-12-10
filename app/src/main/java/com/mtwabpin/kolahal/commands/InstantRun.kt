@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-10 Thu 14:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -8,7 +8,8 @@ import com.mtwabpin.kolahal.commands.InstantRun.WHOLE_LINE_OK
 /**
  * `launch.instant`: runs what the user is typing, without Enter, as soon as it can mean only one thing.
  * - `apps`: only app names.
- * - `all`: also commands, aliases, and whole lines whose arguments leave nothing to choose (`torch on`).
+ * - `all`: also commands, and whole lines whose arguments leave nothing to choose (`torch on`). A typed
+ *   alias waits for a space or Enter: only an eager one acts as it is typed. A tapped line still follows aliases ([canRun]).
  *
  * Sensitive commands (calls, messages, uninstall, profile switches, clearing, …) never run this way.
  * Two exceptions run as such a whole line ([wholeLine]): device and media state commands, and
@@ -136,7 +137,8 @@ object InstantRun {
             nameMatches.isEmpty() -> otherApps.singleOrNull()?.let { Target.App(it) }
             nameMatches.size == 1 && otherApps.isEmpty() -> {
                 val name = nameMatches[0]
-                if (canRun(name, commands, aliases, scriptCommands, tty = tty)) Target.Command(name) else null
+                // An alias waits: a space expands it, Enter runs it. Only an eager one acts as it is typed (PromptActions).
+                if (name !in aliases && canRun(name, commands, aliases, scriptCommands, tty = tty)) Target.Command(name) else null
             }
 
             else -> null

@@ -43,7 +43,7 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
   So an app you stopped using moves down, even if you open it once more.
 - **Instant launch** (`launch.instant`, default `all`): when only one app matches what you typed, it opens without Enter.
   For example, with the apps *Calculator* and *Calendar*, `calc` opens Calculator and `cale` opens Calendar.
-  - `launch.instant all` also runs aliases and commands that take no arguments in this way. `setti` opens settings.
+  - `launch.instant all` also runs commands that take no arguments in this way. `setti` opens settings. An alias waits for a space or Enter, unless it is [eager](/guides/apps/#aliases).
     `contacts` waits for Enter, so you can still type `contacts bob`. With `all`, a history line you tap also runs at once.
   - A line with arguments also runs as soon as it is complete. This works when you type it, pick it from the suggestions or tap it
     in the log. Examples: `torch on`, `dnd off`, `ring silent`, `media pause`, `gui notes`.
