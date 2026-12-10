@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:51]
+// LAST_UPDATED: [2026-12-10 Thu 15:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -323,10 +323,17 @@ internal fun SharedButtons(
     }
 }
 
-/** The code on the sheet of a shared script or shader: downloading, why it can't be downloaded, or the code itself ([show]). */
+/** The code on the sheet of a shared script or shader, behind Show code: downloading, why it can't be downloaded, or the code itself ([show]). */
 @Composable
 internal fun SharedCode(result: Result<String>?, show: @Composable (String) -> Unit) {
-    SectionTitle("Code")
+    // Folded at first: few read it, and its long lines, which scroll sideways, would take the swipe to the next page.
+    var open by remember { mutableStateOf(false) }
+    TextButton(
+        shapes = ButtonDefaults.shapes(),
+        onClick = { open = !open },
+        modifier = Modifier.testTag("shared-code-toggle"),
+    ) { IconLabel(R.drawable.ic_code, if (open) "Hide code" else "Show code") }
+    if (!open) return
     Spacer(Modifier.height(8.dp))
     when {
         result == null -> Text(
