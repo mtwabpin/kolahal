@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -133,6 +133,8 @@ class CommandProcessorTest {
         assertEquals("gui ", processor.eager("TT"))
         run("alias --eager t2 = restart RET")
         assertEquals("restart RET", processor.eager("t2"))
+        // Expanded other than by typing (a picked suggestion, the quick menu, a gesture), it runs without the RET.
+        assertEquals("restart", processor.abbreviation("t2"))
 
         assertEquals(listOf("alias: unknown option --eagr\nDid you mean --eager?"), run("alias t2 = ls --eagr"))
         assertEquals("restart RET", prefs.alias("t2"))

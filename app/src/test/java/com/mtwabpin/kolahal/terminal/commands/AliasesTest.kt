@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -109,6 +109,19 @@ class AliasesTest {
         assertEquals("echo RETURN" to false, Aliases.typed("echo RETURN"))
         assertEquals("echoRET" to false, Aliases.typed("echoRET"))
         assertEquals("echo ret" to false, Aliases.typed("echo ret"))
+    }
+
+    /** Expanded other than by typing (the quick menu, a gesture), an eager alias runs without its closing RET. */
+    @Test
+    fun anEagerAliasRunsWithoutItsClosingRet() {
+        val stored = mapOf("rrr" to "restart RET", "t" to "torch RET", "e" to "echo RET hi", "n" to "notes RET")
+        val eager = setOf("rrr", "t", "e")
+        val lookup = { name: String -> stored[name]?.let { Aliases.running(it, name in eager) } }
+        assertEquals("restart", Aliases.expand("rrr", reserved, lookup).trim())
+        assertEquals("torch on", Aliases.expand("t on", reserved, lookup))
+        assertEquals("echo RET hi", Aliases.expand("e", reserved, lookup).trim())
+        // In a normal alias RET is text.
+        assertEquals("notes RET", Aliases.expand("n", reserved, lookup).trim())
     }
 
     /** One edit from --eager and starting with e is a misspelling; any other `--word` is part of the expansion. */

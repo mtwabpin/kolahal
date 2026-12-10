@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -136,6 +136,13 @@ object Aliases {
         expansion.endsWith(" $RET") -> expansion.dropLast(RET.length + 1) to true
         else -> expansion to false
     }
+
+    /**
+     * What an alias's [expansion] runs as wherever its name is expanded other than by typing it (Enter,
+     * the quick menu, a gesture, a picked suggestion): an [eager] one's closing [RET] is dropped ([typed]), as the line
+     * is run anyway.
+     */
+    fun running(expansion: String, eager: Boolean): String = if (eager) typed(expansion).first else expansion
 
     /** The last word of an eager alias that presses Enter after the rest is in the prompt ([typed]). */
     const val RET = "RET"

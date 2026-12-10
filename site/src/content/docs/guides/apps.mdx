@@ -145,7 +145,8 @@ typing a screen's name opens it.
 - While it exists, nothing else that starts with its name can be typed: with `gg` eager, typing
   `ggg` gives `gui g`. Pick a name you don't type for anything else.
 - When the expansion ends with the word `RET`, Enter is pressed too. With `rrr` above, typing `rrr`
-  runs `restart`. Anywhere else, and in a normal alias, `RET` is plain text.
+  runs `restart`; set as a gesture, `rrr` runs `restart` too. Anywhere else, and in a normal alias,
+  `RET` is plain text.
 - `--eager` can also come right after `alias`: `alias --eager gg = 'gui '`. Defining the
   alias again without it makes it a normal one.
 - `alias` lists it with `(eager)` after it. An expansion that starts or ends with a space is

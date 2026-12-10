@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:04]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -344,9 +344,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
 
     // ---- aliases --------------------------------------------------------------------------
 
-    /** Expands the first word through your aliases ([Aliases.expand]). */
+    /** Expands the first word through your aliases ([Aliases.expand]), an eager one without its closing `RET`. */
     private fun expandAliases(line: String): String =
-        Aliases.expand(line, TtyCommands.reserved(tty())) { prefs.alias(it) }
+        Aliases.expand(line, TtyCommands.reserved(tty())) { name ->
+            prefs.alias(name)?.let { Aliases.running(it, prefs.isEager(name)) }
+        }
 
     /**
      * What the alias [word] stands for, for the prompt to show in its place ([com.mtwabpin.kolahal.terminal.Abbreviations]),
