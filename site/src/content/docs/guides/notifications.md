@@ -76,8 +76,7 @@ back, so Kolahal dismisses it only once **Undo** is gone:
 For example, a message from Alex shows as a line. Swipe it away, and a few seconds later it is gone from the
 shade and the lock screen too.
 
-To only remove lines from the log, turn off **Settings → Log → Deleting a line dismisses its notification**,
-or run `config set notifs.dismiss-on-delete off`. The setting shows once Kolahal has notification access.
+To only remove lines from the log, run `config set notifs.dismiss-on-delete off`.
 
 ## Notifications from scripts and feeds
 
