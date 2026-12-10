@@ -203,7 +203,7 @@ Script names can use lowercase letters, digits, `-` and `_` (up to 40 characters
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |
 | `restart [scripts]` | `reboot` | restart the launcher, or stop running scripts |
 | `update [install]` | | full build only. Tells you if a newer release is available. `install` downloads it, checks it's signed with Kolahal's key and opens Android's installer |
-| `alias [name = command]` | | list or define aliases |
+| `alias [name = command] [--aggressive]` | | list or define [aliases](/guides/apps/#aliases). With `--aggressive` the alias expands as soon as its name is typed, and `RET` at the end of the expansion presses Enter too. Quotes keep spaces: `alias gg = 'gui '`. `gui alias` opens them on a screen, to add and edit |
 | `unalias <name>` | | remove an alias |
 | `config [ls\|set\|get\|reset] <key> <v>` | `set` | settings (with no arguments, opens the settings screen) |
 | `echo <text>` | | print text |
@@ -251,7 +251,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these four open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, also only this way. `gui settings`, `gui scripts`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these four open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui scripts`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
