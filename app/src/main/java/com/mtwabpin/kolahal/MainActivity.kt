@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 11:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -76,7 +76,7 @@ import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.HeaderPartsScreen
 import com.mtwabpin.kolahal.ui.settings.HomePagesScreen
-import com.mtwabpin.kolahal.ui.settings.ConfigScreen
+import com.mtwabpin.kolahal.ui.settings.ConfigOverHome
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.SetupScreen
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
@@ -467,13 +467,13 @@ class MainActivity : ComponentActivity(), HidesBars {
     @androidx.compose.runtime.Composable
     private fun ScreenPage(screen: Screen) {
         androidx.compose.foundation.layout.Box(
-            // Solid over the wallpaper too. Settings and Shaders are the exceptions: they show home
-            // through them while you hold the eye button. Arrange widgets draws its own, with the
+            // Solid over the wallpaper too. Settings, Shaders and Config are the exceptions: they show home
+            // through them while you drag a look slider or hold the eye button. Arrange widgets draws its own, with the
             // window showing through its pages as it does through home's widgets pages.
             androidx.compose.ui.Modifier
                 .fillMaxSize()
                 .then(
-                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS || screen == Screen.WIDGETS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
+                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS || screen == Screen.CONFIG || screen == Screen.WIDGETS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
                         Term.bg
                     ),
                 ),
@@ -523,7 +523,7 @@ class MainActivity : ComponentActivity(), HidesBars {
                 Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
                 Screen.HOME_PAGES -> HomePagesScreen(vm)
                 // `gui config`: every setting, with its controls.
-                Screen.CONFIG -> ConfigScreen(vm)
+                Screen.CONFIG -> ConfigOverHome(vm)
                 // Lab's picture composer (data/Lab.kt).
                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
                 Screen.TERMINAL -> Unit

@@ -1,13 +1,17 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 11:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -58,12 +62,25 @@ internal fun configGroups(keys: List<ConfigKey<*>>): List<Pair<String, List<Conf
 }
 
 /**
+ * `gui config`, with home drawn underneath while the user drags a look slider, as in Settings
+ * ([SettingsOverHome]). Home takes no touches.
+ */
+@Composable
+internal fun ConfigOverHome(vm: TerminalViewModel) {
+    Box(Modifier.fillMaxSize()) {
+        HomeUnder(vm)
+        ConfigScreen(vm)
+    }
+}
+
+/**
  * `gui config`: every setting `config` lists, each with its controls ([SettingItem]), grouped by its
  * key's prefix. Also the settings that Settings leaves out ([Keys.CONFIG_ONLY]) or hides until
  * another setting or an access allows them.
  * - The bar at the bottom: a search on the title, the key and the description, and Changed, which
  *   keeps only the settings that aren't at their default.
  * - A setting that needs an access says which under its row ([NEEDS_ACCESS]).
+ * - While home shows through (a look slider dragged), everything but that row fades out.
  */
 @Composable
 internal fun ConfigScreen(vm: TerminalViewModel) {
@@ -86,12 +103,17 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
     }
     val snackbar = remember { SnackbarHostState() }
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
+    // While home shows through, everything but the slider being dragged fades out, as in Settings.
+    val peek by vm.peek.collectAsStateWithLifecycle()
+    // Read only at draw time, so each fade frame only redraws.
+    val shown = animateFloatAsState(if (peek == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")
     GuiTheme {
         GuiListPage(
             title = { Text("Config") },
             subtitle = null,
             onBack = vm::closeScreen,
             snackbar = snackbar,
+            fade = { shown.value },
             bottomBar = {
                 // With three-button navigation the page's color is behind the buttons, as under the Feeds chips.
                 Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.navigationBarScrim()) {
@@ -120,21 +142,23 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
             },
         ) {
             if (groups.isEmpty()) item(key = "none") {
-                NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else "No settings match")
+                PeekFade(peek) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else "No settings match") }
             }
             groups.forEach { (name, keys) ->
-                item(key = "h:$name") { GroupHeader(name) }
+                item(key = "h:$name") { PeekFade(peek) { GroupHeader(name) } }
                 keys.forEachIndexed { index, key ->
                     item(key = key.key) {
-                        Column {
-                            SettingItem(vm, key, version, index, keys.size, undo)
-                            val needs = NEEDS_ACCESS[key].orEmpty().mapNotNull { word -> Accesses.ALL.firstOrNull { it.word == word }?.title }
-                            if (needs.isNotEmpty()) Text(
-                                "Needs " + needs.joinToString(" and ") { it.replaceFirstChar(Char::lowercase) },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-                            )
+                        PeekFade(peek, keep = peek?.key == key.key) {
+                            Column {
+                                SettingItem(vm, key, version, index, keys.size, undo)
+                                val needs = NEEDS_ACCESS[key].orEmpty().mapNotNull { word -> Accesses.ALL.firstOrNull { it.word == word }?.title }
+                                if (needs.isNotEmpty()) Text(
+                                    "Needs " + needs.joinToString(" and ") { it.replaceFirstChar(Char::lowercase) },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                                )
+                            }
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 11:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -98,7 +98,7 @@ fun ShadersOverHome(vm: TerminalViewModel) {
 
 /** Home, while a page over it shows it through itself ([TerminalViewModel.Peek]). It takes no touches. */
 @Composable
-private fun HomeUnder(vm: TerminalViewModel) {
+internal fun HomeUnder(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
         val peek by vm.peek.collectAsStateWithLifecycle()
         // Keep the last peek after it ends, so home fades out instead of disappearing at once.
