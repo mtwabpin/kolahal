@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 16:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -67,6 +67,24 @@ class FormChecksTest {
         assertEquals("From 1 to 3650", error(both, "3651"))
         assertEquals("At least 0.5", error(FormField.Number("n", min = 0.5, decimals = 1), "0.4"))
         assertEquals("At most 100", error(FormField.Number("n", max = 100.0), "101"))
+    }
+
+    @Test
+    fun numbersTheScriptCantGetAreTooLarge() {
+        val whole = FormField.Number("n")
+        assertNull(error(whole, Long.MAX_VALUE.toString()))
+        assertNull(error(whole, Long.MIN_VALUE.toString()))
+        assertEquals(FormChecks.TOO_LARGE, error(whole, "9223372036854775808"))
+        assertEquals(FormChecks.TOO_LARGE, error(whole, "-9223372036854775809"))
+        assertEquals(FormChecks.TOO_LARGE, error(whole, "9".repeat(20)))
+        // Past a Double's range, a decimal field's number would reach the script as nil.
+        val decimal = FormField.Number("w", decimals = 1)
+        assertNull(error(decimal, "9".repeat(20)))
+        assertEquals(FormChecks.TOO_LARGE, error(decimal, "9".repeat(400)))
+        assertEquals(FormChecks.TOO_LARGE, error(decimal, "-" + "9".repeat(400)))
+        // A field with a range says its range.
+        assertEquals("At most 100", error(FormField.Number("n", max = 100.0), "9".repeat(20)))
+        assertNull(FormChecks.values(WidgetForm(fields = listOf(whole)), mapOf("n" to "9".repeat(20)), today))
     }
 
     @Test

@@ -123,7 +123,8 @@ Every field has these:
 
 - `decimals` is how many digits may follow the point. With 0, the script gets a whole number, and
   the field says "Whole numbers only" for "2.5".
-- `min` and `max` hold the range: "From 1 to 3650", "At least 1", "At most 3650".
+- `min` and `max` hold the range: "From 1 to 3650", "At least 1", "At most 3650". Without them,
+  the field says "Too large" for a number too long for the script to get.
 - `unit` shows at the end of the field from the start, before anything is typed: `"kg"`, `"days"`.
 
 ### date

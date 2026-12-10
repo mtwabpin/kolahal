@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 16:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -171,7 +171,7 @@ data class WidgetButton(val icon: String, val tap: WidgetTap)
  * raw form is as [FormField] says.
  *
  * Messages are short and conventional, without a full stop: "Required", "At most 80 characters",
- * "Already in the list", "Not a number", "Whole numbers only", "At most 1 decimal", "From 1 to 3650",
+ * "Already in the list", "Not a number", "Whole numbers only", "At most 1 decimal", "Too large", "From 1 to 3650",
  * "At least 1", "At most 3650", "Not a valid date", "Not before 2 Nov 2026", "Not after today",
  * "Not a valid time", "Not one of the choices".
  */
@@ -180,6 +180,7 @@ object FormChecks {
     const val IN_THE_LIST = "Already in the list"
     const val NOT_A_NUMBER = "Not a number"
     const val WHOLE_ONLY = "Whole numbers only"
+    const val TOO_LARGE = "Too large"
     const val NOT_A_DATE = "Not a valid date"
     const val NOT_A_TIME = "Not a valid time"
     const val NOT_A_CHOICE = "Not one of the choices"
@@ -195,6 +196,9 @@ object FormChecks {
     /** A number as it is typed: digits, with "." or "," as the decimal point, and a sign. */
     private val NUMBER = Regex("[+-]?(\\d+([.,]\\d*)?|[.,]\\d+)")
     private val SPACES = Regex("\\s+")
+
+    /** The whole numbers a script can get: a Long's range. */
+    private val LONG_RANGE = BigDecimal.valueOf(Long.MIN_VALUE)..BigDecimal.valueOf(Long.MAX_VALUE)
 
     /** What each field starts with, raw, by name: its value, "today" made [today]'s day, a switch "true" or "false". */
     fun initial(form: WidgetForm, today: LocalDate): Map<String, String?> =
@@ -268,7 +272,9 @@ object FormChecks {
         val max = field.max
         val outside = (min != null && v < min) || (max != null && v > max)
         return when {
-            !outside -> null
+            // The script gets a whole number as a Long and a decimal one as a Double ([values]): one
+            // that doesn't fit would reach it as another number, or as nil.
+            !outside -> if (if (field.decimals == 0) n in LONG_RANGE else v.isFinite()) null else TOO_LARGE
             min != null && max != null -> "From ${numberText(min)} to ${numberText(max)}"
             min != null -> "At least ${numberText(min)}"
             else -> "At most ${numberText(max!!)}"
