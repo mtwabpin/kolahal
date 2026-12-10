@@ -245,12 +245,14 @@ Shaders also stop on their own:
 
 - A shader that doesn't compile isn't used. A line in the log says why, with the line of the file
   where the compiler stopped. Tap it to check the shader again.
-- If Kolahal crashes or freezes while a shader that hasn't proven itself is on, or while a one-off plays,
-  the shader is turned off at the next start.
+- If Kolahal crashes or freezes while a shader that hasn't proven itself is on, or is behind a
+  [widgets page](/guides/widgets/#a-pages-background), or while a one-off plays, the shader is turned off
+  at the next start.
 
 A shader that was turned off stays off until its file changes or you turn it on again; a one-off, until
 you turn a shader on. One that was playing [over another app](#over-other-apps) stays away from other apps until then,
-too. After three times in a row, `screen.shader` is set to `off`.
+too, and one that was behind a widgets page stays away from the pages. After three times in a row, `screen.shader`
+is set to `off`.
 
 Shaders are off while TalkBack or another screen reader is on. Moving shaders stand still in battery
 saver, with **Remove animations** on, when the phone is hot or nearly out of battery, and after a

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -337,16 +337,27 @@ object Shaders {
     private var recovered = false
 
     /**
-     * Once per process, before a shader is first drawn: a shader that was on screen when Kolahal last
-     * crashed or hung is turned off ([ShaderSafety.recover]).
+     * Once per process, before a shader is first drawn on home or behind a widgets page: a shader that was on
+     * screen when Kolahal last crashed or hung is turned off ([recoverFrom]).
      */
     fun recover(context: Context) {
         if (recovered) return
         synchronized(this) {
             if (recovered) return
             recovered = true
-            val id = ShaderSafety.get(context).recover(ShaderSafety.lastExit(context)) ?: return
-            turnOff(context, id, "Kolahal stopped while it was on")
+            recoverFrom(context, ShaderSafety.lastExit(context))
         }
+    }
+
+    /**
+     * What [recover] does after Kolahal ended by [exit]: each shader marked behind a widgets page
+     * ([ShaderSafety.pageRecover]) and the one marked on home ([ShaderSafety.recover]) is turned off, with a line.
+     * Home's goes last, so it is the turned-off one that home reads; the pages' stay kept from the pages.
+     */
+    internal fun recoverFrom(context: Context, exit: ShaderSafety.Exit) {
+        val safety = ShaderSafety.get(context)
+        safety.pageRecover(exit).forEach { turnOff(context, it, "Kolahal stopped while it was behind a widgets page") }
+        val id = safety.recover(exit) ?: return
+        turnOff(context, id, "Kolahal stopped while it was on")
     }
 }

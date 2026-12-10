@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.update
  *   ([turnedOn]). After [MAX_TRIPS] trips in a row with none [proven] in between, `screen.shader` goes off.
  * - A one-off shader that plays over another app ([ShaderOverApps]) has a mark of its own ([overBegin]): home's
  *   mark is for what home draws, and stays as it is.
+ * - The shaders behind widgets pages have marks of their own ([Mark.PAGE]), several at a time, one for each
+ *   shader drawn there; one that was drawn when Kolahal crashed or hung is kept from the pages ([pageRecover]).
  */
 class ShaderSafety(private val store: Store) {
     interface Store {
@@ -39,6 +41,18 @@ class ShaderSafety(private val store: Store) {
 
     /** How the process that held the mark ended. */
     enum class Exit { CRASH, HANG, OTHER, UNKNOWN }
+
+    /**
+     * Whose marks: each has its own in the store, so neither takes the other's place or takes it away. [max]: how
+     * many shaders it marks and keeps [proven] at a time, the last ones.
+     */
+    enum class Mark(internal val armed: String, internal val proven: String, internal val max: Int) {
+        /** Home's own shader: one. */
+        HOME("shader.armed", "shader.proven", 1),
+
+        /** The shaders behind widgets pages: one for each page that is drawn, beside home's. */
+        PAGE("shader.page-armed", "shader.page-proven", ShaderSafety.MAX_BARRED),
+    }
 
     private val _version = MutableStateFlow(0)
 
@@ -57,55 +71,64 @@ class ShaderSafety(private val store: Store) {
         get() = store.get(LAST)
         set(name) = store.set(LAST, name)
 
-    /** How many surfaces draw each shader now (home, and a screen over it). */
-    private val shown = HashMap<String, Int>()
+    /** How many surfaces draw each shader now (home, and a screen over it; each widgets page), by [Mark]. */
+    private val shown = HashMap<Pair<Mark, String>, Int>()
 
     /**
      * [id] is about to be compiled: it is marked, on disk, unless it is [proven] already, so a crash
-     * while compiling is caught too. [arm] follows when it is drawn, [cancel] when it isn't.
+     * while compiling is caught too. [arm] follows when it is drawn, [cancel] when it isn't. [mark]: whose
+     * mark it is; another's stays as it is.
      */
     @Synchronized
-    fun begin(id: String) {
-        if (store.get(PROVEN) == id || store.get(ARMED) == id) return
-        store.set(ARMED, id, now = true)
+    fun begin(id: String, mark: Mark = Mark.HOME) {
+        val armed = list(mark.armed)
+        if (id in list(mark.proven) || id in armed) return
+        store.set(mark.armed, join((armed + id).takeLast(mark.max)), now = true)
     }
 
     /** [id] was [begin]ned and won't be drawn: its mark goes, unless a surface draws it. */
     @Synchronized
-    fun cancel(id: String) {
-        if (id !in shown) unmark(id)
+    fun cancel(id: String, mark: Mark = Mark.HOME) {
+        if ((mark to id) !in shown) unmark(mark, id)
     }
 
     /** A surface starts drawing [id]: it is marked until it is [proven]. Each needs its [disarm]. */
     @Synchronized
-    fun arm(id: String) {
-        shown[id] = (shown[id] ?: 0) + 1
-        begin(id)
+    fun arm(id: String, mark: Mark = Mark.HOME) {
+        shown[mark to id] = (shown[mark to id] ?: 0) + 1
+        begin(id, mark)
     }
 
     /** A surface stopped drawing [id] without trouble. The mark goes with the last of them. */
     @Synchronized
-    fun disarm(id: String) {
-        val left = (shown[id] ?: return) - 1
+    fun disarm(id: String, mark: Mark = Mark.HOME) {
+        val left = (shown[mark to id] ?: return) - 1
         if (left > 0) {
-            shown[id] = left
+            shown[mark to id] = left
             return
         }
-        shown.remove(id)
-        unmark(id)
+        shown.remove(mark to id)
+        unmark(mark, id)
     }
 
     /** [id] ran well for long enough. Its mark goes, and so does the count of trips. */
     @Synchronized
-    fun proven(id: String) {
-        store.set(PROVEN, id)
+    fun proven(id: String, mark: Mark = Mark.HOME) {
+        store.set(mark.proven, join((list(mark.proven) - id + id).takeLast(mark.max)))
         store.set(TRIPS, null)
-        unmark(id)
+        unmark(mark, id)
     }
 
-    private fun unmark(id: String) {
-        if (store.get(ARMED) == id) store.set(ARMED, null)
+    private fun unmark(mark: Mark, id: String) {
+        val armed = list(mark.armed)
+        if (id in armed) store.set(mark.armed, join(armed - id))
     }
+
+    /** The ids kept under [key], one to a line: one id is written as it is. */
+    private fun list(key: String): List<String> = store.get(key)?.split('\n').orEmpty()
+
+    /** [ids] as [list] reads them; none removes the key. */
+    private fun join(ids: List<String>): String? = ids.joinToString("\n").ifEmpty { null }
 
     /**
      * Turns [id] off: gone with a crash ([why], for the Shaders screen). Returns how many
@@ -115,7 +138,7 @@ class ShaderSafety(private val store: Store) {
     fun trip(id: String, why: String? = null): Int {
         if (isTripped(id)) return 0
         val count = (store.get(TRIPS)?.toIntOrNull() ?: 0) + 1
-        unmark(id)
+        Mark.entries.forEach { unmark(it, id) }
         store.set(TRIPPED, id)
         store.set(WHY, why)
         store.set(TRIPS, count.toString())
@@ -123,13 +146,20 @@ class ShaderSafety(private val store: Store) {
         return count
     }
 
-    /** The user turned a shader on: it may be drawn again, and tripped again. One kept from other apps may play there again. */
+    /**
+     * The user turned a shader on: it may be drawn again, and tripped again. One kept from other apps may play there
+     * again, and one kept from widgets pages may be drawn there again.
+     */
     fun turnedOn() {
         if (store.get(OVER_BARRED) != null) store.set(OVER_BARRED, null)
-        if (tripped() == null) return
-        store.set(TRIPPED, null)
-        store.set(WHY, null)
-        _version.update { it + 1 }
+        val pages = store.get(PAGE_BARRED) != null
+        if (pages) store.set(PAGE_BARRED, null)
+        val tripped = tripped() != null
+        if (tripped) {
+            store.set(TRIPPED, null)
+            store.set(WHY, null)
+        }
+        if (pages || tripped) _version.update { it + 1 }
     }
 
     /**
@@ -139,10 +169,32 @@ class ShaderSafety(private val store: Store) {
      */
     @Synchronized
     fun recover(exit: Exit): String? {
-        val id = store.get(ARMED) ?: return null
-        store.set(ARMED, null)
+        val id = store.get(Mark.HOME.armed) ?: return null
+        store.set(Mark.HOME.armed, null)
         return id.takeIf { exit != Exit.OTHER }
     }
+
+    /**
+     * As [recover], for the shaders that an earlier process was drawing behind widgets pages ([Mark.PAGE]) when it
+     * ended. They are kept from the pages ([pageBarred]) until their file changes or the user turns a shader on
+     * ([turnedOn]), also after another shader trips. The caller trips each, which keeps it from home too.
+     */
+    @Synchronized
+    fun pageRecover(exit: Exit): List<String> {
+        val ids = list(Mark.PAGE.armed)
+        if (ids.isEmpty()) return emptyList()
+        store.set(Mark.PAGE.armed, null)
+        if (exit == Exit.OTHER) return emptyList()
+        store.set(PAGE_BARRED, join((list(PAGE_BARRED) - ids.toSet() + ids).takeLast(MAX_BARRED)))
+        _version.update { it + 1 }
+        return ids
+    }
+
+    /** Whether [id] was drawn behind a widgets page when Kolahal crashed or hung: it isn't drawn there again. */
+    fun pageBarred(id: String): Boolean = id in list(PAGE_BARRED)
+
+    /** Whether [id] isn't drawn behind a widgets page: it was turned off ([isTripped]) or kept from the pages ([pageBarred]). */
+    fun keptFromPages(id: String): Boolean = isTripped(id) || pageBarred(id)
 
     /**
      * [id] is about to be compiled, to play over another app: it is marked, on disk, apart from home's mark
@@ -180,17 +232,16 @@ class ShaderSafety(private val store: Store) {
         /** After this many trips in a row, `screen.shader` goes off. */
         const val MAX_TRIPS = 3
 
-        /** How many shaders are kept from other apps at most: the last ones. */
+        /** How many shaders are kept from other apps, or from widgets pages, at most: the last ones. */
         const val MAX_BARRED = 8
 
-        private const val ARMED = "shader.armed"
         private const val TRIPPED = "shader.tripped"
         private const val WHY = "shader.why"
         private const val TRIPS = "shader.trips"
-        private const val PROVEN = "shader.proven"
         private const val LAST = "shader.last"
         private const val OVER = "shader.over"
         private const val OVER_BARRED = "shader.over-barred"
+        private const val PAGE_BARRED = "shader.page-barred"
 
         /** The shader [name] whose code is [source], as the store names it. */
         fun id(name: String, source: String): String = name + "@" + sha256Hex(source.toByteArray()).take(12)

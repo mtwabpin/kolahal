@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import com.mtwabpin.kolahal.shader.ShaderSafety.Exit
+import com.mtwabpin.kolahal.shader.ShaderSafety.Mark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -30,6 +31,8 @@ class ShaderSafetyTest {
     private val other = ShaderSafety.id("crt", "half4 main() { return half4(1); }")
 
     private val armed get() = store.values["shader.armed"]
+    private val pageArmed get() = store.values["shader.page-armed"]
+    private val third = ShaderSafety.id("lcd", "half4 main() {}")
 
     @Test
     fun anIdIsTheNameAndTheCode() {
@@ -265,6 +268,139 @@ class ShaderSafetyTest {
         }
         assertFalse(safety.overBarred(ids.first()))
         assertTrue(ids.drop(1).all(safety::overBarred))
+    }
+
+    /**
+     * The shaders behind widgets pages have marks of their own, on disk before they are compiled, one for each
+     * shader drawn there: home's mark stays whose it is, and each goes without the others.
+     */
+    @Test
+    fun aPageShaderHasAMarkOfItsOwn() {
+        safety.arm(id)
+        safety.begin(other, Mark.PAGE)
+        assertEquals(id, armed)
+        assertEquals(other, pageArmed)
+        assertEquals(listOf("shader.armed", "shader.page-armed"), store.synced)
+        // A second page's shader is marked beside the first.
+        safety.arm(other, Mark.PAGE)
+        safety.arm(third, Mark.PAGE)
+        assertEquals("$other\n$third", pageArmed)
+        // Home's own end leaves the pages' marks, and one page's end leaves home's and the other page's.
+        safety.disarm(id)
+        assertNull(armed)
+        assertEquals("$other\n$third", pageArmed)
+        safety.arm(id)
+        safety.disarm(other, Mark.PAGE)
+        assertEquals(third, pageArmed)
+        assertEquals(id, armed)
+        // The same shader on home and behind a page: each mark goes with its own surfaces.
+        safety.arm(id, Mark.PAGE)
+        safety.disarm(id)
+        assertNull(armed)
+        assertEquals("$third\n$id", pageArmed)
+        safety.cancel(third, Mark.PAGE)
+        assertEquals("$third\n$id", pageArmed)
+        safety.disarm(third, Mark.PAGE)
+        safety.disarm(id, Mark.PAGE)
+        assertNull(pageArmed)
+    }
+
+    /** A compile behind a page that fails takes its mark back, and only its own. */
+    @Test
+    fun aPageShaderThatFailsToCompileTakesItsMarkBack() {
+        safety.begin(id)
+        safety.begin(id, Mark.PAGE)
+        safety.cancel(id, Mark.PAGE)
+        assertNull(pageArmed)
+        assertEquals(id, armed)
+    }
+
+    /** Proven behind a page, it isn't marked there again; several are kept, and home's proven one stays. */
+    @Test
+    fun aProvenPageShaderIsNotMarkedAgain() {
+        safety.proven(id)
+        safety.arm(other, Mark.PAGE)
+        safety.proven(other, Mark.PAGE)
+        assertNull(pageArmed)
+        safety.proven(third, Mark.PAGE)
+        safety.disarm(other, Mark.PAGE)
+        safety.arm(other, Mark.PAGE)
+        safety.arm(third, Mark.PAGE)
+        assertNull(pageArmed)
+        // Home's own is still proven: no mark, no write.
+        store.synced.clear()
+        safety.arm(id)
+        assertNull(armed)
+        assertTrue(store.synced.isEmpty())
+        // Proven on home only, a page marks it.
+        safety.arm(id, Mark.PAGE)
+        assertEquals(id, pageArmed)
+    }
+
+    /**
+     * Shaders drawn behind pages when Kolahal crashed or hung are found at the next start, apart from home's, and
+     * kept from the pages, also after another shader trips.
+     */
+    @Test
+    fun aCrashBehindAPageKeepsItFromThePages() {
+        safety.arm(id)
+        safety.arm(other, Mark.PAGE)
+        safety.arm(third, Mark.PAGE)
+        val next = ShaderSafety(store)
+        val seen = next.version.value
+        assertEquals(listOf(other, third), next.pageRecover(Exit.CRASH))
+        assertTrue(next.version.value > seen)
+        assertTrue(next.pageBarred(other) && next.pageBarred(third))
+        assertTrue(next.keptFromPages(other))
+        assertFalse(next.pageBarred(id))
+        // The marks are gone: a second look finds nothing. Home's is still there to be found.
+        assertEquals(emptyList<String>(), next.pageRecover(Exit.CRASH))
+        assertEquals(id, next.recover(Exit.CRASH))
+        // Tripped, each is kept from home too; when home's takes the trip's place, the pages' stay kept from the pages.
+        next.trip(other)
+        assertTrue(next.isTripped(other))
+        next.trip(id)
+        assertFalse(next.isTripped(other))
+        assertTrue(next.keptFromPages(other) && next.keptFromPages(id))
+        assertFalse(ShaderSafety(store).keptFromPages(ShaderSafety.id("crt", "half4 main() { return half4(0); }")))
+        // A hang and an end nobody knows count as well.
+        next.begin(id, Mark.PAGE)
+        assertEquals(listOf(id), ShaderSafety(store).pageRecover(Exit.HANG))
+        next.begin(id, Mark.PAGE)
+        assertEquals(listOf(id), ShaderSafety(store).pageRecover(Exit.UNKNOWN))
+        assertEquals("$other\n$third\n$id", store.values["shader.page-barred"])
+    }
+
+    /** An update, a low memory or a force-stop while one is behind a page isn't its fault. */
+    @Test
+    fun anotherEndBehindAPageIsNotACrash() {
+        safety.arm(id, Mark.PAGE)
+        val next = ShaderSafety(store)
+        assertEquals(emptyList<String>(), next.pageRecover(Exit.OTHER))
+        assertEquals(emptyList<String>(), next.pageRecover(Exit.CRASH))
+        assertFalse(next.pageBarred(id))
+        assertNull(pageArmed)
+    }
+
+    /** Turning a shader on lets the pages draw it again, and the screens are told. */
+    @Test
+    fun turningAShaderOnLetsThePagesDrawItAgain() {
+        safety.arm(id, Mark.PAGE)
+        assertEquals(listOf(id), safety.pageRecover(Exit.CRASH))
+        val seen = safety.version.value
+        safety.turnedOn()
+        assertFalse(safety.keptFromPages(id))
+        assertTrue(safety.version.value > seen)
+    }
+
+    /** Only the last few pages' shaders are marked, and kept from the pages. */
+    @Test
+    fun theOldestBehindAPageMakesRoom() {
+        val ids = (0..ShaderSafety.MAX_BARRED).map { ShaderSafety.id("s$it", "half4 main() {}") }
+        ids.forEach { safety.arm(it, Mark.PAGE) }
+        assertEquals(ids.drop(1), ShaderSafety(store).pageRecover(Exit.CRASH))
+        assertFalse(safety.pageBarred(ids.first()))
+        assertTrue(ids.drop(1).all(safety::pageBarred))
     }
 
     @Test

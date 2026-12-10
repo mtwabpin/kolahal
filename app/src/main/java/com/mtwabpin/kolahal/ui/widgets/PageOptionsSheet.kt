@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 19:33]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
@@ -226,16 +228,20 @@ internal const val PAGE_OPTIONS_DONE_TAG = "page-options-done"
  * The choice of a page's background, in a row that scrolls sideways: None, then each shader that can
  * be one, by its title ([PageBackgrounds.choices]), each a small rounded preview with its title under
  * it. [chosen] is the one the page has (null: None), with a ring in the accent. A tap picks one at once
- * ([onPick]). The shaders are read off the main thread, again when a file changes; until then the row
- * has None only. A shader's preview is drawn still, only while it is in view.
+ * ([onPick]). The shaders are read off the main thread, again when a file changes or one is turned off or on
+ * again; until then the row has None only. A shader's preview is drawn still, only while it is in view. One turned
+ * off after a crash ([ShaderSafety.keptFromPages]) isn't drawn: its preview says "Turned off".
  */
 @Composable
 private fun BackgroundStrip(chosen: String?, onPick: (String?) -> Unit) {
     val context = LocalContext.current.applicationContext
+    val safety = remember(context) { ShaderSafety.get(context) }
     val files by Shaders.version.collectAsStateWithLifecycle()
-    val choices by produceState(emptyList<PageBackgrounds.Choice>(), files) {
+    val trips by safety.version.collectAsStateWithLifecycle()
+    val choices by produceState(emptyList<PageBackgrounds.Choice>(), files, trips) {
         value = withContext(Dispatchers.IO) {
-            PageBackgrounds.choices(Shaders.entries().mapNotNull { e -> Shaders.source(context, e.name)?.let { e.name to it } })
+            val sources = Shaders.entries().mapNotNull { e -> Shaders.source(context, e.name)?.let { e.name to it } }
+            PageBackgrounds.choices(sources) { name, code -> safety.keptFromPages(ShaderSafety.id(name, code)) }
         }
     }
     LazyRow(
@@ -248,7 +254,7 @@ private fun BackgroundStrip(chosen: String?, onPick: (String?) -> Unit) {
     ) {
         item(key = "") { BackgroundChoice("None", null, chosen == null, "background-none") { onPick(null) } }
         items(choices, key = { it.name }) { c ->
-            BackgroundChoice(c.title, c.name, c.name == chosen, "background-choice ${c.name}") { onPick(c.name) }
+            BackgroundChoice(c.title, c.name, c.name == chosen, "background-choice ${c.name}", c.off) { onPick(c.name) }
         }
     }
 }
@@ -256,9 +262,13 @@ private fun BackgroundStrip(chosen: String?, onPick: (String?) -> Unit) {
 /**
  * One choice of [BackgroundStrip]: a small rounded preview of the shader [shader] over the theme's
  * color (only the color for None, [shader] null), and [label] under it. [selected]: a ring in the accent.
+ * [off]: the shader was turned off after a crash; the preview is the color with "Turned off" on it. The preview is
+ * drawn without the pages' crash guard, as the Shaders screen's are ([rememberPageShader]'s `marked`).
  */
 @Composable
-private fun BackgroundChoice(label: String, shader: String?, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun BackgroundChoice(
+    label: String, shader: String?, selected: Boolean, tag: String, off: Boolean = false, onClick: () -> Unit,
+) {
     // Small corners, so they crop little of the shader: a page is nearly square at its corners.
     val shape = RoundedCornerShape(4.dp)
     val ring = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
@@ -270,7 +280,7 @@ private fun BackgroundChoice(label: String, shader: String?, selected: Boolean, 
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag(tag),
     ) {
-        val look = rememberPageShader(shader, moves = false)
+        val look = rememberPageShader(shader, moves = false, marked = false)
         Box(
             Modifier
                 .border(3.dp, ring, RoundedCornerShape(9.dp))
@@ -282,7 +292,15 @@ private fun BackgroundChoice(label: String, shader: String?, selected: Boolean, 
                 // The page the shader draws over, inside its layer and marked, as [PageGround] has it: without it
                 // the layer is empty and a scene, which draws only over the bare page, shows nothing.
                 .then(if (look != null) Modifier.page(marked = true) else Modifier)
-        )
+        ) {
+            if (off) Text(
+                "Turned off",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 4.dp),
+            )
+        }
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,

@@ -161,6 +161,10 @@ A tap applies at once, and the page shows it behind its widgets while the option
 - To add a widget to a page that shows only its background, hold the page and tap **Add widget**.
 - If you remove one of your own shaders, the pages that showed it have no background until you add a
   shader of that name again.
+- If Kolahal crashes or freezes while a page's shader hasn't proven itself, the shader is turned off at
+  the next start, as on the log, and a line in the log says so. The page shows its plain background, and
+  under **Background** the shader says **Turned off**. It stays off until its file changes or you turn a
+  shader on again (`shader on`).
 - A backup keeps each page's background.
 - Shaders need Android 13 or newer. With TalkBack on, the shader isn't drawn.
 

@@ -696,6 +696,12 @@ Screens, is the reference).
   What is tripped is in the crash preferences, which stay on this phone. A compile error, or a
   uniform Android refuses, is one log line (once per shader and problem) whose tap runs
   `shader check <name>`; home goes on without the effect.
+  A widgets page's shader (`rememberPageShader`, on home and in Arrange widgets) has the same guard
+  under marks of its own (`ShaderSafety.Mark.PAGE`: up to eight at once, one for each shader drawn
+  behind a page, proven only while its page is in view), so home's mark and the pages' never take
+  each other's place. One marked when Kolahal crashed or hung is tripped as home's is, with its line,
+  and kept from the pages (`pageBarred`) until the user turns a shader on, also after another shader
+  trips. The Background choices in a page's options draw unmarked, as the Shaders screen does.
 - *Off*: `shader off`, `config set screen.shader off`, Shaders → None, and two fingers held still
   for a second (observed on the layer itself, nothing consumed). Off with a screen reader on; with
   **Remove animations** a moving shader stands still rather than going off.

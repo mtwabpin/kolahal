@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,6 +29,21 @@ class PageBackgroundsTest {
                 PageBackgrounds.Choice("dusk", "Dusk"),
                 PageBackgrounds.Choice("my-dusk", "dusk"),
                 PageBackgrounds.Choice("starry", "Starry night"),
+            ),
+            choices,
+        )
+    }
+
+    /** A shader turned off after a crash stays in the list, said to be off. */
+    @Test
+    fun oneTurnedOffIsSaidToBeOff() {
+        val choices = PageBackgrounds.choices(
+            listOf("starry" to "// @name Starry night\n", "dusk" to "// @name Dusk\n"),
+        ) { name, _ -> name == "starry" }
+        assertEquals(
+            listOf(
+                PageBackgrounds.Choice("dusk", "Dusk", off = false),
+                PageBackgrounds.Choice("starry", "Starry night", off = true),
             ),
             choices,
         )

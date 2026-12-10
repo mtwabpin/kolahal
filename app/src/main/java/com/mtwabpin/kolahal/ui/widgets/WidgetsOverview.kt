@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:18]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -139,10 +139,11 @@ internal fun FramedPage(
  * A widgets page's ground, as home draws it ([WidgetPanel]): the theme's color, as faint as
  * `widgets.wallpaper` ([wallpaper]) makes it over the phone's wallpaper, which the window shows; or the
  * page's own shader ([rememberPageShader]), which moves only while [moves]. [shaderTag] tags the shader.
+ * Arrange widgets shows it, still or not: the shader is seen, and is proven there as on home.
  */
 @Composable
 internal fun PageGround(page: WidgetPage, wallpaper: Int, moves: Boolean, shaderTag: String? = null) {
-    val shader = rememberPageShader(rememberPageBackground(page), moves)
+    val shader = rememberPageShader(rememberPageBackground(page), moves, seen = true)
     Box(Modifier.fillMaxSize().page(wallpaper = wallpaper)) {
         if (shader != null) Box(
             Modifier

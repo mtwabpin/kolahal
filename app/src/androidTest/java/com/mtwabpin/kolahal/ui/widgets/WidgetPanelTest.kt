@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
@@ -43,6 +44,7 @@ import com.mtwabpin.kolahal.widgets.TestWidgets
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -344,6 +346,73 @@ class WidgetPanelTest {
         assertNull(widgets.pages.value[index].shader)
     }
 
+    /**
+     * A shader of the user's own behind a page, with code no test drew before, so it isn't proven: [block] gets its
+     * id and the page's index. The shader, what was turned off and `screen.shader` are as they were after.
+     */
+    private fun withOwnPageShader(block: (id: String, location: String, index: Int) -> Unit) {
+        assumeTrue("shaders need Android 13", Shaders.supported)
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        val index = WidgetPages.indexOf(widgets.pages.value, location!!)
+        val code = "uniform shader content;\nhalf4 main(float2 p) { return half4(0.2, 0.3, 0.4, 1.0); }\n// ${System.nanoTime()}\n"
+        val safety = ShaderSafety.get(app)
+        val config = Config.get(app)
+        val on = config[Keys.SCREEN_SHADER]
+        try {
+            Shaders.save(app, OWN_SHADER, code)
+            block(ShaderSafety.id(OWN_SHADER, code), location, index)
+        } finally {
+            safety.turnedOn()
+            Shaders.remove(app, OWN_SHADER)
+            config.set(Keys.SCREEN_SHADER, on)
+        }
+    }
+
+    /**
+     * A page's shader of the user's own has home's crash guard: it is marked while the page draws it, so a crash then
+     * is found at the next start, and one found is no longer drawn, until a shader is turned on again.
+     */
+    @Test
+    fun aPageShaderIsMarkedWhileItIsDrawn() = withOwnPageShader { id, location, index ->
+        val safety = ShaderSafety.get(app)
+        widgets.setPageShader(index, OWN_SHADER)
+        show(location)
+        compose.waitFor("the page never drew its shader", 10_000) { shaderDrawn() }
+        // What the next start finds, if Kolahal crashes now.
+        val found = safety.pageRecover(ShaderSafety.Exit.CRASH)
+        assertTrue("$found", id in found)
+        compose.waitFor("the page still draws it") { !shaderDrawn() }
+        assertTrue(safety.keptFromPages(id))
+        // It stays the page's, and is drawn again once a shader is turned on.
+        assertEquals(OWN_SHADER, widgets.pages.value[index].shader)
+        safety.turnedOn()
+        compose.waitFor("the page never drew it again", 10_000) { shaderDrawn() }
+    }
+
+    /**
+     * A page's shader that was marked when Kolahal crashed is turned off at the next start, as home's is: it isn't
+     * drawn behind the page, and it is off for home too.
+     */
+    @Test
+    fun aPageShaderMarkedAtACrashIsTurnedOffAtTheNextStart() = withOwnPageShader { id, location, index ->
+        val safety = ShaderSafety.get(app)
+        // No other mark from earlier tests: only this one is found.
+        safety.recover(ShaderSafety.Exit.OTHER)
+        safety.pageRecover(ShaderSafety.Exit.OTHER)
+        // As a process that crashed while the page drew it leaves the store.
+        safety.begin(id, ShaderSafety.Mark.PAGE)
+        Shaders.recoverFrom(app, ShaderSafety.Exit.CRASH)
+        assertTrue(safety.isTripped(id))
+        assertTrue(safety.pageBarred(id))
+        widgets.setPageShader(index, OWN_SHADER)
+        show(location)
+        compose.waitForIdle()
+        // Read in the background: give it time to have drawn it.
+        Thread.sleep(700)
+        assertFalse(shaderDrawn())
+    }
+
     /** A shader that isn't there (its file was removed) is drawn as none: the empty page shows. */
     @Test
     fun aShaderThatIsGoneIsNone() {
@@ -358,3 +427,6 @@ class WidgetPanelTest {
         assertEquals("not-a-shader-here", widgets.pages.value[index].shader)
     }
 }
+
+/** The user's own shader that [WidgetPanelTest] puts behind a page. */
+private const val OWN_SHADER = "zz-page-guard"

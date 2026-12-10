@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-10 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -322,11 +322,18 @@ internal class ShaderLayers(val look: Modifier, val touches: Modifier)
  * [rememberShaderPreview] in two parts ([ShaderLayers]), for a shader drawn behind what takes the touches: a widgets
  * page's background ([com.mtwabpin.kolahal.ui.widgets.rememberPageShader]). Touches reach it as on home, under
  * `screen.shader-touch`. With [moves] off it stands still. [minute]: as [rememberShaderPreview]'s.
+ *
+ * With a [mark], it is marked in [ShaderSafety] as the shader on home is, under that mark: before it compiles, and
+ * while it is drawn, until it has been [seen] in front long enough. One that was drawn when Kolahal crashed or hung
+ * is turned off at the next start. The caller doesn't draw one that was turned off.
  */
 @Composable
-internal fun rememberShaderLayers(name: String, code: String, grid: TtyGrid, moves: Boolean, minute: Long?): ShaderLayers? {
+internal fun rememberShaderLayers(
+    name: String, code: String, grid: TtyGrid, moves: Boolean, minute: Long?, mark: ShaderSafety.Mark? = null,
+    seen: Boolean = true,
+): ShaderLayers? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true)
+    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true, mark = mark, seen = seen)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -336,18 +343,42 @@ private fun previewLayer(
     touches: Boolean = false,
 ): Modifier? = previewParts(name, code, grid, cols, left, moves, over, minute, touches)?.let { it.look.then(it.touches) }
 
-/** [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none. */
+/**
+ * [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none.
+ * [mark] and [seen]: as [rememberShaderLayers]'s; without a mark, nothing is marked.
+ */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun previewParts(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long?,
-    touches: Boolean,
+    touches: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true,
 ): ShaderLayers? {
     if (rememberScreenReader()) return null
+    val context = LocalContext.current.applicationContext
+    val safety = if (mark != null) remember(context) { ShaderSafety.get(context) } else null
     val loaded by produceState<LoadedShader?>(null, name, code) {
-        value = withContext(Dispatchers.IO) { LoadedShader.compile(name, code) }
+        if (safety == null || mark == null) {
+            value = withContext(Dispatchers.IO) { LoadedShader.compile(name, code) }
+            return@produceState
+        }
+        var ready: LoadedShader? = null
+        try {
+            // It finishes even when the shader changes meanwhile, so its mark in the store is known ([ShaderSafety.begin]).
+            withContext(NonCancellable + Dispatchers.IO) { ready = LoadedShader.compile(name, code, safety, mark) }
+            value = ready
+            awaitCancellation()
+        } finally {
+            // Never drawn: its mark goes. A surface that draws it keeps it until it stops ([ArmWhileShown]).
+            ready?.let { safety.cancel(it.id, mark) }
+        }
     }
     val shader = loaded ?: return null
+    if (safety != null && mark != null) {
+        // Marked while it is drawn, seen or not: a page beside the one in front is drawn too. Proven only once seen.
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        ArmWhileShown(shader.id, safety, lifecycle, mark)
+        ProveWhenShown(shader.id, safety, lifecycle, mark, seen)
+    }
     val touch = remember(shader) { ShaderTouch() }
     // Without touches it is drawn as it always was here; with them, as home draws it.
     val touchOn = if (touches) rememberShaderTouch() else true
@@ -389,8 +420,8 @@ private val stillShaders = ShaderCache<LoadedShader>(max = 4)
  * on, or Android is older than 13.
  *
  * Only Kolahal's own, as they come with it (a shader of the user's with the same name isn't read): those are
- * tested with each release. A card's shader is drawn beside home's, and [ShaderSafety] keeps one mark at a time,
- * for home's, so a user's own shader on a card could be neither marked nor turned off after a crash.
+ * tested with each release. A card's shader is drawn beside home's and the pages', and has no mark of its own in
+ * [ShaderSafety], so a user's own shader on a card could be neither marked nor turned off after a crash.
  * - It is compiled once for every card: home's own is used when it is the same code, else one kept for cards
  *   ([stillShaders]). Nothing is marked or logged.
  * - No touches, and no lean or clock of its own. [minute]: a count that changes each minute (the cards' clock
@@ -522,15 +553,20 @@ private fun ActiveMark(name: String) {
     }
 }
 
-/** While the shader [id] is on screen, it is marked in the store, until it has run well for a while ([ShaderSafety.arm]). */
+/**
+ * While the shader [id] is on screen, it is marked in the store under [mark], until it has run well for a while
+ * ([ShaderSafety.arm]).
+ */
 @Composable
-private fun ArmWhileShown(id: String, safety: ShaderSafety, lifecycle: Lifecycle) {
-    DisposableEffect(id, lifecycle) {
+private fun ArmWhileShown(
+    id: String, safety: ShaderSafety, lifecycle: Lifecycle, mark: ShaderSafety.Mark = ShaderSafety.Mark.HOME,
+) {
+    DisposableEffect(id, lifecycle, mark) {
         var armed = false
         fun arm(on: Boolean) {
             if (armed == on) return
             armed = on
-            if (on) safety.arm(id) else safety.disarm(id)
+            if (on) safety.arm(id, mark) else safety.disarm(id, mark)
         }
         // The observer hears what it missed at once, so a screen that is already up is armed here.
         val watch = LifecycleEventObserver { _, event ->
@@ -549,16 +585,21 @@ private fun ArmWhileShown(id: String, safety: ShaderSafety, lifecycle: Lifecycle
 }
 
 /**
- * Says that the shader [id] is proven once it has been in front for [PROVEN_MS]: a later crash isn't
- * blamed on it. How fast it is is not judged: one that is slow is for the user to turn off.
+ * Says that the shader [id] is proven under [mark] once it has been in front for [PROVEN_MS] while [seen]: a later
+ * crash isn't blamed on it. How fast it is is not judged: one that is slow is for the user to turn off.
  */
 @Composable
-private fun ProveWhenShown(id: String, safety: ShaderSafety, lifecycle: Lifecycle) {
-    LaunchedEffect(id, lifecycle) {
+private fun ProveWhenShown(
+    id: String, safety: ShaderSafety, lifecycle: Lifecycle, mark: ShaderSafety.Mark = ShaderSafety.Mark.HOME,
+    seen: Boolean = true,
+) {
+    LaunchedEffect(id, lifecycle, mark, seen) {
+        if (!seen) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             delay(PROVEN_MS)
-            safety.proven(id)
-            lastProven = id
+            safety.proven(id, mark)
+            // Home's own: [shaderLayer] draws it at once when it is composed again.
+            if (mark == ShaderSafety.Mark.HOME) lastProven = id
         }
     }
 }
@@ -993,6 +1034,20 @@ private class LoadedShader(val id: String, val name: String, val meta: ShaderMet
                 return null
             }
             return LoadedShader(ShaderSafety.id(name, code), name, ShaderMeta.parse(code), runtime)
+        }
+
+        /**
+         * As [compile], marked in [safety] under [mark] before it compiles, as [load] marks home's: a crash in the
+         * compiler turns it off at the next start, too. Nothing is logged. Not on the main thread.
+         */
+        fun compile(name: String, code: String, safety: ShaderSafety, mark: ShaderSafety.Mark): LoadedShader? {
+            if (ShaderMeta.problems(code).isNotEmpty()) return null
+            val id = ShaderSafety.id(name, code)
+            safety.begin(id, mark)
+            return compile(name, code) ?: run {
+                safety.cancel(id, mark)
+                null
+            }
         }
 
         /**
