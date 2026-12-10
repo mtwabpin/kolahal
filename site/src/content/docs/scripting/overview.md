@@ -921,7 +921,8 @@ Updates:
   off: turn it on again to let it reach any website.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
   newer shows **Edited · Reset**, which brings the shared version back.
-- Updates and resets change only the code, and **Undo** puts your copy back.
+- Updates and resets change only the code, and **Undo** puts your copy back, switched on again if
+  the update switched it off.
 
 In the terminal:
 

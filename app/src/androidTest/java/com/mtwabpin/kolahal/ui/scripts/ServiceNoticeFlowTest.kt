@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -169,6 +169,19 @@ class ServiceNoticeFlowTest {
         scripts.saveCode(s.id, code.replace("api.urbandictionary.com", "api.urbandictionary.com example.com"))
         assertTrue(!script().enabled)
         assertTrue(logs.recent(50).any { it.id > logStart && it.text.startsWith("$NAME: turned off\n") && "About this service" in it.text })
+    }
+
+    /** Undo after an update that switched it off puts back the old code and switches it on again. */
+    @Test
+    fun putBackAfterAnUpdateThatSwitchedItOffTurnsItOn() {
+        val s = scripts.create(NAME, ScriptLang.LUA, code, enabled = true)
+        scripts.setServiceSeen(s.id, ScriptMeta.service(code).fingerprint!!)
+        val before = script()
+        scripts.saveCode(s.id, code.replace("@content people", "@content ai"))
+        assertTrue(!script().enabled)
+        scripts.putBack(before)
+        assertTrue(script().enabled)
+        assertEquals(code, script().code)
     }
 
     /** Code that gains its first `@connects` stays on: the line only narrows where it may go. */

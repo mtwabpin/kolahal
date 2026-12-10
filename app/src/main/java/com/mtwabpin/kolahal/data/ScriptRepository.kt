@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -347,14 +347,16 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Puts back the code, access and change time that [before] had. Undo after an update or a reset
-     * uses it, so the copy is exactly as it was. Its timers, switches and options were never changed.
-     * Its place on the widgets page stays as it is now: the placed list decides it, and the widget
-     * may have been placed or removed since [before] was read.
+     * Puts back the code, access, switch and change time that [before] had. Undo after an update or
+     * a reset uses it, so the copy is exactly as it was: on again when the update switched it off
+     * ([saveCode]). Its timers and options were never changed. Its place on the widgets page stays
+     * as it is now: the placed list decides it, and the widget may have been placed or removed since
+     * [before] was read.
      */
     fun putBack(before: Script) {
         change(before.id) { now ->
             put("code", before.code)
+            put("enabled", if (before.enabled) 1 else 0)
             put(
                 "access",
                 ScriptAccess.encode(ScriptAccess.keepingWidget(before.access, now.access))
