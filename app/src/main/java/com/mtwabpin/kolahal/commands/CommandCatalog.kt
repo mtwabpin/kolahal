@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 15:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -6,7 +6,7 @@ package com.mtwabpin.kolahal.commands
  * Every built-in command, with:
  * - its usage, its help, and what the `help` list and `help <command>` show ([COMMANDS], [CommandSpec]);
  * - its place in `help` ([HELP_SECTIONS]);
- * - which build has it ([FEATURE_COMMANDS]);
+ * - which build has it ([FEATURE_COMMANDS]; `update` is in every build, with [updateSpec]'s text for the build);
  * - whether it is offered at all ([HIDDEN]);
  * - which home style offers it ([TtyCommands]).
  *
@@ -506,14 +506,7 @@ object CommandCatalog {
             aka = listOf("reboot"),
             sensitive = true
         ),
-        CommandSpec(
-            "update",
-            "update [install]",
-            "Check for updates (install: download and install the latest)",
-            short = "Check for updates",
-            args = "install",
-            sensitive = true
-        ),
+        updateSpec(com.mtwabpin.kolahal.BuildConfig.SELF_UPDATE),
         CommandSpec(
             "status", "status [clear <name|all>]", "Scripts' status lines, the pinned ones marked",
             short = "Scripts' status lines", args = "clear <name|all>",
@@ -972,13 +965,31 @@ object CommandCatalog {
     val RESERVED_NAMES: Set<String> = COMMAND_NAMES + SYNONYMS.keys
 
     /**
-     * For each feature that a build can leave out (screen lock, call log, self-update):
+     * `update`: the full build checks GitHub's releases, a build that doesn't update itself ([selfUpdate] false,
+     * the Play build) opens Kolahal's page on Google Play.
+     */
+    internal fun updateSpec(selfUpdate: Boolean) = if (selfUpdate) CommandSpec(
+        "update",
+        "update [install]",
+        "Check for updates (install: download and install the latest)",
+        short = "Check for updates",
+        args = "install",
+        sensitive = true
+    ) else CommandSpec(
+        "update",
+        "update",
+        "Open Kolahal on Google Play",
+        short = "Open Kolahal on Google Play",
+        sensitive = true
+    )
+
+    /**
+     * For each feature that a build can leave out (screen lock, call log):
      * whether this build has it, and its commands.
      */
     internal val FEATURE_COMMANDS = listOf(
         com.mtwabpin.kolahal.BuildConfig.LOCK_SERVICE to setOf("lock"),
         com.mtwabpin.kolahal.BuildConfig.CALL_LOG to setOf("calls"),
-        com.mtwabpin.kolahal.BuildConfig.SELF_UPDATE to setOf("update"),
     )
 
     /**

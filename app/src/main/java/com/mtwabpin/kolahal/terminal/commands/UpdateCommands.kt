@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 15:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - `update install` downloads the release APK. It checks that the APK is Kolahal's and is signed
  *   with the release key, then passes it to Android's installer.
  *
- * The Play build doesn't have this command, because it may update only through Google Play
- * ([BuildConfig.SELF_UPDATE]).
+ * The Play build doesn't have this code, because it may update only through Google Play
+ * ([BuildConfig.SELF_UPDATE]): its `update` is [PlayUpdate].
  */
 internal class UpdateCommands(
     context: Context,

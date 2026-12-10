@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-10 Thu 15:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -37,12 +37,26 @@ class UpdateCommandsTest {
         assertEquals(50, UpdateCommands.Progress(50L * 1024 * 1024, 100L * 1024 * 1024).percent)
     }
 
-    /** Play allows no update but its own. */
+    /** Every build has `update`: the full build checks GitHub, the Play build opens Google Play. */
     @Test
-    fun thePlayBuildDoesntOfferIt() {
-        assertEquals(!BuildConfig.SELF_UPDATE, "update" in CommandCatalog.UNAVAILABLE)
-        // Unit tests run on the debug build, so the line above can't see an entry that's gone.
-        assertTrue(CommandCatalog.FEATURE_COMMANDS.any { (on, names) -> on == BuildConfig.SELF_UPDATE && "update" in names })
+    fun updateIsInEveryBuildWithItsOwnText() {
+        assertFalse("update" in CommandCatalog.UNAVAILABLE)
+        val full = CommandCatalog.updateSpec(true)
+        val play = CommandCatalog.updateSpec(false)
+        assertEquals("update [install]", full.usage)
+        assertEquals("update", play.usage)
+        assertEquals("Open Kolahal on Google Play", play.help)
+        assertEquals("Open Kolahal on Google Play", play.short)
+        assertEquals("", play.args)
+        assertEquals(CommandCatalog.updateSpec(BuildConfig.SELF_UPDATE), CommandCatalog.COMMANDS.single { it.name == "update" })
+        assertTrue(play.sensitive && full.sensitive)
+    }
+
+    /** The package is Kolahal's own: the debug build's id has no page. */
+    @Test
+    fun theGooglePlayPageIsKolahals() {
+        assertEquals("market://details?id=com.mtwabpin.kolahal", PlayUpdate.MARKET_URL)
+        assertEquals("https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal", PlayUpdate.WEB_URL)
     }
 
     /** Only when you ask: not by a prefix or from a script, with or without a pipe. */

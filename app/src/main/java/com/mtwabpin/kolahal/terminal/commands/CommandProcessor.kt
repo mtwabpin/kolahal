@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 15:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -268,12 +268,13 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "lua" -> calcCommands.eval(ScriptLang.LUA, rest)
                 "js" -> calcCommands.eval(ScriptLang.JS, rest)
                 "api" -> ApiCommand.lang(args)?.let(ui::openReference) ?: usage("api")
-                // Created only behind the build switch, so R8 removes the updater from the Play build.
-                // Play allows no updates except its own (tools/check-play-build.sh checks this).
+                // The updater is created only behind the build switch, so R8 removes it from the Play build.
+                // Play allows no updates except its own (tools/check-play-build.sh checks this): there, `update`
+                // opens Kolahal's page on Google Play.
                 "update" -> if (com.mtwabpin.kolahal.BuildConfig.SELF_UPDATE) {
                     UpdateCommands(context, ::background).run(args)
                 } else {
-                    error("'update' isn't available in this build\nIt updates through Google Play")
+                    PlayUpdate(context).run(args)
                 }
 
                 "rss" -> feedCommands.rss(rest)
