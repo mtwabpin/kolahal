@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -284,6 +284,8 @@ internal fun ArrangedPage(
     val latestArranged by rememberUpdatedState(onArranged)
     // 48 dp on the screen, however small the page is drawn.
     val touch = ArrangeFrame.pagePx(with(density) { 48.dp.toPx() }, scale)
+    // Read by the gesture below, which outlasts a rotation or a window resize that changes the scale.
+    val latestTouch by rememberUpdatedState(touch)
     val guides = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     // The cards' corners (widgets.corners): where the held card lands follows them.
     val corners = rememberCardCorners()
@@ -311,7 +313,7 @@ internal fun ArrangedPage(
                     val g = latestGrid
                     val chosenNow = latestPanel.firstOrNull { it.key == latestSelected }
                     val handle =
-                        chosenNow?.let { g.handleAt(it, down.position.x, down.position.y, touch) }
+                        chosenNow?.let { g.handleAt(it, down.position.x, down.position.y, latestTouch) }
                     if (chosenNow != null && handle != null) {
                         down.consume()
                         onResize(chosenNow.key)
