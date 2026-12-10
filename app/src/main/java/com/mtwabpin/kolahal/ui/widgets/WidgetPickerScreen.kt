@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -428,7 +428,7 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                             ?: return@KolahalWidgetCard
                         val onPage = widgets.placedOf(w.script)
                         val full =
-                            "${w.title} has ${WidgetRef.MAX_PER_SCRIPT} widgets already, the most a script may have"
+                            "${w.title} has ${WidgetRef.MAX_PER_SCRIPT} widgets already, the most a plugin may have"
                         when {
                             !WidgetRef.roomFor(onPage.map { it.id }) -> widgets.message(full)
                             // Its first widget, when that one is not on the page. A run on the script's

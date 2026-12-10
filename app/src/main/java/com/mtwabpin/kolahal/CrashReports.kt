@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 18:42]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -155,7 +155,7 @@ object CrashReports {
         for (r in fresh) {
             val stopped =
                 if (r.kind == Kind.FREEZE) "stopped responding" else "stopped unexpectedly"
-            val detail = r.summary.take(160) + if (r.inScriptProcess) " (script process)" else ""
+            val detail = r.summary.take(160) + if (r.inScriptProcess) " (plugin process)" else ""
             logs.add(
                 LogKind.ERROR,
                 "Kolahal $stopped\n${whenText(context, r.time).replaceFirstChar(Char::uppercase)}\n$detail\nTap to share the report",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -25,7 +25,7 @@ object CardScenes {
     const val NONE_LABEL = "None"
 
     /** The first choice for a script that sets its own `scene`. */
-    const val SCRIPT_LABEL = "As the script sets"
+    const val SCRIPT_LABEL = "As the plugin sets"
 
     /** How "no scene, over the script's own" is stored. No shader may be called so: [ShaderCatalog.OFF]'s like. */
     const val NONE = "none"

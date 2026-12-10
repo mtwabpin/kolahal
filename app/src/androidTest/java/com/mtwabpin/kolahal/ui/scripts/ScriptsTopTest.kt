@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -136,7 +136,7 @@ class ScriptsTopTest {
         if (restoration != null) restoration.setContent(page) else compose.setContent(page)
         compose.waitUntil(5_000) { vm.scriptList.value.isNotEmpty() }
         query?.let {
-            compose.openSearch("Search scripts", "script-search").performTextInput(it)
+            compose.openSearch("Search plugins", "script-search").performTextInput(it)
             // With the keyboard up, and the row of chosen chips under the search, a phone has room
             // for two cards, and the list draws no more: [cards] would miss the third.
             compose.keyboardDown(view)
@@ -171,19 +171,19 @@ class ScriptsTopTest {
         compose.onNode(hasTestTag("filter:off") and hasText("Off 1")).assertExists()
         compose.onNodeWithTag("filter:js").performScrollTo().assert(hasText("JavaScript 1"))
         compose.onNodeWithTag("filter:command").performScrollTo().performClick()
-        compose.waitForText("Show 2 scripts")
+        compose.waitForText("Show 2 plugins")
         // Another group narrows: Command and JavaScript. Timer counts with JavaScript only: none, grayed but there.
         compose.onNodeWithTag("filter:js").performScrollTo().performClick()
-        compose.waitForText("Show 1 script")
+        compose.waitForText("Show 1 plugin")
         compose.onNodeWithTag("filter:lua").performScrollTo().assert(hasText("Lua 1"))
         compose.onNodeWithTag("filter:timer").performScrollTo().assert(hasText("Timer 0"))
         // The same group adds: Lua or JavaScript.
         compose.onNodeWithTag("filter:lua").performClick()
-        compose.waitForText("Show 2 scripts")
+        compose.waitForText("Show 2 plugins")
         compose.onNodeWithTag("filter:lua").performClick()
-        compose.waitForText("Show 1 script")
-        compose.onNodeWithText("Show 1 script").performClick()
-        compose.waitFor("the sheet closed") { !shown(hasText("Show 1 script")) }
+        compose.waitForText("Show 1 plugin")
+        compose.onNodeWithText("Show 1 plugin").performClick()
+        compose.waitFor("the sheet closed") { !shown(hasText("Show 1 plugin")) }
         compose.waitFor("sft-b alone") { cards() == listOf("sft-b.js") }
         compose.onNode(hasContentDescription("Filters") and hasText("2")).assertExists()
         compose.onNodeWithText("1 of ", substring = true).assertExists()
@@ -218,7 +218,7 @@ class ScriptsTopTest {
         compose.onNodeWithText("Sorted by last run").assertExists()
         compose.onNodeWithContentDescription("Filters").performClick()
         compose.onNodeWithTag("filter:lua").performScrollTo().performClick()
-        compose.onNodeWithText("Show 2 scripts").performClick()
+        compose.onNodeWithText("Show 2 plugins").performClick()
         compose.waitFor("Lua only") { cards() == listOf("sft-c.lua", "sft-a.lua") }
 
         restoration.emulateSavedInstanceStateRestore()
@@ -256,7 +256,7 @@ class ScriptsTopTest {
 
         compose.onNodeWithContentDescription("Filters").performClick()
         compose.onNodeWithTag("filter:lua").performScrollTo().performClick()
-        compose.onNodeWithText("Show 2 scripts").performClick()
+        compose.onNodeWithText("Show 2 plugins").performClick()
         compose.waitFor("Lua only") { cards() == listOf("sft-a.lua", "sft-c.lua") }
         compose.onNode(hasText("Clear") and chosen).performClick()
         compose.waitFor("all three, still by last run") {
@@ -301,7 +301,7 @@ class ScriptsTopTest {
 
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(banner)
         compose.onNode(hasText("Update all…") and hasAnyAncestor(banner)).performClick()
-        compose.onNodeWithText("Update scripts").assertExists()
+        compose.onNodeWithText("Update plugins").assertExists()
         compose.onNodeWithTag("update:charge-reminder").assertIsOn()
         compose.onNodeWithTag("update:countdown").assertIsOff()
         // Only the test's copies: any other copy on this phone is left as it is.

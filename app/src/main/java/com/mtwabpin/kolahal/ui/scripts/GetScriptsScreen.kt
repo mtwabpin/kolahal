@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:59]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -141,7 +141,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
 
         GuiListPage(
-            title = { Text("Get more scripts") },
+            title = { Text("Get more plugins") },
             subtitle = { Text(sharedIn(added)) },
             onBack = vm::closeScreen,
             snackbar = snackbar,
@@ -194,10 +194,10 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
             }
             item(key = "about") {
                 PageHint(
-                    (if (added == 0) "Every script here is reviewed before it is added. "
-                    else "Every script in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check scripts from sources you added. ") +
+                    (if (added == 0) "Every plugin here is reviewed before it is added. "
+                    else "Every plugin in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check plugins from sources you added. ") +
                             "When you install one, you choose what it can " +
-                            "use; its Access switches change that later. Kolahal's own scripts are under Add script → From " +
+                            "use; its Access switches change that later. Kolahal's own plugins are under Add plugin → From " +
                             "the library. Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
                 )
             }
@@ -600,7 +600,7 @@ private fun SharedPage(
                 e.version,
                 e.requires,
                 taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
-                    ?: "One of your scripts, a command or an app already has the name ${e.name}.",
+                    ?: "One of your plugins, a command or an app already has the name ${e.name}.",
                 ready = code?.isSuccess == true,
                 onInstall = {
                     afterNotice { seen ->

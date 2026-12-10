@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -256,7 +256,7 @@ internal fun ReferencePage(
                             )
 
                             RefTab.DIRECTIVES -> RefList(state, bottom) {
-                                item { TabHint("Comment lines at the top of a script. " + if (copying) "A tap copies one." else "A tap puts one above the cursor's line.") }
+                                item { TabHint("Comment lines at the top of a plugin. " + if (copying) "A tap copies one." else "A tap puts one above the cursor's line.") }
                                 items(ApiDocs.directives) {
                                     DirectiveRow(
                                         it,
@@ -279,7 +279,7 @@ internal fun ReferencePage(
                             }
 
                             RefTab.FORMS -> RefList(state, bottom) {
-                                item { TabHint("Values an action asks for in a sheet before the script runs. " + if (copying) "A tap copies a line." else "A tap puts a line in.") }
+                                item { TabHint("Values an action asks for in a sheet before the plugin runs. " + if (copying) "A tap copies a line." else "A tap puts a line in.") }
                                 ReferenceForms.groups.forEach { (group, line) ->
                                     // No keys, as in the Functions tab: two groups have a "button" and a "label".
                                     item { FormGroupHead(group, line) }

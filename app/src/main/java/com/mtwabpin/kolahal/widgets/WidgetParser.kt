@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -267,7 +267,7 @@ object WidgetParser {
 
     /** A kind only Kolahal fills has no description a script can write. */
     private fun notForScripts(kind: WidgetKind): Nothing =
-        throw IllegalArgumentException("widget: a script can't fill a ${kind.id} widget")
+        throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
 
     /**
      * [raw] as a checked description.
@@ -608,8 +608,8 @@ object WidgetParser {
                 val label = StyledText.capitalized(s.need("label", MAX_SHORT, "the switch's text"))
                 val on = s.flagOrNull("on") ?: s.fail("on is needed: true or false, the state now")
                 val tap = s.tap() ?: s.fail("tap is needed: { args }, the arguments that switch it")
-                if (tap.args == null) s.fail("tap must be { args }, not { url }: a switch runs this script again")
-                if (tap.form != null) s.fail("tap takes no form on a switch: a switch runs this script at once")
+                if (tap.args == null) s.fail("tap must be { args }, not { url }: a switch runs this plugin again")
+                if (tap.form != null) s.fail("tap takes no form on a switch: a switch runs this plugin at once")
                 WidgetSpec.Toggle(label, on, tap, icon = s.icon(), value = s.text("value", MAX_ITEM_VALUE))
             },
         )
@@ -1280,7 +1280,7 @@ object WidgetParser {
             val icon = b.icon() ?: b.fail("icon is needed: an icon name, such as add, or an emoji")
             val tap = b.tap() ?: b.fail("tap is needed: { args, label }, what the button does")
             if (!stored) {
-                if (tap.args == null) b.fail("tap must be { args }, not { url }: the button runs this script")
+                if (tap.args == null) b.fail("tap must be { args }, not { url }: the button runs this plugin")
                 if (tap.label == null) b.fail("tap needs a label: what a screen reader says for the button, such as \"Add a thing\"")
             }
             return WidgetButton(icon, tap)
@@ -1328,7 +1328,7 @@ object WidgetParser {
             val label = label("label", FormField.MAX_LABEL)
             val optional = flag("optional")
             if (!stored && has("default") && !optional) {
-                fail("default needs optional = true: the script gets it when the field is left empty")
+                fail("default needs optional = true: the plugin gets it when the field is left empty")
             }
             val field = when (kind) {
                 "text" -> {
@@ -1470,7 +1470,7 @@ object WidgetParser {
 
         /** One choice written as a table: `value` is needed; `label` (cut at [FormField.MAX_LABEL]) is the value without one. */
         private fun option(): FormField.Choice.Option {
-            val v = values["value"] ?: fail("value is needed: the word the script gets")
+            val v = values["value"] ?: fail("value is needed: the word the plugin gets")
             val value = choiceValue("value", v)
             val label = label("label", FormField.MAX_LABEL)
                 ?: StyledText.capitalized(StyledText.take(value, FormField.MAX_LABEL))

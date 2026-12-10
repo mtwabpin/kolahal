@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -208,7 +208,7 @@ internal fun SelfUpdateNote(version: String, count: Int, onShow: () -> Unit, onC
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "Kolahal $version updated $count ${if (count == 1) "script" else "scripts"}",
+                "Kolahal $version updated $count ${if (count == 1) "plugin" else "plugins"}",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -247,7 +247,7 @@ internal fun CopiesBanner(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (n == 1) "1 script differs from its source" else "$n scripts differ from their source",
+                        if (n == 1) "1 plugin differs from its source" else "$n plugins differ from their source",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
@@ -289,7 +289,7 @@ internal fun CountLine(shown: Int, total: Int, sort: ScriptSort?) {
             .padding(horizontal = 4.dp)
     ) {
         Text(
-            if (shown == total) "$total ${if (total == 1) "script" else "scripts"}" else "$shown of $total scripts",
+            if (shown == total) "$total ${if (total == 1) "plugin" else "plugins"}" else "$shown of $total plugins",
             style = style,
             color = color,
             modifier = Modifier.weight(1f),
@@ -351,7 +351,7 @@ internal fun FilterSheet(
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
                 .fillMaxWidth(),
-        ) { Text(if (shown == 1) "Show 1 script" else "Show $shown scripts") }
+        ) { Text(if (shown == 1) "Show 1 plugin" else "Show $shown plugins") }
     }
 }
 

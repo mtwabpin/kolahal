@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -64,7 +64,7 @@ internal fun crashRows(context: Context): List<CrashRow> = CrashReports.list(con
         context,
         r.time
     )
-    val summary = r.summary.take(160) + if (r.inScriptProcess) " (script process)" else ""
+    val summary = r.summary.take(160) + if (r.inScriptProcess) " (plugin process)" else ""
     CrashRow(r, title, summary)
 }
 

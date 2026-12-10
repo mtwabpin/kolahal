@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -59,7 +59,7 @@ class WidgetFormParserTest {
     fun aSwitchTakesNoForm() {
         val toggle = mapOf("label" to "Mute", "on" to true, "tap" to mapOf("args" to "mute", "form" to mapOf("fields" to emptyList<Any>())))
         assertEquals(
-            "widget: item 1 of items: tap takes no form on a switch: a switch runs this script at once",
+            "widget: item 1 of items: tap takes no form on a switch: a switch runs this plugin at once",
             refused(mapOf("items" to listOf(toggle)), WidgetKind.TOGGLES),
         )
     }
@@ -175,7 +175,7 @@ class WidgetFormParserTest {
     @Test
     fun aDefaultIsRefusedWhereItCantBe() {
         assertEquals(
-            "widget: tap: form: item 1 of fields: default needs optional = true: the script gets it when the field is left empty",
+            "widget: tap: form: item 1 of fields: default needs optional = true: the plugin gets it when the field is left empty",
             fieldRefused(mapOf("name" to "n", "kind" to "number", "default" to 30)),
         )
         assertEquals(
@@ -237,7 +237,7 @@ class WidgetFormParserTest {
     fun theButtonRunsThisScriptAndIsNamed() {
         fun r(button: Map<String, Any?>) = refused(mapOf("text" to "hi", "button" to button), WidgetKind.TEXT)
         assertEquals(
-            "widget: button: tap must be { args }, not { url }: the button runs this script",
+            "widget: button: tap must be { args }, not { url }: the button runs this plugin",
             r(mapOf("icon" to "add", "tap" to mapOf("url" to "https://example.com", "label" to "Open"))),
         )
         assertEquals(

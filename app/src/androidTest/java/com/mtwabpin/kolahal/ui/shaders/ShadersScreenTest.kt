@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:33]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1351,7 +1351,7 @@ class ShadersScreenTest {
     fun addShaderOpensGetMoreShaders() {
         val vm = show()
         compose.onNodeWithText("Add shader", useUnmergedTree = true).performClick()
-        compose.waitForText("Read the script folder again")
+        compose.waitForText("Read the plugin folder again")
         compose.onNodeWithText("Import a file").assertExists()
         // Its list is kept, so opening it reads nothing online.
         lists.listed()

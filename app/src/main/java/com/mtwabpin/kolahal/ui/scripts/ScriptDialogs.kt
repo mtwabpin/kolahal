@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -207,11 +207,11 @@ internal fun UpdateAllDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_refresh), null) },
-        title = { DialogBars(); Text("Update scripts") },
+        title = { DialogBars(); Text("Update plugins") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Ticked scripts get the library or GitHub version. Only the code changes.",
+                    "Ticked plugins get the library or GitHub version. Only the code changes.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(8.dp))
@@ -362,7 +362,7 @@ internal fun SecretDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    "Sent only to ${secret.hosts.joinToString()}. Kept encrypted on this phone: never in the script, its backups or the log.",
+                    "Sent only to ${secret.hosts.joinToString()}. Kept encrypted on this phone: never in the plugin, its backups or the log.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -522,7 +522,7 @@ internal fun RenameDialog(
                 supportingText = {
                     Text(
                         problem
-                            ?: "Its keys, timers and status line are kept. A copy from the library or Get more scripts becomes yours and no longer gets updates."
+                            ?: "Its keys, timers and status line are kept. A copy from the library or Get more plugins becomes yours and no longer gets updates."
                     )
                 },
                 keyboardOptions = KeyboardOptions(
@@ -567,14 +567,14 @@ internal fun NewScriptDialog(
         clean.isEmpty() -> null
         !ScriptNames.NAME.matches(clean) -> "Lowercase letters, digits, - and _"
         clean in builtIns -> "'$clean' is a built-in command"
-        clean in existing -> "You already have a script named $clean"
+        clean in existing -> "You already have a plugin named $clean"
         else -> null
     }
     val valid = clean.isNotEmpty() && problem == null
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_code), null) },
-        title = { DialogBars(); Text("New script") },
+        title = { DialogBars(); Text("New plugin") },
         text = {
             Column {
                 TextField(

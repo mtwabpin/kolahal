@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:22]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -281,7 +281,7 @@ class WidgetPickerScriptsTest {
         scrollTo(row)
         compose.waitForNode(row and hasText("Added · 6 of 6"))
         compose.onNode(row).performClick()
-        compose.waitForText("$title has 6 widgets already, the most a script may have")
+        compose.waitForText("$title has 6 widgets already, the most a plugin may have")
         assertEquals(6, t.host.placedOf(s.name).size)
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }

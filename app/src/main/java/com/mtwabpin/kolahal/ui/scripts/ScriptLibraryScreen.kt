@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -130,7 +130,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
         GuiListPage(
             title = { Text("Library") },
-            subtitle = { Text("Ready-made scripts that come with Kolahal") },
+            subtitle = { Text("Ready-made plugins that come with Kolahal") },
             onBack = vm::closeScreen,
             snackbar = snackbar,
         ) {
@@ -206,7 +206,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                         listOf(
                             Action(
                                 R.drawable.ic_download,
-                                "Get more scripts",
+                                "Get more plugins",
                                 "Shared by people who use Kolahal, on GitHub",
                                 chevron = true
                             ) {
@@ -282,7 +282,7 @@ internal fun <T> libraryGroups(
     )
     if (scripts.isNotEmpty()) groups += LibraryGroup(
         LibraryPart.SCRIPTS,
-        "All scripts".takeIf { groups.isNotEmpty() },
+        "All plugins".takeIf { groups.isNotEmpty() },
         scripts
     )
     if (templates.isNotEmpty()) groups += LibraryGroup(
@@ -340,7 +340,7 @@ internal fun libraryNoMatch(query: String, chosen: Collection<LibraryTag>): Stri
     val labels = chosen.map { it.label }
     val kinds = if (labels.size < 2) labels.joinToString() else labels.dropLast(1)
         .joinToString() + " or " + labels.last()
-    val scripts = if (kinds.isEmpty()) "No script" else "No $kinds script"
+    val scripts = if (kinds.isEmpty()) "No plugin" else "No $kinds plugin"
     return if (query.isBlank()) "$scripts in the library" else "$scripts matches “${query.trim()}”"
 }
 

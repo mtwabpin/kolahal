@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -196,7 +196,7 @@ internal fun ScriptSheet(
         s.code,
         s.name,
         optionsVersion,
-        what = "Reading a script's options"
+        what = "Reading a plugin's options"
     ) {
         vm.scriptActions.optionValues(s)
     }
@@ -210,7 +210,7 @@ internal fun ScriptSheet(
         notificationApps.orEmpty().map { EventApp(it, it, null) },
         notificationApps,
         installed,
-        what = "Reading the names of a script's apps"
+        what = "Reading the names of a plugin's apps"
     ) {
         notificationApps.orEmpty().map { pkg ->
             val app = installed.firstOrNull { it.pkg == pkg && it.profile.kind == ProfileKind.PERSONAL }
@@ -303,7 +303,7 @@ internal fun ScriptSheet(
             }
             if (notifies) SwitchRow(
                 "Post notifications",
-                "Lets the script notify you",
+                "Lets the plugin notify you",
                 s.notify
             ) { vm.scriptActions.setScriptNotify(s, it) }
             declared.forEach { item ->
@@ -336,7 +336,7 @@ internal fun ScriptSheet(
         // What it gives shaders with @gives, and which of their parameters follow it.
         val gives = remember(s.code) { ScriptMeta.gives(s.code) }
         if (gives.isNotEmpty()) {
-            val followers by produceIo(emptyMap<String, List<String>>(), s.name, what = "Reading what follows a script") {
+            val followers by produceIo(emptyMap<String, List<String>>(), s.name, what = "Reading what follows a plugin") {
                 vm.shaderActions.followers(s.name)
             }
             Spacer(Modifier.height(16.dp))
@@ -374,7 +374,7 @@ internal fun ScriptSheet(
             Spacer(Modifier.height(16.dp))
             SectionTitle("Options")
             Text(
-                "Settings it reads as it runs. Values set here are kept when the script updates.",
+                "Settings it reads as it runs. Values set here are kept when the plugin updates.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),

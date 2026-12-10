@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -650,9 +650,9 @@ internal object ReferenceExamplesLogs {
         ),
         Log(
             "fmt.code", "fmt.code",
-            lua = """log("Run " .. fmt.code("script lib"))""",
-            js = """log("Run " + fmt.code("script lib"));""",
-            lines = listOf(Line("Run " + code("script lib"))),
+            lua = """log("Run " .. fmt.code("plugin lib"))""",
+            js = """log("Run " + fmt.code("plugin lib"));""",
+            lines = listOf(Line("Run " + code("plugin lib"))),
         ),
         Log(
             "fmt.color", "fmt.color",

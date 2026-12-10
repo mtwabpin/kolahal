@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -28,17 +28,17 @@ internal object ReferenceForms {
 
     /** The tab's groups, in order, each with its line. */
     val groups: List<Pair<String, String>> = listOf(
-        ACTION to "An action that runs the script can carry a form: a tap opens a sheet, Save runs it",
+        ACTION to "An action that runs the plugin can carry a form: a tap opens a sheet, Save runs it",
         FORM to "The sheet's title, its button and its fields",
         CARD to "A button in the card's title row, and menus that a long-press shows",
         FIELD to "What every field has",
-        KINDS to "Seven kinds, each with its settings and the value the script gets",
+        KINDS to "Seven kinds, each with its settings and the value the plugin gets",
         RUN to "What the run that Save starts gets, and how it refuses the values",
     )
 
     val entries: List<Entry> = listOf(
         Entry(ACTION, "args", "args = \"add\"", "args: \"add\"",
-            "Needed with a form. The script runs with these arguments on Save"),
+            "Needed with a form. The plugin runs with these arguments on Save"),
         Entry(ACTION, "label", "label = \"Add a thing\"", "label: \"Add a thing\"",
             "Up to 24 characters. A menu entry's words, and the sheet's title when the form has none"),
         Entry(ACTION, "form", "form = { fields = {} }", "form: { fields: [] }",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:12]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -113,7 +113,7 @@ internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modif
             val on = screen == current
             val (label, icon) = when (screen) {
                 Screen.FEEDS -> "Feeds" to R.drawable.ic_nav_rss_feed
-                Screen.SCRIPTS -> "Scripts" to R.drawable.ic_nav_code
+                Screen.SCRIPTS -> "Plugins" to R.drawable.ic_nav_code
                 Screen.SHADERS -> "Shaders" to if (on) R.drawable.ic_nav_gradient_fill else R.drawable.ic_nav_gradient
                 else -> "Settings" to if (on) R.drawable.ic_nav_settings_fill else R.drawable.ic_nav_settings
             }

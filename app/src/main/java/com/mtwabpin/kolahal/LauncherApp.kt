@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -189,7 +189,7 @@ class LauncherApp : Application(), Configuration.Provider {
             // Library scripts that nobody edited are updated to the app's library.
             quietly.run(
                 this,
-                "Updating library scripts"
+                "Updating library plugins"
             ) { ScriptLibrary(this).updateUnedited() }
             // Reminders and the scripts' timers. At boot and after an update, ReminderBootReceiver
             // asks for them too, in this process: they are set once, and it waits for that.
@@ -197,7 +197,7 @@ class LauncherApp : Application(), Configuration.Provider {
             // Once: secret values from before 0.4.0 have no sites, and must be set again. Each script with one says so.
             quietly.run(
                 this,
-                "Checking script secrets"
+                "Checking plugin secrets"
             ) { ScriptAccess.askForSecretsWithoutSites(this) }
             runCatching { StatusLines.pinShownOnce(this) }
             // The placed widgets decide which scripts may store a widget: a restore or an older version may have left the two apart.

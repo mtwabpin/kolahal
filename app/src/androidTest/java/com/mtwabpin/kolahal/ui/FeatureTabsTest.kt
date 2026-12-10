@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:12]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -173,7 +173,7 @@ class FeatureTabsTest {
     @Test
     fun theNavigationBarSwitchesSections() {
         show(Screen.SETTINGS)
-        val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
+        val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
             val tabs = compose.onAllNodes(tab).fetchSemanticsNodes()
@@ -199,7 +199,7 @@ class FeatureTabsTest {
         addScript()
         show(Screen.SETTINGS)
         val (frame, near) = with(compose.density) { 700.dp.toPx() to 96.dp.toPx() }
-        val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
+        val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
             val bar = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
@@ -239,7 +239,7 @@ class FeatureTabsTest {
             Screen.SHADERS to listOf("Hold to see the home screen"),
             Screen.FEEDS to listOf("Refresh all", "More options"),
         )
-        val labels = listOf("Settings", "Scripts", "Shaders", "Feeds")
+        val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
             open(label, screen)
             val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
@@ -269,33 +269,33 @@ class FeatureTabsTest {
     fun theSearchButtonOpensAFieldWhereTheBarWasAndCloseBringsTheBarBack() {
         addScript()
         show(Screen.SETTINGS)
-        open("Scripts", Screen.SCRIPTS)
-        val add = compose.onNodeWithContentDescription("Add script").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNode(hasContentDescription("Search scripts") and hasClickAction())
+        open("Plugins", Screen.SCRIPTS)
+        val add = compose.onNodeWithContentDescription("Add plugin").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasContentDescription("Search plugins") and hasClickAction())
             .fetchSemanticsNode().boundsInRoot
-        assertTrue("the search button ends at ${button.bottom}, Add script starts at ${add.top}", button.bottom <= add.top)
-        assertTrue("the search button is at ${button.right}, Add script at ${add.right}", abs(button.right - add.right) < 2f)
+        assertTrue("the search button ends at ${button.bottom}, Add plugin starts at ${add.top}", button.bottom <= add.top)
+        assertTrue("the search button is at ${button.right}, Add plugin at ${add.right}", abs(button.right - add.right) < 2f)
         val bar = compose.onNodeWithTag("feature-tabs").fetchSemanticsNode().boundsInRoot
 
-        val field = compose.openSearch("Search scripts", "script-search")
+        val field = compose.openSearch("Search plugins", "script-search")
         compose.waitFor("the field isn't focused") {
             field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
         }
         compose.waitFor("the navigation bar is still shown") {
             compose.onAllNodes(hasTestTag("feature-tabs")).fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithContentDescription("Add script").assertDoesNotExist()
-        compose.onNode(hasContentDescription("Search scripts") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add plugin").assertDoesNotExist()
+        compose.onNode(hasContentDescription("Search plugins") and hasClickAction()).assertDoesNotExist()
         val box = field.fetchSemanticsNode().boundsInRoot
         assertTrue("the field ends at ${box.bottom}, over the bar's place ${bar.top}..${bar.bottom}", box.bottom > bar.top)
         field.performTextInput("zzzz")
 
         compose.onNodeWithContentDescription("Close the search").performClick()
         compose.waitForNode(hasTestTag("feature-tabs"))
-        compose.waitForNode(hasContentDescription("Add script"))
+        compose.waitForNode(hasContentDescription("Add plugin"))
         compose.onNode(hasTestTag("script-search")).assertDoesNotExist()
         // The search is empty again when it opens next.
-        compose.openSearch("Search scripts", "script-search").assert(emptyField)
+        compose.openSearch("Search plugins", "script-search").assert(emptyField)
     }
 
     /**

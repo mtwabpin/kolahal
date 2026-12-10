@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -373,7 +373,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
 
         GuiListPage(
-            title = { Text("Scripts") },
+            title = { Text("Plugins") },
             // One line at the top, as on the other tabs: the count line over the cards says how many there are.
             subtitle = null,
             onBack = vm::closeScreen,
@@ -394,11 +394,11 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             floatingActionButton = {
                 SmallExtendedFloatingActionButton(
                     onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), "Add script") },
-                    text = { Text("Add script") },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add plugin") },
+                    text = { Text("Add plugin") },
                 )
             },
-            search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search scripts", "script-search") else null,
+            search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search plugins", "script-search") else null,
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
             onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
             top = 0.dp,
@@ -451,7 +451,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 scripts.isEmpty() -> item(key = "empty") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         EmptyNote(
-                            "No scripts yet. Write one, add one from the library, get a shared one, or import a file.",
+                            "No plugins yet. Write one, add one from the library, get a shared one, or import a file.",
                             top = 24.dp,
                             bottom = 0.dp
                         )
@@ -472,7 +472,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                             .padding(16.dp)
                     ) {
                         Text(
-                            "No script matches",
+                            "No plugin matches",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(
@@ -509,7 +509,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             if (scripts.isNotEmpty()) {
                 item(key = "hint") {
                     PageHint(
-                        "Tap a script for its timers, access, code and more. The arrow shows its details here.",
+                        "Tap a plugin for its timers, access, code and more. The arrow shows its details here.",
                         top = 4.dp
                     )
                 }
@@ -629,11 +629,11 @@ private fun addActions(
     onImportFiles: () -> Unit,
     close: () -> Unit = {}
 ) = listOf(
-    Action(R.drawable.ic_add, "New script", "Lua or JavaScript, from a template", onClick = onNew),
+    Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template", onClick = onNew),
     Action(
         R.drawable.ic_code,
         "From the library",
-        "Ready-made scripts that come with Kolahal",
+        "Ready-made plugins that come with Kolahal",
         chevron = true
     ) {
         close()
@@ -641,7 +641,7 @@ private fun addActions(
     },
     Action(
         R.drawable.ic_download,
-        "Get more scripts",
+        "Get more plugins",
         "Shared by people who use Kolahal, on GitHub",
         chevron = true
     ) {

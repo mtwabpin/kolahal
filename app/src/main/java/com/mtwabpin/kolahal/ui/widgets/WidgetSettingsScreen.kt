@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:35]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -114,13 +114,13 @@ import kotlinx.coroutines.withContext
 internal object WidgetOptionWords {
     /** The first widget shows the script's own options. */
     const val SCRIPT =
-        "These are the script's own options. Every run reads them, and so does each of its widgets that has no value of its own."
+        "These are the plugin's own options. Every run reads them, and so does each of its widgets that has no value of its own."
 
     /** A further widget follows the script until you set a value for it. */
     const val WIDGET =
-        "This widget follows the script's options. A value you set here is for this widget only."
-    const val NONE = "This script has no options. A script declares one with an @option line."
-    const val GONE = "The script is gone, so there is nothing to set."
+        "This widget follows the plugin's options. A value you set here is for this widget only."
+    const val NONE = "This plugin has no options. A plugin declares one with an @option line."
+    const val GONE = "The plugin is gone, so there is nothing to set."
 
     /** What the page says for the widget [ref]. [found]: its script is there. [options]: how many options the script declares. */
     fun note(ref: WidgetRef, found: Boolean, options: Int): String = when {
@@ -131,7 +131,7 @@ internal object WidgetOptionWords {
     }
 
     /** What an option's dialog names the value Reset gives a further widget. */
-    const val SCRIPTS_VALUE = "Script's value"
+    const val SCRIPTS_VALUE = "Plugin's value"
 
     /**
      * The value Reset gives [option] on the widget [ref], and its name in the dialog. The first
@@ -155,7 +155,7 @@ internal object WidgetSettingsWords {
     /** The line under Reset: what it clears (with [days], on the Agenda card, its days too), and, for a script with options, what it leaves. */
     fun resetLine(options: Boolean, days: Boolean = false): String =
         (if (days) "Days, color, shape and what shows." else "Color, shape and what shows.") +
-            (if (options) " The script's options keep their values." else "")
+            (if (options) " The plugin's options keep their values." else "")
 
     const val BATTERY = "Low and charging keep their own color: bad and good."
 
@@ -258,7 +258,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
     val look = w.look.drawnFor(kind, builtin)
     val title = sourceTitle(w.provider, scripts.orEmpty()) ?: w.provider
     val what = when {
-        ref != null -> (scripts?.get(ref.script)?.title ?: ref.script) + " script"
+        ref != null -> (scripts?.get(ref.script)?.title ?: ref.script) + " plugin"
         else -> "Built-in widget"
     }
     val size = widgets.sizeOf(w)?.label ?: WidgetLayout.sizeLine(w.span, w.heightDp)

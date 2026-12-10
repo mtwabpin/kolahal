@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -68,12 +68,12 @@ class LibraryGroupsTest {
         assertEquals(
             listOf(
                 Triple(LibraryPart.DIFFERS, "Your copy differs · 1", listOf("countdown")),
-                Triple(LibraryPart.SCRIPTS, "All scripts", listOf("aqi")),
+                Triple(LibraryPart.SCRIPTS, "All plugins", listOf("aqi")),
                 Triple(LibraryPart.TEMPLATES, "Templates", listOf("template-js")),
             ),
             shown(listOf("countdown"), listOf("template-js", "aqi"))
         )
-        // Only templates under them: no "All scripts" with nothing under it.
+        // Only templates under them: no "All plugins" with nothing under it.
         assertEquals(
             listOf(
                 Triple(LibraryPart.DIFFERS, "Your copy differs · 1", listOf("countdown")),

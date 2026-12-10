@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1636,8 +1636,8 @@ class ScriptWidgetCardTest {
         draws(failed, "25")
         // The card still says what is off.
         draws(empty, "$empty: internet is off for this plugin")
-        compose.onNode(inCard(plain) and hasClickLabel("open scripts")).performClick()
-        compose.onNode(inCard(empty) and hasClickLabel("open scripts")).performClick()
+        compose.onNode(inCard(plain) and hasClickLabel("open plugins")).performClick()
+        compose.onNode(inCard(empty) and hasClickLabel("open plugins")).performClick()
         compose.onNode(inCard(linked) and hasClickLabel("open the project")).performClick()
         compose.onNode(inCard(failed) and hasClickLabel("refresh")).performClick()
         compose.runOnIdle {
@@ -1751,18 +1751,18 @@ class ScriptWidgetCardTest {
             WidgetScript(there, "There", enabled = true, widget = stat),
         )
         show(gone, off, bare, there, actions = asked, inView = true, feed = known)
-        draws(gone, gone, "Script removed")
+        draws(gone, gone, "Plugin removed")
         // Without content the card has the script's title.
-        draws(off, "Off one", "Script is off")
-        draws(bare, bare, "Script has no widget now")
-        val scripts = hasClickLabel("open scripts")
+        draws(off, "Off one", "Plugin is off")
+        draws(bare, bare, "Plugin has no widget now")
+        val scripts = hasClickLabel("open plugins")
         val arrange = hasClickLabel("arrange widgets")
         compose.onNode(inCard(gone) and arrange)
-            .assert(hasContentDescription("$gone: Script removed"))
+            .assert(hasContentDescription("$gone: Plugin removed"))
         compose.onNode(inCard(off) and scripts)
-            .assert(hasContentDescription("Off one: Script is off"))
+            .assert(hasContentDescription("Off one: Plugin is off"))
         compose.onNode(inCard(bare) and scripts)
-            .assert(hasContentDescription("$bare: Script has no widget now"))
+            .assert(hasContentDescription("$bare: Plugin has no widget now"))
 
         // Only the card whose script can run asks, for its old content.
         draws(there, "Weather", "24", "Updated 2 h ago")

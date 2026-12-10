@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:24]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -177,7 +177,7 @@ class NavigationButtonsTest {
     @Test
     fun theNavigationBarIsAboveTheButtons() {
         show(Screen.SETTINGS) { SettingsOverHome(vm) }
-        for (label in listOf("Settings", "Scripts", "Shaders", "Feeds")) assertAboveTheButtons(
+        for (label in listOf("Settings", "Plugins", "Shaders", "Feeds")) assertAboveTheButtons(
             label,
             compose.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag("feature-tabs")))
                 .getUnclippedBoundsInRoot().bottom

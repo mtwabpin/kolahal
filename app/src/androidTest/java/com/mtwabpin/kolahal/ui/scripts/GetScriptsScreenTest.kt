@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -396,11 +396,11 @@ class GetScriptsScreenTest {
         compose.searchList("gstide weather")
         compose.onNodeWithText("Tide times").assertExists()
         compose.searchList("sea fun")
-        compose.onNodeWithText("No script matches “sea fun”").assertExists()
+        compose.onNodeWithText("No plugin matches “sea fun”").assertExists()
         compose.onNodeWithText("Tide times").assertDoesNotExist()
         compose.onNodeWithText("Joke of the day").assertDoesNotExist()
         compose.searchList("zzqx")
-        compose.onNodeWithText("No script matches “zzqx”").assertExists()
+        compose.onNodeWithText("No plugin matches “zzqx”").assertExists()
     }
 
     /** An empty list says nothing is shared yet. */
@@ -412,7 +412,7 @@ class GetScriptsScreenTest {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
         compose.setContent { GetScriptsScreen(vm) }
-        compose.waitForText("No scripts shared yet")
+        compose.waitForText("No plugins shared yet")
     }
 
     /**
@@ -781,7 +781,7 @@ class GetScriptsScreenTest {
 
         // Only Moon phase has "sky": none of the installed ones.
         compose.searchList("sky")
-        compose.waitForText("No installed script matches “sky”")
+        compose.waitForText("No installed plugin matches “sky”")
         compose.onNode(chip("Installed · 0") and isSelected()).assertExists()
         compose.onNode(row("Moon phase")).assertDoesNotExist()
         compose.onNode(chip("All · 1")).performClick()
@@ -867,7 +867,7 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} and 1 source you added")
             .assertExists()
         compose.onNodeWithText(
-            "Every script in ${ScriptCatalog.SOURCE} is reviewed",
+            "Every plugin in ${ScriptCatalog.SOURCE} is reviewed",
             substring = true
         ).assertExists()
         shot(compose.onRoot(), "get-more-scripts-two-sources.png")
@@ -1019,7 +1019,7 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Add source", useUnmergedTree = true).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("gsowner/gsscripts")
         compose.waitForText("Reads https://gsowner.github.io/gsscripts/index.json")
-        compose.onNodeWithText("Kolahal doesn't check scripts from it. Only add repositories you trust.")
+        compose.onNodeWithText("Kolahal doesn't check plugins from it. Only add repositories you trust.")
             .assertExists()
         shot(compose.onNode(isDialog()), "add-source.png")
         compose.onNode(hasText("Add") and hasClickAction()).performClick()

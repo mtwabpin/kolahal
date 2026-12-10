@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -404,7 +404,7 @@ private fun TheLog(vm: TerminalViewModel) =
         // The header is off at first. The swipe down names the header only once it is on (Make it yours,
         // or Settings → Header); the prompt has the swipe either way.
         val header = remember(version) { vm.config[Keys.HEADER_SHOW] }
-        Body("Commands and their output, your notifications and your scripts' output: all in one log, the newest at the bottom.")
+        Body("Commands and their output, your notifications and your plugins' output: all in one log, the newest at the bottom.")
         val gestures = buildList {
             add(Triple(R.drawable.ic_search, "Type /word", "Searches the whole log"))
             add(Triple(R.drawable.ic_tune, "Pinch", "Makes the text bigger or smaller"))

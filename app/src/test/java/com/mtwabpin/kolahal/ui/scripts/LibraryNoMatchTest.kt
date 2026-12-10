@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -10,10 +10,10 @@ import org.junit.Test
 class LibraryNoMatchTest {
     @Test
     fun theSearchAloneIsQuoted() {
-        assertEquals("No script matches “zzqx”", libraryNoMatch("zzqx", emptyList()))
+        assertEquals("No plugin matches “zzqx”", libraryNoMatch("zzqx", emptyList()))
         // As typed, without the spaces around it.
         assertEquals(
-            "No script matches “Hacker  News”",
+            "No plugin matches “Hacker  News”",
             libraryNoMatch("  Hacker  News ", emptyList())
         )
     }
@@ -22,15 +22,15 @@ class LibraryNoMatchTest {
     @Test
     fun theChipsThatAreOnAreNamed() {
         assertEquals(
-            "No Template script matches “clock”",
+            "No Template plugin matches “clock”",
             libraryNoMatch("clock", listOf(LibraryTag.TEMPLATE))
         )
         assertEquals(
-            "No Template or Event script matches “clock”",
+            "No Template or Event plugin matches “clock”",
             libraryNoMatch("clock", listOf(LibraryTag.TEMPLATE, LibraryTag.EVENT))
         )
         assertEquals(
-            "No Widget, Command or Offline script matches “clock”",
+            "No Widget, Command or Offline plugin matches “clock”",
             libraryNoMatch(
                 "clock",
                 listOf(LibraryTag.WIDGET, LibraryTag.COMMAND, LibraryTag.OFFLINE)
@@ -41,7 +41,7 @@ class LibraryNoMatchTest {
     /** With no search, only the chips can keep nothing: a chip for a tag that no script has. */
     @Test
     fun withoutASearchItNamesTheLibrary() {
-        assertEquals("No Event script in the library", libraryNoMatch("", listOf(LibraryTag.EVENT)))
-        assertEquals("No script in the library", libraryNoMatch(" ", emptyList()))
+        assertEquals("No Event plugin in the library", libraryNoMatch("", listOf(LibraryTag.EVENT)))
+        assertEquals("No plugin in the library", libraryNoMatch(" ", emptyList()))
     }
 }

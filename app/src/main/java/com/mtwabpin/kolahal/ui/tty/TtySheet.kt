@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -189,7 +189,7 @@ internal fun TtySecretSheet(
         })
         val texts = buildList {
             if (secret.desc.isNotBlank()) add(secret.desc to CellStyle.of(Ink.FG))
-            add("Sent only to ${secret.hosts.joinToString()}. Kept encrypted on this phone: never in the script, its backups or the log." to CellStyle.of(Ink.DIM))
+            add("Sent only to ${secret.hosts.joinToString()}. Kept encrypted on this phone: never in the plugin, its backups or the log." to CellStyle.of(Ink.DIM))
             add((if (isSet) "Set · type a new one to replace it" else "Paste the value") to CellStyle.of(Ink.DIM))
         }
         for ((text, style) in texts) {

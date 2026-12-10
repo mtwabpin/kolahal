@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -683,18 +683,18 @@ class ScriptSheetTest {
         showScripts()
         // The button's label is a node of its own, unmerged.
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Add script", useUnmergedTree = true).fetchSemanticsNodes()
+            compose.onAllNodesWithText("Add plugin", useUnmergedTree = true).fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Add script", useUnmergedTree = true).performClick()
-        compose.waitForText("New script")
-        compose.onNodeWithText("New script").performClick()
+        compose.onNodeWithText("Add plugin", useUnmergedTree = true).performClick()
+        compose.waitForText("New plugin")
+        compose.onNodeWithText("New plugin").performClick()
         val box = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
         box.performTextInput("echo")
         inDialog("'echo' is a built-in command").assertExists()
         inDialog("Create").assertIsNotEnabled()
         box.performTextReplacement("sstother")
-        inDialog("You already have a script named sstother").assertExists()
+        inDialog("You already have a plugin named sstother").assertExists()
         inDialog("Create").assertIsNotEnabled()
         box.performTextReplacement("sstnew")
         compose.onNodeWithTag("choice JavaScript").performClick()

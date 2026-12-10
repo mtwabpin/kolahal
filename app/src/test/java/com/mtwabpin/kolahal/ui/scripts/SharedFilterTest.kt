@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:33]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -106,11 +106,11 @@ class SharedFilterTest {
     /** No match says which chip, with the search, in the NoMatchNote pattern. */
     @Test
     fun noMatchNamesTheChip() {
-        assertEquals("No scripts shared yet", sharedNoMatch("", SharedFilter.ALL))
-        assertEquals("No script matches “zzqx”", sharedNoMatch(" zzqx ", SharedFilter.ALL))
-        assertEquals("No installed script matches “sea”", sharedNoMatch("sea", SharedFilter.INSTALLED))
-        assertEquals("No script with an update matches “sea”", sharedNoMatch("sea", SharedFilter.UPDATES))
-        assertEquals("No installed scripts", sharedNoMatch("", SharedFilter.INSTALLED))
+        assertEquals("No plugins shared yet", sharedNoMatch("", SharedFilter.ALL))
+        assertEquals("No plugin matches “zzqx”", sharedNoMatch(" zzqx ", SharedFilter.ALL))
+        assertEquals("No installed plugin matches “sea”", sharedNoMatch("sea", SharedFilter.INSTALLED))
+        assertEquals("No plugin with an update matches “sea”", sharedNoMatch("sea", SharedFilter.UPDATES))
+        assertEquals("No installed plugins", sharedNoMatch("", SharedFilter.INSTALLED))
         assertEquals("No updates", sharedNoMatch("", SharedFilter.UPDATES))
     }
 }

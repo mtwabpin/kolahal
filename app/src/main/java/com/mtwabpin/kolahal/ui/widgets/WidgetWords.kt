@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,13 +33,13 @@ internal object WidgetWords {
     const val NO_NETWORK = "Waiting for network"
 
     /** What a card says when no script has its name any more. */
-    const val REMOVED = "Script removed"
+    const val REMOVED = "Plugin removed"
 
     /** What a card says while its script is switched off. */
-    const val OFF = "Script is off"
+    const val OFF = "Plugin is off"
 
     /** What a card says when its script's code has no `@widget` line any more. */
-    const val NO_WIDGET = "Script has no widget now"
+    const val NO_WIDGET = "Plugin has no widget now"
 
     /**
      * A number without a needless ".0": 9, 2.5, 3.14. At most two decimals. One from 10^15 is

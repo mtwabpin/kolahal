@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -656,7 +656,7 @@ private fun AddShaderSheet(
                     ),
                     Action(
                         R.drawable.ic_folder,
-                        "Read the script folder again",
+                        "Read the plugin folder again",
                         "The .agsl files in it, and in its ${Shaders.DIR} folder",
                         onClick = onReadFolder
                     ),
@@ -713,7 +713,7 @@ private fun TemplateSheet(
                 modifier = Modifier.padding(start = 8.dp)
             )
             Text(
-                "It becomes one of your shaders, as a file in the script folder. Edit in its details opens it; for a file you changed elsewhere, 'shader reload' reads it again.",
+                "It becomes one of your shaders, as a file in the plugin folder. Edit in its details opens it; for a file you changed elsewhere, 'shader reload' reads it again.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp),

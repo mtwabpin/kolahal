@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:33]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -62,9 +62,9 @@ internal fun chipLabel(f: SharedFilter, count: Int): String = "${f.label} · $co
 internal fun sharedNoMatch(query: String, on: SharedFilter): String {
     val q = query.trim()
     return when (on) {
-        SharedFilter.ALL -> if (q.isEmpty()) "No scripts shared yet" else "No script matches “$q”"
-        SharedFilter.INSTALLED -> if (q.isEmpty()) "No installed scripts" else "No installed script matches “$q”"
-        SharedFilter.UPDATES -> if (q.isEmpty()) "No updates" else "No script with an update matches “$q”"
+        SharedFilter.ALL -> if (q.isEmpty()) "No plugins shared yet" else "No plugin matches “$q”"
+        SharedFilter.INSTALLED -> if (q.isEmpty()) "No installed plugins" else "No installed plugin matches “$q”"
+        SharedFilter.UPDATES -> if (q.isEmpty()) "No updates" else "No plugin with an update matches “$q”"
     }
 }
 

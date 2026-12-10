@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -288,7 +288,7 @@ internal object StartScheduling {
             .onFailure { Quietly.report(context, "Setting reminders again", it) }
         // Scripts' daily times are alarms too. They are exact once that is allowed.
         val scripts = runCatching { com.mtwabpin.kolahal.script.ScriptScheduler.syncAll(context) }
-            .onFailure { Quietly.report(context, "Scheduling scripts", it) }
+            .onFailure { Quietly.report(context, "Scheduling plugins", it) }
         return reminders.isSuccess && scripts.isSuccess
     }
 }

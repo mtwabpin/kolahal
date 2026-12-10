@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:58]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -63,7 +63,7 @@ class ScriptEditorActivity : WindowActivity() {
         }
         lifecycleScope.launch {
             vm.missing.first { it }
-            Toast.makeText(this@ScriptEditorActivity, "That script was deleted", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@ScriptEditorActivity, "That plugin was deleted", Toast.LENGTH_SHORT).show()
             close()
         }
         setWindowContent { ScriptEditorWindow(vm, onClose = ::close, onScreen = ::showHome) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:17]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -1104,7 +1104,7 @@ class SettingsScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.SCRIPTS }
         // The Scripts tab is drawn: its button's label is a node of its own, unmerged.
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Add script", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Add plugin", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         swipeOverTitle(toStart = false)
         compose.waitUntil(5_000) { vm.screen.value == Screen.SETTINGS }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 13:06]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -70,7 +70,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
 
         GuiListPage(
             title = { Text("Sources") },
-            subtitle = { Text("Where Get more scripts and Get more shaders look") },
+            subtitle = { Text("Where Get more plugins and Get more shaders look") },
             onBack = vm::closeScreen,
             snackbar = snackbar,
             floatingActionButton = {
@@ -93,10 +93,10 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
             }
             item(key = "about") {
                 PageHint(
-                    "Get more scripts lists the scripts of each source, in this order. When two have a script " +
-                            "with the same name, 'script get <name>' installs the first one's. Updates come from the source " +
-                            "a script was installed from. Terminal: script sources · script source add <owner/name> · " +
-                            "script source rm <name>",
+                    "Get more plugins lists the plugins of each source, in this order. When two have a plugin " +
+                            "with the same name, 'plugin get <name>' installs the first one's. Updates come from the source " +
+                            "a plugin was installed from. Terminal: plugin sources · plugin source add <owner/name> · " +
+                            "plugin source rm <name>",
                 )
             }
         }
@@ -194,7 +194,7 @@ private fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (ScriptSources.Source)
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Kolahal doesn't check scripts from it. Only add repositories you trust.",
+                    "Kolahal doesn't check plugins from it. Only add repositories you trust.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -127,7 +127,7 @@ class ScriptLibraryScreenTest {
         }
 
     /**
-     * It opens at its first script. With the rows read after the first frame, "Get more scripts" shown
+     * It opens at its first script. With the rows read after the first frame, "Get more plugins" shown
      * alone first kept its place as they came above it, and the list opened at its end (seen in a full run).
      */
     @Test
@@ -186,11 +186,11 @@ class ScriptLibraryScreenTest {
         chip(LibraryTag.TEMPLATE).assert(hasText("Template 0"))
 
         field().performTextReplacement("zzqx")
-        compose.onNodeWithText("No script matches “zzqx”").assertIsDisplayed()
+        compose.onNodeWithText("No plugin matches “zzqx”").assertIsDisplayed()
         compose.onNodeWithText("Countdowns").assertDoesNotExist()
         // No chip is on, so the × of the field is enough: no Show all.
         compose.onNodeWithText("Show all").assertDoesNotExist()
-        compose.onNodeWithText("Get more scripts").assertExists()
+        compose.onNodeWithText("Get more plugins").assertExists()
         compose.onNodeWithContentDescription("Clear the search").performClick()
         compose.onNodeWithText("Air quality").assertIsDisplayed()
         compose.onNodeWithText("Countdowns").assertIsDisplayed()
@@ -245,7 +245,7 @@ class ScriptLibraryScreenTest {
 
         // The search finds Countdowns, but it is no template.
         field().performTextReplacement("countdown")
-        compose.onNodeWithText("No Template script matches “countdown”").assertIsDisplayed()
+        compose.onNodeWithText("No Template plugin matches “countdown”").assertIsDisplayed()
         compose.onNodeWithText("Countdowns").assertDoesNotExist()
         compose.onNodeWithText("Show all").performClick()
         compose.onNodeWithText("Air quality").assertIsDisplayed()
@@ -412,7 +412,7 @@ class ScriptLibraryScreenTest {
         val row = compose.onNode(hasText("Countdowns") and hasText("Edited. Nothing newer."))
             .getUnclippedBoundsInRoot()
         assertTrue("the group's header above its row: $header, $row", header.bottom <= row.top)
-        compose.onNodeWithText("All scripts").assertExists()
+        compose.onNodeWithText("All plugins").assertExists()
         inCountdownRow("Install").assertDoesNotExist()
 
         compose.onNode(hasContentDescription("Compare") and hasAnyAncestor(hasText("Countdowns")))

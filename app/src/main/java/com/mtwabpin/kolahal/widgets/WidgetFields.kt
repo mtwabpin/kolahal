@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -189,7 +189,7 @@ object WidgetFields {
             f("shape", "the Shape look's", choices = WidgetShape.ids) { it.shape },
             f(
                 "tap",
-                "{ args } runs this script again, { url } opens a link; label is what a screen reader says, " +
+                "{ args } runs this plugin again, { url } opens a link; label is what a screen reader says, " +
                         "page = \"log\" turns home to the log after the run",
                 inner = TAP, many = false
             ) { it.tap },
@@ -436,7 +436,7 @@ object WidgetFields {
         WidgetKind.IMAGE -> IMAGE
         WidgetKind.VERSUS -> VERSUS
         WidgetKind.SKY -> SKY
-        WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a script can't fill a ${kind.id} widget")
+        WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 
     /** The fields of the tables inside [fields], at every level, in order: a list's rows, then a row's range. */

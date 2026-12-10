@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 23:49]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -95,10 +95,10 @@ private val ROLE_TEXT = mapOf(
     "accent" to ("Accent" to "The prompt, $ and highlights; Settings use it too"),
     "link" to ("Links" to "Links and feed items"),
     "info" to ("Info" to "Messages from Kolahal"),
-    "script" to ("Script output" to "Lines your scripts write"),
+    "script" to ("Plugin output" to "Lines your plugins write"),
     "error" to ("Errors" to "Errors and failed commands"),
-    "good" to ("Good" to "Script success states: fmt.color(\"good\", …)"),
-    "warn" to ("Warning" to "Script warnings: fmt.color(\"warn\", …)"),
+    "good" to ("Good" to "Plugin success states: fmt.color(\"good\", …)"),
+    "warn" to ("Warning" to "Plugin warnings: fmt.color(\"warn\", …)"),
     "personal" to ("Personal apps" to "Your own apps"),
     "work" to ("Work apps" to "Apps in a work profile, marked [W]"),
     "private" to ("Private space" to "Apps in the private space, marked [S]"),

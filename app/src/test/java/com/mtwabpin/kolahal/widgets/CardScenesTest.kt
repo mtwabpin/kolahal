@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -36,10 +36,10 @@ class CardScenesTest {
         assertEquals(listOf(null) + CardScenes.names, CardScenes.choices(null))
         assertEquals(listOf(null, CardScenes.NONE) + CardScenes.names, CardScenes.choices("rain"))
         assertEquals("None", CardScenes.choiceLabel(null, null))
-        assertEquals("As the script sets", CardScenes.choiceLabel(null, "rain"))
+        assertEquals("As the plugin sets", CardScenes.choiceLabel(null, "rain"))
         assertEquals("None", CardScenes.choiceLabel(CardScenes.NONE, "rain"))
         assertEquals("Pond", CardScenes.choiceLabel("pond", "rain"))
-        assertEquals("As the script sets: Rain", CardScenes.summary(null, "rain"))
+        assertEquals("As the plugin sets: Rain", CardScenes.summary(null, "rain"))
         assertEquals("None", CardScenes.summary(null, null))
     }
 

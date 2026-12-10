@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -432,7 +432,7 @@ class WidgetParserTest {
             no("label" to "A", "on" to true)
         )
         assertEquals(
-            "widget: item 1 of items: tap must be { args }, not { url }: a switch runs this script again",
+            "widget: item 1 of items: tap must be { args }, not { url }: a switch runs this plugin again",
             no("label" to "A", "on" to false, "tap" to mapOf("url" to "https://example.com")),
         )
         assertEquals(
@@ -887,11 +887,11 @@ class WidgetParserTest {
             refused(mapOf("kind" to "Media"))
         )
         assertEquals(
-            "widget: a script can't fill a media widget",
+            "widget: a plugin can't fill a media widget",
             refused(mapOf("title" to "Song"), WidgetKind.MEDIA)
         )
         assertEquals(
-            "widget: a script can't fill a media widget",
+            "widget: a plugin can't fill a media widget",
             refused(emptyMap(), WidgetKind.MEDIA)
         )
     }

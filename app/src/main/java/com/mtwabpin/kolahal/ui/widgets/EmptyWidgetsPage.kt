@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 16:23]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -108,7 +108,7 @@ internal fun EmptyWidgetsPage(onAdd: () -> Unit, modifier: Modifier = Modifier, 
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Add a clock, weather, music or a script's card",
+                    "Add a clock, weather, music or a plugin's card",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

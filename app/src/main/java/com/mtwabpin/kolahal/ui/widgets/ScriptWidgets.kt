@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1052,7 +1052,7 @@ private fun noteTap(note: CardNote, actions: WidgetCardActions): () -> Unit =
 
 /** What a screen reader says [noteTap] does. */
 private fun noteTapLabel(note: CardNote): String =
-    if (note == CardNote.REMOVED) "arrange widgets" else "open scripts"
+    if (note == CardNote.REMOVED) "arrange widgets" else "open plugins"
 
 /**
  * How long a card with nothing stored shows the loading shape. After that it says "Not loaded yet",
@@ -1375,7 +1375,7 @@ private fun ScriptWidget(
             // With no action of its own, a tap on the card refreshes it.
             onClickLabel = when {
                 missing != null -> noteTapLabel(missing)
-                toScripts -> "open scripts"
+                toScripts -> "open plugins"
                 tap == null -> "refresh"
                 else -> tap.label
             },
