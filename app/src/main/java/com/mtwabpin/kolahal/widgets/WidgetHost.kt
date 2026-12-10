@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1230,10 +1230,12 @@ class WidgetHost private constructor(context: Context) {
      *
      * [agendaDays] is the backup's `widgets.agenda-days`, from before the Agenda card kept its own
      * days: it goes onto each Agenda card that has none of its own ([AgendaDays.carried]).
+     *
+     * Returns where each of the backup's pages went here, by location ([WidgetPages.merge]).
      */
-    fun importWidgets(list: List<Map<String, Any?>>, pages: List<Map<String, Any?>> = emptyList(), agendaDays: String? = null) {
-        synchronized(this) {
-            val (merged, widgets) = WidgetPages.imported(
+    fun importWidgets(list: List<Map<String, Any?>>, pages: List<Map<String, Any?>> = emptyList(), agendaDays: String? = null): Map<String, String> {
+        val into = synchronized(this) {
+            val (merged, widgets, moved) = WidgetPages.imported(
                 _pages.value,
                 _widgets.value,
                 WidgetPages.fromExport(pages),
@@ -1241,8 +1243,10 @@ class WidgetHost private constructor(context: Context) {
             )
             savePages(merged)
             save(AgendaDays.carried(widgets, agendaDays))
+            moved
         }
         syncAccess()
+        return into
     }
 
     /** For Backup: the highest further id each script was given ([GivenIds]). */

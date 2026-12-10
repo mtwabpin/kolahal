@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -36,6 +36,13 @@ object WidgetsStart {
 
     /** The value that makes home open on [page]. */
     fun of(page: WidgetPage): String = HomeOrder.idOf(page.location)
+
+    /**
+     * A backup's [value] as stored here: off, or its page's id here ([HomeOrder.importedId]); page 1 when
+     * its page didn't come.
+     */
+    fun imported(value: String, into: Map<String, String>): String =
+        if (value == OFF) OFF else HomeOrder.importedId(value, into) ?: HomeOrder.idOf(WidgetLocation.PANEL)
 
     /**
      * [value] once the page at [removed] is gone: page 1 when home opened on that page, so a page added

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -147,6 +147,33 @@ class BackupAndLibraryTest {
         } finally {
             file.delete()
             config.reset(Keys.HEADER_RIGHT)
+        }
+    }
+
+    /**
+     * A backup's pages with a gap in their ids (page 2 was removed there) join the pages here by place,
+     * where they can get other ids: the page home opens on and the order of the pages follow them.
+     */
+    @Test
+    fun aBackupsStartPageAndOrderFollowItsPages() {
+        val t = com.mtwabpin.kolahal.widgets.TestWidgets()
+        val file = File(context.cacheDir, "kolahal-backup-page-ids.json")
+        try {
+            file.writeText(
+                """{"kolahal":3,"config":{"widgets.start":"widgets:4","home.pages":"widgets:4,log,widgets,widgets:3"},
+                    "widgets":[],"widgetPages":[{"page":"panel"},{"page":"panel:3"},{"page":"panel:4"}]}"""
+            )
+            Backup(context).import(Uri.fromFile(file))
+            val pages = t.host.pages.value
+            val second = HomeOrder.idOf(pages[1].location)
+            val third = HomeOrder.idOf(pages[2].location)
+            assertEquals(third, config[Keys.WIDGETS_START])
+            assertEquals("$third,log,widgets,$second", config[Keys.HOME_PAGES])
+        } finally {
+            file.delete()
+            t.close()
+            config.reset(Keys.WIDGETS_START)
+            config.reset(Keys.HOME_PAGES)
         }
     }
 

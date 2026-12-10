@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -206,7 +206,8 @@ class Backup(private val context: Context) {
         }?.toMap()
         // widgets.agenda-days, from before the Agenda card kept its own days, goes onto the Agenda card below.
         val agendaDays = savedConfig?.get(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)
-        savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let(Keys::migrate)?.forEach { (k, v) ->
+        val restoredConfig = savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let(Keys::migrate)
+        restoredConfig?.forEach { (k, v) ->
             val key = Keys.byName(k)
             if (key != null && config.set(key, v)) settings++ else skipped += "config $k"
         }
@@ -302,6 +303,13 @@ class Backup(private val context: Context) {
                     agendaDays,
                 )
             }
+                .onSuccess { into ->
+                    // These name the backup's pages by id, and the import can give a page another id here.
+                    restoredConfig?.get(Keys.WIDGETS_START.key)?.let(Keys.WIDGETS_START::parse)
+                        ?.let { config.set(Keys.WIDGETS_START, WidgetsStart.imported(it, into)) }
+                    restoredConfig?.get(Keys.HOME_PAGES.key)?.let(Keys.HOME_PAGES::parse)
+                        ?.let { config.set(Keys.HOME_PAGES, HomeOrder.imported(it, into)) }
+                }
                 .onFailure { skipped += "widgets" }
         }
         if (data != null) {

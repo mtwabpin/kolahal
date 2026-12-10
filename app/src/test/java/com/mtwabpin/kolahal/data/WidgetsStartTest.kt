@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.widgets.WidgetPage
+import com.mtwabpin.kolahal.widgets.WidgetPages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -55,6 +56,17 @@ class WidgetsStartTest {
         assertEquals(0, WidgetsStart.index("widgets:2", pages - pages[1]))
         assertNull(WidgetsStart.index("widgets", emptyList()))
         assertEquals("widgets:4", WidgetsStart.of(pages[2]))
+    }
+
+    /** A backup's start page with a gap in its ids, restored where page 1 is alone: its page's id here. */
+    @Test
+    fun aBackupsStartFollowsItsPagesNewId() {
+        val (_, into) = WidgetPages.merge(WidgetPages.ONE, listOf(WidgetPage("panel"), WidgetPage("panel:3"), WidgetPage("panel:4")))
+        assertEquals("widgets:3", WidgetsStart.imported("widgets:4", into))
+        assertEquals("widgets:2", WidgetsStart.imported("widgets:3", into))
+        assertEquals("widgets", WidgetsStart.imported("widgets", into))
+        assertEquals("off", WidgetsStart.imported("off", into))
+        assertEquals("its page didn't come: page 1", "widgets", WidgetsStart.imported("widgets:7", into))
     }
 
     /** A removed page that home opened on gives page 1, so a page added later with its id doesn't take its place; another stays. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -107,6 +107,20 @@ class HomeOrder(val entries: List<HomeEntry>) {
             }
             return HomeOrder(list)
         }
+
+        /**
+         * A backup's page [id] as an id here. A widgets page's goes through [into], the backup's page
+         * locations to the pages they joined here ([WidgetPages.merge]): the import can give a page another
+         * id. Null for a widgets page that didn't come; the log's and the Assistant's as they are.
+         */
+        fun importedId(id: String, into: Map<String, String>): String? {
+            val location = locationOf(id) ?: return id
+            return into[location]?.let { idOf(it) }
+        }
+
+        /** A backup's `home.pages` value with each widgets page's id as it is here ([importedId]). */
+        fun imported(value: String, into: Map<String, String>): String =
+            listed(value).mapNotNull { importedId(it, into) }.distinct().joinToString(",")
 
         /** The ids in `home.pages`' value, from the left. */
         fun listed(value: String): List<String> = value.split(',').filter { it.isNotEmpty() }

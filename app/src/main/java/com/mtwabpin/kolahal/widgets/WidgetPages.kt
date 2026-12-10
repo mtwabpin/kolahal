@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 15:40]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -157,17 +157,19 @@ object WidgetPages {
      *   ([WidgetCodec.mergePending]), each on the page its own page joined, or on page 1 when that
      *   page found no room. Each keeps its place when it is free ([WidgetPlacement.placeImported]).
      * - Every page of the backup comes, an empty one too: a page stays until the person removes it.
+     * - With them, where each of the backup's pages went here, by location ([merge]), so the settings
+     *   that name a page by its id can follow it.
      */
     fun imported(
         pages: List<WidgetPage>,
         widgets: List<PlacedWidget>,
         backupPages: List<WidgetPage>,
         backup: List<PlacedWidget>,
-    ): Pair<List<WidgetPage>, List<PlacedWidget>> {
+    ): Triple<List<WidgetPage>, List<PlacedWidget>, Map<String, String>> {
         val (merged, into) = merge(pages, backupPages)
         val incoming = WidgetOrder.onePage(backup)
             .map { it.copy(location = into[it.location] ?: WidgetLocation.PANEL) }
-        return merged to WidgetPlacement.placeImported(widgets, WidgetCodec.mergePending(widgets, incoming))
+        return Triple(merged, WidgetPlacement.placeImported(widgets, WidgetCodec.mergePending(widgets, incoming)), into)
     }
 
     /** [pages] with the page at [index] called [name] ([clean]); an empty name takes its name away. */

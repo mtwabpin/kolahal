@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -183,5 +183,18 @@ class HomeOrderTest {
         // A listed page that isn't there (removed) doesn't put the log second.
         assertTrue(right("widgets:2,log,widgets", one))
         assertFalse(right("widgets:2,log,widgets", three))
+    }
+
+    /**
+     * A backup's order on a phone with page 1 alone: its pages, with a gap where one was removed, are
+     * added here as `panel:2` and `panel:3`, and the order names them so. A page that didn't come is left out.
+     */
+    @Test
+    fun aBackupsOrderFollowsItsPagesNewIds() {
+        val (_, into) = WidgetPages.merge(one, listOf(WidgetPage("panel"), WidgetPage("panel:3"), WidgetPage("panel:4")))
+        assertEquals("widgets:3,log,widgets,widgets:2", HomeOrder.imported("widgets:4,log,widgets,widgets:3", into))
+        assertEquals("assistant,log", HomeOrder.imported("assistant,widgets:7,log", into))
+        assertEquals("", HomeOrder.imported("", into))
+        assertNull(HomeOrder.importedId("widgets:7", into))
     }
 }
