@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -111,8 +111,8 @@ class GuiScreensTest {
     @Test
     fun aWordTurnedOffIsNotOffered() {
         assertEquals(GuiScreens.names, GuiScreens.offered(emptySet()).map { it.name })
-        val offered = GuiScreens.offered(setOf("scripts", "tour")).map { it.name }
-        assertEquals(GuiScreens.names - setOf("scripts", "tour"), offered)
+        val offered = GuiScreens.offered(setOf("plugins", "tour")).map { it.name }
+        assertEquals(GuiScreens.names - setOf("plugins", "tour"), offered)
         assertTrue(GuiScreens.offered(setOf("notes", "todo", "usage", "feeds")).map { it.name }.containsAll(listOf("notes", "todo", "usage", "feeds")))
     }
 
@@ -157,8 +157,24 @@ class GuiScreensTest {
         assertEquals(GuiWindow.FEEDS, GuiScreens.named("Feeds")?.window)
         assertEquals(GuiWindow.TOTP, GuiScreens.named("totp")?.window)
         assertEquals(GuiWindow.TOTP, GuiScreens.named("2FA")?.window)
-        assertEquals("scripts", GuiScreens.named("Scripts")?.name)
-        assertNull(GuiScreens.named("scripts")?.window)
+        assertEquals("plugins", GuiScreens.named("Plugins")?.name)
+        assertNull(GuiScreens.named("plugins")?.window)
         assertNull(GuiScreens.named("matrix"))
+    }
+
+    /**
+     * `gui scripts` opens the plugins screen, as `scripts` is another name of `plugins`; it isn't a name of the
+     * listing or of completion. A word that is no command's other name gives no screen.
+     */
+    @Test
+    fun scriptsIsAnotherNameOfPlugins() {
+        assertEquals("plugins", GuiScreens.named("scripts")?.name)
+        assertEquals("plugins", GuiScreens.named("Scripts")?.name)
+        assertEquals("plugins", GuiScreens.plainWord(GuiScreens.offered(emptySet()), "scripts")?.name)
+        assertNull(GuiScreens.plainWord(GuiScreens.offered(emptySet()), "plugins"))
+        assertNull(GuiScreens.plainWord(GuiScreens.offered(setOf("plugins")), "scripts"))
+        assertFalse("scripts" in GuiScreens.ALL.flatMap { it.names })
+        val commands = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/SystemCommands.kt").readText()
+        assertTrue("gui reads a plain word's other names", "GuiScreens.plainWord(offered, asked)" in commands.substringAfter("fun gui(").substringBefore("fun screenName"))
     }
 }

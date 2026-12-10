@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -356,7 +356,7 @@ class ScriptScreenHomeTest {
         val process = manager.runningAppProcesses.first { it.processName.endsWith(":script") }
         android.os.Process.killProcess(process.pid)
         compose.waitUntil(20_000) { vm.ttyScreen.value == null }
-        val says = "${s.name}: its screen closed\nThe script process stopped"
+        val says = "${s.name}: its screen closed\nThe plugin process stopped"
         val until = System.currentTimeMillis() + 10_000
         while (logs.recent(200, afterId = logLines.start).none { it.text == says }) {
             if (System.currentTimeMillis() > until) throw AssertionError("the line was never logged")

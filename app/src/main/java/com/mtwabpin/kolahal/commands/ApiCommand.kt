@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 18:20]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,6 +32,6 @@ object ApiCommand {
             t.length > SHOWN -> t.take(SHOWN - 1) + "…"
             else -> t
         }
-        return "Copied $what\nPaste it into a script"
+        return "Copied $what\nPaste it into a plugin"
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:41]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -74,7 +74,7 @@ class CompleterTest {
     fun logOnlySuggestsTheKinds() {
         val all =
             completer.suggestions("log only ").map { (it as Suggestion.Completion).replacement }
-        assertTrue(all.toString(), "log only feeds" in all && "log only scripts" in all)
+        assertTrue(all.toString(), "log only feeds" in all && "log only plugins" in all && "log only scripts" !in all)
         assertEquals(
             listOf("log only feeds"),
             completer.suggestions("log only fe").map { (it as Suggestion.Completion).replacement })
@@ -225,7 +225,7 @@ class CompleterTest {
 
     @Test
     fun aWholeCommandOffersItsOptions() {
-        assertTrue(labels("restart").toString(), "restart scripts" in labels("restart"))
+        assertTrue(labels("restart").toString(), "restart plugins" in labels("restart"))
         assertTrue(
             lines("crashes ").toString(),
             lines("crashes ").containsAll(listOf("crashes share", "crashes clear"))
@@ -273,7 +273,7 @@ class CompleterTest {
         }
     }
 
-    /** `widget ` offers its three subcommands; `widgets` alone opens a screen, so it offers none, as `scripts`. */
+    /** `widget ` offers its three subcommands; `widgets` alone opens a screen, so it offers none, as `plugins`. */
     @Test
     fun widgetOffersItsSubcommands() {
         assertTrue(
@@ -281,7 +281,25 @@ class CompleterTest {
             lines("widget ").containsAll(listOf("widget add", "widget ls", "widget page"))
         )
         assertTrue(lines("widgets ").toString(), lines("widgets ").none { it.startsWith("widgets ") })
+        assertTrue(lines("plugins ").toString(), lines("plugins ").none { it.startsWith("plugins ") })
         assertTrue(lines("scripts ").toString(), lines("scripts ").none { it.startsWith("scripts ") })
+    }
+
+    /**
+     * `plugin` and `plugins` are offered; `script` and `scripts`, their names before, are not, anywhere a
+     * command is offered: as a first word, after `help`, and as a `gui` page. Typed in full they still run.
+     */
+    @Test
+    fun pluginIsOfferedAndScriptIsNot() {
+        assertTrue(labels("plu").toString(), "plugin" in labels("plu") && "plugins" in labels("plu"))
+        for (typed in listOf("s", "sc", "scr", "scri", "scrip")) {
+            assertTrue(labels(typed).toString(), labels(typed).none { it == "script" || it == "scripts" })
+        }
+        assertTrue(lines("plugin ").toString(), lines("plugin ").containsAll(listOf("plugin ls", "plugin new", "plugin get")))
+        assertTrue(lines("help plu").toString(), "help plugin" in lines("help plu"))
+        assertTrue(lines("help scr").toString(), lines("help scr").none { it == "help script" || it == "help scripts" })
+        assertTrue(lines("gui ").toString(), "gui plugins" in lines("gui ") && "gui scripts" !in lines("gui "))
+        assertTrue(lines("gui s").toString(), "gui scripts" !in lines("gui s"))
     }
 
     /** `[days]` or `[n]` in a usage line is a value to type, not a word to offer. */

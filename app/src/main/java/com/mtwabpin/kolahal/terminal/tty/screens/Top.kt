@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty.screens
 
@@ -92,7 +92,7 @@ fun interface TopSource {
  */
 class TopScreen : TtyScreen {
     override val name = "top"
-    override val title = "Top: battery, memory and scripts"
+    override val title = "Top: battery, memory and plugins"
 
     // Twice a second, so the clock changes close to each second; a frame in the same second as
     // the last one changes nothing.
@@ -249,7 +249,7 @@ class TopScreen : TtyScreen {
     private fun table(grid: CellBuffer, top: Int, scripts: List<TopScript>, now: Long) {
         val c = Columns.of(cols)
         grid.fill(0, top, cols, 1, CellBuffer.EMPTY, HEAD)
-        grid.put(1, top, cut("SCRIPT", c.nameEnd - 1), HEAD)
+        grid.put(1, top, cut("PLUGIN", c.nameEnd - 1), HEAD)
         if (c.last >= 0) right(grid, c.last, LAST_W, top, "LAST", HEAD)
         if (c.result >= 0) grid.put(c.result, top, "RESULT", HEAD)
         if (c.next >= 0) right(grid, c.next, NEXT_W, top, "NEXT", HEAD)
@@ -257,7 +257,7 @@ class TopScreen : TtyScreen {
         if (rowsLeft <= 0) return
         val listed = order(scripts, now, env.zone)
         if (listed.isEmpty()) {
-            grid.put(1, top + 1, "No script has run yet", DIM)
+            grid.put(1, top + 1, "No plugin has run yet", DIM)
             return
         }
         for ((i, s) in listed.withIndex()) {

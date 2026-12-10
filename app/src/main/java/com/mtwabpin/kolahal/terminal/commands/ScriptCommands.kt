@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -53,7 +53,7 @@ class ScriptCommands(
         val script = scripts.byName(name)?.takeIf { ScriptMeta.isCommand(it.code) } ?: return null
         // A script that is off (for example, an import not reviewed yet) doesn't run by its name.
         if (!script.enabled) {
-            fix("${script.name} is off\nTap to turn it on", "script on ${script.name}")
+            fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
             return Unit
         }
         ScriptScheduler.runNow(context, script, args)
@@ -71,7 +71,7 @@ class ScriptCommands(
                 // Only lines of scripts that are on. The pinned ones show at the top of home.
                 val on = scripts.all().filter { it.enabled }.associateBy { it.name }
                 val lines = all.filter { it.name in on }
-                if (lines.isEmpty()) return info("No status lines\nScripts set them with status(text)")
+                if (lines.isEmpty()) return info("No status lines\nPlugins set them with status(text)")
                 lines.forEach { l ->
                     val pinned = on.getValue(l.name).grants.allows(ScriptAccess.HEADER)
                     // Pinned ones get a tag, and a line with a bar (status(text, { progress })) shows it, in its color.
@@ -84,7 +84,7 @@ class ScriptCommands(
                         ) else "", LogContext.of(LogContext.SCRIPT to l.name) + bar
                     )
                 }
-                if (lines.none { on.getValue(it.name).grants.allows(ScriptAccess.HEADER) }) info("None pinned\n'script pin <name>' shows one at the top\nOr long-press one")
+                if (lines.none { on.getValue(it.name).grants.allows(ScriptAccess.HEADER) }) info("None pinned\n'plugin pin <name>' shows one at the top\nOr long-press one")
             }
 
             "clear" -> {
@@ -110,14 +110,14 @@ class ScriptCommands(
             "ls", "list" -> listScripts()
             "triggers", "events" -> listTriggers()
             "dir", "folder" -> {
-                folder.uri?.let { info("Script folder: ${it.lastPathSegment}") }
+                folder.uri?.let { info("Plugin folder: ${it.lastPathSegment}") }
                 ui.pickScriptFolder()
             }
 
             "lib", "library" -> {
                 val lib = ScriptLibrary(context)
                 val installed = scripts.all()
-                info("Script library\n'script install <name>' installs one\nOr browse it in 'scripts'")
+                info("Plugin library\n'plugin install <name>' installs one\nOr browse it in 'plugins'")
                 lib.entries.forEach { e ->
                     val state = when (lib.state(e, installed)) {
                         ScriptLibrary.State.NOT_INSTALLED -> ""
@@ -140,7 +140,7 @@ class ScriptCommands(
                     out(
                         "${e.name}.${e.lang.ext}$state",
                         LogContext.of(
-                            LogContext.COMMAND to "script install ${e.name}",
+                            LogContext.COMMAND to "plugin install ${e.name}",
                             LogContext.DESC to e.description
                         ) + LogContext.ITEM
                     )
@@ -152,8 +152,8 @@ class ScriptCommands(
                 val entry =
                     lib.entries.firstOrNull { it.name == target?.lowercase()?.substringBefore('.') }
                         ?: return error(
-                            "No library script '${target.orEmpty()}'\n'script lib' lists them",
-                            copy("script lib"),
+                            "No library plugin '${target.orEmpty()}'\n'plugin lib' lists them",
+                            copy("plugin lib"),
                         )
                 // Updating an unedited copy is safe. A copy with your changes (or your own script with
                 // that name) is replaced only when you ask for it.
@@ -164,16 +164,16 @@ class ScriptCommands(
                 ) {
                     return error(
                         "Your ${entry.name}.${entry.lang.ext} differs from the library\n" +
-                                "'script install ${entry.name} --replace' replaces it\n" +
+                                "'plugin install ${entry.name} --replace' replaces it\n" +
                                 "Export it first to keep a copy",
-                        copy("script install ${entry.name} --replace"),
+                        copy("plugin install ${entry.name} --replace"),
                     )
                 }
                 // A new copy is switched on, so About this service shows first when it has one.
                 val notice = ServiceNotice.of(entry.name, lib.code(entry))
                 if (scripts.byName(entry.name) == null && notice != null) {
                     ServiceAsks.show(notice) {
-                        background("script install") { installFromLibrary(lib, entry, notice.fingerprint) }
+                        background("plugin install") { installFromLibrary(lib, entry, notice.fingerprint) }
                     }
                     return
                 }
@@ -182,7 +182,7 @@ class ScriptCommands(
             // Folder sync can be slow on SAF providers, so run it outside the serial command queue.
             "export" -> background("export") {
                 val shaders = folder.exportShaders()
-                info("Exported ${folder.export()} scripts + kolahal.json" + if (shaders > 0) " + $shaders shaders" else "")
+                info("Exported ${folder.export()} plugins + kolahal.json" + if (shaders > 0) " + $shaders shaders" else "")
             }
             "import" -> background("import") {
                 val r = folder.import()
@@ -195,16 +195,16 @@ class ScriptCommands(
 
             "new" -> {
                 val (name, lang) = parseName(
-                    target ?: return error("Usage: script new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
+                    target ?: return error("Usage: plugin new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
                 )
-                if (!ScriptNames.NAME.matches(name)) return error("Invalid script name\nUse lowercase letters, digits, - and _, up to 40")
+                if (!ScriptNames.NAME.matches(name)) return error("Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40")
                 if (name in ScriptNames.builtIn(context)) return error("'$name' is a built-in command\nPick another name")
                 val asCommand = "--cmd" in args || "cmd" in args
                 val chosen =
                     args.drop(2).firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
                 if (scripts.byName(name) != null) return error(
-                    "Script '$name' already exists\n'script edit $name' opens it",
-                    copy("script edit $name"),
+                    "Plugin '$name' already exists\n'plugin edit $name' opens it",
+                    copy("plugin edit $name"),
                 )
                 val script = changes.create(name, chosen, asCommand)
                 info("Created ${script.name}.${script.lang.ext}", scriptCtx(script))
@@ -222,7 +222,7 @@ class ScriptCommands(
 
             "every" -> withScript(target) { s ->
                 val minutes = CommandParsing.parseInterval(args.getOrNull(2))
-                    ?: return error("Usage: script every <name> <interval|off>\nSuch as 15m, 30m, 2h or 1d")
+                    ?: return error("Usage: plugin every <name> <interval|off>\nSuch as 15m, 30m, 2h or 1d")
                 if (minutes > 0 && ScriptMeta.isScreen(s.code)) return error("${s.name} ${ScriptMeta.SCREEN_ONLY}")
                 val effective = changes.interval(s, minutes)
                 info(
@@ -239,7 +239,7 @@ class ScriptCommands(
             "at" -> withScript(target) { s ->
                 val times = when (val read =
                     CommandParsing.dailyTimes(CommandParsing.clockWords(args.drop(2)))) {
-                    null -> return error("Usage: script at <name> <HH:mm|off>\nSeveral times go with commas: 08:00,18:30")
+                    null -> return error("Usage: plugin at <name> <HH:mm|off>\nSeveral times go with commas: 08:00,18:30")
                     is CommandParsing.DailyTimes.Bad -> return error("Invalid time '${read.word}'\nUse HH:mm")
                     is CommandParsing.DailyTimes.Times -> read.times
                 }
@@ -258,7 +258,7 @@ class ScriptCommands(
                 val on = when (args.getOrNull(2)) {
                     "on" -> true
                     "off" -> false
-                    else -> return error("Usage: script notify <name> on|off")
+                    else -> return error("Usage: plugin notify <name> on|off")
                 }
                 scripts.setNotify(s.id, on)
                 info("${s.name}: notifications ${if (on) "on" else "off"}", scriptCtx(s))
@@ -270,7 +270,7 @@ class ScriptCommands(
                 // About this service shows first when it is due. I understand turns it on; Cancel leaves it off.
                 if (enabled && ServiceNotice.due(s.code, s.serviceSeen)) {
                     ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
-                        background("script on") {
+                        background("plugin on") {
                             seen?.let { scripts.setServiceSeen(s.id, it) }
                             scripts.byId(s.id)?.let { switch(it, true) }
                         }
@@ -280,7 +280,7 @@ class ScriptCommands(
                 switch(s, enabled)
             }
             // This uses the network, so run it outside the serial command queue.
-            "get" -> background("script get") { getShared(args.drop(1)) }
+            "get" -> background("plugin get") { getShared(args.drop(1)) }
             "sources" -> listSources()
             "source" -> source(args.drop(1))
             "secret", "secrets" -> withScript(target) { s -> secret(s, args.drop(2)) }
@@ -290,8 +290,8 @@ class ScriptCommands(
                 if (!ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
                 // A script that is off never runs, so its pinned line would show nothing. Unpinning still works.
                 if (sub == "pin" && !s.enabled) return error(
-                    "${s.name} is off\n'script on ${s.name}' turns it on, then pin it",
-                    copy("script on ${s.name}"),
+                    "${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it",
+                    copy("plugin on ${s.name}"),
                 )
                 changes.access(s, ScriptAccess.HEADER, sub == "pin")
                 info(
@@ -303,8 +303,8 @@ class ScriptCommands(
             "allow", "deny" -> withScript(target) { s ->
                 val items = args.drop(2).map { it.lowercase() }
                 if (items.isEmpty()) return error(
-                    "Usage: script $sub <name> <what…>\n'script access ${s.name}' lists them",
-                    copy("script access ${s.name}"),
+                    "Usage: plugin $sub <name> <what…>\n'plugin access ${s.name}' lists them",
+                    copy("plugin access ${s.name}"),
                 )
                 setAccess(s, items, sub == "allow")
             }
@@ -317,7 +317,7 @@ class ScriptCommands(
 
             "mv", "rename" -> withScript(target) { s ->
                 val to = args.getOrNull(2)?.lowercase()?.removeSuffix(".${s.lang.ext}")
-                    ?: return error("Usage: script mv <name> <new-name>")
+                    ?: return error("Usage: plugin mv <name> <new-name>")
                 if (to == s.name) return info("${s.name} already has that name", scriptCtx(s))
                 changes.rename(s, to)?.let { return error(it) }
                 val renamed = scripts.byId(s.id) ?: return
@@ -350,7 +350,7 @@ class ScriptCommands(
 
             "diff" -> withScript(target) { s -> diff(s) }
             // List every subcommand that completion offers, not the catalog's short `script <sub> <name>`.
-            else -> error("Usage: script <subcommand> <name>\nSubcommands: ${SUBCOMMANDS.joinToString(" ")}")
+            else -> error("Usage: plugin <subcommand> <name>\nSubcommands: ${SUBCOMMANDS.joinToString(" ")}")
         }
     }
 
@@ -378,7 +378,7 @@ class ScriptCommands(
             val listings = catalog.listings(refresh)
             val entries = listings.flatMap { it.entries }
             val installed = scripts.all()
-            info("Shared scripts from ${sources.joinToString(", ") { it.name }}\n'script get <name>' installs one")
+            info("Shared plugins from ${sources.joinToString(", ") { it.name }}\n'plugin get <name>' installs one")
             listings.forEach { l -> l.error?.let { error("Can't read ${l.source.name}\n${sentence(it)}") } }
             if (entries.isEmpty() && listings.none { it.error != null }) info("None yet")
             entries.forEach { e ->
@@ -417,7 +417,7 @@ class ScriptCommands(
                     e.author.ifBlank { null }?.let { "by $it" },
                     e.desc.ifBlank { null },
                 )
-                val get = "script get ${ScriptSources.ref(entries, e)}"
+                val get = "plugin get ${ScriptSources.ref(entries, e)}"
                 out(
                     "${e.name}.${e.lang.ext}$state",
                     LogContext.of(
@@ -430,8 +430,8 @@ class ScriptCommands(
         }
         if ('/' in ref && ScriptSources.find(sources, ref.substringBeforeLast('/')) == null) {
             return error(
-                "No source '${ref.substringBeforeLast('/')}'\n'script sources' lists them",
-                copy("script sources"),
+                "No source '${ref.substringBeforeLast('/')}'\n'plugin sources' lists them",
+                copy("plugin sources"),
             )
         }
         fun find(fresh: Boolean): ScriptCatalog.Entry? {
@@ -440,21 +440,21 @@ class ScriptCommands(
         }
 
         val entry = find(refresh) ?: (if (refresh) null else find(true))
-        ?: return error("No shared script '$ref'\n'script get' lists them", copy("script get"))
+        ?: return error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
         when (catalog.state(entry, scripts.all())) {
             ScriptCatalog.State.NEEDS_NEWER -> return error("${entry.name} needs Kolahal ${entry.requires} or newer")
             ScriptCatalog.State.NAME_TAKEN -> return error(
                 catalog.installedFrom(entry.name)?.takeIf { it != entry.source }
                     ?.let { "You installed ${entry.name} from $it" }
                     ?: ScriptNames.clash(context, entry.name)
-                    ?: "You have your own script named ${entry.name}",
+                    ?: "You have your own plugin named ${entry.name}",
             )
 
             ScriptCatalog.State.INSTALLED -> return info("${entry.name} is installed and up to date")
             ScriptCatalog.State.MODIFIED -> if (!replace) {
                 return error(
-                    "You edited ${entry.name}\n'script get $ref --replace' replaces it\nExport it first to keep a copy",
-                    copy("script get $ref --replace"),
+                    "You edited ${entry.name}\n'plugin get $ref --replace' replaces it\nExport it first to keep a copy",
+                    copy("plugin get $ref --replace"),
                 )
             }
 
@@ -485,17 +485,17 @@ class ScriptCommands(
             "${s.name} is off until you read About this service\nTap to read it and turn it on",
             LogContext.of(
                 LogContext.SCRIPT to s.name,
-                LogContext.RUN to "script on ${s.name}",
-                LogContext.COPY to "script on ${s.name}",
+                LogContext.RUN to "plugin on ${s.name}",
+                LogContext.COPY to "plugin on ${s.name}",
             ),
         )
         info(
-            "${s.name} asks to use: ${asks.joinToString()}\nTap to switch it on and allow that\nOr run 'script on ${s.name}'" +
+            "${s.name} asks to use: ${asks.joinToString()}\nTap to switch it on and allow that\nOr run 'plugin on ${s.name}'" +
                     ScriptAccess.warningHint(ScriptAccess.privateWithInternet(asks)),
             LogContext.of(
                 LogContext.SCRIPT to s.name,
-                LogContext.RUN to "script on ${s.name}",
-                LogContext.COPY to "script on ${s.name}",
+                LogContext.RUN to "plugin on ${s.name}",
+                LogContext.COPY to "plugin on ${s.name}",
             ),
         )
     }
@@ -505,7 +505,7 @@ class ScriptCommands(
      * scripts it had when it was last read, and the error of its last read. Nothing is downloaded.
      */
     private fun listSources() {
-        info("Sources of Get more scripts, in order\n'script source add <owner/name>' adds one")
+        info("Sources of Get more plugins, in order\n'plugin source add <owner/name>' adds one")
         ScriptCatalog(context).kept().forEach { l ->
             val facts = listOfNotNull(
                 l.source.index,
@@ -539,7 +539,7 @@ class ScriptCommands(
         val what = args.drop(1).joinToString(" ").trim()
         when (args.firstOrNull()) {
             "add" -> {
-                if (what.isEmpty()) return error("Usage: script source add <owner/name>\nOr a link to an index.json: https://…/index.json")
+                if (what.isEmpty()) return error("Usage: plugin source add <owner/name>\nOr a link to an index.json: https://…/index.json")
                 val source = when (val p = ScriptSources.parse(what)) {
                     is ScriptSources.Parsed.Bad -> return error(p.why)
                     is ScriptSources.Parsed.Ok -> p.source
@@ -550,32 +550,32 @@ class ScriptCommands(
                     StyledText.tag(
                         StyledText.ColorRole.WARN,
                         "warning"
-                    ) + " Kolahal doesn't check scripts from ${source.name}\nOnly add repositories you trust"
+                    ) + " Kolahal doesn't check plugins from ${source.name}\nOnly add repositories you trust"
                 )
                 // Reading it uses the network, so it runs outside the serial command queue.
-                background("script source add") {
+                background("plugin source add") {
                     val read = catalog.listing(source)
                     if (read.error != null) error("Can't read ${source.name}\n${sentence(read.error)}")
                     else info(
-                        "${source.name} has ${ScriptSources.scriptCount(read.entries.size)}\n'script get' lists them",
-                        copy("script get"),
+                        "${source.name} has ${ScriptSources.scriptCount(read.entries.size)}\n'plugin get' lists them",
+                        copy("plugin get"),
                     )
                 }
             }
 
             "rm", "remove" -> {
-                if (what.isEmpty()) return error("Usage: script source rm <name>")
+                if (what.isEmpty()) return error("Usage: plugin source rm <name>")
                 if (ScriptSources.find(
                         catalog.sources(),
                         what
                     )?.builtIn == true
                 ) return error("${ScriptCatalog.SOURCE} can't be removed")
                 val removed = catalog.remove(what)
-                    ?: return error("No source '$what'\n'script sources' lists them", copy("script sources"))
-                info("Removed ${removed.name}\nThe scripts you installed from it stay")
+                    ?: return error("No source '$what'\n'plugin sources' lists them", copy("plugin sources"))
+                info("Removed ${removed.name}\nThe plugins you installed from it stay")
             }
 
-            else -> error("Usage: script source add|rm <name>\n'add' takes owner/name or a link to an index.json")
+            else -> error("Usage: plugin source add|rm <name>\n'add' takes owner/name or a link to an index.json")
         }
     }
 
@@ -593,7 +593,7 @@ class ScriptCommands(
         val name = args.firstOrNull()
         if (name == null) {
             if (declared.isEmpty()) return info("${s.name} declares no @secret", scriptCtx(s))
-            info("Secrets of ${s.name}\n'script secret ${s.name} <NAME>' sets one", scriptCtx(s))
+            info("Secrets of ${s.name}\n'plugin secret ${s.name} <NAME>' sets one", scriptCtx(s))
             declared.forEach { d ->
                 out(
                     d.name.padEnd(16) + when {
@@ -615,7 +615,7 @@ class ScriptCommands(
                             d.desc,
                             "sent only to ${d.hosts.joinToString()}"
                         ).filter { it.isNotBlank() }.joinToString(" · "),
-                        LogContext.COMMAND to "script secret ${s.name} ${d.name}",
+                        LogContext.COMMAND to "plugin secret ${s.name} ${d.name}",
                     ) + LogContext.ALIGNED,
                 )
             }
@@ -642,8 +642,8 @@ class ScriptCommands(
                 store.set(s.name, d.name, rest.joinToString(" "), d.hosts)
                 info(
                     "${s.name}: ${d.name} set\nThat line isn't logged\n" +
-                            "Next time, 'script secret ${s.name} ${d.name}' opens a box the keyboard doesn't learn from",
-                    scriptCtx(s) + copy("script secret ${s.name} ${d.name}").values,
+                            "Next time, 'plugin secret ${s.name} ${d.name}' opens a box the keyboard doesn't learn from",
+                    scriptCtx(s) + copy("plugin secret ${s.name} ${d.name}").values,
                 )
             }
         }
@@ -660,7 +660,7 @@ class ScriptCommands(
         val name = args.firstOrNull()
         if (name == null) {
             if (declared.isEmpty()) return info("${s.name} has no @option", scriptCtx(s))
-            info("Options of ${s.name}\n'script set ${s.name} <option> <value>' changes one", scriptCtx(s))
+            info("Options of ${s.name}\n'plugin set ${s.name} <option> <value>' changes one", scriptCtx(s))
             val values = store.values(s.name, declared)
             val changed = store.changed(s.name, declared)
             declared.forEach { o ->
@@ -671,7 +671,7 @@ class ScriptCommands(
                             o.desc,
                             o.choices.joinToString("|")
                         ).filter { it.isNotBlank() }.joinToString(" · "),
-                        LogContext.COMMAND to "script set ${s.name} ${o.name} ",
+                        LogContext.COMMAND to "plugin set ${s.name} ${o.name} ",
                     ) + LogContext.ALIGNED,
                 )
             }
@@ -728,7 +728,7 @@ class ScriptCommands(
             )
         }
         info(
-            "Access switches of ${s.name}.${s.lang.ext}\n'script allow|deny ${s.name} <what>' changes one" +
+            "Access switches of ${s.name}.${s.lang.ext}\n'plugin allow|deny ${s.name} <what>' changes one" +
                     ScriptAccess.warningHint(ScriptAccess.privateWithInternet(grants)),
             scriptCtx(s)
         )
@@ -751,7 +751,7 @@ class ScriptCommands(
                 "${item.padEnd(14)}$state",
                 LogContext.of(
                     LogContext.DESC to ScriptAccess.label(item) + from,
-                    LogContext.COMMAND to "script ${if (on) "deny" else "allow"} ${s.name} $item",
+                    LogContext.COMMAND to "plugin ${if (on) "deny" else "allow"} ${s.name} $item",
                 ) + LogContext.ALIGNED,
             )
         }
@@ -767,7 +767,7 @@ class ScriptCommands(
             ) else StyledText.tag(StyledText.ColorRole.MUTED, "off"),
             LogContext.of(
                 LogContext.DESC to "Posting notifications",
-                LogContext.COMMAND to "script notify ${s.name} ${if (s.notify) "off" else "on"}"
+                LogContext.COMMAND to "plugin notify ${s.name} ${if (s.notify) "off" else "on"}"
             ) +
                     LogContext.ALIGNED,
         )
@@ -812,7 +812,7 @@ class ScriptCommands(
     private fun listScripts() {
         val all = scripts.all()
         if (all.isEmpty()) {
-            info("No scripts yet\nTry 'script new hn' or 'script new news.js'")
+            info("No plugins yet\nTry 'plugin new hn' or 'plugin new news.js'")
             return
         }
         val config = com.mtwabpin.kolahal.data.Config.get(context)
@@ -854,7 +854,7 @@ class ScriptCommands(
             if (events.isEmpty() && unknown.isEmpty()) null else Triple(s, events, unknown)
         }
         if (subscribed.isEmpty()) {
-            info("No script has an @on line\nIn Lua, add '-- @on unlock'\nIn JS, add '// @on charger'")
+            info("No plugin has an @on line\nIn Lua, add '-- @on unlock'\nIn JS, add '// @on charger'")
         }
         subscribed.forEach { (s, events, unknown) ->
             val parts = buildList {
@@ -896,7 +896,7 @@ class ScriptCommands(
         val uses = grants?.declared.orEmpty().filter { grants?.allows(it) == true }
         if (enabled && uses.isNotEmpty()) {
             info(
-                "${s.name} can use: ${uses.joinToString()}\n'script deny ${s.name} <what>' turns one off",
+                "${s.name} can use: ${uses.joinToString()}\n'plugin deny ${s.name} <what>' turns one off",
                 scriptCtx(s)
             )
         }
@@ -904,9 +904,9 @@ class ScriptCommands(
     }
 
     private inline fun withScript(name: String?, action: (Script) -> Unit) {
-        if (name == null) return error("Script name required")
+        if (name == null) return error("Plugin name required")
         val script = scripts.byName(parseName(name).first)
-        if (script == null) error("No script named '$name'\n'script ls' lists them", copy("script ls")) else action(script)
+        if (script == null) error("No plugin named '$name'\n'plugin ls' lists them", copy("plugin ls")) else action(script)
     }
 
     private fun scriptCtx(s: Script) = LogContext.of(LogContext.SCRIPT to s.name)
@@ -988,13 +988,13 @@ class ScriptCommands(
         // How to go back to the library version. An edited copy is replaced only when asked, like Reset in the script manager.
         if (library.state(entry, scripts.all()) == ScriptLibrary.State.MODIFIED) {
             info(
-                "Restore the library version with\n'script install ${s.name} --replace'\nExport yours first to keep it",
-                scriptCtx(s) + copy("script install ${s.name} --replace").values,
+                "Restore the library version with\n'plugin install ${s.name} --replace'\nExport yours first to keep it",
+                scriptCtx(s) + copy("plugin install ${s.name} --replace").values,
             )
         } else {
             info(
-                "Update to the library version with\n'script install ${s.name}'",
-                scriptCtx(s) + copy("script install ${s.name}").values,
+                "Update to the library version with\n'plugin install ${s.name}'",
+                scriptCtx(s) + copy("plugin install ${s.name}").values,
             )
         }
     }
@@ -1006,11 +1006,11 @@ class ScriptCommands(
     }
 
     companion object {
-        /** True for `script secret <name> <NAME> <value>`: a line that contains a secret value. Such a line is never logged. */
+        /** True for `plugin secret <name> <NAME> <value>` (or `script secret …`): a line that contains a secret value. Such a line is never logged. */
         fun carriesSecret(line: String): Boolean {
             // Split the line the same way the command will, so no kind of space can hide a fifth word.
             val words = CommandParsing.tokenize(line.trim())
-            return words.size >= 5 && words[0].lowercase() in setOf("script", "scripts") &&
+            return words.size >= 5 && words[0].lowercase() in setOf("plugin", "plugins", "script", "scripts") &&
                     words[1].lowercase() in setOf("secret", "secrets") && words[4] != "--clear"
         }
 

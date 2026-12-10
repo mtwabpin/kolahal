@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -438,7 +438,7 @@ class SkillTextTest {
             SkillText.copied(Guide.SHADERS, 21_000)
         )
         assertEquals(
-            "Copied skill.md widgets, the guide for widget scripts (39,000 characters)\nPaste it into an AI assistant and say what to build",
+            "Copied skill.md widgets, the guide for widget plugins (39,000 characters)\nPaste it into an AI assistant and say what to build",
             SkillText.copied(Guide.WIDGETS, 39_000)
         )
     }
@@ -448,9 +448,9 @@ class SkillTextTest {
     fun anotherWordGetsEachGuide() {
         assertEquals(
             "No guide called 'scripts'\n" +
-                    "skill.md: the whole guide, scripts and shaders\n" +
+                    "skill.md: the whole guide, plugins and shaders\n" +
                     "skill.md shaders: shaders only\n" +
-                    "skill.md widgets: scripts with a widget, with the whole script API",
+                    "skill.md widgets: plugins with a widget, with the whole plugin API",
             SkillText.unknown(" scripts ")
         )
     }

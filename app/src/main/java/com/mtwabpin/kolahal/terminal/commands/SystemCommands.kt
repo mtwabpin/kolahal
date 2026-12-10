@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -287,7 +287,8 @@ class SystemCommands(
     fun gui(args: List<String>, off: Set<String>, run: (String) -> Unit) {
         val offered = GuiScreens.offered(off)
         val asked = args.firstOrNull()?.lowercase()
-        val other = if (asked == null) null else offered.firstOrNull { asked in it.aka }?.name
+        // Another name opens its screen: one of the screen's (`2fa`), or one of its plain word's as a command (`scripts`).
+        val other = if (asked == null) null else (offered.firstOrNull { asked in it.aka } ?: GuiScreens.plainWord(offered, asked))?.name
         val name = screenName("gui", "GUI", offered.map { it.name to it.what }, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
         val window = entry.window
@@ -375,7 +376,7 @@ class SystemCommands(
 
     /**
      * - `restart` relaunches the launcher.
-     * - `restart scripts` stops the :script process, for stuck scripts.
+     * - `restart plugins` (or `restart scripts`) stops the :script process, for stuck plugins.
      */
     fun restart(args: List<String>) {
         when (args.firstOrNull()) {
@@ -384,15 +385,15 @@ class SystemCommands(
                 com.mtwabpin.kolahal.LauncherApp.restart(context, afterMs = 300)
             }
 
-            "scripts", "script" -> {
+            "plugins", "plugin", "scripts", "script" -> {
                 val am = context.getSystemService(android.app.ActivityManager::class.java)
                 val scriptProcess = am.runningAppProcesses.orEmpty()
                     .firstOrNull { it.processName.endsWith(":script") }
                 if (scriptProcess == null) {
-                    info("Script process isn't running")
+                    info("Plugin process isn't running")
                 } else {
                     android.os.Process.killProcess(scriptProcess.pid)
-                    info("Script process stopped\nScheduled scripts will start it again")
+                    info("Plugin process stopped\nScheduled plugins will start it again")
                 }
             }
 

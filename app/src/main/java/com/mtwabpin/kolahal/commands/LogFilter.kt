@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,9 +32,12 @@ sealed class LogFilter {
     /** A WHERE condition and its arguments. */
     data class Sql(val where: String, val args: List<String>)
 
-    /** [STARRED] means the lines you starred, of any kind ([LogEntry.starred]). */
-    enum class Kind(val word: String) {
-        COMMANDS("commands"), SCRIPTS("scripts"), FEEDS("feeds"), NOTIFICATIONS("notifications"),
+    /**
+     * [STARRED] means the lines you starred, of any kind ([LogEntry.starred]). [former] is another word
+     * that gives the kind when typed or read back from a saved filter, and isn't offered: `scripts` for [SCRIPTS].
+     */
+    enum class Kind(val word: String, val former: String? = null) {
+        COMMANDS("commands"), SCRIPTS("plugins", former = "scripts"), FEEDS("feeds"), NOTIFICATIONS("notifications"),
         APPS("apps"), CALLS("calls"), REMINDERS("reminders"), STARRED("starred"),
     }
 
@@ -103,7 +106,8 @@ sealed class LogFilter {
         fun parse(text: String): LogFilter? {
             val name = text.trim().removePrefix("@").trim()
             if (key(name).isEmpty()) return null
-            return Kind.entries.firstOrNull { it.word == name.lowercase() }?.let(::OfKind) ?: Named(
+            val word = name.lowercase()
+            return Kind.entries.firstOrNull { it.word == word || it.former == word }?.let(::OfKind) ?: Named(
                 name
             )
         }

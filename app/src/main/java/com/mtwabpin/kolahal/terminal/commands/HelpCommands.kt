@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -52,7 +52,7 @@ class HelpCommands(
 
     /** Prints a script command's row in `help`, in the same form as a built-in's: its @desc, and its @usage under it. */
     private fun helpLine(s: Script, column: String = s.name) {
-        val desc = ScriptMeta.description(s.code) ?: "${s.lang.ext} script"
+        val desc = ScriptMeta.description(s.code) ?: "${s.lang.ext} plugin"
         val args = ScriptMeta.usage(s.code, s.name)?.removePrefix(s.name)?.trim()?.ifEmpty { null }
         out(
             s.name,
@@ -104,7 +104,7 @@ class HelpCommands(
         }
         // None should be left, but a command missing from HELP_SECTIONS still shows.
         offered.filter { it.name !in placed }.forEach { helpLine(it, column) }
-        if (commandScripts.isNotEmpty()) helpHeading("Your script commands", commandScripts.size)
+        if (commandScripts.isNotEmpty()) helpHeading("Your plugin commands", commandScripts.size)
         commandScripts.forEach { helpLine(it, column) }
         val muted = { text: String -> StyledText.color(StyledText.ColorRole.MUTED, text) }
         val key = { text: String -> StyledText.tag(StyledText.ColorRole.TEXT, text) }

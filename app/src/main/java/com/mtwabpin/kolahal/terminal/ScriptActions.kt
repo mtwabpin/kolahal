@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -152,8 +152,8 @@ class ScriptActions(
                 io {
                     logs.add(
                         LogKind.INFO,
-                        "$name: unpinned\n'script pin $name' pins it again",
-                        ctx = LogContext.of(LogContext.SCRIPT to name, LogContext.COPY to "script pin $name")
+                        "$name: unpinned\n'plugin pin $name' pins it again",
+                        ctx = LogContext.of(LogContext.SCRIPT to name, LogContext.COPY to "plugin pin $name")
                     )
                 }
             },
@@ -217,7 +217,7 @@ class ScriptActions(
         }
         io {
             if (scripts.byName(clean) != null) return@io notice(
-                "Script '$clean' already exists",
+                "Plugin '$clean' already exists",
                 error = true
             )
             val s = changes.create(clean, lang, asCommand)
@@ -256,7 +256,7 @@ class ScriptActions(
         state.remove<Long>(KEY_PENDING_EXPORT)
         if (uri == null) return
         fileOp("export") {
-            val s = scripts.byId(id) ?: throw IllegalStateException("script was deleted")
+            val s = scripts.byId(id) ?: throw IllegalStateException("plugin was deleted")
             ScriptFiles(context).export(s, uri)
             notice("Exported ${s.name}.${s.lang.ext}")
         }
@@ -353,7 +353,7 @@ class ScriptActions(
                 done.isEmpty() -> null
                 file != null && list.size == 1 && reset != null -> "$file is back to the $reset version"
                 file != null && list.size == 1 -> "$file is updated"
-                else -> "${done.size} ${if (done.size == 1) "script" else "scripts"} updated"
+                else -> "${done.size} ${if (done.size == 1) "plugin" else "plugins"} updated"
             },
             if (failed.isEmpty()) null else (if (done.isEmpty()) "Not updated: " else "not updated: ") + failed.joinToString(
                 ", "
@@ -376,7 +376,7 @@ class ScriptActions(
         logs.onStatusChanged()
         refreshScriptCaches()
         val one = done.singleOrNull()?.script
-        notice(if (one != null) "${one.name}.${one.lang.ext} is as it was" else "${done.size} scripts are as they were")
+        notice(if (one != null) "${one.name}.${one.lang.ext} is as it was" else "${done.size} plugins are as they were")
     }
 
     // ---- notes on the Scripts tab ----------------------------------------------------------
@@ -487,7 +487,7 @@ class ScriptActions(
     private fun writeOption(ref: WidgetRef, option: String, value: String?) {
         ScriptOptions(context).set(ref.script, option, value, ref.id)
         optionChanges.update { it + 1 }
-        val reset = if (ref.first) "reset to default" else "follows the script again"
+        val reset = if (ref.first) "reset to default" else "follows the plugin again"
         logs.add(
             LogKind.INFO,
             "${ref.titled(ref.script)}: $option " + if (value == null) reset else "= $value",
@@ -616,13 +616,13 @@ class ScriptActions(
          */
         internal fun offUntilOn(files: List<String>): String? = when (files.size) {
             0 -> null
-            1 -> "Off until you turn it on with 'script on ${scriptName(files.single())}'"
-            else -> "Off until you turn them on with 'script on <name>'"
+            1 -> "Off until you turn it on with 'plugin on ${scriptName(files.single())}'"
+            else -> "Off until you turn them on with 'plugin on <name>'"
         }
 
         /** What Copy gives on an import's line: the command that turns on its one script ([offUntilOn]). Null for none or several. */
         internal fun turnOnCommand(files: List<String>): String? =
-            files.singleOrNull()?.let { "script on ${scriptName(it)}" }
+            files.singleOrNull()?.let { "plugin on ${scriptName(it)}" }
 
         /** A script's name from its file's name: `chess.lua` is `chess`. A script's name has no dot. */
         private fun scriptName(file: String): String = file.substringBeforeLast('.')

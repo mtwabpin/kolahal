@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -842,7 +842,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             // Daily times drift (late runs, a daylight-saving change), so they are set again every few hours.
             com.mtwabpin.kolahal.data.Quietly.run(
                 context,
-                "Scheduling scripts"
+                "Scheduling plugins"
             ) { ScriptScheduler.syncAllIfDue(context) }
         }
         // A crash in the script process doesn't restart home. So its report is announced here,
@@ -1093,15 +1093,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             val script = scripts.byName(name) ?: return@io run {
                 logs.add(
                     LogKind.ERROR,
-                    "No script named '$name'\n'script ls' lists them",
-                    ctx = LogContext.of(LogContext.COPY to "script ls"),
+                    "No plugin named '$name'\n'plugin ls' lists them",
+                    ctx = LogContext.of(LogContext.COPY to "plugin ls"),
                 )
             }
             if (!script.enabled) return@io run {
                 logs.add(
                     LogKind.INFO,
-                    "$name is off\n'script on $name' turns it on",
-                    ctx = LogContext.of(LogContext.COMMAND to "script on $name", LogContext.COPY to "script on $name")
+                    "$name is off\n'plugin on $name' turns it on",
+                    ctx = LogContext.of(LogContext.COMMAND to "plugin on $name", LogContext.COPY to "plugin on $name")
                 )
             }
             logs.update(
@@ -2080,7 +2080,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 )
                 openScreen(Screen.ONBOARDING) // first run: the tour, which sets up the first few things
                 // After the welcome and the tour, so a failure here stops neither. It is logged once a day.
-                com.mtwabpin.kolahal.data.Quietly.run(context, "Installing the starting scripts") {
+                com.mtwabpin.kolahal.data.Quietly.run(context, "Installing the starting plugins") {
                     ScriptLibrary(context).installStartingScripts()
                 }
                 // The scripts list, the header and the commands read the scripts again. The charger

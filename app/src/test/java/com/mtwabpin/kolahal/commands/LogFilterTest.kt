@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -88,8 +88,18 @@ class LogFilterTest {
         assertEquals(setOf(Kind.SCRIPTS), LogFilter.kindsOf(timerComic.copy(starred = true)))
         assertEquals(LogFilter.Named("xkcd"), LogFilter.forLine(timerComic.copy(starred = true)))
         assertEquals(
-            listOf("scripts", "starred"),
+            listOf("starred"),
             LogFilter.suggestions("@s", emptyList()).map { it.word })
+    }
+
+    /** The plugins' kind is `plugins`; `scripts`, its word before, still gives it, but isn't offered. */
+    @Test
+    fun pluginsIsTheKindAndScriptsStillGivesIt() {
+        assertEquals(LogFilter.OfKind(Kind.SCRIPTS), LogFilter.parse("plugins"))
+        assertEquals(LogFilter.OfKind(Kind.SCRIPTS), LogFilter.parse("@scripts"))
+        assertEquals("plugins", LogFilter.OfKind(Kind.SCRIPTS).word)
+        assertEquals(listOf("plugins"), LogFilter.suggestions("@p", emptyList()).map { it.word })
+        assertEquals(emptyList<String>(), LogFilter.suggestions("@sc", emptyList()).map { it.word })
     }
 
     @Test

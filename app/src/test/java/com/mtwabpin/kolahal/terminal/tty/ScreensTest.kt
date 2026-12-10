@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -177,7 +177,7 @@ class ScreensTest {
         val text = grid.dump().lines().map { it.trimEnd() }
         assertEquals("Starting Kolahal 0.5.17 on Android 16", text[0])
         assertEquals("[  OK  ] Loaded 142 apps (3 work)", text[1])
-        assertEquals("[  OK  ] Loaded 12 scripts (9 on)", text[2])
+        assertEquals("[  OK  ] Loaded 12 plugins (9 on)", text[2])
         assertEquals("[  OK  ] Applied theme green (dark)", text[3])
         assertEquals("[  OK  ] Set font jetbrains-mono, 14 sp", text[4])
         assertEquals("[  OK  ] Counted 1 unlock today", text[5])

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class BackupActions(
     fun exportBackup(uri: Uri?) {
         if (uri == null) return
         fileOp("backup") {
-            notice("Backup saved\nSettings, apps, ${Backup(context).export(uri)} scripts, todos, notes, reminders, feeds and the log\nWithout notifications and calls")
+            notice("Backup saved\nSettings, apps, ${Backup(context).export(uri)} plugins, todos, notes, reminders, feeds and the log\nWithout notifications and calls")
         }
     }
 
@@ -38,12 +38,12 @@ class BackupActions(
             notice(
                 listOfNotNull(
                     if (r.full) "Backup imported, restarting to load it all" else "Backup imported",
-                    "${count(r.settings, "setting")}, ${count(r.aliases, "alias", "aliases")}, ${count(r.scripts, "script")}" +
+                    "${count(r.settings, "setting")}, ${count(r.aliases, "alias", "aliases")}, ${count(r.scripts, "plugin")}" +
                             (if (r.shaders > 0) ", ${count(r.shaders, "shader")}" else "") +
                             if (r.full) ", ${r.restored} saved items (todos, notes, reminders, feeds, log…)" else "",
                     when {
-                        r.disabled == 1 -> "1 new script is off: turn it on in Scripts"
-                        r.disabled > 1 -> "${r.disabled} new scripts are off: turn them on in Scripts"
+                        r.disabled == 1 -> "1 new plugin is off: turn it on in Plugins"
+                        r.disabled > 1 -> "${r.disabled} new plugins are off: turn them on in Plugins"
                         else -> null
                     },
                     r.skipped.takeIf { it.isNotEmpty() }?.let { "Skipped ${it.joinToString()}" },

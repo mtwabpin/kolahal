@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -181,9 +181,9 @@ class ScriptActionsTest {
         assertEquals("sa line", status.get("sa-one"))
         assertFalse(now(s).grants.allows(ScriptAccess.HEADER))
         val said = newLines().single { it.text.startsWith("sa-one: unpinned") }
-        assertEquals("sa-one: unpinned\n'script pin sa-one' pins it again", said.text)
+        assertEquals("sa-one: unpinned\n'plugin pin sa-one' pins it again", said.text)
         assertEquals("sa-one", said.ctx.values[LogContext.SCRIPT])
-        assertEquals("script pin sa-one", said.ctx.values[LogContext.COPY])
+        assertEquals("plugin pin sa-one", said.ctx.values[LogContext.COPY])
     }
 
     /** Notifications on asks for Android's permission; off doesn't. */
@@ -342,7 +342,7 @@ class ScriptActionsTest {
         )
         actions.newScript("sa-one", ScriptLang.LUA, asCommand = false)
         assertEquals(
-            RecordingHost.Notice("Script 'sa-one' already exists", true),
+            RecordingHost.Notice("Plugin 'sa-one' already exists", true),
             host.lastNotice()
         )
         assertTrue(host.opened.isEmpty())
@@ -363,7 +363,7 @@ class ScriptActionsTest {
         )
         assertEquals(
             RecordingHost.Notice(
-                "Added sa-imp.lua\nUpdated sa-upd.lua\nOff until you turn them on with 'script on <name>'\n" +
+                "Added sa-imp.lua\nUpdated sa-upd.lua\nOff until you turn them on with 'plugin on <name>'\n" +
                         "Skipped notes.txt (not .lua / .js), help.lua ('help' is a built-in command)",
                 false,
             ),
@@ -383,12 +383,12 @@ class ScriptActionsTest {
         actions.importScriptFiles(listOf(Uri.fromFile(file("sa-imp.lua", "log('imported')"))))
         assertEquals(
             RecordingHost.Notice(
-                "Added sa-imp.lua\nOff until you turn it on with 'script on sa-imp'",
+                "Added sa-imp.lua\nOff until you turn it on with 'plugin on sa-imp'",
                 false,
             ),
             host.lastNotice(),
         )
-        assertEquals("script on sa-imp", host.copy)
+        assertEquals("plugin on sa-imp", host.copy)
         assertFalse(repo.byName("sa-imp")!!.enabled)
     }
 
@@ -490,7 +490,7 @@ class ScriptActionsTest {
         repo.delete(s.id)
         val out = File(files.apply { mkdirs() }, "sa-one.lua")
         actions.finishExportScript(Uri.fromFile(out))
-        assertEquals(listOf("export" to "script was deleted"), host.failures.toList())
+        assertEquals(listOf("export" to "plugin was deleted"), host.failures.toList())
         assertFalse(out.exists())
     }
 
@@ -690,10 +690,10 @@ class ScriptActionsTest {
             ScriptActions.Restore(now(s), library = entry)
         }
         actions.restore(copies)
-        assertEquals(RecordingHost.Notice("2 scripts updated", false), host.lastNotice())
+        assertEquals(RecordingHost.Notice("2 plugins updated", false), host.lastNotice())
         copies.forEach { assertEquals(lib.code(it.library!!), now(it.script).code) }
         host.undo!!.second()
-        assertEquals(RecordingHost.Notice("2 scripts are as they were", false), host.lastNotice())
+        assertEquals(RecordingHost.Notice("2 plugins are as they were", false), host.lastNotice())
         copies.forEach { assertTrue(now(it.script).code.endsWith("-- mine")) }
     }
 

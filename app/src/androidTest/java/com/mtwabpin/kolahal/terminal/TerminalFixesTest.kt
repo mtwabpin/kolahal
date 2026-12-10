@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -358,7 +358,7 @@ class TerminalFixesTest {
             )
             assertTrue(lines.first(), "+ 1 line only in yours" in lines.first())
             assertTrue(lines.toString(), "+ -- mine" in lines)
-            assertTrue(lines.last(), "script install countdown --replace" in lines.last())
+            assertTrue(lines.last(), "plugin install countdown --replace" in lines.last())
             library.install(entry)
             assertEquals(
                 listOf("countdown.lua matches the library version"),

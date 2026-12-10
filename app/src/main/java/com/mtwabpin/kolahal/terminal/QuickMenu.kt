@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -51,7 +51,7 @@ object QuickMenu {
             Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }, short = "Cmds"),
             Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
             Section(
-                "Scripts",
+                "Plugins",
                 R.drawable.ic_code,
                 scripts.sortedWith(compareBy<String> { it !in pinned }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }).map { Item(it, it) },
             ),
@@ -118,7 +118,7 @@ object QuickMenu {
             val head = InstantRun.canonical(first)
             val args = words.drop(1)
             head in HARM || (head == "open" && (args.any { ':' in it } || "--resume" in args)) ||
-                (head == "script" && args.firstOrNull()?.lowercase() == "secret")
+                (head == "plugin" && args.firstOrNull()?.lowercase() == "secret")
         }
 
     /** A page's name on the ring: `totp` shows as 2FA, its other name; the rest capitalized. */

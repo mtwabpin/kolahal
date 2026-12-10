@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:59]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -154,6 +154,24 @@ class HelpTest {
         // A command with no uses listed shows its usage line.
         val mp = commands.lines("help mp").map { StyledText.plain(it.text) }
         assertEquals(listOf("mp", "Play / pause media", "Use", "mp"), mp.take(4))
+    }
+
+    /**
+     * `help plugin` and `help script` show the plugin command's help, with one line saying `script` is its
+     * other name; `help` lists `plugin` and `plugins` under Plugins, and never `script` or `scripts`.
+     */
+    @Test
+    fun pluginHelpSaysScriptStillWorks() {
+        val plugin = commands.lines("help plugin").map { StyledText.plain(it.text) }
+        assertEquals("plugin", plugin[0])
+        assertEquals(CommandCatalog.COMMANDS.single { it.name == "plugin" }.help, plugin[1])
+        assertTrue(plugin.toString(), "Also known as script" in plugin)
+        assertTrue(plugin.toString(), plugin.drop(2).filter { it.startsWith("plugin ") }.size >= 20)
+        assertEquals(plugin, commands.lines("help script").map { StyledText.plain(it.text) })
+        assertTrue("Also known as scripts" in commands.lines("help scripts").map { StyledText.plain(it.text) })
+        val rows = help().filter { it.ctx.values[LogContext.NAME_COL] != null }.map { it.text }
+        assertTrue(rows.toString(), "plugin" in rows && "plugins" in rows)
+        assertTrue(rows.toString(), "script" !in rows && "scripts" !in rows)
     }
 
     /** `skill.md`, offered to nobody, has its help when its name is typed in full: a use for each guide. */

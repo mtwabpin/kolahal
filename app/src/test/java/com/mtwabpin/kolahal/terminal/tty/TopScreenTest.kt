@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -100,7 +100,7 @@ class TopScreenTest {
         assertEquals("182M, heap 34M/256M", run.row(3).substring(24).trimEnd())
         assertEquals("3h 12m on screen", run.row(4).substring(24).trimEnd())
         assertEquals("", run.row(5).trimEnd())
-        assertEquals(" SCRIPT" + " ".repeat(20) + "LAST  RESULT  NEXT", run.row(6))
+        assertEquals(" PLUGIN" + " ".repeat(20) + "LAST  RESULT  NEXT", run.row(6))
         assertEquals(tableRow("weather", "12s", "ok", "14m"), run.row(7))
         assertEquals(tableRow("aqi", "4m", "error", "26m"), run.row(8))
         assertEquals(tableRow("backup", "3h", "ok", "8h"), run.row(9))
@@ -170,7 +170,7 @@ class TopScreenTest {
         }
         val narrow = start(20, 12)
         assertEquals("Battery 76% on batte", narrow.row(1))
-        assertEquals(" SCRIPT         LAST", narrow.row(6))
+        assertEquals(" PLUGIN         LAST", narrow.row(6))
         assertEquals(" weather         12s", narrow.row(7))
         val wide = start(200, 60)
         // The bar stops growing at 40 cells.
@@ -230,7 +230,7 @@ class TopScreenTest {
         assertEquals("not known", run.row(2).substring(24).trimEnd())
         assertEquals("?", run.row(3).substring(24).trimEnd())
         assertEquals("reading…", run.row(4).substring(24).trimEnd())
-        assertEquals(" No script has run yet", run.row(7).trimEnd())
+        assertEquals(" No plugin has run yet", run.row(7).trimEnd())
         // An empty bar: its ends only.
         assertEquals("▕" + " ".repeat(13) + "▏", run.row(1).substring(8, 23))
     }

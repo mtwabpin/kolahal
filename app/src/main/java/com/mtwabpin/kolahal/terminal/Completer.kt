@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -493,7 +493,7 @@ class Completer(private val context: Context, private val data: Data) {
             } else null
 
             "config" -> configChoice(parts)
-            "script" -> scriptChoice(parts, scripts)
+            "plugin" -> scriptChoice(parts, scripts)
             "shader" -> shaderChoice(parts.map { it.lowercase() })
             "wallpaper" -> if (place == 1) {
                 val lab = LabCommands.words(cmd, Lab.features(Lab.on(config), android.os.Build.VERSION.SDK_INT))
@@ -533,7 +533,7 @@ class Completer(private val context: Context, private val data: Data) {
             "unlocks" -> if (place == 1) FixedList(listOf("week", "month")) else null
             "log" -> if (place == 1) usageChoice(cmd, parts) else null
             "backup" -> if (place == 1) usageChoice(cmd, parts, also = listOf("auto", "folder")) else null
-            "restart" -> if (place == 1) usageChoice(cmd, parts, also = listOf("launcher", "script")) else null
+            "restart" -> if (place == 1) usageChoice(cmd, parts, also = listOf("launcher", "plugin", "scripts", "script")) else null
             "widget" -> if (place == 1) usageChoice(cmd, parts, also = listOf("list")) else null
             "dnd" -> if (place == 1) usageChoice(cmd, parts, also = CONTROL_SPELLINGS[cmd].orEmpty(), except = setOf("none")) else null
             in USAGE_WORDS_ONLY -> if (place == 1) usageChoice(cmd, parts, also = CONTROL_SPELLINGS[cmd].orEmpty()) else null
@@ -1025,7 +1025,7 @@ class Completer(private val context: Context, private val data: Data) {
                 .filter { it.starts(last) }
                 .map { Suggestion.Completion("last $it", "$head $it") } else emptyList()
 
-            "script" -> {
+            "plugin" -> {
                 if (parts.size == 2) {
                     ScriptCommands.SUBCOMMANDS.filter { it.starts(parts[1]) }
                         .map { Suggestion.Completion(it, "$head $it ") }

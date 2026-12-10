@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -26,7 +26,7 @@ class CalcCommands(
             usage(lang.ext)
             return
         }
-        if (!ScriptScheduler.eval(context, lang, code)) error("Snippet too long\nUse 'script new' for a longer one")
+        if (!ScriptScheduler.eval(context, lang, code)) error("Snippet too long\nUse 'plugin new' for a longer one")
     }
 
     // ---- calculator & conversions --------------------------------------------------------

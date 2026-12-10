@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -283,8 +283,8 @@ class ShaderActions(
 
     /** Add shader → Read the script folder again. Without a script folder, it asks for one. */
     fun readFolder() {
-        host.fileOp("reading the script folder") {
-            if (folder.uri == null) return@fileOp pickFolder("Pick a script folder, then read it again")
+        host.fileOp("reading the plugin folder") {
+            if (folder.uri == null) return@fileOp pickFolder("Pick a plugin folder, then read it again")
             val (found, skipped) = ShaderCommands.readAgain(context, folder)
             _problems.value = emptyMap()
             host.notice(
@@ -299,8 +299,8 @@ class ShaderActions(
         host.fileOp("copy") {
             val code = Shaders.source(context, name)
                 ?: throw IllegalStateException("$name can't be read")
-            if (folder.uri == null) return@fileOp pickFolder("Pick a script folder, then copy $name again")
-            host.notice("Copied $name to ${folder.exportShader(name, code)} in the script folder")
+            if (folder.uri == null) return@fileOp pickFolder("Pick a plugin folder, then copy $name again")
+            host.notice("Copied $name to ${folder.exportShader(name, code)} in the plugin folder")
         }
     }
 
@@ -317,7 +317,7 @@ class ShaderActions(
         host.fileOp("copy") {
             val (name, path) = ShaderCommands.fromTemplate(context, folder, template)
             forgetProblems(listOf(name))
-            if (path == null) pickFolder("Added $name\nPick a script folder, then Save to folder in its details writes its file")
+            if (path == null) pickFolder("Added $name\nPick a plugin folder, then Save to folder in its details writes its file")
             else host.notice("Added $name to $path\n'shader reload' reads a file you changed elsewhere")
         }
     }

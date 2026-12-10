@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -27,7 +27,7 @@ class HelpCatalogTest {
             "notes",
             "feed",
             "notifs",
-            "script",
+            "plugin",
             "media",
             "dnd",
             "volume",

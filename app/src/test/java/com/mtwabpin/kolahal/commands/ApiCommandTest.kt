@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 18:20]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,7 +31,7 @@ class ApiCommandTest {
     @Test
     fun itIsACommand() {
         assertEquals("api [lua|js]", CommandCatalog.COMMANDS.single { it.name == "api" }.usage)
-        assertTrue(CommandCatalog.HELP_SECTIONS.toMap().getValue("scripts").contains("api"))
+        assertTrue(CommandCatalog.HELP_SECTIONS.toMap().getValue("plugins").contains("api"))
         assertTrue("api" !in CommandCatalog.HIDDEN && "api" !in CommandCatalog.SENSITIVE)
         assertTrue("api" !in CommandCatalog.SYNONYMS)
     }
@@ -39,8 +39,8 @@ class ApiCommandTest {
     /** A short line says what was copied; a long one is cut, an example's code counted in lines. */
     @Test
     fun theLogSaysWhatWasCopied() {
-        assertEquals("Copied \"sun\"\nPaste it into a script", ApiCommand.copied("\"sun\""))
-        assertEquals("Copied 3 lines\nPaste it into a script", ApiCommand.copied("a\nb\nc\n"))
+        assertEquals("Copied \"sun\"\nPaste it into a plugin", ApiCommand.copied("\"sun\""))
+        assertEquals("Copied 3 lines\nPaste it into a plugin", ApiCommand.copied("a\nb\nc\n"))
         val long = ApiCommand.copied("\"" + "x".repeat(40) + "\"").lines().first()
         assertTrue(long, long.length <= "Copied ".length + 30 && long.endsWith("…"))
     }

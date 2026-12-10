@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -35,9 +35,9 @@ object CommandsOff {
         return CHOICES.filter { it in names }.joinToString(",")
     }
 
-    /** The commands in a stored value. */
+    /** The commands in a stored value. A name stored before its command took another counts as that command (`script` is `plugin`). */
     fun names(value: String): Set<String> =
-        value.split(',').map(String::trim).filterTo(HashSet()) { it.isNotEmpty() }
+        value.split(',').map { InstantRun.canonical(it.trim()) }.filterTo(HashSet()) { it.isNotEmpty() }
 
     /** Whether [word] (a command's name, or another name for it) names a command in [off]. */
     fun isOff(word: String, off: Set<String>): Boolean =

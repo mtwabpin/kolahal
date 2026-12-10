@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -91,7 +91,7 @@ class ShaderGetTest {
         run("shader get sg-later", "sg-later needs Kolahal 99.0 or newer")
         run("shader get sg-own", "You have your own shader named sg-own")
         val noSource = run("shader get nobody/here/sg-glow", "No source 'nobody/here'\n")
-        assertEquals("script sources", noSource.ctx.values[LogContext.COPY])
+        assertEquals("plugin sources", noSource.ctx.values[LogContext.COPY])
         Shaders.save(context, "sg-glow", "$code\n// mine")
         val edited = run("shader get sg-glow", "You edited sg-glow\n")
         assertEquals(

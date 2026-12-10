@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -190,9 +190,9 @@ private class MessengerLink(private val context: Context, private val request: S
         /** How long the process is kept for the run's end. */
         const val LINGER_MS = 5_000L
         /** Why a run ended, as the script's last run records it. */
-        const val LOST = "its screen closed, because the script process stopped"
+        const val LOST = "its screen closed, because the plugin process stopped"
 
         /** The same in the log, after the script's name. */
-        const val CLOSED = "its screen closed\nThe script process stopped"
+        const val CLOSED = "its screen closed\nThe plugin process stopped"
     }
 }

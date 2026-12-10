@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -265,14 +265,14 @@ class WidgetActions internal constructor(
                         when {
                             s == null -> logs.add(
                                 LogKind.ERROR,
-                                "No script named '$script'\n'script ls' lists them",
-                                ctx = LogContext.of(LogContext.COPY to "script ls"),
+                                "No plugin named '$script'\n'plugin ls' lists them",
+                                ctx = LogContext.of(LogContext.COPY to "plugin ls"),
                             )
 
                             !s.enabled -> logs.add(
                                 LogKind.INFO,
-                                "$script is off\n'script on $script' turns it on",
-                                ctx = LogContext.of(LogContext.COMMAND to "script on $script", LogContext.COPY to "script on $script")
+                                "$script is off\n'plugin on $script' turns it on",
+                                ctx = LogContext.of(LogContext.COMMAND to "plugin on $script", LogContext.COPY to "plugin on $script")
                             )
 
                             else -> ScriptScheduler.runNow(

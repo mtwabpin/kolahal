@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -204,7 +204,7 @@ class TerminalViewModelTest {
         val labels = actions.map { it.label }
         assertEquals(
             listOf(
-                "Scripts",
+                "Plugins",
                 "Feeds",
                 "Widgets page",
                 "Widgets",
@@ -425,9 +425,9 @@ class TerminalViewModelTest {
             assertEquals("", vm.input.text)
             waitUntil("gui todo run") { added().any { it.kind == LogKind.COMMAND && it.text == "gui todo" } }
             waitUntil("the todo window") { UiEvent.OpenWindow(GuiWindow.TODO) in sent }
-            assertTrue(config.set(Keys.COMMANDS_OFF, "scripts"))
-            vm.typed("gui scripts")
-            assertEquals("gui scripts", vm.input.text)
+            assertTrue(config.set(Keys.COMMANDS_OFF, "plugins"))
+            vm.typed("gui plugins")
+            assertEquals("gui plugins", vm.input.text)
         } finally {
             config.set(Keys.COMMANDS_OFF, "")
             main { vm.openScreen(Screen.TERMINAL) }

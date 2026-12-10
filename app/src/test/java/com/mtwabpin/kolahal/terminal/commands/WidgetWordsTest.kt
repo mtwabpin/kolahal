@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:48]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -39,7 +39,7 @@ class WidgetWordsTest {
         val usages = CommandCatalog.COMMAND_USAGES
         assertEquals("widget [add|ls|page [<page>]]", usages["widget"])
         assertEquals("widgets", usages["widgets"])
-        assertEquals("scripts", usages["scripts"])
+        assertEquals("plugins", usages["plugins"])
         val uses = CommandCatalog.COMMANDS.single { it.name == "widget" }.uses.map { it.first }
         assertEquals(listOf("widget add", "widget ls", "widget page", "widget page 2"), uses)
         assertEquals(emptyList<Pair<String, String>>(), CommandCatalog.COMMANDS.single { it.name == "widgets" }.uses)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -61,14 +61,14 @@ object Accesses {
         Access(
             SEND_NOTIFICATIONS,
             "Notifications",
-            "send you reminders and script alerts",
-            "Scripts can alert you about new items",
+            "send you reminders and plugin alerts",
+            "Plugins can alert you about new items",
         ),
         Access(
             READ_NOTIFICATIONS,
             "Notification access",
             "read your notifications: notifs, media",
-            "Your notifications in the terminal (notifs) and for scripts",
+            "Your notifications in the terminal (notifs) and for plugins",
         ),
         Access(
             LOCK,
@@ -81,7 +81,7 @@ object Accesses {
             DND,
             "Do Not Disturb access",
             "turn Do Not Disturb on and off",
-            "Optional: lets dnd, ring silent and scripts with @uses dnd (night-dnd) change Do Not Disturb",
+            "Optional: lets dnd, ring silent and plugins with @uses dnd (night-dnd) change Do Not Disturb",
         ),
         Access(
             SETTINGS,
@@ -114,15 +114,15 @@ object Accesses {
         Access(
             ALARMS,
             "Alarms & reminders",
-            "reminders and script times on the minute",
-            "Optional: reminders and scripts' daily times at the exact time; night-work needs it to pause the work profile",
+            "reminders and plugin times on the minute",
+            "Optional: reminders and plugins' daily times at the exact time; night-work needs it to pause the work profile",
             minSdk = 31,
         ),
         Access(
             BATTERY,
             "Unrestricted battery",
-            "script timers on schedule",
-            "Timer scripts run on schedule instead of being deferred",
+            "plugin timers on schedule",
+            "Timer plugins run on schedule instead of being deferred",
         ),
         // Shaders need Android 13: before that there is nothing to play over an app. A low-memory phone can't
         // give it at all ([offered]).

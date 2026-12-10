@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -104,6 +104,38 @@ class ScriptCommandsTest {
         assertTrue(run("status bogus").single().startsWith("Usage: status"))
     }
 
+    /**
+     * `plugin` is the command; `script`, its name before, typed in full does the same, and so do `plugins` and
+     * `scripts` with a subcommand. What they print gives the `plugin` form. No plugin can take one of the names.
+     */
+    @Test
+    fun pluginAndScriptDoTheSame() {
+        val s = create("pl", "status('x')")
+        fun listed(line: String) =
+            lines(line).map { com.mtwabpin.kolahal.data.StyledText.plain(it.text) }.filter { it.startsWith(s.name) }
+        assertEquals(listOf("${s.name}.lua"), listed("plugin ls"))
+        assertEquals(listOf("${s.name}.lua"), listed("script ls"))
+        assertEquals(listOf("${s.name}.lua"), listed("plugins ls"))
+        assertEquals(listOf("${s.name}.lua"), listed("scripts ls"))
+        assertEquals(listOf("${s.name}: runs every 1h"), run("plugin every ${s.name} 1h"))
+        assertEquals(60, scripts.byId(s.id)!!.intervalMin)
+        assertEquals(listOf("${s.name}: timer off"), run("script every ${s.name} off"))
+        assertEquals(0, scripts.byId(s.id)!!.intervalMin)
+        assertEquals(listOf("${s.name}: pinned to the top"), run("plugin pin ${s.name}"))
+        assertEquals(listOf("${s.name}: unpinned"), run("script unpin ${s.name}"))
+        assertTrue(run("plugin every ${s.name} soon").single().startsWith("Usage: plugin every"))
+        for (name in listOf("plugin", "plugins", "script", "scripts")) {
+            assertEquals(listOf("'$name' is a built-in command\nPick another name"), run("plugin new $name"))
+        }
+        val to = "${prefix}pl2"
+        assertEquals(listOf("Renamed ${s.name}.lua to $to.lua"), run("plugin mv ${s.name} $to"))
+        assertEquals(listOf("Deleted $to"), run("plugin rm $to"))
+        assertNull(scripts.byName(to))
+        val missing = lines("plugin rm $to").single()
+        assertEquals("No plugin named '$to'\n'plugin ls' lists them", missing.text)
+        assertEquals("plugin ls", missing.ctx.values[LogContext.COPY])
+    }
+
     /** `script pin` and `unpin`: the line shows at the top, marked in `status`; one without a status line can't be pinned. */
     @Test
     fun pinAndUnpin() {
@@ -130,8 +162,8 @@ class ScriptCommandsTest {
     fun pinRefusesAScriptThatIsOff() {
         val s = create("pinoff", "status('x')", enabled = false)
         val said = lines("script pin ${s.name}").single()
-        assertEquals("${s.name} is off\n'script on ${s.name}' turns it on, then pin it", said.text)
-        assertEquals("script on ${s.name}", said.ctx.values[LogContext.COPY])
+        assertEquals("${s.name} is off\n'plugin on ${s.name}' turns it on, then pin it", said.text)
+        assertEquals("plugin on ${s.name}", said.ctx.values[LogContext.COPY])
         assertFalse(scripts.byId(s.id)!!.grants.allows(ScriptAccess.HEADER))
         // Pinned while on, then switched off: unpin still takes it.
         val on = create("pinoff2", "status('y')")
@@ -176,18 +208,18 @@ class ScriptCommandsTest {
             scripts.saveCode(s.id, s.code + "\n-- mine", byUser = true)
             assertTrue(
                 run("script install ${entry.name}").single()
-                    .contains("differs from the library\n'script install ${entry.name} --replace' replaces it")
+                    .contains("differs from the library\n'plugin install ${entry.name} --replace' replaces it")
             )
             assertEquals(
-                "script install ${entry.name} --replace",
+                "plugin install ${entry.name} --replace",
                 lines("script install ${entry.name}").single().ctx.values[LogContext.COPY]
             )
             assertTrue(scripts.byName(entry.name)!!.code.endsWith("-- mine"))
             run("script install ${entry.name} --replace")
             assertEquals(library.code(entry), scripts.byName(entry.name)!!.code)
             val missing = lines("script install nosuchscript").single()
-            assertEquals("No library script 'nosuchscript'\n'script lib' lists them", missing.text)
-            assertEquals("script lib", missing.ctx.values[LogContext.COPY])
+            assertEquals("No library plugin 'nosuchscript'\n'plugin lib' lists them", missing.text)
+            assertEquals("plugin lib", missing.ctx.values[LogContext.COPY])
         } finally {
             // A notice left open would answer the next one's ask with Cancel.
             if (ServiceAsks.ask.value != null) {
@@ -201,16 +233,16 @@ class ScriptCommandsTest {
     @Test
     fun newChecksTheName() {
         assertEquals(
-            listOf("Invalid script name\nUse lowercase letters, digits, - and _, up to 40"),
+            listOf("Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40"),
             run("script new Bad!")
         )
-        assertTrue(run("script new").single().startsWith("Usage: script new"))
+        assertTrue(run("script new").single().startsWith("Usage: plugin new"))
         run("script new ${prefix}js.js")
         assertEquals(ScriptLang.JS, scripts.byName("${prefix}js")!!.lang)
         assertEquals(listOf("${prefix}js"), opened)
         val exists = lines("script new ${prefix}js").single()
-        assertEquals("Script '${prefix}js' already exists\n'script edit ${prefix}js' opens it", exists.text)
-        assertEquals("script edit ${prefix}js", exists.ctx.values[LogContext.COPY])
+        assertEquals("Plugin '${prefix}js' already exists\n'plugin edit ${prefix}js' opens it", exists.text)
+        assertEquals("plugin edit ${prefix}js", exists.ctx.values[LogContext.COPY])
     }
 
     /** Timers, notifications and the switch, each said back. */
@@ -232,11 +264,11 @@ class ScriptCommandsTest {
         assertTrue(scripts.byId(s.id)!!.enabled)
         assertEquals(listOf("${s.name}: timer off"), run("script every ${s.name} off"))
         assertEquals(0, scripts.byId(s.id)!!.intervalMin)
-        assertTrue(run("script every ${s.name} soon").single().startsWith("Usage: script every"))
+        assertTrue(run("script every ${s.name} soon").single().startsWith("Usage: plugin every"))
         assertEquals(listOf("${s.name}: notifications on"), run("script notify ${s.name} on"))
         assertTrue(scripts.byId(s.id)!!.notify)
         assertEquals(listOf("${s.name}: notifications off"), run("script notify ${s.name} off"))
-        assertTrue(run("script notify ${s.name} maybe").single().startsWith("Usage: script notify"))
+        assertTrue(run("script notify ${s.name} maybe").single().startsWith("Usage: plugin notify"))
         assertEquals(listOf("${s.name}: turned off"), run("script off ${s.name}"))
         assertFalse(scripts.byId(s.id)!!.enabled)
         val on = run("script on ${s.name}")
@@ -372,7 +404,7 @@ class ScriptCommandsTest {
             run("script deny ${s.name} bogus").single()
                 .startsWith("No 'bogus' for ${s.name}\nIt has: internet header clipboard unlock")
         )
-        assertTrue(run("script allow ${s.name}").single().startsWith("Usage: script allow"))
+        assertTrue(run("script allow ${s.name}").single().startsWith("Usage: plugin allow"))
         val plain = create("acc2", "return 1")
         assertTrue(
             run("script access ${plain.name}").single()
@@ -389,7 +421,7 @@ class ScriptCommandsTest {
             run("script mv ${s.name} ${s.name}")
         )
         assertTrue(run("script mv ${s.name} Bad!").single().startsWith("Invalid plugin name\n"))
-        assertTrue(run("script mv ${s.name}").single().startsWith("Usage: script mv"))
+        assertTrue(run("script mv ${s.name}").single().startsWith("Usage: plugin mv"))
         val to = "${prefix}moved"
         assertEquals(listOf("Renamed ${s.name}.lua to $to.lua"), run("script mv ${s.name} $to.lua"))
         assertNull(scripts.byName(s.name))
@@ -404,14 +436,14 @@ class ScriptCommandsTest {
         assertEquals(listOf("Deleted $to"), run("script rm $to"))
         assertNull(scripts.byName(to))
         val missing = lines("script rm $to").single()
-        assertEquals("No script named '$to'\n'script ls' lists them", missing.text)
-        assertEquals("script ls", missing.ctx.values[LogContext.COPY])
-        assertEquals(listOf("Script name required"), run("script run"))
+        assertEquals("No plugin named '$to'\n'plugin ls' lists them", missing.text)
+        assertEquals("plugin ls", missing.ctx.values[LogContext.COPY])
+        assertEquals(listOf("Plugin name required"), run("script run"))
         // Every subcommand, those that take no script's name too.
         val said = run("script frobnicate x").single()
         assertTrue(
             said,
-            said.startsWith("Usage: script <subcommand> <name>\nSubcommands: ls lib install new ")
+            said.startsWith("Usage: plugin <subcommand> <name>\nSubcommands: ls lib install new ")
         )
         for (sub in listOf("set", "dir", "export", "import")) assertTrue(
             "$sub: $said",
@@ -460,11 +492,11 @@ class ScriptCommandsTest {
                 added[0]
             )
             assertEquals(
-                "warning Kolahal doesn't check scripts from sctestowner/scripts\nOnly add repositories you trust",
+                "warning Kolahal doesn't check plugins from sctestowner/scripts\nOnly add repositories you trust",
                 com.mtwabpin.kolahal.data.StyledText.plain(added[1]),
             )
             val count = waitForLine(from, "sctestowner/scripts has 1 plugin\n'plugin get' lists them")
-            assertEquals("script get", count.single().ctx.values[LogContext.COPY])
+            assertEquals("plugin get", count.single().ctx.values[LogContext.COPY])
             assertEquals(listOf(source.index), catalog.added())
             assertEquals(
                 listOf("sctestowner/scripts is a source already"),
@@ -486,11 +518,11 @@ class ScriptCommandsTest {
                 run("script source rm ${ScriptCatalog.SOURCE}")
             )
             assertEquals(
-                listOf("No source 'nobody/here'\n'script sources' lists them"),
+                listOf("No source 'nobody/here'\n'plugin sources' lists them"),
                 run("script source rm nobody/here")
             )
             assertEquals(
-                listOf("Removed sctestowner/scripts\nThe scripts you installed from it stay"),
+                listOf("Removed sctestowner/scripts\nThe plugins you installed from it stay"),
                 run("script source rm sctestowner/scripts")
             )
             assertEquals(emptyList<String>(), catalog.added())
@@ -526,9 +558,9 @@ class ScriptCommandsTest {
             val rows = waitForLine(from, "sctestsun.lua") + moon
             assertEquals(
                 listOf(
-                    "script get sctestsun",
-                    "script get sctestowner/scripts/sctestsun",
-                    "script get sctestmoon"
+                    "plugin get sctestsun",
+                    "plugin get sctestowner/scripts/sctestsun",
+                    "plugin get sctestmoon"
                 ),
                 rows.map { it.ctx.values[LogContext.COMMAND] },
             )
@@ -540,8 +572,8 @@ class ScriptCommandsTest {
                 ), rows.map { it.ctx.values[LogContext.DESC] })
             val missing = logs.maxId()
             run("script get nobody/here/sctestsun")
-            val noSource = waitForLine(missing, "No source 'nobody/here'\n'script sources' lists them")
-            assertEquals("script sources", noSource.single().ctx.values[LogContext.COPY])
+            val noSource = waitForLine(missing, "No source 'nobody/here'\n'plugin sources' lists them")
+            assertEquals("plugin sources", noSource.single().ctx.values[LogContext.COPY])
         } finally {
             catalog.add(source)
             catalog.remove(source.name)
@@ -587,7 +619,7 @@ class ScriptCommandsTest {
         val s = create("cmd", "-- @command\nlog('sctest-cmd ran')", enabled = false)
         val said = lines(s.name)
         assertEquals(listOf("${s.name} is off\nTap to turn it on"), said.map { it.text })
-        assertEquals("script on ${s.name}", said.single().ctx.values[LogContext.RUN])
+        assertEquals("plugin on ${s.name}", said.single().ctx.values[LogContext.RUN])
         // Nothing is coming, so there's nothing to wait on: give a wrong run the time to show.
         Thread.sleep(2_000)
         val later = logs.recent(400, afterId = logLines.start)

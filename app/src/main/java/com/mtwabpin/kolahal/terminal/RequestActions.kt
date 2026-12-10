@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:25]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -128,7 +128,7 @@ class RequestActions(private val context: Context, private val host: Host) {
         if (uri == null) return
         io {
             ScriptFolder(context).setFolder(uri)
-            logs.add(LogKind.INFO, "Script folder set\n'script export' and 'script import' sync it")
+            logs.add(LogKind.INFO, "Plugin folder set\n'plugin export' and 'plugin import' sync it")
         }
     }
 

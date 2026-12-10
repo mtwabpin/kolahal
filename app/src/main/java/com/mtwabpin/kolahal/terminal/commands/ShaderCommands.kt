@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 13:02]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -111,7 +111,7 @@ class ShaderCommands(
         }
         info(
             "Tap a shader to use it\n'shader off' turns it off\n'shader get' lists shared ones\n" +
-                "Your own: put .agsl files in the script folder's ${Shaders.DIR} folder, then run 'shader reload'"
+                "Your own: put .agsl files in the plugin folder's ${Shaders.DIR} folder, then run 'shader reload'"
         )
     }
 
@@ -295,7 +295,7 @@ class ShaderCommands(
         } ?: return if ("--update" in args) update() else listShared(refresh)
         val sources = catalog.sources()
         if ('/' in ref && ScriptSources.find(sources, ref.substringBeforeLast('/')) == null) {
-            return error("No source '${ref.substringBeforeLast('/')}'\n'script sources' lists them", copy("script sources"))
+            return error("No source '${ref.substringBeforeLast('/')}'\n'plugin sources' lists them", copy("plugin sources"))
         }
         fun find(fresh: Boolean): SharedShader? =
             ScriptSources.pick(catalog.listings(fresh).flatMap { it.shaders }, ref, sources)
@@ -397,7 +397,7 @@ class ShaderCommands(
     private fun save(name: String) {
         if (Shaders.isTemplate(name)) return background("shader") { startFrom(name) }
         val source = Shaders.source(context, name) ?: return noShader(name)
-        if (folder.uri == null) return fix("Saving a shader needs a script folder\nTap to pick one", "script dir")
+        if (folder.uri == null) return fix("Saving a shader needs a plugin folder\nTap to pick one", "plugin dir")
         background("shader") {
             val path = folder.exportShader(name, source)
             info("Saved $name to $path\nEdit it there, then run 'shader reload'", copy("shader reload"))
@@ -414,8 +414,8 @@ class ShaderCommands(
         )
         if (path != null) info("Its file is $path\nEdit it there, then run 'shader reload'", copy("shader reload"))
         else error(
-            "Its file needs a script folder\nTap to pick one, then run 'shader save $name'",
-            LogContext.of(LogContext.RUN to "script dir", LogContext.COPY to "shader save $name"),
+            "Its file needs a plugin folder\nTap to pick one, then run 'shader save $name'",
+            LogContext.of(LogContext.RUN to "plugin dir", LogContext.COPY to "shader save $name"),
         )
     }
 
@@ -550,7 +550,7 @@ class ShaderCommands(
         /** The same with the folder's [names] and its [write]r. */
         internal fun saveInFolder(name: String, code: String, names: () -> Set<String>, write: (String, String) -> Unit): String? =
             runCatching { if (name in names()) write(name, code) }.exceptionOrNull()
-                ?.let { "not saved to the script folder: ${it.message ?: it.javaClass.simpleName}" }
+                ?.let { "not saved to the plugin folder: ${it.message ?: it.javaClass.simpleName}" }
 
         /**
          * A shader of the user's from [template] ([Shaders.fromTemplate]), under a name that no file in the
@@ -573,8 +573,8 @@ class ShaderCommands(
             if (folder.uri == null) return "Shaders read again" to null
             val found = folder.importShaders()
             val text =
-                if (found.names.isEmpty()) "No shaders in the script folder\nPut .agsl files in its ${Shaders.DIR} folder"
-                else "Read from the script folder: ${found.names.joinToString()}"
+                if (found.names.isEmpty()) "No shaders in the plugin folder\nPut .agsl files in its ${Shaders.DIR} folder"
+                else "Read from the plugin folder: ${found.names.joinToString()}"
             return text to found.skipped.takeIf { it.isNotEmpty() }?.let { "Skipped ${it.joinToString()}" }
         }
     }

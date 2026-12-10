@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:25]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -196,7 +196,7 @@ object Fetch {
                 )
             }
             val scripts = ScriptRepository.get(context).all()
-            add(Row("Scripts", "${scripts.size} · ${scripts.count { it.enabled }} on"))
+            add(Row("Plugins", "${scripts.size} · ${scripts.count { it.enabled }} on"))
             add(
                 Row(
                     "Feeds",

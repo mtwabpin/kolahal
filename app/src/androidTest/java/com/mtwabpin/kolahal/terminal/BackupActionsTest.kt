@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -102,7 +102,7 @@ class BackupActionsTest {
         )
         assertEquals(
             RecordingHost.Notice(
-                "Backup saved\nSettings, apps, ${repo.all().size} scripts, todos, notes, reminders, feeds and the log\nWithout notifications and calls",
+                "Backup saved\nSettings, apps, ${repo.all().size} plugins, todos, notes, reminders, feeds and the log\nWithout notifications and calls",
                 false,
             ),
             host.lastNotice(),
@@ -123,7 +123,7 @@ class BackupActionsTest {
         actions.importBackup(Uri.fromFile(backup))
         assertEquals(
             RecordingHost.Notice(
-                "Backup imported\n1 setting, 2 aliases, 1 script\n1 new script is off: turn it on in Scripts",
+                "Backup imported\n1 setting, 2 aliases, 1 plugin\n1 new plugin is off: turn it on in Plugins",
                 false
             ),
             host.lastNotice(),
@@ -179,7 +179,7 @@ class BackupActionsTest {
             // An alias that runs code is worth a look too: it may have an app's name.
             assertEquals(
                 RecordingHost.Notice(
-                    "Backup imported\n1 setting, 2 aliases, 2 scripts\n2 new scripts are off: turn them on in Scripts" +
+                    "Backup imported\n1 setting, 2 aliases, 2 plugins\n2 new plugins are off: turn them on in Plugins" +
                             "\nSkipped config no.such.key, alias help (built-in command)" +
                             "\nCheck these from the file: search.url = https://example.com/?q=%s, alias ba-calc = = os.time()",
                     false,

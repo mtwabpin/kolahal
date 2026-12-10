@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -20,6 +20,10 @@ class PromptLinesTest {
         // Any kind of space separates words, as when the command runs.
         assertTrue(ScriptCommands.carriesSecret("script secret weather OWM_KEY abc123"))
         assertTrue(ScriptCommands.carriesSecret("script secret w K v | grep x"))
+        // `plugin` is the command; `script` is its other name, and both carry the value alike.
+        assertTrue(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY abc123"))
+        assertTrue(ScriptCommands.carriesSecret("Plugins secrets weather OWM_KEY abc123"))
+        assertFalse(ScriptCommands.carriesSecret("plugin secret weather OWM_KEY --clear"))
     }
 
     @Test
@@ -57,5 +61,9 @@ class PromptLinesTest {
             ScriptNames.invalid("text") { it in taken }.orEmpty().contains("built-in command")
         )
         assertTrue(ScriptNames.invalid("weather") { it in taken }.orEmpty().contains("already"))
+        // `plugin` and `plugins` are commands, and `script` and `scripts` their other names: no plugin takes one.
+        for (name in listOf("plugin", "plugins", "script", "scripts")) {
+            assertTrue(name, ScriptNames.invalid(name) { it in taken }.orEmpty().contains("built-in command"))
+        }
     }
 }

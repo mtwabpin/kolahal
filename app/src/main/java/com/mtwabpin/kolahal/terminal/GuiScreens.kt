@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -14,7 +14,7 @@ import com.mtwabpin.kolahal.R
  *
  * Why not pages of home, as Settings is. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that
  * is cleared on Home and kept out of Recents, so a page inside it is lost when you leave, and only one
- * page shows at a time. Settings, Scripts, Shaders and the other pages that change home stay in home.
+ * page shows at a time. Settings, Plugins, Shaders and the other pages that change home stay in home.
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
@@ -31,9 +31,10 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
  *   `gui` opens it; the plain word `config` opens Settings.
  * - `alias` is a page of home too: your aliases, to add and edit. The plain word `alias` lists them
  *   in the log.
- * - `settings`, `scripts`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
+ * - `settings`, `plugins`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
  *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
- *   word is turned off (commands.off), `gui` doesn't offer or open it either.
+ *   word is turned off (commands.off), `gui` doesn't offer or open it either. The word's other
+ *   names ([com.mtwabpin.kolahal.commands.CommandCatalog.SYNONYMS]) open it too (`gui scripts`), but aren't offered.
  *
  * A new screen of the first kind is an entry with its [GuiWindow] in [ALL], a value in [GuiWindow],
  * and its activity, which `ui/GuiWindows.kt` and the manifest name (docs/developing.org says how).
@@ -69,7 +70,7 @@ object GuiScreens {
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
-        Entry("scripts", "Script manager: import files, timers", R.drawable.ic_code),
+        Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_code),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
         Entry("widgets", "Arrange widgets: add, resize and arrange them", R.drawable.ic_widgets),
         Entry("setup", "Setup checklist", R.drawable.ic_rule),
@@ -79,8 +80,23 @@ object GuiScreens {
     /** The names, in order: the windows, then the screens that have a plain word. Other names ([Entry.aka]) aren't here. */
     val names: List<String> get() = ALL.map { it.name }
 
-    /** The screen called [name], or one of its other names ([Entry.aka]), whatever its case, or null. */
-    fun named(name: String): Entry? = ALL.firstOrNull { e -> e.names.any { it.equals(name, ignoreCase = true) } }
+    /**
+     * The screen called [name], or one of its other names ([Entry.aka]), whatever its case, or null.
+     * A plain word's other name as a command ([plainWord]) gives its screen too: `scripts` gives `plugins`.
+     */
+    fun named(name: String): Entry? =
+        ALL.firstOrNull { e -> e.names.any { it.equals(name, ignoreCase = true) } } ?: plainWord(ALL, name)
+
+    /**
+     * The entry of [entries] that a plain word opens, when [name] is another name of that word as a
+     * command ([com.mtwabpin.kolahal.commands.CommandCatalog.SYNONYMS]): `scripts` for `plugins`. Such
+     * a name opens the screen when typed in full, and completion doesn't offer it. Null otherwise.
+     */
+    fun plainWord(entries: List<Entry>, name: String): Entry? {
+        val command = com.mtwabpin.kolahal.commands.InstantRun.canonical(name)
+        if (command == name.lowercase()) return null
+        return entries.firstOrNull { it.window == null && it.screen == null && it.name == command }
+    }
 
     /** The entries `gui` offers and opens while the commands in [off] are turned off: a plain word that is off isn't one. */
     fun offered(off: Set<String>): List<Entry> =

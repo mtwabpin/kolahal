@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:25]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -390,7 +390,7 @@ class BuiltInCommandsTest {
         assertEquals(listOf("Usage: lua <code>"), run("lua"))
         assertEquals(listOf("Usage: js <code>"), run("js"))
         assertEquals(
-            listOf("Snippet too long\nUse 'script new' for a longer one"),
+            listOf("Snippet too long\nUse 'plugin new' for a longer one"),
             run("lua log('${"x".repeat(8_001)}')")
         )
         val from = logs.maxId()
@@ -839,8 +839,8 @@ class BuiltInCommandsTest {
         val pid = scriptPid()
         assertNotNull("the script process runs", pid)
         assertEquals(
-            listOf("Script process stopped\nScheduled scripts will start it again"),
-            run("restart scripts")
+            listOf("Plugin process stopped\nScheduled plugins will start it again"),
+            run("restart plugins")
         )
         waitUntil("process $pid gone") { scriptPid() != pid }
     }
@@ -858,7 +858,7 @@ class BuiltInCommandsTest {
         val help = logs.recent(400).filter { it.id > logLines.start && it.kind != LogKind.COMMAND }
         val start = help.indexOfFirst {
             com.mtwabpin.kolahal.data.StyledText.plain(it.text)
-                .startsWith("Your script commands · ")
+                .startsWith("Your plugin commands · ")
         }
         assertTrue(help.map { it.text }.toString(), start >= 0)
         val mine = help.drop(start + 1)
@@ -871,7 +871,7 @@ class BuiltInCommandsTest {
         )
         assertEquals("<name>", mine.single { it.text == "pctestcmd" }.ctx.values[LogContext.ARGS])
         assertEquals(
-            "lua script",
+            "lua plugin",
             mine.single { it.text == "pctestbare" }.ctx.values[LogContext.DESC]
         )
         assertEquals(null, mine.single { it.text == "pctestbare" }.ctx.values[LogContext.ARGS])

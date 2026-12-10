@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 15:34]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty.screens
 
@@ -110,7 +110,7 @@ class BootScreen : TtyScreen {
                 )
                 add("Loaded ${count(d.apps, "app")}" + if (others.isEmpty()) "" else " (${others.joinToString(", ")})")
             }
-            if (d.scripts > 0) add("Loaded ${count(d.scripts, "script")} (${d.scriptsOn} on)")
+            if (d.scripts > 0) add("Loaded ${count(d.scripts, "plugin")} (${d.scriptsOn} on)")
             if (d.theme.isNotEmpty()) add("Applied theme ${d.theme} (${if (d.dark) "dark" else "light"})")
             if (d.font.isNotEmpty()) add("Set font ${d.font}" + if (d.fontSize > 0) ", ${d.fontSize} sp" else "")
             if (d.unlocks > 0) add("Counted ${count(d.unlocks, "unlock")} today")

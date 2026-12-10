@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -39,7 +39,7 @@ object SkillText {
     enum class Guide(val word: String?, val title: String, val pieces: List<String>, val maxChars: Int = MAX_CHARS) {
         ALL(
             null,
-            "Writing scripts and shaders for Kolahal",
+            "Writing plugins and shaders for Kolahal",
             listOf(
                 "about",
                 "answer",
@@ -74,7 +74,7 @@ object SkillText {
         ),
         WIDGETS(
             "widgets",
-            "Writing widget scripts for Kolahal",
+            "Writing widget plugins for Kolahal",
             listOf(
                 "about",
                 "about-widgets",
@@ -114,7 +114,7 @@ object SkillText {
         val which = when (guide) {
             Guide.ALL -> NAME
             Guide.SHADERS -> "${guide.command}, the guide for shaders"
-            Guide.WIDGETS -> "${guide.command}, the guide for widget scripts"
+            Guide.WIDGETS -> "${guide.command}, the guide for widget plugins"
         }
         return "Copied $which (${String.format(Locale.ROOT, "%,d", chars)} characters)\nPaste it into an AI assistant and say what to build"
     }
@@ -125,8 +125,8 @@ object SkillText {
 
     /** A guide in a few words, as [unknown] and the command's help list them. */
     fun about(guide: Guide): String = when (guide) {
-        Guide.ALL -> "the whole guide, scripts and shaders"
+        Guide.ALL -> "the whole guide, plugins and shaders"
         Guide.SHADERS -> "shaders only"
-        Guide.WIDGETS -> "scripts with a widget, with the whole script API"
+        Guide.WIDGETS -> "plugins with a widget, with the whole plugin API"
     }
 }
