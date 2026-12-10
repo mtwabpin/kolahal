@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.36, ef25afdc013e), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.37, 94fb280471cb), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -680,9 +680,6 @@ function libraryIssues(name, code, lang) {
   const mark = lang === 'lua' ? '--' : '//';
   const connects = every(code, 'connects');
   const hosts = connectsOf(code);
-  if (INTERNET.test(code) && !hosts.length) {
-    add(connects[0]?.line ?? 1, `It uses the internet, so it needs a \`${mark} @connects <host>\` line\nEvery host it reaches, such as api.example.com; * for any address you give it`);
-  }
   for (const { line, rest } of connects) {
     const words = hostsOf(rest);
     if (!words.length) add(line, '@connects needs a host: such as api.example.com');
