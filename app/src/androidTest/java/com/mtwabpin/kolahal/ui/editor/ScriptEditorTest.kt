@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-10 Thu 13:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -139,16 +139,16 @@ class ScriptEditorTest {
     fun savingSaysWhatItFound() {
         show(changed = "runs every 1h")
         compose.onNodeWithTag("editor")
-            .performTextReplacement("-- @every 1h\nlocal r = http.gte('x')")
+            .performTextReplacement("-- @every 1h\n-- @connects example.com\nlocal r = http.gte('x')")
         compose.onNodeWithContentDescription("Save").performClick()
         fun shown() = runCatching {
             compose.onNodeWithTag("message")
                 .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
         }.getOrDefault("")
         // The check runs off the main thread: waiting for idle doesn't wait for it.
-        compose.waitUntil(5_000) { "line 2" in shown() }
+        compose.waitUntil(5_000) { "line 3" in shown() }
         assertEquals(
-            "Saved · runs every 1h · line 2: http.gte isn't in the API: http.get?",
+            "Saved · runs every 1h · line 3: http.gte isn't in the API: http.get?",
             shown()
         )
     }
