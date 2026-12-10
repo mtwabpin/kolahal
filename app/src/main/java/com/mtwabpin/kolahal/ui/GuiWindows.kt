@@ -1,11 +1,11 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.content.Context
 import android.content.Intent
-import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.terminal.GuiWindow
+import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
@@ -30,9 +30,6 @@ object GuiWindows {
     /** The feed the Feeds window shows alone, by its id: its chip is picked. */
     const val EXTRA_FEED = "com.mtwabpin.kolahal.extra.FEED"
 
-    /** What home is started with to open its Feeds tab ([openFeedSettings]). */
-    const val ACTION_FEED_SETTINGS = "com.mtwabpin.kolahal.action.FEED_SETTINGS"
-
     /** The activity that is [window]. */
     fun activity(window: GuiWindow): Class<out WindowActivity> = when (window) {
         GuiWindow.NOTES -> NotesActivity::class.java
@@ -55,12 +52,8 @@ object GuiWindows {
     }
 
     /**
-     * Brings home to the front on its Feeds tab, the subscriptions and their settings: the Feeds
-     * window's Settings. The window stays, with its card in Recents.
+     * Opens the pages' window on its Feeds tab, the subscriptions and their settings: the Feeds
+     * window's Settings. The Feeds window stays, with its card in Recents.
      */
-    fun openFeedSettings(context: Context) {
-        val intent = Intent(context, MainActivity::class.java).setAction(ACTION_FEED_SETTINGS)
-        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    }
+    fun openFeedSettings(context: Context) = PagesActivity.open(context, Screen.FEEDS)
 }

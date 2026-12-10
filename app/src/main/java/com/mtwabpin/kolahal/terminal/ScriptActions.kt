@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -246,7 +246,17 @@ class ScriptActions(
         }
     }
 
-    /** Remembers the script that waits for the "save as" picker. It is kept in SavedStateHandle, so it survives process death. */
+    /**
+     * The script, by its id, that waits for the "save as" picker. The window that opened the picker
+     * keeps it in its saved state, so it survives process death ([com.mtwabpin.kolahal.terminal.SharedTerminal]).
+     */
+    var pendingExport: Long?
+        get() = state.get<Long>(KEY_PENDING_EXPORT)
+        set(value) {
+            if (value == null) state.remove<Long>(KEY_PENDING_EXPORT) else state[KEY_PENDING_EXPORT] = value
+        }
+
+    /** Remembers the script that waits for the "save as" picker ([pendingExport]). */
     fun beginExportScript(s: Script) {
         state[KEY_PENDING_EXPORT] = s.id
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -10,6 +10,17 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Which page is open, and the way back from it. The view model holds one as `navigation`. Its own
  * [openScreen], [closeScreen] and the rest hand over to it.
+ *
+ * Kolahal shows its screens in two windows:
+ * - home's (MainActivity): the log, the widgets pages and the Assistant ([Screen.TERMINAL]), and
+ *   Arrange widgets ([Screen.WIDGETS]);
+ * - the pages' window (PagesActivity), a task of its own with its own card in Recents: every other
+ *   screen, with its own back stack ([page]).
+ *
+ * [front] says which of the two is in front, as navigation last moved it or as Android last showed
+ * it (each window reports itself when it resumes). [screen] is what the window in front shows.
+ * When a window has to come up, go behind or close, [windowAsk] says so, and the window that can do
+ * it takes the ask ([takeWindowAsk]).
  */
 class Navigation(private val host: Host) {
     /** What the pages need from the view model. */
@@ -33,36 +44,166 @@ class Navigation(private val host: Host) {
         fun hasSharedSources(): Boolean
     }
 
-    private val _screen = MutableStateFlow(Screen.TERMINAL)
-    val screen: StateFlow<Screen> = _screen.asStateFlow()
+    /** One of Kolahal's two windows. */
+    enum class Window { HOME, PAGES }
+
+    /** What navigation needs a window to do ([windowAsk]). */
+    enum class WindowAsk {
+        /** The pages' window comes up, on its page. */
+        SHOW_PAGES,
+
+        /** Home comes up. The pages' window stays behind it, with its card. */
+        SHOW_HOME,
+
+        /** The pages' window closes, and its card goes. */
+        CLOSE_PAGES,
+    }
 
     /**
-     * How [screen] last changed, for the transition between two screens. Each change sets it just
-     * before it sets [screen]. So the screen that is read from [screen] comes with the move that
-     * brought it, or with a newer one when another change is already on its way.
+     * The page the pages' window shows, and the stack it is part of ([stack]). A page that comes while
+     * the window is behind starts a stack of its own number, so the window shows it at once instead of
+     * moving to it from the page it showed before.
+     */
+    data class Shown(val screen: Screen, val stack: Int)
+
+    /** A page on the pages' stack. [fromHome]: Back from it returns to home, which opened it. */
+    private class Entry(val screen: Screen, val fromHome: Boolean)
+
+    /** Guards the fields below, which change together. */
+    private val lock = Any()
+
+    /** The pages' back stack, the open page last. Empty while the pages' window is closed. */
+    private val pages = ArrayList<Entry>()
+
+    /** Home's own screen: [Screen.TERMINAL] or [Screen.WIDGETS]. */
+    private var home = Screen.TERMINAL
+
+    /** Arrange widgets was opened from a page: its Back brings the pages' window back. */
+    private var arrangeFromPages = false
+
+    private var frontWindow = Window.HOME
+    private var stackNumber = 0
+
+    private val _screen = MutableStateFlow(Screen.TERMINAL)
+
+    /** What the window in front shows: home's screen, or the open page. */
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+
+    private val _homeScreen = MutableStateFlow(Screen.TERMINAL)
+
+    /** Home's own screen: [Screen.TERMINAL] or [Screen.WIDGETS] (Arrange widgets). */
+    val homeScreen: StateFlow<Screen> = _homeScreen.asStateFlow()
+
+    private val _page = MutableStateFlow<Shown?>(null)
+
+    /** The page the pages' window shows. Null while that window is closed. */
+    val page: StateFlow<Shown?> = _page.asStateFlow()
+
+    private val _front = MutableStateFlow(Window.HOME)
+
+    /** The window in front. */
+    val front: StateFlow<Window> = _front.asStateFlow()
+
+    private val _windowAsk = MutableStateFlow<WindowAsk?>(null)
+
+    /** What a window has to do now, until one takes it ([takeWindowAsk]). A later ask takes its place. */
+    val windowAsk: StateFlow<WindowAsk?> = _windowAsk.asStateFlow()
+
+    /** Takes [ask] when it is still the one waiting: true when this caller is the one to carry it out. */
+    fun takeWindowAsk(ask: WindowAsk): Boolean = _windowAsk.compareAndSet(ask, null)
+
+    /**
+     * How the pages' window's page last changed, for the transition between two pages. Each change
+     * sets it just before it sets [screen]. So the screen that is read from [screen] comes with the
+     * move that brought it, or with a newer one when another change is already on its way.
      */
     @Volatile
     var move: ScreenMove = ScreenMove.HOME
         private set
 
-    /** Pages opened from other pages (Settings → Script manager). Back returns through them in order. */
-    private val backStack = ArrayDeque<Screen>()
+    /** Sets the flows from the fields. Called with [lock] held, after each change. */
+    private fun publish() {
+        val top = pages.lastOrNull()
+        if (top == null) frontWindow = Window.HOME
+        _homeScreen.value = home
+        _page.value = top?.let { Shown(it.screen, stackNumber) }
+        _front.value = frontWindow
+        _screen.value = if (frontWindow == Window.PAGES && top != null) top.screen else home
+    }
+
+    private fun ask(ask: WindowAsk) {
+        _windowAsk.value = ask
+    }
 
     fun openScreen(screen: Screen) {
         host.clearNotice()
         host.clearPeek()
-        synchronized(backStack) {
-            val current = _screen.value
-            if (screen == Screen.TERMINAL) backStack.clear()
-            else if (current != Screen.TERMINAL && current != screen) backStack.addLast(current)
-            move = moveTo(screen, ScreenMove.OPEN)
-            _screen.value = screen
+        synchronized(lock) {
+            when (screen) {
+                // The log: the pages' window closes, and home forgets Arrange widgets.
+                Screen.TERMINAL -> {
+                    if (pages.isNotEmpty()) {
+                        clearPages()
+                        ask(WindowAsk.CLOSE_PAGES)
+                    }
+                    home = Screen.TERMINAL
+                    arrangeFromPages = false
+                    frontWindow = Window.HOME
+                    move = ScreenMove.HOME
+                }
+                // Arrange widgets is home's. Opened from a page, the pages' window waits behind it.
+                Screen.WIDGETS -> {
+                    if (frontWindow == Window.PAGES && pages.isNotEmpty()) {
+                        arrangeFromPages = true
+                        ask(WindowAsk.SHOW_HOME)
+                    } else if (home != Screen.WIDGETS) arrangeFromPages = false
+                    home = Screen.WIDGETS
+                    frontWindow = Window.HOME
+                    move = ScreenMove.OPEN
+                }
+
+                else -> openPage(screen)
+            }
+            publish()
         }
         if (screen == Screen.SCRIPTS || screen == Screen.SCRIPT_LIBRARY || screen == Screen.GET_SCRIPTS) host.refreshScripts()
         // Get more shaders reads the same lists.
         if (screen == Screen.GET_SCRIPTS || screen == Screen.GET_SHADERS) host.loadSharedScripts()
         if (screen == Screen.SCRIPT_SOURCES && !host.hasSharedSources()) host.loadSharedScripts()
         if (screen == Screen.SETUP || screen == Screen.ONBOARDING) host.refreshSetup()
+    }
+
+    /**
+     * Opens [screen], a page. From the pages' window it is opened from the open page. From home it
+     * starts the window's stack again, on that page alone, and the window comes up: except from an
+     * Arrange widgets that a page opened, where it goes on that page's stack, and Back returns to
+     * Arrange widgets. [lock] is held.
+     */
+    private fun openPage(screen: Screen) {
+        val top = pages.lastOrNull()
+        if (frontWindow == Window.PAGES && top != null) {
+            if (top.screen != screen) pages.add(Entry(screen, fromHome = false))
+            move = ScreenMove.OPEN
+            return
+        }
+        if (home == Screen.WIDGETS && arrangeFromPages && top != null) {
+            if (top.screen != screen) pages.add(Entry(screen, fromHome = true))
+        } else {
+            // The pages the window had are left behind. (With none, a category set just before stays.)
+            if (pages.isNotEmpty()) clearPages()
+            pages.add(Entry(screen, fromHome = false))
+        }
+        stackNumber++
+        frontWindow = Window.PAGES
+        move = ScreenMove.OPEN
+        ask(WindowAsk.SHOW_PAGES)
+    }
+
+    /** Empties the pages' stack. Settings opens on its main page next time. [lock] is held. */
+    private fun clearPages() {
+        pages.clear()
+        stackNumber++
+        settingsCategory.value = null
     }
 
     /** Settings, Scripts, Shaders and Feeds are tabs of one place. Switching replaces the screen, so Back leaves all of them. */
@@ -86,34 +227,177 @@ class Navigation(private val host: Host) {
         host.clearPeek()
         // Next time, Settings opens on its main page, not on the category that was open when the tab changed.
         settingsCategory.value = null
-        // A tab opened from a page (Settings → Look & feel → Wallpaper → Shader) leaves that page behind it.
-        synchronized(backStack) { backStack.clear() }
-        move = moveTo(screen, way)
-        _screen.value = screen
+        synchronized(lock) {
+            val shown = frontWindow == Window.PAGES && pages.isNotEmpty()
+            // A tab opened from a page (Settings → Look & feel → Wallpaper → Shader) leaves that page behind it.
+            pages.clear()
+            pages.add(Entry(screen, fromHome = false))
+            if (!shown) {
+                stackNumber++
+                frontWindow = Window.PAGES
+                ask(WindowAsk.SHOW_PAGES)
+            }
+            move = way
+            publish()
+        }
         if (screen == Screen.SCRIPTS) host.refreshScripts()
     }
 
-    /** Back from a page: returns to the page it was opened from, or to the terminal. */
+    /**
+     * Back, in the window in front. On a page: the page it was opened from, home when home opened it,
+     * and the window closes after its last page. On Arrange widgets: the page that opened it, or the log.
+     */
     fun closeScreen() {
         host.clearNotice()
-        val previous = synchronized(backStack) { backStack.removeLastOrNull() } ?: Screen.TERMINAL
-        // A category stays open only while a manager screen opened from it is on top, not after going home.
-        if (_screen.value == Screen.SETTINGS && previous == Screen.TERMINAL) settingsCategory.value =
-            null
-        move = moveTo(previous, ScreenMove.BACK)
-        _screen.value = previous
-        if (previous == Screen.SCRIPTS) host.refreshScripts()
-        if (previous == Screen.SETUP || previous == Screen.ONBOARDING) host.refreshSetup()
+        val shown = synchronized(lock) {
+            if (frontWindow == Window.PAGES && pages.isNotEmpty()) closePage()
+            else if (home == Screen.WIDGETS) {
+                home = Screen.TERMINAL
+                if (arrangeFromPages && pages.isNotEmpty()) {
+                    frontWindow = Window.PAGES
+                    move = ScreenMove.BACK
+                    ask(WindowAsk.SHOW_PAGES)
+                } else move = ScreenMove.HOME
+                arrangeFromPages = false
+            }
+            publish()
+            _screen.value
+        }
+        if (shown == Screen.SCRIPTS) host.refreshScripts()
+        if (shown == Screen.SETUP || shown == Screen.ONBOARDING) host.refreshSetup()
     }
 
-    /** Whether [closeScreen] goes to home: no page is waiting under the open one. */
-    fun closesToHome(): Boolean = synchronized(backStack) { backStack.isEmpty() }
+    /** Back on the open page. [lock] is held. */
+    private fun closePage() {
+        val closed = pages.removeAt(pages.size - 1)
+        if (pages.isEmpty()) {
+            // A category stays open only while a manager screen opened from it is on top, not after going home.
+            settingsCategory.value = null
+            stackNumber++
+            frontWindow = Window.HOME
+            move = ScreenMove.HOME
+            ask(WindowAsk.CLOSE_PAGES)
+        } else if (closed.fromHome) {
+            // Home opened it: home comes back, and the window waits behind it on the page below.
+            stackNumber++
+            frontWindow = Window.HOME
+            move = ScreenMove.BACK
+            ask(WindowAsk.SHOW_HOME)
+        } else move = ScreenMove.BACK
+    }
 
-    /** [way], or [ScreenMove.HOME] when [screen] is home. */
-    private fun moveTo(screen: Screen, way: ScreenMove) = if (screen == Screen.TERMINAL) ScreenMove.HOME else way
+    /**
+     * For Arrange widgets: whether its Back goes to the log (and it zooms into its page), not to the
+     * page that opened it.
+     */
+    fun closesToHome(): Boolean = synchronized(lock) { !(arrangeFromPages && pages.isNotEmpty()) }
+
+    /**
+     * A widget was placed from the picker: the picker closes and home shows Arrange widgets. The
+     * pages' window closes when the picker was its only page, and otherwise waits behind home.
+     */
+    fun widgetPlaced() {
+        host.clearNotice()
+        synchronized(lock) {
+            if (pages.lastOrNull()?.screen == Screen.WIDGET_PICKER) {
+                pages.removeAt(pages.size - 1)
+                stackNumber++
+                if (pages.isEmpty()) {
+                    settingsCategory.value = null
+                    ask(WindowAsk.CLOSE_PAGES)
+                } else ask(WindowAsk.SHOW_HOME)
+            }
+            // Opened from the log or a widgets page, Arrange widgets goes back there.
+            if (home != Screen.WIDGETS || pages.isEmpty()) arrangeFromPages = false
+            home = Screen.WIDGETS
+            frontWindow = Window.HOME
+            move = ScreenMove.OPEN
+            publish()
+        }
+    }
+
+    /** A Home press: home returns to the log. The pages' window keeps its pages, and its card. */
+    fun homeToLog() {
+        synchronized(lock) {
+            home = Screen.TERMINAL
+            arrangeFromPages = false
+            frontWindow = Window.HOME
+            publish()
+        }
+    }
+
+    /** Home's window is in front (it resumed): Home, Recents or the pages' window closing brought it. */
+    fun homeInFront() {
+        synchronized(lock) {
+            if (frontWindow == Window.HOME) return
+            frontWindow = Window.HOME
+            publish()
+        }
+    }
+
+    /** The pages' window is in front (it resumed): from Recents, or after navigation asked for it. */
+    fun pagesInFront() {
+        synchronized(lock) {
+            if (frontWindow == Window.PAGES || pages.isEmpty()) return
+            frontWindow = Window.PAGES
+            publish()
+        }
+    }
+
+    /** The pages' window closed by itself (Back on its first page, which Android handles). */
+    fun pagesClosed() {
+        synchronized(lock) {
+            if (pages.isEmpty()) return
+            clearPages()
+            arrangeFromPages = false
+            publish()
+        }
+        takeWindowAsk(WindowAsk.CLOSE_PAGES)
+        takeWindowAsk(WindowAsk.SHOW_HOME)
+    }
+
+    /** Whether the open page is the first on the pages' stack: Back there closes the window. */
+    fun onFirstPage(): Boolean = synchronized(lock) { pages.size <= 1 }
+
+    /**
+     * The pages' stack as words, for the window to keep when Android may stop the process: each
+     * page's name, with [FROM_HOME] after it when home opened it.
+     */
+    fun savedPages(): ArrayList<String> = synchronized(lock) {
+        pages.mapTo(ArrayList()) { it.screen.name + if (it.fromHome) FROM_HOME else "" }
+    }
+
+    /**
+     * Puts back the pages' stack that [savedPages] gave, when the window is built again in a new
+     * process. Nothing changes when the stack has pages already (the process lived on), or when
+     * [saved] names none. Returns whether it put them back.
+     */
+    fun restorePages(saved: List<String>): Boolean {
+        val entries = saved.mapNotNull { word ->
+            val fromHome = word.endsWith(FROM_HOME)
+            runCatching { Screen.valueOf(word.removeSuffix(FROM_HOME)) }.getOrNull()
+                ?.takeIf { it != Screen.TERMINAL && it != Screen.WIDGETS }
+                ?.let { Entry(it, fromHome) }
+        }
+        if (entries.isEmpty()) return false
+        synchronized(lock) {
+            if (pages.isNotEmpty()) return false
+            pages.addAll(entries)
+            stackNumber++
+            move = ScreenMove.HOME
+            publish()
+        }
+        return true
+    }
 
     /** The open Settings category page. It is kept while a manager screen opened from it is on top. */
     val settingsCategory = mutableStateOf<String?>(null)
+
+    /** Opens Settings on category [id] (the Assistant's settings). */
+    fun openSettingsCategory(id: String) {
+        openScreen(Screen.SETTINGS)
+        settingsCategory.value = id
+    }
 
     /** The custom theme that the theme builder edits. Null while it creates a new one. */
     val themeBuilderName = mutableStateOf<String?>(null)
@@ -139,6 +423,11 @@ class Navigation(private val host: Host) {
     fun openHeaderModule(module: String) {
         headerModule.value = module
         openScreen(Screen.HEADER_MODULE)
+    }
+
+    private companion object {
+        /** Marks a saved page that home opened ([savedPages]). */
+        const val FROM_HOME = "!"
     }
 }
 

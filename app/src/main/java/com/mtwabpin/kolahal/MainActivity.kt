@@ -1,24 +1,17 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -35,53 +28,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.apps.PackageEvents
 import com.mtwabpin.kolahal.calls.CallEvents
-import com.mtwabpin.kolahal.contacts.ContactPicker
 import com.mtwabpin.kolahal.control.WallpaperMatch
-import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.data.MaterialYou
-import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.UsageWatch
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.DeviceStatus
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.terminal.UiEvent
-import com.mtwabpin.kolahal.ui.CreateTextFile
-import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.HiddenBars
 import com.mtwabpin.kolahal.ui.HidesBars
-import com.mtwabpin.kolahal.ui.TextEditorActivity
+import com.mtwabpin.kolahal.ui.PagesActivity
+import com.mtwabpin.kolahal.ui.WindowAsks
 import com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity
 import com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity
-import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.hideBars
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
-import com.mtwabpin.kolahal.ui.home.LockAccessDialog
-import com.mtwabpin.kolahal.ui.home.NotificationAccessDialog
-import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
 import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
-import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
-import com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen
-import com.mtwabpin.kolahal.ui.scripts.ScriptLibraryScreen
-import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
-import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
-import com.mtwabpin.kolahal.ui.settings.HeaderPartsScreen
-import com.mtwabpin.kolahal.ui.settings.HomePagesScreen
-import com.mtwabpin.kolahal.ui.settings.ConfigOverHome
-import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
-import com.mtwabpin.kolahal.ui.settings.SetupScreen
-import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
-import com.mtwabpin.kolahal.ui.settings.ThemeBuilderScreen
-import com.mtwabpin.kolahal.ui.shaders.GetShadersScreen
+import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.theme.HomePage
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
@@ -94,146 +68,27 @@ import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
 import com.mtwabpin.kolahal.ui.widgets.LocalWidgetsShown
 import com.mtwabpin.kolahal.ui.widgets.WidgetPanel
 import com.mtwabpin.kolahal.ui.widgets.WidgetsStrip
-import com.mtwabpin.kolahal.ui.widgets.WidgetPickerScreen
-import com.mtwabpin.kolahal.ui.widgets.WidgetSettingsScreen
 import com.mtwabpin.kolahal.ui.widgets.WidgetsScreen
 import com.mtwabpin.kolahal.widgets.WidgetBinder
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.launch
-import androidx.core.net.toUri
 
+/**
+ * Home: the log, the widgets pages and the Assistant, and Arrange widgets ([Screen.WIDGETS]). Every
+ * other page opens in the pages' window ([PagesActivity]), which shares this window's view model
+ * ([SharedTerminal]).
+ */
 class MainActivity : ComponentActivity(), HidesBars {
-    private val vm: TerminalViewModel by viewModels()
+    private val vm: TerminalViewModel by lazy { SharedTerminal.of(this) }
 
     // Every sheet and dialog over home and the other screens hides what home hides (DialogBars).
     override val hiddenBars: HiddenBars get() = HiddenBars.of(vm.config[Keys.SCREEN_HIDE_BARS])
 
-    private val notificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            vm.onNotificationPermission(
-                it
-            )
-        }
-
-    private val contactsPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            vm.onContactsPermission(
-                it
-            )
-        }
-
-    private val contactPicker =
-        registerForActivityResult(ContactPicker) {
-            vm.onContactPicked(
-                it
-            )
-        }
-
-    private val calendarPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            vm.onCalendarPermission(
-                it
-            )
-        }
-
-    private val callLogPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            vm.onCallLogPermission(
-                it
-            )
-        }
-
-    private val pickFolder =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
-            vm.onScriptFolderPicked(
-                it
-            )
-        }
-
-    private val pickBackupFolder =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
-            vm.backupActions.onBackupFolderPicked(
-                it
-            )
-        }
-
-    private val exportBackup =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-            vm.backupActions.exportBackup(
-                it
-            )
-        }
-
-    private val importBackup =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-            vm.backupActions.importBackup(
-                it
-            )
-        }
-
-    private val fontPicker =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { vm.importFont(it) }
-
-    // File managers rarely set font MIME types correctly. importFont checks the name and header.
-    private fun launchFontPicker() =
-        fontPicker.launch(
-            arrayOf(
-                "font/ttf",
-                "font/otf",
-                "application/x-font-ttf",
-                "application/octet-stream",
-                "*/*"
-            )
-        )
-
-    // Many file managers label .lua / .js files as octet-stream or text. So accept any file and filter by name.
-    private val importScripts =
-        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-            vm.scriptActions.importScriptFiles(
-                it
-            )
-        }
-
-    private val exportScript =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
-            vm.scriptActions.finishExportScript(
-                it
-            )
-        }
-
-    // `edit`: the picked or new file opens in the text editor, which is a window of its own
-    // ([TextEditorActivity]). Any file may be picked: the editor refuses what isn't text.
-    private val pickTextFile =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-            it?.let { uri ->
-                TextEditorActivity.open(
-                    this,
-                    uri
-                )
-            }
-        }
-
-    private val newTextFile =
-        registerForActivityResult(CreateTextFile) {
-            it?.let { uri ->
-                TextEditorActivity.open(
-                    this,
-                    uri
-                )
-            }
-        }
-
-    /** Asks where to save [s], then saves it there ([com.mtwabpin.kolahal.terminal.ScriptActions.finishExportScript]). */
-    private fun exportScriptFile(s: Script) {
-        vm.scriptActions.beginExportScript(s)
-        exportScript.launch("${s.name}.${s.lang.ext}")
-    }
+    /** Pickers and permissions that home's screens ask for ([WindowAsks]). */
+    private val asks = WindowAsks(this, Navigation.Window.HOME) { vm }
 
     /** The add-a-widget flow (bind permission and configure activity). */
-    private val widgetBinder = WidgetBinder(this) { _ ->
-        if (vm.screen.value == Screen.WIDGET_PICKER) vm.closeScreen()
-        if (vm.screen.value != Screen.WIDGETS) vm.openScreen(Screen.WIDGETS)
-    }
+    private val widgetBinder = WidgetBinder(this) { _ -> vm.widgetPlaced() }
 
     override fun onStart() {
         super.onStart()
@@ -260,6 +115,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     override fun onDestroy() {
         // Release the widget views kept for a return to home, because this activity created them.
         WidgetHost.get(this).releaseViews(this)
+        SharedTerminal.release(this)
         super.onDestroy()
     }
 
@@ -277,6 +133,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         )
         super.onCreate(savedInstanceState)
         shownConfig = android.content.res.Configuration(resources.configuration)
+        asks.start()
         // A widget was being added when Android stopped the launcher. Its result is still coming.
         widgetBinder.restore(savedInstanceState)
         // Use a translucent surface from the start, so the phone's wallpaper can show behind home
@@ -288,13 +145,31 @@ class MainActivity : ComponentActivity(), HidesBars {
         Thread({ TermFonts.preload(applicationContext, Config.get(applicationContext)[Keys.FONT]) }, "font").start()
         followTheme()
         handleEvents()
+        followNavigation()
         setHomeContent()
-        if (savedInstanceState == null) openAsked(intent)
     }
 
-    /** The Feeds window's Settings starts home to open its Feeds tab ([GuiWindows.openFeedSettings]). */
-    private fun openAsked(intent: Intent) {
-        if (intent.action == GuiWindows.ACTION_FEED_SETTINGS) vm.openScreen(Screen.FEEDS)
+    /**
+     * Does what navigation asks of home's window ([Navigation.windowAsk]): it brings the pages' window
+     * up when a page opens from home, also while home is behind another app (a script's
+     * `launcher.run`). What is the pages' window's to do waits for it while it exists.
+     */
+    private fun followNavigation() {
+        lifecycleScope.launch {
+            vm.windowAsk.collect { ask ->
+                when (ask) {
+                    Navigation.WindowAsk.SHOW_PAGES -> if (vm.takeWindowAsk(ask)) runCatching { PagesActivity.open(this@MainActivity) }
+                    Navigation.WindowAsk.SHOW_HOME -> if (PagesActivity.alive == 0 && vm.takeWindowAsk(ask)) {
+                        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                            runCatching { startActivity(Intent(this@MainActivity, MainActivity::class.java)) }
+                        }
+                    }
+
+                    Navigation.WindowAsk.CLOSE_PAGES -> if (PagesActivity.alive == 0) vm.takeWindowAsk(ask)
+                    null -> Unit
+                }
+            }
+        }
     }
 
     /**
@@ -323,12 +198,10 @@ class MainActivity : ComponentActivity(), HidesBars {
     }
 
     /**
-     * Does what a screen asks for through `vm.events`: pickers and permissions, which need this
-     * activity.
+     * A run from the script editor's window can ask home for a question or a screen of its own while
+     * that window is in front. Home comes to the front for it: nobody would see it behind the window.
      */
     private fun handleEvents() {
-        // A run from the script editor's window can ask home for a question or a screen of its own while
-        // that window is in front. Home comes to the front for it: nobody would see it behind the window.
         lifecycleScope.launch {
             vm.asksForHome.collect { asks ->
                 if (asks && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
@@ -336,84 +209,32 @@ class MainActivity : ComponentActivity(), HidesBars {
                 }
             }
         }
-        lifecycleScope.launch {
-            vm.events.collect {
-                when (it) {
-                    UiEvent.RequestNotificationPermission -> requestNotifications()
-                    UiEvent.RequestContactsPermission -> contactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                    UiEvent.PickContact ->
-                        try {
-                            contactPicker.launch(Unit)
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            vm.onContactPickerMissing()
-                        }
-
-                    UiEvent.RequestCalendarPermission -> calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-                    UiEvent.RequestCallLogPermission -> callLogPermission.launch(Manifest.permission.READ_CALL_LOG)
-                    UiEvent.PickFont -> launchFontPicker()
-                    UiEvent.PickBackupFolder -> pickBackupFolder.launch(null)
-                    UiEvent.PickScriptFolder -> pickFolder.launch(null)
-                    UiEvent.ExportBackup -> exportBackup.launch(Backup.FILE_NAME)
-                    UiEvent.ImportBackup -> importBackup.launch(
-                        arrayOf(
-                            "application/json",
-                            "text/*",
-                            "application/octet-stream"
-                        )
-                    )
-
-                    UiEvent.ImportScripts -> importScripts.launch(arrayOf("*/*"))
-                    is UiEvent.ExportScript -> exportScriptFile(it.script)
-                    UiEvent.PickTextFile -> pickTextFile.launch(arrayOf("*/*"))
-                    is UiEvent.NewTextFile -> newTextFile.launch(it.name)
-                    is UiEvent.OpenTextFile -> TextEditorActivity.open(
-                        this@MainActivity,
-                        it.uri.toUri()
-                    )
-                    // Notes, Todo and Usage: each a window of its own, beside home (terminal/GuiScreens.kt).
-                    is UiEvent.OpenWindow -> GuiWindows.open(this@MainActivity, it.window, it.note)
-                    // The script and shader editors: a window of their own for each script and shader.
-                    is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(this@MainActivity, it.id, it.line)
-                    is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(this@MainActivity, it.name)
-                    // The terminal screen handles these: they are about its log, prompt and menu.
-                    UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick -> Unit
-                }
-            }
-        }
     }
 
     /**
-     * The window's content: home and the other screens, and the dialogs over them. The script and
-     * shader editors are windows of their own ([ScriptEditorActivity], [ShaderEditorActivity]).
+     * The window's content: home, Arrange widgets, and the dialogs over them. The pages ([PagesActivity])
+     * and the script and shader editors ([ScriptEditorActivity], [ShaderEditorActivity]) are windows of
+     * their own.
      */
     private fun setHomeContent() {
         setContent {
             KolahalTheme {
-                // GUI screens keep their state (filters, search, scroll) while another screen is in
-                // front. Going home resets them.
-                val saved = rememberSaveableStateHolder()
                 // A launcher never "goes back" from the home screen.
                 BackHandler { }
-                val screen by vm.screen.collectAsStateWithLifecycle()
-                LaunchedEffect(screen) {
-                    if (screen == Screen.TERMINAL) Screen.entries.forEach { saved.removeState(it.name) }
-                }
+                val screen by vm.homeScreen.collectAsStateWithLifecycle()
                 if (screen == Screen.TERMINAL) HomePager(vm) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                         TerminalScreen(vm)
                         // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
                         HomeScreenOverlay(vm)
                     }
-                } else com.mtwabpin.kolahal.ui.ScreenTransition(screen, move = { vm.screenMove }) { shown ->
-                    // Each screen keeps its state under its own name, also while it moves out.
-                    saved.SaveableStateProvider(shown.name) { ScreenPage(shown) }
-                    // A screen moving out still has its own Back handlers, and when the move goes back to
-                    // a screen still drawn (Settings → Arrange widgets, Back at once), the outgoing one's
-                    // are the newer ones: a second Back would close it again, from the wrong screen
-                    // (home instead of Settings' main page). So while it moves out it takes Back and does
-                    // nothing. Added only then, it is the newest handler; it goes with the screen once
-                    // the move ends, and the open screen's own handlers answer Back again.
-                    if (shown != screen) BackHandler { }
+                } else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    // Arrange widgets draws its own background, with the window showing through its pages
+                    // as it does through home's widgets pages. Adding a widget needs this activity.
+                    WidgetsScreen(
+                        vm,
+                        onSettings = { widgetBinder.reconfigure(it) },
+                        onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
                 }
                 // A widget's or a log line's form, over the widgets pages and the log alike, in either style.
                 if (screen == Screen.TERMINAL) com.mtwabpin.kolahal.ui.forms.FormHost(vm)
@@ -431,26 +252,9 @@ class MainActivity : ComponentActivity(), HidesBars {
                         onCopy = vm::copyFromReference,
                     )
                 }
-                // `allow read-notifications` from the prompt, Setup or the tour shows this dialog over whatever screen is open.
-                val askingNotifications by vm.notificationAccessAsk.collectAsStateWithLifecycle()
-                if (askingNotifications) NotificationAccessDialog(
-                    onAllow = { vm.answerNotificationAccess(true) },
-                    onDismiss = { vm.answerNotificationAccess(false) },
-                )
-                // `allow overlay` from the prompt, Setup or the tour, when Display over other apps isn't given.
-                val askingOverlay by vm.overlayAccessAsk.collectAsStateWithLifecycle()
-                if (askingOverlay) OverlayAccessDialog(
-                    onAllow = { vm.answerOverlayAccess(true) },
-                    onDismiss = { vm.answerOverlayAccess(false) },
-                )
-                // `allow lock` from the prompt, Setup, the tour or the line a lock leaves, while the service is off.
-                val askingLock by vm.lockAccessAsk.collectAsStateWithLifecycle()
-                if (askingLock) LockAccessDialog(
-                    onAllow = { vm.answerLockAccess(true) },
-                    onDismiss = { vm.answerLockAccess(false) },
-                )
-                // About this service, before a script's access: from a script's switch, an install, or `script on`.
-                com.mtwabpin.kolahal.ui.scripts.ServiceNoticeHost(vm, overHome = screen == Screen.TERMINAL)
+                // The access questions, while home is the window in front; the pages' window asks them itself.
+                val front by vm.front.collectAsStateWithLifecycle()
+                if (front == Navigation.Window.HOME) WindowQuestions(vm, overHome = screen == Screen.TERMINAL)
                 // A tap on an app whose profile is paused or locked, on any page of home: resume it and open the app?
                 val resuming by vm.resumeAsk.collectAsStateWithLifecycle()
                 resuming?.let { app ->
@@ -459,76 +263,6 @@ class MainActivity : ComponentActivity(), HidesBars {
                         onResume = { vm.answerResume(true) },
                         onDismiss = { vm.answerResume(false) })
                 }
-            }
-        }
-    }
-
-    /** One of the screens over home ([screen], not home itself), as [setHomeContent] shows it. */
-    @androidx.compose.runtime.Composable
-    private fun ScreenPage(screen: Screen) {
-        androidx.compose.foundation.layout.Box(
-            // Solid over the wallpaper too. Settings, Shaders and Config are the exceptions: they show home
-            // through them while you drag a look slider or hold the eye button. Arrange widgets draws its own, with the
-            // window showing through its pages as it does through home's widgets pages.
-            androidx.compose.ui.Modifier
-                .fillMaxSize()
-                .then(
-                    if (screen == Screen.SETTINGS || screen == Screen.SHADERS || screen == Screen.CONFIG || screen == Screen.WIDGETS) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.background(
-                        Term.bg
-                    ),
-                ),
-        ) {
-            when (screen) {
-                // A screen asks for a picker or a permission through vm.events ([handleEvents]). Only the
-                // widget screens get a callback, because adding a widget needs this activity.
-                Screen.SETTINGS -> SettingsOverHome(vm)
-                Screen.SCRIPTS -> ScriptsScreen(vm)
-                Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
-                Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(
-                    vm
-                )
-
-                Screen.SHADERS -> ShadersOverHome(vm)
-
-                Screen.GET_SHADERS -> GetShadersScreen(
-                    vm.shaderActions,
-                    vm.notice,
-                    open = vm::openScreen,
-                    onBack = vm::closeScreen
-                )
-
-                Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(
-                    vm
-                )
-
-                Screen.FEEDS -> FeedsScreen(vm)
-                Screen.SETUP -> SetupScreen(vm)
-                Screen.ONBOARDING -> OnboardingScreen(vm)
-                Screen.WIDGETS -> WidgetsScreen(
-                    vm,
-                    onSettings = { widgetBinder.reconfigure(it) },
-                    onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
-
-                Screen.WIDGET_PICKER -> WidgetPickerScreen(
-                    vm,
-                    onPick = { widgetBinder.add(it) })
-
-                Screen.WIDGET_SETTINGS -> WidgetSettingsScreen(vm)
-
-                Screen.THEME_BUILDER -> ThemeBuilderScreen(
-                    vm
-                )
-
-                Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
-                Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
-                Screen.HOME_PAGES -> HomePagesScreen(vm)
-                // `gui config`: every setting, with its controls.
-                Screen.CONFIG -> ConfigOverHome(vm)
-                // `gui alias`: your aliases, to add and edit.
-                Screen.ALIASES -> com.mtwabpin.kolahal.ui.settings.AliasesScreen(vm)
-                // Lab's picture composer (data/Lab.kt).
-                Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
-                Screen.TERMINAL -> Unit
             }
         }
     }
@@ -574,7 +308,6 @@ class MainActivity : ComponentActivity(), HidesBars {
             vm.closeSheets()
             if (press) vm.onHomePressed()
         }
-        openAsked(intent)
     }
 
     /** Whether home was stopped since it was last resumed: another app or Recents covered it. */
@@ -669,10 +402,6 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     /** The last wallpaper flag and page color set on the window ([applyTheme]). */
     private var windowLook: Pair<Boolean, Int>? = null
-
-    private fun requestNotifications() {
-        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
 }
 
 /**
@@ -923,8 +652,7 @@ private fun HomePages(
                     val entry = order.at(page)
                     if (BuildConfig.ASSISTANT && entry == HomeEntry.Assistant) {
                         com.mtwabpin.kolahal.ui.assistant.AssistantPage(vm.config, onSettings = {
-                            vm.settingsCategory.value = com.mtwabpin.kolahal.ui.settings.ASSISTANT_CATEGORY
-                            vm.openScreen(com.mtwabpin.kolahal.terminal.Screen.SETTINGS)
+                            vm.openSettingsCategory(com.mtwabpin.kolahal.ui.settings.ASSISTANT_CATEGORY)
                         })
                     } else if (entry == HomeEntry.Log) {
                         // The prompt and the header measure the screen's corners from where they are on this page,

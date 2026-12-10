@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:25]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.gesture
 
@@ -55,7 +55,7 @@ class LockAccessTest {
         assertEquals(1, Regex("""LockService\.settingsIntent\(\)""").findAll(requests).count())
         assertTrue(requests, "\"The screen lock is off\\nTap to turn it on\"" in requests)
         assertTrue(requests, "LogContext.RUN to \"allow lock\"" in requests)
-        val home = sourceFile("$base/MainActivity.kt").readText()
+        val home = sourceFile("$base/ui/home/WindowQuestions.kt").readText()
         assertTrue("if (askingLock) LockAccessDialog(" in home)
         assertTrue("onAllow = { vm.answerLockAccess(true) }" in home)
         assertTrue("onDismiss = { vm.answerLockAccess(false) }" in home)

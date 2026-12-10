@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
  * A window of Kolahal's own beside home, as a separate app's would be: the text editor
  * ([TextEditorActivity]), the script and shader editors ([com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity],
  * [com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity]) and the screens `gui` opens in a window
- * ([GuiWindows]: Notes, Todo, Usage, Feeds).
+ * ([GuiWindows]: Notes, Todo, Usage, Feeds), and the pages' window ([PagesActivity]: Settings and
+ * the other pages).
  *
  * Why windows of their own. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that is cleared
  * when you press Home and is kept out of Recents, so a page inside it is lost when you leave, and only
@@ -111,11 +112,14 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
     }
 
     /** The app's theme and font, as home applies them, on this window: its background and its bars. */
-    private fun applyTheme() {
+    protected fun applyTheme() {
         applyTermSettings(this, config, darkTheme(config, resources.configuration))
-        window.setBackgroundDrawable(Term.bg.toArgb().toDrawable())
+        window.setBackgroundDrawable(windowBackground().toDrawable())
         applyBars()
     }
+
+    /** The window's background color: the theme's. The pages' window clears it while home shows through. */
+    protected open fun windowBackground(): Int = Term.bg.toArgb()
 
     /** The bars' icons, dark on a light theme, and the bars that [hiddenBars] hides. */
     private fun applyBars() {

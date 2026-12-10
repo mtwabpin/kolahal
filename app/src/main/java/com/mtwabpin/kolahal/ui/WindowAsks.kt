@@ -1,0 +1,149 @@
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
+import androidx.core.os.bundleOf
+import androidx.lifecycle.lifecycleScope
+import com.mtwabpin.kolahal.contacts.ContactPicker
+import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.terminal.Navigation
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.UiEvent
+import com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity
+import com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity
+import kotlinx.coroutines.launch
+
+/**
+ * What the screens ask of a window through the view model's events (`vm.events`): Android's
+ * permission questions, the file and contact pickers, and the windows of their own (Notes, the
+ * editors). Home's window and the pages' window each have one; only the window in front
+ * ([TerminalViewModel.front]) answers an event, so one picker opens, over the window that asked,
+ * and its result comes back there.
+ *
+ * Make it while the activity is being constructed (the pickers must be registered before it
+ * starts), and call [start] in `onCreate`, after `super.onCreate`. [vm] is read only from then on.
+ */
+class WindowAsks(
+    private val activity: ComponentActivity,
+    private val window: Navigation.Window,
+    private val vm: () -> TerminalViewModel,
+) {
+    private val notificationPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onNotificationPermission(it) }
+
+    private val contactsPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onContactsPermission(it) }
+
+    private val contactPicker =
+        activity.registerForActivityResult(ContactPicker) { vm().onContactPicked(it) }
+
+    private val calendarPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onCalendarPermission(it) }
+
+    private val callLogPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onCallLogPermission(it) }
+
+    private val pickFolder =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm().onScriptFolderPicked(it) }
+
+    private val pickBackupFolder =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm().backupActions.onBackupFolderPicked(it) }
+
+    private val exportBackup =
+        activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { vm().backupActions.exportBackup(it) }
+
+    private val importBackup =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { vm().backupActions.importBackup(it) }
+
+    private val fontPicker =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { vm().importFont(it) }
+
+    // File managers rarely set font MIME types correctly. importFont checks the name and header.
+    private fun launchFontPicker() =
+        fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*"))
+
+    // Many file managers label .lua / .js files as octet-stream or text. So accept any file and filter by name.
+    private val importScripts =
+        activity.registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm().scriptActions.importScriptFiles(it) }
+
+    private val exportScript =
+        activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+            vm().scriptActions.finishExportScript(it)
+        }
+
+    // `edit`: the picked or new file opens in the text editor, which is a window of its own
+    // ([TextEditorActivity]). Any file may be picked: the editor refuses what isn't text.
+    private val pickTextFile =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> TextEditorActivity.open(activity, uri) } }
+
+    private val newTextFile =
+        activity.registerForActivityResult(CreateTextFile) { it?.let { uri -> TextEditorActivity.open(activity, uri) } }
+
+    /** Asks where to save [s], then saves it there ([com.mtwabpin.kolahal.terminal.ScriptActions.finishExportScript]). */
+    private fun exportScriptFile(s: Script) {
+        vm().scriptActions.beginExportScript(s)
+        exportScript.launch("${s.name}.${s.lang.ext}")
+    }
+
+    /**
+     * Keeps the script that waits for the "save as" picker in the window's saved state, so its export
+     * still happens when Android stopped the process meanwhile, and answers the events from now on.
+     */
+    fun start() {
+        val registry = activity.savedStateRegistry
+        registry.consumeRestoredStateForKey(KEY_EXPORT)?.let { saved ->
+            if (saved.containsKey(KEY_EXPORT)) vm().scriptActions.pendingExport = saved.getLong(KEY_EXPORT)
+        }
+        registry.registerSavedStateProvider(KEY_EXPORT) {
+            vm().scriptActions.pendingExport?.let { bundleOf(KEY_EXPORT to it) } ?: bundleOf()
+        }
+        activity.lifecycleScope.launch {
+            vm().events.collect { if (vm().front.value == window) handle(it) }
+        }
+    }
+
+    private fun handle(event: UiEvent) {
+        when (event) {
+            UiEvent.RequestNotificationPermission ->
+                if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+            UiEvent.RequestContactsPermission -> contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+            UiEvent.PickContact ->
+                try {
+                    contactPicker.launch(Unit)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    vm().onContactPickerMissing()
+                }
+
+            UiEvent.RequestCalendarPermission -> calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+            UiEvent.RequestCallLogPermission -> callLogPermission.launch(Manifest.permission.READ_CALL_LOG)
+            UiEvent.PickFont -> launchFontPicker()
+            UiEvent.PickBackupFolder -> pickBackupFolder.launch(null)
+            UiEvent.PickScriptFolder -> pickFolder.launch(null)
+            UiEvent.ExportBackup -> exportBackup.launch(Backup.FILE_NAME)
+            UiEvent.ImportBackup -> importBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+            UiEvent.ImportScripts -> importScripts.launch(arrayOf("*/*"))
+            is UiEvent.ExportScript -> exportScriptFile(event.script)
+            UiEvent.PickTextFile -> pickTextFile.launch(arrayOf("*/*"))
+            is UiEvent.NewTextFile -> newTextFile.launch(event.name)
+            is UiEvent.OpenTextFile -> TextEditorActivity.open(activity, event.uri.toUri())
+            // Notes, Todo and Usage: each a window of its own (terminal/GuiScreens.kt).
+            is UiEvent.OpenWindow -> GuiWindows.open(activity, event.window, event.note)
+            // The script and shader editors: a window of their own for each script and shader.
+            is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line)
+            is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)
+            // The terminal screen handles these: they are about its log, prompt and menu.
+            UiEvent.ScrollToBottom, UiEvent.FocusPrompt, UiEvent.HideKeyboard, UiEvent.ShowQuick -> Unit
+        }
+    }
+
+    private companion object {
+        const val KEY_EXPORT = "kolahal.pending_export"
+    }
+}

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -65,7 +65,6 @@ import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SearchWords
-import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -369,9 +368,8 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
         val picked: (Boolean, String) -> Unit = { placedNow, name ->
             if (placedNow) {
                 widgets.message("Added $name")
-                // As after an app's widget is bound: the picker closes and the Widgets screen shows it.
-                if (vm.screen.value == Screen.WIDGET_PICKER) vm.closeScreen()
-                if (vm.screen.value != Screen.WIDGETS) vm.openScreen(Screen.WIDGETS)
+                // As after an app's widget is bound: the picker closes and Arrange widgets shows it, on home.
+                vm.widgetPlaced()
             } else {
                 widgets.message(if (addingTo == null) "$name is already on the widgets page" else "$name is already on a widgets page")
             }

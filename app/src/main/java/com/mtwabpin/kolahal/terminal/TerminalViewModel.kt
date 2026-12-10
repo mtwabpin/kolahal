@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -820,6 +820,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private var exactAlarms: Boolean? = null
 
     fun onResume() {
+        // Home is in front again: from Home, Recents, or the pages' window closing over it.
+        navigation.homeInFront()
         // Housekeeping runs beside the command queue, not in it: an app opened right after returning
         // mustn't wait behind a trim or the scripts' schedule. Nor does the main thread wait for Android's answers.
         viewModelScope.launch(Dispatchers.IO) {
@@ -856,7 +858,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         }
         // log.fresh: after some time away, home starts clean. Then the page is read, once.
         session.onResume(viewModelScope)
-        if (screen.value == Screen.SETUP || screen.value == Screen.ONBOARDING) refreshSetup()
         refreshIsHome()
         unlockCounter.refresh()
         // Don't reload the app list here. It is kept, and installs, updates, removals, profiles and a
@@ -1670,11 +1671,70 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** A sideways swipe on tab [from]: to the tab beside it ([Navigation.swipeTab]). */
     fun swipeTab(from: Screen, next: Boolean) = navigation.swipeTab(from, next)
 
-    /** Back from a page: returns to the page it was opened from, or to the terminal. */
+    /** Back in the window in front: the page or screen it was opened from ([Navigation.closeScreen]). */
     fun closeScreen() = navigation.closeScreen()
 
-    /** Whether [closeScreen] goes to home ([Navigation.closesToHome]). */
+    /** For Arrange widgets: whether its Back goes to the log, not to the page that opened it ([Navigation.closesToHome]). */
     fun closesToHome(): Boolean = navigation.closesToHome()
+
+    /** Home's own screen: the log and its pages, or Arrange widgets ([Navigation.homeScreen]). */
+    val homeScreen: StateFlow<Screen> get() = navigation.homeScreen
+
+    /** The page the pages' window shows; null while it is closed ([Navigation.page]). */
+    val page: StateFlow<Navigation.Shown?> get() = navigation.page
+
+    /** The window in front: home's or the pages' ([Navigation.front]). */
+    val front: StateFlow<Navigation.Window> get() = navigation.front
+
+    /** What a window has to do now ([Navigation.windowAsk]). */
+    val windowAsk: StateFlow<Navigation.WindowAsk?> get() = navigation.windowAsk
+
+    /** Takes [ask] for the window that carries it out ([Navigation.takeWindowAsk]). */
+    fun takeWindowAsk(ask: Navigation.WindowAsk): Boolean = navigation.takeWindowAsk(ask)
+
+    /** Whether the open page is the pages' window's first: Back there closes the window ([Navigation.onFirstPage]). */
+    fun onFirstPage(): Boolean = navigation.onFirstPage()
+
+    /** The picker placed a widget: it closes, and home shows Arrange widgets ([Navigation.widgetPlaced]). */
+    fun widgetPlaced() = navigation.widgetPlaced()
+
+    /** Opens Settings on its category [id] ([Navigation.openSettingsCategory]). */
+    fun openSettingsCategory(id: String) = navigation.openSettingsCategory(id)
+
+    /** The pages' stack, for the window to keep ([Navigation.savedPages]). */
+    fun savedPages(): ArrayList<String> = navigation.savedPages()
+
+    /** Puts back the pages' stack in a new process ([Navigation.restorePages]). */
+    fun restorePages(saved: List<String>): Boolean = navigation.restorePages(saved)
+
+    private val _pagesShown = MutableStateFlow(false)
+
+    /** True while the pages' window is started (on screen). Its questions show there then. */
+    val pagesShown: StateFlow<Boolean> = _pagesShown.asStateFlow()
+
+    /** The pages' window started (true) or stopped. */
+    fun onPagesStarted(on: Boolean) {
+        _pagesShown.value = on
+    }
+
+    /**
+     * The pages' window resumed: it is in front. Setup and the tour check again what may have changed
+     * in Android's settings meanwhile, and the home-app check runs again for About.
+     */
+    fun onPagesResumed() {
+        navigation.pagesInFront()
+        val open = navigation.page.value?.screen
+        if (open == Screen.SETUP || open == Screen.ONBOARDING) refreshSetup()
+        refreshIsHome()
+    }
+
+    /** The pages' window paused: a look at home through a page ends, as on home ([onPause]). */
+    fun onPagesPaused() {
+        _peek.value = null
+    }
+
+    /** The pages' window closed by itself: Back on its first page ([Navigation.pagesClosed]). */
+    fun onPagesClosed() = navigation.pagesClosed()
 
     private val _setup = MutableStateFlow<List<SetupCheck>>(emptyList())
     val setupChecks: StateFlow<List<SetupCheck>> = _setup.asStateFlow()
@@ -1816,13 +1876,16 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * True while home has something to show that only home shows: one of its questions (the dialogs
      * above), or a script's own screen (`tty.screen`). A script run from the script editor's window can
      * ask for these while that window is in front (with `launcher.run`, or by drawing a screen), and
-     * MainActivity then comes to the front, or nobody would see them.
+     * MainActivity then comes to the front, or nobody would see them. The access questions don't
+     * bring home up while the pages' window is on screen: it shows them.
      */
     val asksForHome: kotlinx.coroutines.flow.Flow<Boolean>
         get() = combine(
-            notificationAccessAsk, overlayAccessAsk, lockAccessAsk, resumeAsk, ttyScreen,
-        ) { notifications, overlay, lock, resume, tty ->
-            notifications || overlay || lock || resume != null || tty?.startsWith(ScriptScreenRequests.PREFIX) == true
+            combine(notificationAccessAsk, overlayAccessAsk, lockAccessAsk) { a, b, c -> a || b || c },
+            resumeAsk, ttyScreen, _pagesShown,
+        ) { access, resume, tty, pages ->
+            // The pages' window asks the access questions itself while it is on screen (Setup, the tour).
+            access && !pages || resume != null || tty?.startsWith(ScriptScreenRequests.PREFIX) == true
         }.distinctUntilChanged()
     override fun requestCalendarPermission() = requests.requestCalendarPermission()
     fun onCalendarPermission(granted: Boolean) {
@@ -2005,18 +2068,21 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         else if (config[Keys.FOCUS_ON_HOME]) _events.tryEmit(UiEvent.FocusPrompt)
     }
 
-    /** Pressing Home while already home closes home's questions and resets the prompt. */
+    /**
+     * Pressing Home while already home closes home's questions and resets the prompt. The pages'
+     * window keeps its pages: its card in Recents returns to them.
+     */
     fun onHomePressed() {
         closeQuestions()
-        settingsCategory.value = null
         homePageShown = null
         // Home is laid out again only when it comes from another screen; then its widgets page starts at the top.
-        if (screen.value != Screen.TERMINAL) widgetsScroll.clear()
+        if (homeScreen.value != Screen.TERMINAL) widgetsScroll.clear()
         _ttyScreen.value = null
         _screenSaverOn.value = false
         _homePresses.value++
-        val fromOtherScreen = screen.value != Screen.TERMINAL
-        openScreen(Screen.TERMINAL) // Home always lands on the terminal and forgets the page stack
+        val fromOtherScreen = homeScreen.value != Screen.TERMINAL
+        _peek.value = null
+        navigation.homeToLog() // Home always lands on the terminal
         escape()
         // With the widgets page first, Home goes there. It has no prompt, so don't open the keyboard.
         val focus = config[Keys.FOCUS_ON_HOME] && !widgetsFirst()

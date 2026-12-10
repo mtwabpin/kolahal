@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -16,7 +16,7 @@ import com.mtwabpin.kolahal.ui.WindowActivity
  * it again shows it as it was, with the feed that was picked.
  * - Opened on one feed ([GuiWindows.EXTRA_FEED], from that feed's row on the Feeds tab), it picks
  *   that feed's chip, the first time or in the window that is open.
- * - Its Settings brings home to the front on the Feeds tab ([GuiWindows.openFeedSettings]).
+ * - Its Settings opens the pages' window on the Feeds tab ([GuiWindows.openFeedSettings]).
  */
 class FeedReaderActivity : WindowActivity() {
     /** The feed the last intent asked for. */

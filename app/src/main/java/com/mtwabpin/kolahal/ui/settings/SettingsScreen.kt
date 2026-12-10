@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,7 +111,7 @@ internal fun HomeUnder(vm: TerminalViewModel) {
             exit = fadeOut(tween(PEEK_FADE_MS)),
         ) {
             lastPeek[0]?.let { p ->
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().testTag("home-under")) {
                     // widgets.wallpaper affects the widgets page, so show that page instead of the terminal.
                     if (p.key == Keys.WIDGETS_WALLPAPER.key) WidgetPanel(vm)
                     else TerminalScreen(vm, preview = p)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,22 +8,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * How the open screen last changed ([Navigation.move]), which the transition between two screens
- * follows: open, back, another tab, or home.
+ * follows: open, back, another tab, or home. And which of the two windows shows what: home's (the log
+ * and Arrange widgets) and the pages' window, with its own stack and its card in Recents.
  */
 class NavigationTest {
-    private val navigation = Navigation(object : Navigation.Host {
+    private val host = object : Navigation.Host {
         override fun clearNotice() = Unit
         override fun clearPeek() = Unit
         override fun refreshSetup() = Unit
         override fun refreshScripts() = Unit
         override fun loadSharedScripts() = Unit
         override fun hasSharedSources() = true
-    })
+    }
+    private val navigation = Navigation(host)
 
     @Test
     fun aScreenOpenedFromAnotherGoesForward() {
@@ -55,6 +59,124 @@ class NavigationTest {
         // A screen opened from a tab goes forward again.
         navigation.openScreen(Screen.GET_SCRIPTS)
         assertEquals(ScreenMove.OPEN, navigation.move)
+    }
+
+    /** A page opened from home is the pages' window's first; one opened from a page goes on its stack. */
+    @Test
+    fun pagesHaveAWindowAndAStackOfTheirOwn() {
+        navigation.openScreen(Screen.SETTINGS)
+        assertEquals(Screen.SETTINGS, navigation.page.value?.screen)
+        assertEquals(Navigation.Window.PAGES, navigation.front.value)
+        assertEquals(Screen.TERMINAL, navigation.homeScreen.value)
+        assertEquals(Navigation.WindowAsk.SHOW_PAGES, navigation.windowAsk.value)
+        assertTrue(navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+        assertFalse("an ask is taken once", navigation.takeWindowAsk(Navigation.WindowAsk.SHOW_PAGES))
+        assertTrue(navigation.onFirstPage())
+        navigation.openScreen(Screen.CONFIG)
+        assertEquals(Screen.CONFIG, navigation.screen.value)
+        assertFalse(navigation.onFirstPage())
+        assertNull("in front already: nothing to bring up", navigation.windowAsk.value)
+        navigation.closeScreen()
+        assertEquals(Screen.SETTINGS, navigation.screen.value)
+        // Back on the first page closes the window.
+        navigation.closeScreen()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+        assertNull(navigation.page.value)
+        assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
+    }
+
+    /** Home leaves the pages as they are; a page opened from home starts the window's stack again. */
+    @Test
+    fun homeKeepsThePagesAndAPageFromHomeStartsAgain() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.settingsCategory.value = "look"
+        navigation.openScreen(Screen.SCRIPT_LIBRARY)
+        // The Home button.
+        navigation.homeToLog()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+        assertEquals(Screen.SCRIPT_LIBRARY, navigation.page.value?.screen)
+        assertEquals("look", navigation.settingsCategory.value)
+        // Back to the window from Recents: the same page.
+        navigation.pagesInFront()
+        assertEquals(Screen.SCRIPT_LIBRARY, navigation.screen.value)
+        navigation.homeInFront()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+        // `gui config` from home: the window comes up on Config alone, and Back closes it.
+        val before = navigation.page.value!!.stack
+        navigation.openScreen(Screen.CONFIG)
+        assertEquals(Screen.CONFIG, navigation.screen.value)
+        assertTrue("shown at once, not moved to", navigation.page.value!!.stack != before)
+        assertNull(navigation.settingsCategory.value)
+        assertEquals(listOf("CONFIG"), navigation.savedPages())
+        navigation.closeScreen()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+    }
+
+    /** Arrange widgets is home's: opened from a page, its Back brings that page back. */
+    @Test
+    fun arrangeWidgetsFromAPageReturnsToIt() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.openScreen(Screen.WIDGETS)
+        assertEquals(Screen.WIDGETS, navigation.homeScreen.value)
+        assertEquals(Navigation.Window.HOME, navigation.front.value)
+        assertEquals(Navigation.WindowAsk.SHOW_HOME, navigation.windowAsk.value)
+        assertEquals("the window waits behind home", Screen.SETTINGS, navigation.page.value?.screen)
+        assertFalse(navigation.closesToHome())
+        // The picker from there goes on the window's stack, and its Back returns to Arrange widgets.
+        navigation.openScreen(Screen.WIDGET_PICKER)
+        assertEquals(Screen.WIDGET_PICKER, navigation.screen.value)
+        assertEquals(listOf("SETTINGS", "WIDGET_PICKER!"), navigation.savedPages())
+        navigation.closeScreen()
+        assertEquals(Screen.WIDGETS, navigation.screen.value)
+        assertEquals(Navigation.WindowAsk.SHOW_HOME, navigation.windowAsk.value)
+        navigation.closeScreen()
+        assertEquals(Screen.SETTINGS, navigation.screen.value)
+        assertEquals(Navigation.WindowAsk.SHOW_PAGES, navigation.windowAsk.value)
+        assertEquals(Screen.TERMINAL, navigation.homeScreen.value)
+    }
+
+    /** Arrange widgets from home goes back to home's page; a widget placed from the picker shows there. */
+    @Test
+    fun aWidgetPlacedShowsInArrangeWidgets() {
+        navigation.openScreen(Screen.WIDGET_PICKER)
+        assertTrue(navigation.closesToHome())
+        navigation.widgetPlaced()
+        assertEquals(Screen.WIDGETS, navigation.screen.value)
+        assertNull("the picker was the window's only page", navigation.page.value)
+        assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
+        assertTrue(navigation.closesToHome())
+        navigation.closeScreen()
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+    }
+
+    /** The tour's Try one goes to the log: the window closes. */
+    @Test
+    fun theLogFromAPageClosesTheWindow() {
+        navigation.openScreen(Screen.ONBOARDING)
+        navigation.openScreen(Screen.TERMINAL)
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
+        assertNull(navigation.page.value)
+        assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
+    }
+
+    /** Built again in a new process, the window opens on the pages it had; one closed by Android has none. */
+    @Test
+    fun thePagesComeBackInANewProcess() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.openScreen(Screen.WIDGETS)
+        navigation.openScreen(Screen.WIDGET_SETTINGS)
+        val saved = navigation.savedPages()
+        val again = Navigation(host)
+        assertTrue(again.restorePages(saved))
+        assertEquals(Screen.WIDGET_SETTINGS, again.page.value?.screen)
+        assertEquals(Screen.TERMINAL, again.screen.value)
+        again.pagesInFront()
+        assertEquals(Screen.WIDGET_SETTINGS, again.screen.value)
+        assertFalse("pages there already stay", again.restorePages(listOf("FEEDS")))
+        assertFalse(Navigation(host).restorePages(listOf("TERMINAL", "NO_SUCH_PAGE")))
+        again.pagesClosed()
+        assertNull(again.page.value)
+        assertEquals(Screen.TERMINAL, again.screen.value)
     }
 
     /** The tab beside each tab, both ways, in the bar's order; nothing past either end, and nothing for a screen that is no tab. */

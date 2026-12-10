@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -304,7 +304,7 @@ class ShaderOverAppsTest {
         // `allow overlay` asks first while the access isn't given.
         val allow = sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/AllowCommands.kt").readText()
         assertTrue("else ui.askOverlayAccess()" in allow)
-        val home = sourceFile("src/main/java/com/mtwabpin/kolahal/MainActivity.kt").readText()
+        val home = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/home/WindowQuestions.kt").readText()
         assertTrue("if (askingOverlay) OverlayAccessDialog(" in home)
     }
 }

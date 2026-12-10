@@ -179,6 +179,23 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
+        <!-- The pages' window: Settings, Plugins, Shaders, Feeds, `gui config`, the tour, Setup and the other
+             pages that aren't home's (ui/PagesActivity.kt). Home keeps the log, the widgets pages, the
+             Assistant and Arrange widgets.
+             - taskAffinity: a task of its own, with one card in Recents, named Kolahal.
+             - singleTask: one window. Opening a page from home brings it back on that page.
+             - autoRemoveFromRecents: Back on its first page closes it, card and all.
+             - configChanges and windowSoftInputMode as home's, where these pages were before. -->
+        <activity
+            android:name=".ui.PagesActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:taskAffinity="${applicationId}.pages"
+            android:launchMode="singleTask"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+
         <!-- The script editor and the shader editor: a window of their own for each script and each shader,
              as the text editor has for each file, not a page of the launcher's task
              (ui/editor/ScriptEditorActivity.kt, ui/editor/ShaderEditorActivity.kt).
