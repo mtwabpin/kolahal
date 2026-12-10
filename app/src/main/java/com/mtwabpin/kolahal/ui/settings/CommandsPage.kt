@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// LAST_UPDATED: [2026-12-10 Thu 19:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -149,7 +149,7 @@ private fun CommandSwitch(
         )
         }
     }
-    val also = spec.aka
+    val also = spec.aka - CommandCatalog.FORMER_NAMES
     Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
             colors = segColors(),

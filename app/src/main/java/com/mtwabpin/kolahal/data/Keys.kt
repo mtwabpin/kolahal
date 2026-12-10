@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 19:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -710,7 +710,7 @@ object Keys {
     val LOG_GUTTER = ConfigKey.Bool(
         "log.gutter",
         true,
-        "Thin color bar at the left of each log line: the accent color for commands, script color for background output, red for errors"
+        "Thin color bar at the left of each log line: the accent color for commands, the plugin color for background output, red for errors"
     )
     val DATA_PLAN = ConfigKey.Num(
         "data.plan",

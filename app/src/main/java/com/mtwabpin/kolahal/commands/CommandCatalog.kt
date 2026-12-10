@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 19:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -965,6 +965,12 @@ object CommandCatalog {
 
     /** Names that a script or an alias can't use: the command names and their synonyms. */
     val RESERVED_NAMES: Set<String> = COMMAND_NAMES + SYNONYMS.keys
+
+    /**
+     * Synonyms that are a command's name from before: typed in full they still run, but no list shows them.
+     * Scripts became plugins on 10 December 2026.
+     */
+    val FORMER_NAMES: Set<String> = setOf("script", "scripts")
 
     /**
      * `update`: the full build checks GitHub's releases, a build that doesn't update itself ([selfUpdate] false,
