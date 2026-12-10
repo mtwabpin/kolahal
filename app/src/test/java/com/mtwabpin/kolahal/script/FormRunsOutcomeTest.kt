@@ -1,11 +1,15 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.UUID
 
 /** What a form's run answers its sheet, from its work's output ([FormRuns.outcomeOf]), and what the run gets. */
 class FormRunsOutcomeTest {
@@ -16,6 +20,25 @@ class FormRunsOutcomeTest {
         assertEquals(FormRuns.Outcome.Refused("No room", null), FormRuns.outcomeOf("No room", null, null, false))
         assertEquals(FormRuns.Outcome.Failed("bad value"), FormRuns.outcomeOf("Already taken", "what", "bad value", true))
         assertEquals(FormRuns.Outcome.Failed(FormRuns.DID_NOT_RUN), FormRuns.outcomeOf(null, null, null, workFailed = true))
+    }
+
+    /** Only a run that refused nothing marks a log line's button done; the wait running out doesn't. */
+    @Test
+    fun onlyARunThatRefusedNothingCounts() {
+        assertTrue(FormRuns.counts(FormRuns.Outcome.Done))
+        assertFalse(FormRuns.counts(FormRuns.Outcome.Late(UUID.randomUUID())))
+        assertFalse(FormRuns.counts(FormRuns.Outcome.Refused("Already taken", "what")))
+        assertFalse(FormRuns.counts(FormRuns.Outcome.Failed("bad value")))
+        assertFalse(FormRuns.counts(FormRuns.Outcome.NotRun("shop is off")))
+    }
+
+    /** A refusal no sheet can show is logged with a hint under it; a failure logs its own line. */
+    @Test
+    fun aRefusalWithoutItsSheetIsLogged() {
+        assertEquals("Already taken\n${FormRuns.NOT_SAVED}", FormRuns.lost(FormRuns.Outcome.Refused("Already taken", "what")))
+        assertNull(FormRuns.lost(FormRuns.Outcome.Done))
+        assertNull(FormRuns.lost(FormRuns.Outcome.Failed("bad value")))
+        assertNull(FormRuns.lost(FormRuns.Outcome.Late(UUID.randomUUID())))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.util.Locale
+import java.util.UUID
 
 /**
  * A form's sheet apart from drawing it ([FormFill], [FormDays], [FormTimes]): when a field says what
@@ -75,7 +76,7 @@ class FormFillTest {
     fun doneAndLateClose() {
         val saving = fill().set("what", "x").saving()
         assertNull(saving.answered(FormRuns.Outcome.Done))
-        assertNull(saving.answered(FormRuns.Outcome.Late))
+        assertNull(saving.answered(FormRuns.Outcome.Late(UUID.randomUUID())))
     }
 
     /** The script refused a field: its message is under that field, the values stay, Save is on again. */

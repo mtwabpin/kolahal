@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:14]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1078,7 +1078,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         if (entry.ctx.values[LogContext.ACTION_DONE] != null) return
         val (label, args) = LogContext.actionsOf(entry.ctx).getOrNull(index) ?: return
         // A button with a form opens its sheet over the log. The script runs on Save, with the values,
-        // and the line then shows the button as done, as after a tap.
+        // and the line then shows the button as done, as after a tap, once a run ends without a refusal.
         val button = LogContext.buttonsOf(entry.ctx).getOrNull(index)
         val form = button?.form
         if (form != null) {
@@ -1510,16 +1510,32 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /**
      * Runs [request]'s script with the form's [values], off the main thread, and waits for its
-     * answer ([FormRuns.run]). A run that ended, or that goes on past the sheet's wait, counts as run.
-     * The run is the view model's, not the sheet's: a sheet closed while it waits doesn't stop it.
+     * answer ([FormRuns.run]). The run is the view model's, not the sheet's: a sheet closed while it
+     * waits doesn't stop it. A run that goes on past the sheet's wait is waited for here until it
+     * ends. Only a run that refused nothing counts as run ([FormRuns.counts]), so a log line's button
+     * stays for another try. A refusal that no open sheet can show is an error line in the log
+     * ([formLost]).
      */
     suspend fun runForm(request: FormRequest, values: Map<String, Any>): FormRuns.Outcome {
         val ran = formRan
         return viewModelScope.async(Dispatchers.IO) {
-            FormRuns.run(context, request, values).also {
-                if (it == FormRuns.Outcome.Done || it == FormRuns.Outcome.Late) ran?.invoke()
+            FormRuns.run(context, request, values).also { outcome ->
+                if (outcome is FormRuns.Outcome.Late) viewModelScope.launch(Dispatchers.IO) {
+                    val end = FormRuns.finished(context, outcome.work)
+                    if (FormRuns.counts(end)) ran?.invoke()
+                    formLost(request, end)
+                } else {
+                    if (FormRuns.counts(outcome)) ran?.invoke()
+                    if (_form.value !== request) formLost(request, outcome)
+                }
             }
         }.await()
+    }
+
+    /** Logs what [request]'s run answered when its sheet is gone ([FormRuns.lost]), as the script's error line. */
+    private fun formLost(request: FormRequest, outcome: FormRuns.Outcome) {
+        val text = FormRuns.lost(outcome) ?: return
+        logs.add(LogKind.ERROR, text, request.script, LogContext.of(LogContext.SCRIPT to request.script))
     }
 
     /**

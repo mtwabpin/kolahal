@@ -208,7 +208,10 @@ if not found then return form.error("No such repository", "repo") end
    the rest.
 6. If the run takes more than 10 seconds (a slow network), the sheet closes and the run goes on.
    The card and the log show its result, as for a tap.
-7. Back, or a tap above the sheet, closes it and runs nothing.
+7. Back, or a tap above the sheet, closes it and runs nothing. After Save, the run goes on.
+8. A `form.error` that comes once the sheet has closed (after 10 seconds, or after Back) is an
+   error line in the log, with "The form's values weren't saved" under it. A log line's button
+   then stays, so you can try again.
 
 The values reach only this script, as typed arguments do. A form's run isn't held by the 2-second
 gate of taps: the sheet can't be saved twice.

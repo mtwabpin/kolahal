@@ -766,7 +766,8 @@ log(
 - Once tapped, the line shows that button alone, with a ✓, so it can't run twice.
 - If the script is switched off, a tap says so instead of running it.
 - A button written `{ label = …, args = …, form = … }` opens a sheet with the
-  [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`.
+  [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`. It shows as
+  done once a run ends without `form.error`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">

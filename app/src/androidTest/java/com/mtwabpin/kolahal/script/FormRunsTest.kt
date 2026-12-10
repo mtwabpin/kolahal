@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -96,6 +97,16 @@ class FormRunsTest {
         )
         assertEquals(FormRuns.Outcome.Done, run("$name-js", mapOf("what" to "milk", "count" to 2L, "urgent" to true)))
         assertTrue(added().toString(), "added milk number true" in added())
+    }
+
+    /** A run the sheet stopped waiting for still answers: its refusal comes once its work ends. */
+    @Test
+    fun aLateRunStillAnswers() {
+        scripts.create(name, ScriptLang.LUA, lua)
+        val late = runBlocking { FormRuns.run(context, request(name), mapOf("what" to "taken", "urgent" to false), timeoutMs = 0) }
+        assertTrue(late.toString(), late is FormRuns.Outcome.Late)
+        val end = runBlocking { withTimeout(30_000) { FormRuns.finished(context, (late as FormRuns.Outcome.Late).work) } }
+        assertEquals(FormRuns.Outcome.Refused("Already taken", "what"), end)
     }
 
     /** A run that fails says the error's first line, without the script's name. */

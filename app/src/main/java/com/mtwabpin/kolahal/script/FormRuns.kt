@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 
 /**
  * A form the user opened and has not saved yet: from an action on a widget (a card's tap, a row's,
@@ -57,8 +58,11 @@ object FormRuns {
         /** The run failed: the sheet stays and says "Failed: [line]", the error's first line. */
         data class Failed(val line: String) : Outcome
 
-        /** The run took longer than the sheet waits ([TIMEOUT_MS]): the sheet closes, and the run goes on. */
-        data object Late : Outcome
+        /**
+         * The run took longer than the sheet waits ([TIMEOUT_MS]): the sheet closes, and the run goes
+         * on. [work] is its work, whose answer [finished] waits for.
+         */
+        data class Late(val work: UUID) : Outcome
 
         /** The script is gone or switched off: the sheet says [message] ("health is off"), and nothing ran. */
         data class NotRun(val message: String) : Outcome
@@ -96,12 +100,23 @@ object FormRuns {
             ScriptScheduler.runForm(context, script, words(request.args), event(request, values))
         }
         var ended = false
-        val info = withTimeoutOrNull(timeoutMs) {
-            WorkManager.getInstance(context).getWorkInfoByIdFlow(id)
-                .first { it == null || it.state.isFinished }
-                .also { ended = true }
-        }
-        if (!ended) return Outcome.Late
+        val info = withTimeoutOrNull(timeoutMs) { end(context, id).also { ended = true } }
+        if (!ended) return Outcome.Late(id)
+        return answer(info)
+    }
+
+    /**
+     * The answer of a form's run whose sheet stopped waiting ([Outcome.Late]), once its [work] has
+     * ended, however long that takes.
+     */
+    suspend fun finished(context: Context, work: UUID): Outcome = answer(end(context, work))
+
+    /** The work [id] once it has ended, or null when WorkManager has no such work. */
+    private suspend fun end(context: Context, id: UUID): WorkInfo? =
+        WorkManager.getInstance(context).getWorkInfoByIdFlow(id).first { it == null || it.state.isFinished }
+
+    /** What the ended work [info] answered ([outcomeOf]). */
+    private fun answer(info: WorkInfo?): Outcome {
         val out = info?.outputData
         return outcomeOf(
             refused = out?.getString(OUT_REFUSED),
@@ -129,6 +144,19 @@ object FormRuns {
         workFailed -> Outcome.Failed(DID_NOT_RUN)
         else -> Outcome.Done
     }
+
+    /** Whether a log line's button counts as done after [outcome]: only after a run that refused nothing. */
+    fun counts(outcome: Outcome): Boolean = outcome == Outcome.Done
+
+    /** The hint under a refusal that the log shows because its sheet had closed ([lost]). */
+    const val NOT_SAVED = "The form's values weren't saved"
+
+    /**
+     * What the log says of a run's [outcome] when its sheet is no longer open to say it (closed by
+     * Back or Home, or past the wait): a refusal, with [NOT_SAVED] under it, as the person would
+     * otherwise never see it. Null for any other outcome: a failed run logs its own error line.
+     */
+    fun lost(outcome: Outcome): String? = (outcome as? Outcome.Refused)?.let { "${it.message}\n$NOT_SAVED" }
 
     /** The first line of the error line [text] of the script [name], without the name in front: "bad value". */
     internal fun failedLine(text: String, name: String): String {

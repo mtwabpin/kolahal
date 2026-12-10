@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -68,7 +68,7 @@ internal data class FormFill(
      * the form doesn't have shows under the title.
      */
     fun answered(outcome: FormRuns.Outcome): FormFill? = when (outcome) {
-        FormRuns.Outcome.Done, FormRuns.Outcome.Late -> null
+        FormRuns.Outcome.Done, is FormRuns.Outcome.Late -> null
         is FormRuns.Outcome.Refused -> {
             val field = outcome.field?.takeIf { name -> form.fields.any { it.name == name } }
             if (field != null) copy(running = false, said = said + (field to outcome.message), top = null)
