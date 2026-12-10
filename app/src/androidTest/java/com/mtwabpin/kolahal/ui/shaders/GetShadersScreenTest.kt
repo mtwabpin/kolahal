@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-10 Thu 20:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -181,6 +181,7 @@ class GetShadersScreenTest {
         compose.waitForText("gz-glow.agsl · v1.0 · by ann")
         compose.onNodeWithText("License: MIT").assertExists()
         compose.onNodeWithText("Tags: soft, light").assertExists()
+        compose.onNodeWithText("Show code").performScrollTo().performClick()
         compose.waitForText(code)
         assertNull(Shaders.own(app, glow.name))
         tapWhenEnabled("Install")

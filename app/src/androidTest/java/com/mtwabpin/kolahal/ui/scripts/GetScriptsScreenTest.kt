@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 20:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -446,7 +446,8 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Runs: command").assertExists()
         compose.onNodeWithText("Uses: nothing private").assertExists()
         compose.onNodeWithText("Tags: sea, weather").assertExists()
-        // The code is read for the sheet: once it's there, Install can be tapped.
+        // The code is read for the sheet, behind Show code: once it's there, Install can be tapped.
+        compose.onNodeWithText("Show code").performScrollTo().performClick()
         compose.waitForText(tide.code)
         compose.onNodeWithText(tide.code).performScrollTo().assertExists()
         compose.onNodeWithText("Install").performScrollTo().assertIsEnabled()
