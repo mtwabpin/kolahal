@@ -589,12 +589,12 @@ object CommandCatalog {
             short = "Kolahal settings",
             aka = listOf("prefs")
         ),
-        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, usage, feeds, totp and config only this
+        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, usage, feeds, totp, config and alias only this
         // way, the others as their plain word does. GuiScreensTest checks the names here.
         CommandSpec(
             "gui",
             "gui [<name>]",
-            "Open a Kolahal screen: notes, todo, usage, feeds, totp (or 2fa) and config, or settings, scripts, shaders, widgets, setup and tour (their own commands open these too)",
+            "Open a Kolahal screen: notes, todo, usage, feeds, totp (or 2fa), config and alias, or settings, scripts, shaders, widgets, setup and tour (their own commands open these too)",
             short = "Open a GUI screen",
             args = "<name>",
             uses = listOf(
@@ -605,6 +605,7 @@ object CommandCatalog {
                 "gui feeds" to "every feed's items together, newest first",
                 "gui totp" to "2FA codes, behind the phone's unlock (gui 2fa too)",
                 "gui config" to "every setting, with its controls",
+                "gui alias" to "your aliases, to add and edit",
                 "gui scripts" to "the Script manager, the same as scripts",
             ),
             sensitive = true,

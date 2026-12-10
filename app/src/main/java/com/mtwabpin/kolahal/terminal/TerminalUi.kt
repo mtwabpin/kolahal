@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.data.Script
  * Full-screen GUI pages of home, other than the terminal. The script editor is separate. The screens
  * that only the `gui` command opens are windows of their own instead ([GuiWindow], [GuiScreens]).
  */
-enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG }
+enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES }
 
 /**
  * Operations that only the UI can do. The processor cannot do them from an application context.

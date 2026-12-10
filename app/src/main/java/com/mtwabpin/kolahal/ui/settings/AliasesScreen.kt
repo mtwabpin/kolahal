@@ -1,0 +1,283 @@
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.terminal.AliasEditing
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.segColors
+import com.mtwabpin.kolahal.ui.theme.segShapes
+
+/** The code font, for names and expansions. */
+private val Mono = TextStyle(fontFamily = FontFamily.Monospace)
+
+/**
+ * `gui alias`: your aliases, A–Z, to add and edit, by the rules of the `alias` command.
+ * - Each row: the name and what it stands for, in the code font (quoted when it starts or ends with a
+ *   space), the Aggressive switch, and Remove, with Undo. A tap on the row edits it.
+ * - Add alias, at the bottom, opens the same box as Edit ([AliasDialog]).
+ */
+@Composable
+internal fun AliasesScreen(vm: TerminalViewModel) {
+    BackHandler { vm.closeScreen() }
+    val editing = vm.aliasEditing
+    val version by vm.appPrefsVersion.collectAsStateWithLifecycle()
+    val rows = remember(version) { editing.rows() }
+    // The alias being edited, by name; "" for a new one; null while the box is closed.
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val undo = undoMessage(rememberCoroutineScope(), snackbar)
+    GuiTheme {
+        GuiListPage(
+            title = { Text("Aliases") },
+            subtitle = null,
+            onBack = vm::closeScreen,
+            snackbar = snackbar,
+            floatingActionButton = {
+                SmallExtendedFloatingActionButton(
+                    onClick = { open = "" },
+                    icon = { Icon(painterResource(R.drawable.ic_add), "Add alias") },
+                    text = { Text("Add alias") },
+                    modifier = Modifier.testTag("alias-add"),
+                )
+            },
+        ) {
+            if (rows.isEmpty()) item(key = "empty") {
+                EmptyNote(
+                    "An alias is a short name for a command you type often. With m for open maps, " +
+                            "typing m and a space at the start of the line gives open maps.",
+                )
+            }
+            itemsIndexed(rows, key = { _, r -> r.name }) { i, row ->
+                AliasRow(
+                    row, i, rows.size,
+                    onEdit = { open = row.name },
+                    onAggressive = { editing.setAggressive(row, it) },
+                    onRemove = {
+                        editing.remove(row)
+                        undo("Removed ${row.name}") { editing.restore(row) }
+                    },
+                )
+            }
+            item(key = "about") {
+                PageHint(
+                    "An aggressive alias becomes what it stands for as soon as its name is typed at the start of the " +
+                            "line, so nothing else starting with that name can be typed. Terminal: alias · " +
+                            "alias <name> = <command> [--aggressive] · unalias <name>",
+                )
+            }
+        }
+        open?.let { name ->
+            AliasDialog(
+                editing,
+                rows.firstOrNull { it.name == name },
+                onDismiss = { open = null },
+                onSave = { define ->
+                    editing.save(define, name.ifEmpty { null })
+                    open = null
+                },
+            )
+        }
+    }
+}
+
+/** One alias: the name over what it stands for, the Aggressive switch and Remove. A tap edits it. */
+@Composable
+private fun AliasRow(
+    row: AliasEditing.Row,
+    index: Int,
+    count: Int,
+    onEdit: () -> Unit,
+    onAggressive: (Boolean) -> Unit,
+    onRemove: () -> Unit,
+) {
+    SegmentedListItem(
+        onClick = onEdit,
+        shapes = segShapes(index, count),
+        colors = segColors(),
+        supportingContent = {
+            Text(
+                Aliases.quotedIfSpaced(row.expansion),
+                style = MaterialTheme.typography.bodyMedium.merge(Mono),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Switch(
+                        checked = row.aggressive,
+                        onCheckedChange = onAggressive,
+                        modifier = Modifier.testTag("alias-aggressive-${row.name}"),
+                    )
+                    Text(
+                        "Aggressive",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LabeledIconButton(R.drawable.ic_delete, "Remove", onClick = onRemove)
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("alias-${row.name}"),
+    ) { Text(row.name, style = MaterialTheme.typography.bodyLarge.merge(Mono)) }
+}
+
+/**
+ * Add alias, or Edit alias for [row]: the name, the expansion and the Aggressive switch. Save is
+ * there once the alias would be accepted by `alias` ([AliasEditing.check]); otherwise the field
+ * says why. The expansion is kept exactly as typed, spaces too.
+ */
+@Composable
+private fun AliasDialog(
+    editing: AliasEditing,
+    row: AliasEditing.Row?,
+    onDismiss: () -> Unit,
+    onSave: (Aliases.Request.Define) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(row?.name.orEmpty()) }
+    var expansion by rememberSaveable { mutableStateOf(row?.expansion.orEmpty()) }
+    var aggressive by rememberSaveable { mutableStateOf(row?.aggressive ?: false) }
+    val request = remember(name, expansion, aggressive) { editing.check(name, expansion, aggressive, row?.name) }
+    val define = request as? Aliases.Request.Define
+    // Nothing typed yet isn't a mistake; a name taken by another alias is said, not refused, as `alias` does.
+    val problem = editing.problem(request).takeIf { name.isNotBlank() && (expansion.isNotEmpty() || request !is Aliases.Request.Usage) }
+    val replaces = define != null && define.name != row?.name && editing.exists(define.name)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ic_shortcut), null) },
+        title = { DialogBars(); Text(if (row == null) "Add alias" else "Edit alias") },
+        text = {
+            Column {
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    placeholder = { Text("m", style = Mono) },
+                    textStyle = MaterialTheme.typography.bodyLarge.merge(Mono),
+                    singleLine = true,
+                    isError = problem != null && request !is Aliases.Request.Loop,
+                    supportingText = {
+                        Text(
+                            when {
+                                problem != null && request !is Aliases.Request.Loop -> problem
+                                replaces -> "Replaces your alias ${define?.name}"
+                                else -> "Typed at the start of the line"
+                            },
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("alias-name"),
+                )
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = fieldColors(),
+                    value = expansion,
+                    onValueChange = { expansion = it },
+                    label = { Text("Expansion") },
+                    placeholder = { Text("open maps", style = Mono) },
+                    textStyle = MaterialTheme.typography.bodyLarge.merge(Mono),
+                    singleLine = true,
+                    isError = request is Aliases.Request.Loop,
+                    supportingText = {
+                        Text(
+                            when {
+                                request is Aliases.Request.Loop -> problem.orEmpty()
+                                aggressive -> "A trailing space stays. End with RET to press Enter as well"
+                                else -> "A trailing space stays"
+                            },
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("alias-expansion"),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Aggressive", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Expands as soon as the name is typed",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = aggressive,
+                        onCheckedChange = { aggressive = it },
+                        modifier = Modifier.testTag("alias-dialog-aggressive"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                shapes = ButtonDefaults.shapes(),
+                enabled = define != null,
+                onClick = { define?.let(onSave) },
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(
+                shapes = ButtonDefaults.shapes(),
+                onClick = onDismiss,
+            ) { Text("Cancel") }
+        },
+    )
+}

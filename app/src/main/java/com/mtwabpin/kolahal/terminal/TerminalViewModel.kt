@@ -318,6 +318,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Goes up by one when aliases, hidden apps or labels change. */
     val appPrefsVersion: StateFlow<Int> get() = appPrefs.version
 
+    /** Your aliases, for `gui alias`. */
+    val aliasEditing = AliasEditing(app)
+
     /** Every stored `status(text, opts)` line, by script name. */
     private val _lines = MutableStateFlow<List<StatusLine>>(emptyList())
 

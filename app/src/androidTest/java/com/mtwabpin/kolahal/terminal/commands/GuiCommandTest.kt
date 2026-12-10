@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 12:32]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -162,7 +162,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        val names = listOf("notes", "todo", "usage", "feeds", "totp", "config", "settings", "scripts", "shaders", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "scripts", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })

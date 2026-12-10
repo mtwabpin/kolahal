@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 12:32]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "feeds", "totp", "config", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "scripts", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -78,7 +78,7 @@ class GuiScreensTest {
         val config = GuiScreens.named("config")
         assertEquals(Screen.CONFIG, config?.screen)
         assertNull(config?.window)
-        assertEquals(listOf(Screen.CONFIG), GuiScreens.ALL.mapNotNull { it.screen })
+        assertEquals(listOf(Screen.CONFIG, Screen.ALIASES), GuiScreens.ALL.mapNotNull { it.screen })
         // Offered even with the plain word turned off.
         assertTrue("config" in GuiScreens.offered(setOf("config")).map { it.name })
         val commands = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/SystemCommands.kt").readText()

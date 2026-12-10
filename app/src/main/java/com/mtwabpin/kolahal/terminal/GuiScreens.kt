@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 12:32]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -29,6 +29,8 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
  *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of home, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
+ * - `alias` is a page of home too: your aliases, to add and edit. The plain word `alias` lists them
+ *   in the log.
  * - `settings`, `scripts`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
  *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
  *   word is turned off (commands.off), `gui` doesn't offer or open it either.
@@ -65,6 +67,7 @@ object GuiScreens {
         Entry("feeds", "Every feed's items, newest first", R.drawable.ic_rss, GuiWindow.FEEDS),
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
+        Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("scripts", "Script manager: import files, timers", R.drawable.ic_code),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),

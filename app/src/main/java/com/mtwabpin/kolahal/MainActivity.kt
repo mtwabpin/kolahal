@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:50]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -524,6 +524,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                 Screen.HOME_PAGES -> HomePagesScreen(vm)
                 // `gui config`: every setting, with its controls.
                 Screen.CONFIG -> ConfigOverHome(vm)
+                // `gui alias`: your aliases, to add and edit.
+                Screen.ALIASES -> com.mtwabpin.kolahal.ui.settings.AliasesScreen(vm)
                 // Lab's picture composer (data/Lab.kt).
                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
                 Screen.TERMINAL -> Unit
