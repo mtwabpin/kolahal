@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 12:54]
+// LAST_UPDATED: [2026-12-10 Thu 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -28,9 +28,6 @@ object ScriptCheck {
         "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "gives", "icon",
         "connects", "service", "terms", "content",
     )
-
-    /** The hint for a script that uses the internet without `@connects`: it reaches any address until it has one. */
-    const val CONNECTS_MISSING = "List the hosts it reaches with @connects"
 
     /** The `@` lines of which only the first counts ([ScriptMeta.service]). */
     private val ONLY_ONE = setOf("service", "terms", "content")
@@ -176,9 +173,6 @@ object ScriptCheck {
             )
         }
 
-        // A script that makes requests reaches any address until it lists its hosts.
-        if (ScriptMeta.makesRequests(code) && !ScriptMeta.connects(code).declared) out += Issue(1, CONNECTS_MISSING)
-
         // The code with its comment lines emptied, because a note about `http.get` is not a call.
         val body = lines.joinToString("\n") { if (it.trimStart().startsWith(comment)) "" else it }
         fun lineOf(offset: Int) = body.substring(0, offset).count { it == '\n' } + 1
@@ -213,7 +207,6 @@ object ScriptCheck {
                             ))
             }
         }
-        // By line, the @connects hint last: a real mistake comes first in what saving says.
-        return out.distinct().sortedWith(compareBy<Issue>({ it.text == CONNECTS_MISSING }, { it.line }))
+        return out.distinct().sortedBy { it.line }
     }
 }

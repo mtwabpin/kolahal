@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -114,22 +114,20 @@ object ScriptAccess {
     /**
      * The help of [INTERNET] on the page of the script with [code]: [help] with its hosts in place of
      * the words about `@connects`, and `*` read as "any website you give it" ([ServiceNotice.hostsText]).
-     * A script without a `@connects` line reaches any address, and the hint under it asks for the line.
+     * A script without a `@connects` line reaches any address, which reads as such, with no nudge.
      */
     fun internetHelp(code: String): String {
         val connects = ScriptMeta.parse(code).connects
-        return help(INTERNET).replace("the hosts its @connects lists", ServiceNotice.hostsText(connects)) +
-                if (connects.declared || !ScriptMeta.makesRequests(code)) "" else "\n${ScriptCheck.CONNECTS_MISSING}"
+        return help(INTERNET).replace("the hosts its @connects lists", ServiceNotice.hostsText(connects))
     }
 
     /**
      * The hosts on the card of the script with [code], under its Internet pill: "Internet: api.github.com",
-     * with the hint of [internetHelp] for a script that makes requests without `@connects`.
+     * or "Internet: any website you give it" for a script that makes requests without `@connects`.
      */
     fun internetHosts(code: String): String {
         val connects = ScriptMeta.parse(code).connects
-        return "Internet: " + ServiceNotice.hostsText(connects).ifEmpty { "no hosts" } +
-                if (connects.declared || !ScriptMeta.makesRequests(code)) "" else "\n${ScriptCheck.CONNECTS_MISSING}"
+        return "Internet: " + ServiceNotice.hostsText(connects).ifEmpty { "no hosts" }
     }
 
     /**

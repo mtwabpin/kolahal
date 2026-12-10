@@ -585,8 +585,8 @@ editor would, before the script goes on the phone.
 
 ## The sites a script reaches
 
-A script that makes requests lists the hosts they go to, with `@connects`. A script that uses an
-outside service names it too, so About this service can say what it is:
+A script that makes requests may list the hosts they go to, with `@connects`. A script that uses an
+outside service may name it too, so About this service can say what it is:
 
 ```lua
 -- @connects api.urbandictionary.com
@@ -617,9 +617,10 @@ outside service names it too, so About this service can say what it is:
   show. A picture that Kolahal already keeps for that address shows as it is.
 - A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the script
   sends nothing through them.
-- A script that makes requests without a `@connects` line can reach any address, as with `*`. The
-  editor's check and the script's sheet say "List the hosts it reaches with @connects". A later
-  version will require the line.
+- The line is optional. A script that makes requests without it may reach any site its Internet
+  access allows, as with `*`; its page reads "Internet: any website you give it". Declaring it adds
+  the hosts on the script's page and card, [About this service](#about-this-service) before the
+  script gets its access, and a block on every other host.
 - The script's sheet and its card's details list the hosts under Internet. `*` reads "any website
   you give it".
 

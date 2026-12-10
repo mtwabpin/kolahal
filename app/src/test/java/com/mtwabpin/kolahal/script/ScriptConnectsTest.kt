@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -107,9 +107,9 @@ class ScriptConnectsTest {
     }
 
     @Test
-    fun theEditorNamesWrongLinesAndAMissingConnects() {
+    fun theEditorNamesWrongLinesButNotAMissingConnects() {
         fun lua(code: String) = ScriptCheck.check(code, ScriptLang.LUA).map { it.text }
-        assertEquals(listOf(ScriptCheck.CONNECTS_MISSING), lua(fetch))
+        assertEquals(emptyList<String>(), lua(fetch))
         assertEquals(emptyList<String>(), lua("-- @connects api.example.com\n$fetch"))
         assertEquals(emptyList<String>(), lua("log('x', nil, { url = 'https://a.com' })"))
         assertEquals(
