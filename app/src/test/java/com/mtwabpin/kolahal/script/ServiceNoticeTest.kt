@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -52,6 +52,21 @@ class ServiceNoticeTest {
         assertEquals(
             "What you type into this script is sent to the websites you give it, under their terms and privacy policy.",
             n.lines.last().text,
+        )
+    }
+
+    /** A `@connects` line with no host reaches none: the notice says so, not "the websites you give it". */
+    @Test
+    fun anEmptyConnectsLineReachesNoWebsite() {
+        val n = ServiceNotice.of("x", "-- @connects\nlocal r = http.get('https://a.com')")!!
+        assertEquals("x uses no website", n.subtitle)
+        assertEquals(listOf(ServiceNotice.LISTS_NONE), n.lines.map { it.text })
+        // Words that aren't hosts are none either.
+        assertEquals("x uses no website", ServiceNotice.of("x", "-- @connects https://a.com/\n")!!.subtitle)
+        // What the answers are still shows.
+        assertEquals(
+            listOf("Answers are written by an AI and can be wrong.", ServiceNotice.LISTS_NONE),
+            ServiceNotice.of("x", "-- @connects\n-- @content ai\n")!!.lines.map { it.text },
         )
     }
 

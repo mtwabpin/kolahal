@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:44]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -115,6 +115,10 @@ class ScriptConnectsTest {
         assertEquals(
             listOf("@connects https://a.com isn't a host: no scheme, path or port, such as api.example.com"),
             lua("-- @connects https://a.com\n"),
+        )
+        assertEquals(
+            listOf("@connects needs a host: api.example.com, *.example.com, or * for any address"),
+            lua("-- @connects\n$fetch"),
         )
         assertEquals(
             listOf("@terms needs an https address of the service's terms", "@content poems isn't a kind: ai, people, data", "Only the first @service line counts"),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,16 +21,19 @@ class ServiceNotice private constructor(
 
     data class Line(val kind: Kind, val text: String)
 
-    /** The hosts as a person reads them: `api.github.com, *.example.com`, or [ANY] for `*`. */
-    val hosts: String = hostsText(service.connects)
+    /** Whether its `@connects` lists no host, so it reaches none: a mistake that the editor's check names. */
+    private val reachesNone: Boolean get() = service.connects.hosts.isEmpty()
+
+    /** The hosts as a person reads them: `api.github.com, *.example.com`, [ANY] for `*`, or [NONE]. */
+    val hosts: String = if (reachesNone) NONE else hostsText(service.connects)
 
     /**
      * The service's name in the lines: its `@service`, else its first host (without `*.`), else
-     * [WEBSITES] for a script that reaches any address.
+     * [WEBSITES] for a script that reaches any address, or [NONE] for one that reaches none.
      */
     val name: String = service.name
         ?: service.connects.hosts.firstOrNull { it != ScriptMeta.ANY_HOST }?.removePrefix("*.")
-        ?: WEBSITES
+        ?: if (reachesNone) NONE else WEBSITES
 
     /** Whether [name] is one service's, not [WEBSITES]. */
     private val named: Boolean get() = name != WEBSITES
@@ -39,13 +42,17 @@ class ServiceNotice private constructor(
     val subtitle: String =
         if (service.name != null) "$script uses ${service.name} ($hosts)" else "$script uses $hosts"
 
-    /** The lines, in order: what the answers are (none for data), then the three that every service has. */
+    /**
+     * The lines, in order: what the answers are (none for data), then the three that every service
+     * has. A script that reaches no host has one line in their place, which says so.
+     */
     val lines: List<Line> = listOfNotNull(
         when (service.content) {
             ScriptMeta.Content.AI -> Line(Kind.AI, "Answers are written by an AI and can be wrong.")
             ScriptMeta.Content.PEOPLE -> Line(Kind.PEOPLE, "Entries are written by people on the web and may be offensive.")
             ScriptMeta.Content.DATA -> null
         },
+    ) + if (reachesNone) listOf(Line(Kind.SENT, LISTS_NONE)) else listOf(
         Line(Kind.NOT_MADE_BY, "Kolahal isn't made by or connected to $name."),
         Line(Kind.SHOWS, "What it shows comes from $name. It may be wrong or out of date: check anything important elsewhere."),
         Line(Kind.SENT, "What you type into this script is sent to $name, under ${if (named) "its" else "their"} terms and privacy policy."),
@@ -73,6 +80,12 @@ class ServiceNotice private constructor(
 
         /** What the lines call the service of a script with `@connects *` and no `@service`. */
         const val WEBSITES = "the websites you give it"
+
+        /** How the hosts of a `@connects` line with no host read: it reaches none. */
+        const val NONE = "no website"
+
+        /** The line in place of the service's three, for a script whose `@connects` lists no host. */
+        const val LISTS_NONE = "Its @connects line lists no website, so it can't reach any."
 
         /** [connects]' hosts as a person reads them: [ANY] when it has `*`. */
         fun hostsText(connects: ScriptMeta.Connects): String =
