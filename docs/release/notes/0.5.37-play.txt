@@ -1,0 +1,8 @@
+What's new:
+• Scripts are now plugins: the Plugins tab, Get more plugins and the plugin command. The old words still work.
+• Eager aliases expand as you type them, and RET at the end presses Enter.
+• gui alias: your aliases, to add and edit.
+• Get more plugins keeps Install at the bottom and folds the code.
+• update opens Kolahal on Google Play.
+• The tour shows quick actions and plugins, and swipes between pages.
+• Fixes to backups, widgets pages, forms and plugin updates.
