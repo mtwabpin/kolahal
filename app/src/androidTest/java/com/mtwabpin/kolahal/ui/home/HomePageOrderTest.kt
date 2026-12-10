@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:00]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,6 +27,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.widgets.TestWidgets
 import org.junit.After
@@ -41,6 +41,10 @@ import org.junit.runner.RunWith
 /** Home's pages in an order of their own (`home.pages`), and the Page order screen that sets it. */
 @RunWith(AndroidJUnit4::class)
 class HomePageOrderTest {
+    /** A page opened here opens the pages' window, which mustn't outlive the test. */
+    @get:org.junit.Rule
+    val pagesClosed = com.mtwabpin.kolahal.PagesWindowClosed()
+
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -84,7 +88,7 @@ class HomePageOrderTest {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         lateinit var vm: TerminalViewModel
         scenario.onActivity {
-            vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+            vm = SharedTerminal.of(it)
             vm.onHomePressed()
         }
         return scenario to vm

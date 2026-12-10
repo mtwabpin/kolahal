@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:39]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import android.animation.ValueAnimator
 import android.content.res.Configuration
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -15,8 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,12 +22,15 @@ import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.PagesActivity
+import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
-import com.mtwabpin.kolahal.withAnimations
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,11 +38,15 @@ import org.junit.runner.RunWith
 /**
  * Arrange widgets in home's own activity: closed with Done, it stays closed through a dark
  * mode change, a change of home style and a recreated activity (as a rotation would make one, if
- * Android made one); open, it stays open through them. With Android's animations on, it moves in
- * over Settings and out again, and Settings is as it was.
+ * Android made one); open, it stays open through them. Opened from Settings, which is the pages'
+ * window's, it comes up on home, and its Back returns to Settings as it was.
  */
 @RunWith(AndroidJUnit4::class)
 class ArrangeWidgetsAcrossChangesTest {
+    /** A page opened here opens the pages' window, which mustn't outlive the test. */
+    @get:org.junit.Rule
+    val pagesClosed = com.mtwabpin.kolahal.PagesWindowClosed()
+
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -67,7 +72,7 @@ class ArrangeWidgetsAcrossChangesTest {
     }
 
     private fun vmOf(activity: MainActivity): TerminalViewModel =
-        ViewModelProvider(activity)[TerminalViewModel::class.java]
+        SharedTerminal.of(activity)
 
     private fun vm(scenario: ActivityScenario<MainActivity>): TerminalViewModel {
         lateinit var vm: TerminalViewModel
@@ -79,38 +84,6 @@ class ArrangeWidgetsAcrossChangesTest {
     private fun arrangeShown() = runCatching {
         compose.onAllNodesWithText("Add widget").fetchSemanticsNodes().isNotEmpty()
     }.getOrDefault(false)
-
-    /**
-     * How far Arrange widgets is moved to the side: where its bar at the bottom starts. The bar spans the
-     * screen, so this is 0 once the screen is in.
-     */
-    private fun arrangeLeft() = compose.onNodeWithTag("arrange-bar").getUnclippedBoundsInRoot().left
-
-    /**
-     * With the clock held: a frame at a time until [done], at most [frames] frames, and fails with [what]
-     * if it doesn't come. Before each look Compose takes in what changed (a tap, a Back) without moving
-     * the clock, so the change is in the very next frame, not one frame later or earlier by chance.
-     */
-    private fun stepUntil(what: String, frames: Int, done: () -> Boolean) {
-        repeat(frames) {
-            compose.waitForIdle()
-            if (done()) return
-            compose.mainClock.advanceTimeByFrame()
-        }
-        compose.waitForIdle()
-        assertTrue(what, done())
-    }
-
-    /**
-     * [launch], for a test of the move between screens, inside [withAnimations]. A process without a
-     * window yet hasn't had the animator scale from the window manager, and ValueAnimator says
-     * animations are on whatever the setting is: so withAnimations' own check can pass before the app
-     * has the scale. It gets it with its window; it is looked at again here, before Settings opens and
-     * ScreenTransition reads it. With animations off there, a screen just replaces the other.
-     */
-    private fun launchAnimated(): ActivityScenario<MainActivity> = launch().also {
-        waitUntil("Android's animations aren't on in the app") { ValueAnimator.areAnimatorsEnabled() }
-    }
 
     private fun logShown() = runCatching {
         compose.onAllNodesWithTag("log").fetchSemanticsNodes().isNotEmpty()
@@ -182,112 +155,56 @@ class ArrangeWidgetsAcrossChangesTest {
     }.getOrDefault(false)
 
     /**
-     * With Android's animations on, Arrange widgets opened from Settings' Widgets page moves in over it:
-     * for a moment both are drawn, each a screen of its own. Once it is in, Settings is gone; Back moves
-     * it out, and Settings is on its Widgets page with the row where it was.
+     * Arrange widgets is home's, Settings is the pages' window's: opened from Settings' Widgets page,
+     * Arrange widgets comes up on home while the pages' window waits behind it. Back brings that window
+     * back, on Settings' Widgets page with the row where it was; Back there goes to Settings' main page.
      */
     @Test
-    fun openedFromSettingsItMovesInAndBackFindsSettingsAsItWas() = withAnimations {
-        launchAnimated().use { scenario ->
+    fun openedFromSettingsItIsHomesAndBackFindsSettingsAsItWas() {
+        launch().use { scenario ->
             assertHome(scenario, "at start")
             val model = vm(scenario)
             instrumentation.runOnMainSync {
                 model.settingsCategory.value = "widgets"
                 model.openScreen(Screen.SETTINGS)
             }
+            val pages = resumed(PagesActivity::class.java)
             compose.waitUntil(10_000) { settingsShown() }
             val row = compose.onNodeWithText(ARRANGE_ROW).performScrollTo()
             compose.waitForIdle()
             val where = row.getUnclippedBoundsInRoot().top
 
-            // By its action, not a touch, as Settings' own test of a page's move does.
-            compose.mainClock.autoAdvance = false
-            try {
-                row.performSemanticsAction(SemanticsActions.OnClick)
-                // The frame Arrange widgets is first drawn in: its move hasn't started, so Settings' hasn't either.
-                stepUntil("Arrange widgets isn't drawn as it comes in", 10) { arrangeShown() }
-                assertTrue(
-                    "Settings isn't drawn while Arrange widgets comes in (animations on: ${ValueAnimator.areAnimatorsEnabled()})",
-                    settingsShown(),
-                )
-            } finally {
-                compose.mainClock.autoAdvance = true
-            }
+            row.performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
             assertArrange(scenario, "opened from Settings")
-            compose.waitUntil(10_000) { !settingsShown() }
+            assertFalse("the pages' window waits behind home", pages.isFinishing || pages.isDestroyed)
+            assertEquals(Screen.SETTINGS, model.page.value?.screen)
 
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            compose.waitUntil(10_000) { settingsShown() && !arrangeShown() }
+            assertSame("the same pages' window", pages, resumed(PagesActivity::class.java))
+            compose.waitUntil(10_000) { settingsShown() }
             assertEquals(Screen.SETTINGS, model.screen.value)
+            assertEquals(Screen.TERMINAL, model.homeScreen.value)
             assertEquals("widgets", model.settingsCategory.value)
             compose.waitForIdle()
             val back = compose.onNodeWithText(ARRANGE_ROW).getUnclippedBoundsInRoot().top
             assertEquals("where the row is", where.value, back.value, 1f)
+
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            compose.waitUntil(10_000) { !settingsShown() }
+            assertEquals(Screen.SETTINGS, model.screen.value)
+            assertEquals(null, model.settingsCategory.value)
         }
     }
 
-    /**
-     * Arrange widgets opened from Settings' Widgets page by mistake, Back while it moves in, and Back again
-     * while it moves out: the screen moving out doesn't answer the second Back (it used to, and went home).
-     * Settings stays on its Widgets page, and the next Back, once the move is over, is Settings' own: its
-     * main page.
-     * - Back comes once Arrange widgets is part of the way in, as a quick Back finds it. Pressed in the
-     *   frame it is first drawn, before its move has started, it would be where its move out ends, and
-     *   gone in the next frame.
-     * - The second Back comes once it visibly moves back out: Settings is the target again by then.
-     */
-    @Test
-    fun backTwiceWhileItMovesOutStaysInSettings() = withAnimations {
-        launchAnimated().use { scenario ->
-            assertHome(scenario, "at start")
-            val model = vm(scenario)
-            instrumentation.runOnMainSync {
-                model.settingsCategory.value = "widgets"
-                model.openScreen(Screen.SETTINGS)
-            }
-            compose.waitUntil(10_000) { settingsShown() }
-            val row = compose.onNodeWithText(ARRANGE_ROW).performScrollTo()
-            compose.waitForIdle()
-
-            compose.mainClock.autoAdvance = false
-            try {
-                row.performSemanticsAction(SemanticsActions.OnClick)
-                stepUntil("Arrange widgets isn't drawn as it comes in", 10) { arrangeShown() }
-                assertTrue(
-                    "Settings isn't drawn while Arrange widgets comes in (animations on: ${ValueAnimator.areAnimatorsEnabled()})",
-                    settingsShown(),
-                )
-                // It comes in from the side, 30 dp (PageMotion): a third of the way in.
-                val start = arrangeLeft()
-                assertTrue("Arrange widgets doesn't come in from the side: $start", start > 20.dp)
-                stepUntil("Arrange widgets doesn't move in", 20) { arrangeLeft() <= start - 10.dp }
-
-                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                assertEquals("the first Back went to", Screen.SETTINGS, model.screen.value)
-                // Once it moves away again, a frame has composed Settings as the target, and its Back handlers with it.
-                val turned = arrangeLeft()
-                stepUntil("Arrange widgets doesn't move back out", 20) {
-                    !arrangeShown() || arrangeLeft() > turned
-                }
-                assertTrue("Arrange widgets is gone before the second Back", arrangeShown())
-                assertTrue("Settings isn't drawn under Arrange widgets", settingsShown())
-
-                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                assertEquals("the second Back went to", Screen.SETTINGS, model.screen.value)
-                assertEquals("Settings' page after the second Back", "widgets", model.settingsCategory.value)
-            } finally {
-                compose.mainClock.autoAdvance = true
-            }
-            compose.waitUntil(10_000) { settingsShown() && !arrangeShown() }
-            assertEquals("after the move", Screen.SETTINGS, model.screen.value)
-            assertEquals("Settings' page after the move", "widgets", model.settingsCategory.value)
-
-            compose.waitForIdle()
-            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            compose.waitUntil(10_000) { !settingsShown() }
-            assertEquals("Back after the move went to", Screen.SETTINGS, model.screen.value)
-            assertEquals(null, model.settingsCategory.value)
+    /** The resumed activity of class [type], once there is one. */
+    private fun <T : android.app.Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
+        var found: T? = null
+        instrumentation.runOnMainSync {
+            found = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance(type).firstOrNull()
         }
+        found
     }
 
     private companion object {

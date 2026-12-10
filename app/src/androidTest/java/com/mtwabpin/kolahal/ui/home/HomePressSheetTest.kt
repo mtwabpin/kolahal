@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:29]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +16,7 @@ import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -48,7 +48,7 @@ class HomePressSheetTest {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         lateinit var vm: TerminalViewModel
         scenario.onActivity {
-            vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+            vm = SharedTerminal.of(it)
             vm.onHomePressed()
         }
         compose.waitUntil(10_000) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
@@ -86,9 +87,12 @@ class GuiWindowsTest {
         runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
     }
 
-    /** Closes every window of its own a test left open, with its card in Recents. */
-    private fun closeWindows() = GuiWindow.entries.forEach { w ->
-        tasksOf(GuiWindows.activity(w)).forEach { runCatching { it.finishAndRemoveTask() } }
+    /** Closes every window of its own a test left open, with its card in Recents, the pages' window too. */
+    private fun closeWindows() {
+        GuiWindow.entries.forEach { w ->
+            tasksOf(GuiWindows.activity(w)).forEach { runCatching { it.finishAndRemoveTask() } }
+        }
+        com.mtwabpin.kolahal.closePagesWindow()
     }
 
     /** The resumed activity of class [type], once there is one. */
@@ -107,7 +111,7 @@ class GuiWindowsTest {
             lateinit var vm: TerminalViewModel
             var task = -1
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 task = it.taskId
             }
             block(scenario, vm, task)
@@ -176,8 +180,8 @@ class GuiWindowsTest {
     }
 
     /**
-     * `gui feeds` opens the Feeds window in a task of its own; its Settings brings home to the front
-     * on the Feeds tab, and the window stays in Recents.
+     * `gui feeds` opens the Feeds window in a task of its own; its Settings opens the pages' window on
+     * the Feeds tab, and the Feeds window stays in Recents.
      */
     @Test
     fun guiFeedsOpensItsWindowAndItsSettingsTheFeedsTab() {
@@ -186,8 +190,10 @@ class GuiWindowsTest {
             val window = resumed(FeedReaderActivity::class.java)
             assertNotEquals("not home's task", homeTask, window.taskId)
             instrumentation.runOnMainSync { GuiWindows.openFeedSettings(window) }
-            waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
+            val pages = resumed(PagesActivity::class.java)
+            assertNotEquals("not home's task", homeTask, pages.taskId)
             waitUntil("on the Feeds tab") { vm.screen.value == Screen.FEEDS }
+            waitUntil("home is behind it") { scenario.state == Lifecycle.State.CREATED }
             waitUntil("the window is hidden, not closed") { !window.isFinishing && !window.isDestroyed }
             assertEquals(1, tasksOf(FeedReaderActivity::class.java).size)
         }

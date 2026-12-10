@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -220,4 +220,24 @@ class LogKept(private val eachTest: Boolean = true) : ExternalResource() {
     private fun sequence(db: SQLiteDatabase): Long =
         db.rawQuery("SELECT seq FROM sqlite_sequence WHERE name = 'logs'", null)
             .use { if (it.moveToFirst()) it.getLong(0) else 0L }
+}
+
+/**
+ * Closes the pages' window ([com.mtwabpin.kolahal.ui.PagesActivity]) before and after each test, card
+ * and all. A test that opens a page from home starts that window, which outlives home's
+ * ActivityScenario: left open, it would keep the shared view model alive for every later test.
+ */
+class PagesWindowClosed : ExternalResource() {
+    override fun before() = closePagesWindow()
+    override fun after() = closePagesWindow()
+}
+
+/** Finishes the pages' window's task, if there is one, and waits until the window is gone. */
+fun closePagesWindow() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val pages = com.mtwabpin.kolahal.ui.PagesActivity::class.java.name
+    context.getSystemService(android.app.ActivityManager::class.java).appTasks
+        .filter { runCatching { it.taskInfo?.baseIntent?.component?.className == pages }.getOrDefault(false) }
+        .forEach { runCatching { it.finishAndRemoveTask() } }
+    waitUntil("the pages' window is closed") { com.mtwabpin.kolahal.ui.PagesActivity.alive == 0 }
 }

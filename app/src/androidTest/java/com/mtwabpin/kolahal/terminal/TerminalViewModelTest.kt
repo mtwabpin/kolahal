@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -790,16 +790,21 @@ class TerminalViewModelTest {
         waitUntil("every request in $seen") { seen.toList() == asked }
     }
 
-    /** Home from another page clears the prompt, lands on the terminal, and leaves one arrival for it to pick up. */
+    /**
+     * Home from Arrange widgets, home's other screen, clears the prompt, lands on the terminal, and
+     * leaves one arrival for it to pick up. The pages' window, which isn't home, keeps its page.
+     */
     @Test
     fun homeFromAnotherPageLeavesAnArrival() {
         val vm = home()
         vm.typed("half typed")
         main {
             vm.openScreen(Screen.SETTINGS)
+            vm.openScreen(Screen.WIDGETS)
             vm.onHomePressed()
         }
         assertEquals(Screen.TERMINAL, vm.screen.value)
+        assertEquals(Screen.SETTINGS, vm.page.value?.screen)
         assertEquals("", vm.input.text)
         assertNotNull(vm.consumeArrival())
         assertNull(vm.consumeArrival())

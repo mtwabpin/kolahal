@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +31,7 @@ import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.widgets.TestWidgets
 import com.mtwabpin.kolahal.widgets.WidgetLocation
@@ -88,7 +88,7 @@ class HomePagesTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 vm.openScreen(Screen.TERMINAL)
             }
             waitFor(shown = true)
@@ -135,7 +135,7 @@ class HomePagesTest {
         config.set(Keys.WIDGETS_START, "widgets")
         config.set(Keys.SELECTOR_RAIL, "on")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { ViewModelProvider(it)[TerminalViewModel::class.java].openScreen(Screen.TERMINAL) }
+            scenario.onActivity { SharedTerminal.of(it).openScreen(Screen.TERMINAL) }
             waitFor(shown = true)
             compose.onNodeWithTag("widgets-strip-name", useUnmergedTree = true).assertExists()
             config.set(Keys.WIDGETS_PAGE_NAME, "off")
@@ -166,7 +166,7 @@ class HomePagesTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 vm.onHomePressed()
             }
             waitFor(shown = false)
@@ -207,7 +207,7 @@ class HomePagesTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 vm.onHomePressed()
             }
             waitFor(shown = true)
@@ -254,7 +254,7 @@ class HomePagesTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var vm: TerminalViewModel
                 scenario.onActivity {
-                    vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                    vm = SharedTerminal.of(it)
                     vm.onHomePressed()
                 }
                 waitFor(shown = false)
@@ -296,7 +296,7 @@ class HomePagesTest {
                 lateinit var vm: TerminalViewModel
                 var width = 0
                 scenario.onActivity {
-                    vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                    vm = SharedTerminal.of(it)
                     vm.onHomePressed()
                     width = it.window.decorView.width
                 }
@@ -332,7 +332,7 @@ class HomePagesTest {
         val logs = com.mtwabpin.kolahal.data.LogRepository.get(instrumentation.targetContext)
         val id = logs.add(com.mtwabpin.kolahal.data.LogKind.OUTPUT, "turn the page ${System.nanoTime()}")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { ViewModelProvider(it)[TerminalViewModel::class.java].onHomePressed() }
+            scenario.onActivity { SharedTerminal.of(it).onHomePressed() }
             waitFor(shown = false)
             waitForTag("line-$id")
             compose.onNodeWithTag("line-$id").performTouchInput { swipeRight(startX = left + 10f, endX = right - 10f) }
@@ -363,7 +363,7 @@ class HomePagesTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var vm: TerminalViewModel
                 scenario.onActivity {
-                    vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                    vm = SharedTerminal.of(it)
                     vm.onHomePressed()
                 }
                 waitFor(shown = false)

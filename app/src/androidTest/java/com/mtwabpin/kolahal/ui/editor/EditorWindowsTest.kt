@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:58]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
 import com.mtwabpin.kolahal.terminal.ScriptEdits
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForValue
@@ -140,7 +141,7 @@ class EditorWindowsTest {
             lateinit var vm: TerminalViewModel
             var task = -1
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 task = it.taskId
             }
             block(scenario, vm, task)

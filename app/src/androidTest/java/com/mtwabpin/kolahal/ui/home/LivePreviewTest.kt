@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import android.os.SystemClock
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +16,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.terminal.LivePreview
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -31,6 +31,10 @@ import org.junit.runner.RunWith
 /** A whole theme, font or font size in the prompt shows on home before Enter, and only Enter keeps it. */
 @RunWith(AndroidJUnit4::class)
 class LivePreviewTest {
+    /** A page opened here opens the pages' window, which mustn't outlive the test. */
+    @get:org.junit.Rule
+    val pagesClosed = com.mtwabpin.kolahal.PagesWindowClosed()
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val config = Config.get(instrumentation.targetContext)
     /** The default theme's dark version: nothing is set in [setUp] but Always dark. */
@@ -60,7 +64,7 @@ class LivePreviewTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: TerminalViewModel
             scenario.onActivity {
-                vm = ViewModelProvider(it)[TerminalViewModel::class.java]
+                vm = SharedTerminal.of(it)
                 vm.openScreen(Screen.TERMINAL)
             }
             test(vm)

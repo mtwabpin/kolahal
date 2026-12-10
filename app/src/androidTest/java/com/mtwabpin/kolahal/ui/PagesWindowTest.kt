@@ -1,0 +1,204 @@
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Intent
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.MainActivity
+import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.waitForValue
+import com.mtwabpin.kolahal.waitUntil
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The pages have a window of their own ([PagesActivity]), as Android's Settings: a page opened from home
+ * comes up in a task that isn't home's, with one card in Recents; Back on its first page closes it, card
+ * and all, and home is in front; Home leaves it on its page, and its card brings it back there; a page
+ * asked for from home brings the same window up on that page; Settings' eye draws home in it; and it
+ * keeps its page when it is built again.
+ */
+@RunWith(AndroidJUnit4::class)
+class PagesWindowTest {
+    @get:Rule
+    val configReset = ConfigReset()
+
+    @get:Rule
+    val pagesClosed = PagesWindowClosed()
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    @Before
+    fun setUp() = notFirstStart(context)
+
+    /** The tasks whose first activity is [activity]. */
+    private fun tasksOf(activity: Class<*>) = context.getSystemService(ActivityManager::class.java).appTasks.filter {
+        runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
+    }
+
+    /** The resumed activity of class [type] now, if there is one. */
+    private fun <T : Activity> resumedNow(type: Class<T>): T? {
+        var found: T? = null
+        instrumentation.runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance(type).firstOrNull()
+        }
+        return found
+    }
+
+    /** The resumed activity of class [type], once there is one. */
+    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") { resumedNow(type) }
+
+    /** Home, as Android shows it, with its view model, for [block]. */
+    private fun home(block: (ActivityScenario<MainActivity>, TerminalViewModel, homeTask: Int) -> Unit) =
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            var task = -1
+            scenario.onActivity {
+                vm = SharedTerminal.of(it)
+                task = it.taskId
+            }
+            block(scenario, vm, task)
+        }
+
+    /** Brings home to the front again, as the Home button does: its task, which is singleTask. */
+    private fun backHome(scenario: ActivityScenario<MainActivity>) {
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
+    }
+
+    @Test
+    fun settingsOpensAWindowOfItsOwn() {
+        home { scenario, vm, homeTask ->
+            vm.runCommand("settings")
+            val pages = resumed(PagesActivity::class.java)
+            assertNotEquals("not home's task", homeTask, pages.taskId)
+            assertEquals(1, tasksOf(PagesActivity::class.java).size)
+            assertEquals(Screen.SETTINGS, vm.screen.value)
+            waitUntil("home is behind it") { scenario.state == Lifecycle.State.CREATED }
+            // Opened again from home: the same window, not a second one.
+            backHome(scenario)
+            vm.runCommand("settings")
+            assertSame(pages, resumed(PagesActivity::class.java))
+            assertEquals(1, tasksOf(PagesActivity::class.java).size)
+        }
+    }
+
+    /** Back on the first page is Android's: the window closes, its card goes, and home is in front. */
+    @Test
+    fun backOnTheFirstPageClosesTheWindow() {
+        home { scenario, vm, _ ->
+            vm.runCommand("settings")
+            val pages = resumed(PagesActivity::class.java)
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("the window is closed") { pages.isDestroyed }
+            waitUntil("and gone from Recents") { tasksOf(PagesActivity::class.java).isEmpty() }
+            waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
+            assertNull(vm.page.value)
+            assertEquals(Screen.TERMINAL, vm.screen.value)
+        }
+    }
+
+    /** Back on a page opened from another returns to it in the same window. */
+    @Test
+    fun backOnALaterPageReturnsInTheWindow() {
+        home { _, vm, _ ->
+            vm.runCommand("plugins")
+            val pages = resumed(PagesActivity::class.java)
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
+            assertFalse(pages.isFinishing)
+        }
+    }
+
+    /** Home leaves the window on its page; its card brings it back there; a page asked for from home shows alone. */
+    @Test
+    fun homeLeavesTheWindowOnItsPage() {
+        home { scenario, vm, _ ->
+            vm.runCommand("plugins")
+            val pages = resumed(PagesActivity::class.java)
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            backHome(scenario)
+            assertFalse("hidden, not closed", pages.isFinishing || pages.isDestroyed)
+            assertEquals(1, tasksOf(PagesActivity::class.java).size)
+            assertEquals(Screen.TERMINAL, vm.screen.value)
+            assertEquals(Screen.SCRIPT_LIBRARY, vm.page.value?.screen)
+            // Its card in Recents.
+            tasksOf(PagesActivity::class.java).single().moveToFront()
+            assertSame(pages, resumed(PagesActivity::class.java))
+            waitUntil("on the same page") { vm.screen.value == Screen.SCRIPT_LIBRARY }
+            // `gui config` from home: the same window, on Config alone.
+            backHome(scenario)
+            vm.runCommand("gui config")
+            assertSame(pages, resumed(PagesActivity::class.java))
+            waitUntil("on Config") { vm.screen.value == Screen.CONFIG }
+            assertEquals(listOf("CONFIG"), vm.savedPages())
+        }
+    }
+
+    /** Settings' eye draws home in the window while it is held, and only then. */
+    @Test
+    fun theEyeShowsHomeInTheWindow() {
+        home { _, vm, _ ->
+            vm.runCommand("settings")
+            resumed(PagesActivity::class.java)
+            compose.waitForIdle()
+            assertFalse("home isn't drawn at rest", homeDrawn())
+            instrumentation.runOnMainSync { vm.peek(TerminalViewModel.Peek(null, typing = false)) }
+            compose.waitUntil(5_000) { homeDrawn() }
+            instrumentation.runOnMainSync { vm.peek(null) }
+            compose.waitUntil(5_000) { !homeDrawn() }
+        }
+    }
+
+    /** Built again (as after a change Android doesn't hand to it), the window opens on the page it had. */
+    @Test
+    fun builtAgainItKeepsItsPage() {
+        home { _, vm, _ ->
+            vm.runCommand("plugins")
+            val pages = resumed(PagesActivity::class.java)
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            instrumentation.runOnMainSync { pages.recreate() }
+            val again = waitForValue("a window built again") {
+                resumedNow(PagesActivity::class.java)?.takeIf { it !== pages }
+            }
+            assertEquals(Screen.SCRIPT_LIBRARY, vm.screen.value)
+            assertSame("the same view model", vm, SharedTerminal.of(again))
+            instrumentation.runOnMainSync { again.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
+        }
+    }
+
+    /** Home, as Settings draws it under itself ([com.mtwabpin.kolahal.ui.settings.HomeUnder]). */
+    private fun homeDrawn() = runCatching {
+        compose.onAllNodesWithTag("home-under").fetchSemanticsNodes().isNotEmpty()
+    }.getOrDefault(false)
+}

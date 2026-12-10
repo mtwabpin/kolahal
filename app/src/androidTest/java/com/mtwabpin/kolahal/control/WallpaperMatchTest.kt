@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:38]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -122,7 +122,7 @@ class WallpaperMatchTest {
             lateinit var vm: com.mtwabpin.kolahal.terminal.TerminalViewModel
             scenario.onActivity {
                 vm =
-                    androidx.lifecycle.ViewModelProvider(it)[com.mtwabpin.kolahal.terminal.TerminalViewModel::class.java]
+                    com.mtwabpin.kolahal.terminal.SharedTerminal.of(it)
                 vm.openScreen(com.mtwabpin.kolahal.terminal.Screen.TERMINAL)
             }
             val before = wallpaperOf(Term.palette)
