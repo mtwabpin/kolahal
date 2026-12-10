@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 01:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -272,7 +272,7 @@ class Navigation(private val host: Host) {
         val closed = pages.removeAt(pages.size - 1)
         if (pages.isEmpty()) {
             // A category stays open only while a manager screen opened from it is on top, not after going home.
-            settingsCategory.value = null
+            if (closed.screen == Screen.SETTINGS) settingsCategory.value = null
             stackNumber++
             frontWindow = Window.HOME
             move = ScreenMove.HOME
