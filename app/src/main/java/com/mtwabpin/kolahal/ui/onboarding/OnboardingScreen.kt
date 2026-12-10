@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -77,7 +77,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.launch
 
 /** The tour's pages, in order. */
-internal enum class TourPage { WELCOME, TYPING, LOG, LOOK, KEYBOARD, SELECTOR, ACCESS, DONE }
+internal enum class TourPage { WELCOME, TYPING, QUICK, LOG, LOOK, KEYBOARD, SELECTOR, ACCESS, DONE }
 
 /** The setup checks that the tour offers ([com.mtwabpin.kolahal.terminal.SetupCheck.fix]). Most people want these. */
 internal val TOUR_CHECKS =
@@ -166,6 +166,7 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                 when (pages[page]) {
                     TourPage.WELCOME -> Welcome()
                     TourPage.TYPING -> Typing(vm)
+                    TourPage.QUICK -> Quick(vm)
                     TourPage.LOG -> TheLog(vm)
                     TourPage.LOOK -> Look(vm)
                     TourPage.KEYBOARD -> Keyboard(vm)
@@ -394,7 +395,12 @@ private fun Typing(vm: TerminalViewModel) = Page("Type to open", preview = { Typ
     ) {
         Choices(vm, Keys.SUGGESTIONS_STYLE, listOf("List" to "list", "Chips" to "chips"))
     }
-    BodyCode("Commands work as apps do: `help` lists them all, and `settings` opens Settings. Tap `$` on the prompt for quick actions.")
+    BodyCode("Commands work as apps do: `help` lists them all, and `settings` opens Settings.")
+}
+
+@Composable
+private fun Quick(vm: TerminalViewModel) = Page("Tap $ for quick actions", preview = { QuickPreview(vm) }) {
+    BodyCode("The `$` at the start of the prompt opens quick actions: Settings, notifications, alarms, battery, network and more, the ones you use most nearest your thumb.")
 }
 
 @Composable

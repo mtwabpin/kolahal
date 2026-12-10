@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:07]
+// LAST_UPDATED: [2026-12-10 Thu 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,23 +15,31 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +59,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +80,9 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.LineSwipe
+import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.Suggestion
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.AppIcon
@@ -179,9 +193,12 @@ private fun CommandLine(text: String, time: String? = null) {
     }
 }
 
-/** The prompt: `$`, the typed text and a blinking caret. */
+/**
+ * The prompt: `$`, the typed text and a blinking caret. With [onQuick], the `$` is a target to tap,
+ * in a softly pulsing ring, as on home where it opens quick actions.
+ */
 @Composable
-private fun PreviewPrompt(text: String, enter: Boolean = false) {
+private fun PreviewPrompt(text: String, enter: Boolean = false, onQuick: (() -> Unit)? = null) {
     val blink = rememberInfiniteTransition(label = "caret")
     val caret by blink.animateFloat(
         1f,
@@ -194,9 +211,10 @@ private fun PreviewPrompt(text: String, enter: Boolean = false) {
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
-            .padding(horizontal = 12.dp),
+            .padding(start = if (onQuick != null) 4.dp else 12.dp, end = 12.dp),
     ) {
-        Text("$ ", style = Term.text.copy(color = Term.prompt, fontWeight = FontWeight.Bold))
+        if (onQuick != null) QuickDollar(blink, onQuick)
+        else Text("$ ", style = Term.text.copy(color = Term.prompt, fontWeight = FontWeight.Bold))
         Text(text, style = Term.text.copy(color = Term.fg), maxLines = 1)
         // The caret alpha is read only when the layer draws, so the blink does not recompose the prompt on every frame.
         Box(
@@ -225,6 +243,39 @@ private fun PreviewPrompt(text: String, enter: Boolean = false) {
             }
         }
     }
+}
+
+/**
+ * The prompt's `$` as a target: a 40 dp touch area with a ring around the `$` that pulses with
+ * [transition] (the caret's), read only when the layer draws. A screen reader hears "Quick actions",
+ * as on home's prompt.
+ */
+@Composable
+private fun QuickDollar(transition: InfiniteTransition, onQuick: () -> Unit) {
+    val pulse by transition.animateFloat(
+        1f,
+        0.35f,
+        infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "ring"
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(40.dp)
+            .testTag("tour-quick-dollar")
+            .semantics { contentDescription = "Quick actions" }
+            .clickable(onClickLabel = "Open", onClick = onQuick),
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .graphicsLayer { alpha = pulse }
+                .background(Term.prompt.copy(alpha = 0.15f), CircleShape)
+                .border(2.dp, Term.prompt.copy(alpha = 0.4f), CircleShape)
+        )
+        Text("$", style = Term.text.copy(color = Term.prompt, fontWeight = FontWeight.Bold))
+    }
+    Spacer(Modifier.width(4.dp))
 }
 
 /** Formats a time the same way the log shows it. */
@@ -404,6 +455,134 @@ internal fun TypingPreview(vm: TerminalViewModel) {
             else -> "All: an app or a command runs once only one match is left."
         }
     )
+}
+
+/** How many of the quick actions' rows the preview's sheet shows: the last ones, nearest the thumb. */
+private const val QUICK_ROWS = 5
+
+/**
+ * The quick actions preview: a few log lines and the prompt. A tap on the prompt's `$` opens a small
+ * copy of the quick actions sheet over it, with the real rows' icons and words ([TerminalViewModel.quickActions]),
+ * the last of them, Settings at the bottom, nearest the thumb. A tap on a row or beside the sheet
+ * closes it. The preview never runs an action.
+ */
+@Composable
+internal fun QuickPreview(vm: TerminalViewModel) {
+    val version by vm.config.version.collectAsStateWithLifecycle()
+    val clock24 = remember(version) { vm.config[Keys.CLOCK_24H] }
+    val apps = rememberApps()
+    val month = remember {
+        java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy"))
+    }
+    var open by remember { mutableStateOf(false) }
+    // Taken when the sheet opens, so battery and network show their state then, and kept while it slides away.
+    var rows by remember { mutableStateOf<List<LogAction>>(emptyList()) }
+    HomeFrame(270.dp, tag = "tour-quick-preview") {
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Line("Lunch at 1?", source = "Messages")
+            Line("Launched ${apps.firstOrNull()?.label ?: "Maps"}", color = Term.dim)
+            CommandLine("cal", logTime(clock24))
+            Line("    $month", color = Term.dim)
+            Spacer(Modifier.height(4.dp))
+            PreviewPrompt("", onQuick = {
+                rows = vm.quickActions().takeLast(QUICK_ROWS)
+                open = true
+            })
+        }
+        // Beside the sheet: dims the preview, and a tap closes the sheet.
+        AnimatedVisibility(
+            open,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.matchParentSize()
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Term.bg.copy(alpha = 0.6f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = "Close",
+                    ) { open = false }
+                    .testTag("tour-quick-scrim")
+            )
+        }
+        AnimatedVisibility(
+            open,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .background(Term.surface)
+                    .padding(vertical = 6.dp)
+                    .testTag("tour-quick-sheet"),
+            ) {
+                Text(
+                    "Quick actions",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Term.dim, fontSize = Term.fontSize.sp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                )
+                rows.forEach { QuickRow(it) { open = false } }
+            }
+        }
+    }
+}
+
+/** One row of the preview's quick actions: the action's icon, colored as the real sheet colors it, and its words. A tap calls [onTap] only. */
+@Composable
+private fun QuickRow(action: LogAction, onTap: () -> Unit) {
+    val iconSize = (Term.fontSize + 2).dp
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .clickable(onClick = onTap)
+            .padding(horizontal = 14.dp)
+            .testTag("tour-quick ${action.label}"),
+    ) {
+        Box(Modifier.width(iconSize * 1.6f), contentAlignment = Alignment.Center) {
+            when (val icon = action.icon) {
+                is ActionIcon.Drawable -> Icon(
+                    painterResource(icon.id),
+                    contentDescription = null,
+                    tint = when {
+                        icon.alert -> Term.error
+                        icon.profile != null -> Term.profileColor(icon.profile)
+                        else -> Term.dim
+                    },
+                    modifier = Modifier.size(iconSize),
+                )
+
+                is ActionIcon.Battery -> BatteryGlyph(
+                    icon.pct,
+                    icon.charging,
+                    if (icon.charging) Term.prompt else Term.dim,
+                    iconSize,
+                )
+
+                else -> Unit
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            action.label,
+            style = MaterialTheme.typography.bodyMedium.copy(color = Term.fg, fontSize = Term.fontSize.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** The look preview: the header line (when `header.show` is on), a few log lines with their times, and the prompt. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:07]
+// LAST_UPDATED: [2026-12-10 Thu 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -126,6 +130,7 @@ class OnboardingTest {
         shows("A home screen you type into.")
         for (title in listOf(
             "Type to open",
+            "Tap $ for quick actions",
             "Everything goes in the log",
             "Make it yours",
             "Above the keyboard",
@@ -179,7 +184,7 @@ class OnboardingTest {
         assertTrue("Skip $skip beside Back $back", skip.left >= back.right && skip.top < back.bottom && skip.bottom > back.top)
         assertTrue("dots $dots between Skip $skip and Next $nextAt", dots.left >= skip.right && dots.right <= nextAt.left)
 
-        repeat(6) { next() }
+        repeat(7) { next() }
         shows("You're all set")
         compose.onNodeWithTag("tour-skip").assertDoesNotExist()
         compose.onNodeWithTag("tour-back").assertExists()
@@ -195,7 +200,7 @@ class OnboardingTest {
         assertEquals("apps", config[Keys.LAUNCH_INSTANT])
         tap("All")
         assertEquals("all", config[Keys.LAUNCH_INSTANT])
-        next(); next()
+        next(); next(); next()
         shows("Make it yours")
         tap("Amber")
         assertEquals("amber", config[Keys.THEME])
@@ -233,7 +238,7 @@ class OnboardingTest {
     @Test
     fun theLogsLinesCanBeTried() {
         show()
-        next(); next()
+        repeat(3) { next() }
         compose.onNodeWithTag("tour-try-line 0").performClick()
         caption("Tap: runs cal again.")
         compose.onNodeWithTag("tour-try-line 0").performTouchInput { longClick() }
@@ -248,7 +253,7 @@ class OnboardingTest {
     @Test
     fun theLogsLinesSwipeAsFarAsHomesDo() {
         show()
-        next(); next()
+        repeat(3) { next() }
         val line = compose.onNodeWithTag("tour-try-line 0")
         // 20 dp, of which the touch slop takes 8: the line springs back.
         line.performTouchInput { swipeRight(startX = centerX, endX = centerX + 20.dp.toPx()) }
@@ -264,11 +269,48 @@ class OnboardingTest {
         line.assertIsDisplayed()
     }
 
+    /**
+     * The third page: a tap on its preview's `$` opens a small quick actions sheet, Settings last,
+     * nearest the thumb. A tap on a row, or beside the sheet, closes it and runs nothing.
+     */
+    @Test
+    fun theQuickActionsPreviewOpensAndCloses() {
+        show()
+        next(); next()
+        shows("Tap $ for quick actions")
+        compose.onNode(hasContentDescription("Page 3 of", substring = true)).assertExists()
+        val dollar = compose.onNodeWithTag("tour-quick-dollar")
+        dollar.assert(hasContentDescription("Quick actions"))
+        assertEquals("Open", dollar.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        compose.onNodeWithTag("tour-quick-sheet").assertDoesNotExist()
+
+        dollar.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour-quick-sheet").assertIsDisplayed()
+        val settings = compose.onNodeWithTag("tour-quick Settings").getUnclippedBoundsInRoot()
+        val notifications = compose.onNodeWithTag("tour-quick Notifications").getUnclippedBoundsInRoot()
+        assertTrue("Settings $settings under Notifications $notifications", settings.top >= notifications.bottom)
+        compose.onNodeWithTag("tour-quick Settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour-quick-sheet").assertDoesNotExist()
+        assertEquals(Screen.ONBOARDING, vm.screen.value)
+        shows("Tap $ for quick actions")
+
+        dollar.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour-quick-sheet").assertIsDisplayed()
+        // Above the sheet, at the top of the preview.
+        compose.onNodeWithTag("tour-quick-scrim").performTouchInput { click(Offset(centerX, 8.dp.toPx())) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour-quick-sheet").assertDoesNotExist()
+        assertEquals(Screen.ONBOARDING, vm.screen.value)
+    }
+
     /** The look preview's clock follows the clock setting. */
     @Test
     fun theClockPreviewFollowsTheSetting() {
         show()
-        repeat(3) { next() }
+        repeat(4) { next() }
         // The header is off at first; its clock shows once it's on.
         compose.onNodeWithTag("tour-clock").assertDoesNotExist()
         tap("Header")
@@ -286,7 +328,7 @@ class OnboardingTest {
     @Test
     fun theKeyBarShowsInThePreview() {
         show()
-        repeat(4) { next() }
+        repeat(5) { next() }
         compose.onAllNodesWithText("|", useUnmergedTree = true).assertCountEquals(0)
         tap("Key bar")
         compose.onAllNodesWithText("|", useUnmergedTree = true).assertCountEquals(1)
@@ -296,7 +338,7 @@ class OnboardingTest {
     @Test
     fun theSelectorIsOnWhenItsPageOpens() {
         show()
-        repeat(4) { next() }
+        repeat(5) { next() }
         assertFalse(config[Keys.SELECTOR_RAIL])
         next()
         assertTrue(config[Keys.SELECTOR_RAIL])
@@ -314,7 +356,7 @@ class OnboardingTest {
     @Test
     fun offOnTheSelectorsPageStaysOff() {
         show()
-        repeat(5) { next() }
+        repeat(6) { next() }
         tap("Off")
         next()
         back()
@@ -331,14 +373,14 @@ class OnboardingTest {
     @Test
     fun anEarlierOffStaysOffWhenTheTourRunsAgain() {
         show()
-        repeat(5) { next() }
+        repeat(6) { next() }
         tap("Off")
         skip()
         assertEquals(Screen.TERMINAL, vm.screen.value)
         compose.runOnUiThread { vm.openScreen(Screen.ONBOARDING) }
         compose.waitForIdle()
         shows("A home screen you type into.")
-        repeat(5) { next() }
+        repeat(6) { next() }
         shows("The app selector")
         assertFalse(config[Keys.SELECTOR_RAIL])
         compose.onNodeWithTag("choice Off").assertIsOn()
@@ -348,7 +390,7 @@ class OnboardingTest {
     @Test
     fun skippingBeforeTheSelectorsPageLeavesItOff() {
         show()
-        repeat(4) { next() }
+        repeat(5) { next() }
         shows("Above the keyboard")
         skip()
         assertEquals(Screen.TERMINAL, vm.screen.value)
@@ -359,7 +401,7 @@ class OnboardingTest {
     @Test
     fun thePermissionsPageOffersTheHomeApp() {
         show()
-        repeat(6) { next() }
+        repeat(7) { next() }
         shows("Permissions")
         compose.waitUntil(5_000) { vm.setupChecks.value.isNotEmpty() }
         compose.onNodeWithText("Default home app").performScrollTo().assertIsDisplayed()
