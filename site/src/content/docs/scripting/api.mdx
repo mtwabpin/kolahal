@@ -3800,9 +3800,9 @@ Requests:
 - A network error raises an error (Lua) or rejects the promise (JS).
 - An HTTP error status does **not**, so check `ok`.
 - Plain `http://` URLs are allowed.
-- A request goes only to a host that the script's [`@connects`](/scripting/overview/#the-sites-a-script-reaches)
-  lines list. A request to another host, or a redirect to one, stops the run. With `@connects *` it
-  can go to any address: this phone, your local network (a router, a home server) and a VPN address
+- A script with [`@connects`](/scripting/overview/#the-sites-a-script-reaches) lines reaches only the
+  hosts they list: a request to another host, or a redirect to one, stops the run. Without the line,
+  or with `@connects *`, it can go to any address: this phone, your local network (a router, a home server) and a VPN address
   such as Tailscale's 100.x too. On Android 17 and newer, Android itself blocks your local network,
   and those requests fail after a timeout.
 - A JavaScript run makes at most 4 requests at a time. More requests wait in a queue. When 64

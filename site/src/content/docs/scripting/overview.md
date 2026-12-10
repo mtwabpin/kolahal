@@ -705,9 +705,9 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
 - `todos` is the only list a script can change, and only in one way: it can mark a todo done or
   open again. It can't add, change or delete one.
 - Code you type at the prompt (`lua`, `js`, `=`) may use everything.
-- Internet access has no `@uses` line. It covers the hosts the script's
-  [`@connects`](#the-sites-a-script-reaches) lines list. With `@connects *` that is every address,
-  this phone and your local network too ([HTTP](/scripting/api/#http)).
+- Internet access has no `@uses` line. With
+  [`@connects`](#the-sites-a-script-reaches) lines it covers only the hosts they list. Without the
+  line, or with `@connects *`, that is every address, this phone and your local network too ([HTTP](/scripting/api/#http)).
 
 ### Switching access off
 
@@ -768,7 +768,8 @@ part of it, or its link.
 Private data here is what a script can read about you: your notifications, the clipboard, your app
 list, your to-dos, notes, reminders, calendar and feeds, your app usage, and the status of the work
 profile. A script that can read any of these and can also use the internet is able to send what it
-reads off the phone, to the hosts its [`@connects`](#the-sites-a-script-reaches) lines list.
+reads off the phone: to the hosts its [`@connects`](#the-sites-a-script-reaches) lines list, or to any
+site when it has no such line.
 
 So when a script has internet access together with any of these, its sheet says so under its
 access switches, and names what it can read:
