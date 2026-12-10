@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:38]
+// LAST_UPDATED: [2026-12-10 Thu 23:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -86,10 +86,15 @@ class MaterialYouTest {
             waitUntil("the wallpaper's colors") { Term.palette == fromPhone(dark = true) }
             val before = Term.palette
 
+            // A color unlike the wallpaper's now, so the colors change whatever was there before.
+            val main = wallpapers.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()
+            val hue = FloatArray(3).also { if (main != null) Color.colorToHSV(main, it) }[0]
+            val reddish = main != null && (hue < 60f || hue > 300f)
             wallpaperSet = true
             wallpapers.setBitmap(
                 Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-                    .apply { eraseColor(Color.RED) }, null, true, WallpaperManager.FLAG_SYSTEM
+                    .apply { eraseColor(if (reddish) Color.GREEN else Color.RED) },
+                null, true, WallpaperManager.FLAG_SYSTEM
             )
             // Android holds back the colors of a wallpaper that a background app set (as this test
             // does) until the screen goes off: "keep deferring color events". One you pick yourself
