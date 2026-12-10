@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-10 Thu 12:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -102,6 +102,19 @@ class GuiCommandTest {
         assertEquals(listOf(GuiWindow.FEEDS, GuiWindow.FEEDS), windows)
     }
 
+    /** `gui config` opens the Config page of home, even with `config` turned off; `config` alone still opens Settings. */
+    @Test
+    fun guiConfigOpensTheConfigPage() {
+        assertEquals(emptyList<String>(), commands.run("gui config"))
+        assertEquals(listOf(Screen.CONFIG), opened)
+        assertEquals(emptyList<GuiWindow>(), windows)
+        commands.run("config")
+        assertEquals(listOf(Screen.CONFIG, Screen.SETTINGS), opened)
+        config.set(Keys.COMMANDS_OFF, "config")
+        commands.run("gui Config")
+        assertEquals(listOf(Screen.CONFIG, Screen.SETTINGS, Screen.CONFIG), opened)
+    }
+
     /** `gui scripts` and `gui settings` open the same screen as `scripts` and `settings`, and print nothing either way. */
     @Test
     fun guiScriptsAndGuiSettingsDoWhatThePlainWordsDo() {
@@ -149,7 +162,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui")
-        val names = listOf("notes", "todo", "usage", "feeds", "totp", "settings", "scripts", "shaders", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "usage", "feeds", "totp", "config", "settings", "scripts", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })
@@ -160,7 +173,7 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, totp, settings, scripts, shaders, widgets, setup, tour"), lines.map { it.text })
+        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, totp, config, settings, scripts, shaders, widgets, setup, tour"), lines.map { it.text })
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
         assertEquals(emptyList<GuiWindow>(), windows)
