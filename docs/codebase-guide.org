@@ -519,13 +519,16 @@ wallpaper can show behind home), then calls three named steps:
 
 1. [[src:MainActivity.kt::private fun followTheme][followTheme]]: applies the theme now, and again whenever =vm.config.version=, a previewed value
    or the page changes; and, while a shader is the live wallpaper, runs =WallpaperWriter=;
-2. [[src:MainActivity.kt::private fun handleEvents][handleEvents]]: collects =vm.events= for the requests only an Activity can carry out:
-   permissions, and the file pickers (a font, a script folder, a backup to export or import, scripts
-   to import, a script to export, a text file for =edit=). A screen never gets a callback for
-   these: it asks the ViewModel, which emits the event;
-3. [[src:MainActivity.kt::private fun setHomeContent][setHomeContent]]: calls =setContent { ... }=, which shows the page named by =vm.screen=,
-   and the dialogs over it. (The script and shader editors are windows of their own:
-   =UiEvent.OpenScriptEditor= and =UiEvent.OpenShaderEditor= open them.)
+2. [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] (made with the activity, started in =onCreate=): collects =vm.events= for the
+   requests only an Activity can carry out: permissions, and the file pickers (a font, a script
+   folder, a backup to export or import, scripts to import, a script to export, a text file for
+   =edit=). A screen never gets a callback for these: it asks the ViewModel, which emits the event.
+   The pages' window has one too; only the window in front (=vm.front=) answers;
+3. [[src:MainActivity.kt::private fun followNavigation][followNavigation]]: brings the pages' window up when navigation asks (=vm.windowAsk=);
+4. [[src:MainActivity.kt::private fun setHomeContent][setHomeContent]]: calls =setContent { ... }=, which shows home or Arrange widgets
+   (=vm.homeScreen=), and the dialogs over them. (Every other page is in the pages' window; the
+   script and shader editors are windows of their own: =UiEvent.OpenScriptEditor= and
+   =UiEvent.OpenShaderEditor= open them.)
 
 It also forwards lifecycle callbacks: =onStart= / =onStop= → =vm.onStarted(on)=, =onResume= →
 =vm.onResume()=, =onPause= → =vm.onPause()=, each touch or key (=onUserInteraction=) →
@@ -600,13 +603,45 @@ lost when you leave. So the text editor is a second activity, with its own three
   =terminal/= never reads =ui/=. It asks through =TerminalUi=, the ViewModel emits a =UiEvent=, and
   =MainActivity= opens the picker or the editor.
 
+*** The pages' window
+
+Home ([[src:MainActivity.kt::class MainActivity][MainActivity]]) keeps the log, the widgets pages, the Assistant and Arrange widgets. Every
+other page (Settings, Plugins, Shaders, Feeds, =gui config=, the tour, Setup, the widget picker, a
+widget's settings, …) is in one window beside it, [[src:ui/PagesActivity.kt::class PagesActivity][PagesActivity]], as Android's own Settings: a
+task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kolahal in Recents.
+=PagesManifestTest= keeps the attributes in place.
+
+- *One ViewModel for both.* [[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]] holds the one =TerminalViewModel= of the process; each
+  window takes it in =onCreate= and gives it back in =onDestroy=. Once neither holds it, it is
+  cleared. Either window can be the first in a new process (the pages' card after Android stopped
+  Kolahal), and the ViewModel's start runs once either way.
+- *Two windows, one navigation.* [[src:terminal/Navigation.kt::class Navigation][Navigation]] keeps the pages' stack (=page=), home's own
+  screen (=homeScreen=: the log or Arrange widgets) and the window in front (=front=); =screen= is
+  what that window shows. A page opened from home starts the stack again and asks for the window
+  (=windowAsk=: =SHOW_PAGES=); one opened from a page is pushed. Arrange widgets opened from a page
+  asks for home (=SHOW_HOME=), and its Back brings the page back. The log asked for from a page
+  (the tour's Try one) closes the window (=CLOSE_PAGES=). A Home press resets home only: the card
+  keeps its page. Each window resumes as the one in front (=homeInFront=, =pagesInFront=).
+- *Back.* Pages move inside the window as they did over home ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). On the first
+  page a page's own =BackHandler= stands aside ([[src:ui/PagesContent.kt::val LocalFirstPage][LocalFirstPage]]) unless it has something to
+  close first, so Android's Back closes the window with its own animation, and the card goes
+  (=autoRemoveFromRecents=).
+- *Home under a page.* Settings, Shaders and =gui config= draw home under themselves while the eye
+  is held or a look slider dragged (=HomeUnder=), as before. The window is opaque to Android, so
+  home behind it stops and its shader with it; only during such a look does it show the phone's
+  wallpaper behind it, when home's look does.
+- *Process death.* The window keeps its stack and the open category, theme, widget and header
+  module in its saved state, and puts them back when the new ViewModel has no pages.
+- *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so
+  Setup's =allow …= asks over Setup.
+
 *** Notes, Todo, Usage and Feeds: windows of their own
 
 The screens only =gui= opens work as separate apps would: each is a task of its own with its own
 card in Recents, so going home closes nothing, and Recents, the quick switch and split screen go
-between them and home. Settings, Scripts, Shaders, the Feeds tab and Widgets stay pages of home, as
-they change home (Settings shows home through itself). The Feeds window shows every feed's items;
-the Feeds tab, in home, keeps the subscriptions and their settings.
+between them and home. Settings, Scripts, Shaders, the Feeds tab and the other pages share one such
+window (see [[*The pages' window][The pages' window]]). The Feeds window shows every feed's items; the Feeds
+tab keeps the subscriptions and their settings.
 
 - *One window each.* In the manifest each activity has its own =taskAffinity= and
   =launchMode="singleTask"=: opening one again finds its task and brings it back as it was, with
@@ -614,8 +649,8 @@ the Feeds tab, in home, keeps the subscriptions and their settings.
 - *Opened from home.* =gui notes= asks through =TerminalUi.openWindow=; the ViewModel emits
   =UiEvent.OpenWindow=, and =MainActivity= hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
   same with the note's id, after home checks the note is still there. The Feeds tab opens the Feeds
-  window itself: Open feeds on every feed, a feed's Show items on that one (=GuiWindows.EXTRA_FEED=); the window's Settings starts home with
-  =GuiWindows.ACTION_FEED_SETTINGS=, and =MainActivity= opens the Feeds tab.
+  window itself: Open feeds on every feed, a feed's Show items on that one (=GuiWindows.EXTRA_FEED=); the window's Settings opens
+  the pages' window on the Feeds tab (=GuiWindows.openFeedSettings=).
 - *Shared.* [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]] applies the theme, the font and the bars as home does, while the window
   shows; Back on a window's first page closes it (=close()=: the task and its card).
 - *One copy of the data.* =NotesViewModel= and =TodoViewModel= (in =terminal/=) work on the same
@@ -889,12 +924,14 @@ turns it into a short menu with the services in a row at its top.
 
 - [[src:terminal/TerminalUi.kt::enum class Screen][Screen]] is an enum of pages; =TerminalViewModel.screen= (from =Navigation=) says which one is
   showing.
-- =openScreen(x)= pushes the current page on a small =backStack=; =closeScreen()= pops it.
+- =openScreen(x)= opens a page in the pages' window, on its stack, or home's own screen; =closeScreen()=
+  goes back in the window in front (see [[*The pages' window][The pages' window]]).
   Settings, Scripts, Shaders and Feeds are tabs of one place: =switchTab= replaces the page instead.
   Their navigation bar ([[src:ui/FeatureTabs.kt::fun FeatureTabs][FeatureTabs]]) is at the bottom of each, with the search
   behind a button above it ([[src:ui/PageSearch.kt::fun SearchButton][SearchButton]]), and the title row at the top.
-- Each page installs a =BackHandler= that calls =vm.closeScreen()=. On the terminal, Back
-  does nothing: a launcher never "goes back" off home.
+- Each page installs a =BackHandler= that calls =vm.closeScreen()=, except on the pages' window's
+  first page, where Back is Android's. On the terminal, Back does nothing: a launcher never "goes
+  back" off home.
 - Between two pages that aren't home, the page moves: forward for =openScreen=, back for
   =closeScreen=, a cross-fade for =switchTab= ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). A sideways swipe on a tab
   page (=swipeTab=, from =GuiListPage='s =onTabSwipe=) moves forward to the next tab and back to the one
