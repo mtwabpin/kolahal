@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -26,6 +26,8 @@ import com.mtwabpin.kolahal.Haptics
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.control.MediaRepository
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -36,6 +38,7 @@ import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.ThisInstall
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -773,12 +776,17 @@ class WidgetHost private constructor(context: Context) {
     /**
      * Removes the page at [location], but never page 1. Its widgets move to page 1, under what is
      * there ([WidgetPlacement.mergeInto]); the pages after it move up one place.
+     * When home opened on it, home then opens on page 1 ([WidgetsStart.afterRemoving]).
      */
     fun removePage(location: String) {
         synchronized(this) {
             val (pages, widgets) = WidgetPages.withoutPage(_pages.value, _widgets.value, location) ?: return
             save(widgets)
             savePages(pages)
+            val config = Config.get(app)
+            val start = config[Keys.WIDGETS_START]
+            val after = WidgetsStart.afterRemoving(start, location)
+            if (after != start) config.set(Keys.WIDGETS_START, after)
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,6 +29,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.HomeOrder
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.shader.Shaders
@@ -255,6 +259,30 @@ class WidgetPanelTest {
         }
         compose.onNodeWithText(REMOVE_PAGE).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(-1, com.mtwabpin.kolahal.widgets.WidgetPages.indexOf(widgets.pages.value, location)) }
+    }
+
+    /**
+     * Removing the page home opens on from its empty page sends home to page 1, and a page added later,
+     * which gets the same id, doesn't become the page home opens on.
+     */
+    @Test
+    fun removingTheStartPageFromHomeOpensHomeOnPageOne() {
+        val config = Config.get(app)
+        val location = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", location != null)
+        var again: String? = null
+        try {
+            config.set(Keys.WIDGETS_START, HomeOrder.idOf(location!!))
+            show(location)
+            compose.onNodeWithText(REMOVE_PAGE).performScrollTo().performClick()
+            compose.runOnIdle { assertEquals("widgets", config[Keys.WIDGETS_START]) }
+            again = widgets.addPage()
+            assertEquals("the new page has the removed page's id", location, again)
+            assertEquals(0, WidgetsStart.index(config[Keys.WIDGETS_START], widgets.pages.value))
+        } finally {
+            config.reset(Keys.WIDGETS_START)
+            again?.let { widgets.removePage(it) }
+        }
     }
 
     /** Whether the shader behind the page's cards is drawn ([PAGE_SHADER_TAG]). */

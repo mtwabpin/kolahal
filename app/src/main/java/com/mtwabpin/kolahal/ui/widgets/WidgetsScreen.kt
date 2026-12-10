@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1051,8 +1051,6 @@ fun WidgetsScreen(
                 onDismiss = { pageOptions = false },
                 onRename = { name -> widgets.renamePage(pageIndex, name) },
                 onRemove = {
-                    // Home opened on it: it opens on page 1 now, and a page added later with its id doesn't take its place.
-                    if (startIndex == pageIndex) vm.setConfig(Keys.WIDGETS_START, WidgetsStart.of(pages[0]))
                     widgets.removePage(at)
                     noUndo()
                     arranging = WidgetLocation.PANEL

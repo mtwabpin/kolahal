@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetPage
 import com.mtwabpin.kolahal.widgets.WidgetPages
 
@@ -35,6 +36,13 @@ object WidgetsStart {
 
     /** The value that makes home open on [page]. */
     fun of(page: WidgetPage): String = HomeOrder.idOf(page.location)
+
+    /**
+     * [value] once the page at [removed] is gone: page 1 when home opened on that page, so a page added
+     * later, which can get the same id ([WidgetPages.added]), doesn't take its place. Else [value].
+     */
+    fun afterRemoving(value: String, removed: String): String =
+        if (value == HomeOrder.idOf(removed)) HomeOrder.idOf(WidgetLocation.PANEL) else value
 
     /**
      * The index in [pages] of the page home opens on with [value]: null for off, or with no pages;
