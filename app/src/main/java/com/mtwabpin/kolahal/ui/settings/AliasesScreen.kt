@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:57]
+// LAST_UPDATED: [2026-12-10 Thu 13:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -49,7 +51,6 @@ import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -62,7 +63,7 @@ private val Mono = TextStyle(fontFamily = FontFamily.Monospace)
 /**
  * `gui alias`: your aliases, A–Z, to add and edit, by the rules of the `alias` command.
  * - Each row: the name and what it stands for, in the code font (quoted when it starts or ends with a
- *   space), the Aggressive switch, and Remove, with Undo. A tap on the row edits it.
+ *   space), and the Aggressive switch. A tap on the row edits it, and its box has Remove, with Undo.
  * - Add alias, at the bottom, opens the same box as Edit ([AliasDialog]).
  */
 @Composable
@@ -101,16 +102,12 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                     row, i, rows.size,
                     onEdit = { open = row.name },
                     onAggressive = { editing.setAggressive(row, it) },
-                    onRemove = {
-                        editing.remove(row)
-                        undo("Removed ${row.name}") { editing.restore(row) }
-                    },
                 )
             }
             item(key = "about") {
                 PageHint(
-                    "An aggressive alias becomes what it stands for as soon as its name is typed at the start of the " +
-                            "line, so nothing else starting with that name can be typed. Terminal: alias · " +
+                    "The switch makes an alias aggressive: it becomes what it stands for as soon as its name is typed at the start of the " +
+                            "line, so nothing else starting with that name can be typed. Tap an alias to edit or remove it. Terminal: alias · " +
                             "alias <name> = <command> [--aggressive] · unalias <name>",
                 )
             }
@@ -120,6 +117,13 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                 editing,
                 rows.firstOrNull { it.name == name },
                 onDismiss = { open = null },
+                onRemove = rows.firstOrNull { it.name == name }?.let { row ->
+                    {
+                        editing.remove(row)
+                        open = null
+                        undo("Removed ${row.name}") { editing.restore(row) }
+                    }
+                },
                 onSave = { define ->
                     editing.save(define, name.ifEmpty { null })
                     open = null
@@ -137,7 +141,6 @@ private fun AliasRow(
     count: Int,
     onEdit: () -> Unit,
     onAggressive: (Boolean) -> Unit,
-    onRemove: () -> Unit,
 ) {
     SegmentedListItem(
         onClick = onEdit,
@@ -165,22 +168,15 @@ private fun AliasRow(
                 )
             }
         },
+        // The switch alone, as a setting's row has it; Remove is in the box a tap opens.
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Switch(
-                        checked = row.aggressive,
-                        onCheckedChange = onAggressive,
-                        modifier = Modifier.testTag("alias-aggressive-${row.name}"),
-                    )
-                    Text(
-                        "Aggressive",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                LabeledIconButton(R.drawable.ic_delete, "Remove", onClick = onRemove)
-            }
+            Switch(
+                checked = row.aggressive,
+                onCheckedChange = onAggressive,
+                modifier = Modifier
+                    .semantics { contentDescription = "Aggressive" }
+                    .testTag("alias-aggressive-${row.name}"),
+            )
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -199,6 +195,7 @@ private fun AliasDialog(
     row: AliasEditing.Row?,
     onDismiss: () -> Unit,
     onSave: (Aliases.Request.Define) -> Unit,
+    onRemove: (() -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(row?.name.orEmpty()) }
     var expansion by rememberSaveable { mutableStateOf(row?.expansion.orEmpty()) }
@@ -290,10 +287,19 @@ private fun AliasDialog(
             ) { Text("Save") }
         },
         dismissButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = onDismiss,
-            ) { Text("Cancel") }
+            Row {
+                // Editing one: Remove, in red, beside Cancel. Undo brings it back.
+                if (onRemove != null) TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = onRemove,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("alias-remove"),
+                ) { Text("Remove") }
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = onDismiss,
+                ) { Text("Cancel") }
+            }
         },
     )
 }
