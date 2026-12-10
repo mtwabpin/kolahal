@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:40]
+// LAST_UPDATED: [2026-12-10 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -53,8 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -107,7 +112,24 @@ import kotlin.time.Duration.Companion.milliseconds
 // colors, font and text size. Where possible, the previews use the real suggestion list, key bar
 // and app selector. So the user sees the effect of a choice while making it.
 
-/** A small home screen, in the terminal's colors as set now. */
+/**
+ * Keeps a sideways scroll inside: what a row that scrolls sideways (suggestion chips, the key bar's
+ * keys, the themes) has left over at its end is used up here, so it never turns the tour's page.
+ */
+private val KeepSideways = object : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        Offset(available.x, 0f)
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(available.x, 0f)
+}
+
+/** A sideways scroll inside this keeps to it, and never turns the tour's page ([KeepSideways]). */
+internal fun Modifier.keepsSideways() = nestedScroll(KeepSideways)
+
+/**
+ * A small home screen, in the terminal's colors as set now. A sideways scroll inside it never turns
+ * the tour's page ([keepsSideways]).
+ */
 @Composable
 internal fun HomeFrame(
     height: Dp,
@@ -123,6 +145,7 @@ internal fun HomeFrame(
             .clip(shape)
             .background(Term.bg, shape)
             .border(1.dp, Term.dim.copy(alpha = 0.3f), shape)
+            .keepsSideways()
             .testTag(tag),
         content = content,
     )

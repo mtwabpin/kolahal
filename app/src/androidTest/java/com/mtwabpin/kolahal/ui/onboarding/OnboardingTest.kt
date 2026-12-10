@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:40]
+// LAST_UPDATED: [2026-12-10 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
@@ -304,6 +305,44 @@ class OnboardingTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tour-quick-sheet").assertDoesNotExist()
         assertEquals(Screen.ONBOARDING, vm.screen.value)
+    }
+
+    private fun onPage(n: Int) =
+        compose.onNode(hasContentDescription("Page $n of 9")).assertExists()
+
+    /** A sideways swipe on a part of a page with nothing to swipe turns the page, either way. */
+    @Test
+    fun aSwipeTurnsThePage() {
+        show()
+        onPage(1)
+        // Across the top of the page, where its title is: nothing there takes a swipe.
+        fun across(from: Float, to: Float) = compose.onNodeWithTag("tour").performTouchInput {
+            val y = 26.dp.toPx()
+            swipe(Offset(width * from, y), Offset(width * to, y))
+        }
+        across(0.9f, 0.1f)
+        compose.waitForIdle()
+        onPage(2)
+        shows("Type to open")
+        across(0.1f, 0.9f)
+        compose.waitForIdle()
+        onPage(1)
+        shows("A home screen you type into.")
+    }
+
+    /** A swipe on a log line in the log page's preview swipes the line, and the page stays. */
+    @Test
+    fun aSwipeOnALogLineStaysOnThePage() {
+        show()
+        repeat(3) { next() }
+        onPage(4)
+        val line = compose.onNodeWithTag("tour-try-line 0")
+        // Fast and across the whole line: enough to turn the page, were the swipe the pager's.
+        line.performTouchInput { swipeLeft(startX = width * 0.95f, endX = width * 0.05f, durationMillis = 150) }
+        compose.waitForIdle()
+        caption("Swiped left: deleted. Undo shows for a moment.")
+        onPage(4)
+        shows("Everything goes in the log")
     }
 
     /** The look preview's clock follows the clock setting. */

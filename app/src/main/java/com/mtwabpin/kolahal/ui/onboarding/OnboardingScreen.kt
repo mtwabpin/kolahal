@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:40]
+// LAST_UPDATED: [2026-12-10 Thu 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -102,8 +102,8 @@ fun OnboardingScreen(vm: TerminalViewModel) {
     fun go(page: Int) = scope.launch { pager.animateScrollToPage(page) }
     BackHandler { if (pager.currentPage > 0) go(pager.currentPage - 1) else vm.closeScreen() }
 
-    // The app selector's page turns the selector on as the page starts to slide in, the first time
-    // only (TourSelector).
+    // The app selector's page turns the selector on as the page starts to slide in, by Next or by a
+    // swipe, the first time only (TourSelector).
     val context = LocalContext.current
     val target = pages[pager.targetPage]
     LaunchedEffect(target) {
@@ -152,11 +152,12 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                 )
             },
         ) { padding ->
-            // Pages change only with Next and Back. The previews use swipes (the log's lines, the
-            // app selector), and a page change would take those swipes away from them.
+            // Pages change with Next and Back, and follow a sideways swipe. A preview's own gestures
+            // come first: a swipe on a log line or along the app selector's strip is used up there, and
+            // a row that scrolls sideways keeps what it has left over at its end ([keepsSideways]).
+            // A swipe anywhere else turns the page.
             HorizontalPager(
                 state = pager,
-                userScrollEnabled = false,
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .padding(padding)
@@ -455,11 +456,14 @@ private fun Look(vm: TerminalViewModel) {
         Setting("Theme", "Each has a dark and a light version, chosen by the phone's dark mode.") {
             val dark =
                 isSystemInDarkTheme() || remember(version) { vm.config[Keys.THEME_ALWAYS_DARK] }
-            ThemeSwatches(remember(version) { vm.config.display(Keys.THEME) }, dark) {
-                vm.setConfig(
-                    Keys.THEME,
-                    it
-                )
+            // The row of themes scrolls sideways; at its end, the swipe stays with it.
+            Box(Modifier.keepsSideways()) {
+                ThemeSwatches(remember(version) { vm.config.display(Keys.THEME) }, dark) {
+                    vm.setConfig(
+                        Keys.THEME,
+                        it
+                    )
+                }
             }
         }
         Setting("Text size", "Pinch the log to change it later.") {
