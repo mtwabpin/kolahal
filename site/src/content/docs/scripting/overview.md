@@ -66,6 +66,179 @@ Read the code before you allow what it asks for, as for any script you didn't wr
 
 Use the language you like. The bundled library has scripts in both.
 
+### How fast each is
+
+For most scripts the speed of the language doesn't matter: a script that fetches a page waits
+longer for the network than it spends running, and a widget or screen waits on drawing. The numbers
+below help when a script does a lot of work of its own.
+
+How it was measured:
+
+- Kolahal 0.5.36's debug build on the Android emulator (x86_64, Android 16), on a desktop
+  processor.
+- Each test ran 3 times to warm up, then 20 times timed. The tables give the median; the 90th
+  percentile was close to it, except in the shortest tests, where a single pause shows.
+- The time is taken in Kotlin around the call into the engine, so it includes starting the engine
+  and loading the script.
+- A phone is slower than a desktop processor. The times won't carry over, but the ratios between
+  the two languages do.
+- The debug build makes calls into Kolahal (`store`, `md`, and the rest of the API) a little more
+  expensive than in a release build.
+
+| Test | What the script does | Lua | JavaScript | Faster |
+| --- | --- | --- | --- | --- |
+| Empty | nothing | 1.1 ms | 2.0 ms | Lua, 1.9× |
+| Additions | adds the numbers 1 to 1,000,000 in a loop | 12 ms | 19 ms | Lua, 1.5× |
+| Table | puts 10,000 keys in a table (an object in JS), then reads them back | 9.0 ms | 5.8 ms | JS, 1.5× |
+| fib(25) | the recursive Fibonacci function: about 250,000 calls | 16 ms | 8.9 ms | JS, 1.8× |
+| Strings, the fast way | joins 10,000 pieces of 10 characters at once | 3.9 ms | 2.8 ms | JS, 1.4× |
+| Strings, the naive way | adds 10,000 pieces to a string one at a time | 40 ms | 3.1 ms | JS, 13× |
+| JSON | makes 1,000 small records, turns them into JSON text and back | 40 ms | 7.1 ms | JS, 5.7× |
+| `store.get` | 10,000 calls to `store.get` | 197 ms | 309 ms | Lua, 1.6× |
+| `md.escape` | 10,000 calls to `md.escape` | 84 ms | 157 ms | Lua, 1.9× |
+
+The whole run of an empty script, median and (in brackets) 90th percentile:
+
+| What is timed | Lua | JavaScript |
+| --- | --- | --- |
+| The engine alone | 1.1 ms (2.9 ms) | 2.0 ms (2.7 ms) |
+| A run as Kolahal makes it: reading the script from the database, the log, recording the run | 3.3 ms (3.9 ms) | 4.6 ms (5.4 ms) |
+| The same run, started in the separate script process | 31 ms (36 ms) | 26 ms (30 ms) |
+
+Scripts run in a process of their own, apart from the launcher. Handing a run to that process adds
+about 20 to 30 ms, whatever the script does, and every run pays it: by a timer, an event or a
+command.
+
+What it means for a script:
+
+- The network, or drawing a widget or screen, takes most of the time in most scripts.
+- Calls into Kolahal cost the most: about 8 to 30 µs each. In a loop, call once and keep the
+  result in a variable.
+- In Lua, build a long string with `table.concat`, not with `..` in a loop.
+- Lua's `json` is several times slower than JavaScript's built-in `JSON`. For a script that reads
+  or writes a lot of JSON, JavaScript is the better choice.
+- Otherwise, use the language you like.
+
+<details>
+<summary>The code of each test</summary>
+
+Empty: a script with no code.
+
+Additions:
+
+```lua
+local s = 0
+for i = 1, 1000000 do s = s + i end
+```
+
+```js
+let s = 0;
+for (let i = 1; i <= 1000000; i++) s += i;
+```
+
+Table:
+
+```lua
+local t = {}
+for i = 1, 10000 do t["k" .. i] = i end
+local s = 0
+for i = 1, 10000 do s = s + t["k" .. i] end
+```
+
+```js
+const t = {};
+for (let i = 1; i <= 10000; i++) t["k" + i] = i;
+let s = 0;
+for (let i = 1; i <= 10000; i++) s += t["k" + i];
+```
+
+fib(25):
+
+```lua
+local function fib(n) if n < 2 then return n end return fib(n - 1) + fib(n - 2) end
+assert(fib(25) == 75025)
+```
+
+```js
+function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+if (fib(25) !== 75025) throw new Error("fib");
+```
+
+Strings, the fast way:
+
+```lua
+local p = {}
+for i = 1, 10000 do p[i] = "abcdefghij" end
+local s = table.concat(p)
+assert(#s == 100000)
+```
+
+```js
+const p = [];
+for (let i = 0; i < 10000; i++) p.push("abcdefghij");
+const s = p.join("");
+if (s.length !== 100000) throw new Error("len");
+```
+
+Strings, the naive way:
+
+```lua
+local s = ""
+for i = 1, 10000 do s = s .. "abcdefghij" end
+assert(#s == 100000)
+```
+
+```js
+let s = "";
+for (let i = 0; i < 10000; i++) s += "abcdefghij";
+if (s.length !== 100000) throw new Error("len");
+```
+
+JSON:
+
+```lua
+local d = {}
+for i = 1, 1000 do
+  d[i] = { id = i, name = "item" .. i, tags = { "a", "b" }, pos = { x = i, y = i * 2 } }
+end
+local data = { items = d }
+local s = json.encode(data)
+local back = json.decode(s)
+assert(#back.items == 1000)
+```
+
+```js
+const d = [];
+for (let i = 1; i <= 1000; i++)
+  d.push({ id: i, name: "item" + i, tags: ["a", "b"], pos: { x: i, y: i * 2 } });
+const data = { items: d };
+const s = JSON.stringify(data);
+const back = JSON.parse(s);
+if (back.items.length !== 1000) throw new Error("len");
+```
+
+`store.get`:
+
+```lua
+for i = 1, 10000 do store.get("bench") end
+```
+
+```js
+for (let i = 0; i < 10000; i++) store.get("bench");
+```
+
+`md.escape`:
+
+```lua
+for i = 1, 10000 do md.escape("x") end
+```
+
+```js
+for (let i = 0; i < 10000; i++) md.escape("x");
+```
+
+</details>
+
 ## Running scripts
 
 A script runs in these cases:
