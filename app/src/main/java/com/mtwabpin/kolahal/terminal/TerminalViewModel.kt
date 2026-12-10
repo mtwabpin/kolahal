@@ -990,7 +990,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         val tty = HomeStyles.ttyNow(config)
         val locked = lockedPrivate(appsRepo.profiles.value)
         val counts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { logs.commandCounts(locked) }
-        return QuickMenu.commands(counts, commandsOff(tty), appPrefs.aliases(), tty).also { quickUsed = it }
+        return QuickMenu.commands(counts, commandsOff(tty), appPrefs.aliases(), tty, _screenScripts.value).also { quickUsed = it }
     }
 
     /** What Lab's quick menu holds now, in the home style it shows in ([QuickMenu.sections]). */

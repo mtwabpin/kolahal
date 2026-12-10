@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:42]
+// LAST_UPDATED: [2026-12-10 Thu 17:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -61,23 +61,38 @@ object QuickMenu {
      * The Commands section: your most used lines, then [FILL], [MAX_ITEMS] in all. [counts] is how often each line was
      * typed, as the log keeps them. A line counts once it was typed [MIN_USES] times, spaces tidied ([normal]). Left
      * out: `gui …` lines (Screens has them), alias names (Aliases has them), and what one tap could do harm with
-     * ([harmful]). A [FILL] line shows when its command is in this build, not turned off ([off]) and offered in the style.
+     * ([harmful]). A line and a [FILL] line show only when their command is not turned off ([off]) and is offered in the
+     * style ([offered]): in the gui style, no tty-only command and none of the [screens] (scripts that draw a screen).
+     * A [FILL] line also needs its command in this build.
      */
-    fun commands(counts: Map<String, Int>, off: Set<String>, aliases: Map<String, String>, tty: Boolean): List<String> {
+    fun commands(
+        counts: Map<String, Int>,
+        off: Set<String>,
+        aliases: Map<String, String>,
+        tty: Boolean,
+        screens: Set<String> = emptySet(),
+    ): List<String> {
         val tidy = HashMap<String, Int>()
         for ((line, n) in counts) normal(line).takeIf { it.isNotEmpty() }?.let { tidy[it] = (tidy[it] ?: 0) + n }
         val used = tidy.entries
             .filter { (line, n) ->
-                val head = line.substringBefore(' ')
-                n >= MIN_USES && InstantRun.canonical(head) != "gui" && line !in aliases && !harmful(line, aliases)
+                val first = line.substringBefore(' ')
+                n >= MIN_USES && InstantRun.canonical(first) != "gui" && line !in aliases && !harmful(line, aliases) &&
+                    offered(first, off, tty) && (tty || screens.none { it.equals(first, ignoreCase = true) })
             }
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key }
         val fill = FILL.filter { line ->
-            val head = InstantRun.canonical(line.substringBefore(' '))
-            head in CommandCatalog.COMMAND_NAMES && !CommandsOff.isOff(head, off) && (tty || head !in TtyCommands.ONLY)
+            val first = line.substringBefore(' ')
+            InstantRun.canonical(first) in CommandCatalog.COMMAND_NAMES && offered(first, off, tty)
         }
         return (used + fill).distinct().take(MAX_ITEMS)
+    }
+
+    /** Whether the command [first] (a line's first word) is offered: not turned off ([off]), and not tty-only in the gui style. */
+    private fun offered(first: String, off: Set<String>, tty: Boolean): Boolean {
+        val head = InstantRun.canonical(first)
+        return !CommandsOff.isOff(head, off) && (tty || head !in TtyCommands.ONLY)
     }
 
     /** [line] trimmed, its runs of spaces made one. */
