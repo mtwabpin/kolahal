@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -177,6 +177,20 @@ class ServiceNoticeFlowTest {
         val s = scripts.create(NAME, ScriptLang.LUA, "local r = http.get('https://api.urbandictionary.com')", enabled = true)
         scripts.saveCode(s.id, code)
         assertTrue(script().enabled)
+    }
+
+    /**
+     * An update that drops `@connects` from code that still makes requests switches it off: it may
+     * reach any website now. Its line turns it on, with no notice, as there is none to show.
+     */
+    @Test
+    fun anUpdateThatRemovesTheConnectsLineSwitchesItOff() {
+        val s = scripts.create(NAME, ScriptLang.LUA, code, enabled = true)
+        scripts.setServiceSeen(s.id, ScriptMeta.service(code).fingerprint!!)
+        scripts.saveCode(s.id, code.lines().filterNot { "@connects" in it }.joinToString("\n"))
+        assertTrue(!script().enabled)
+        val line = logs.recent(50).first { it.id > logStart && it.text.startsWith("$NAME: turned off\n") }
+        assertTrue(line.text, "may reach any website" in line.text && "About this service" !in line.text)
     }
 
     private companion object {

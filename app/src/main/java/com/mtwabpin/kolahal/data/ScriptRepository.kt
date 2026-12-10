@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -170,13 +170,16 @@ class ScriptRepository private constructor(private val context: Context) {
      *   elsewhere that changes them, in a switched-on script you haven't read them for, switches it off,
      *   and a line offers to read About this service and turn it on ([ServiceNotice.due]). Code that
      *   gains its first `@connects` stays on: it reached any address before, and the line only narrows
-     *   that. Its notice shows when it is next turned on.
+     *   that. Its notice shows when it is next turned on. Code from elsewhere that drops the line, and
+     *   still makes requests, may reach any website: a switched-on script is switched off, and a line
+     *   offers to turn it on ([ScriptAccess.askToTurnOnWithoutConnects]).
      */
     fun saveCode(id: Long, code: String, byUser: Boolean = false) {
         // The placed list is the main process's own, so it is read before the database's step, not inside it.
         val placed = placedAccess(byId(id)?.name ?: return, code)
         var asks = emptyList<String>()
         var serviceOff = false
+        var connectsGone = false
         val s = change(id) { found ->
             val declared = ScriptAccess.items(code).toSet()
             val kept =
@@ -206,13 +209,18 @@ class ScriptRepository private constructor(private val context: Context) {
             } else if (found.enabled && before != null && service != before && ServiceNotice.due(code, found.serviceSeen)) {
                 put("enabled", 0)
                 serviceOff = true
+            } else if (found.enabled && before != null && service == null && ScriptMeta.makesRequests(code)) {
+                // Code that drops its `@connects` may reach any website: a wider change than a new host.
+                put("enabled", 0)
+                connectsGone = true
             }
         } ?: return
-        if (serviceOff) {
+        if (serviceOff || connectsGone) {
             StatusLines.clear(context, s.name)
             ShaderValues.forget(context, s.name)
             WidgetStates.forgetScript(context, s.name)
-            ScriptAccess.askToReadService(context, s.name)
+            if (connectsGone) ScriptAccess.askToTurnOnWithoutConnects(context, s.name)
+            else ScriptAccess.askToReadService(context, s.name)
         }
         // Code that no longer sets a status line leaves none behind on its card, in `status` or pinned.
         if (ScriptMeta.setsStatus(s.code) && !ScriptMeta.setsStatus(code)) StatusLines.clear(

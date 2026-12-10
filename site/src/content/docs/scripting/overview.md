@@ -636,6 +636,8 @@ access.
   script with `@connects` for the first time: with its switch, with `script on`, or from a line.
 - It shows again when the script's `@connects`, `@service`, `@terms` or `@content` lines change.
   An update that changes them switches the script off, with a line to read the page and turn it on.
+- An update that removes `@connects` from a script that makes requests switches it off too, as it
+  may then reach any website. The line it leaves turns it on again; there is no page to read.
 - Your own edits to these lines don't ask again.
 - With the long-press menu on the grid (`tty.menu`), the page over home is a box in the grid's
   style, with the same lines.
@@ -912,7 +914,8 @@ Updates:
   you update.
 - Anything new that the update asks for starts switched off.
 - An update that changes the script's `@connects`, `@service`, `@terms` or `@content` lines shows
-  [About this service](#about-this-service) first.
+  [About this service](#about-this-service) first. One that removes `@connects` switches the script
+  off: turn it on again to let it reach any website.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
   newer shows **Edited · Reset**, which brings the shared version back.
 - Updates and resets change only the code, and **Undo** puts your copy back.

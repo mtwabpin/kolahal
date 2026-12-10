@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:44]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,6 +138,20 @@ object ScriptAccess {
         LogRepository.get(context).add(
             LogKind.INFO,
             "$name: turned off\nAn update changed its @connects, @service, @terms or @content\nTap to read About this service and turn it on",
+            name,
+            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+        )
+    }
+
+    /**
+     * Logs that [name] was switched off because an update removed its `@connects` line, so that it
+     * may reach any website, with a tap that turns it on (`script on`). Turning it on is the consent:
+     * without the line there is no About this service to show.
+     */
+    fun askToTurnOnWithoutConnects(context: Context, name: String) {
+        LogRepository.get(context).add(
+            LogKind.INFO,
+            "$name: turned off\nAn update removed its @connects line\nIt no longer lists the sites it reaches, so it may reach any website\nTap to turn it on",
             name,
             LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
         )
