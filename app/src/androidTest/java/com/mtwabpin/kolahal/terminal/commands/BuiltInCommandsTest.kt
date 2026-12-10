@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 20:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -658,7 +658,7 @@ class BuiltInCommandsTest {
             listOf("Usage: backup [now|every <daily|weekly|off>|dir]"),
             run("backup bogus")
         )
-        assertEquals(listOf("Usage: restart [scripts]"), run("restart bogus"))
+        assertEquals(listOf("Usage: restart [plugins]"), run("restart bogus"))
         assertEquals(listOf("Usage: clear [history|all]"), run("clear bogus"))
         assertEquals(listOf("Usage: widget [add|ls|page [<page>]]"), run("widget bogus"))
         assertEquals(listOf("Usage: widget [add|ls|page [<page>]]"), run("widgets bogus"))

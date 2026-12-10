@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-10 Thu 20:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -203,7 +203,7 @@ class BackupActionsTest {
         actions.importBackup(Uri.fromFile(backup))
         assertEquals(
             RecordingHost.Notice(
-                "Backup imported\n1 setting, 0 aliases, 0 scripts\nThis backup is from a newer Kolahal, so what this version doesn't know was skipped",
+                "Backup imported\n1 setting, 0 aliases, 0 plugins\nThis backup is from a newer Kolahal, so what this version doesn't know was skipped",
                 false,
             ),
             host.lastNotice(),
