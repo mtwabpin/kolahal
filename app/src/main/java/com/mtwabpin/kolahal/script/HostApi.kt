@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -599,16 +599,6 @@ class HostApi(
             .url(realUrl)
             .headers(h.toHeaders())
             .method(m, if (m != "GET" && m != "HEAD") reqBody else null)
-            // Redirects too: every hop is checked, with what it carries, before it is sent.
-            .tag(Net.HopCheck::class.java, Net.HopCheck { hop ->
-                reach(hop.url.host)
-                runSecrets.check(
-                    hop.url.host,
-                    listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) listOf(
-                        realBody.orEmpty()
-                    ) else emptyList(),
-                    hop.url.isHttps)
-            })
             .build()
         runSecrets.check(
             request.url.host,
@@ -618,11 +608,26 @@ class HostApi(
         // A request that asked for its own time waits that long, for the first byte too (the client waits
         // 20 s for it), and the run makes room for it. A screen's call keeps its limit, so there it is cut short.
         if (timeoutMs != null) stretchFor(timeoutMs)
-        val call = (if (timeoutMs == null) client else client.newBuilder()
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()).newCall(request)
-        // No longer than the time the run has left (the client's own limit is 30 s).
-        call.timeout().timeout(minOf(remainingMs(), timeoutMs ?: Net.CALL_TIMEOUT_MS), TimeUnit.MILLISECONDS)
-        return call.execute().use { resp ->
+        val hopClient = if (timeoutMs == null) client else client.newBuilder()
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
+        // No longer than the time the run has left (the client's own limit is 30 s), redirects included.
+        val ends = System.currentTimeMillis() + minOf(remainingMs(), timeoutMs ?: Net.CALL_TIMEOUT_MS)
+        // Redirects too: every hop is checked, with what it carries, before its host is looked up.
+        // So a host that `@connects` doesn't list is never connected to.
+        val response = Net.follow(request, check = { hop ->
+            reach(hop.url.host)
+            runSecrets.check(
+                hop.url.host,
+                listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) listOf(
+                    realBody.orEmpty()
+                ) else emptyList(),
+                hop.url.isHttps)
+        }) { hop ->
+            val left = ends - System.currentTimeMillis()
+            if (left <= 0) throw java.io.InterruptedIOException("timeout")
+            hopClient.newCall(hop).apply { timeout().timeout(left, TimeUnit.MILLISECONDS) }
+        }
+        return response.use { resp ->
             mapOf(
                 "status" to resp.code,
                 "ok" to resp.isSuccessful,
@@ -1414,7 +1419,8 @@ class HostApi(
         private val WEB_COMMANDS = setOf("search", "yt", "wiki", "maps", "play")
         private val METHODS_REQUIRING_BODY = setOf("POST", "PUT", "PATCH", "PROPPATCH", "REPORT")
 
-        private val client get() = Net.client
+        /** A script's requests follow their redirects themselves ([Net.follow]). */
+        private val client get() = Net.oneHop
 
         /** The most lines one run may log. A runaway loop stops filling the log here. */
         const val MAX_LINES_PER_RUN = 500

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-10 Thu 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,9 @@ import com.mtwabpin.kolahal.script.Net.hopGuard
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.net.ProtocolException
 import java.util.concurrent.TimeUnit
 
 /** One HTTP client for the whole app: scripts, feeds, pictures in the log, Get more scripts, `update` and currency rates. */
@@ -22,6 +25,76 @@ object Net {
             .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .addNetworkInterceptor(hopGuard)
             .build()
+    }
+
+    /**
+     * [client] without redirects: a script's request follows them itself, one hop at a time ([follow]).
+     * It shares [client]'s connections.
+     */
+    val oneHop: OkHttpClient by lazy {
+        client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    }
+
+    /** The most redirects one request follows, as OkHttp follows. */
+    const val MAX_REDIRECTS = 20
+
+    /** The status codes that redirect, as OkHttp takes them. */
+    private val REDIRECTS = setOf(300, 301, 302, 303, 307, 308)
+
+    /**
+     * Sends [first] and each redirect it gets, by OkHttp's rules ([redirect]), until an answer that isn't
+     * one. [check] runs before each hop is looked up or sent, and throws to stop it. [newCall] makes the
+     * call of one hop, on a client that follows no redirects ([oneHop]). More than [MAX_REDIRECTS]
+     * redirects throw, with OkHttp's message.
+     */
+    fun follow(first: Request, check: (Request) -> Unit, newCall: (Request) -> okhttp3.Call): Response {
+        var request = first
+        var redirects = 0
+        while (true) {
+            check(request)
+            val response = newCall(request).execute()
+            val next = redirect(request, response.code, response.header("Location")) ?: return response
+            response.close()
+            if (++redirects > MAX_REDIRECTS) throw ProtocolException("Too many follow-up requests: $redirects")
+            request = next
+        }
+    }
+
+    /**
+     * The request that a [code] answer to [request] with [location] asks for, by OkHttp's rules. Null
+     * when it asks for none: [code] isn't a redirect, or [location] is missing or not a web address.
+     * - 301, 302 and 303 (and 300) turn a request with a body into a GET without one (a PROPFIND
+     *   keeps its method, and a QUERY too except on 303). GET and HEAD stay as they are.
+     * - 307 and 308 keep the method and the body.
+     * - A relative [location] is read against the request's address. Https to http is followed.
+     * - On another host, port or scheme, the Authorization header is dropped.
+     */
+    fun redirect(request: Request, code: Int, location: String?): Request? {
+        if (code !in REDIRECTS) return null
+        val url = location?.let { request.url.resolve(it) } ?: return null
+        val next = request.newBuilder()
+        val method = request.method
+        if (method != "GET" && method != "HEAD") {
+            if (toGet(method, code)) {
+                next.method("GET", null)
+                    .removeHeader("Transfer-Encoding")
+                    .removeHeader("Content-Length")
+                    .removeHeader("Content-Type")
+            } else {
+                next.method(method, request.body)
+            }
+        }
+        val from = request.url
+        if (from.host != url.host || from.port != url.port || from.scheme != url.scheme) {
+            next.removeHeader("Authorization")
+        }
+        return next.url(url).build()
+    }
+
+    private fun toGet(method: String, code: Int): Boolean = when (code) {
+        303 -> method != "PROPFIND"
+        307, 308 -> false
+        else -> method != "PROPFIND" && method != "QUERY"
     }
 
     /** A check that every hop of a request must pass before it is sent, redirects included ([hopGuard]). */

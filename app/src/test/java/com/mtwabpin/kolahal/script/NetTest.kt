@@ -1,10 +1,19 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
+import java.net.ProtocolException
 
 class NetTest {
     @Test
@@ -14,5 +23,96 @@ class NetTest {
         assertNull(Net.webUrl("tel:*21*123#"))
         assertNull(Net.webUrl("intent://x#Intent;end"))
         assertNull(Net.webUrl("file:///sdcard/x"))
+    }
+
+    private fun post(url: String = "https://a.example.com/x", method: String = "POST") = Request.Builder().url(url)
+        .header("Authorization", "Bearer k")
+        .header("Content-Type", "text/plain")
+        .method(method, "body".toRequestBody())
+        .build()
+
+    private fun Request.bodyText() = body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }
+
+    @Test
+    fun aRedirectWithoutABodyTurnsIntoAGet() {
+        for (code in listOf(300, 301, 302, 303)) {
+            val next = Net.redirect(post(), code, "/y")!!
+            assertEquals("GET", next.method)
+            assertNull(next.body)
+            assertNull(next.header("Content-Type"))
+            assertEquals("https://a.example.com/y", next.url.toString())
+            // The same host keeps its Authorization.
+            assertEquals("Bearer k", next.header("Authorization"))
+        }
+        val head = Request.Builder().url("https://a.example.com/").head().build()
+        assertEquals("HEAD", Net.redirect(head, 301, "https://a.example.com/b")!!.method)
+        // PROPFIND keeps its method and body, as OkHttp keeps them.
+        assertEquals("PROPFIND", Net.redirect(post(method = "PROPFIND"), 302, "/y")!!.method)
+    }
+
+    @Test
+    fun a307Or308KeepsTheMethodAndTheBody() {
+        for (code in listOf(307, 308)) {
+            val next = Net.redirect(post(), code, "../z")!!
+            assertEquals("POST", next.method)
+            assertEquals("body", next.bodyText())
+            assertEquals("https://a.example.com/z", next.url.toString())
+        }
+    }
+
+    @Test
+    fun anotherHostPortOrSchemeDropsTheAuthorization() {
+        for (to in listOf("https://b.example.com/", "https://a.example.com:8443/", "http://a.example.com/")) {
+            val next = Net.redirect(post(), 307, to)!!
+            assertNull(to, next.header("Authorization"))
+            assertEquals(to, next.url.toString())
+        }
+    }
+
+    @Test
+    fun noRedirectWithoutAWebLocation() {
+        assertNull(Net.redirect(post(), 200, "/y"))
+        assertNull(Net.redirect(post(), 304, "/y"))
+        assertNull(Net.redirect(post(), 302, null))
+        assertNull(Net.redirect(post(), 302, "ftp://a.example.com/"))
+    }
+
+    /** A client that answers every request with a redirect to [to], without the network; [sent] counts the requests. */
+    private class Redirecting(val to: (Request) -> String) {
+        var sent = 0
+        val client = OkHttpClient.Builder().followRedirects(false).addInterceptor { chain ->
+            sent++
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(302).message("Found")
+                .header("Location", to(chain.request())).build()
+        }.build()
+    }
+
+    @Test
+    fun aHopThatFailsItsCheckIsNeverSent() {
+        val r = Redirecting { "https://other.example.org/" }
+        val checked = mutableListOf<String>()
+        try {
+            Net.follow(Request.Builder().url("https://a.example.com/").build(), check = {
+                checked += it.url.host
+                if (it.url.host != "a.example.com") throw IOException("can't reach ${it.url.host}")
+            }) { r.client.newCall(it) }
+            fail("followed")
+        } catch (e: IOException) {
+            assertEquals("can't reach other.example.org", e.message)
+        }
+        assertEquals(listOf("a.example.com", "other.example.org"), checked)
+        assertEquals(1, r.sent)
+    }
+
+    @Test
+    fun moreThanTwentyRedirectsStop() {
+        val r = Redirecting { "/${it.url.pathSegments.first().ifEmpty { "0" }.toInt() + 1}" }
+        try {
+            Net.follow(Request.Builder().url("https://a.example.com/").build(), check = {}) { r.client.newCall(it) }
+            fail("followed")
+        } catch (e: ProtocolException) {
+            assertEquals("Too many follow-up requests: 21", e.message)
+        }
+        assertEquals(Net.MAX_REDIRECTS + 1, r.sent)
     }
 }
