@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 12:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -28,7 +28,7 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
  *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of home, as Settings is ([screen]): every setting with its controls. Only
- *   `gui` opens it; the plain word `config` writes in the log.
+ *   `gui` opens it; the plain word `config` opens Settings.
  * - `settings`, `scripts`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
  *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
  *   word is turned off (commands.off), `gui` doesn't offer or open it either.
