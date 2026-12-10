@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-10 Thu 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -142,12 +144,26 @@ private fun AliasRow(
         shapes = segShapes(index, count),
         colors = segColors(),
         supportingContent = {
-            Text(
-                Aliases.quotedIfSpaced(row.expansion),
-                style = MaterialTheme.typography.bodyMedium.merge(Mono),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // An aggressive alias's closing RET shows as the Enter key, as keyboards draw it: it presses Enter.
+            val (text, enter) = if (row.aggressive) Aliases.typed(row.expansion) else row.expansion to false
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Aliases.quotedIfSpaced(text),
+                    style = MaterialTheme.typography.bodyMedium.merge(Mono),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (enter) Icon(
+                    painterResource(R.drawable.ic_keyboard_return),
+                    contentDescription = "then Enter",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(16.dp)
+                        .testTag("alias-enter-${row.name}"),
+                )
+            }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
