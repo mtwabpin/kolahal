@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.37, 94fb280471cb), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.37, c37c361d6669), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -89,7 +89,7 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 0.5.29's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 0.5.37's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. Each version branch has the list of its Kolahal.
 export const RESERVED = [
   '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
@@ -97,7 +97,7 @@ export const RESERVED = [
   'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
   'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
   'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications',
-  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
+  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
   'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout', 'screentime', 'script', 'scripts',
   'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts', 'skill.md', 'sl', 'sms', 'source',
   'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top',
@@ -464,7 +464,7 @@ function editorIssues(code, lang, api) {
       const m = DIRECTIVE_LINE.exec(line);
       if (!m) return;
       const off = m[2] === 'every' && parseInterval(m[3].trim()) === 0;
-      if (SCREEN_REFUSES.includes(m[2]) && !off) add(i + 1, `@${m[2]} doesn't work with @uses tty: a script that draws a full screen runs only when you start it`);
+      if (SCREEN_REFUSES.includes(m[2]) && !off) add(i + 1, `@${m[2]} doesn't work with @uses tty: a plugin that draws a full screen runs only when you start it`);
     });
   }
 
@@ -575,7 +575,7 @@ function libraryIssues(name, code, lang) {
 
   if (name !== undefined && name !== null) {
     if (!NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits, - and _, at most 40`);
-    if (RESERVED.includes(name)) add(1, `${name} is a Kolahal command\nKolahal doesn't install a script of that name`);
+    if (RESERVED.includes(name)) add(1, `${name} is a Kolahal command\nKolahal doesn't install a plugin of that name`);
   }
   out.push(...oddBreaks(code, 'library'));
   const missing = REQUIRED.filter((n) => !value(code, n));
@@ -835,7 +835,7 @@ export function paramRange(p) {
 /** What is wrong with the value a `@follow` names ([ShaderValues.parse]), or null when Kolahal reads one. */
 function followProblem(text) {
   const id = [...text.toLowerCase().matchAll(VALUE_ID)].map((m) => m[0]).find((w) => OWN_VALUES.includes(w) || w.includes('.'));
-  if (!id) return `it names no value: ${OWN_VALUES.slice(0, 4).join(', ')}, unlocks, screen, away… or a script's, such as weather.rain`;
+  if (!id) return `it names no value: ${OWN_VALUES.slice(0, 4).join(', ')}, unlocks, screen, away… or a plugin's, such as weather.rain`;
   if (VALUE_GROUPS.includes(id.split('.')[0]) && !OWN_VALUES.includes(id)) return `${id} isn't one of Kolahal's values`;
   return null;
 }

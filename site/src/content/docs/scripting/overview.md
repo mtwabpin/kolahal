@@ -630,7 +630,7 @@ outside service may name it too, so About this service can say what it is:
   already keeps for that address shows as it is.
 - A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the plugin
   sends nothing through them.
-- The line is optional. A plugin that makes requests without it may reach any site its Internet
+- A plugin that makes requests without the line may reach any site its Internet
   access allows, as with `*`; its page reads "Internet: any website you give it". Declaring it adds
   the hosts on the plugin's page and card, [About this service](#about-this-service) before the
   plugin gets its access, and a block on every other host.
@@ -684,7 +684,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 - **JavaScript**: QuickJS with only the bindings in the [API](/scripting/api/), a 64 MB memory limit
   and an evaluation timeout. There is no file, process or network access except through the API.
 - `sleep(ms)` waits at most 5000 ms per call.
-- If something is stuck, `restart scripts` stops the plugin process. Scheduled plugins start it
+- If something is stuck, `restart plugins` stops the plugin process. Scheduled plugins start it
   again.
 
 <span id="what-a-script-may-use"></span>

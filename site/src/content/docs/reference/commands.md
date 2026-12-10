@@ -200,10 +200,10 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
 | `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups) to your backup folder now, set automatic backups, or pick the folder |
-| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `scripts`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
+| `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |
-| `restart [scripts]` | `reboot` | restart the launcher, or stop running plugins |
+| `restart [plugins]` | `reboot` | restart the launcher, or stop running plugins |
 | `update [install]` | | checks whether a newer release is out. `install` downloads it, checks it's signed with Kolahal's key and opens Android's installer. In the Google Play build, `update` opens Kolahal's page on Google Play, where Play shows Update if one is due, and `update install` says so |
 | `alias [name = command] [--eager]` | | list or define [aliases](/guides/apps/#aliases). With `--eager` the alias expands as soon as its name is typed, and `RET` at the end of the expansion presses Enter too. Quotes keep spaces: `alias gg = 'gui '`. `gui alias` opens them on a screen, to add and edit |
 | `unalias <name>` | | remove an alias |
