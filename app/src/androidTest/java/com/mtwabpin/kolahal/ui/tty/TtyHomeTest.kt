@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
@@ -816,6 +818,23 @@ class TtyHomeTest {
             compose.runOnIdle { vm.undo() }
             logs.delete(id)
         }
+    }
+
+    /** On the open quick menu, a screen reader is told which section the outer ring shows. */
+    @Test
+    fun theQuickMenuSaysWhichSectionIsChosen() {
+        config.set(Keys.LAB_ON, "on")
+        config.set(Keys.LAB_QUICK_MENU, "on")
+        show()
+        keyboardDown()
+        val button = hasContentDescription("Quick menu") and hasClickAction()
+        compose.waitUntil(5_000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(button).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Screens")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasContentDescription("Screens")).assertIsSelected()
+        compose.onNode(hasContentDescription("Commands")).assertIsNotSelected().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNode(hasContentDescription("Commands")).assertIsSelected()
+        compose.onNode(hasContentDescription("Screens")).assertIsNotSelected()
     }
 
     private companion object {

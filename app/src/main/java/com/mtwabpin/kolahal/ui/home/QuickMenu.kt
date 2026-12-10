@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -616,6 +617,8 @@ private fun RingOverlay(
                         .clearAndSetSemantics {
                             contentDescription = section.label
                             role = Role.Button
+                            // Which section the outer ring shows, for a screen reader.
+                            selected = i == state.section
                             onClick(section.label) { onSection(i); true }
                         },
                 ) {
