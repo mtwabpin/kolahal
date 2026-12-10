@@ -351,6 +351,12 @@ tools/play-graphics.sh=).
 | Feature graphic: 1024 × 500, JPEG or PNG, no alpha     | =graphics/feature-graphic.png=               | =feature-graphic.html=, one of its variants (=VARIANTS=), with a capture from =raw/=       |
 | Phone screenshots: 2 to 8, long side at most 2 × short | =graphics/screenshots/=, in their file order | =screenshot.html=: one capture from =raw/= in a phone under its caption, per draft (=SHOTS=) |
 
+*Christmas 2026:* the Play icon for the season is =icon-ideas/christmas-m2-night-pine-present.svg= (night, the first
+star on a snowy pine, the snowy ridge, the cursor as a present), rendered to =icon-christmas.png=
+(=rsvg-convert -w 512 -h 512=, then =magick … PNG32:= for the 32-bit PNG Play asks for). The app's
+launcher icon stays as it is, by the maintainer's choice; after the season Play gets =icon.png= again.
+=christmas-m1-all-five.svg= beside it has all five touches (too busy at launcher size).
+
 *The final set is chosen from drafts.* The script renders every variant of the feature graphic to
 =graphics/drafts/feature-<variant>.png= and every screenshot draft to
 =graphics/drafts/screenshots/<draft>.png=, then copies the chosen ones: =FEATURE= at the top of the
