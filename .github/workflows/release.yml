@@ -205,8 +205,10 @@ jobs:
           apk="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/kolahal-$VERSION.apk"
           {
             echo "**Kolahal $VERSION is out**"
-            # The short notes written for Google Play, when there are some.
-            notes="docs/release/notes/$VERSION-play.txt"
+            # The notes written for Discord, with code in backticks (X.Y.Z-discord.md); else the short notes for
+            # Google Play, which is plain text: Play shows backticks as they are.
+            notes="docs/release/notes/$VERSION-discord.md"
+            [ -s "$notes" ] || notes="docs/release/notes/$VERSION-play.txt"
             if [ -s "$notes" ]; then echo; cat "$notes"; fi
             echo
             # <…> keeps Discord from adding a preview card under each link.

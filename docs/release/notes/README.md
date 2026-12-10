@@ -16,8 +16,13 @@ the commit line the workflow now adds):
 - a line saying the mapping zip is only for reading crash reports.
 
 Google Play asks for its own short "What's new" (500 characters at most). Keep it beside the notes
-as `0.3.1-play.txt`: the workflow sends it to Play with the bundle and posts it to the Discord
-server. When the workflow is not set up to upload to Play, paste it in Play Console.
+as `0.3.1-play.txt`: the workflow sends it to Play with the bundle. When the workflow is not set up to
+upload to Play, paste it in Play Console. It is plain text: Play shows Markdown as it is written.
+
+The Discord server's #releases channel gets `0.3.1-discord.md`: the same short notes in Discord's Markdown,
+so a command, a setting or a header line is in backticks (`gui config`, `log.tables`, `@connects`) and a
+feature's name may be bold. Keep it under 1,800 characters (Discord's limit is 2,000, with the links the
+workflow adds). Without it, the workflow posts `0.3.1-play.txt`.
 
 ## The release that moves off the debug key
 
