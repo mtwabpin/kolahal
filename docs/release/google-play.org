@@ -239,7 +239,10 @@ screenshots went into Play Console and were sent for review. Play's AI asset dec
 listing's Review step is answered "Don't label assets": the pictures are captures of the app, not
 made with generative AI.
 On 10 December 2026 the app's scripts became plugins: both descriptions say plugins where they said
-scripts, at the same lengths. Play Console has the old words until they are pasted again.
+scripts, at the same lengths. That evening both went into Play Console and were sent for review. Play
+still held an older text (the opening from before 5 December, five widgets pages, 39 ready-made
+scripts, 45 shaders), so those changes went in with them.
+The graphics and screenshots were not changed then.
 
 App name (30 characters at most; this is 27):
 
