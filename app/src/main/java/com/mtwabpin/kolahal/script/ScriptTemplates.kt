@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -11,6 +11,8 @@ object ScriptTemplates {
         ScriptLang.LUA -> """
             -- @command
             -- @desc Current weather: $name [city]
+            -- @connects wttr.in
+            -- The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             -- Run as '$name london'. Arguments: args (table), argline (string). The return value is printed.
             local city = argline ~= "" and argline or "London"
             local r = http.get("https://wttr.in/" .. city:gsub(" ", "+") .. "?format=3")
@@ -21,6 +23,8 @@ object ScriptTemplates {
         ScriptLang.JS -> """
             // @command
             // @desc Current weather: $name [city]
+            // @connects wttr.in
+            // The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             // Run as '$name london'. Arguments: args (array), argline (string). The return value is printed.
             const city = argline || "London";
             const r = await http.get("https://wttr.in/" + encodeURIComponent(city) + "?format=3");
@@ -34,6 +38,8 @@ object ScriptTemplates {
             -- $name.lua — runs on its timer in the :script process.
             -- API: log(title, body, ctx)  notify(title, body, ctx)  http.get(url)  rss.fresh(url)
             --      rss.fetch(url)  store.get(k)  store.set(k, v)  json.encode(v)  json.decode(s)
+            -- @connects hnrss.org
+            -- The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             local feed = rss.fresh("https://hnrss.org/frontpage")
             for i, item in ipairs(feed.items) do
               if i > 5 then break end
@@ -48,6 +54,8 @@ object ScriptTemplates {
             // $name.js — runs on its timer in the :script process. Top-level await works.
             // API: log(title, body, ctx)  notify(title, body, ctx)  await http.get(url)  await rss.fresh(url)
             //      await rss.fetch(url)  store.get(k)  store.set(k, v)  JSON.*
+            // @connects hnrss.org
+            // The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             const feed = await rss.fresh("https://hnrss.org/frontpage");
             for (const item of feed.items.slice(0, 5)) {
               log(item.title, { url: item.link });
