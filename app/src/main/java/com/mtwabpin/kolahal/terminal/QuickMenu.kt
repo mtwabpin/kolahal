@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:14]
+// LAST_UPDATED: [2026-12-10 Thu 15:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -19,8 +19,11 @@ object QuickMenu {
     /** An item of a section: its [label] on the ring, and the [line] it runs. Null: it does nothing ("None yet"). */
     data class Item(val label: String, val line: String?)
 
-    /** A section of the inner ring: its [label], its [icon] (a drawable) and its [items]. Never empty. */
-    data class Section(val label: String, val icon: Int, val items: List<Item>)
+    /**
+     * A section of the inner ring: its [label], its [icon] (a drawable) and its [items], never empty. The ring shows
+     * [short], which fits its wedge under the icon; [label] is what a screen reader says.
+     */
+    data class Section(val label: String, val icon: Int, val items: List<Item>, val short: String = label)
 
     /** The most items a section shows on the outer ring at once. More go on further pages, behind "More…". */
     const val MAX_ITEMS = 8
@@ -45,7 +48,7 @@ object QuickMenu {
     fun sections(off: Set<String>, used: List<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>, tty: Boolean): List<Section> =
         listOf(
             Section("Screens", R.drawable.ic_fullscreen, GuiScreens.offered(off).take(MAX_ITEMS).map { Item(label(it), "gui ${it.name}") }),
-            Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }),
+            Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }, short = "Cmds"),
             Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
             Section(
                 "Scripts",
