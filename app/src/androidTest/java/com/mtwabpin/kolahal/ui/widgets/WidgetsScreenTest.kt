@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:58]
+// LAST_UPDATED: [2026-12-10 Thu 17:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -209,6 +209,21 @@ class WidgetsScreenTest {
         compose.onNodeWithText("Close gaps").assertDoesNotExist()
         compose.onNodeWithText("Add widget").performClick()
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
+    }
+
+    /** Page 1 empty while page 2 holds a widget: it says it is empty, as page 2 would, not "No widgets yet". */
+    @Test
+    fun anEmptyPageOneWithWidgetsElsewhereSaysItIsEmpty() {
+        assumeTrue("widgets were placed before the test", widgets.widgets.value.isEmpty())
+        widgets.addTo = WidgetLocation.PANEL
+        val (w, _) = placeBuiltin(WidgetSource.BATTERY)
+        val second = widgets.addPage()
+        assumeTrue("there are as many pages as there may be", second != null)
+        widgets.moveToPage(w.key, second!!)
+        show()
+        val title = WidgetPages.title(widgets.pages.value, 0)
+        compose.onNodeWithText("Nothing on $title yet").assertExists()
+        compose.onNodeWithText("No widgets yet").assertDoesNotExist()
     }
 
     /** Add widget, in the bar at the bottom, opens the picker. */
