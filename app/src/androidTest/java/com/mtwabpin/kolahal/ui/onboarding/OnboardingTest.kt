@@ -407,6 +407,19 @@ class OnboardingTest {
         compose.onNodeWithText("Default home app").performScrollTo().assertIsDisplayed()
     }
 
+    /** The last page says what plugins are, and its `plugins` button goes home and opens the Plugins screen. */
+    @Test
+    fun theLastPageShowsPluginsAndOpensThem() {
+        show()
+        repeat(8) { next() }
+        shows("You're all set")
+        compose.onNodeWithText("Plugins").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Plugins add commands, widgets and timers", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("tour-try plugins").performScrollTo().performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.SCRIPTS }
+    }
+
     @Test
     fun tourOpensIt() {
         vm = vms.terminal(app)

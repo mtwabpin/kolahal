@@ -557,13 +557,15 @@ private fun Access(vm: TerminalViewModel) = Page("Permissions") {
 @Composable
 private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     BodyCode("`help` lists every command, `tour` reopens this, and Settings has everything you set here and more.")
+    Text("Plugins", style = MaterialTheme.typography.titleMedium)
+    BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get more plugins has ready-made ones to read and install.")
     Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("fetch", "cal", "date tokyo", "help").forEach { cmd ->
+        listOf("fetch", "cal", "date tokyo", "help", "plugins").forEach { cmd ->
             FilledTonalButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = {
-                    // Go home, then run the command as if the user typed it there.
+                    // Go home, then run the command as if the user typed it there (`plugins` opens the Plugins screen).
                     vm.openScreen(Screen.TERMINAL)
                     vm.runCommand(cmd)
                 },
