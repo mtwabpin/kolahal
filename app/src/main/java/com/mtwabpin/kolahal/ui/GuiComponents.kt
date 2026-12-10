@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:08]
+// LAST_UPDATED: [2026-12-10 Thu 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -264,7 +264,7 @@ fun BackButton(onClick: () -> Unit) {
 
 /**
  * A Material screen page with a top bar and a list. The top bar has [title], Back (calls [onBack])
- * and, on a tab page, [actions].
+ * and, on a tab page, [actions]; on a page of its own, [barActions].
  * - A page of its own has a large top bar, with [subtitle], that collapses as the list scrolls. Its
  *   [actions] go in a bar at the bottom, within reach of a thumb ([PageBar]); [floatingActionButton]
  *   then sits at the end of their row, so the bar is one short row. A page without actions has no bar.
@@ -275,6 +275,8 @@ fun BackButton(onClick: () -> Unit) {
  *   place, focused, with the keyboard up ([OpenSearch]); the navigation bar and the floating buttons
  *   are hidden while it is open. Its ✕, or Back once the keyboard is down, empties it and closes it.
  *   A page with a [search] is laid out as a tab page, with or without [tabs].
+ * - [barActions]: on a page of its own, controls in the top bar beside the title, for what changes
+ *   the whole list (a filter). Not on a tab page, whose top bar has [actions].
  * - [bottomBar]: other controls at the bottom, under the actions. A page with no tabs, search,
  *   actions or bottom bar has nothing at its bottom: its floating button and snackbar sit above the
  *   navigation bar.
@@ -311,6 +313,7 @@ internal fun GuiListPage(
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    barActions: (@Composable RowScope.() -> Unit)? = null,
     search: PageSearch? = null,
     tabs: (@Composable () -> Unit)? = null,
     floatingActionButton: (@Composable () -> Unit)? = null,
@@ -441,6 +444,7 @@ internal fun GuiListPage(
             ) else LargeFlexibleTopAppBar(
                 title = barTitle,
                 subtitle = barSubtitle,
+                actions = barActions ?: {},
                 navigationIcon = { BackButton(onBack) },
                 scrollBehavior = scroll,
                 modifier = faded,

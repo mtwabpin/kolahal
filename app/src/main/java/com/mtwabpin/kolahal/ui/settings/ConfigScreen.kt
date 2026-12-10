@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:50]
+// LAST_UPDATED: [2026-12-10 Thu 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -32,17 +35,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.CountChip
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -61,6 +66,13 @@ internal fun configGroups(keys: List<ConfigKey<*>>): List<Pair<String, List<Conf
     return if (plain.isEmpty()) groups else groups + (OTHER to plain.sortedBy { it.key })
 }
 
+/** The top bar's subtitle: how many settings aren't at their default ([changed]), and whether only they show. */
+internal fun changedSubtitle(changed: Int, changedOnly: Boolean): String = when {
+    changed == 0 -> "None changed"
+    changedOnly -> "Showing $changed changed"
+    else -> "$changed changed"
+}
+
 /**
  * `gui config`, with home drawn underneath while the user drags a look slider, as in Settings
  * ([SettingsOverHome]). Home takes no touches.
@@ -77,8 +89,9 @@ internal fun ConfigOverHome(vm: TerminalViewModel) {
  * `gui config`: every setting `config` lists, each with its controls ([SettingItem]), grouped by its
  * key's prefix. Also the settings that Settings leaves out ([Keys.CONFIG_ONLY]) or hides until
  * another setting or an access allows them.
- * - The bar at the bottom: a search on the title, the key and the description, and Changed, which
- *   keeps only the settings that aren't at their default.
+ * - The top bar: Show changed only, which keeps only the settings that aren't at their default, and
+ *   their count in the subtitle ([changedSubtitle]).
+ * - The bar at the bottom: a search on the title, the key and the description.
  * - A setting that needs an access says which under its row ([NEEDS_ACCESS]).
  * - While home shows through (a look slider dragged), everything but that row fades out.
  */
@@ -110,9 +123,20 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
     GuiTheme {
         GuiListPage(
             title = { Text("Config") },
-            subtitle = null,
+            subtitle = { Text(changedSubtitle(changed.size, changedOnly)) },
             onBack = vm::closeScreen,
             snackbar = snackbar,
+            barActions = {
+                val label = if (changedOnly) "Show all" else "Show changed only"
+                Labeled(label) {
+                    IconToggleButton(
+                        checked = changedOnly,
+                        onCheckedChange = { changedOnly = it },
+                        shapes = IconButtonDefaults.toggleableShapes(),
+                        modifier = Modifier.testTag("config-changed"),
+                    ) { Icon(painterResource(R.drawable.ic_filter_list), contentDescription = label) }
+                }
+            },
             fade = { shown.value },
             bottomBar = {
                 // With three-button navigation the page's color is behind the buttons, as under the Feeds chips.
@@ -134,9 +158,6 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
                                 .testTag("config-search"),
                             clear = "Clear search",
                         )
-                        CountChip("Changed", changed.size, changedOnly, Modifier.testTag("config-changed")) {
-                            changedOnly = !changedOnly
-                        }
                     }
                 }
             },
