@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,6 +62,17 @@ class PictureReachTest {
         // Deleted: nothing allowed.
         code.remove("pics")
         assertNull(cache.of("pics"))
+    }
+
+    /** A script that is off, or has its Internet off, gets no pictures fetched, as it makes no requests. */
+    @Test
+    fun aScriptOffOrWithoutTheInternetFetchesNone() {
+        val code = "-- @connects img.example.com\nlog('x', nil, { image = u })"
+        val on = Script(1, "pics", ScriptLang.LUA, code, 0, true, false, null, null)
+        assertEquals(code, PictureReach.fetchableCode(on))
+        assertNull(PictureReach.fetchableCode(on.copy(enabled = false)))
+        assertNull(PictureReach.fetchableCode(on.copy(access = mapOf(ScriptAccess.INTERNET to false))))
+        assertNull(PictureReach.fetchableCode(null))
     }
 
     @Test

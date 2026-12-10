@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:23]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -267,7 +267,7 @@ object LogImages {
      *
      * With [script], redirects are followed one hop at a time ([Net.follow]), and every hop is
      * checked first ([PictureReach.check]): the https rule too. A hop that fails the check, or a
-     * script that is gone, gives no file, and the link is noted in [notPictures].
+     * script that is gone, off or without the internet, gives no file, and the link is noted in [notPictures].
      */
     private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long, script: String?): File? {
         val httpUrl = url.toHttpUrlOrNull()
@@ -280,7 +280,8 @@ object LogImages {
             return file
         }
         if (httpUrl == null) return null
-        // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, so nothing is fetched.
+        // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, and one that is
+        // off or has its Internet off may not reach any, so nothing is fetched.
         val connects = script?.let {
             runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: run {
                 notPictures.put(refusedFor(it, url), System.currentTimeMillis())

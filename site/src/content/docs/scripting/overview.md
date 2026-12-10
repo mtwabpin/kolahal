@@ -616,7 +616,8 @@ outside service may name it too, so About this service can say what it is:
 
 - Kolahal fetches a line's or a widget's picture later, when it shows. Each hop of that fetch,
   redirects included, goes only to a host the script lists; a picture from another host doesn't
-  show. A picture that Kolahal already keeps for that address shows as it is.
+  show. Nothing is fetched while the script, or its Internet access, is off. A picture that Kolahal
+  already keeps for that address shows as it is.
 - A link that you tap, and [`web.open`](/scripting/api/#webopenurl), aren't covered: the script
   sends nothing through them.
 - The line is optional. A script that makes requests without it may reach any site its Internet

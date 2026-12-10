@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -115,11 +115,14 @@ class ScriptConnectsRequestsTest {
         assertNull(lua("log('x', nil, { url = 'https://pics.example.org/' })", host("api.example.com")))
     }
 
-    /** Runs [block] with a saved script named [name] whose code is [code], and deletes it after. */
-    private fun withScript(name: String, code: String, block: () -> Unit) {
+    /**
+     * Runs [block] with a saved script named [name] whose code is [code], and deletes it after. It is
+     * on, as its pictures are fetched only then, unless [enabled] is false.
+     */
+    private fun withScript(name: String, code: String, enabled: Boolean = true, block: () -> Unit) {
         val scripts = ScriptRepository.get(context)
         scripts.byName(name)?.let { scripts.delete(it.id) }
-        val script = scripts.create(name, ScriptLang.LUA, code, enabled = false)
+        val script = scripts.create(name, ScriptLang.LUA, code, enabled = enabled)
         try {
             block()
         } finally {
@@ -149,6 +152,16 @@ class ScriptConnectsRequestsTest {
                 // "ok" is no picture, but it was fetched.
                 assertNull(LogImages.load(context, server.url + "b.png", 100, script = "connpics"))
                 assertEquals(1, server.accepted.get())
+            }
+        }
+    }
+
+    @Test
+    fun aPictureOfAScriptThatIsOffIsNotFetched() {
+        TinyServer().use { server ->
+            withScript("connpicsoff", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })", enabled = false) {
+                assertNull(LogImages.load(context, server.url + "d.png", 100, script = "connpicsoff"))
+                assertEquals(0, server.accepted.get())
             }
         }
     }

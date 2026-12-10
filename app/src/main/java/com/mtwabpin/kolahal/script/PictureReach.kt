@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import okhttp3.HttpUrl
 import java.io.IOException
@@ -31,17 +32,25 @@ object PictureReach {
     private var cache: ConnectsCache? = null
 
     /**
-     * The `@connects` hosts of the script named [script], from its code as it is now. Null when there
-     * is no such script: it was deleted, or renamed (its lines keep the old name). Reads the database:
-     * call it off the main thread.
+     * The `@connects` hosts of the script named [script], from its code as it is now. Null when its
+     * pictures may not be fetched: there is no such script (it was deleted, or renamed: its lines keep
+     * the old name), or it is off, or its Internet is off ([fetchableCode]). Reads the database: call
+     * it off the main thread.
      */
     fun connectsOf(context: Context, script: String): ScriptMeta.Connects? {
         val c = cache ?: synchronized(this) {
-            cache ?: ConnectsCache { name -> ScriptRepository.get(context.applicationContext).byName(name)?.code }
+            cache ?: ConnectsCache { name -> fetchableCode(ScriptRepository.get(context.applicationContext).byName(name)) }
                 .also { cache = it }
         }
         return c.of(script)
     }
+
+    /**
+     * The code of [s] when its pictures may be fetched: it is on, and its grants allow the internet,
+     * as for its requests. Null otherwise, and for no script.
+     */
+    internal fun fetchableCode(s: Script?): String? =
+        s?.takeIf { it.enabled && it.grants.allows(ScriptAccess.INTERNET) }?.code
 }
 
 /**
