@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:22]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -83,6 +83,7 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         Keys.LOG_TALLER_TAPS to { c: Config -> HomeStyles.applies(Keys.LOG_TALLER_TAPS, HomeStyles.ttyNow(c)) },
         // Lab's switch shows on its page, which is there only while Lab is on ([Lab.shows]).
         Keys.LAB_ON to on(Keys.LAB_ON),
+        Keys.LAB_QUICK_MENU to on(Keys.LAB_ON),
     )
 }
 
@@ -471,7 +472,7 @@ private val LAB = Category(
     "Lab",
     "Unfinished features that may change or go",
     R.drawable.wi_bolt,
-    listOf(null to listOf(Keys.LAB_ON)),
+    listOf(null to listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU)),
 )
 
 /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:50]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -422,6 +422,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             // Make a picture is in a scene's details, on the Shaders tab.
                             Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
                             Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
+                            Lab.Feature.QUICK_MENU -> Unit
                         }
                     }
                     if (open.id == "look") {

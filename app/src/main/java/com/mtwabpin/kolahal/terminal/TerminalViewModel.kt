@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -968,6 +968,27 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             } || InstantRun.wholeLine(line, usages(), appPrefs.aliases(), guiPages()))
 
     fun submit() = prompt.submit()
+
+    /**
+     * Runs [line] as if it were typed at the prompt and Enter pressed, as Run again does: it shows in the log and the
+     * history as a typed line. Lab's quick menu runs its items so.
+     */
+    fun runAsTyped(line: String) {
+        setText(line)
+        prompt.submit(asTyped = true)
+    }
+
+    /** What Lab's quick menu holds now, in the home style it shows in ([QuickMenu.sections]). */
+    fun quickMenu(): List<QuickMenu.Section> {
+        val tty = HomeStyles.ttyNow(config)
+        return QuickMenu.sections(
+            off = commandsOff(tty),
+            aliases = appPrefs.aliases().keys,
+            scripts = offeredScripts(),
+            pinned = pinned.value.map { it.name }.toSet(),
+            tty = tty,
+        )
+    }
 
     /** Inserts [text] at the cursor (for touch keys). */
     fun insert(text: String) = prompt.insert(text)

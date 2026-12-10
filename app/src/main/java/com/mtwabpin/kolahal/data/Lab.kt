@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -8,8 +8,8 @@ import com.mtwabpin.kolahal.shader.Shaders
 /**
  * Lab: features that aren't finished, which may change or go. It is off until it is turned on ([Keys.LAB_ON]):
  * Settings → About → Version tapped 8 times (`LabTaps`), or `config set lab.on on` typed in full. While it is
- * off nothing of it shows: no Settings page, no rows, commands, completions or help, and `lab.on` itself is left
- * out of `config`, completion and Settings search ([shows]).
+ * off nothing of it shows: no Settings page, no rows, commands, completions or help, and the `lab.` settings themselves are
+ * left out of `config`, completion and Settings search ([shows]).
  *
  * The one place that says whether a Lab feature is on: [has]. A new feature is one more [Feature].
  */
@@ -32,6 +32,16 @@ object Lab {
             "Play each kind of vibration, mark what you feel, and copy a report",
             Build.VERSION_CODES.P,
         ),
+
+        /**
+         * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
+         * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row ([switched]).
+         */
+        QUICK_MENU(
+            "Quick menu",
+            "A button on home that opens a ring of screens, commands, aliases and scripts",
+            Build.VERSION_CODES.P,
+        ),
     }
 
     /** Whether Lab is on in [config]. */
@@ -43,9 +53,15 @@ object Lab {
     /** The same, with Lab [on] or off, on Android [sdk]. */
     fun has(on: Boolean, feature: Feature, sdk: Int): Boolean = on && sdk >= feature.minSdk
 
-    /** The features that are on, in order: Settings' Lab page has a row for each. */
+    /** The features turned on and off by a switch of their own on the Lab page, which have no row of their own there. */
+    val switched: Set<Feature> = setOf(Feature.QUICK_MENU)
+
+    /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
+    fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
+
+    /** The features that are on, in order: Settings' Lab page has a row for each but the [switched] ones. */
     fun features(on: Boolean, sdk: Int): List<Feature> = Feature.entries.filter { has(on, it, sdk) }
 
-    /** Whether `config`, completion and Settings show the setting [key] while Lab is [on]: all but `lab.on` while it is off. */
-    fun shows(key: ConfigKey<*>, on: Boolean): Boolean = key != Keys.LAB_ON || on
+    /** Whether `config`, completion and Settings show the setting [key] while Lab is [on]: all but the `lab.` ones while it is off. */
+    fun shows(key: ConfigKey<*>, on: Boolean): Boolean = !key.key.startsWith("lab.") || on
 }

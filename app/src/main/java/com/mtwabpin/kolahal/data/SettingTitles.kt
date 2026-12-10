@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -73,6 +73,7 @@ object SettingTitles {
         "widgets.wallpaper" to "Transparency (%)",
         "widgets.corners" to "Widget corners",
         "lab.on" to "Lab",
+        "lab.quick-menu" to "Quick menu",
         "assistant.page" to "Show the Assistant page",
         "assistant.service" to "Service",
         "assistant.model" to "Model",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -314,10 +315,12 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     secretPrompt?.let { p -> TerminalSecretPrompt(vm, p, parts.menu) }
     // screen.saver: a screen over home after some idle minutes, while nothing is open and nothing is typed.
     // With keyboard.on-home the keyboard is up whenever home shows, so only text in the prompt is typing.
+    // Lab's quick menu: while it is open, the screensaver waits as it does for a sheet.
+    val quickMenuState = remember { QuickMenuState() }
     val keyboardOnHome = remember(configVersion) { config[Keys.FOCUS_ON_HOME] }
     if (preview == null) ScreenSaverWatch(
         vm,
-        sheetOpen = state.menu != null || secretPrompt != null,
+        sheetOpen = state.menu != null || secretPrompt != null || quickMenuState.open,
         typing = hasInput || (imeUp && !keyboardOnHome),
     )
     val zone = rememberZoneChanges()
@@ -526,6 +529,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     }
     // The header says while home is scrambled, and the parts that show more than the rows read it.
     // The GUI style's log lines end with a script's `@icon`; the TTY style stays text only.
+    // Lab's quick menu, in either style: nothing of it while Lab or its switch is off, or in Settings' preview.
+    val quickMenuOn = remember(configVersion) { Lab.quickMenu(config) } && preview == null
+    val quickMenu: (@Composable () -> Unit)? = if (quickMenuOn) {
+        { QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null, configVersion = configVersion) }
+    } else null
     val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons) {
         if (tty) TtyHome(
@@ -554,6 +562,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             suggestions = suggestions,
             selector = selector,
             keyBar = keyBar,
+            quickMenu = quickMenu,
             // The log on the character grid, or a search's results in its place.
             logArea = { results, swipes, log, found ->
                 if (results != null) TtySearchResults(
@@ -611,6 +620,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             suggestions = suggestions,
             selector = selector,
             keyBar = keyBar,
+            quickMenu = quickMenu,
         )
     }
 }

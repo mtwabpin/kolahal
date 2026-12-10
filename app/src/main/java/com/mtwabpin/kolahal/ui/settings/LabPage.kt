@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -37,6 +37,7 @@ internal fun LazyListScope.labIntro() {
 private fun icon(feature: Lab.Feature): Int = when (feature) {
     Lab.Feature.PICTURE -> R.drawable.ic_image
     Lab.Feature.HAPTICS -> R.drawable.ic_touch
+    Lab.Feature.QUICK_MENU -> R.drawable.ic_apps
 }
 
 /**
@@ -44,7 +45,8 @@ private fun icon(feature: Lab.Feature): Int = when (feature) {
  * goes there ([onOpen]).
  */
 internal fun LazyListScope.labFeatures(on: Boolean, onOpen: (Lab.Feature) -> Unit) {
-    val features = Lab.features(on, Build.VERSION.SDK_INT)
+    // A feature with a switch of its own has that switch on this page, above, and no row here.
+    val features = Lab.features(on, Build.VERSION.SDK_INT).filter { it !in Lab.switched }
     if (features.isEmpty()) return
     item(key = "h:lab-features") { GroupHeader("Features") }
     item(key = "lab-features") {

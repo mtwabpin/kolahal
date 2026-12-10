@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -32,8 +32,10 @@ class LabTest {
     fun whileOffConfigAndCompletionLeaveItOut() {
         assertFalse(Lab.shows(Keys.LAB_ON, on = false))
         assertTrue(Lab.shows(Keys.LAB_ON, on = true))
+        assertFalse(Lab.shows(Keys.LAB_QUICK_MENU, on = false))
+        assertFalse(Keys.LAB_QUICK_MENU.default)
         // Every other setting shows either way.
-        for (key in Keys.ALL - Keys.LAB_ON) {
+        for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
             assertTrue(key.key, Lab.shows(key, on = false))
             assertTrue(key.key, Lab.shows(key, on = true))
         }
@@ -46,14 +48,14 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(listOf(Keys.LAB_ON), allCategories().single { it.id == LAB_CATEGORY }.keys)
+        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU), allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
-        assertEquals(listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS), Lab.features(on = true, sdk = 36))
-        assertEquals(listOf(Lab.Feature.HAPTICS), Lab.features(on = true, sdk = 28))
+        assertEquals(listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 36))
+        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))

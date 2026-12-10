@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:22]
+// LAST_UPDATED: [2026-12-10 Thu 15:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -968,6 +968,17 @@ object Keys {
         false,
         "Lab: unfinished features that may change or go, in Settings → Lab.\nOff: they're hidden, and tapping Version in Settings → About 8 times turns Lab on again"
     )
+
+    /**
+     * Lab's quick menu ([Lab.Feature.QUICK_MENU]): a button in a bottom corner of home that opens a ring of screens,
+     * commands, aliases and scripts. Off by default. While Lab is off it does nothing, and `config`, completion and
+     * Settings leave it out ([Lab.shows]).
+     */
+    val LAB_QUICK_MENU = ConfigKey.Bool(
+        "lab.quick-menu",
+        false,
+        "A button in a bottom corner of home that opens a ring of screens, commands, aliases and scripts.\nTap it, or press it and slide to one"
+    )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
     // a build without the Assistant names nothing of it here and R8 leaves it all out.
@@ -1101,6 +1112,7 @@ object Keys {
         WIDGETS_WALLPAPER,
         WIDGET_CORNERS,
         LAB_ON,
+        LAB_QUICK_MENU,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
         // they do (Completer): these change only how a part of home is drawn.
