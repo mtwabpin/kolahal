@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:10]
+// LAST_UPDATED: [2026-12-10 Thu 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
@@ -32,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -44,9 +44,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -257,18 +257,22 @@ internal fun PagePeek(
  * The card where a new page would appear on home, while there are fewer than [com.mtwabpin.kolahal.widgets.WidgetPages.MAX]:
  * a dashed outline with + and "Add page". A tap adds a page ([onAdd]).
  * - [centered] says how far it is in the frame's place: 0 while it peeks at the side, 1 in the frame's
- *   place, and in between while a swipe or a held widget brings it in. Its words move with it, from the
- *   [peek] that shows to the middle, so they never jump when the card passes halfway.
- * - At the side its words keep to the [peek] that shows: its end edge when it is before the frame
- *   ([side] -1), its start edge when it is after it.
+ *   place, and in between while a swipe or a held widget brings it in.
+ * - Peeking, it shows the + alone, in the middle of the [peek] that shows: its end edge when it is before
+ *   the frame ([side] -1), its start edge when it is after it.
+ * - As it comes in, the + moves with it to the middle and "Add page" fades in under it, on one line from
+ *   the start: the words never wrap at the side and then reflow, which looked jumpy. Screen readers
+ *   hear "Add page" at the side too.
  */
 @Composable
 internal fun AddPageCard(centered: Float, peek: Dp, onAdd: () -> Unit, side: Int = 1) {
     val corner = ArrangeFrame.CORNER_DP.dp
     val c = centered.coerceIn(0f, 1f)
-    // At the side the words sit at the edge that peeks: the end before the frame, the start after it.
+    // The words come in over the second half of the way, as the card nears the frame's place.
+    val words = ((c - 0.5f) / 0.5f).coerceIn(0f, 1f)
+    // At the side the + sits in the edge that peeks: the end before the frame, the start after it.
     val edge = if (side < 0) 1f else -1f
-    BoxWithConstraints(
+    Box(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(corner))
@@ -279,18 +283,24 @@ internal fun AddPageCard(centered: Float, peek: Dp, onAdd: () -> Unit, side: Int
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .widthIn(max = lerp(peek, maxWidth, c))
-                .padding(horizontal = 8.dp),
+            // As wide as the peek at the side, so the + is in its middle; its own width in the frame's place.
+            modifier = Modifier.widthIn(min = peek * (1f - c)),
         ) {
             Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary)
             Text(
                 "Add page",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .graphicsLayer { alpha = words }
+                    // Takes no width, so the column stays the +'s, and the words stay centered under it on
+                    // one line; its height grows with [words], so the + rises from the middle as they come.
+                    .layout { measurable, constraints ->
+                        val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                        layout(0, (p.height * words).roundToInt()) { p.place(-p.width / 2, 0) }
+                    },
             )
         }
     }
