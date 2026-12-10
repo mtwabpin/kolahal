@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -158,8 +158,8 @@ internal fun GuiHome(
     selector: @Composable () -> Unit,
     /** The key bar's rows; home shows and hides them under the prompt (`keybar.show`, `keybar.auto`). */
     keyBar: @Composable () -> Unit,
-    /** Lab's quick menu over the log, when it is on ([QuickMenuButton]). */
-    quickMenu: (@Composable () -> Unit)? = null,
+    /** Lab's quick menu over the log, when it is on ([QuickMenuButton]); told whether the log's notice shows. */
+    quickMenu: (@Composable (notice: Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val indents = rememberLineIndents()
@@ -545,7 +545,7 @@ internal fun GuiHome(
                 // [selector] selector.rail: fluid full-list app selector on an edge of the log, keyboard down only.
                 if (decode == null) OverShaderBox(over) {
                     selector()
-                    quickMenu?.invoke()
+                    quickMenu?.invoke(noticeShown)
                 }
                 // [/selector]
             }

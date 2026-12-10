@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -785,6 +785,36 @@ class TtyHomeTest {
             compose.runOnIdle { shift = s }
             compose.waitForIdle()
             assertEquals(field + s, bounds("prompt"), 1f)
+        }
+    }
+
+    /** Lab's quick menu button hides while the notice of a deleted line shows, so it doesn't cover Undo. */
+    @Test
+    fun theQuickMenuHidesWhileTheNoticeShows() = quickMenuHidesForTheNotice("tty")
+
+    /** The same in the GUI style. */
+    @Test
+    fun theQuickMenuHidesWhileTheNoticeShowsInTheGui() = quickMenuHidesForTheNotice("gui")
+
+    private fun quickMenuHidesForTheNotice(style: String) {
+        config.set(Keys.LAB_ON, "on")
+        config.set(Keys.LAB_QUICK_MENU, "on")
+        val id = logs.add(LogKind.OUTPUT, "quick menu ${System.nanoTime()}")
+        val vm = show(style)
+        fun button() = compose.onAllNodes(hasContentDescription("Quick menu")).fetchSemanticsNodes().isNotEmpty()
+        fun says(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        try {
+            keyboardDown()
+            compose.waitUntil(5_000) { hasTag("line-$id") && button() }
+            val line = logs.recent(50).first { it.id == id }
+            compose.runOnIdle { vm.swipeDelete(line) }
+            compose.waitUntil(5_000) { says("Line deleted") }
+            assertFalse("the quick menu's button covers the notice's Undo", button())
+            compose.runOnIdle { vm.undo() }
+            compose.waitUntil(12_000) { !says("Line deleted") && button() }
+        } finally {
+            compose.runOnIdle { vm.undo() }
+            logs.delete(id)
         }
     }
 

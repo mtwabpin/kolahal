@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -531,8 +531,9 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // The GUI style's log lines end with a script's `@icon`; the TTY style stays text only.
     // Lab's quick menu, in either style: nothing of it while Lab or its switch is off, or in Settings' preview.
     val quickMenuOn = remember(configVersion) { Lab.quickMenu(config) } && preview == null
-    val quickMenu: (@Composable () -> Unit)? = if (quickMenuOn) {
-        { QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null, configVersion = configVersion) }
+    // Its button hides while the log's notice shows, as it would cover the notice's Undo.
+    val quickMenu: (@Composable (Boolean) -> Unit)? = if (quickMenuOn) {
+        { notice -> QuickMenuButton(vm, quickMenuState, covered = state.menu != null || secretPrompt != null || notice, configVersion = configVersion) }
     } else null
     val scriptIcons by vm.scriptIcons.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalScramble provides scramble, LocalScriptIcons provides scriptIcons) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -126,8 +126,8 @@ internal fun TtyHome(
     /** The key bar's rows; home shows and hides them under the prompt (`keybar.show`, `keybar.auto`). */
     keyBar: @Composable () -> Unit,
     logArea: LogArea,
-    /** Lab's quick menu over the log, when it is on: the GUI style's, in this style too. */
-    quickMenu: (@Composable () -> Unit)? = null,
+    /** Lab's quick menu over the log, when it is on: the GUI style's, in this style too; told whether the notice shows. */
+    quickMenu: (@Composable (notice: Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val grid = rememberTtyGrid()
@@ -306,7 +306,7 @@ internal fun TtyHome(
                     }
                     OverShaderBox(over) {
                         selector()
-                        quickMenu?.invoke()
+                        quickMenu?.invoke(noticeShown)
                     }
                 }
                 // Behind the build flag, so R8 removes the updater from the Play build.

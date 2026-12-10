@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:49]
+// LAST_UPDATED: [2026-12-10 Thu 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -438,8 +438,9 @@ private class QuickMenuActions(
  * button in the bottom corner on the app selector's side, and the ring it opens. A tap opens the ring; a press and a slide
  * opens it at once and picks what the finger lifts on. An item runs as a typed line ([TerminalViewModel.runAsTyped]).
  *
- * The button hides while [covered] (a sheet is open), while the keyboard is up, while the app selector is open, and
- * while a full-screen screen or `decode` shows; an open ring closes then. Closed, only the button is composed.
+ * The button hides while [covered] (a sheet is open, or the log's notice shows, whose Undo it would cover), while the
+ * keyboard is up, while the app selector is open, and while a full-screen screen or `decode` shows; an open ring closes
+ * then. Closed, only the button is composed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
