@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:07]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -263,6 +263,21 @@ class ScriptCommandsTest {
         run("script deny ${s.name} internet")
         run("script off ${s.name}")
         assertEquals("${s.name}: turned on", run("script on ${s.name}").first())
+    }
+
+    /**
+     * A timer leaves off a script whose About this service is unread, with a line that shows it; the
+     * timer and the times are kept for when it is on.
+     */
+    @Test
+    fun aTimerLeavesOffAScriptWithAnUnreadNotice() {
+        val s = create("svc", "-- @connects example.com\nlocal r = http.get('https://example.com')", enabled = false)
+        val stillOff = "${s.name}: still off\nThe timer starts once it is on\nTap to read About this service and turn it on"
+        assertEquals(listOf(stillOff, "${s.name}: runs every 1h"), run("script every ${s.name} 1h"))
+        assertFalse(scripts.byId(s.id)!!.enabled)
+        assertEquals(60, scripts.byId(s.id)!!.intervalMin)
+        assertEquals(listOf(stillOff, "${s.name}: daily at 08:00"), run("script at ${s.name} 08:00"))
+        assertFalse(scripts.byId(s.id)!!.enabled)
     }
 
     /**

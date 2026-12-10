@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:59]
+// LAST_UPDATED: [2026-12-10 Thu 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,6 +138,19 @@ object ScriptAccess {
         LogRepository.get(context).add(
             LogKind.INFO,
             "$name: turned off\nAn update changed its @connects, @service, @terms or @content\nTap to read About this service and turn it on",
+            name,
+            LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
+        )
+    }
+
+    /**
+     * Logs that [name] stays off when a timer is set, because its About this service is unread, with
+     * a tap that shows it and turns it on (`script on`). The timer starts once it is on.
+     */
+    fun askToReadServiceFirst(context: Context, name: String) {
+        LogRepository.get(context).add(
+            LogKind.INFO,
+            "$name: still off\nThe timer starts once it is on\nTap to read About this service and turn it on",
             name,
             LogContext.of(LogContext.RUN to "script on $name", LogContext.COPY to "script on $name"),
         )

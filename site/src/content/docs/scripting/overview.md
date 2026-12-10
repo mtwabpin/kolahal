@@ -255,7 +255,9 @@ Timer rules:
 
 - The shortest interval is 15 minutes. This is Android's limit.
 - A script can have an interval and daily times at the same time.
-- Setting a timer turns a disabled script back on.
+- Setting a timer turns a disabled script back on. A script whose
+  [About this service](#about-this-service) you haven't read stays off, with a line that shows the
+  page and turns it on; the timer starts then.
 - `script off <name>` disables a script but keeps its timers.
 - A run on an interval waits for a network only if the script goes online (`http`, `rss`).
 - The script can tell a run on its interval from one you typed
@@ -634,6 +636,7 @@ access.
 
 - It shows when you install a script from Get more scripts or the library, and when you turn on a
   script with `@connects` for the first time: with its switch, with `script on`, or from a line.
+  A timer doesn't turn such a script on until you have read the page.
 - It shows again when the script's `@connects`, `@service`, `@terms` or `@content` lines change.
   An update that changes them switches the script off, with a line to read the page and turn it on.
 - An update that removes `@connects` from a script that makes requests switches it off too, as it

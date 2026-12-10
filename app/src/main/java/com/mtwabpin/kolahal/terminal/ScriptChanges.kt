@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 17:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptTemplates
+import com.mtwabpin.kolahal.script.ServiceNotice
 
 /**
  * Script changes that both the `script` command ([com.mtwabpin.kolahal.terminal.commands.ScriptCommands]) and the script screens
@@ -28,8 +29,9 @@ internal class ScriptChanges(private val context: Context) {
     /**
      * Sets the script's timer to [minutes], or turns it off with 0. Android's minimum is 15 minutes.
      * A timer switches the script on, but it does not grant any access the script asks for.
-     * The user grants that with a tap. Returns the interval in minutes. A script with a screen of its own
-     * has no timer ([ScriptMeta.isScreen]): 0.
+     * The user grants that with a tap. A script whose About this service is unread stays off
+     * ([switchOn]). Returns the interval in minutes. A script with a screen of its own has no timer
+     * ([ScriptMeta.isScreen]): 0.
      */
     fun interval(s: Script, minutes: Int): Int {
         val every = if (minutes > 0 && !ScriptMeta.isScreen(s.code)) minutes.coerceAtLeast(ScriptScheduler.MIN_INTERVAL_MIN) else 0
@@ -92,8 +94,17 @@ internal class ScriptChanges(private val context: Context) {
     fun install(library: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String? = null): Script =
         library.install(entry, serviceSeen = serviceSeen).also { ScriptAccess.askForSecrets(context, it) }
 
+    /**
+     * Switches [s] on for a timer. A script whose About this service is due ([ServiceNotice.due])
+     * stays off, with a line that shows the notice and turns it on: the timer starts then.
+     */
     private fun switchOn(s: Script) {
-        if (s.enabled) return
+        val now = scripts.byId(s.id) ?: return
+        if (now.enabled) return
+        if (ServiceNotice.due(now.code, now.serviceSeen)) {
+            ScriptAccess.askToReadServiceFirst(context, now.name)
+            return
+        }
         scripts.setEnabled(s.id, true)
         scripts.byId(s.id)?.let { ScriptAccess.askForNew(context, it) }
     }
