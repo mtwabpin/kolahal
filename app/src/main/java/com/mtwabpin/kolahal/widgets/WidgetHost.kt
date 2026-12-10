@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1229,7 +1229,8 @@ class WidgetHost private constructor(context: Context) {
      * its name and its shader where it has none ([WidgetPages.imported]).
      *
      * [agendaDays] is the backup's `widgets.agenda-days`, from before the Agenda card kept its own
-     * days: it goes onto each Agenda card that has none of its own ([AgendaDays.carried]).
+     * days: it goes onto each of the backup's Agenda cards that has none of its own ([AgendaDays.carried]).
+     * It belonged to the phone that wrote the backup, so the cards here keep theirs.
      *
      * Returns where each of the backup's pages went here, by location ([WidgetPages.merge]).
      */
@@ -1239,10 +1240,10 @@ class WidgetHost private constructor(context: Context) {
                 _pages.value,
                 _widgets.value,
                 WidgetPages.fromExport(pages),
-                WidgetCodec.fromExport(list),
+                AgendaDays.carried(WidgetCodec.fromExport(list), agendaDays),
             )
             savePages(merged)
-            save(AgendaDays.carried(widgets, agendaDays))
+            save(widgets)
             moved
         }
         syncAccess()

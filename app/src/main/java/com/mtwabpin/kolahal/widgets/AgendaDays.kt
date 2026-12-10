@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -8,8 +8,9 @@ package com.mtwabpin.kolahal.widgets
  * and in a backup's entry, so each Agenda card has its own.
  * - The stored line and a backup hold it only when it is not the default.
  * - `widgets.agenda-days` held it for every Agenda card until 0.5.35. A value saved under that name
- *   ([OLD_KEY]), on this phone or in an imported backup, goes onto the Agenda cards that have no
- *   days of their own ([carried]), once; the name is dropped after.
+ *   ([OLD_KEY]) goes onto the Agenda cards that have no days of their own ([carried]), once; the name
+ *   is dropped after. A value on this phone goes onto its cards; one in an imported backup onto that
+ *   backup's cards only.
  */
 object AgendaDays {
     /** The choices, in the order the settings page shows them. */

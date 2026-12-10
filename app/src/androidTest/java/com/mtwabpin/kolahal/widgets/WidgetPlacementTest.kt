@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:46]
+// LAST_UPDATED: [2026-12-10 Thu 17:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -391,5 +392,23 @@ class WidgetPlacementTest {
         scheduler.refreshWidget(context, s)
         assertEquals(1, unfinished().size)
         assertTrue(t.runEnded(s.id, queued = true))
+    }
+
+    /**
+     * An old backup's `widgets.agenda-days` goes onto its own Agenda card only: the Agenda card on this
+     * phone, without days of its own, keeps showing 14 days. Without one here, the backup's card comes with the days.
+     */
+    @Test
+    fun anOldBackupsAgendaDaysStayWithItsOwnCard() {
+        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
+        fun days() = host.widgets.value.single { it.source == agenda }.days
+        val entry = listOf(mapOf<String, Any?>("provider" to agenda, "height" to 176, "order" to 90, "span" to 12))
+        assumeTrue("the Agenda was on the widgets page before the test", host.placeBuiltin(WidgetSource.AGENDA, WidgetSize.S4X2))
+        assertNull(days())
+        host.importWidgets(entry, agendaDays = "3")
+        assertNull("the card here took the backup's days", days())
+        host.remove("s:$agenda")
+        host.importWidgets(entry, agendaDays = "3")
+        assertEquals(3, days())
     }
 }
