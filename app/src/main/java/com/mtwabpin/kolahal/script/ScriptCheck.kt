@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 12:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -213,6 +213,7 @@ object ScriptCheck {
                             ))
             }
         }
-        return out.distinct().sortedBy { it.line }
+        // By line, the @connects hint last: a real mistake comes first in what saving says.
+        return out.distinct().sortedWith(compareBy<Issue>({ it.text == CONNECTS_MISSING }, { it.line }))
     }
 }

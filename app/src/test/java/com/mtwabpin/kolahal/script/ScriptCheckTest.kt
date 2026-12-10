@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 12:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -13,6 +13,23 @@ class ScriptCheckTest {
 
     /** [lua] without the hint for a missing `@connects` line, for code about something else that mentions `http`. */
     private fun luaNoConnects(code: String) = lua(code).filter { it.text != ScriptCheck.CONNECTS_MISSING }
+
+    /** A real mistake comes before the hint for a missing `@connects`, though the hint is on line 1: saving says the first. */
+    @Test
+    fun aMistakeComesBeforeTheConnectsHint() {
+        assertEquals(
+            listOf(
+                ScriptCheck.Issue(2, "http.gte isn't in the API: http.get?"),
+                ScriptCheck.Issue(1, ScriptCheck.CONNECTS_MISSING),
+            ),
+            lua(
+                """
+                -- @every 1h
+                local r = http.gte('x')
+                """
+            ),
+        )
+    }
 
     @Test
     fun aNameTheApiDoesntHave() {
