@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-10 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -589,12 +589,12 @@ object CommandCatalog {
             short = "Kolahal settings",
             aka = listOf("prefs")
         ),
-        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, usage, feeds and totp only this
+        // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, usage, feeds, totp and config only this
         // way, the others as their plain word does. GuiScreensTest checks the names here.
         CommandSpec(
             "gui",
             "gui [<name>]",
-            "Open a Kolahal screen: notes, todo, usage, feeds and totp (or 2fa), or settings, scripts, shaders, widgets, setup and tour (their own commands open these too)",
+            "Open a Kolahal screen: notes, todo, usage, feeds, totp (or 2fa) and config, or settings, scripts, shaders, widgets, setup and tour (their own commands open these too)",
             short = "Open a GUI screen",
             args = "<name>",
             uses = listOf(
@@ -604,6 +604,7 @@ object CommandCatalog {
                 "gui usage" to "Android's usage buckets, as Android keeps them, in UTC",
                 "gui feeds" to "every feed's items together, newest first",
                 "gui totp" to "2FA codes, behind the phone's unlock (gui 2fa too)",
+                "gui config" to "every setting, with its controls",
                 "gui scripts" to "the Script manager, the same as scripts",
             ),
             sensitive = true,

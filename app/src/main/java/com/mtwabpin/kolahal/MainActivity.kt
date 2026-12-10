@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-10 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.HeaderPartsScreen
 import com.mtwabpin.kolahal.ui.settings.HomePagesScreen
+import com.mtwabpin.kolahal.ui.settings.ConfigScreen
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.SetupScreen
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
@@ -521,6 +522,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                 Screen.HEADER_PARTS -> HeaderPartsScreen(vm)
                 Screen.HEADER_MODULE -> com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen(vm)
                 Screen.HOME_PAGES -> HomePagesScreen(vm)
+                // `gui config`: every setting, with its controls.
+                Screen.CONFIG -> ConfigScreen(vm)
                 // Lab's picture composer (data/Lab.kt).
                 Screen.PICTURE -> com.mtwabpin.kolahal.ui.wallpaper.PictureScreen(vm)
                 Screen.TERMINAL -> Unit

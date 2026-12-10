@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-10 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -278,7 +278,8 @@ class SystemCommands(
     /**
      * `gui <name>` opens one of [GuiScreens], in either home style. `gui` alone lists them, a tap on
      * one opens it.
-     * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here, in its window of its own.
+     * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here, in its window of its own;
+     *   `config` opens as a page of home.
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
@@ -290,7 +291,8 @@ class SystemCommands(
         val name = screenName("gui", "GUI", offered.map { it.name to it.what }, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
         val window = entry.window
-        if (window != null) ui.openWindow(window) else run(entry.name)
+        val screen = entry.screen
+        if (window != null) ui.openWindow(window) else if (screen != null) ui.openScreen(screen) else run(entry.name)
     }
 
     /**

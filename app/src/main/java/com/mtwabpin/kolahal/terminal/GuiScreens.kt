@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:24]
+// LAST_UPDATED: [2026-12-10 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -27,6 +27,8 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
  *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
+ * - `config` is a page of home, as Settings is ([screen]): every setting with its controls. Only
+ *   `gui` opens it; the plain word `config` writes in the log.
  * - `settings`, `scripts`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
  *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
  *   word is turned off (commands.off), `gui` doesn't offer or open it either.
@@ -40,8 +42,8 @@ object GuiScreens {
     /**
      * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [icon] is
      * its own picture beside its name in the suggestions, a drawable, so the screens are told apart
-     * at a glance. [window] is the window only `gui` opens; null when the plain command [name] opens
-     * it, and `gui` runs it. [aka]: other names that open the same screen (`2fa` for `totp`). They
+     * at a glance. [window] is the window only `gui` opens, [screen] the page of home only `gui`
+     * opens; both null when the plain command [name] opens it, and `gui` runs it. [aka]: other names that open the same screen (`2fa` for `totp`). They
      * are offered in completion; the listing and its error name only [name].
      */
     data class Entry(
@@ -49,6 +51,7 @@ object GuiScreens {
         val what: String,
         val icon: Int,
         val window: GuiWindow? = null,
+        val screen: Screen? = null,
         val aka: List<String> = emptyList(),
     ) {
         /** [name], then [aka]. */
@@ -61,6 +64,7 @@ object GuiScreens {
         Entry("usage", "Android's usage buckets, as Android keeps them", R.drawable.ic_schedule, GuiWindow.USAGE),
         Entry("feeds", "Every feed's items, newest first", R.drawable.ic_rss, GuiWindow.FEEDS),
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
+        Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("scripts", "Script manager: import files, timers", R.drawable.ic_code),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
@@ -77,5 +81,5 @@ object GuiScreens {
 
     /** The entries `gui` offers and opens while the commands in [off] are turned off: a plain word that is off isn't one. */
     fun offered(off: Set<String>): List<Entry> =
-        ALL.filter { it.window != null || !com.mtwabpin.kolahal.commands.CommandsOff.isOff(it.name, off) }
+        ALL.filter { it.window != null || it.screen != null || !com.mtwabpin.kolahal.commands.CommandsOff.isOff(it.name, off) }
 }

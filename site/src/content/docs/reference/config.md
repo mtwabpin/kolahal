@@ -7,6 +7,7 @@ You can change settings on the [settings screen](/guides/themes-and-settings/#se
 `config set <key> <value>`.
 
 - `config ls` lists every key with its current value. `*` marks keys that you changed from the default.
+- `gui config` lists every key with its controls, grouped by prefix, with a search and a filter for changed keys.
 - `config reset <key|all>` restores the default.
 
 Types:
