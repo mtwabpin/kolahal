@@ -1,0 +1,5 @@
+What's new:
+• About this service: before a script that uses an outside service is turned on, Kolahal says what it connects to and that its answers may be wrong.
+• Scripts list the sites they reach, and reach no others.
+• gui config: every setting on one screen, with search.
+• Vibrations that match each moment, on phones with fine haptics.
