@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:10]
+// LAST_UPDATED: [2026-12-10 Thu 23:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -124,6 +126,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.keptStatusBars
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -713,7 +716,8 @@ fun WidgetsScreen(
                 },
         ) {
             val window = LocalWindowInfo.current.containerSize
-            val top = WindowInsets.safeDrawing.getTop(density) + with(density) { ArrangeFrame.TOP_DP.dp.roundToPx() }
+            // Clear of the status bar as the window keeps it (none while it is hidden) and of the camera.
+            val top = keptStatusBars().union(WindowInsets.displayCutout).getTop(density) + with(density) { ArrangeFrame.TOP_DP.dp.roundToPx() }
             val room = with(density) { ArrangeFrame.ROOM_DP.dp.roundToPx() } + WindowInsets.navigationBars.getBottom(density)
             val side = with(density) { (ArrangeFrame.PEEK_DP + ArrangeFrame.GAP_DP).dp.toPx() }
             val pageWidth = window.width.takeIf { it > 0 } ?: constraints.maxWidth

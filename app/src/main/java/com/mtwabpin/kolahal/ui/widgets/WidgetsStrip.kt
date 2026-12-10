@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-10 Thu 23:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
@@ -43,6 +42,7 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.ui.home.bandCutouts
 import com.mtwabpin.kolahal.ui.home.lineZones
+import com.mtwabpin.kolahal.ui.keptStatusBars
 import com.mtwabpin.kolahal.ui.theme.LocalTopCorners
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.windowTopCorners
@@ -185,7 +185,7 @@ private fun nameStyle(): TextStyle = Term.small.copy(color = Term.prompt, fontWe
 @Composable
 internal fun rememberStripSpan(): WidgetsStripLayout.Span {
     val density = LocalDensity.current
-    val barTop = WindowInsets.statusBars.getTop(density)
+    val barTop = keptStatusBars().getTop(density)
     val cutoutTop = WindowInsets.displayCutout.getTop(density)
     val line = with(density) { maxOf(STRIP_HEIGHT.roundToPx(), nameStyle().lineHeight.roundToPx()) }
     return WidgetsStripLayout.span(barTop, cutoutTop, line)
@@ -193,7 +193,7 @@ internal fun rememberStripSpan(): WidgetsStripLayout.Span {
 
 /** The insets at the sides that a widgets page and its strip keep clear: the status bar's and the camera's. */
 @Composable
-internal fun sideInsets() = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+internal fun sideInsets() = keptStatusBars().union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
 
 /**
  * A widgets page's room for the strip ([WidgetsStrip]): the strip's height at the top, under it the
@@ -249,7 +249,7 @@ internal fun WidgetsStrip(
 
     val density = LocalDensity.current
     val span = rememberStripSpan()
-    val barTop = WindowInsets.statusBars.getTop(density)
+    val barTop = keptStatusBars().getTop(density)
     val cutoutTop = WindowInsets.displayCutout.getTop(density)
     val view = LocalView.current
     // The camera's x ranges across the line: only beside the camera.

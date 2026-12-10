@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-11-29 Sun 22:01]
+// LAST_UPDATED: [2026-12-10 Thu 23:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -75,3 +77,21 @@ fun DialogBars() {
         onDispose { }
     }
 }
+
+/**
+ * The status bar's insets as this window keeps them: none while the activity hides the status bar
+ * ([HidesBars], `screen.hide-bars status` or `both`), else [WindowInsets.statusBars].
+ * - Coming back from another app, Android shows the status bar for a moment before the window hides it
+ *   again. A page laid out by [WindowInsets.statusBars] moves down under the bar, then back up; one laid
+ *   out by this stays where it will be.
+ * - A bar shown by a swipe from the top edge goes over the page, as Android draws such a bar.
+ * - [LocalHiddenBars] stands in for the activity in tests, as for [DialogBars].
+ */
+@Composable
+fun keptStatusBars(): WindowInsets {
+    val bars = LocalHiddenBars.current?.invoke() ?: (LocalActivity.current as? HidesBars)?.hiddenBars ?: HiddenBars.NONE
+    return if (bars.status) NO_INSETS else WindowInsets.statusBars
+}
+
+/** No inset on any side. */
+private val NO_INSETS = WindowInsets(0, 0, 0, 0)
