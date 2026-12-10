@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:41]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.settings.StatusDot
 import com.mtwabpin.kolahal.ui.settings.ThemeSwatches
@@ -100,7 +101,8 @@ fun OnboardingScreen(vm: TerminalViewModel) {
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == pages.lastIndex
     fun go(page: Int) = scope.launch { pager.animateScrollToPage(page) }
-    BackHandler { if (pager.currentPage > 0) go(pager.currentPage - 1) else vm.closeScreen() }
+    // On the pages' window's first page, Back on the tour's first step is Android's (LocalFirstPage).
+    BackHandler(enabled = pager.currentPage > 0 || !LocalFirstPage.current) { if (pager.currentPage > 0) go(pager.currentPage - 1) else vm.closeScreen() }
 
     // The app selector's page turns the selector on as the page starts to slide in, by Next or by a
     // swipe, the first time only (TourSelector).

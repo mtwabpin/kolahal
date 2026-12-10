@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -65,7 +66,8 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
  */
 @Composable
 internal fun HomePagesScreen(vm: TerminalViewModel) {
-    BackHandler { vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
     val config = vm.config
     val version by config.version.collectAsStateWithLifecycle()
     val context = LocalContext.current

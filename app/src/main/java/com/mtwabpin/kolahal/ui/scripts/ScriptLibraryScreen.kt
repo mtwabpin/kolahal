@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -83,7 +84,8 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
     var chips by rememberSaveable { mutableStateOf(listOf<String>()) }
     // Back empties the search first, as in the Scripts tab and in Settings. Then it closes the page.
-    BackHandler { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's once the search is clear (LocalFirstPage).
+    BackHandler(enabled = query.isNotEmpty() || !LocalFirstPage.current) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
     val library by rememberLibraryRows(vm, scripts)
     // What the search and the chips keep is worked out in LibraryTags (plain functions, with JVM tests).
     val words = remember(query) { SearchWords.of(query) }

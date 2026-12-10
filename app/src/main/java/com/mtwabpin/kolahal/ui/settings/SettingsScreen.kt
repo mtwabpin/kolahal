@@ -52,6 +52,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -235,8 +236,10 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val importTheme =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importTheme)
     // Back closes, in order: the Commands page's search, an open category page, then Settings. An open
-    // search on the main page takes Back first (GuiListPage).
-    BackHandler {
+    // search on the main page takes Back first (GuiListPage). On the pages' window's first page, Settings'
+    // own Back is Android's, which closes the window (LocalFirstPage).
+    val inner = commandsOpen && commandQuery.isNotEmpty() || open != null || aboutPage || crashPage || hapticsPage
+    BackHandler(enabled = inner || !LocalFirstPage.current) {
         when {
             commandsOpen && commandQuery.isNotEmpty() -> commandQuery = ""
             open != null || aboutPage || crashPage || hapticsPage -> closePage()

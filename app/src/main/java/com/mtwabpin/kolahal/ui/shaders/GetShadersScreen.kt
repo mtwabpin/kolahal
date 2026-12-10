@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
@@ -92,7 +93,8 @@ fun GetShadersScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     val inUse = remember(settings, files) { actions.inUse() }
-    BackHandler { if (query.isNotEmpty()) query = "" else onBack() }
+    // On the pages' window's first page, Back is Android's once the search is clear (LocalFirstPage).
+    BackHandler(enabled = query.isNotEmpty() || !LocalFirstPage.current) { if (query.isNotEmpty()) query = "" else onBack() }
 
     // Where each stands: installed, edited, has an update, and so on. It reads the user's files.
     val states by produceIo(

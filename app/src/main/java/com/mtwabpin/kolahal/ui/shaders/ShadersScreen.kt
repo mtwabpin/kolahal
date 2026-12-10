@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -88,6 +88,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
@@ -201,8 +202,8 @@ fun ShadersScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
             actions.importFiles(it)
         }
-    // An open search takes Back first (GuiListPage).
-    BackHandler(onBack = onBack)
+    // An open search takes Back first (GuiListPage). On the pages' window's first page, Back is Android's (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current, onBack = onBack)
     // While home shows through (an eye is held), the page and an open sheet clear.
     val peeking by peek.collectAsStateWithLifecycle()
     val shown = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")

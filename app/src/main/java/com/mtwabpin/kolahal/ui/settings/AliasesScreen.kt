@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -74,7 +75,8 @@ private val Mono = TextStyle(fontFamily = FontFamily.Monospace)
  */
 @Composable
 internal fun AliasesScreen(vm: TerminalViewModel) {
-    BackHandler { vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
     val editing = vm.aliasEditing
     val version by vm.appPrefsVersion.collectAsStateWithLifecycle()
     val rows = remember(version) { editing.rows() }

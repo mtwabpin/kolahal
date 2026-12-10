@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -115,6 +115,7 @@ import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -210,7 +211,8 @@ fun FeedsScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var editingFeedId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    BackHandler { vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
 
     /** Runs [block] off the main thread and shows its result, or its failure, in a snackbar. */
     fun io(label: String, block: suspend () -> String?) {

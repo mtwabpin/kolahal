@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -42,7 +43,8 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 @Composable
 fun SetupScreen(vm: TerminalViewModel) {
     val checks by vm.setupChecks.collectAsStateWithLifecycle()
-    BackHandler { vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
 
     GuiTheme {
         val done = checks.count { it.ok || it.fix == null }

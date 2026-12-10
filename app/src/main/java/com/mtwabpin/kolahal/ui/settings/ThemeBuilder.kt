@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -76,6 +76,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -152,7 +153,8 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
         name != editing && CustomThemes.colors(name) != null -> "You already have a theme with this name"
         else -> null
     }
-    BackHandler { leave() }
+    // On the pages' window's first page, Back is Android's unless there are changes to ask about (LocalFirstPage).
+    BackHandler(enabled = ThemeDraft.changed(startColors, draft, startName, name) || !LocalFirstPage.current) { leave() }
     val export =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             editing?.let { vm.exportTheme(it, uri) }

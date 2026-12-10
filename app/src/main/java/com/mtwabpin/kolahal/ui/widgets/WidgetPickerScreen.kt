@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -298,7 +299,8 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
         onPauseOrDispose {}
     }
     val snackbar = rememberWidgetMessages(widgets)
-    BackHandler { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's once the search is clear (LocalFirstPage).
+    BackHandler(enabled = query.isNotEmpty() || !LocalFirstPage.current) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
     // Free the pictures when the picker closes, and also when Android asks (the app is hidden or
     // memory is low). The more memory Kolahal holds, the more likely Android is to close it.
     // Cards decode their pictures again when the user returns.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:06]
+// LAST_UPDATED: [2026-12-11 Fri 01:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.terminal.MonitorFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -235,7 +236,8 @@ internal object HeaderModuleWords {
 @Composable
 internal fun HeaderModuleScreen(vm: TerminalViewModel) {
     val module = remember { vm.headerModule.value }
-    BackHandler { vm.closeScreen() }
+    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
+    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
     if (module == null || module !in Keys.HEADER_PARTS) {
         LaunchedEffect(Unit) { vm.closeScreen() }
         return
