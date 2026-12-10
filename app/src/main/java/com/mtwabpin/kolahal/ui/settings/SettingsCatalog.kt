@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -256,7 +256,6 @@ private val CATEGORIES = listOf(
                 Keys.LOG_SPACING,
                 Keys.LOG_ITEM_SPACING,
                 Keys.LOG_TALLER_TAPS,
-                Keys.LOG_TABLES,
                 Keys.LOG_FOLD,
                 Keys.LOG_WALLPAPER,
             ),

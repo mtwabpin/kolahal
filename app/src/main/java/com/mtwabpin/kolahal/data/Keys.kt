@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-10 Thu 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1122,6 +1122,7 @@ object Keys {
     val CONFIG_ONLY: Set<ConfigKey<*>> = setOf(
         LOG_KEEP_LINES,
         LOG_LINE_HEIGHT,
+        LOG_TABLES,
         DATA_PLAN,
         DATA_START_DAY,
         SELECTOR_AIM,
