@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:37]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -795,6 +795,8 @@ object CommandCatalog {
                 "alias" to "your aliases",
                 "alias <name>" to "what one stands for",
                 "alias <name> = <command>" to "make one: <name> and a space at the start of the line becomes <command>",
+                "alias <name> = <command> --aggressive" to "<name> becomes <command> as soon as it is typed; RET at the end presses Enter too",
+                "alias <name> = '<command> '" to "quotes keep the spaces in <command>",
                 "unalias <name>" to "remove one",
             ),
             sensitive = true,

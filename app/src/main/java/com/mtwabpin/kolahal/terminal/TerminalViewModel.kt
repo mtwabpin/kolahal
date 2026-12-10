@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 21:11]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -928,6 +928,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         override fun runsOnTap(line: String) = this@TerminalViewModel.runsOnTap(line)
         override fun abbreviation(word: String) = processor.abbreviation(word)
+        override fun aggressive(text: String) = processor.aggressive(text)
         override fun livePreview(line: String, asTyped: Boolean) = preview(line, asTyped)
 
         override fun suggestions(text: String) = this@TerminalViewModel.suggestions(text)

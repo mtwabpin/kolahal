@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -359,6 +359,17 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         val line = expandAliases(word).trim()
         if (line == word || carriesSecret(line) || expandAliases(line).trim() != line) return null
         return line
+    }
+
+    /**
+     * What the aggressive alias [word] stands for, as written, for the prompt to put in place of the
+     * line as soon as [word] is typed ([com.mtwabpin.kolahal.terminal.PromptActions]). Null when [word]
+     * isn't an aggressive alias, is a built-in name, or the expansion carries a script secret.
+     */
+    fun aggressive(word: String): String? {
+        val name = word.lowercase()
+        if (!prefs.isAggressive(name) || name in TtyCommands.reserved(tty())) return null
+        return prefs.alias(name)?.takeUnless(::carriesSecret)
     }
 
     /**

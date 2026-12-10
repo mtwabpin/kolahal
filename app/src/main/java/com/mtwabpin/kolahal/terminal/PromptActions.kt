@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 12:02]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.terminal.commands.Aliases
 
 /**
  * The prompt: what is typed, ↑ and ↓ through the history, the touch keys, suggestions, instant
@@ -30,6 +31,9 @@ class PromptActions(private val host: Host) {
 
         /** What the alias [word] stands for, or null when it isn't one. */
         fun abbreviation(word: String): String?
+
+        /** What the aggressive alias [text] stands for, as written, or null when it isn't one. */
+        fun aggressive(text: String): String? = null
 
         /**
          * What [line] in the prompt would change in the look ([LivePreview]), or null. It previews what Enter
@@ -77,18 +81,38 @@ class PromptActions(private val host: Host) {
         if (value.text != old) historyIndex = -1
         // An alias as the first word, then a space, expands. The line then waits for Enter, as an alias does.
         abbreviated(old, value)?.let { input = it; return }
-        input = value
-        // Instant run fires only while typing forward at the end of the line, so backspacing or
-        // editing in the middle never fires it.
-        // - Typing means one character at a time (or IME composition). Pasting a whole word is not typing.
-        // - A line with arguments may also end in a word that the keyboard commits whole, with its
-        //   space (`torch on `). Then only a line with nothing left to choose runs.
+        // Typing means one character at a time (or IME composition). Pasting a whole word is not typing.
         val typed = value.text.length - old.length == 1 || value.composition != null
-        if (searchWords(value.text) == null && value.text.length > old.length && value.selection.collapsed && value.selection.end == value.text.length &&
-            (typed || value.text.trim().contains(' '))
-        ) {
-            instantRun(value.text)
+        val forward = value.text.length > old.length && value.selection.collapsed && value.selection.end == value.text.length
+        // An aggressive alias's name typed as the whole line becomes what it stands for at once, and the
+        // line goes on as if that were typed. Its expansion never sets off another aggressive alias.
+        if (forward && typed && aggressive(value.text)) return
+        input = value
+        afterTyping(value.text, forward, typed)
+    }
+
+    /**
+     * Instant run fires only while typing forward ([forward]) at the end of the line, so backspacing or
+     * editing in the middle never fires it.
+     * - A line with arguments may also end in a word that the keyboard commits whole, with its
+     *   space (`torch on `). Then only a line with nothing left to choose runs.
+     */
+    private fun afterTyping(text: String, forward: Boolean, typed: Boolean) {
+        if (searchWords(text) == null && forward && (typed || text.trim().contains(' '))) {
+            instantRun(text)
         }
+    }
+
+    /**
+     * When [text] is an aggressive alias's name ([Host.aggressive]), puts what it stands for in the
+     * prompt, the cursor at the end, and true. What follows is what typing that line does; with
+     * [Aliases.RET] at its end, Enter is pressed too ([submit]).
+     */
+    private fun aggressive(text: String): Boolean {
+        val (line, enter) = Aliases.typed(host.aggressive(text) ?: return false)
+        input = TextFieldValue(line, TextRange(line.length))
+        if (enter) submit() else afterTyping(line, forward = true, typed = true)
+        return true
     }
 
     /**
@@ -151,7 +175,10 @@ class PromptActions(private val host: Host) {
         val newText = v.text.replaceRange(v.selection.min, v.selection.max, text)
         historyIndex = -1
         val value = TextFieldValue(newText, TextRange(v.selection.min + text.length))
-        input = abbreviated(v.text, value) ?: value
+        abbreviated(v.text, value)?.let { input = it; return }
+        // A touch key typed at the end of the line can finish an aggressive alias's name, as a key of the keyboard can.
+        if (text.length == 1 && value.selection.end == newText.length && aggressive(newText)) return
+        input = value
     }
 
     /** [value] with an alias typed as its first word expanded ([Abbreviations]), or null. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:41]
+// LAST_UPDATED: [2026-12-10 Thu 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -37,6 +37,7 @@ import com.mtwabpin.kolahal.terminal.commands.ANSWER_MAX
 import com.mtwabpin.kolahal.terminal.commands.ActivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ActivityItem
 import com.mtwabpin.kolahal.terminal.commands.ActivityMatch
+import com.mtwabpin.kolahal.terminal.commands.Aliases
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
@@ -694,7 +695,7 @@ class Completer(private val context: Context, private val data: Data) {
 
     /** The text beside a command's name in its row: a command script's `@desc`, or what an alias stands for. */
     private fun helpFor(name: String): String? =
-        data.scriptDescriptions[name] ?: appPrefs.aliases()[name]?.let { "= $it" }
+        data.scriptDescriptions[name] ?: appPrefs.aliases()[name]?.let { "= " + Aliases.quotedIfSpaced(it) }
 
     /**
      * Returns earlier commands that continue the typed text. This is the completer for free text
@@ -943,8 +944,11 @@ class Completer(private val context: Context, private val data: Data) {
 
             "alias", "unalias" -> if (parts.size == 2) appPrefs.aliases()
                 .filterKeys { it.startsWith(last, ignoreCase = true) }.map { (name, command) ->
-                    if (cmd == "unalias") Suggestion.Completion("$name = $command", "$head $name")
-                    else Suggestion.Completion("$name = $command", "$head $name = $command")
+                    val aggressive = appPrefs.isAggressive(name)
+                    val shown = Aliases.shown(name, command, aggressive)
+                    if (cmd == "unalias") Suggestion.Completion(shown, "$head $name")
+                    // Picked, it defines the alias as it is, quotes and --aggressive kept, to edit.
+                    else Suggestion.Completion(shown, "$head $name = ${Aliases.quotedIfSpaced(command)}" + if (aggressive) " ${Aliases.AGGRESSIVE}" else "")
                 } else emptyList()
             // `help to`: offer the command names.
             "help" -> if (parts.size == 2) tty().let { tty ->
