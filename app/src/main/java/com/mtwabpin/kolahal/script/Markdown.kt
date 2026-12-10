@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-10 Thu 10:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,6 +21,9 @@ object Markdown {
         "++" to Style.UNDERLINE
     )
     private val ITEM = Regex("^( *)([-*+]|\\d{1,4}[.)]) +(.*)$")
+
+    /** A line [escape] must keep from reading as a list item: "- milk", "1. milk". Made once: a script may escape thousands of lines. */
+    private val ESCAPE_ITEM = Regex("^( *)(-|\\d{1,4})([.)]?)( +)")
     private const val PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
     /** For a title: styles within each line, but no list items. */
@@ -41,7 +44,7 @@ object Markdown {
         val escaped =
             buildString { line.forEach { c -> if (c in "\\*_~+`[") append('\\'); append(c) } }
         // A line that would read as a list item: "- milk", "1. milk".
-        Regex("^( *)(-|\\d{1,4})([.)]?)( +)").find(escaped)?.let { m ->
+        ESCAPE_ITEM.find(escaped)?.let { m ->
             val (spaces, mark, dot, gap) = m.destructured
             when {
                 mark == "-" && dot.isEmpty() -> "$spaces\\-$gap" + escaped.substring(m.range.last + 1)
