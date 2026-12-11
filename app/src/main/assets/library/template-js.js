@@ -2,7 +2,7 @@
 // @desc A starting point in JavaScript: a command that fetches JSON and logs a line you can tap
 // @connects en.wikipedia.org
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @usage [topic]
 // @tags template, javascript
@@ -19,10 +19,10 @@ const r = await http.get(
 );
 if (r.status === 404) return log(fmt.color("muted", `Wikipedia has no page called '${topic}'`));
 if (!r.ok) throw new Error("Wikipedia answered HTTP " + r.status);
-const page = JSON.parse(r.body);
+const article = JSON.parse(r.body);
 
 // log(title, body, ctx): the article's title (its short description beside it, in italics), its
 // summary muted under it; the object at the end decides what tapping the line does: here, open the
 // article. fmt styles parts of a line.
-const title = page.title + (page.description ? " " + fmt.italic(page.description) : "");
-log(title, page.extract, { url: page.content_urls.desktop.page });
+const title = article.title + (article.description ? " " + fmt.italic(article.description) : "");
+log(title, article.extract, { url: article.content_urls.desktop.page });
