@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import android.os.SystemClock
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -37,7 +35,7 @@ data class PluginPageState(
 )
 
 /**
- * Plugin pages in the main process, while Lab's plugin pages are on ([Lab.pluginPages]).
+ * Plugin pages in the main process.
  * - [open]: `gui <plugin>` and a widget's tap with `page = "plugin"` open the page at once, loading,
  *   and run the plugin; the run fills it.
  * - [ended]: a run that could open a page ended ([PluginPages.ended]). A page it showed takes the
@@ -74,7 +72,6 @@ class PluginPageRuns(
         fun openForm(request: FormRequest)
     }
 
-    private val config = Config.get(context)
     private val scripts = ScriptRepository.get(context)
     private val logs = LogRepository.get(context)
 
@@ -83,9 +80,6 @@ class PluginPageRuns(
 
     /** The pages whose run ended while Kolahal wasn't in front, by plugin: the "is ready" line shows one ([open]). */
     private val ready = HashMap<String, PluginPageState>()
-
-    /** Whether plugin pages are on now. */
-    private fun on(): Boolean = Lab.pluginPages(config)
 
     /**
      * Opens [script]'s page, loading, and runs it with [args] so that it may fill the page; with no
@@ -97,7 +91,6 @@ class PluginPageRuns(
      *   changes, as the taps and the runs' ends change it there.
      */
     fun open(script: String, args: String) = host.onMain {
-        if (!on()) return@onMain
         val kept = ready.remove(script)
         if (kept != null && args.isEmpty()) {
             navigation.openPluginPage(kept)
@@ -110,11 +103,9 @@ class PluginPageRuns(
 
     /**
      * The plugin page shows a page loading for [script]: a tap with `page = "plugin"` on its widget
-     * [widget] opened it ([open]); its run starts elsewhere. Returns false, and opens nothing, while
-     * plugin pages are off.
+     * [widget] opened it ([open]); its run starts elsewhere. Returns true: the page opened.
      */
     fun loading(script: String, args: String, widget: String): Boolean {
-        if (!on()) return false
         ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true, widget = widget))
         started(script)
@@ -133,12 +124,12 @@ class PluginPageRuns(
     /**
      * A run of [script] with [args] that could open its page ended, with the page it showed as [json], or none.
      * [widget] is the id of the widget whose options the run had: the page's taps are for it too.
-     * The page shows only while plugin pages are on, and the plugin and its page too: either may have
-     * been switched off while it ran.
+     * The page shows only while the plugin and its page are on: either may have been switched off
+     * while it ran.
      */
     fun ended(script: String, args: String, json: String?, widget: String) {
         val left = !waits.ended(script)
-        val page = PageJson.decode(json)?.takeIf { on() && host.pageOn(script) }
+        val page = PageJson.decode(json)?.takeIf { host.pageOn(script) }
         // The plugin's page is the pages' window's open page, with that window in front or behind home.
         val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
         val action = PageEnds.decide(

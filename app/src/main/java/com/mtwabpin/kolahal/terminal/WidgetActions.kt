@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -238,8 +238,8 @@ class WidgetActions internal constructor(
         /**
          * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"` on the
          * widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
-         * widget too. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
-         * switched off ([WidgetScript.pageOn]): the run then writes to the log. Returns whether the page opened.
+         * widget too. Nothing opens while the plugin's page is switched off ([WidgetScript.pageOn]):
+         * the run then writes to the log. Returns whether the page opened.
          * Nothing runs here: the tap starts the run.
          */
         fun showPluginPageLoading(script: String, args: String, widget: String): Boolean

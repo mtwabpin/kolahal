@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -286,7 +286,7 @@ class SystemCommands(
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
-     * - With Lab's plugin pages on, a plugin's name that is no screen's opens its page
+     * - A plugin's name that is no screen's opens its page
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
      *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
      *   ([com.mtwabpin.kolahal.terminal.PluginPageRuns.open]). A built-in screen's name wins.
@@ -298,9 +298,7 @@ class SystemCommands(
         val asked = args.firstOrNull()?.lowercase()
         // Another name opens its screen: one of the screen's (`2fa`), or one of its plain word's as a command (`scripts`).
         val other = if (asked == null) null else (offered.firstOrNull { asked in it.aka } ?: GuiScreens.plainWord(offered, asked))?.name
-        val plugins = if (com.mtwabpin.kolahal.data.Lab.pluginPages(conf)) {
-            com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
-        } else emptyList()
+        val plugins = com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
         val pages = GuiScreens.pagePlugins(plugins, offered)
         if (other == null && asked != null && offered.none { it.name == asked }) {
             pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->

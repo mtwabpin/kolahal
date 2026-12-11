@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import org.junit.After
@@ -176,9 +177,10 @@ class GuiCommandTest {
         assertEquals(emptyList<GuiWindow>(), windows)
     }
 
+    /** The screens, first; a plugin with a page that is installed comes after them, as its name opens its page. */
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
-        val lines = commands.lines("gui")
+        val lines = commands.lines("gui").filter { it.ctx.values[LogContext.DESC] != GuiScreens.PAGE_WHAT }
         val names = listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
@@ -190,7 +192,9 @@ class GuiCommandTest {
     @Test
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
-        assertEquals(listOf("No GUI screen called matrix\nScreens: notes, todo, usage, feeds, totp, config, alias, settings, plugins, shaders, widgets, setup, tour"), lines.map { it.text })
+        // A plugin with a page that is installed is named after the screens.
+        val screens = "No GUI screen called matrix\nScreens: notes, todo, usage, feeds, totp, config, alias, settings, plugins, shaders, widgets, setup, tour"
+        assertTrue(lines.single().text, lines.single().text.startsWith(screens))
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
         assertEquals(emptyList<GuiWindow>(), windows)

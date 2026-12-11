@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -99,7 +99,7 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
             Screen.ALIASES -> AliasesScreen(vm)
             // Lab's picture composer (data/Lab.kt).
             Screen.PICTURE -> PictureScreen(vm)
-            // A plugin's page (page.show), while Lab's plugin pages are on.
+            // A plugin's page (page.show).
             Screen.PLUGIN_PAGE -> PluginPageScreen(vm)
             // Home's own: never a page.
             Screen.TERMINAL, Screen.WIDGETS -> Unit

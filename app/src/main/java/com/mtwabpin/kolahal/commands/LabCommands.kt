@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -13,9 +13,6 @@ object LabCommands {
     /** `wallpaper picture <name>`: the composer for a still picture of a scene ([Lab.Feature.PICTURE]). */
     const val PICTURE = "picture"
 
-    /** `plugin page <name> on|off`: a plugin's Page switch ([Lab.Feature.PLUGIN_PAGES]). */
-    const val PAGE = "page"
-
     /** What a feature adds to [command]: the [word] after it, its [args] in `help`'s list, and its [use] in `help <command>`. */
     private class Adds(val command: String, val word: String, val args: String, val use: Pair<String, String>)
 
@@ -25,12 +22,6 @@ object LabCommands {
             PICTURE,
             "$PICTURE <name>",
             "wallpaper $PICTURE <name>" to "a still picture of a scene, to save to the gallery or set as your wallpaper (Lab)",
-        )
-        Lab.Feature.PLUGIN_PAGES -> Adds(
-            "plugin",
-            PAGE,
-            PAGE,
-            "plugin $PAGE <name> on|off" to "open its page, or write to the log (Lab)",
         )
         Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU -> null
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -437,7 +437,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - `help` 1: the commands, command scripts and aliases (`help` takes nothing else);
      * - `config` 1 (`ls|set|get|reset` and the keys), `config set|get` 2 (the keys), and the value of a key that is
      *   on/off or one of a few choices;
-     * - `script` 1 (the subcommands but `allow`, `export`, `import`, and Lab's `page` while it is on); 2, the script names, for every
+     * - `script` 1 (the subcommands but `allow`, `export`, `import`); 2, the script names, for every
      *   subcommand that takes one but `allow`, `install` the library's; `script source` 2 (`add|rm`);
      *   `script every <name>` 3, `script notify|widget|page <name>` 3, `script set <name>` 3 (its options) and 4 (an
      *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
@@ -471,9 +471,9 @@ class Completer(private val context: Context, private val data: Data) {
      * - `gesture.*` settings (a word or any command), number and text settings;
      * - command scripts' own arguments: a script decides what it takes.
      */
-    /** The names of the plugins whose page `gui` opens, while Lab's plugin pages are on ([GuiScreens.pagePlugins]). */
+    /** The names of the plugins whose page `gui` opens ([GuiScreens.pagePlugins]). */
     private fun pagePlugins(scripts: List<Script>, offered: List<GuiScreens.Entry>): List<String> =
-        if (com.mtwabpin.kolahal.data.Lab.pluginPages(config)) GuiScreens.pagePlugins(scripts, offered).map { it.name } else emptyList()
+        GuiScreens.pagePlugins(scripts, offered).map { it.name }
 
     private fun choiceAt(cmd: String, parts: List<String>, scripts: List<Script>): FixedList? {
         val place = parts.size - 1
@@ -498,7 +498,7 @@ class Completer(private val context: Context, private val data: Data) {
             } else null
 
             "config" -> configChoice(parts)
-            "plugin" -> scriptChoice(parts, scripts, LabCommands.words(cmd, Lab.features(config)))
+            "plugin" -> scriptChoice(parts, scripts)
             "shader" -> shaderChoice(parts.map { it.lowercase() })
             "wallpaper" -> if (place == 1) {
                 val lab = LabCommands.words(cmd, Lab.features(config))
@@ -577,7 +577,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /** `script …`: the subcommands, then the names and words each takes, as [argSuggestions] offers them. */
-    private fun scriptChoice(parts: List<String>, scripts: List<Script>, lab: List<String>): FixedList? {
+    private fun scriptChoice(parts: List<String>, scripts: List<Script>): FixedList? {
         val sub = parts[1]
         val names = scripts.map { it.name }
         // `script install hn.lua`: a file's name is taken as it is.
@@ -585,9 +585,7 @@ class Completer(private val context: Context, private val data: Data) {
         fun of(script: String) = scripts.firstOrNull { it.name == script }
         return when {
             // `script allow` grants access, `export` and `import` copy every script: never a guess.
-            parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS + lab, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
-            // Lab's `page`, while Lab's plugin pages are off, is no subcommand: nothing after it is guessed.
-            sub == LabCommands.PAGE && sub !in lab -> null
+            parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
             sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
             parts.size == 3 -> when (sub) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
@@ -1033,17 +1031,13 @@ class Completer(private val context: Context, private val data: Data) {
                 .map { Suggestion.Completion("last $it", "$head $it") } else emptyList()
 
             "plugin" -> {
-                // With Lab's plugin pages on, `plugin p` offers `page` too ([LabCommands]).
-                val lab = LabCommands.words(cmd, Lab.features(config))
                 if (parts.size == 2) {
-                    (ScriptCommands.SUBCOMMANDS + lab).filter { it.starts(parts[1]) }
+                    ScriptCommands.SUBCOMMANDS.filter { it.starts(parts[1]) }
                         .map { Suggestion.Completion(it, "$head $it ") }
                 } else {
                     val sub = parts[1]
                     val prefix = parts.getOrNull(2).orEmpty()
-                    if (sub == LabCommands.PAGE && sub !in lab) {
-                        emptyList()
-                    } else if (sub == "source") {
+                    if (sub == "source") {
                         // `script source add|rm`, then the added sources to remove.
                         when (parts.size) {
                             3 -> words(
@@ -1185,7 +1179,7 @@ class Completer(private val context: Context, private val data: Data) {
             // turned off isn't one. A screen's other name (`2fa`) is offered too, with the same icon.
             "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty())).let { offered ->
                 offered.flatMap { it.names.filter { n -> n.starts(arg) }.map { n -> Suggestion.Completion(n, "$head $n", icon = it.icon) } } +
-                        // A plugin with a page, while Lab's plugin pages are on ([GuiScreens.pagePlugins]).
+                        // A plugin with a page ([GuiScreens.pagePlugins]).
                         pagePlugins(scriptList, offered).filter { it.starts(arg) }.map { Suggestion.Completion(it, "$head $it") }
             }
 

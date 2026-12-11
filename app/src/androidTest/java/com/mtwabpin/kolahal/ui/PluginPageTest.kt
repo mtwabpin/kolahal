@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:02]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -20,8 +20,6 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -60,7 +58,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A plugin's page (`page.show`, Lab's plugin pages) in the pages' window. `gui <plugin>` opens it; a
+ * A plugin's page (`page.show`) in the pages' window, with Lab off. `gui <plugin>` opens it; a
  * button on it runs the plugin again, which changes the page in place; Back closes it. A typed command
  * writes to the log, and a run on a timer opens none. `gui` and a typed command run the plugin in the
  * `:script` process; the other tests start the run themselves, as the scheduler would.
@@ -98,12 +96,7 @@ class PluginPageTest {
     """.trimIndent()
 
     @Before
-    fun setUp() {
-        notFirstStart(context)
-        val config = Config.get(context)
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_PLUGIN_PAGES, "on")
-    }
+    fun setUp() = notFirstStart(context)
 
     @After
     fun tearDown() = made.forEach {
@@ -280,15 +273,17 @@ class PluginPageTest {
     }
 
     /**
-     * With Lab's plugin pages off, a widget's tap with `page = "plugin"` opens no page: it runs the
-     * plugin, and home turns to the log, where the run writes, as `page = "log"` does.
+     * With its page switched off on its sheet ([PluginParts]), a widget's tap with `page = "plugin"`
+     * opens no page: it runs the plugin, and home turns to the log, where the run writes, as
+     * `page = "log"` does.
      */
     @Test
-    fun aPageTapWithPagesOffTurnsHomeToTheLog() {
-        Config.get(context).set(Keys.LAB_PLUGIN_PAGES, "off")
-        script("pptapoff", "-- @command\n-- @page\nif not page.show{ title = 'Tap', cards = { { kind = 'stat', value = 1 } } } then log('pptapoff: no page') end")
+    fun aPageTapWithItsPageOffTurnsHomeToTheLog() {
+        val s = script("pptapoff", "-- @command\n-- @page\nif not page.show{ title = 'Tap', cards = { { kind = 'stat', value = 1 } } } then log('pptapoff: no page') end")
+        scripts.setPart(s.id, PluginParts.PAGE, false)
         val logs = LogRepository.get(context)
         home { vm ->
+            waitUntil("the view model reads the switch") { vm.widgetScripts.value?.get(s.name)?.pageOn == false }
             runBlocking {
                 val turned = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(10_000) { vm.logTurns.first() } }
                 instrumentation.runOnMainSync { vm.widgetActions.tap("pptapoff", WidgetTap(args = "", toPage = true)) }
@@ -407,8 +402,8 @@ class PluginPageTest {
 
     /**
      * A run another plugin started with launcher.run looks to the plugin like a command you typed
-     * (no event), so page.show returns false there, and the plugin writes to the log as it would with
-     * Lab off. An error would stop a plugin such as habit that opens its page on its bare command.
+     * (no event), so page.show returns false there, and the plugin writes to the log as it does where
+     * no page can open. An error would stop a plugin such as habit that opens its page on its bare command.
      */
     @Test
     fun aRunAnotherPluginStartedGetsFalse() {

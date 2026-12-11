@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -10,9 +10,7 @@ import com.mtwabpin.kolahal.shader.Shaders
  * Settings → About → Version tapped 8 times (`LabTaps`), or `config set lab.on on` typed in full. While it is
  * off nothing of it shows: no Settings page, no rows, commands, completions or help, and the `lab.` settings themselves are
  * left out of `config`, completion and Settings search ([shows]). The words a feature adds to a command
- * (`LabCommands`) show and work only while that feature is on ([features]). The plugin API's reference and the
- * website describe Lab's part of the API (`page.show`, `@page`) at all times, marked Lab, for people who write
- * plugins for others.
+ * (`LabCommands`) show and work only while that feature is on ([features]).
  *
  * The one place that says whether a Lab feature is on: [has]. A new feature is one more [Feature].
  */
@@ -46,12 +44,6 @@ object Lab {
          * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row ([switched]).
          */
         QUICK_MENU(null, Build.VERSION_CODES.P),
-
-        /**
-         * Plugin pages: `page.show` opens a page of cards and buttons in the pages window, from a run the person
-         * started. Its switch ([Keys.LAB_PLUGIN_PAGES]) is on the Lab page, in place of a row ([switched]).
-         */
-        PLUGIN_PAGES(null, Build.VERSION_CODES.P),
     }
 
     /** Whether Lab is on in [config]. */
@@ -69,9 +61,6 @@ object Lab {
     /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
     fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
 
-    /** Whether plugins may open pages (`page.show`): Lab is on, and so is its switch ([Keys.LAB_PLUGIN_PAGES]). */
-    fun pluginPages(config: Config): Boolean = has(config, Feature.PLUGIN_PAGES) && config[Keys.LAB_PLUGIN_PAGES]
-
     /**
      * The features that are on in [config], in order, as the commands see them (`LabCommands`): one with a switch of
      * its own ([switched]) only while that switch is on too.
@@ -79,7 +68,6 @@ object Lab {
     fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
         when (it) {
             Feature.QUICK_MENU -> config[Keys.LAB_QUICK_MENU]
-            Feature.PLUGIN_PAGES -> config[Keys.LAB_PLUGIN_PAGES]
             Feature.PICTURE, Feature.HAPTICS -> true
         }
     }

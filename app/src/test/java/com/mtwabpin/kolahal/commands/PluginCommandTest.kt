@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:53]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -16,9 +16,8 @@ import org.junit.Test
 class PluginCommandTest {
     private fun spec(name: String) = CommandCatalog.COMMANDS.single { it.name == name }
 
-    // `page` is Lab's plugin pages' ([LabCommands]): it shows only while they are on (LabTest).
     private val subcommands = listOf(
-        "ls", "lib", "install", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "widget", "on", "off",
+        "ls", "lib", "install", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "widget", "page", "on", "off",
         "access", "allow", "deny", "pin", "unpin", "secret", "set", "triggers", "mv", "rm", "cat", "diff", "dir", "export", "import",
     )
 

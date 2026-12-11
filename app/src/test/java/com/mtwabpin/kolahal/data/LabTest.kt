@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.ui.settings.allCategories
 import com.mtwabpin.kolahal.ui.settings.shownCategories
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,8 +36,6 @@ class LabTest {
         assertTrue(Lab.shows(Keys.LAB_ON, on = true))
         assertFalse(Lab.shows(Keys.LAB_QUICK_MENU, on = false))
         assertFalse(Keys.LAB_QUICK_MENU.default)
-        assertFalse(Lab.shows(Keys.LAB_PLUGIN_PAGES, on = false))
-        assertFalse(Keys.LAB_PLUGIN_PAGES.default)
         // Every other setting shows either way.
         for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
             assertTrue(key.key, Lab.shows(key, on = false))
@@ -51,17 +50,17 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU, Keys.LAB_PLUGIN_PAGES), allCategories().single { it.id == LAB_CATEGORY }.keys)
+        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU), allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
         assertEquals(
-            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES),
+            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU),
             Lab.features(on = true, sdk = 36),
         )
-        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES), Lab.features(on = true, sdk = 28))
+        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))
@@ -73,40 +72,35 @@ class LabTest {
      */
     @Test
     fun onlyAFeatureWithoutASwitchHasARow() {
-        assertEquals(setOf(Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES), Lab.switched)
+        assertEquals(setOf(Lab.Feature.QUICK_MENU), Lab.switched)
         for (feature in Lab.Feature.entries) assertEquals(feature.name, feature in Lab.switched, feature.row == null)
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
-        assertEquals("Plugin pages", SettingTitles[Keys.LAB_PLUGIN_PAGES.key])
     }
 
     @Test
     fun helpAndCompletionAreAsBeforeWhileOff() {
         assertSame(wallpaper, LabCommands.spec(wallpaper, Lab.features(on = false, sdk = 36)))
         assertEquals(emptyList<String>(), LabCommands.words("wallpaper", Lab.features(on = false, sdk = 36)))
-        assertSame(plugin, LabCommands.spec(plugin, Lab.features(on = false, sdk = 36)))
-        assertEquals(emptyList<String>(), LabCommands.words("plugin", Lab.features(on = false, sdk = 36)))
         // Other commands never change.
-        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" && it.name != "plugin" }) {
+        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" }) {
             assertSame(spec.name, spec, LabCommands.spec(spec, Lab.Feature.entries))
         }
     }
 
     /**
-     * `plugin page` is Lab's plugin pages': `help plugin`, its list in `help` and completion have it only while that
-     * feature is on, and the catalog never does.
+     * Plugin pages are no Lab feature: `plugin page` is in the catalog's `plugin`, its help and its list, and
+     * `lab.plugin-pages` is no setting. A value saved for it is dropped, and `config` says where its job went.
      */
     @Test
-    fun withPluginPagesOnPluginHasPage() {
-        assertFalse(plugin.uses.any { it.first.startsWith("plugin page") })
-        assertFalse("page" in plugin.args.split(" · "))
-        val others = Lab.Feature.entries - Lab.Feature.PLUGIN_PAGES
-        assertSame(plugin, LabCommands.spec(plugin, others))
-        assertEquals(emptyList<String>(), LabCommands.words("plugin", others))
-        val spec = LabCommands.spec(plugin, listOf(Lab.Feature.PLUGIN_PAGES))
-        assertEquals("${plugin.args} · page", spec.args)
-        assertEquals(plugin.uses, spec.uses.dropLast(1))
-        assertEquals("plugin page <name> on|off" to "open its page, or write to the log (Lab)", spec.uses.last())
-        assertEquals(listOf("page"), LabCommands.words("plugin", listOf(Lab.Feature.PLUGIN_PAGES)))
+    fun pluginPagesAreOutOfLab() {
+        assertEquals("open its page, or write to the log", plugin.uses.toMap()["plugin page <name> on|off"])
+        assertTrue("page" in plugin.args.split(" · "))
+        assertTrue(Lab.Feature.entries.none { it.name == "PLUGIN_PAGES" })
+        assertSame(plugin, LabCommands.spec(plugin, Lab.Feature.entries))
+        assertEquals(emptyList<String>(), LabCommands.words("plugin", Lab.Feature.entries))
+        assertNull(Keys.byName("lab.plugin-pages"))
+        assertTrue("lab.plugin-pages" in Keys.REMOVED)
+        assertEquals(mapOf("lab.on" to "on"), Keys.migrate(mapOf("lab.on" to "on", "lab.plugin-pages" to "on")))
     }
 
     @Test

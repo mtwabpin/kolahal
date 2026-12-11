@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,8 +14,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.multiprocess.RemoteListenableWorker
 import androidx.work.multiprocess.RemoteWorkerService
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -184,7 +182,7 @@ object ScriptScheduler {
 
     /**
      * Runs [script] now, as a run you started. With [page], it may open the plugin's page
-     * ([HostApi.pageShow]) when Lab's plugin pages are on: the caller says where the run comes from
+     * ([HostApi.pageShow]): the caller says where the run comes from
      * (a widget's tap or menu, the page itself, or `gui <plugin>`). A typed command and a line's
      * button in the log run without it, so the plugin writes to the log.
      */
@@ -229,7 +227,7 @@ object ScriptScheduler {
                 // A sample event, run from the editor.
                 if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
                 if (form) putBoolean(ScriptWorker.KEY_FORM, true)
-                if (page && Lab.pluginPages(Config.get(context))) putBoolean(ScriptWorker.KEY_PAGE, true)
+                if (page) putBoolean(ScriptWorker.KEY_PAGE, true)
                 fromCommand(context)
             })
             .build()

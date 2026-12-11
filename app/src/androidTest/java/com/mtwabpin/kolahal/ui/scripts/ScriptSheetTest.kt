@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -43,8 +43,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.apps.AppNames
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -232,58 +230,37 @@ class ScriptSheetTest {
     }
 
     /**
-     * A plugin with a widget and a page has a switch for each under Enabled ([PluginParts]): the
-     * page's only while Lab's plugin pages are on. Each switches its part off and on again.
+     * A plugin with a widget and a page has a switch for each under Enabled ([PluginParts]), with Lab
+     * off. Each switches its part off and on again.
      */
     @Test
     fun theWidgetAndPageSwitchesTurnThemOffAndOn() {
-        val config = Config.get(app)
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_PLUGIN_PAGES, "on")
-        try {
-            create("-- @widget stat\n-- @page\nwidget.show{ value = 1 }\npage.show{ title = 'Sheet' }")
-            openSheet()
-            val widget = PluginParts.WIDGET_HELP
-            val page = PluginParts.pageHelp("sstest")
-            compose.onNodeWithText(widget).assertExists()
-            compose.onNodeWithText(page).assertExists()
+        create("-- @widget stat\n-- @page\nwidget.show{ value = 1 }\npage.show{ title = 'Sheet' }")
+        openSheet()
+        val widget = PluginParts.WIDGET_HELP
+        val page = PluginParts.pageHelp("sstest")
+        compose.onNodeWithText(widget).assertExists()
+        compose.onNodeWithText(page).assertExists()
 
-            compose.onNodeWithText(widget).performScrollTo().performClick()
-            compose.waitFor("widget off") { !script().widgetOn }
-            compose.onNodeWithText(page).performScrollTo().performClick()
-            compose.waitFor("page off") { !script().pageOn }
-            assertTrue("the plugin stays on", script().enabled)
-            compose.onNodeWithText(widget).performScrollTo().performClick()
-            compose.waitFor("widget on") { script().widgetOn }
-            compose.onNodeWithText(page).performScrollTo().performClick()
-            compose.waitFor("page on") { script().pageOn }
-            assertEquals("on leaves nothing stored", emptySet<String>(), script().access.keys intersect PluginParts.KEYS)
-
-            // With Lab's plugin pages off, the Page switch goes; the Widget switch stays.
-            config.set(Keys.LAB_PLUGIN_PAGES, "off")
-            compose.waitFor("the Page switch goes") { compose.onAllNodesWithText(page).fetchSemanticsNodes().isEmpty() }
-            compose.onNodeWithText(widget).assertExists()
-        } finally {
-            config.reset(Keys.LAB_PLUGIN_PAGES)
-            config.reset(Keys.LAB_ON)
-        }
+        compose.onNodeWithText(widget).performScrollTo().performClick()
+        compose.waitFor("widget off") { !script().widgetOn }
+        compose.onNodeWithText(page).performScrollTo().performClick()
+        compose.waitFor("page off") { !script().pageOn }
+        assertTrue("the plugin stays on", script().enabled)
+        compose.onNodeWithText(widget).performScrollTo().performClick()
+        compose.waitFor("widget on") { script().widgetOn }
+        compose.onNodeWithText(page).performScrollTo().performClick()
+        compose.waitFor("page on") { script().pageOn }
+        assertEquals("on leaves nothing stored", emptySet<String>(), script().access.keys intersect PluginParts.KEYS)
     }
 
     /** A plugin with neither a widget nor a page has neither switch. */
     @Test
     fun aPluginWithoutThemHasNoSwitches() {
-        val config = Config.get(app)
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_PLUGIN_PAGES, "on")
-        try {
-            create("local x = 1")
-            openSheet()
-            compose.onNodeWithText(PluginParts.WIDGET_HELP).assertDoesNotExist()
-            compose.onNodeWithText(PluginParts.pageHelp("sstest")).assertDoesNotExist()
-        } finally {
-            config.reset(Keys.LAB_PLUGIN_PAGES)
-            config.reset(Keys.LAB_ON)
-        }
+        create("local x = 1")
+        openSheet()
+        compose.onNodeWithText(PluginParts.WIDGET_HELP).assertDoesNotExist()
+        compose.onNodeWithText(PluginParts.pageHelp("sstest")).assertDoesNotExist()
     }
 
     /**

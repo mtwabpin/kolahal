@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -152,9 +152,9 @@ object CommandCatalog {
         CommandSpec(
             "plugin",
             "plugin <sub> <name>",
-            "Subcommands: ls lib install get sources source new edit run every at notify widget on off access allow deny pin unpin secret set triggers mv rm cat diff dir export import",
+            "Subcommands: ls lib install get sources source new edit run every at notify widget page on off access allow deny pin unpin secret set triggers mv rm cat diff dir export import",
             short = "Manage plugins",
-            args = "ls · lib · install · get · sources · source · new · edit · run · every · at · notify · widget · on · off · access · allow · deny · pin · unpin · secret · set · triggers · mv · rm · cat · diff · dir · export · import",
+            args = "ls · lib · install · get · sources · source · new · edit · run · every · at · notify · widget · page · on · off · access · allow · deny · pin · unpin · secret · set · triggers · mv · rm · cat · diff · dir · export · import",
             uses = listOf(
                 "plugin ls" to "your plugins, with timers and last results",
                 "plugin lib" to "the bundled library",
@@ -172,6 +172,7 @@ object CommandCatalog {
                 "plugin at <name> <HH:mm|off>" to "run it at times each day",
                 "plugin notify <name> on|off" to "let it notify you, or not",
                 "plugin widget <name> on|off" to "offer its widget, or not",
+                "plugin page <name> on|off" to "open its page, or write to the log",
                 "plugin on|off <name>" to "turn it on or off",
                 "plugin triggers" to "plugins that run on events",
                 "plugin access <name>" to "what it may use",

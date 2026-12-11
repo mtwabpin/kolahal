@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -108,7 +108,7 @@ object GuiScreens {
     const val PAGE_WHAT = "A plugin's page"
 
     /**
-     * The plugins whose page `gui <name>` opens while Lab's plugin pages are on: each with an `@page`
+     * The plugins whose page `gui <name>` opens: each with an `@page`
      * line, its page switched on ([Script.pageOn]), and a name that no entry of [offered] has, as a
      * built-in screen wins.
      */

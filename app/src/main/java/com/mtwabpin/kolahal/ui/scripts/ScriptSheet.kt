@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -63,7 +63,6 @@ import com.mtwabpin.kolahal.apps.AppNames
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -225,8 +224,6 @@ internal fun ScriptSheet(
         }
     }
     val grants = info.grants
-    val configVersion by vm.config.version.collectAsStateWithLifecycle()
-    val pagesOn = remember(configVersion) { Lab.pluginPages(vm.config) }
     var renaming by remember(s.id) { mutableStateOf(false) }
     val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
     var runWithOpen by remember(s.id) { mutableStateOf(false) }
@@ -292,13 +289,13 @@ internal fun ScriptSheet(
             },
             s.enabled,
         ) { onEnabled(it) }
-        // Its widget and its page, each on unless switched off ([PluginParts]). The page's only while Lab's plugin pages are on.
+        // Its widget and its page, each on unless switched off ([PluginParts]).
         if (info.hasWidget) SwitchRow(
             "Widget",
             PluginParts.WIDGET_HELP,
             s.widgetOn,
         ) { vm.scriptActions.setScriptPart(s, PluginParts.WIDGET, it) }
-        if (info.hasPage && pagesOn) SwitchRow(
+        if (info.hasPage) SwitchRow(
             "Page",
             PluginParts.pageHelp(s.name),
             s.pageOn,

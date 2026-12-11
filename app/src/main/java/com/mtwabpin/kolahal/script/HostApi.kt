@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-12 Sat 00:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -997,8 +997,8 @@ class HostApi(
 
     /**
      * Whether this run may open the plugin's page ([pageShow]): the main process said so when it
-     * queued the run (a run you started from a widget, a page or `gui <plugin>`, with Lab's plugin
-     * pages on; never a typed command).
+     * queued the run (a run you started from a widget, a page or `gui <plugin>`; never a typed
+     * command).
      */
     internal var pages = false
 
@@ -1013,7 +1013,7 @@ class HostApi(
      * - It is for a run you started, as [screenOpen] is: on a timer, an event or a refresh it is an
      *   error. The plugin sees those in its `event`.
      * - The page is checked either way, so a mistake shows. It returns false, and opens nothing,
-     *   where no page can open ([pages]): Lab's plugin pages are off, its page is switched off
+     *   where no page can open ([pages]): its page is switched off
      *   ([PluginParts]), the command was typed or a line's button tapped, the code is not a saved plugin's,
      *   or another plugin started the run with launcher.run. That run looks to the plugin like a
      *   command you typed, so it gets false and not an error. The plugin then writes to the log.
