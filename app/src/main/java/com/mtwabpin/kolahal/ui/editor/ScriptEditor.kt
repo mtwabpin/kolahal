@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:52]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -54,7 +54,6 @@ import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.reference.ReferencePage
 import com.mtwabpin.kolahal.ui.reference.ReferenceState
@@ -447,8 +446,8 @@ fun ScriptEditor(
         val motion = rememberPageMotion()
         AnimatedVisibility(
             visible = referenceOpen,
-            enter = motion.transform(PageWay.FORWARD).targetContentEnter,
-            exit = motion.transform(PageWay.BACK).initialContentExit,
+            enter = motion.enter,
+            exit = motion.exit,
             label = "reference",
         ) {
             Box {

@@ -254,8 +254,8 @@ class MainActivity : ComponentActivity(), HidesBars {
                 val pageMotion = com.mtwabpin.kolahal.ui.rememberPageMotion()
                 androidx.compose.animation.AnimatedVisibility(
                     visible = referenceLang != null,
-                    enter = pageMotion.transform(com.mtwabpin.kolahal.ui.PageWay.FORWARD).targetContentEnter,
-                    exit = pageMotion.transform(com.mtwabpin.kolahal.ui.PageWay.BACK).initialContentExit,
+                    enter = pageMotion.enter,
+                    exit = pageMotion.exit,
                 ) {
                     shownLang?.let { lang ->
                         com.mtwabpin.kolahal.ui.reference.ReferenceOverHome(

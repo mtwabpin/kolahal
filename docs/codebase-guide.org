@@ -826,7 +826,7 @@ shows at once. Before writing a transition of your own, find the case here:
 |-------------------------------------------------------------+-----------------------------------------------------------------------------------------|
 | a page of the pages' window giving way to the next          | [[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]], which reads =Navigation.move=                                         |
 | pages of one screen opened from one another (Settings)      | [[src:ui/PageMotion.kt::internal fun PageStack(][PageStack]]                                                                               |
-| something else that moves as a page does                    | =rememberPageMotion()= and its =transform= (the reference over home)                    |
+| something else that moves as a page does                    | =rememberPageMotion()=: =enter= and =exit= for a page over what stays                   |
 | a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]]), the theme's fast specs                         |
 | one content giving way to another in the same place         | =fadeSwap()=, for an =AnimatedContent=                                                  |
 | content that fades through to the next (a page, a button)   | =crossFade(resize)=, for an =AnimatedContent=, on the default effects spec              |

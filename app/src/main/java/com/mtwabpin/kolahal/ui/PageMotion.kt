@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,6 +68,15 @@ internal class PageMotion(private val motion: MotionScheme, private val shift: I
             sizeTransform = null,
         )
     }
+
+    /**
+     * How a page that comes and goes over what stays (a reference over the code or over home) comes in:
+     * as a page opened from the one shown, [transform]'s forward way in.
+     */
+    val enter: EnterTransition get() = transform(PageWay.FORWARD).targetContentEnter
+
+    /** How such a page goes: back to the page it was opened from, [transform]'s back way out. */
+    val exit: ExitTransition get() = transform(PageWay.BACK).initialContentExit
 }
 
 /** How far a page moves as it comes in or goes out: Material's shared axis moves it 30 dp. */
