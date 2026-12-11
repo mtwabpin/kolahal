@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -97,7 +100,8 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
  *   actions. An entry runs as a tap on the page does.
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
- *   one width. One with a form opens its sheet over the page ([FormHost]).
+ *   one width; three take the smaller size, each icon over its label ([PageButtons]). One with a
+ *   form opens its sheet over the page ([FormHost]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
@@ -312,22 +316,32 @@ private fun PageFailure(lines: List<String>, padding: PaddingValues) {
 }
 
 /**
- * The page's [buttons] in one row at the bottom: one tonal button each, of one width, with its icon
- * when it has one. A label too long for its share ends in "…".
+ * The page's [buttons] in one row at the bottom: one tonal button each, of one width and one height,
+ * with its icon when it has one. A label takes two lines when one is too short, and ends in "…" past
+ * them.
+ * - One or two: Material's medium buttons, the icon before the label. At 360 dp each label has 248
+ *   dp beside its icon alone, 80 dp in two.
+ * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
+ *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
+ *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> Unit) {
-    val size = ButtonDefaults.MediumContainerHeight
+internal fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> Unit) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         // New buttons from a run cross-fade with the ones before.
         AnimatedContent(buttons, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
+            val stacked = shown.size >= STACKED_FROM
+            val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
+            val style = ButtonDefaults.textStyleFor(size)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
@@ -335,23 +349,38 @@ private fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> 
                     FilledTonalButton(
                         onClick = { onTap(b.tap) },
                         shapes = ButtonDefaults.shapesFor(size),
-                        contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null),
+                        contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null && !stacked),
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .heightIn(min = size)
                             .testTag(pageButtonTag(i)),
                     ) {
-                        b.icon?.let { icon ->
-                            WidgetIconText(icon, ButtonDefaults.textStyleFor(size), size = ButtonDefaults.iconSizeFor(size))
-                            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                        val label = @Composable {
+                            Text(b.label, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(b.label, style = ButtonDefaults.textStyleFor(size), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            b.icon?.let { icon ->
+                                WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            label()
+                        } else {
+                            b.icon?.let { icon ->
+                                WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
+                                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                            }
+                            label()
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** From how many buttons the row takes the smaller size, each icon over its label ([PageButtons]). */
+private const val STACKED_FROM = 3
 
 /**
  * Whose page or form it is, in words the plugin can't set: a page's top bar and a form's sheet name
