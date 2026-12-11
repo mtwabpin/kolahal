@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:17]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -199,14 +199,19 @@ fun withUsageAccess(mode: String, block: () -> Unit) {
  * Runs [block] with Android's animations on (the animator duration scale at 1), as on a phone, whatever the
  * test run set. The scale is put back after.
  */
-fun withAnimations(block: () -> Unit) {
+fun withAnimations(block: () -> Unit) = withAnimatorScale(1, block)
+
+/** Runs [block] with Android's animations off (Remove animations: the scale at 0), whatever the test run set. */
+fun withoutAnimations(block: () -> Unit) = withAnimatorScale(0, block)
+
+private fun withAnimatorScale(scale: Int, block: () -> Unit) {
     val key = "animator_duration_scale"
     val before = shell("settings get global $key").trim()
     val wasOn = android.animation.ValueAnimator.areAnimatorsEnabled()
-    shell("settings put global $key 1")
+    shell("settings put global $key $scale")
     try {
-        waitUntil("Android's animations didn't turn on") {
-            android.animation.ValueAnimator.areAnimatorsEnabled()
+        waitUntil(if (scale == 0) "Android's animations didn't turn off" else "Android's animations didn't turn on") {
+            android.animation.ValueAnimator.areAnimatorsEnabled() == (scale != 0)
         }
         block()
     } finally {

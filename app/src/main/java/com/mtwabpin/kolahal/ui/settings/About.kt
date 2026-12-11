@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -228,8 +228,8 @@ internal fun LazyListScope.aboutItems(
 /**
  * The sheet of a tapped crash report: email it to the developer, share it, or delete it.
  * - It stays open after Email and Share, so the user can delete the report after sending it.
- * - Delete closes it ([onDismiss]) and deletes the report. Then [onDeleted] runs, for the page to
- *   read its list again.
+ * - Delete slides it down ([onDismiss]), then deletes the report. Then [onDeleted] runs, for the page
+ *   to read its list again.
  * - [say] shows a message: no app can send the report, or it was deleted.
  */
 @Composable
@@ -254,12 +254,11 @@ internal fun CrashSheet(
         )
     }
     val onDelete = {
-        onDismiss()
         crash.report.delete()
         onDeleted()
         say("Crash report deleted")
     }
-    GuiSheet(onDismiss) {
+    GuiSheet(onDismiss) { sheet ->
         Text(crash.title, style = MaterialTheme.typography.titleLarge)
         Text(
             crash.summary,
@@ -293,7 +292,7 @@ internal fun CrashSheet(
                 }
             }
             Labeled("Delete") {
-                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = onDelete) {
+                OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { sheet.close(onDelete) }) {
                     Icon(
                         painterResource(R.drawable.ic_delete),
                         "Delete",

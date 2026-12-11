@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -85,6 +85,7 @@ internal const val BACKGROUND = "Background"
  *   it the switch is off and says so.
  * - Remove page, while there is another page ([onRemove]). A page with widgets ([count] of them) asks
  *   first: they move to page 1, or to page 2 when page 1 goes, as page 2 then becomes page 1.
+ * Done and Remove page slide the sheet down first; the question comes in its place once it has gone.
  */
 @Composable
 internal fun PageOptionsSheet(
@@ -129,18 +130,18 @@ internal fun PageOptionsSheet(
         onDismiss = close,
         scroll = true,
         scrimColor = Color.Transparent,
-        foot = {
+        foot = { sheet ->
             Button(
                 shapes = ButtonDefaults.shapes(),
                 enabled = error == null,
-                onClick = close,
+                onClick = { sheet.close() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .testTag(PAGE_OPTIONS_DONE_TAG),
             ) { Text("Done") }
         },
-    ) {
+    ) { sheet ->
         Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         TextField(
             shape = TextFieldDefaults.roundedShape,
@@ -182,7 +183,7 @@ internal fun PageOptionsSheet(
         StartSwitch(startsHere && canStart, canStart, onStartHere)
         if (pages.size > 1) {
             Box(Modifier.padding(top = 8.dp)) {
-                ErrorTextButton(onClick = { if (count > 0) confirm = true else onRemove() }) {
+                ErrorTextButton(onClick = { sheet.slideDown { if (count > 0) confirm = true else onRemove() } }) {
                     IconLabel(R.drawable.ic_delete, "Remove page")
                 }
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -82,9 +82,11 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.SheetShown
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
@@ -137,9 +139,9 @@ fun FormHost(vm: TerminalViewModel) {
  *   until every field is right.
  * - The first text or number field has the focus and the keyboard; Enter on the last one saves.
  * - On Save the button shows that it is working and the fields lock while [run] runs. When it ran
- *   (or goes on past the wait) the sheet closes ([onClose]); when the script refused the values,
- *   its message shows under the field it names, or under the title, and the values stay. A failed
- *   run says "Failed:" and the error's first line under the title.
+ *   (or goes on past the wait) the sheet slides down and closes ([onClose]); when the script
+ *   refused the values, its message shows under the field it names, or under the title, and the
+ *   values stay. A failed run says "Failed:" and the error's first line under the title.
  * - Back or a tap above the sheet closes it without running ([onClose]). A run already going on
  *   isn't stopped.
  * [apps] are what an app field offers; [clock24] and [today] are the clock's form and the day the
@@ -158,7 +160,7 @@ fun FormSheet(
     val form = request.form
     var fill by remember(request) { mutableStateOf(FormFill.start(form, today)) }
     val scope = rememberCoroutineScope()
-    val close by rememberUpdatedState(onClose)
+    val closer = rememberSheetCloser(onClose)
     val runs by rememberUpdatedState(run)
     val save: (FormFill) -> Unit = { from ->
         val values = from.values
@@ -169,19 +171,19 @@ fun FormSheet(
                 fill = from.saving()
                 scope.launch {
                     val next = fill.answered(runs(values))
-                    if (next == null) close() else fill = next
+                    if (next == null) closer.close() else fill = next
                 }
             }
         }
     }
     val typed = remember(form) { FormFill.typed(form) }
     val focus = remember { FocusRequester() }
-    val foot: (@Composable ColumnScope.() -> Unit)? = if (form.savesOnPick) null else {
+    val foot: (@Composable ColumnScope.(SheetCloser) -> Unit)? = if (form.savesOnPick) null else {
         {
             SaveButton(FormFill.button(form), request.danger, fill.canSave, fill.running) { save(fill) }
         }
     }
-    GuiSheet(onDismiss = onClose, scroll = true, foot = foot) {
+    GuiSheet(onDismiss = onClose, scroll = true, closer = closer, foot = foot) {
         Text(
             FormFill.title(request),
             style = MaterialTheme.typography.headlineSmall,

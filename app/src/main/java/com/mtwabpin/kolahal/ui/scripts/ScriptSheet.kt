@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
 import com.mtwabpin.kolahal.ui.Labeled
@@ -222,14 +223,16 @@ internal fun ScriptSheet(
     val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
     var runWithOpen by remember(s.id) { mutableStateOf(false) }
 
+    // Edit and Delete slide the sheet down before the editor opens or the plugin goes.
+    val closer = rememberSheetCloser(onDismiss)
     // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the rest scrolls.
-    GuiSheet(onDismiss, scroll = true, foot = {
+    GuiSheet(onDismiss, scroll = true, closer = closer, foot = {
         SheetActions(
             buildList {
                 add(SheetAction("Run", R.drawable.ic_play, filled = true) { vm.scriptActions.runScriptNow(s) })
                 // A command takes arguments; a script with @on or @at runs on an event: the editor's long-press on Run.
                 if (runWith) add(SheetAction("Run with…", R.drawable.ic_tune) { runWithOpen = true })
-                add(SheetAction("Edit", R.drawable.ic_edit, run = onEdit))
+                add(SheetAction("Edit", R.drawable.ic_edit) { closer.close(onEdit) })
                 add(SheetAction("Export", R.drawable.ic_download, run = onExport))
             }
         )
@@ -537,7 +540,7 @@ internal fun ScriptSheet(
             "Delete",
             icon = R.drawable.ic_delete,
             onDismiss = { confirmDelete = false },
-        ) { confirmDelete = false; deleted = true; onDismiss(); vm.scriptActions.deleteScript(s) }
+        ) { confirmDelete = false; deleted = true; closer.close { vm.scriptActions.deleteScript(s) } }
     }
 }
 

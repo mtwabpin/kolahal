@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -121,6 +121,7 @@ import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.applies
 import com.mtwabpin.kolahal.ui.settings.categorySettings
@@ -748,7 +749,9 @@ private fun FeedSheet(
     onRemove: () -> Unit,
 ) {
     var confirmRemove by remember(feed.id) { mutableStateOf(false) }
-    GuiSheet(onDismiss) {
+    // Show items and Remove slide the sheet down first.
+    val closer = rememberSheetCloser(onDismiss)
+    GuiSheet(onDismiss, closer = closer) {
         Text(
             feed.displayTitle(),
             style = MaterialTheme.typography.titleLarge,
@@ -789,7 +792,7 @@ private fun FeedSheet(
                 IconLabel(R.drawable.ic_done_all, "Mark all read")
             }
             // Its items, in the Feeds window with its chip picked.
-            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onShowItems) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { closer.close(onShowItems) }) {
                 IconLabel(R.drawable.ic_rss, "Show items")
             }
         }
@@ -827,7 +830,7 @@ private fun FeedSheet(
             "Remove",
             icon = R.drawable.ic_delete,
             onDismiss = { confirmRemove = false },
-        ) { confirmRemove = false; onRemove() }
+        ) { confirmRemove = false; closer.close(onRemove) }
     }
 }
 

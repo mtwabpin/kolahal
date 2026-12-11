@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:51]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -87,10 +87,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -98,7 +100,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -126,8 +131,12 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 /**
@@ -641,6 +650,9 @@ internal fun rememberExpandedSheetState(): SheetState =
  *   side ([SHEET_FOOT_TAG]). The content above it takes the rest of the room and scrolls there
  *   (with [scroll]), so the foot stays in view; on a short sheet it sits right under the content.
  *   It comes last for keys, D-pad and a screen reader too.
+ * - [closer]: the content and the foot get it. A button that closes the sheet calls its
+ *   [SheetCloser.close], so the sheet slides down as with Back before the button's action runs. A
+ *   caller that closes it from outside them makes its own ([rememberSheetCloser], with [onDismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -652,31 +664,30 @@ internal fun GuiSheet(
     alpha: () -> Float = { 1f },
     /** The space at the sides: 0 for content that goes from edge to edge. */
     sides: Dp = 24.dp,
-    foot: (@Composable ColumnScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    closer: SheetCloser = rememberSheetCloser(onDismiss),
+    foot: (@Composable ColumnScope.(SheetCloser) -> Unit)? = null,
+    content: @Composable ColumnScope.(SheetCloser) -> Unit,
 ) {
     val shown = alpha()
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberExpandedSheetState(),
+        onDismissRequest = closer::dismissRequest,
+        sheetState = closer.state,
         scrimColor = scrimColor.copy(alpha = scrimColor.alpha * shown),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = shown),
-        dragHandle = { Box(Modifier.graphicsLayer { this.alpha = shown }) { BottomSheetDefaults.DragHandle() } },
+        dragHandle = { Box(closer.top.graphicsLayer { this.alpha = shown }) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         if (foot == null) Column(
             (if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .navigationBarsPadding()
                 .padding(start = sides, end = sides, bottom = 16.dp),
-            content = content,
-        ) else {
+        ) { content(closer) } else {
             Column(
                 Modifier
                     .weight(1f, fill = false)
                     .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(start = sides, end = sides),
-                content = content,
-            )
+            ) { content(closer) }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -684,10 +695,84 @@ internal fun GuiSheet(
                     .navigationBarsPadding()
                     .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
                     .testTag(SHEET_FOOT_TAG),
-                content = foot,
-            )
+            ) { foot(closer) }
         }
     }
+}
+
+/**
+ * Closes a modal sheet from one of its own buttons the way Back and a drag do: [close] slides the
+ * sheet down, then calls its dismiss and the action once the sheet is out of sight, without waiting
+ * for its motion to settle. So what the action opens, a page or a dialog, comes after the sheet has
+ * gone instead of over it. The first close wins: the sheet takes no other tap while it slides down.
+ * With Android's animations off, it acts at once.
+ * - [state]: the sheet's state, for its `ModalBottomSheet`.
+ * - [top]: goes on the sheet's topmost part (its drag handle), to tell when it is out of sight.
+ * - [dismissRequest]: the sheet's `onDismissRequest`. Back or a drag while it slides down adds nothing.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+internal class SheetCloser(
+    val state: SheetState,
+    private val scope: CoroutineScope,
+    private val onDismiss: State<() -> Unit>,
+) {
+    private var leaving = false
+    private var outOfSight by mutableStateOf(false)
+
+    val top: Modifier = Modifier.onGloballyPositioned {
+        outOfSight = it.positionInRoot().y >= it.findRootCoordinates().size.height
+    }
+
+    fun dismissRequest() {
+        if (!leaving) onDismiss.value()
+    }
+
+    /** Slides the sheet down, then calls its dismiss and [then]. */
+    fun close(then: () -> Unit = {}) = slideDown {
+        onDismiss.value()
+        then()
+    }
+
+    /**
+     * Slides the sheet down, then runs [then] alone, without the sheet's dismiss: for an action that
+     * takes the sheet away itself, or puts a dialog in its place. [then] must take it away.
+     */
+    fun slideDown(then: () -> Unit) {
+        if (leaving) return
+        leaving = true
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            scope.launch { state.hide() }
+            then()
+            return
+        }
+        scope.launch {
+            // Out of sight, or settled where the window still shows its edge: whichever comes first.
+            val hiding = launch { state.hide() }
+            val watching = launch { snapshotFlow { outOfSight }.first { it } }
+            select {
+                hiding.onJoin {}
+                watching.onJoin {}
+            }
+            watching.cancel()
+            then()
+        }
+    }
+}
+
+/** A [SheetCloser] for a sheet that [onDismiss] takes away, fully open or closed ([rememberExpandedSheetState]). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberSheetCloser(onDismiss: () -> Unit): SheetCloser =
+    rememberSheetCloser(onDismiss, rememberExpandedSheetState())
+
+/** A [SheetCloser] for a sheet that [onDismiss] takes away, with its own [state]. */
+@ExperimentalMaterial3Api
+@Composable
+internal fun rememberSheetCloser(onDismiss: () -> Unit, state: SheetState): SheetCloser {
+    val scope = rememberCoroutineScope()
+    val dismiss = rememberUpdatedState(onDismiss)
+    return remember(state) { SheetCloser(state, scope, dismiss) }
 }
 
 /** The test tag of a [GuiSheet]'s pinned foot. */

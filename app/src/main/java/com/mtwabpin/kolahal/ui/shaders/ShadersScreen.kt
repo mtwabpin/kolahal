@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
@@ -41,6 +42,7 @@ import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -96,8 +98,8 @@ import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
-import com.mtwabpin.kolahal.ui.rememberExpandedSheetState
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.settings.NEEDS_ACCESS
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.groupShows
@@ -620,7 +622,7 @@ private fun OverAppsSwitch(actions: ShaderActions, onAskNotifications: () -> Uni
     ) { Text(title) }
 }
 
-/** The ways to add a shader. */
+/** The ways to add a shader. A choice slides the sheet down, then runs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddShaderSheet(
@@ -630,9 +632,12 @@ private fun AddShaderSheet(
     onReadFolder: () -> Unit,
     onTemplate: () -> Unit,
 ) {
+    val closer = rememberSheetCloser(onDismiss, rememberModalBottomSheetState())
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        onDismissRequest = closer::dismissRequest,
+        sheetState = closer.state,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         Column(
@@ -647,26 +652,26 @@ private fun AddShaderSheet(
                         "Get more shaders",
                         "Shared by people who use Kolahal, on GitHub",
                         chevron = true,
-                        onClick = onGetMore
+                        onClick = { closer.close(onGetMore) }
                     ),
                     Action(
                         R.drawable.ic_upload,
                         "Import a file",
                         ".agsl; the file name becomes its name",
-                        onClick = onImport
+                        onClick = { closer.close(onImport) }
                     ),
                     Action(
                         R.drawable.ic_folder,
                         "Read the plugin folder again",
                         "The .agsl files in it, and in its ${Shaders.DIR} folder",
-                        onClick = onReadFolder
+                        onClick = { closer.close(onReadFolder) }
                     ),
                     Action(
                         R.drawable.ic_edit,
                         "Start from a template",
                         "A short shader of your own to edit, with comments",
                         chevron = true,
-                        onClick = onTemplate
+                        onClick = { closer.close(onTemplate) }
                     ),
                 )
             )
@@ -676,7 +681,7 @@ private fun AddShaderSheet(
 
 /**
  * Add shader → Start from a template: the templates ([ShaderCatalog.TEMPLATES]), each with its name and
- * description. A tap makes a shader of the user's from one ([ShaderActions.startFrom]).
+ * description. A tap slides the sheet down, then makes a shader of the user's from one ([ShaderActions.startFrom]).
  *
  * Each row starts with a picture of its template over a whole screen, small ([SmallShaderPreview]): each is
  * drawn once, and stands still (one that moves doesn't, a one-off shows itself part way, one that follows
@@ -696,10 +701,12 @@ private fun TemplateSheet(
         actions.templates().map { (name, meta) -> Triple(name, meta, Shaders.bundled(context, name)) }
     }
     val pictures = Shaders.supported && !rememberScreenReader()
+    val closer = rememberSheetCloser(onDismiss)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberExpandedSheetState(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        onDismissRequest = closer::dismissRequest,
+        sheetState = closer.state,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         Column(
@@ -726,7 +733,7 @@ private fun TemplateSheet(
                             R.drawable.ic_code,
                             meta.title ?: name,
                             meta.description.orEmpty(),
-                            onClick = { onPick(name) }
+                            onClick = { closer.close { onPick(name) } }
                         )
                     },
                     leading = if (pictures) {

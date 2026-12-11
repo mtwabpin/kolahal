@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:01]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -649,7 +649,10 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
     }
 }
 
-/** The conversations kept: each one's first question and date; a tap opens it, the bin deletes it. */
+/**
+ * The conversations kept: each one's first question and date; a tap slides the sheet down and opens
+ * it, the bin deletes it.
+ */
 @Composable
 private fun HistorySheet(
     store: ConversationStore,
@@ -681,7 +684,7 @@ private fun HistorySheet(
             }
         }
     }
-    GuiSheet(onDismiss = onDismiss) {
+    GuiSheet(onDismiss = onDismiss) { sheet ->
         Text("Earlier conversations", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
         val rows = list ?: return@GuiSheet
         if (rows.isEmpty()) EmptyNote("No conversations kept yet")
@@ -697,7 +700,7 @@ private fun HistorySheet(
                     shapes = segShapes(i, rows.size),
                     onClick = {
                         scope.launch {
-                            withContext(Dispatchers.IO) { store.load(s.id) }?.let(onOpen)
+                            withContext(Dispatchers.IO) { store.load(s.id) }?.let { c -> sheet.close { onOpen(c) } }
                         }
                     },
                     supportingContent = {

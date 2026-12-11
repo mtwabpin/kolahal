@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 12:36]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -124,15 +124,16 @@ internal fun TotpSettingsPage(
         }
     }
     when (export) {
-        ExportStep.CHOOSE -> GuiSheet(onDismiss = { export = null }) {
+        // A choice slides the sheet down, then its dialog takes the sheet's place.
+        ExportStep.CHOOSE -> GuiSheet(onDismiss = { export = null }) { sheet ->
             SectionTitle("Export")
             ActionGroup(
                 listOf(
                     Action(R.drawable.ic_lock, "Encrypted (Aegis format)", "Only the password you choose opens it") {
-                        export = ExportStep.ENCRYPTED
+                        sheet.slideDown { export = ExportStep.ENCRYPTED }
                     },
                     Action(R.drawable.ic_lock_open, "Plain (Aegis format)", "Anyone with the file can read it") {
-                        export = ExportStep.PLAIN
+                        sheet.slideDown { export = ExportStep.PLAIN }
                     },
                 ),
             )

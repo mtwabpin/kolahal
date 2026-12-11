@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -516,7 +516,7 @@ private fun ColorSheet(
     }
     val (title, help) = ROLE_TEXT.getValue(role)
 
-    GuiSheet(onDismiss, scrimColor = Color.Transparent) {
+    GuiSheet(onDismiss, scrimColor = Color.Transparent) { sheet ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Swatch(Color(color), 40.dp)
             Spacer(Modifier.width(16.dp))
@@ -588,7 +588,7 @@ private fun ColorSheet(
         Spacer(Modifier.height(16.dp))
         Button(
             shapes = ButtonDefaults.shapes(),
-            onClick = onDismiss,
+            onClick = { sheet.close() },
             modifier = Modifier.align(Alignment.End)
         ) { Text("Done") }
     }

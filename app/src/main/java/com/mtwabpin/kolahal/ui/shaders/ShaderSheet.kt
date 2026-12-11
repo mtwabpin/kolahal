@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:33]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -146,11 +146,11 @@ internal fun ShaderSheet(
 ) {
     val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { rows.size }
     // The shown shader's Use (Turn off, Play) and Edit are pinned at the sheet's foot, near the thumb.
-    GuiSheet(onDismiss, alpha = shown, sides = 0.dp, foot = {
+    GuiSheet(onDismiss, alpha = shown, sides = 0.dp, foot = { sheet ->
         rows.getOrNull(pager.currentPage)?.let { row ->
-            ShaderFoot(row, inUse, problems[row.name], actions, onPlay, onEdit, onDismiss)
+            ShaderFoot(row, inUse, problems[row.name], actions, onPlay, onEdit, sheet::close)
         }
-    }) {
+    }) { sheet ->
         val current by rememberUpdatedState(rows)
         // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
         val opened = remember { mutableStateMapOf<String, Boolean>() }
@@ -168,7 +168,7 @@ internal fun ShaderSheet(
             ShaderDetails(
                 rows[page], placeOf(page, rows.size), wallpaper, problems[rows[page].name], actions,
                 // Under full screen, nothing here moves.
-                front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, onDismiss, opened, onPicture,
+                front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, sheet::close, opened, onPicture,
                 onFullScreen = { full = rows[page].name },
             )
         }
@@ -263,7 +263,8 @@ private fun ShaderFoot(
     actions: ShaderActions,
     onPlay: (String) -> Unit,
     onEdit: (String) -> Unit,
-    onDismiss: () -> Unit,
+    /** Slides the sheet down, then runs what it is given. */
+    close: (then: () -> Unit) -> Unit,
 ) {
     val on = row.name == inUse && !row.turnedOff
     val play = ShaderPage.play(row, problem, Shaders.supported, rememberScreenReader())
@@ -273,7 +274,7 @@ private fun ShaderFoot(
             .weight(1f)
             .heightIn(size)
         if (row.meta.once != null) { if (play != null) Button(
-            onClick = { onDismiss(); onPlay(row.name) },
+            onClick = { close { onPlay(row.name) } },
             shapes = ButtonDefaults.shapesFor(size),
             enabled = play,
             contentPadding = ButtonDefaults.contentPaddingFor(size),
@@ -297,7 +298,7 @@ private fun ShaderFoot(
             modifier = wide,
         ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
         FilledTonalButton(
-            onClick = { onDismiss(); onEdit(row.name) },
+            onClick = { close { onEdit(row.name) } },
             shapes = ButtonDefaults.shapesFor(size),
             contentPadding = ButtonDefaults.contentPaddingFor(size),
             modifier = wide,
@@ -327,7 +328,8 @@ private fun ShaderDetails(
     shown: () -> Float,
     onAskNotifications: () -> Unit,
     onPeek: (String?) -> Unit,
-    onDismiss: () -> Unit,
+    /** Slides the sheet down, then runs what it is given. */
+    close: (then: () -> Unit) -> Unit,
     opened: MutableMap<String, Boolean>,
     onPicture: ((String) -> Unit)?,
     onFullScreen: () -> Unit,
@@ -438,7 +440,7 @@ private fun ShaderDetails(
             if (onPicture != null && ShaderPage.makesPicture(row.meta, drawable, picturesOn = true)) {
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
-                    onClick = { onPicture(row.name) },
+                    onClick = { close { onPicture(row.name) } },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -456,8 +458,8 @@ private fun ShaderDetails(
                 add(SheetAction("Check", R.drawable.ic_rule) { scope.launch { check = actions.check(row.name) } })
                 add(SheetAction("Share", R.drawable.ic_share) { share(context, row) })
                 // Its message is on the page, behind the sheet.
-                add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { onDismiss(); actions.copyToFolder(row.name) })
-                if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { onDismiss(); actions.remove(row.name) })
+                add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { close { actions.copyToFolder(row.name) } })
+                if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { close { actions.remove(row.name) } })
             }
         )
         // An edited copy with nothing newer goes back to the shared version.

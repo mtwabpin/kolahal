@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 11:23]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -57,9 +57,9 @@ internal const val PREVIEW_PAGER_TAG = "feed-preview-pager"
  *   layout, as on a shader's sheet ([SheetPager]). [items] are the page's rows as it shows them now. The item shown stays by its id
  *   when they change, and the next and the one before are its neighbors in them then. [onShow] gets
  *   the item each swipe comes to rest on. Previewing marks nothing read.
- * - Its foot, within reach of the thumb, acts on the item shown: Open (as a tap on the row: the
- *   browser, and marked read), Share (Android's share sheet, with the title and the link,
- *   [shareIntent]), Mark read or Mark unread, and Save or Unsave. [items] are as the list has them
+ * - Its foot, within reach of the thumb, acts on the item shown: Open (the sheet slides down, then
+ *   as a tap on the row: the browser, and marked read), Share (Android's share sheet, with the title
+ *   and the link, [shareIntent]), Mark read or Mark unread, and Save or Unsave. [items] are as the list has them
  *   now, so the buttons say what they would do.
  * - [shown] is the id of the item it opens on, one of [items]. [feeds] names each item's feed.
  * - The sheet is always as tall as it can be, whatever the item: its height doesn't change when a
@@ -92,11 +92,11 @@ internal fun FeedItemSheet(
     // The item the pager is on, by its key, as the pager last laid it out: while the list changes,
     // the page's number may name another item for a frame, its key never.
     val onKey by remember(pager) { derivedStateOf { pager.keyOf(pager.currentPage) } }
-    GuiSheet(onDismiss, sides = 0.dp, foot = {
+    GuiSheet(onDismiss, sides = 0.dp, foot = { sheet ->
         (items.firstOrNull { it.id == onKey } ?: items.getOrNull(pager.currentPage))?.let { item ->
             SheetActions(
                 listOf(
-                    SheetAction("Open", R.drawable.ic_open_in_new, filled = true) { onOpen(item) },
+                    SheetAction("Open", R.drawable.ic_open_in_new, filled = true) { sheet.close { onOpen(item) } },
                     SheetAction("Share", R.drawable.ic_share) { share(context, item) },
                     if (item.read) SheetAction("Mark unread", R.drawable.ic_mail) { onToggleRead(item) }
                     else SheetAction("Mark read", R.drawable.ic_done_all) { onToggleRead(item) },

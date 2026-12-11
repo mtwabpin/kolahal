@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 12:44]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import kotlinx.coroutines.launch
 
 internal const val BETA_TITLE = "2FA codes are in beta"
@@ -222,6 +223,8 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
     var period by remember { mutableStateOf("30") }
     var error by remember { mutableStateOf<Pair<TotpText.AddField, String>?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // A good add and Cancel slide the sheet down, as Back does.
+    val closer = rememberSheetCloser(onDismiss)
     fun errorFor(field: TotpText.AddField) = error?.takeIf { it.first == field }?.second
     fun edit(set: () -> Unit) {
         set()
@@ -243,7 +246,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
         scope.launch {
             val problem = add(account)
             busy = false
-            if (problem == null) onDismiss()
+            if (problem == null) closer.close()
             else error = (if (fromLink) TotpText.AddField.LINK else TotpText.AddField.OTHER) to problem
         }
     }
@@ -251,6 +254,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
     GuiSheet(
         onDismiss = onDismiss,
         scroll = true,
+        closer = closer,
         foot = {
             errorFor(TotpText.AddField.OTHER)?.let {
                 Text(
@@ -263,7 +267,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { closer.close() }) { Text("Cancel") }
                 Button(
                     shapes = ButtonDefaults.shapes(),
                     enabled = !busy,

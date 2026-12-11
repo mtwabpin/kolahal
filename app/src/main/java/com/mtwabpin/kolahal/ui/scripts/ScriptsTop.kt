@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -56,7 +57,7 @@ import com.mtwabpin.kolahal.ui.CountChip
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.rememberExpandedSheetState
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 
 /*
  * The controls of the Scripts tab: Filters and Sort (in the title row; the search is behind its
@@ -301,7 +302,7 @@ internal fun CountLine(shown: Int, total: Int, sort: ScriptSort?) {
 /**
  * The filter sheet: the chips by group, each with the number of scripts it would show
  * ([ScriptFilters.counts]). A chip with 0 is grayed, but a tap still works. Show N scripts, a tap
- * outside or Back closes it, and the chips stay as chosen.
+ * outside or Back slides it down, and the chips stay as chosen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -315,10 +316,12 @@ internal fun FilterSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val closer = rememberSheetCloser(onDismiss)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberExpandedSheetState(),
-        containerColor = colors.surfaceContainerLow
+        onDismissRequest = closer::dismissRequest,
+        sheetState = closer.state,
+        containerColor = colors.surfaceContainerLow,
+        dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
     ) {
         DialogBars()
         Row(
@@ -346,7 +349,7 @@ internal fun FilterSheet(
         HorizontalDivider(Modifier.padding(horizontal = 24.dp))
         Button(
             shapes = ButtonDefaults.shapes(),
-            onClick = onDismiss,
+            onClick = { closer.close() },
             modifier = Modifier
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)

@@ -1,14 +1,16 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:54]
+// LAST_UPDATED: [2026-12-11 Fri 16:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -17,6 +19,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -57,6 +60,7 @@ import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -605,9 +609,13 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         }
 
         if (adding) {
+            // A choice slides the sheet down before it runs: New plugin's dialog opens after it has gone.
+            val closer = rememberSheetCloser({ adding = false }, rememberModalBottomSheetState())
             ModalBottomSheet(
-                onDismissRequest = { adding = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                onDismissRequest = closer::dismissRequest,
+                sheetState = closer.state,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                dragHandle = { Box(closer.top) { BottomSheetDefaults.DragHandle() } },
             ) {
                 DialogBars()
                 Column(
@@ -618,9 +626,9 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     ActionGroup(
                         addActions(
                             vm,
-                            onNew = { adding = false; creating = true },
-                            onImportFiles = { adding = false; vm.requestScriptImport() },
-                            close = { adding = false })
+                            onNew = { creating = true },
+                            onImportFiles = { vm.requestScriptImport() },
+                            close = closer::close)
                     )
                 }
             }
@@ -685,22 +693,24 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     }
 }
 
-/** The ways to add a script. Used in the Add script sheet, and in the Scripts tab while it is empty. */
+/**
+ * The ways to add a script. Used in the Add script sheet, and in the Scripts tab while it is empty.
+ * [close] closes the sheet, then runs the choice it is given; without a sheet, the choice runs at once.
+ */
 private fun addActions(
     vm: TerminalViewModel,
     onNew: () -> Unit,
     onImportFiles: () -> Unit,
-    close: () -> Unit = {}
+    close: (then: () -> Unit) -> Unit = { it() }
 ) = listOf(
-    Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template", onClick = onNew),
+    Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template") { close(onNew) },
     Action(
         R.drawable.ic_code,
         "From the library",
         "Ready-made plugins that come with Kolahal",
         chevron = true
     ) {
-        close()
-        vm.openScreen(Screen.SCRIPT_LIBRARY)
+        close { vm.openScreen(Screen.SCRIPT_LIBRARY) }
     },
     Action(
         R.drawable.ic_download,
@@ -708,15 +718,13 @@ private fun addActions(
         "Shared by people who use Kolahal, on GitHub",
         chevron = true
     ) {
-        close()
-        vm.openScreen(Screen.GET_SCRIPTS)
+        close { vm.openScreen(Screen.GET_SCRIPTS) }
     },
     Action(
         R.drawable.ic_upload,
         "Import a file",
-        ".lua or .js, or .agsl for a shader; the file name becomes its name",
-        onClick = onImportFiles
-    ),
+        ".lua or .js, or .agsl for a shader; the file name becomes its name"
+    ) { close(onImportFiles) },
 )
 
 /**
