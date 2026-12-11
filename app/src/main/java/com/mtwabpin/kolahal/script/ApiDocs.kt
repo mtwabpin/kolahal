@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -75,12 +75,12 @@ object ApiDocs {
     /** What `page.show` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
     private val PAGE_SHOW =
         "Open this plugin's page in the pages' window (Lab: plugin pages), only in a run you started; true when it opens, " +
-                "false where none can (Lab off, its page switched off on its sheet, a command typed in the TTY style): then write to the log. " +
+                "false where none can (Lab off, its page switched off on its sheet, a command typed in the TTY style, a run another plugin started): then write to the log. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
                 "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place. " +
-                "Back leaves the page. A run that ends after you left Kolahal leaves a line to open it. Not on a timer, an event, or from another plugin"
+                "Back leaves the page. A run that ends after you left Kolahal leaves a line to open it. Not on a timer or an event"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(

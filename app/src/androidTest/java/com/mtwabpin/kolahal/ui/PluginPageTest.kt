@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -200,6 +200,37 @@ class PluginPageTest {
                 )
             }
             waitUntil("the plugin writes to the log") { logged("ppoff: no page") }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * A run another plugin started with launcher.run looks to the plugin like a command you typed
+     * (no event), so page.show returns false there, and the plugin writes to the log as it would with
+     * Lab off. An error would stop a plugin such as habit that opens its page on its bare command.
+     */
+    @Test
+    fun aRunAnotherPluginStartedGetsFalse() {
+        val s = script(
+            "ppsent",
+            "-- @command\n-- @page\nif not page.show{ title = 'Sent', cards = { { kind = 'stat', value = 1 } } } then log('ppsent: no page') end",
+        )
+        val logs = LogRepository.get(context)
+        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
+        home { vm ->
+            // As launcher.run queues it: a run started from the prompt, marked as sent by a plugin.
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_INTERACTIVE to true,
+                        ScriptWorker.KEY_BY_SCRIPT to true,
+                        ScriptWorker.KEY_PAGE to true,
+                    )
+                )
+            }
+            waitUntil("the plugin writes to the log") { logged("ppsent: no page") }
             stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
         }
     }

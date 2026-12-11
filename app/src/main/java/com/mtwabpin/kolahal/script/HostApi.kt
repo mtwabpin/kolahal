@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1009,24 +1009,24 @@ class HostApi(
     /**
      * `page.show{ title, subtitle, cards, buttons }`: the plugin's page, in the pages' window
      * ([PageParser]). The run hands it over when it ends; a later call takes the place of an earlier.
-     * - It is for a run you started, as [screenOpen] is: not a timer, an event or a refresh, and not
-     *   a run another plugin started with launcher.run.
+     * - It is for a run you started, as [screenOpen] is: on a timer, an event or a refresh it is an
+     *   error. The plugin sees those in its `event`.
      * - The page is checked either way, so a mistake shows. It returns false, and opens nothing,
      *   where no page can open ([pages]): Lab's plugin pages are off, its page is switched off
-     *   ([PluginParts]), the command was typed in the TTY style, or the code is not a saved plugin's.
-     *   The plugin then writes to the log instead.
+     *   ([PluginParts]), the command was typed in the TTY style, the code is not a saved plugin's,
+     *   or another plugin started the run with launcher.run. That run looks to the plugin like a
+     *   command you typed, so it gets false and not an error. The plugin then writes to the log.
      */
     fun pageShow(desc: Map<*, *>?): Boolean {
         live()
         effects++
         flush()
         check(interactive) { "page.show only opens when you start the plugin\nNot on a timer or an event" }
-        check(!byScript) { "page.show only opens when you start the plugin\nNot when another plugin starts it" }
         val raw = desc ?: throw IllegalArgumentException("page.show expects a page\nA table or object such as { title, cards }")
         val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
         val json = PageJson.encode(page)
         require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
-        if (!pages || scriptId == null) return false
+        if (!pages || byScript || scriptId == null) return false
         pageJson = json
         return true
     }

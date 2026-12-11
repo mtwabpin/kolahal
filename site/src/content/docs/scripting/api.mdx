@@ -3813,8 +3813,8 @@ returns `false` and opens nothing, so write what the page shows to the log as we
 
 Opens the plugin's page, or changes the one that shows. Returns `true` when it opens, `false` where
 no page can open: Lab's plugin pages are off, its **Page** switch is off
-([widget and page](/scripting/overview/#widget-and-page)), or the command was typed in the TTY
-style. Then write to the log instead. Needs Kolahal 0.5.38.
+([widget and page](/scripting/overview/#widget-and-page)), the command was typed in the TTY
+style, or another plugin started the run with `launcher.run`. Then write to the log instead. Needs Kolahal 0.5.38.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -3825,8 +3825,8 @@ style. Then write to the log instead. Needs Kolahal 0.5.38.
 
 - A page opens only from a run you started: a command you typed, a tap on its widget (its `tap`,
   `menu` or a button), a button under one of its lines, the page's own buttons, or
-  `gui <plugin>`. Never on a timer, an event, or from another plugin: there `page.show` is an
-  error.
+  `gui <plugin>`. Never on a timer or an event: there `page.show` is an error. A run another
+  plugin started gets `false`, as it looks like a command you typed.
 - A tap on a page's button, or on a card, a row or a button inside a card that has `args`, runs the
   plugin again with them, and `event.name` is `"page"`. If that run calls `page.show`, the page
   changes in place; if not, it stays as it was. Back leaves the page. A `form` opens its sheet over
