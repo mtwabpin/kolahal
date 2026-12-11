@@ -7,7 +7,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -24,11 +24,11 @@
 --   gui weather today Paris the page for Paris
 --
 -- On a timer (no arguments) it sets the result as its status line; pin it
--- (script pin weather) to see it at the top of home. It also fills its widget, once you
+-- (plugin pin weather) to see it at the top of home. It also fills its widget, once you
 -- placed it on the widgets page: the temperature, the sky, humidity and wind. And it gives
 -- shaders how hard it rains and snows: a shader's parameter can follow them. A second or later
 -- widget can have a city of its own: its runs fill that widget only, and leave the status line and
--- the values for shaders to the script's own city. A tap on the widget opens the page of its city.
+-- the values for shaders to the plugin's own city. A tap on the widget opens the page of its city.
 --
 -- The page shows the weather now with humidity, wind and the UV index, today's temperature every
 -- three hours, and today and the next two days with their sky, highest and lowest temperature and
@@ -52,7 +52,7 @@ end
 -- The widgets page asked for this run: it fills the widget and logs nothing.
 local quiet = event and event.name == "widget"
 
--- A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+-- A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 -- widget it is an error instead, so the run counts as failed.
 local function fail(what, why)
   if quiet then error(what .. ": " .. why, 0) end
@@ -249,7 +249,7 @@ wind = wind:gsub("^(%D*)(%d+)%s*(.*)$", function(dir, n, unit)
   return (dir ~= "" and (dir .. " ") or "") .. n .. (unit ~= "" and (" " .. unit) or "")
 end)
 
--- The widget's icon for wttr.in's sky symbol: a name the card draws in its colour. Nil for a
+-- The widget's icon for wttr.in's sky symbol: a name the card draws in its color. Nil for a
 -- symbol it doesn't know: the card then has the title's first letter.
 local function skyIcon(symbol)
   local function has(s) return symbol:find(s, 1, true) ~= nil end
@@ -282,7 +282,7 @@ if line == "" and not further then
   shader.give("snow", force(sky, { "snow", "sleet", "blizzard", "ice pellets" }))
 end
 
--- Only background runs (no arguments) of the script's own city update the status line: "Tokyo: ☀️ 25°C".
+-- Only background runs (no arguments) of the plugin's own city update the status line: "Tokyo: ☀️ 25°C".
 if line == "" and not further then status(place .. ": " .. icon .. " " .. temp) end
 -- Its widget, in the same runs: the temperature big, the sky under it, humidity and wind smaller.
 -- A tap opens the page of the card's city.
