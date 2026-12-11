@@ -1,8 +1,12 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,7 +73,14 @@ internal fun TextEditorScreen(
             .fillMaxSize()
             .background(Term.bg)
     ) {
-        when (val phase = vm.phase) {
+        // "Opening …" fades through to the editor, or to why it couldn't open.
+        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        AnimatedContent(
+            targetState = vm.phase,
+            contentKey = { it::class },
+            transitionSpec = { (fadeIn(fade) togetherWith fadeOut(fade)).using(null) },
+            label = "text editor",
+        ) { phase -> when (phase) {
             Phase.Loading -> EditorNotice("Opening ${vm.name}…", null) {}
             is Phase.Failed -> EditorNotice(phase.title, phase.why) {
                 EditorTextButton("Open another file") { onOpen() }
@@ -120,7 +132,7 @@ internal fun TextEditorScreen(
                     focusOnOpen = false,
                 )
             }
-        }
+        } }
     }
 
     if (menuOpen) {
