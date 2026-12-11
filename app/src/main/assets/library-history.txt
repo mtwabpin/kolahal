@@ -13,6 +13,7 @@ aqi.js 8215182dc7638982
 aqi.js 8759acbd8847a122
 aqi.js 97acd1591fc7b032
 aqi.js c146c413cd42f4f8
+aqi.js d311a637d139fe9b
 aqi.js d74923abbcc7d718
 aqi.js f23cd6e367b66e9c
 charge-reminder.lua 16c8ee78fa2ffb95

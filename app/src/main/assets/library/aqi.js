@@ -3,7 +3,7 @@
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.12
+// @version 1.13
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -16,9 +16,9 @@
 // @secret WAQI_TOKEN api.waqi.info Optional: your free token from aqicn.org/data-platform/token, for the nearest station's reading
 //
 // Talks to: geocoding-api.open-meteo.com and air-quality-api.open-meteo.com (free, no key), and
-// api.waqi.info when you set a WAQI token. `aqi Delhi`, or `aqi` for its city option (`script set
-// aqi city Tokyo`); `script set aqi scale in` for India's index. On a timer (no arguments) it keeps
-// the latest figure as its status line: pin it (`script pin aqi`) to see it at the top of home.
+// api.waqi.info when you set a WAQI token. `aqi Delhi`, or `aqi` for its city option (`plugin set
+// aqi city Tokyo`); `plugin set aqi scale in` for India's index. On a timer (no arguments) it keeps
+// the latest figure as its status line: pin it (`plugin pin aqi`) to see it at the top of home.
 // Its widget, once you placed it on the widgets page, shows that figure on a gauge, its arc colored
 // by the scale's bands. A tap on it opens the page of its city.
 //
@@ -48,10 +48,10 @@
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
 // A run for a second or later widget (event.instance is "2", "3"…), which can have a city and a
-// scale of its own: it fills that widget, and leaves the status line to the script's own options.
+// scale of its own: it fills that widget, and leaves the status line to the plugin's own options.
 const further = !!event && !!event.instance;
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
 // In the page's City form it is said under the field, so the sheet stays.
 const fail = (what, why) => {
@@ -79,10 +79,9 @@ const city = asked || (options.city || "").trim() || store.get("city");
 if (!city && quiet) throw new Error("No city yet: plugin set aqi city <city>");
 if (!city) return log(fmt.color("muted", "No city yet: aqi <city>, or plugin set aqi city <city> to keep one"));
 
-// From Kolahal 0.4.16: "Fetching…" at once, which turns into the answer in place (log returns the
-// line). An older Kolahal has no fmt.bar, and logs the answer when it comes, as before.
-// The page's run has no such line: the page shows the answer, or the log gets it whole.
-const pending = !quiet && !paged && typeof fmt.bar === "function" ? log(fmt.color("muted", `Fetching the air quality for ${city}…`)) : null;
+// "Fetching…" at once, which turns into the answer in place (log returns the line). The page's run
+// has no such line: the page shows the answer, or the log gets it whole.
+const pending = !quiet && !paged ? log(fmt.color("muted", `Fetching the air quality for ${city}…`)) : null;
 function show(...a) {
   if (quiet) return undefined;
   return pending ? pending.set(...a) : log(...a);
@@ -96,7 +95,7 @@ async function getJson(url) {
 
 // The same air reads far apart on the three scales: Delhi one November morning was 202 Very
 // unhealthy on the US one, 307 Very poor on India's and 107 Extremely poor on Europe's.
-// Each in bands: the band's top, its name and its colour.
+// Each in bands: the band's top, its name and its color.
 const BANDS = {
   us: [[50, "Good", "good"], [100, "Moderate", "warn"], [150, "Unhealthy for sensitive groups", "warn"],
     [200, "Unhealthy", "bad"], [300, "Very unhealthy", "bad"], [Infinity, "Hazardous", "bad"]],
@@ -247,11 +246,11 @@ if (station) {
   url = `https://open-meteo.com/en/docs/air-quality-api#latitude=${place.latitude}&longitude=${place.longitude}`;
 }
 
-// The gauge's zones: one for each colour of the scale's bands, from 0 good, then warn, then bad.
+// The gauge's zones: one for each color of the scale's bands, from 0 good, then warn, then bad.
 const worst = BANDS[scale][BANDS[scale].length - 2][0];
 const zones = [];
-BANDS[scale].forEach(([, , colour], i) => {
-  if (!zones.length || zones[zones.length - 1].color !== colour) zones.push({ from: i ? BANDS[scale][i - 1][0] + 1 : 0, color: colour });
+BANDS[scale].forEach(([, , color], i) => {
+  if (!zones.length || zones[zones.length - 1].color !== color) zones.push({ from: i ? BANDS[scale][i - 1][0] + 1 : 0, color });
 });
 const where = [place.name, place.country_code].filter(Boolean).join(", ");
 const name = `${scale.toUpperCase()} AQI`;
@@ -292,7 +291,7 @@ function showPage() {
       }
     }
     // A row per pollutant: its reading now and, on the US and Indian scales, its own index as a bar,
-    // in its band's colour, the highest first.
+    // in its band's color, the highest first.
     const rows = [];
     for (const [key, label] of Object.entries(NAMES)) {
       const c = (hourly[key] || []).slice(-1)[0];
@@ -325,39 +324,20 @@ function showPage() {
 }
 if (paged && showPage()) return;
 
-// The place and scale are the title; the figures and readings under it, each figure in the colour
-// of its band. From Kolahal 0.4.16 a table (fmt.table); before, a column padded so the numbers line
-// up (mono keeps the terminal font for that).
-const newer = typeof fmt.table === "function";
-const rows = [...figures.map(([n, v]) => [n, String(v), band(v)[0]]), ...readings];
+// The place and scale are the title; under it big numbers: the first figure large, in its band's
+// color, with the band and what it covers under it; the other figure and PM2.5 smaller beside it.
+// Then a bar of the first figure on the scale, up to the top of its second-worst band (300 US, 400
+// India, 100 Europe), in its band's color, and the other readings in a table.
 const tint = (i, text) => (i < figures.length ? fmt.color(band(figures[i][1])[1], text) : text);
-// From Kolahal 0.4.16 a bar too: the first figure on the scale, up to the top of its second-worst
-// band (300 US, 400 India, 100 Europe), in its band's colour.
-const bar = typeof fmt.bar === "function" ? fmt.bar(figures[0][1], { max: worst, color: band(figures[0][1])[1] }) : "";
-if (typeof fmt.stats === "function") {
-  // From Kolahal 0.5.0, big numbers: the first figure large, in its band's colour, with the band and
-  // what it covers under it; the other figure and PM2.5 smaller beside it. The bar, then the other
-  // readings in a table.
-  const pm = readings.find(([n]) => n === "PM2.5");
-  const numbers = [
-    ...figures.map(([n, v], i) => [tint(i, String(v)), i === 0 ? `${band(v)[0]} · ${n.toLowerCase()}` : n.toLowerCase()]),
-    ...(pm ? [[pm[1], `${pm[0]} ${pm[2]}`]] : []),
-  ];
-  const rest = readings.filter((r) => r !== pm);
-  const table = rest.length ? fmt.table(rest, { align: "lrl" }) : "";
-  show(`${where} · ${name}`, [fmt.stats(numbers), bar, table, ...notes].filter(Boolean).join("\n"), { url });
-} else if (newer) {
-  const table = fmt.table(rows.map(([n, value, unit], i) => [n, tint(i, value), unit]), { align: "lrl" });
-  show(`${where} · ${name}`, [table, bar, ...notes].filter(Boolean).join("\n"), { url });
-} else {
-  const nameWidth = Math.max(...rows.map((r) => r[0].length));
-  const valueWidth = Math.max(...rows.map((r) => r[1].length));
-  const body = rows
-    .map(([n, value, unit], i) => tint(i, `${n.padEnd(nameWidth)}  ${value.padStart(valueWidth)}  ${unit}`))
-    .concat(notes)
-    .join("\n");
-  show(`${where} · ${name}`, body, { url, mono: "1" });
-}
+const bar = fmt.bar(figures[0][1], { max: worst, color: band(figures[0][1])[1] });
+const pm = readings.find(([n]) => n === "PM2.5");
+const numbers = [
+  ...figures.map(([n, v], i) => [tint(i, String(v)), i === 0 ? `${band(v)[0]} · ${n.toLowerCase()}` : n.toLowerCase()]),
+  ...(pm ? [[pm[1], `${pm[0]} ${pm[2]}`]] : []),
+];
+const rest = readings.filter((r) => r !== pm);
+const table = rest.length ? fmt.table(rest, { align: "lrl" }) : "";
+show(`${where} · ${name}`, [fmt.stats(numbers), bar, table, ...notes].filter(Boolean).join("\n"), { url });
 
 // Once, without a token: how to get the nearest station's reading instead of the model's.
 if (!quiet && !paged && !token && scale === "us" && !store.get("tokenHint")) {
@@ -366,19 +346,18 @@ if (!quiet && !paged && !token && scale === "us" && !store.get("tokenHint")) {
     { url: "https://aqicn.org/data-platform/token/" });
 }
 
-// The status line, to pin: from Kolahal 0.4.16 with a bar in its band's colour. While the air is
-// good, the bar fills toward the top of the good band (50, or 20 on the European scale); past it the
-// air isn't safe any more, so the bar is full and its colour (orange, then red) says how bad. An older
-// Kolahal refuses a color, so it gets the line alone.
+// The status line, to pin, with a bar in its band's color. While the air is good, the bar fills
+// toward the top of the good band (50, or 20 on the European scale); past it the air isn't safe any
+// more, so the bar is full and its color (orange, then red) says how bad.
 const GOOD_TOP = BANDS[scale][0][0];
 const aqi = figures[0][1];
 const text = `${name} ${aqi} · ${place.name}`;
-if (!line && !further) status(text, newer ? { progress: Math.min(1, aqi / GOOD_TOP), color: band(aqi)[1] } : undefined);
+if (!line && !further) status(text, { progress: Math.min(1, aqi / GOOD_TOP), color: band(aqi)[1] });
 
-// Its widget, in the same runs: the figure on a gauge, with the band's name in its colour and the
+// Its widget, in the same runs: the figure on a gauge, with the band's name in its color and the
 // scale as its unit. The arc runs to the top of the scale's second-worst band, as the bar in the log
 // does, in the zones above. A tap opens the page of the card's city.
-if (typeof widget !== "undefined" && !line) {
+if (!line) {
   widget.show({
     title: place.name,
     icon: "wind",
