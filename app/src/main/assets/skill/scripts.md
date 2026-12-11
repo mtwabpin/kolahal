@@ -38,7 +38,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it works with. |
 
-- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default such as `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
+- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
 - `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
 - A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
 
@@ -168,7 +168,7 @@ Without usage access the usage calls return nil; with an `@uses` switch off the 
 | Call | What it does |
 | --- | --- |
 | `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
-| `shader.play(name, seconds?)` | Plays a one-off shader (such as `hearts`) over home once, 1 to 10 s. `@uses effects`. |
+| `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. `@uses effects`. |
 | `widget.show{ kind, title, … }` | Fills this plugin's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
