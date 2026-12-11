@@ -564,11 +564,14 @@ internal const val CHANGED_NOTE = "%s changed elsewhere. Saving asks before it o
 /** What the message line says once the script was deleted while open. */
 private const val GONE_NOTE = "%s was deleted. Your text stays here until you close this window"
 
-/** A run's lines under the code, in plain text as the log shows them, with errors in red. ✕ closes it. */
+/**
+ * A run's lines under the code, in plain text as the log shows them, with errors in red. ✕ closes it.
+ * The lines take at most [maxHeight], read here, so only this part follows the code's height as it changes.
+ */
 @Composable
 private fun RunOutput(
     lines: List<com.mtwabpin.kolahal.data.LogEntry>,
-    maxHeight: androidx.compose.ui.unit.Dp,
+    maxHeight: () -> androidx.compose.ui.unit.Dp,
     onClose: () -> Unit
 ) {
     Column(
@@ -598,7 +601,7 @@ private fun RunOutput(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxHeight)
+                .heightIn(max = maxHeight())
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 4.dp)
         ) {

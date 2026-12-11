@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -174,7 +174,8 @@ private val FAB_ROOM = 80.dp
  *   the find bar, and the bars on the keyboard. The code scrolls past it, so its last lines can
  *   clear it, and the cursor is kept above it while typing. While the keyboard is up it shows its
  *   icon alone.
- * - [belowCode]: what shows under the code, at most as tall as it is told (a run's lines).
+ * - [belowCode]: what shows under the code, at most as tall as it is told (a run's lines). The height is
+ *   read where it is used, so the code's height changing (a bar opening) doesn't run the editor again.
  * - [hint]: one line above the symbol bar, shown while there is no message (inline docs).
  * - [aboveSymbols]: a row above the symbol bar (completions).
  * - [onKey]: the screen's own key shortcuts. It gets each key press first. True: the key is used.
@@ -209,7 +210,7 @@ internal fun CodeEditor(
     onEscape: () -> Unit,
     buttons: @Composable RowScope.() -> Unit,
     floatingAction: EditorAction? = null,
-    belowCode: @Composable ColumnScope.(maxHeight: Dp) -> Unit = {},
+    belowCode: @Composable ColumnScope.(maxHeight: () -> Dp) -> Unit = {},
     hint: @Composable ColumnScope.() -> Unit = {},
     aboveSymbols: @Composable ColumnScope.() -> Unit = {},
     wrap: Boolean = false,
@@ -697,7 +698,7 @@ internal fun CodeEditor(
                 )
             }
         }
-        belowCode(with(density) { (viewportHeight * 0.4f).toDp() })
+        belowCode { with(density) { (viewportHeight * 0.4f).toDp() } }
         // A message eases in and out under the code, and cross-fades with the hint it takes the place of.
         AnimatedContent(
             targetState = state.message,

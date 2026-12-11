@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -40,7 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -315,8 +315,8 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                 tag = "totp-add-secret",
                 error = errorFor(TotpText.AddField.SECRET),
             )
-            // The arrow turns as the options open or close.
-            val turn by animateFloatAsState(if (options) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "totp options arrow")
+            // The arrow turns as the options open or close. Read while drawing: its frames redraw the arrow alone.
+            val turn = animateFloatAsState(if (options) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "totp options arrow")
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = { options = !options },
@@ -329,7 +329,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     null,
                     Modifier
                         .size(ButtonDefaults.IconSize)
-                        .rotate(turn),
+                        .graphicsLayer { rotationZ = turn.value },
                 )
             }
             // The options open under their button, and close back into it.

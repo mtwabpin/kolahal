@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:09]
+// LAST_UPDATED: [2026-12-11 Fri 23:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -33,12 +33,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -167,7 +168,8 @@ internal fun ScriptCard(
     // Show on or off at a glance: an on script's card uses the theme color, an off script's card fades into the page.
     // The colors change over the theme's effects motion as the switch slides, and the details arrow turns.
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val container by animateColorAsState(if (live) colors.primaryContainer else colors.surfaceContainerLow, effects, label = "card")
+    // The card's color and the arrow are read in the surface and while drawing, so their frames don't run the card again.
+    val container = animateColorAsState(if (live) colors.primaryContainer else colors.surfaceContainerLow, effects, label = "card")
     val dot by animateColorAsState(
         if (!live) colors.outlineVariant else if (failed) colors.error else colors.primary,
         effects,
@@ -175,10 +177,9 @@ internal fun ScriptCard(
     )
     val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
     val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
-    val turn by animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "details")
-    Surface(
+    val turn = animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "details")
+    CardSurface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
         color = container,
         modifier = Modifier
             .fillMaxWidth()
@@ -246,7 +247,7 @@ internal fun ScriptCard(
                     R.drawable.ic_expand_more,
                     if (expanded) "Hide details" else "Show details",
                     onClick = onExpand,
-                    iconModifier = Modifier.rotate(turn),
+                    iconModifier = Modifier.graphicsLayer { rotationZ = turn.value },
                 )
                 Switch(checked = s.enabled, onCheckedChange = onEnabled, enabled = !ttyOnly)
             }
@@ -286,6 +287,12 @@ internal fun ScriptCard(
             )
         }
     }
+}
+
+/** A card's surface in [color], read here: as the color changes, the surface takes it and the card's content isn't run again. */
+@Composable
+private fun CardSurface(onClick: () -> Unit, color: State<Color>, modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = color.value, modifier = modifier, content = content)
 }
 
 /** What a card and a library row say of a script with a screen of its own while home is in the gui style. */
