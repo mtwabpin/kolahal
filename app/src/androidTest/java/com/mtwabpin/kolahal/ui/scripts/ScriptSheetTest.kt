@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:44]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -6,7 +6,6 @@ import android.app.Application
 import android.os.Build
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,7 +14,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -249,7 +247,6 @@ class ScriptSheetTest {
             val page = PluginParts.pageHelp("sstest")
             compose.onNodeWithText(widget).assertExists()
             compose.onNodeWithText(page).assertExists()
-            shot()
 
             compose.onNodeWithText(widget).performScrollTo().performClick()
             compose.waitFor("widget off") { !script().widgetOn }
@@ -286,16 +283,6 @@ class ScriptSheetTest {
         } finally {
             config.reset(Keys.LAB_PLUGIN_PAGES)
             config.reset(Keys.LAB_ON)
-        }
-    }
-
-    /** A picture of the open sheet, for a look by hand: in the app's external files, under sheet-shots. */
-    private fun shot() {
-        compose.waitForIdle()
-        val out = app.getExternalFilesDir("sheet-shots") ?: return
-        val sheet = compose.onNode(isDialog() and hasAnyDescendant(hasText(PluginParts.WIDGET_HELP)))
-        java.io.File(out, "plugin-switches.png").outputStream().use {
-            sheet.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
