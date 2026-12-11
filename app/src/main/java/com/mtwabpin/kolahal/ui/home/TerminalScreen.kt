@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-12 Sat 02:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -136,9 +137,30 @@ val LocalTerminalShown = androidx.compose.runtime.compositionLocalOf { true }
 val LocalPageTypes = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
+ * How home comes back after Arrange widgets took its place: kept by the window above home, so it
+ * outlives home's screen. [TerminalScreen] sets it as it goes and reads it as it is built again.
+ */
+class HomeReturn {
+    /**
+     * Whether the on-screen keyboard was up on the log when home's screen went. Null while home is
+     * shown, and before it ever went.
+     */
+    internal var keyboard: Boolean? = null
+}
+
+/**
+ * Whether home's prompt may take the focus now ([TerminalScreen]). A plain field, not state: the
+ * focus system reads it when the focus is asked for, and nothing is drawn from it.
+ */
+private class PromptGate(var open: Boolean)
+
+/**
  * Home. With [preview], it is drawn under Settings while the user changes a look setting
  * (TerminalViewModel.Peek). A preview takes no focus, keyboard or events. With `typing`, it looks as
  * if [PREVIEW_INPUT] were typed.
+ *
+ * [back]: where home leaves how it was when Arrange widgets takes its place, so it comes back that
+ * way: the keyboard up again only if it was up on the log, and down on a widgets page.
  *
  * This reads what home shows from the view model and keeps home's state ([HomeState]) above the
  * body that draws it ([GuiHome], or [com.mtwabpin.kolahal.ui.tty.TtyHome] on the grid). The body
@@ -147,7 +169,7 @@ val LocalPageTypes = androidx.compose.runtime.compositionLocalOf { false }
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = null) {
+fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = null, back: HomeReturn? = null) {
     // An install or update may change icons, so suggestions.icons loads the icons of those apps again.
     val appsRepo =
         com.mtwabpin.kolahal.apps.AppRepository.get(LocalContext.current)
@@ -216,10 +238,21 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         keyboardDown = keyboardDown,
     )
 
+    // Home built again after Arrange widgets: whether the keyboard was up on the log when home went,
+    // read once. Null for a home built for the first time.
+    val returning = remember { back?.keyboard }
+    // As home is built again, Android hands the window's focus to the prompt without home asking, and
+    // a text field that takes the focus brings up the keyboard: it came up for a moment, over a
+    // widgets page too. So in home's first frames then, the prompt takes the focus only where home
+    // asks for it (focusPrompt).
+    val promptGate = remember { PromptGate(open = returning == null) }
+    val promptTakesFocus = remember(promptGate) { { promptGate.open } }
+
     // Puts the focus in the prompt and brings up the on-screen keyboard. It reads the keyboard
     // through the updated state above: the effect below starts once and must call the current one.
     // With [show] false, only the focus moves. The effect passes that when a hardware keyboard is attached.
     fun focusPrompt(show: Boolean = true) {
+        promptGate.open = true
         runCatching { state.focus.requestFocus() }
         if (show) currentKeyboard?.show()
     }
@@ -266,7 +299,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     }
     // Keyboard-first: take focus at once when a physical keyboard is attached.
     if (preview == null) LaunchedEffect(hasHardwareKeyboard) {
-        if (hasHardwareKeyboard) runCatching { state.focus.requestFocus() }
+        if (hasHardwareKeyboard) focusPrompt(show = false)
     }
     // The widgets page has no prompt, so the on-screen keyboard is hidden over it. The prompt keeps
     // the focus, so a hardware keyboard still types into it. A page with fields of its own
@@ -276,6 +309,22 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val imeUp = WindowInsets.isImeVisible
     if (preview == null) LaunchedEffect(terminalShown, pageTypes, imeUp) {
         if (!terminalShown && !pageTypes && imeUp) currentKeyboard?.hide()
+    }
+    // Arrange widgets takes home's place: home leaves whether the keyboard was up on the log, as of
+    // its last frame, for when it is built again.
+    val keyboardUpOnLog by rememberUpdatedState(imeUp && terminalShown)
+    if (preview == null && back != null) DisposableEffect(back) {
+        back.keyboard = null
+        onDispose { back.keyboard = keyboardUpOnLog }
+    }
+    // Built again: the keyboard comes back up only if it was up on the log and home is on the log
+    // again. After that the prompt takes the focus as it always does (a tap, a screen reader).
+    val currentTerminalShown by rememberUpdatedState(terminalShown)
+    if (preview == null && returning != null) LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { } // the prompt's focus target is attached after the first frame
+        if (returning == true && currentTerminalShown) focusPrompt(show = !currentHasHardwareKeyboard)
+        androidx.compose.runtime.withFrameNanos { }
+        promptGate.open = true
     }
 
     // The prompt's text is read only where it shows ([PromptSuggestions], [Prompt]). If it were read
@@ -467,6 +516,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onValueChange = if (preview?.typing == true) { _ -> } else vm::onInputChange,
                 readOnly = preview?.typing == true,
                 focus = state.focus,
+                takesFocus = promptTakesFocus,
                 imeSuggestions = imeSuggestions,
                 onFocus = { state.promptFocused = it },
                 height = height,
@@ -482,6 +532,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         } else Prompt(
             vm = vm,
             focus = state.focus,
+            takesFocus = promptTakesFocus,
             previewText = if (preview?.typing == true) PREVIEW_INPUT else null,
             imeSuggestions = imeSuggestions,
             onFocus = { state.promptFocused = it },
