@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -34,6 +34,18 @@ class WidgetSizesTest {
             4 * cell + 3 * WidgetLayout.GAP_DP,
             WidgetSizes.heightDp(WidgetSize.S4X4, page)
         )
+    }
+
+    /** A plugin page's card is as tall at any width: a phone on its side draws it no taller than upright. */
+    @Test
+    fun aPagesCardKeepsItsHeightAtAnyWidth() {
+        assertEquals(88, WidgetSizes.pageHeightDp(WidgetSize.S4X1))
+        assertEquals(184, WidgetSizes.pageHeightDp(WidgetSize.S4X2))
+        assertEquals(376, WidgetSizes.pageHeightDp(WidgetSize.S4X4))
+        // Upright on a phone 360 dp wide (328 dp inside a page's sides) the widgets page's rule gives the same.
+        for (size in listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)) {
+            assertEquals(WidgetSizes.heightDp(size, 328), WidgetSizes.pageHeightDp(size))
+        }
     }
 
     /** Two 1-row widgets, one over the other with the gap between, are as tall as one 2-row widget beside them. */

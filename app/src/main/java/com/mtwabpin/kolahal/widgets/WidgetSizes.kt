@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -21,6 +21,15 @@ object WidgetSizes {
         val row = maxOf(MIN_ROW_DP, WidgetLayout.widthDp(pageDp, MIN_SPAN))
         return size.rows * row + (size.rows - 1) * WidgetLayout.GAP_DP
     }
+
+    /**
+     * The height [size] has on a plugin's page, at any width: rows of [MIN_ROW_DP] with the gap
+     * between them (88, 184 and 376 dp for 4x1, 4x2 and 4x4). On the widgets page a row is as tall
+     * as a cell is wide ([heightDp]), which keeps a 1x1 square there; a page's card is never a cell
+     * wide, and that rule would only make it taller as the window gets wider: a phone on its side
+     * would draw a 4x2 card taller than the screen.
+     */
+    fun pageHeightDp(size: WidgetSize): Int = heightDp(size, 0)
 
     /** The layout a card draws: each kind has one for each. */
     enum class Box { SMALL, WIDE, LARGE }

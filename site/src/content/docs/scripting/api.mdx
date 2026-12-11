@@ -3917,6 +3917,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 - On the page a `text` is a paragraph in regular type, up to 2000 characters, as tall as its lines; a
   `stat` shows every smaller value, in the large layout where its size would leave one out; an
   `agenda` shows every event of its days. For those three a card's `size` is its least height.
+- The page fits its window. A card's `size` is as tall at any width, and in a wide window (a tablet,
+  a phone on its side) the cards and the buttons keep to a column 600 dp wide in the middle. The top
+  bar folds as the page scrolls, and starts folded on a phone on its side. Open, the line under the
+  title may take two lines.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

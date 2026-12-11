@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:30]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -210,6 +210,34 @@ class PluginPageTest {
                 compose.onAllNodesWithText("Owner plugin · Keys").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue("the page keeps its own title", compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    /**
+     * The line under a page's title takes two lines in the open top bar where one is too short: the
+     * whole of it shows, with no "…".
+     */
+    @Test
+    fun aLongSubtitleTakesTwoLines() {
+        val subtitle = "December 2026: 21 of 31 days set, 5 in a row, the longest 9 days so far"
+        script("pplong", "-- @command\n-- @page\npage.show{ title = 'Mood', subtitle = '$subtitle', cards = { { kind = 'stat', value = 1 } } }")
+        home { vm ->
+            vm.runCommand("gui pplong")
+            resumed(PagesActivity::class.java)
+            val line = "pplong · $subtitle"
+            waitUntil("the page shows its subtitle", 30_000) {
+                compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            val layouts = compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+                results.firstOrNull()
+            }
+            assertTrue(
+                "the open bar's line takes two lines, whole: ${layouts.map { it.lineCount to it.hasVisualOverflow }}",
+                layouts.any { it.lineCount == 2 && !it.hasVisualOverflow },
+            )
         }
     }
 

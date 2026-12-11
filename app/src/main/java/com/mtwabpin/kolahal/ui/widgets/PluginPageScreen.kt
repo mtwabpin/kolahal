@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,12 +33,15 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -46,6 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +68,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -90,7 +98,10 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
  * - The top bar has Back, the page's title and, under it, the plugin's title, which the plugin can't
  *   set, before the page's subtitle ([PluginOwner.subtitle]). While the first run loads, the title is
- *   the plugin's.
+ *   the plugin's. The bar folds as the cards scroll, and starts folded in a window under
+ *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
+ * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
+ *   wider window.
  * - The cards, top to bottom at the page's width, each as tall as its size makes it on the widgets
  *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
  *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
@@ -136,13 +147,27 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         // A run that ends without a page says its first line here, as the pages' window says its notices.
         val snackbar = rememberNoticeSnackbar(vm)
+        // The bar folds as the cards scroll, as a CommandScreen's large bar does. In a short window it
+        // starts folded: open, it would take a third of a phone on its side.
+        val density = LocalDensity.current
+        val short = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_WINDOW
+        val fold = with(density) {
+            (TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight - TopAppBarDefaults.MediumAppBarCollapsedHeight).toPx()
+        }
+        val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+            rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f)
+        )
         Scaffold(
+            modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 MediumFlexibleTopAppBar(
                     title = { FadeText(page?.title ?: plugin) },
-                    subtitle = page?.let { p -> { FadeText(PluginOwner.subtitle(plugin, p.title, p.subtitle)) } },
+                    subtitle = page?.let { p -> { PageSubtitle(PluginOwner.subtitle(plugin, p.title, p.subtitle)) } },
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
+                    scrollBehavior = bar,
+                    // One color, folded or open, as a CommandScreen's medium bar has.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
             },
             bottomBar = {
@@ -167,7 +192,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                             )
 
                             PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
-                            PageStage.SHOWN -> if (state != null && page != null) PageCards(state, page.cards, padding, onTap, menus)
+                            PageStage.SHOWN -> if (state != null && page != null) PageColumn {
+                                PageCards(state, page.cards, padding, onTap, menus)
+                            }
                         }
                     }
                 }
@@ -285,6 +312,32 @@ private fun PageCards(
 /** What a plugin page shows in its middle: its first run loading, what a run wrote when it showed no page, or the cards. */
 private enum class PageStage { LOADING, FAILED, SHOWN }
 
+/** The page's [content], the whole window's height and [PAGE_WIDTH] wide at most, in the middle of a wider window. */
+@Composable
+private fun PageColumn(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .widthIn(max = PAGE_WIDTH)
+        ) { content() }
+    }
+}
+
+/**
+ * The line under a page's title ([text]), which cross-fades when a run changes it, as [FadeText]
+ * does. The top bar draws its subtitle twice: in the folded bar, in the small style, where it keeps
+ * to one line; and in the open bar, where it may take two, so a month and a count both show at a
+ * large font. The open bar grows to fit them.
+ */
+@Composable
+private fun PageSubtitle(text: String) {
+    val folded = LocalTextStyle.current.fontSize == MaterialTheme.typography.labelMedium.fontSize
+    AnimatedContent(text, transitionSpec = crossFade(resize = true), label = "subtitle") {
+        Text(it, maxLines = if (folded) 1 else 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** The button that runs again what a page's run that showed no page ran ([TerminalViewModel.pluginPageAgain]). */
 private val TRY_AGAIN = WidgetSpec.Button(label = "Try again", tap = WidgetTap(label = "Try again"), icon = "refresh")
 
@@ -352,42 +405,50 @@ internal fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) ->
             val stacked = shown.size >= STACKED_FROM
             val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
             val style = ButtonDefaults.textStyleFor(size)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
-                modifier = Modifier
+            // As wide as the column of cards at most, under it.
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .navigationBarsPadding(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                shown.forEachIndexed { i, b ->
-                    FilledTonalButton(
-                        onClick = { onTap(b.tap) },
-                        shapes = ButtonDefaults.shapesFor(size),
-                        contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null && !stacked),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .heightIn(min = size)
-                            .testTag(pageButtonTag(i)),
-                    ) {
-                        val label = @Composable {
-                            Text(b.label, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            b.icon?.let { icon ->
-                                WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
-                                Spacer(Modifier.height(4.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
+                    modifier = Modifier
+                        .widthIn(max = PAGE_WIDTH)
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    shown.forEachIndexed { i, b ->
+                        FilledTonalButton(
+                            onClick = { onTap(b.tap) },
+                            shapes = ButtonDefaults.shapesFor(size),
+                            contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null && !stacked),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = size)
+                                .testTag(pageButtonTag(i)),
+                        ) {
+                            val label = @Composable {
+                                Text(b.label, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            label()
-                        } else {
-                            b.icon?.let { icon ->
-                                WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
-                                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                            if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                b.icon?.let { icon ->
+                                    WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
+                                    Spacer(Modifier.height(4.dp))
+                                }
+                                label()
+                            } else {
+                                b.icon?.let { icon ->
+                                    WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
+                                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                                }
+                                label()
                             }
-                            label()
                         }
                     }
                 }
@@ -429,6 +490,15 @@ internal object PluginOwner {
     /** Two names that read the same: with other spaces around them, or other capitals. */
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
 }
+
+/**
+ * The widest the column of cards and the row of buttons get, their sides' room in it: on a tablet,
+ * a foldable or a phone on its side the page stays as wide as on a large phone.
+ */
+private val PAGE_WIDTH = 600.dp
+
+/** A window lower than this is short (a phone on its side): the page's top bar starts folded there. */
+private val SHORT_WINDOW = 480.dp
 
 /** The room at the page's sides, and between two cards: the widgets page's. */
 private val SIDE = 16.dp
