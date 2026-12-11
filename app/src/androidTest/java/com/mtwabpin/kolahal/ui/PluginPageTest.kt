@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -715,9 +715,12 @@ class PluginPageTest {
     }
 
     /**
-     * On a page a text is as tall as its lines, whatever its size: a 400-character text in a 4x1 card
-     * shows its last word. A 4x1 stat keeps all three of its smaller values, where on a phone the wide
-     * layout leaves the third out.
+     * On a page a text, a stat and an agenda show every word, value and event, and each card is as
+     * tall as what it holds: no line is cut, and no room is left under the last one.
+     * - A 400-character text in a 4x1 card shows its last word.
+     * - A 4x1 stat with a target and three smaller values, which the wide layout on a phone has no
+     *   room for, keeps all three: the card takes the large layout.
+     * - An agenda shows every event of its days, where a 4x2 card shows three and "+3 more".
      */
     @Test
     fun aLongTextShowsItsLastWordAndAStatEveryValue() {
@@ -728,10 +731,17 @@ class PluginPageTest {
             """
             -- @command
             -- @page
+            local day = 86400
+            local at = os.time() + 3600
             page.show{ title = "Comic", cards = {
               { kind = "text", size = "4x1", text = "$text" },
-              { kind = "stat", value = "42", label = "Unlocks today", more = {
+              { kind = "stat", value = "4,210", label = "Steps today", target = "8,000", more = {
                 { value = "38", label = "A day" }, { value = "77", label = "Most" }, { value = "12", label = "Least" },
+              } },
+              { kind = "agenda", days = 5, events = {
+                { title = "Music", starts = at }, { title = "Video", starts = at + day },
+                { title = "Cloud storage", starts = at + day + 600 }, { title = "Password manager", starts = at + day + 1200 },
+                { title = "News", starts = at + 2 * day }, { title = "Phone", starts = at + 3 * day },
               } },
             } }
             """.trimIndent(),
@@ -740,14 +750,40 @@ class PluginPageTest {
             vm.runCommand("gui pptext")
             resumed(PagesActivity::class.java)
             waitUntil("the run fills the page", 30_000) {
-                compose.onAllNodesWithTag(pageCardTag(1)).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag(pageCardTag(2)).fetchSemanticsNodes().isNotEmpty()
             }
             val layouts = ArrayList<TextLayoutResult>()
-            compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val words = compose.onNodeWithText(text, useUnmergedTree = true)
+            words.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
             assertFalse("the text ends in …", layout.isLineEllipsized(layout.lineCount - 1))
             assertFalse("the text is cut", layout.hasVisualOverflow)
-            compose.onNodeWithText("Least", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            // The text's place is the card less its edges: its lines fill it, less a few dp.
+            val room = layout.size.height - layout.getLineBottom(layout.lineCount - 1)
+            val density = context.resources.displayMetrics.density
+            assertTrue("the text card leaves ${room / density} dp under its last line", room / density in 0f..12f)
+
+            // In the large layout each smaller value is its own value over its label.
+            for (label in listOf("A day", "Most", "Least")) {
+                compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(pageCardTag(1))), useUnmergedTree = true)
+                    .performScrollTo().assertIsDisplayed()
+            }
+            // The values end at the card's edge: 14 dp, nothing cut.
+            val stat = compose.onNodeWithTag(pageCardTag(1)).getUnclippedBoundsInRoot()
+            val least = compose.onNode(hasText("Least") and hasAnyAncestor(hasTestTag(pageCardTag(1))), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            assertTrue("the stat leaves ${stat.bottom - least.bottom} under its values", stat.bottom - least.bottom in 0.dp..24.dp)
+
+            val agenda = compose.onNodeWithTag(pageCardTag(2)).performScrollTo().getUnclippedBoundsInRoot()
+            for (event in listOf("Music", "Video", "Cloud storage", "Password manager", "News", "Phone")) {
+                compose.onNode(hasText(event) and hasAnyAncestor(hasTestTag(pageCardTag(2))), useUnmergedTree = true).assertExists()
+            }
+            assertTrue("no \"more\" line", compose.onAllNodesWithText("more", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+            // The last event's row ends where the card's content ends: 14 dp of edge, a few spare.
+            val last = compose.onNode(hasText("Phone") and hasAnyAncestor(hasTestTag(pageCardTag(2))), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            val under = agenda.bottom - last.bottom
+            assertTrue("the agenda leaves $under under its last event", under >= 0.dp && under <= 32.dp)
         }
     }
 
