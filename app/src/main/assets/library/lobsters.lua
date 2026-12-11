@@ -4,7 +4,7 @@
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 0.5.38
 -- @every 1h
 -- @page front
@@ -24,8 +24,8 @@
 -- comments: a tap opens the story (or the discussion for a text post), and Comments in its menu (a
 -- long-press) the discussion. Refresh reads the front page again. It makes the same one request,
 -- and doesn't count the stories as seen: the log's new stories stay as they are. Pages are in Lab
--- (Plugin pages on Settings' Lab page). A typed command writes to the log, as lobsters does without
--- pages: lobsters front puts the front page there as the stories go on a run.
+-- (Plugin pages on Settings' Lab page). Run by hand (plugin run lobsters front), or where no page
+-- opens, the front page goes in the log as the stories go on a run.
 
 local MIN_SCORE = math.floor(tonumber(options.score) or 5)
 local MAX_LINES = math.max(1, math.floor(tonumber(options.lines) or 10))
@@ -35,7 +35,7 @@ local KEEP = 200
 -- What started this run: a page's button ("page"), its timer ("every"), or you (nil, gui lobsters).
 local started = event and event.name
 -- gui lobsters runs it with "front": the page.
-local front = ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "action" or started == "page")
+local front = ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "page")
 
 local function failed(why) log(fmt.color("bad", "Couldn't fetch Lobsters"), why) end
 
@@ -75,8 +75,9 @@ local function logStory(s)
 end
 
 -- The page: every story of the front page (25), 12 to a list, each with its tags, score and comments.
--- A tap opens the story, and Comments in its menu the discussion. Nothing counts as seen. Typed, or
--- where no page opens, the stories go in the log as a run logs new ones.
+-- A tap opens the story, and Comments in its menu the discussion. Nothing counts as seen. Run by hand
+-- (plugin run lobsters front), or where no page opens, the stories go in the log as a run logs new
+-- ones.
 if front then
   local all = {}
   for _, s in ipairs(stories) do
