@@ -6,7 +6,7 @@
 // @title 3-day forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -27,9 +27,8 @@
 // The page shows 7 days: the highs and lows as two lines, the chance of rain as bars (from 50% in
 // the info color, from 80% in the warning color), and a row a day with its sky, chance of rain,
 // high and low. Its buttons pick another city and fetch it again. It asks Open-Meteo for 7 days in
-// place of 3, in the same one request, only when the page opens or you tap Refresh. Pages are in
-// Lab (Plugin pages on Settings' Lab page). A typed command writes to the log: forecast week writes
-// the 7 days there.
+// place of 3, in the same one request, only when the page opens or you tap Refresh. A typed command
+// writes to the log: forecast week writes the 7 days there.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
