@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -67,6 +67,12 @@ class ServiceNoticeTest {
         assertEquals(
             listOf("Answers are written by an AI and can be wrong.", ServiceNotice.LISTS_NONE),
             ServiceNotice.of("x", "-- @connects\n-- @content ai\n")!!.lines.map { it.text },
+        )
+        // Its terms are no website's: they are only "Terms", unless a @service names them.
+        assertEquals("Terms", ServiceNotice.of("x", "-- @connects\n-- @terms https://a.com/tos\n")!!.termsLabel)
+        assertEquals(
+            "Acme terms",
+            ServiceNotice.of("x", "-- @connects\n-- @service Acme\n-- @terms https://a.com/tos\n")!!.termsLabel,
         )
     }
 

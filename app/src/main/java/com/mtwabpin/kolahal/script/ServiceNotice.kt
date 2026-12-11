@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -61,8 +61,11 @@ class ServiceNotice private constructor(
     /** Its `@terms` address, or null. */
     val terms: String? = service.terms
 
-    /** The terms box's label: "Urban Dictionary terms". */
-    val termsLabel: String get() = "$name terms"
+    /**
+     * The terms box's label: "Urban Dictionary terms", or "Terms" when there is no service to name (no `@service`,
+     * and no host).
+     */
+    val termsLabel: String get() = if (service.name == null && reachesNone) "Terms" else "$name terms"
 
     /** The terms address as the box shows it, without `https://` and `www.`: `urbandictionary.com/tos.php`. */
     val termsShown: String? get() = terms?.removePrefix("https://")?.removePrefix("www.")?.trimEnd('/')
