@@ -6,7 +6,7 @@
 // @title 3-day forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -34,7 +34,7 @@
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
@@ -129,7 +129,7 @@ function icon(code) {
   return "⛈️";
 }
 
-// WMO weather codes -> the name of the widget's icon, which the card draws in its colour.
+// WMO weather codes -> the name of the widget's icon, which the card draws in its color.
 function skyIcon(code) {
   if (code === 0) return "sun";
   if (code <= 3) return "cloud";
@@ -197,7 +197,7 @@ function showPage() {
 if (weekly && showPage()) return;
 
 // One bar a day, from its low to its high, all on one scale, so the days compare at a glance: the
-// day and its sky, the low, the bar, the high, and a chance of rain from 30% (in the warning colour
+// day and its sky, the low, the bar, the high, and a chance of rain from 30% (in the warning color
 // from 60%).
 const days = rows.map((r) => {
   const rain = r.rain != null && r.rain >= 30 ? " " + fmt.color(r.rain >= 60 ? "warn" : "muted", `☂ ${r.rain}%`) : "";
@@ -212,7 +212,7 @@ if (!quiet) {
 // Its widget, in the same runs: one row a day, with its sky, its low and high, and a bar from the
 // one to the other, all on one scale. The days have their short names, so a 2×2 card has room for
 // the bars. A tap opens the page of the card's city.
-if (typeof widget !== "undefined" && !line) {
+if (!line) {
   widget.show({
     title: where,
     icon: rows.length ? skyIcon(rows[0].code) : "cloud",
