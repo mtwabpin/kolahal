@@ -3,7 +3,7 @@
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.13
+// @version 1.14
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -27,8 +27,8 @@
 // from the same hourly readings; and a row per pollutant with its reading now and its own index as
 // a bar in its band's color (on the European scale the readings alone). With the nearest WAQI
 // station, the gauge and the station, its time and WAQI's credit. Its buttons pick another city
-// and fetch it again. It asks nothing more than `aqi` does. Pages are in Lab (Plugin pages on
-// Settings' Lab page). A typed command writes to the log: `aqi today` writes what `aqi` does.
+// and fetch it again. It asks nothing more than `aqi` does. A typed command writes to the log:
+// `aqi today` writes what `aqi` does.
 //
 // Where the numbers come from:
 // - Without a token, or with scale in or eu: Open-Meteo's model (CAMS, on a grid tens of km wide),
