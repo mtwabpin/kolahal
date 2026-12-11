@@ -2,7 +2,7 @@
 -- @desc A starting point for a command that fetches JSON from the web and logs a line you can tap
 -- @connects en.wikipedia.org
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @command
 -- @usage [topic]
 -- @tags template
@@ -24,10 +24,10 @@ local topic = argline ~= "" and argline or "Android (operating system)"
 local r = http.get("https://en.wikipedia.org/api/rest_v1/page/summary/" .. urlencode((topic:gsub(" ", "_"))))
 if r.status == 404 then return log(fmt.color("muted", "Wikipedia has no page called '" .. topic .. "'")) end
 if not r.ok then error("Wikipedia answered HTTP " .. r.status) end
-local page = json.decode(r.body)
+local article = json.decode(r.body)
 
 -- log(title, body, ctx): the article's title (its short description beside it, in italics), its
 -- summary muted under it; the table at the end decides what tapping the line does: here, open the
 -- article. fmt styles parts of a line.
-local title = page.title .. (page.description and (" " .. fmt.italic(page.description)) or "")
-log(title, page.extract, { url = page.content_urls.desktop.page })
+local title = article.title .. (article.description and (" " .. fmt.italic(article.description)) or "")
+log(title, article.extract, { url = article.content_urls.desktop.page })

@@ -349,6 +349,7 @@ template-event.lua e02932ed06577594
 template-fetch.lua 0379d1d5780d0dec
 template-fetch.lua 12f5020c26cfbca4
 template-fetch.lua 348f51bedb5a4714
+template-fetch.lua bb4e8f0488e83eb1
 template-js.js 093d5593948fca6e
 template-js.js 17852e0ab80a7d40
 template-js.js 6bafb07c24a794bc
