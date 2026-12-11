@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:07]
+// LAST_UPDATED: [2026-12-12 Sat 02:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -265,34 +265,42 @@ class PluginPageTest {
     }
 
     /**
-     * A page's `refresh`: Refresh in the title row, and a drag down at the top, each run the plugin
-     * with its args and `event.label` "Refresh".
+     * A page with a `refresh`: its words and `event.label` "Refresh" show in the subtitle. Each test
+     * refreshes once: a page's taps with the same args count once in 2 seconds, so a drag down right
+     * after Refresh does nothing, as a second quick tap on a button doesn't.
      */
+    private val refreshing = """
+        -- @command
+        -- @page
+        page.show{
+          title = "Fresh",
+          subtitle = ((event and event.label) or "opened") .. " " .. (args[1] or ""),
+          refresh = { args = "again" },
+          cards = { { kind = "stat", value = 1, label = "Count" } },
+        }
+    """.trimIndent()
+
+    /** Refresh in the title row of a page with a `refresh` runs the plugin with its args and `event.label` "Refresh". */
     @Test
-    fun refreshAndADragDownRunThePageAgain() {
-        script(
-            "pprefresh",
-            """
-            -- @command
-            -- @page
-            page.show{
-              title = "Fresh",
-              subtitle = ((event and event.label) or "opened") .. " " .. (args[1] or ""),
-              refresh = { args = "again" },
-              cards = { { kind = "stat", value = 1, label = "Count" } },
-              buttons = { { label = "Reset", args = "reset" } },
-            }
-            """.trimIndent(),
-        )
+    fun refreshRunsThePageAgain() {
+        script("pprefresh", refreshing)
         home { vm ->
             vm.runCommand("gui pprefresh")
             resumed(PagesActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             compose.onNodeWithContentDescription(PluginPage.REFRESH).performClick()
             waitUntil("Refresh runs the page's refresh", 30_000) { subtitle(vm) == "Refresh again" }
+        }
+    }
 
-            compose.onNodeWithTag(pageButtonTag(0)).performClick()
-            waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Reset reset" }
+    /** A drag down at the top of a page with a `refresh` runs it, as Refresh does. */
+    @Test
+    fun aDragDownRunsThePageAgain() {
+        script("ppdrag", refreshing)
+        home { vm ->
+            vm.runCommand("gui ppdrag")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
             compose.waitForIdle()
             // Far enough for the bar to be open and the pull to pass its threshold.
             compose.onNodeWithTag(pageCardTag(0)).performTouchInput {
