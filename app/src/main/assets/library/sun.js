@@ -6,7 +6,7 @@
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.7
+// @version 1.8
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
@@ -27,12 +27,14 @@
 // at the saved location. Kolahal moves the sun as the day goes; the plugin gives the times once a
 // day. A tap opens the page.
 //
-// The page shows the sun's path, sunrise, sunset, the day's length and how much longer or shorter
-// it is than yesterday's, and the day length in the middle of each month of the year, worked out
-// on the phone (NOAA's formula for the sun's declination), with this month marked. Place, its
-// button, saves another place, as sun <city> does. Its request asks Open-Meteo for yesterday too
-// (past_days=1), for the change; the year needs no request. With its page switched off on its
-// sheet, a tap writes what sun does. A typed command writes to the log; gui sun opens the page.
+// The page shows how much longer or shorter the day is than yesterday, with its length; the sun's
+// path; the week ahead, a row a day with its sunrise, sunset and daylight; and the day length in the
+// middle of each month of the year, each bar named by its month, worked out on the phone (NOAA's
+// formula for the sun's declination). Times follow the phone's 12/24-hour setting. Place, its
+// button, saves another place, as sun <city> does, and Refresh (or a drag down) asks again. Its
+// request asks Open-Meteo for yesterday and the week too (past_days=1, forecast_days=7), in the
+// same one request; the year needs no request. With its page switched off on its sheet, a tap
+// writes what sun does. A typed command writes to the log; gui sun opens the page.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -92,29 +94,35 @@ try {
   // The page without a place: what to do, and its Place button.
   if ((!lat || !lng) && paged && page.show({
     title: "Sunrise and sunset",
-    cards: [{ kind: "text", size: "4x1", text: "No place yet: tap Place, or type sun <city>" }],
+    cards: [{ kind: "text", text: "No place yet: tap Place, or type sun <city>" }],
     buttons: [placeButton],
   })) return;
   if (!lat || !lng) return log(fmt.color("muted", "No location yet: sun <city> or sun <lat> <lng>"));
 
   const data = await getJson(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-      "&daily=sunrise,sunset,daylight_duration&timezone=auto&forecast_days=1" +
-      // The page also asks for yesterday, for the change in the day's length.
-      (paged ? "&past_days=1" : "")
+      "&daily=sunrise,sunset,daylight_duration&timezone=auto" +
+      // The page also asks for yesterday, for the change in the day's length, and the week ahead.
+      (paged ? "&past_days=1&forecast_days=7" : "&forecast_days=1")
   );
   const d = data.daily;
   if (!d || !d.sunrise || d.sunrise.length === 0) return fail("No sun times", "Open-Meteo sent no times");
 
-  // Today is the last day (the first is yesterday when the page asked for it).
-  const t = d.sunrise.length - 1;
-  // "2026-10-16T06:12" -> "06:12"
-  const hhmm = (iso) => (iso ? iso.slice(11, 16) : "--:--");
-  const rise = hhmm(d.sunrise[t]);
-  const set = hhmm(d.sunset[t]);
+  // Today is the first day, or the second when the page asked for yesterday too.
+  const t = paged && d.sunrise.length > 1 ? 1 : 0;
+  // A time of the place's own ("2026-10-16T06:12") as seconds that fmt.clock and fmt.day write as
+  // that same time and day; null without one.
+  const wall = (iso) => {
+    const m = String(iso || "").match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime() / 1000 : null;
+  };
+  // "06:12", or "6:12 AM" with the 24-hour setting off.
+  const clock = (iso) => (wall(iso) == null ? "–" : fmt.clock(wall(iso)));
+  // A span as Kolahal writes one ("10h 52m", "11h"), rounded to the minute as a whole.
+  const span = (s) => fmt.duration(Math.max(0, Math.round(s / 60)) * 60);
+  const rise = clock(d.sunrise[t]);
+  const set = clock(d.sunset[t]);
   const secs = d.daylight_duration ? d.daylight_duration[t] : null;
-  // Rounded as a whole: the minutes alone could round up to "60m".
-  const minutes = secs != null ? Math.round(secs / 60) : null;
 
   // Big numbers: what matters now, large (the time to sunrise, the daylight left, or after sunset
   // the day's length), then sunrise and sunset; under them a bar of how much daylight has gone. The
@@ -123,15 +131,11 @@ try {
   const from = d.sunrise[t] ? at(d.sunrise[t]) : NaN;
   const to = d.sunset[t] ? at(d.sunset[t]) : NaN;
   const now = Date.now() + (data.utc_offset_seconds || 0) * 1000;
-  const hm = (ms) => {
-    const m = Math.max(0, Math.round(ms / 60000));
-    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-  };
-  const day = minutes != null ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : null;
+  const day = secs != null ? span(secs) : null;
   let first;
   if (!(to > from)) first = day ? [day, "of daylight"] : null;
-  else if (now < from) first = [hm(from - now), "to sunrise"];
-  else if (now < to) first = [hm(to - now), "daylight left"];
+  else if (now < from) first = [span((from - now) / 1000), "to sunrise"];
+  else if (now < to) first = [span((to - now) / 1000), "daylight left"];
   else first = day ? [day, "of daylight today"] : null;
 
   // Its widget: the sun's path from today's sunrise to sunset, as times in seconds (the place's
@@ -139,7 +143,7 @@ try {
   // the polar night both times are the same, and under the midnight sun they are a whole day apart
   // (00:00 to 00:00 the next day), which a sky card refuses.
   const place = store.get("place") || `${lat}, ${lng}`;
-  const tap = { args: "today", page: "plugin", label: "Open the year" };
+  const tap = { args: "today", page: "plugin", label: "Open the week and year" };
   const offset = (data.utc_offset_seconds || 0) * 1000;
   const sky = to > from && to - from < 86400000
     ? { kind: "sky", title: place, icon: "sun", color: "warn", rises: Math.floor((from - offset) / 1000), sets: Math.floor((to - offset) / 1000) }
@@ -147,7 +151,8 @@ try {
   widget.show({ ...sky, staleAfter: 86400, tap });
   if (quiet) return;
 
-  // The page: the sun's path, today's times with the change on yesterday, and the year's day length.
+  // The page: the change in the day's length on yesterday, the sun's path, the week's times, and
+  // the year's day length.
   if (paged) {
     // The day's length at the place on a day of the year, in hours: the sun's declination by NOAA's
     // formula, and the hour angle at which its centre is 0.833° under the horizon (refraction and
@@ -163,38 +168,48 @@ try {
     };
     const today = new Date(now);
     const year = today.getUTCFullYear();
-    const month = today.getUTCMonth();
-    const points = [...Array(12)].map((_, m) => Math.round(hoursOfDay(year, m, 15) * 10) / 10);
+    const hours = [...Array(12)].map((_, m) => hoursOfDay(year, m, 15));
     const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    // The change on yesterday: "+2m 10s", "−1m 5s".
-    let change = null;
+    const cards = [];
+    // The change on yesterday, large: "+2m 10s" longer, "−1m 5s" shorter, seconds and all, as it is
+    // seconds a day near the solstices; the day's length beside it.
     const was = d.daylight_duration && t > 0 ? d.daylight_duration[t - 1] : null;
     if (secs != null && was != null) {
       const diff = Math.round(secs - was);
       const a = Math.abs(diff);
       const amount = a >= 60 ? `${Math.floor(a / 60)}m ${a % 60}s` : `${a}s`;
-      change = diff === 0 ? "As long as yesterday" : `${diff > 0 ? "+" : "−"}${amount} on yesterday`;
+      cards.push({
+        kind: "stat", icon: "sun",
+        value: diff === 0 ? "0s" : `${diff > 0 ? "+" : "−"}${amount}`,
+        label: diff === 0 ? "As long as yesterday" : diff > 0 ? "Longer than yesterday" : "Shorter than yesterday",
+        trend: diff === 0 ? "flat" : diff > 0 ? "up" : "down",
+        more: [{ value: day, label: "of daylight today" }],
+      });
+    } else if (day) {
+      cards.push({ kind: "stat", icon: "sun", value: day, label: "Of daylight today" });
     }
-    const rows = [
-      { title: "Sunrise", trailing: rise, icon: "sun", color: "warn" },
-      { title: "Sunset", trailing: set, icon: "moon", color: "link" },
-      ...(day ? [{ title: "Day length", detail: change || undefined, trailing: day, icon: "clock" }] : []),
-    ];
-    const inHours = (h) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+    // The place is the line under the page's title, so the path has no title of its own here.
+    cards.push({ ...sky, title: undefined, size: "4x2" });
+    // The week ahead, a row a day: its sunrise, sunset and length of daylight.
+    const week = [["Day", "Sunrise", "Sunset", "Daylight"]];
+    for (let i = t; i < d.sunrise.length; i++) {
+      const noon = wall(`${String(d.sunrise[i] || "").slice(0, 10)}T12:00`);
+      const length = d.daylight_duration ? d.daylight_duration[i] : null;
+      week.push([noon == null ? "–" : fmt.day(noon), clock(d.sunrise[i]), clock(d.sunset[i]), length == null ? "–" : span(length)]);
+    }
+    if (week.length > 2) cards.push({ kind: "table", title: "The week", rows: week, header: true, align: "lrrr" });
+    cards.push({
+      kind: "chart", style: "bars", color: "warn", points: hours.map((h) => Math.round(h * 10) / 10), min: 0,
+      label: `Day length on the 15th of each month of ${year}`,
+      labels: NAMES, texts: hours.map((h) => span(h * 3600)),
+    });
     const shown = page.show({
       title: "Sunrise and sunset",
       subtitle: place,
-      cards: [
-        { ...sky, size: "4x2" },
-        { kind: "list", size: "4x2", items: rows },
-        {
-          kind: "chart", size: "4x2", style: "bars", color: "warn", points, min: 0,
-          value: day || inHours(points[month]), label: "Day length today, and by month",
-          labels: ["Jan", "Dec"], marks: [{ at: month + 1, label: NAMES[month] }],
-          summary: `Day length on the 15th of each month of ${year}, in hours: ${points.join(", ")}.`,
-        },
-      ],
+      cards,
       buttons: [placeButton],
+      refresh: { args: "today" },
+      staleAfter: 3 * 3600,
     });
     if (shown) return;
   }

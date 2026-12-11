@@ -1191,7 +1191,7 @@ class LibraryScriptsTest {
         )
     }
 
-    /** 10 hours and 59.5 minutes reads as 11 hours, not "10h 60m". */
+    /** 10 hours and 59.5 minutes reads as 11 hours, as fmt.duration writes a whole hour, not "10h 60m". */
     @Test
     fun sunsDayLengthRoundsAsAWhole() {
         fun length(secs: Int): String {
@@ -1207,7 +1207,7 @@ class LibraryScriptsTest {
                 first.label
             ).joinToString(" ") { s -> s.joinToString("") { it.text } }
         }
-        assertEquals("11h 0m Of daylight today", length(39_570))
+        assertEquals("11h Of daylight today", length(39_570))
         assertEquals("10h 50m Of daylight today", length(39_000))
         assertEquals("10h 59m Of daylight today", length(39_569))
     }
@@ -1225,7 +1225,7 @@ class LibraryScriptsTest {
             before = standIns("""{"daily":{"sunrise":["2026-06-21T00:00"],"sunset":["2026-06-22T00:00"],"daylight_duration":[86400]}}""") + jsKeepsShown
         )
         val card = shown() as Map<*, *>
-        assertEquals(listOf("stat", "24h 0m", "Of daylight"), listOf(card["kind"], card["value"], card["label"]))
+        assertEquals(listOf("stat", "24h", "Of daylight"), listOf(card["kind"], card["value"], card["label"]))
         assertEquals("69.65, 18.96", only().first)
     }
 
