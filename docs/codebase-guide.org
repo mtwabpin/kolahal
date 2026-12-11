@@ -816,6 +816,36 @@ The =material-you= theme is different: =MaterialYouPalettes=
   colors again and applies the theme.
 - Android 9 to 11 have no wallpaper colors. There the theme shows Material's standard colors.
 
+*** Motion: which helper for what
+
+The motion helpers take their springs from the theme (=MaterialTheme.motionScheme=), apart from
+=PeekFade=, which takes a fixed time (=PEEK_FADE_MS=). With Android's animations off each change
+shows at once. Before writing a transition of your own, find the case here:
+
+| For                                                         | Use                                                                                     |
+|-------------------------------------------------------------+-----------------------------------------------------------------------------------------|
+| a page of the pages' window giving way to the next          | [[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]], which reads =Navigation.move=                                         |
+| pages of one screen opened from one another (Settings)      | [[src:ui/PageMotion.kt::internal fun PageStack(][PageStack]]                                                                               |
+| something else that moves as a page does                    | =rememberPageMotion()= and its =transform= (the reference over home)                    |
+| a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]])                                         |
+| one content giving way to another in the same place         | =fadeSwap()=, for an =AnimatedContent=                                                  |
+| a picture that comes after its place is drawn               | =Modifier.arrival(here)=                                                                |
+| an icon or button that comes and goes where it stands       | =PopIn=, or =popInSlot= in a text field's slot ([[src:ui/AppearMotion.kt::internal fun PopIn][AppearMotion.kt]])                    |
+| a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=                                                               |
+| a list whose rows wait for a read                           | =rememberReveal(ready)=                                                                 |
+| one line of text that changes (a count, a button's words)   | =FadeText=                                                                              |
+| the rows of a lazy list that come, go and move              | =animatedItem=, =animatedItems=, =animatedItemsIndexed= ([[src:ui/ListMotion.kt::internal fun LazyListScope.animatedItem(][ListMotion.kt]])          |
+| a few rows in a plain column (a card's list)                | =rowKeys= for their keys, then =MovingRow= or =Modifier.moving()= ([[src:ui/widgets/RowMotion.kt::internal fun <T> rowKeys][RowMotion.kt]]) |
+| what a bar shows while it goes, once its value is null      | =lastShown(value)= ([[src:ui/home/LogSearch.kt::internal fun <T : Any> lastShown][LogSearch.kt]])                                          |
+| a widget that was removed                                   | =Modifier.leaving(onGone)= (=ui/widgets/HostedWidgets.kt=)                              |
+| a card whose content changes                                | =Modifier.fadesInOnChange(key)= (=ui/widgets/ScriptWidgets.kt=)                         |
+| Settings fading while home shows through it                 | =PeekFade= (=ui/settings/SettingsPeek.kt=)                                              |
+
+These helpers keep two rules, and one of your own keeps them too. A value that animates is read
+while drawing or laying out (in =graphicsLayer= or =drawBehind=), so each frame redraws that part and
+nothing else. And where a first frame at the start value would show, the helper checks
+=ValueAnimator.areAnimatorsEnabled()= and shows the end at once.
+
 *** Performance idioms you'll see
 
 - =remember(configVersion) { config[Keys.X] }=: read a setting once per settings change, not
