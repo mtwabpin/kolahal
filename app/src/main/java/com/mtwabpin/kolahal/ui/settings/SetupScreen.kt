@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -7,10 +7,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,9 +38,11 @@ import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widenIn
 
 /**
  * The setup checklist (`setup`, or Settings → Setup checklist).
@@ -92,8 +90,8 @@ fun SetupScreen(vm: TerminalViewModel) {
                     {
                         AnimatedVisibility(
                             fixShown,
-                            enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec()),
-                            exit = fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec()),
+                            enter = widenIn(),
+                            exit = narrowOut(),
                         ) {
                             FilledTonalButton(
                                 shapes = ButtonDefaults.shapes(),

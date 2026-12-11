@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -53,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.ui.narrowOut
+import com.mtwabpin.kolahal.ui.widenIn
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -403,14 +403,13 @@ private fun NextChange(next: Todo?, modifier: Modifier = Modifier, content: @Com
 /** Undo for [undo] ([UndoText]), which fades in as it comes and out as it goes, the line making room. */
 @Composable
 private fun RowScope.FadingUndo(undo: Todo?, role: Color, onTap: ((WidgetTap) -> Unit)?) {
-    val motion = MaterialTheme.motionScheme
     // The todo Undo was for, kept while it fades out.
     var last by remember { mutableStateOf(undo) }
     if (undo != null && undo != last) last = undo
     AnimatedVisibility(
         undo != null,
-        enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec()),
-        exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec()),
+        enter = widenIn(),
+        exit = narrowOut(quickFade = true),
     ) {
         last?.let { UndoText(it, role, onTap, Modifier.padding(end = 12.dp)) }
     }

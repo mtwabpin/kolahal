@@ -8,10 +8,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -91,6 +93,27 @@ internal fun OpenIn(visible: Boolean, modifier: Modifier = Modifier, content: @C
         enter = openIn(Alignment.Bottom, quick = false),
         exit = closeOut(Alignment.Bottom, quick = false),
     ) { content() }
+}
+
+/**
+ * A button or word that comes in beside others in a row (Back and Skip, Undo): it fades in as its room
+ * opens, so what is beside it moves along, in the theme's default motion.
+ */
+@Composable
+internal fun widenIn(): EnterTransition {
+    val motion = MaterialTheme.motionScheme
+    return fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
+}
+
+/**
+ * The reverse of [widenIn]: it fades out as its room closes. [quickFade] fades it on the theme's fast
+ * effects spec, while its room closes at the default speed.
+ */
+@Composable
+internal fun narrowOut(quickFade: Boolean = false): ExitTransition {
+    val motion = MaterialTheme.motionScheme
+    return if (quickFade) fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec())
+    else fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec())
 }
 
 /**

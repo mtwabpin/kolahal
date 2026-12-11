@@ -1,13 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,12 +75,14 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.settings.StatusDot
 import com.mtwabpin.kolahal.ui.settings.ThemeSwatches
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widenIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -139,9 +139,8 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                     start = {
                         // Back, then Skip beside it; on the first page Skip has Back's place. No Skip on the last.
                         // Each fades and opens or closes its room as the page changes.
-                        val motion = MaterialTheme.motionScheme
-                        val enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
-                        val exit = fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec())
+                        val enter = widenIn()
+                        val exit = narrowOut()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AnimatedVisibility(pager.currentPage > 0, enter = enter, exit = exit) {
                                 TextButton(

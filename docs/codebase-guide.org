@@ -832,6 +832,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | a picture that comes after its place is drawn               | =Modifier.arrival(here)=                                                                |
 | an icon or button that comes and goes where it stands       | =PopIn=, or =popInSlot= in a text field's slot ([[src:ui/AppearMotion.kt::internal fun PopIn][AppearMotion.kt]])                    |
 | a floating button, or an icon that grows from nothing       | =growIn()= and =shrinkAway()=, from a corner if given (=TransformOrigin=)               |
+| a button or word that comes and goes beside others in a row | =widenIn()= and =narrowOut()= (=quickFade= for a fast fade)                             |
 | a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=: =openIn(Alignment.Bottom, quick = false)=, default specs     |
 | a list whose rows wait for a read                           | =rememberReveal(ready)=                                                                 |
 | one line of text that changes (a count, a button's words)   | =FadeText=                                                                              |
