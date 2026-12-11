@@ -6,7 +6,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -31,9 +31,8 @@
 -- found it (kept for the page, which asks nothing for it). A tap on one shows its last 12 releases,
 -- read from its release feed on github.com once a tap; Open on GitHub and Stop watching are in a
 -- row's menu (a long-press). Add a repository watches another, and Check now checks them all as
--- releases does. Pages are in Lab (Plugin pages on Settings' Lab page): gui releases opens it. A
--- typed command writes to the log, as releases does without pages: releases list and releases repo
--- write the same there.
+-- releases does. The page opens with gui releases. A typed command writes to the log, as releases
+-- does where no page opens: releases list and releases repo write the same there.
 
 local DEFAULT_REPOS = { "mtwabpin/kolahal", "neovim/neovim", "termux/termux-app" }
 
