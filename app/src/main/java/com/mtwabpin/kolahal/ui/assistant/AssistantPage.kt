@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +71,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -291,16 +289,6 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         item(key = "end") {
                             // The wait opens and fades in under the question, and closes as the answer comes.
                             androidx.compose.animation.AnimatedVisibility(visible = session.busy, enter = openIn(), exit = closeOut(), label = "waiting") {
-                                // A list keeps its first item in place, so at the end of a long thread the wait would open
-                                // below the edge. Until it is open, each frame's layout puts the end in view again, unless
-                                // a scroll is going on (the one to the end, or a finger's).
-                                LaunchedEffect(Unit) {
-                                    while (transition.targetState == EnterExitState.Visible && transition.currentState != EnterExitState.Visible) {
-                                        withFrameNanos {
-                                            if (!list.isScrollInProgress) list.requestScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-                                        }
-                                    }
-                                }
                                 Column(
                                     Modifier.fillMaxWidth().testTag("assistant-busy"),
                                     horizontalAlignment = Alignment.CenterHorizontally,

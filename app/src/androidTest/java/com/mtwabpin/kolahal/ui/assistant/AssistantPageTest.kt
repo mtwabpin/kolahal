@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 01:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -70,7 +70,6 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
-import com.mtwabpin.kolahal.withAnimations
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -626,44 +625,6 @@ class AssistantPageTest {
         compose.waitFor("the list stays") { compose.onAllNodesWithTag("conversation $id").fetchSemanticsNodes().isEmpty() }
         compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
         compose.onNodeWithText("Tell me everything").assertIsDisplayed()
-    }
-
-    /**
-     * With animations on, a question asked at the end of a thread longer than the page: the wait opens
-     * whole at the bottom of the thread, and Scroll to the end doesn't show over it.
-     */
-    @Test
-    fun theWaitOpensInViewAtTheEndOfALongThread() = withAnimations {
-        config.set(Keys.ASSISTANT_RICH, "off")
-        val long = (1..120).joinToString("\n") { "Line $it of the answer" }
-        val gate = CountDownLatch(1)
-        val asker = FakeAsker({ long }, {
-            gate.await(20, TimeUnit.SECONDS)
-            "Nothing more"
-        })
-        show(asker)
-        try {
-            ask("Tell me everything")
-            waitIdle(asker, 1)
-            compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
-            compose.onNodeWithContentDescription("Scroll to the end").performClick()
-            compose.waitFor("not at the end") { compose.onAllNodesWithContentDescription("Scroll to the end").fetchSemanticsNodes().isEmpty() }
-
-            ask("And then?")
-            compose.waitFor("not asked") { asker.asked.size == 2 }
-            compose.waitForText("Waiting for Claude", ms = 10_000)
-            compose.waitForIdle()
-            val wait = compose.onNodeWithTag("assistant-busy").fetchSemanticsNode().boundsInRoot
-            val shown = thread.fetchSemanticsNode().boundsInRoot
-            assertTrue("the wait ends at ${wait.bottom}, the thread at ${shown.bottom}", wait.bottom <= shown.bottom + 1f)
-            assertTrue(
-                "Scroll to the end shows",
-                compose.onAllNodesWithContentDescription("Scroll to the end").fetchSemanticsNodes().isEmpty(),
-            )
-        } finally {
-            gate.countDown()
-        }
-        waitIdle(asker, 2)
     }
 
     /**
