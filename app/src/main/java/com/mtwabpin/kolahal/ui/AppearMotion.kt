@@ -34,13 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
  */
 @Composable
 internal fun PopIn(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val motion = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible,
-        modifier,
-        enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f),
-        exit = fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultEffectsSpec(), targetScale = 0.6f),
-    ) { content() }
+    AnimatedVisibility(visible, modifier, enter = popIn(), exit = popOut()) { content() }
 }
 
 /**
@@ -48,14 +42,21 @@ internal fun PopIn(visible: Boolean, modifier: Modifier = Modifier, content: @Co
  * while it shows and while it goes, and null once it is gone, so the field lays out as without it.
  */
 @Composable
-internal fun popInSlot(visible: Boolean, content: @Composable () -> Unit): (@Composable () -> Unit)? {
+internal fun popInSlot(visible: Boolean, content: @Composable () -> Unit): (@Composable () -> Unit)? =
+    slot(visible, popIn(), popOut(), content)
+
+/** [PopIn]'s way in: it fades in and grows from 0.6 of its size. */
+@Composable
+private fun popIn(): EnterTransition {
     val motion = MaterialTheme.motionScheme
-    return slot(
-        visible,
-        fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f),
-        fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultEffectsSpec(), targetScale = 0.6f),
-        content,
-    )
+    return fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f)
+}
+
+/** [PopIn]'s way out: it fades out and shrinks to 0.6 of its size. */
+@Composable
+private fun popOut(): ExitTransition {
+    val motion = MaterialTheme.motionScheme
+    return fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultEffectsSpec(), targetScale = 0.6f)
 }
 
 /** A slot's content that comes and goes as [OpenIn] does (a text field's error line), as [popInSlot] says. */
