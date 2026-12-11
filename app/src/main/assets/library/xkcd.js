@@ -6,7 +6,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -39,7 +39,7 @@ const started = event && event.name;
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = started === "widget";
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
@@ -67,10 +67,10 @@ async function comic(num) {
 
 // The comic's page: the whole comic, its title text, links to it and to its explanation, and
 // buttons to the comic before, a random one and the one after. #404 doesn't exist, so the buttons
-// step over it. Returns false where no page opens.
+// step over it. The texts go whole: the page cuts each where its field ends. Returns false where no
+// page opens.
 function showPage(c, link, name) {
   const date = `${c.year}-${String(c.month).padStart(2, "0")}-${String(c.day).padStart(2, "0")}`;
-  const cut = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
   const alt = String(c.alt || c.transcript || name).trim() || name;
   const step = (n) => (n === 404 ? n + Math.sign(n - c.num) : n);
   const cards = [];
@@ -78,11 +78,11 @@ function showPage(c, link, name) {
     cards.push({
       kind: "image", size: "4x4", fit: "fit",
       image: String(c.img).replace(/^http:/, "https:"),
-      alt: cut(alt, 200),
-      caption: cut(`#${c.num} ${name}`, 60),
+      alt,
+      caption: `#${c.num} ${name}`,
     });
   }
-  if (c.alt) cards.push({ kind: "text", size: "4x2", text: cut(String(c.alt), 500), caption: date });
+  if (c.alt) cards.push({ kind: "text", size: "4x2", text: String(c.alt), caption: date });
   cards.push({
     kind: "list", size: "4x2",
     items: [
@@ -95,7 +95,7 @@ function showPage(c, link, name) {
   buttons.push({ label: "Random", icon: "shuffle", args: "comic random" });
   const latest = newest();
   if (!latest || c.num < latest) buttons.push({ label: "Next", icon: "chevron_right", args: `comic ${step(c.num + 1)}` });
-  return page.show({ title: "xkcd", subtitle: cut(`#${c.num} ${name}, ${date}`, 80), cards, buttons });
+  return page.show({ title: "xkcd", subtitle: `#${c.num} ${name}, ${date}`, cards, buttons });
 }
 
 let c;
@@ -129,7 +129,7 @@ if (forPage && (started == null || started === "action" || started === "page") &
 // Its widget, for the latest comic (no arguments): the whole comic, with its number and title under
 // it. Home fetches the picture itself, and only over https. The comic's own words are what a screen
 // reader says. A long-press shows Read here, which opens its page.
-if (typeof widget !== "undefined" && arg === "" && !forPage && c.img) {
+if (arg === "" && !forPage && c.img) {
   widget.show({
     icon: "book",
     image: String(c.img).replace(/^http:/, "https:"),
