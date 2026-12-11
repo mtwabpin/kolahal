@@ -7,7 +7,7 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
@@ -35,8 +35,8 @@
 // first 3: the last 24 hours from the readings the plugin keeps (one in each run for its own coins,
 // at most one in 25 minutes, the last 48 of each coin), or 7 days. Refresh fetches the prices again,
 // and 7 days asks CoinGecko for each coin's week (coins/<id>/market_chart, one request per coin each
-// tap, 3 coins at most); 24 hours goes back to the kept readings. Pages are in Lab (Plugin pages on Settings' Lab
-// page). A typed command writes to the log: crypto coins writes the prices there.
+// tap, 3 coins at most); 24 hours goes back to the kept readings. A typed command writes to the
+// log: crypto coins writes the prices there.
 
 const list = (s) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map((w) => w.toLowerCase());
 const DEFAULT_IDS = list(options.coins).length > 0 ? list(options.coins) : ["bitcoin", "ethereum"];
