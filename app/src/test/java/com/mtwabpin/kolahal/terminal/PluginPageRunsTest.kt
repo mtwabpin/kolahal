@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:03]
+// LAST_UPDATED: [2026-12-12 Sat 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -289,6 +289,27 @@ class PluginPageRunsTest {
         val saved = PluginPageStack.saved(PluginPageStack.push(repo, "x").copy(page = list.page))
         val garbled = ArrayList(saved).apply { set(1, "not a page") }
         assertEquals(listOf("repo neovim"), PluginPageStack.restored(top, garbled).under.map { it.args })
+    }
+
+    /**
+     * The page that shows comes back after a restart for the widget whose tap opened it, and so do
+     * the pages under it: their taps' runs have that widget's options. One loading keeps nothing of
+     * its own, and words that can't be read give no page.
+     */
+    @Test
+    fun aPageKeepsItsWidgetAcrossARestart() {
+        val list = page("All", shownAt = 7_000L)
+        val repo = PluginPageStack.push(list, "repo neovim").copy(page = page("neovim").page, busy = false, shownAt = 8_000L)
+        val words = PluginPageStack.savedTop(repo)!!
+        val top = PluginPageStack.restoredTop(words, 8_000L)!!
+        assertEquals("2", top.widget)
+        val back = PluginPageStack.restored(top, PluginPageStack.saved(repo))
+        assertEquals(repo, back)
+        assertEquals(listOf("2"), back.under.map { it.widget })
+        assertNull(PluginPageStack.savedTop(PluginPageStack.push(repo, "release 1")))
+        assertNull(PluginPageStack.restoredTop(null, 0))
+        assertNull(PluginPageStack.restoredTop(words.copyOf().also { it[2] = "not a page" }, 0))
+        assertNull(PluginPageStack.restoredTop(words.copyOfRange(0, 3), 0))
     }
 
     /**

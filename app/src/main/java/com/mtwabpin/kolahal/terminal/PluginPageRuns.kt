@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:26]
+// LAST_UPDATED: [2026-12-12 Sat 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -379,7 +379,8 @@ class PluginPageRuns(
  * - [MAX_DEPTH] pages at most: a page opened from the last takes its place.
  * - A page opened from home (a widget's tap, `gui <plugin>`, the "is ready" line) starts again, with
  *   nothing under it: Back there leaves.
- * - The pages' window keeps the stack across a restart ([kept], [saved], [restored]).
+ * - The pages' window keeps the stack across a restart ([kept], [savedTop], [saved], [restoredTop],
+ *   [restored]).
  */
 internal object PluginPageStack {
     /** How many of a plugin's pages may lie one over another: the first, and three opened from it. */
@@ -415,6 +416,27 @@ internal object PluginPageStack {
         state == null -> null
         state.page != null -> state
         else -> pop(state)
+    }
+
+    /**
+     * The page [state] shows as words, for the pages' window to keep: its plugin, its args, its page
+     * ([PageJson]) and its widget ([PluginPageState.widget]), whose options its taps' runs have. Null
+     * while it loads ([kept] gives the page to keep). When it was shown and the pages under it are
+     * kept apart ([saved]).
+     */
+    fun savedTop(state: PluginPageState): Array<String>? {
+        val page = state.page ?: return null
+        return arrayOf(state.script, state.args, PageJson.encode(page), state.widget)
+    }
+
+    /**
+     * The page that [savedTop] wrote as [words], shown at [shownAt], with nothing under it yet
+     * ([restored]). Null when the words can't be read.
+     */
+    fun restoredTop(words: Array<String>?, shownAt: Long): PluginPageState? {
+        if (words == null || words.size != 4) return null
+        val page = PageJson.decode(words[2]) ?: return null
+        return PluginPageState(words[0], words[1], page, widget = words[3], shownAt = shownAt)
     }
 
     /**

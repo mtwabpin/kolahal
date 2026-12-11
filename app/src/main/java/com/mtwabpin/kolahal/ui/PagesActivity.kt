@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -219,12 +219,12 @@ class PagesActivity : WindowActivity() {
         outState.putString(KEY_THEME, vm.themeBuilderName.value)
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
-        // A plugin's page as it shows: its plugin, the run's words, the page and when it was shown, for
-        // its age, and the plugin's pages under it. One still loading gives way to the page under it, or
-        // isn't kept.
+        // A plugin's page as it shows: its plugin, the run's words, the page, the widget whose options
+        // its taps have, and when it was shown, for its age, and the plugin's pages under it. One still
+        // loading gives way to the page under it, or isn't kept.
         PluginPageStack.kept(vm.pluginPage.value)?.let { p ->
-            p.page?.let { page ->
-                outState.putStringArray(KEY_PLUGIN_PAGE, arrayOf(p.script, p.args, com.mtwabpin.kolahal.widgets.PageJson.encode(page)))
+            PluginPageStack.savedTop(p)?.let { top ->
+                outState.putStringArray(KEY_PLUGIN_PAGE, top)
                 outState.putLong(KEY_PLUGIN_PAGE_AT, p.shownAt)
                 outState.putStringArrayList(KEY_PLUGIN_PAGES_UNDER, PluginPageStack.saved(p))
             }
@@ -235,12 +235,10 @@ class PagesActivity : WindowActivity() {
     /** The pages kept by [onSaveInstanceState], when this process didn't have them any more. */
     private fun restore(state: Bundle) {
         val pages = state.getStringArrayList(KEY_PAGES) ?: return
-        // Without its page, a plugin page is left off the stack. Its plugin's pages under it come back with it.
-        val pluginPage = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
-            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let {
-                com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it, shownAt = state.getLong(KEY_PLUGIN_PAGE_AT, 0))
-            }
-        }?.let { PluginPageStack.restored(it, state.getStringArrayList(KEY_PLUGIN_PAGES_UNDER)) }
+        // Without its page, a plugin page is left off the stack. Its plugin's pages under it come back
+        // with it, for its widget too.
+        val pluginPage = PluginPageStack.restoredTop(state.getStringArray(KEY_PLUGIN_PAGE), state.getLong(KEY_PLUGIN_PAGE_AT, 0))
+            ?.let { PluginPageStack.restored(it, state.getStringArrayList(KEY_PLUGIN_PAGES_UNDER)) }
         if (!vm.restorePages(pages, pluginPage)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
         vm.themeBuilderName.value = state.getString(KEY_THEME)
