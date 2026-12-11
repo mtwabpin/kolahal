@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +53,11 @@ import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.PageWay
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.reference.ReferencePage
 import com.mtwabpin.kolahal.ui.reference.ReferenceState
+import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -123,7 +129,7 @@ fun ScriptEditor(
     // The reference reopens where it was: its search, tab, group and scroll, for this script.
     val reference = remember(script.id) { ReferenceState() }
     var runWithOpen by remember { mutableStateOf(false) }
-    // The last run's lines. They stay under the code until closed or until the next run.
+    // The last run's lines. They stay under the code until closed or until the next run's lines come.
     var output by remember(script.id) {
         mutableStateOf<List<com.mtwabpin.kolahal.data.LogEntry>?>(
             null
@@ -244,7 +250,6 @@ fun ScriptEditor(
         val text = state.value.text
         runSince = System.currentTimeMillis()
         runWithHint = args.isEmpty() && event == null && EditorLogic.offersRunWith(text)
-        output = null
         val saving = EditorMessage("Saving…", EditorMessage.Kind.BUSY)
         state.message = saving
         scope.launch {
@@ -367,7 +372,13 @@ fun ScriptEditor(
                     longClickLabel = "Run with…",
                 ) { run() },
                 belowCode = { maxHeight ->
-                    output?.let { lines -> RunOutput(lines, maxHeight) { output = null } }
+                    // The output opens under the code and closes back down; a new run's lines take the old ones' place.
+                    AnimatedContent(
+                        targetState = output,
+                        contentKey = { it != null },
+                        transitionSpec = fadeSwap(),
+                        label = "run output",
+                    ) { lines -> if (lines != null) RunOutput(lines, maxHeight) { output = null } }
                 },
                 hint = {
                     if (inlineDoc != null) {

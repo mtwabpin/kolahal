@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,16 +21,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -36,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,17 +91,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.ui.closeOut
+import com.mtwabpin.kolahal.ui.fadeSwap
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
+import kotlin.math.floor
+import kotlin.math.round
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.floor
-import kotlin.math.round
-import kotlin.time.Duration.Companion.milliseconds
 
 /** When a text is longer than this (about 550 lines), only the lines around the view are colored. */
 private const val WINDOW_FROM = 20_000
@@ -685,38 +692,43 @@ internal fun CodeEditor(
             }
         }
         belowCode(with(density) { (viewportHeight * 0.4f).toDp() })
-        val shown = state.message
-        if (shown != null) {
-            Text(
-                shown.text,
-                style = Term.phoneText.copy(
-                    color = when (shown.kind) {
-                        EditorMessage.Kind.OK -> Term.prompt
-                        EditorMessage.Kind.ERROR -> Term.error
-                        EditorMessage.Kind.BUSY -> Term.fg
-                        EditorMessage.Kind.INFO -> Term.dim
-                        EditorMessage.Kind.NOTE -> Term.info
-                    },
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Term.surface)
-                    // Tap a message with an action to do it, or one with a failing line to go there.
-                    // Tap any other message to dismiss it.
-                    .clickable {
-                        when {
-                            shown.action != null -> shown.action.invoke()
-                            shown.line != null -> gotoLine(shown.line)
-                            else -> state.message = null
+        // A message eases in and out under the code, and cross-fades with the hint it takes the place of.
+        AnimatedContent(
+            targetState = state.message,
+            contentKey = { it != null },
+            transitionSpec = fadeSwap(),
+            label = "editor message",
+        ) { shown ->
+            if (shown != null) {
+                Text(
+                    shown.text,
+                    style = Term.phoneText.copy(
+                        color = when (shown.kind) {
+                            EditorMessage.Kind.OK -> Term.prompt
+                            EditorMessage.Kind.ERROR -> Term.error
+                            EditorMessage.Kind.BUSY -> Term.fg
+                            EditorMessage.Kind.INFO -> Term.dim
+                            EditorMessage.Kind.NOTE -> Term.info
+                        },
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Term.surface)
+                        // Tap a message with an action to do it, or one with a failing line to go there.
+                        // Tap any other message to dismiss it.
+                        .clickable {
+                            when {
+                                shown.action != null -> shown.action.invoke()
+                                shown.line != null -> gotoLine(shown.line)
+                                else -> state.message = null
+                            }
                         }
-                    }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("message"),
-            )
-        } else {
-            hint()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("message"),
+                )
+            } else Column { hint() }
         }
         // At the bottom, right above the completions and the symbol bar: the arrows are under the thumb.
         if (state.findOpen) {
