@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -250,21 +250,25 @@ private fun RowList(
         val picture = pictures?.takeIf { rows.any { it.image != null } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
+        // Each row by its words, so rows that come, go or move slide to their places.
+        val keys = rowKeys(rows.map { it.title })
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
             rows.forEachIndexed { i, row ->
-                key(i) {
-                    ListRow(
-                        row,
-                        rowHeight,
-                        details,
-                        segmentShape(i, shown),
-                        onTap,
-                        bars,
-                        ends,
-                        role,
-                        badge.takeIf { i == 0 },
-                        picture
-                    )
+                key(keys[i]) {
+                    MovingRow() {
+                        ListRow(
+                            row,
+                            rowHeight,
+                            details,
+                            segmentShape(i, shown),
+                            onTap,
+                            bars,
+                            ends,
+                            role,
+                            badge.takeIf { i == 0 },
+                            picture
+                        )
+                    }
                 }
             }
             if (WidgetWords.showsMore(items.size, shown, heightDp, rowDp, MORE_DP, ROW_GAP_DP)) {

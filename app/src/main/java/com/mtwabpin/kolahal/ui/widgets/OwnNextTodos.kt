@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-11 Fri 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -190,9 +190,11 @@ private fun NextTall(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap) -
             val rowDp = OwnDesigns.followHeightDp(shown, room, lineDp, more > 0)
             Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
                 rows.take(shown).forEachIndexed { i, todo ->
-                    key(todo.id) { FollowRow(todo, rowDp.dp, segmentShape(i, shown), role, onTap) }
+                    key(todo.id) {
+                        MovingRow() { FollowRow(todo, rowDp.dp, segmentShape(i, shown), role, onTap) }
+                    }
                 }
-                NextFoot(null, more, role, onTap, Modifier.height(OwnDesigns.FOOT_DP.dp))
+                NextFoot(null, more, role, onTap, Modifier.moving().height(OwnDesigns.FOOT_DP.dp))
             }
         }
     }

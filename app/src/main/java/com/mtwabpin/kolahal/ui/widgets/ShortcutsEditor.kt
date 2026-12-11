@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 17:57]
+// LAST_UPDATED: [2026-12-11 Fri 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,6 +25,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -114,16 +115,22 @@ internal fun ShortcutsEditor(vm: TerminalViewModel, onDismiss: () -> Unit) {
             color = muted,
             modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
         )
+        // Each row by its shortcut, so a shortcut moved or removed slides the rows to their places.
+        val keys = rowKeys(list)
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             list.forEachIndexed { i, s ->
-                ShortcutRow(
-                    shortcut = s,
-                    index = i,
-                    count = list.size,
-                    onEdit = { editing = i },
-                    onMove = { direction -> vm.saveShortcuts(Shortcuts.moved(list, i, direction)) },
-                    onRemove = { vm.saveShortcuts(Shortcuts.without(list, i)) },
-                )
+                key(keys[i]) {
+                    MovingRow() {
+                        ShortcutRow(
+                            shortcut = s,
+                            index = i,
+                            count = list.size,
+                            onEdit = { editing = i },
+                            onMove = { direction -> vm.saveShortcuts(Shortcuts.moved(list, i, direction)) },
+                            onRemove = { vm.saveShortcuts(Shortcuts.without(list, i)) },
+                        )
+                    }
+                }
             }
         }
         // Until the list is read, nothing can be added: a list saved now would replace the stored one.

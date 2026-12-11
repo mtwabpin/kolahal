@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -188,24 +188,29 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                 val lines = day.lines.take(left)
                 left -= lines.size
                 usedDp += headedDp + (lines.size - 1) * rowDp + lines.size * gapDp
-                key(d) {
+                // Each day by its name and each event by its title and start, so events that come,
+                // go or move slide to their places.
+                val keys = rowKeys(lines.map { it.event.title to it.event.starts })
+                key(day.label) {
                     lines.forEachIndexed { i, line ->
                         val back = tile?.let { it to segmentShape(n, shown) }
                         n++
-                        key(i) {
-                            if (i == 0) AgendaRow(
-                                line,
-                                headedDp.dp,
-                                places,
-                                narrow,
-                                timeWidth,
-                                onTap,
-                                back
-                            ) {
-                                // The badge is at the end of the first day's heading.
-                                BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
+                        key(keys[i]) {
+                            MovingRow() {
+                                if (i == 0) AgendaRow(
+                                    line,
+                                    headedDp.dp,
+                                    places,
+                                    narrow,
+                                    timeWidth,
+                                    onTap,
+                                    back
+                                ) {
+                                    // The badge is at the end of the first day's heading.
+                                    BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
+                                }
+                                else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap, back)
                             }
-                            else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap, back)
                         }
                     }
                 }
@@ -621,11 +626,13 @@ private fun DatedRows(
         )
     val timeStyle = (if (bold) type.titleSmall else type.labelLarge).asValue()
     Column(modifier, verticalArrangement = Arrangement.Center) {
+        val keys = rowKeys(lines.take(count).map { it.line.event.title to it.line.event.starts })
         lines.take(count).forEachIndexed { i, d ->
-            key(i) {
+            key(keys[i]) {
                 val ink = if (d.today) looks.content else looks.muted
                 Row(
                     Modifier
+                        .moving()
                         .fillMaxWidth()
                         .height(DATED_ROW_DP.dp)
                         .clip(RoundedCornerShape(8.dp))
@@ -744,14 +751,15 @@ private fun SplitAgenda(
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(gap)
             ) {
-                for (i in 0 until count) key(i) {
+                val keys = rowKeys((0 until count).map { i -> lines.getOrNull(i)?.let { it.line.event.title to it.line.event.starts } })
+                for (i in 0 until count) key(keys[i]) {
                     val shape = SplitCorners.tile(
                         topStart = false,
                         topEnd = i == 0,
                         bottomEnd = i == count - 1,
                         bottomStart = false
                     )
-                    SplitEvent(lines.getOrNull(i), shape, looks, onTap, Modifier.weight(1f))
+                    SplitEvent(lines.getOrNull(i), shape, looks, onTap, Modifier.moving().weight(1f))
                 }
             }
         }
@@ -785,7 +793,8 @@ private fun SplitAgenda(
                     Row(verticalAlignment = Alignment.CenterVertically) { date() }
                 }
             }
-            for (i in 0 until count) key(i) {
+            val keys = rowKeys((0 until count).map { i -> lines.getOrNull(i)?.let { it.line.event.title to it.line.event.starts } })
+            for (i in 0 until count) key(keys[i]) {
                 val shape = SplitCorners.tile(
                     topStart = false,
                     topEnd = false,
@@ -797,7 +806,9 @@ private fun SplitAgenda(
                     shape,
                     looks,
                     onTap,
-                    Modifier.weight(1f),
+                    Modifier
+                        .moving()
+                        .weight(1f),
                     dayAtEnd = false
                 )
             }

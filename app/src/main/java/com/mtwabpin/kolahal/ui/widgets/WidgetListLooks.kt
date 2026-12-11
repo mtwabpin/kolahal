@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 15:26]
+// LAST_UPDATED: [2026-12-11 Fri 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -251,10 +251,12 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             }
             if (first != null) Spacer(Modifier.weight(1f))
             val divider = MaterialTheme.colorScheme.outlineVariant
+            val keys = rowKeys(shown.map { it.title })
             shown.forEachIndexed { i, row ->
-                key(i) {
+                key(keys[i]) {
                     Row(
                         Modifier
+                            .moving()
                             .fillMaxWidth()
                             .height(BOLD_LINE)
                             .drawBehind {
@@ -648,13 +650,15 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 .padding(horizontal = 16.dp)
                         )
                     }
+                    val keys = rowKeys(items.take(fit).map { it.title })
                     items.take(fit).forEachIndexed { i, row ->
-                        key(i) {
+                        key(keys[i]) {
                             val at = count - fit + i
                             Tile(
                                 SplitCorners.inColumn(at, count),
                                 c.tile,
                                 Modifier
+                                    .moving()
                                     .fillMaxWidth()
                                     .weight(1f),
                                 press = rowPress(row, onTap)
@@ -769,12 +773,14 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 .fillMaxHeight(),
                             verticalArrangement = Arrangement.spacedBy(gap)
                         ) {
+                            val keys = rowKeys(items.take(fit).map { it.title })
                             items.take(fit).forEachIndexed { i, row ->
-                                key(i) {
+                                key(keys[i]) {
                                     Tile(
                                         SplitCorners.tile(false, i == 0, i == fit - 1, false),
                                         c.tile,
                                         Modifier
+                                            .moving()
                                             .fillMaxWidth()
                                             .weight(1f),
                                         press = rowPress(row, onTap)
@@ -831,12 +837,14 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(gap)
                     ) {
+                        val keys = rowKeys(items.take(fit).map { it.title })
                         items.take(fit).forEachIndexed { i, row ->
-                            key(i) {
+                            key(keys[i]) {
                                 Tile(
                                     SplitCorners.inColumn(i, fit),
                                     c.tile,
                                     Modifier
+                                        .moving()
                                         .fillMaxWidth()
                                         .weight(1f),
                                     press = rowPress(row, onTap)
@@ -996,10 +1004,12 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 }
             }
             Column(if (spread) Modifier.fillMaxWidth().requiredHeight(slot * fit) else Modifier) {
+                val keys = rowKeys(items.take(fit).map { it.title })
                 items.take(fit).forEachIndexed { i, row ->
-                    key(i) {
+                    key(keys[i]) {
                         Row(
                             Modifier
+                                .moving()
                                 .fillMaxWidth()
                                 .height(slot)
                                 .then(rowPress(row, onTap)),
