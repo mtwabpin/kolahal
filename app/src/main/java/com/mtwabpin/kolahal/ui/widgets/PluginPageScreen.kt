@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
 import com.mtwabpin.kolahal.widgets.WidgetLayout
+import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -72,8 +73,9 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
  * - The top bar has Back, the page's title and its subtitle.
  * - The cards, top to bottom at the page's width, each as tall as its size makes it on the widgets
- *   page, in the Plain look. A tap on one with an action, or on a row or a button inside it, runs the
- *   plugin again ([TerminalViewModel.pluginPageTap]).
+ *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
+ *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
+ *   button inside it, runs the plugin again ([TerminalViewModel.pluginPageTap]).
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
  *   one width. One with a form opens its sheet over the page ([FormHost]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
@@ -143,8 +145,13 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
     val zone = remember { ZoneId.systemDefault() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
-        // Pictures are fetched as on the widgets page, from the hosts the plugin may reach.
-        CompositionLocalProvider(LocalWidgetsShown provides true, LocalPictureScript provides state.script) {
+        // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. A list
+        // draws every row ([LocalAllRows]).
+        CompositionLocalProvider(
+            LocalWidgetsShown provides true,
+            LocalPictureScript provides state.script,
+            LocalAllRows provides true,
+        ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -168,9 +175,13 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         val description = remember(spec, title) { WidgetWords.description(title, spec, now, zone, clock24) }
                         val tap = spec.base.tap
+                        val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
+                        val heightDp = if (spec is WidgetSpec.Rows) {
+                            pageListDp(spec, sizeDp, pageDp, WidgetSizes.heightDp(WidgetSize.S4X2, pageDp))
+                        } else sizeDp
                         WidgetCard(
                             title = title,
-                            height = WidgetSizes.heightDp(card.size, pageDp).dp,
+                            height = heightDp.dp,
                             spec = spec,
                             note = null,
                             description = description,

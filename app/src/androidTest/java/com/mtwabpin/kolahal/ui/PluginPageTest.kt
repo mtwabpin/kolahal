@@ -2,10 +2,15 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import android.app.Activity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +39,8 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
+import com.mtwabpin.kolahal.ui.widgets.pageCardTag
+import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.CoroutineStart
@@ -150,6 +157,32 @@ class PluginPageTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back closes the window") { pages.isDestroyed }
             assertNull(vm.page.value)
+        }
+    }
+
+    /**
+     * A list on a page shows every row it was given, more than its size holds on the widgets page
+     * (a 4x2 list shows two or three there): its card is as tall as they need, and the page scrolls.
+     */
+    @Test
+    fun aListOnAPageShowsEveryRow() {
+        script(
+            "pplist",
+            """
+            -- @command
+            -- @page
+            local items = {}
+            for i = 1, 12 do items[i] = { title = "Row " .. i, tap = { args = "row " .. i } } end
+            page.show{ title = "Rows", cards = { { kind = "list", size = "4x2", items = items } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui pplist")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Row 12", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
     }
 
