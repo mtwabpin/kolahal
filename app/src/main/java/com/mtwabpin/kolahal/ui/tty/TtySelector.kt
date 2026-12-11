@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -73,11 +73,11 @@ internal fun TtyRailLetters(
 
 /**
  * The app selector's handle at rest on the grid: `A`, a muted line [handlePx] tall, `Z`, in the
- * middle of the strip [stripHPx] tall. Fainter while the list is open ([faded]). The line is
+ * middle of the strip [stripHPx] tall, at [alpha] (fainter while the list is open). The line is
  * tagged `app-selector-handle`, as the GUI's.
  */
 @Composable
-internal fun TtyRailHandle(grid: TtyGrid, edge: SelectorEdge, handlePx: Float, faded: Boolean, stripHPx: Float) {
+internal fun TtyRailHandle(grid: TtyGrid, edge: SelectorEdge, handlePx: Float, alpha: () -> Float, stripHPx: Float) {
     val m = grid.metrics
     val density = LocalDensity.current
     val x = railX(edge, m.cellW, with(density) { STRIP.roundToPx() }, with(density) { FROM_EDGE.roundToPx() })
@@ -88,7 +88,7 @@ internal fun TtyRailHandle(grid: TtyGrid, edge: SelectorEdge, handlePx: Float, f
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = if (faded) 0.35f else 1f }
+            .graphicsLayer { this.alpha = alpha() }
             .drawBehind {
                 paintCells(grid, a.grid, x.toFloat(), (top - m.cellH).toFloat())
                 paintCells(grid, z.grid, x.toFloat(), (top + handlePx.roundToInt()).toFloat())

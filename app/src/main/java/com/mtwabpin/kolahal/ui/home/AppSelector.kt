@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -545,6 +546,8 @@ fun AppSelector(
             val aimStepPx = aimDp * pxPerDp
             val restPx = with(density) { LETTER_REST.toPx() }
             val open = state.mode != Mode.CLOSED
+            // The handle dims while the list is open and comes back as it closes, as home dims behind it.
+            val handleAlpha = animateFloatAsState(if (open) 0.35f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "handle")
 
             // While the selector is open, it has the screen: home dims behind it.
             val dimmed =
@@ -687,7 +690,7 @@ fun AppSelector(
                     }
                     if (showHandle && !letters && !touching) {
                         val handlePx = if (edgeBackGesture) zoneHPx else with(density) { 64.dp.toPx() }
-                        TtyRailHandle(tty, edge, handlePx, faded = open, stripHPx = stripHPx)
+                        TtyRailHandle(tty, edge, handlePx, alpha = { handleAlpha.value }, stripHPx = stripHPx)
                     }
                 }
                 // selector.letters: each letter sits in the middle of its stretch of the strip, nudged apart where
@@ -733,7 +736,7 @@ fun AppSelector(
                         modifier = Modifier
                             .align(edge.alignCenter)
                             .fromEdgePadding(edge, 3.dp)
-                            .graphicsLayer { alpha = if (open) 0.35f else 1f },
+                            .graphicsLayer { alpha = handleAlpha.value },
                     ) {
                         val small = text.copy(
                             color = Term.dim.copy(alpha = 0.45f),
