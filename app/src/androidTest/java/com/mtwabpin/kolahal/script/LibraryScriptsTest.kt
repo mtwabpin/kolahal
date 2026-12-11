@@ -852,8 +852,9 @@ class LibraryScriptsTest {
     }
 
     /**
-     * crypto with twenty coins in its option: the card's tap and its Charts open the page with
-     * "coins" alone, which reads the same option, so the card stays within a tap's 200 characters.
+     * crypto with twenty coins in its option: the card's tap opens the page with "coins" alone,
+     * which reads the same option, so the card stays within a tap's 200 characters. The tap is the
+     * one way in: the card has no menu.
      */
     @Test
     fun cryptoManyCoinsFillTheCard() {
@@ -867,7 +868,10 @@ class LibraryScriptsTest {
         )
         val card = shown() as Map<*, *>
         assertEquals(mapOf("args" to "coins", "page" to "plugin", "label" to "Open charts"), card["tap"])
-        assertEquals(listOf(mapOf("label" to "Charts", "args" to "coins")), card["menu"])
+        assertNull(card["menu"])
+        // A coin's row: its price at the end, the day's change under it in words.
+        val first = (card["items"] as List<*>)[0] as Map<*, *>
+        assertEquals(listOf("1.50", "+0.5%"), listOf(first["trailing"], StyledText.plain(first["detail"] as String)))
     }
 
     /**
