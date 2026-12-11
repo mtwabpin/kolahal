@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 21:13]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -75,7 +75,7 @@ object ApiDocs {
     /** What `page.show` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
     private val PAGE_SHOW =
         "Open this plugin's page in the pages' window (Lab: plugin pages), only in a run you started; true when it opens, " +
-                "false where none can (Lab off, its page switched off on its sheet, a command typed in the TTY style, a run another plugin started): then write to the log. " +
+                "false where none can (Lab off, its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
                 "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +

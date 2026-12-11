@@ -3813,8 +3813,9 @@ returns `false` and opens nothing, so write what the page shows to the log as we
 
 Opens the plugin's page, or changes the one that shows. Returns `true` when it opens, `false` where
 no page can open: Lab's plugin pages are off, its **Page** switch is off
-([widget and page](/scripting/overview/#widget-and-page)), the command was typed in the TTY
-style, or another plugin started the run with `launcher.run`. Then write to the log instead. Needs Kolahal 0.5.38.
+([widget and page](/scripting/overview/#widget-and-page)), the command was typed or a button
+under a line was tapped, or another plugin started the run with `launcher.run`. Then write to the
+log instead. Needs Kolahal 0.5.38.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -3823,10 +3824,10 @@ style, or another plugin started the run with `launcher.run`. Then write to the 
 | `cards` | a list of 1 to 8 cards | Needed. Top to bottom. Each is what [`widget.show`](#widgetshowdesc) takes, with its `kind`, and a `size`: `4x1`, `4x2` or `4x4`, all as wide as the page. Without a size, the kind's own 4-wide size, or `4x2`. |
 | `buttons` | a list of up to 3 `{ label, icon, args, form, danger }` | One row at the bottom, each the same size. `label` and `args` are needed. |
 
-- A page opens only from a run you started: a command you typed, a tap on its widget (its `tap`,
-  `menu` or a button), a button under one of its lines, the page's own buttons, or
-  `gui <plugin>`. Never on a timer or an event: there `page.show` is an error. A run another
-  plugin started gets `false`, as it looks like a command you typed.
+- A page opens only from `gui <plugin>`, a tap on its widget (its `tap`, `menu` or a button), or
+  the page's own buttons. A typed command writes to the log, in either home style: `page.show`
+  returns `false` there, and `gui <plugin>` opens the page. A button under one of its lines and a
+  run another plugin started write to the log too. On a timer or an event `page.show` is an error.
 - A tap on a page's button, or on a card, a row or a button inside a card that has `args`, runs the
   plugin again with them, and `event.name` is `"page"`. If that run calls `page.show`, the page
   changes in place; if not, it stays as it was. Back leaves the page. A `form` opens its sheet over
@@ -3837,8 +3838,7 @@ style, or another plugin started the run with `launcher.run`. Then write to the 
   the run ends ([Taps](#taps)).
 - A run that ends after you left Kolahal opens nothing: a line in the log says the page is ready,
   and a tap on it opens it.
-- A widget's page is drawn as the widgets page is, in either home style. A command typed in the TTY
-  style gets `false`, and the plugin writes its text in the log.
+- A widget's page is drawn as the widgets page is, in either home style.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

@@ -1,12 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import android.text.format.DateUtils
 import com.mtwabpin.kolahal.commands.CommandParsing
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -59,8 +57,8 @@ class ScriptCommands(
             fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
             return Unit
         }
-        // Typed in the TTY style, a plugin writes to the log: page.show opens nothing there.
-        ScriptScheduler.runNow(context, script, args, page = !HomeStyles.ttyNow(Config.get(context)))
+        // A typed command writes to the log in either style: page.show gets false. `gui <name>` opens the page.
+        ScriptScheduler.runNow(context, script, args)
         return Unit
     }
 

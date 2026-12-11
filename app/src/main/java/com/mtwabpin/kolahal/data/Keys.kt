@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -988,7 +988,7 @@ object Keys {
     val LAB_PLUGIN_PAGES = ConfigKey.Bool(
         "lab.plugin-pages",
         false,
-        "Plugins can open a page of cards and buttons when you run them, a widget's tap or 'gui <plugin>'.\nOff: page.show returns false and the plugin writes to the log"
+        "Plugins can open a page of cards and buttons from 'gui <plugin>' or a widget's tap. A typed command writes to the log.\nOff: page.show returns false and the plugin writes to the log"
     )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so

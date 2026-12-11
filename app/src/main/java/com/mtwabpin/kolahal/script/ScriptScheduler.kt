@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -185,7 +185,8 @@ object ScriptScheduler {
     /**
      * Runs [script] now, as a run you started. With [page], it may open the plugin's page
      * ([HostApi.pageShow]) when Lab's plugin pages are on: the caller says where the run comes from
-     * (a widget's tap, the page itself, `gui <plugin>`, or a command typed in the GUI style).
+     * (a widget's tap or menu, the page itself, or `gui <plugin>`). A typed command and a line's
+     * button in the log run without it, so the plugin writes to the log.
      */
     fun runNow(
         context: Context,

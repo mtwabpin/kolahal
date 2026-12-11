@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1093,8 +1093,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         val form = button?.form
         if (form != null) {
             val event = mapOf("name" to "action", "label" to label)
-            val page = !HomeStyles.ttyNow(config)
-            openForm(FormRequest(name, args, label, form, danger = button.danger, event = event, page = page)) {
+            // A line's button belongs to the log: its run writes there, and page.show gets false.
+            openForm(FormRequest(name, args, label, form, danger = button.danger, event = event)) {
                 io { logs.update(entry.id, entry.text, entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())) }
             }
             return
@@ -1124,9 +1124,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 context,
                 script,
                 args.split(Regex("\\s+")).filter { it.isNotEmpty() },
+                // A line's button belongs to the log: its run writes there, and page.show gets false.
                 mapOf("name" to "action", "label" to label),
-                // A line's button is a run you started; in the TTY style its plugin writes to the log.
-                page = !HomeStyles.ttyNow(config),
             )
         }
     }

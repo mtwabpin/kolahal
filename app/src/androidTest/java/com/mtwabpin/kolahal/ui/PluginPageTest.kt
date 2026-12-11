@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 21:13]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -48,7 +48,8 @@ import org.junit.runner.RunWith
 /**
  * A plugin's page (`page.show`, Lab's plugin pages), all of it real: the plugin runs in the `:script`
  * process, and its page opens in the pages' window. `gui <plugin>` opens it; a button on it runs the
- * plugin again, which changes the page in place; Back closes it. A run on a timer opens none.
+ * plugin again, which changes the page in place; Back closes it. A typed command writes to the log,
+ * and a run on a timer opens none.
  */
 @RunWith(AndroidJUnit4::class)
 class PluginPageTest {
@@ -143,6 +144,27 @@ class PluginPageTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back closes the window") { pages.isDestroyed }
             assertNull(vm.page.value)
+        }
+    }
+
+    /**
+     * A command typed at the prompt writes to the log, in the GUI style too: page.show returns false,
+     * and `gui <plugin>` is what opens the page.
+     */
+    @Test
+    fun aTypedCommandWritesToTheLog() {
+        script(
+            "pptyped",
+            "-- @command\n-- @page\nif not page.show{ title = 'Typed', cards = { { kind = 'stat', value = 1 } } } then log('pptyped: ' .. (args[1] or 'bare')) end",
+        )
+        val logs = LogRepository.get(context)
+        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
+        home { vm ->
+            vm.runCommand("pptyped")
+            waitUntil("the plugin writes to the log", 30_000) { logged("pptyped: bare") }
+            vm.runCommand("pptyped month")
+            waitUntil("a subcommand writes to the log too", 30_000) { logged("pptyped: month") }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
         }
     }
 

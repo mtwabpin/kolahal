@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -49,7 +49,7 @@ object Lab {
          */
         PLUGIN_PAGES(
             "Plugin pages",
-            "Plugins can open a page of cards and buttons when you run them",
+            "Plugins can open a page of cards and buttons from 'gui <name>' or their widget",
             Build.VERSION_CODES.P,
         ),
     }

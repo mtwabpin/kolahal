@@ -169,7 +169,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin source rm <name>` | remove a source you added; the plugins you installed from it stay |
 | `plugin new <name>[.lua\|.js] [lua\|js] [--cmd]` | create a plugin from a template and open the editor |
 | `plugin edit <name>` | open the plugin in the [editor](/scripting/editor/), a window of its own with its own card in Recents |
-| `plugin run <name> [<words>]` | run now; the words become its `args`, as when you run it by name |
+| `plugin run <name> [<words>]` | run now; the words become its `args`, as when you run it by name. It writes to the log: `gui <name>` opens a plugin's [page](/scripting/api/#pages) |
 | `plugin cat <name>` | print the code with line numbers (alias `show`) |
 | `plugin diff <name>` | compare your copy with the library version. Lines only in the library show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
 | `plugin every <name> <15m\|30m\|2h\|1d\|off>` | set an interval timer |

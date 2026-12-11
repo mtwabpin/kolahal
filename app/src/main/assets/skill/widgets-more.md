@@ -74,7 +74,7 @@ Kolahal's own names: sun, moon, cloud, rain, snow, storm, wind, fog, temp, drop,
 
 Only while the user has turned on Lab's Plugin pages; elsewhere `page.show` returns false and opens nothing, so log the same facts as well.
 
-- `page.show{ title, subtitle, cards, buttons }` (JS: `page.show({ … })`) opens the plugin's page in Kolahal's pages window, from a run the user started: a typed command, a widget's tap, menu or button, a button under a line, the page's own buttons, or `gui <name>`. On a timer or an event it is an error. A command typed in the TTY style, or a run another plugin started, gets false.
+- `page.show{ title, subtitle, cards, buttons }` (JS: `page.show({ … })`) opens the plugin's page in Kolahal's pages window, from `gui <name>`, a widget's tap, menu or button, or the page's own buttons. A typed command writes to the log: it gets false, as do a button under a line and a run another plugin started, and `gui <name>` opens the page. On a timer or an event it is an error.
 - `title` (needed, 40), `subtitle` (80), `cards`: 1 to 8, top to bottom, each a description as `widget.show` takes it, with its `kind` and a `size` of `4x1`, `4x2` or `4x4` (else the kind's 4-wide size); `buttons`: up to 3 `{ label, icon, args, form, danger }` in one row at the bottom, `label` and `args` needed. More is an error; the page is at most 64 KB.
 - A tap on a button, or on a card, row or button with `args`, runs the plugin with those `args` and `event.name` `"page"` (`event.label`); a `page.show` in that run changes the page in place, and none leaves it. Back leaves it. Keep state in `args` and `store`.
 - A widget tap with `page = "plugin"` (with `args`) opens the page at once, loading; its run fills it.

@@ -741,6 +741,9 @@ until you switch them off:
   When off, `gui <name>` doesn't offer or open it, and `page.show` returns false, so the plugin writes
   to the log. A widget's button with `page = "plugin"` only runs it.
 
+A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
+writes to the log, in either home style.
+
 In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
 through an update of the plugin, and a backup and `plugin export` keep them.
 
