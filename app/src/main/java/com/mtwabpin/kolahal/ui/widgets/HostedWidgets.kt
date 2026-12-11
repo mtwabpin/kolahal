@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-11 Fri 20:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -531,7 +531,7 @@ private fun WidgetPanelContent(
             },
     ) {
         val leaving = rememberLeaving(location, panel, widgets.widgets.value)
-        if (panel.size == 0) {
+        if (panel.size == 0 && leaving.fading.isEmpty()) {
             if (!backdrop) EmptyWidgetsPage(onAdd, onRemove = onRemove)
             return@Column
         }

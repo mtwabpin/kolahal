@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-11 Fri 20:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -158,6 +158,7 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  * - The chosen widget is scrolled into view when it is chosen, when the screen comes back to it, and
  *   each time it moves or changes size.
  * - After a handle drag, [onArranged] gets the widgets as they were before, for Undo ([ArrangeUndo]).
+ * - [leaving] are the widgets removed from the page a moment ago ([rememberLeaving]), drawn fading out.
  * - A widget that moves (Close gaps, Undo, Move up, one pushed by another's handle or by a held one)
  *   slides from where it was to its new place, across columns too ([moving]). The one whose handle is
  *   held keeps its place under the finger. One removed fades out where it was ([leaving]). The widget
@@ -194,6 +195,7 @@ internal fun ArrangedPage(
     movesOf: (PlacedWidget) -> List<PageMove> = { emptyList() },
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
     settling: String? = null,
+    leaving: LeavingWidgets = LeavingWidgets(),
 ) {
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -312,8 +314,6 @@ internal fun ArrangedPage(
     val corners = rememberCardCorners()
     // The cards that are one shape (Shape in a square box), by key, as each card tells: their outline keeps 28 dp.
     val oneShape = remember { mutableStateMapOf<String, Boolean>() }
-    // A widget removed here fades out where it was.
-    val leaving = rememberLeaving(location, panel, all)
     Box(
         Modifier
             .fillMaxWidth()

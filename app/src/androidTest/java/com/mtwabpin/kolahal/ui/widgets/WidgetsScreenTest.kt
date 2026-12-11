@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-11 Fri 20:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1347,9 +1347,11 @@ class WidgetsScreenTest {
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         assertNull(t.get(w.key))
-        card(label).assertExists()
+        // Its name is gone with it: any card on the page.
+        val cards = SemanticsMatcher("a card") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("change ") == true }
+        assertEquals(1, compose.onAllNodes(cards).fetchSemanticsNodes().size)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        card(label).assertDoesNotExist()
+        assertEquals(0, compose.onAllNodes(cards).fetchSemanticsNodes().size)
     }
 }

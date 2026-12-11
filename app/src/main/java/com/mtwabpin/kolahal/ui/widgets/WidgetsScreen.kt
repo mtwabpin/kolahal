@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-11 Fri 20:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -342,6 +342,8 @@ fun WidgetsScreen(
         )
     }
     val pending = remember(all) { WidgetOrder.sorted(all.filter { it.pending }) }
+    // A widget removed from the page fades out where it was, also the page's last one.
+    val goneWidgets = rememberLeaving(location, panel, all)
     // Each label needs a binder call and a load from the other app, so they load off the main thread
     // ([WidgetHost.label]), again only when widgets are added or removed, not on every resize step.
     // Until then, the labels loaded before, or the provider's last part.
@@ -844,7 +846,7 @@ fun WidgetsScreen(
                     },
                 ) {
                     // While a widget is held, also on an empty page: it may land there.
-                    if (panel.isNotEmpty() || dragged != null) Column(
+                    if (panel.isNotEmpty() || dragged != null || goneWidgets.fading.isNotEmpty()) Column(
                         with(insets) {
                             Modifier
                                 .fillMaxSize()
@@ -883,6 +885,7 @@ fun WidgetsScreen(
                             movesOf = { movesOf(it) },
                             onArranged = { change, key, before -> arranged(change, key, before) },
                             settling = settling?.takeIf { it.settleAt != null }?.key,
+                            leaving = goneWidgets,
                         )
                     }
                     // Home's strip, while home's page zooms into the frame or back: it fades as the frame comes.
