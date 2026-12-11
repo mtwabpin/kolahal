@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,6 +40,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   -- @requires <x.y.z>   — the oldest Kolahal it works with; older versions don't import it
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
+ *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
  */
 object ScriptMeta {
     /**
@@ -461,6 +462,14 @@ object ScriptMeta {
         val kind = WidgetKind.named(words.firstOrNull()) ?: return null
         return Widget(kind, WidgetSize.named(words.getOrNull(1)) ?: kind.size)
     }
+
+    private val pageLine = Regex("""^\s*(--|//)\s*@page\b[ \t]*(.*)$""", RegexOption.MULTILINE)
+
+    /**
+     * The arguments of the script's `@page [<args>]` line, which `gui <name>` runs it with to open its
+     * page: "" for none. Null without the line. The first such line counts.
+     */
+    fun page(code: String): String? = pageLine.find(code)?.groupValues?.get(2)?.trim()
 
     private val givesLine = Regex("""^\s*(--|//)\s*@gives\b(.*)$""", RegexOption.MULTILINE)
 

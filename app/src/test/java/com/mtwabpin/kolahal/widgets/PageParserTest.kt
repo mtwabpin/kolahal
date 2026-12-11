@@ -1,0 +1,160 @@
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// REVIEWED: no
+package com.mtwabpin.kolahal.widgets
+
+import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.terminal.PluginPageRuns
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A plugin's page (`page.show`, [PageParser]): a title, a subtitle, 1 to 8 cards that are widgets'
+ * descriptions at a 4-wide size, and up to 3 buttons that run the plugin again; its limits, and its
+ * stored form ([PageJson]).
+ */
+class PageParserTest {
+    private fun parse(raw: Map<String, Any?>) = PageParser.parse(raw, { it.replace("s3cret", "•••") }, { it })
+
+    private fun refused(raw: Map<String, Any?>): String? =
+        assertThrows(IllegalArgumentException::class.java) { parse(raw) }.message
+
+    private val stat = mapOf("kind" to "stat", "value" to 6, "label" to "Current streak")
+    private val dots = mapOf(
+        "kind" to "chart", "size" to "4x4", "style" to "dots", "points" to listOf(0, 3, 5), "last" to "2026-12-31",
+        "zones" to listOf(mapOf("from" to 1, "color" to "bad"), mapOf("from" to 5, "color" to "good")),
+    )
+
+    @Test
+    fun aPageHasItsTitleCardsAndButtons() {
+        val page = parse(
+            mapOf(
+                "title" to "Mood", "subtitle" to "December 2026 · 10 of 31 days",
+                "cards" to listOf(dots, stat),
+                "buttons" to listOf(
+                    mapOf("label" to "November", "icon" to "calendar", "args" to "month 2026-11"),
+                    mapOf(
+                        "label" to "set a day", "args" to "set",
+                        "form" to mapOf("fields" to listOf(mapOf("name" to "day", "kind" to "date"))),
+                    ),
+                ),
+            )
+        )
+        assertEquals("Mood", page.title)
+        assertEquals("December 2026 · 10 of 31 days", page.subtitle)
+        assertEquals(listOf(WidgetSize.S4X4, WidgetSize.S4X1), page.cards.map { it.size })
+        val chart = page.cards[0].spec as WidgetSpec.Chart
+        assertEquals("2026-12-31", chart.last)
+        assertEquals(2, chart.zones.size)
+        assertEquals("6", (page.cards[1].spec as WidgetSpec.Stat).value)
+        assertEquals(listOf("November", "Set a day"), page.buttons.map { it.label })
+        assertEquals("calendar", page.buttons[0].icon)
+        assertEquals(WidgetTap(args = "month 2026-11", label = "November"), page.buttons[0].tap)
+        assertEquals("set", page.buttons[1].tap.args)
+        assertEquals(listOf("day"), page.buttons[1].tap.form?.fields?.map { it.name })
+    }
+
+    @Test
+    fun aCardWithoutASizeTakesItsKindsWideOne() {
+        assertEquals(WidgetSize.S4X2, PageParser.sizeOf(WidgetKind.LIST))
+        assertEquals(WidgetSize.S4X1, PageParser.sizeOf(WidgetKind.STAT))
+        assertEquals(WidgetSize.S4X2, PageParser.sizeOf(WidgetKind.CHART))
+        assertEquals(WidgetSize.S4X1, PageParser.sizeOf(WidgetKind.BUTTONS))
+        assertEquals(WidgetSize.S4X2, PageParser.sizeOf(WidgetKind.SKY))
+    }
+
+    @Test
+    fun theTitleAndOneCardAreNeeded() {
+        assertEquals("page: title is needed: the page's name", refused(mapOf("cards" to listOf(stat))))
+        assertEquals(
+            "page: cards is needed: 1 to 8 cards, each a widget's description with its kind",
+            refused(mapOf("title" to "Mood")),
+        )
+        assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
+        assertEquals(
+            "page: no field 'cardz'; use title, subtitle, cards, buttons",
+            refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
+        )
+    }
+
+    @Test
+    fun theLimitsAreErrorsNotCuts() {
+        assertEquals(8, parse(mapOf("title" to "a", "cards" to List(8) { stat })).cards.size)
+        assertEquals("page: cards has 9 cards: give 8 at most", refused(mapOf("title" to "a", "cards" to List(9) { stat })))
+        val button = mapOf("label" to "Next", "args" to "next")
+        assertEquals(3, parse(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to List(3) { button })).buttons.size)
+        assertEquals(
+            "page: buttons has 4 buttons: give 3 at most",
+            refused(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to List(4) { button })),
+        )
+    }
+
+    @Test
+    fun aCardIsAWidgetsDescriptionWithItsKind() {
+        assertEquals(
+            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
+            refused(mapOf("title" to "a", "cards" to listOf(mapOf("value" to 1)))),
+        )
+        assertEquals(
+            "page: card 2: size must be 4x1, 4x2 or 4x4, not '2x2'",
+            refused(mapOf("title" to "a", "cards" to listOf(stat, stat + ("size" to "2x2")))),
+        )
+        // The widget's own errors, said for the card.
+        assertEquals(
+            "page: card 1: item 1 of zones: no color '#ff0000'; use accent, link, info, muted, text, good, warn, bad",
+            refused(mapOf("title" to "a", "cards" to listOf(dots + ("zones" to listOf(mapOf("from" to 1, "color" to "#ff0000")))))),
+        )
+        assertTrue(refused(mapOf("title" to "a", "cards" to listOf(mapOf("kind" to "stat")))).orEmpty().startsWith("page: card 1: value is needed"))
+    }
+
+    @Test
+    fun aButtonRunsThePluginAgain() {
+        fun button(vararg fields: Pair<String, Any?>) = refused(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf(*fields))))
+        assertEquals("page: button 1: label is needed: the button's words", button("args" to "next"))
+        assertEquals("page: button 1: args is needed: the words the plugin runs with, such as \"month 2026-11\"", button("label" to "Next"))
+        assertEquals(
+            "page: button 1: no field 'url'; use label, icon, args, form, danger",
+            button("label" to "Site", "url" to "https://example.com"),
+        )
+    }
+
+    @Test
+    fun secretsAreMasked() {
+        val page = parse(mapOf("title" to "key s3cret", "subtitle" to "s3cret", "cards" to listOf(mapOf("kind" to "text", "text" to "s3cret"))))
+        assertEquals("key •••", page.title)
+        assertEquals("•••", page.subtitle)
+        assertEquals("•••", (page.cards[0].spec as WidgetSpec.Text).text)
+    }
+
+    @Test
+    fun theStoredFormReadsBackAsThePage() {
+        val page = parse(
+            mapOf(
+                "title" to "Mood", "subtitle" to "December", "cards" to listOf(dots, stat),
+                "buttons" to listOf(mapOf("label" to "Next", "icon" to "calendar", "args" to "month 2027-01")),
+            )
+        )
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        val bare = parse(mapOf("title" to "Mood", "cards" to listOf(stat)))
+        assertEquals(bare, PageJson.decode(PageJson.encode(bare)))
+        assertNull(PageJson.decode("{}"))
+        assertNull(PageJson.decode("not json"))
+        assertNull(PageJson.decode(null))
+    }
+
+    @Test
+    fun thePageLineGivesGuiItsWords() {
+        assertEquals("month", ScriptMeta.page("-- @command\n-- @page month\n"))
+        assertEquals("", ScriptMeta.page("// @page\n"))
+        assertNull(ScriptMeta.page("-- @command\n"))
+    }
+
+    @Test
+    fun aPageReadyAfterYouLeftIsALineToTap() {
+        assertEquals("Mood is ready\nTap to open it", PluginPageRuns.readyLine("Mood"))
+        assertEquals("gui mood month 2026-11", PluginPageRuns.command("mood", "month 2026-11"))
+        assertEquals("gui mood", PluginPageRuns.command("mood", ""))
+    }
+}

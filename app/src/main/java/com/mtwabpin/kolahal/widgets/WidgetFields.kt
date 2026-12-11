@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -74,7 +74,7 @@ object WidgetFields {
      */
     val TAP: List<WidgetField> = of<WidgetTap> {
         listOf(
-            f("args") { it.args }, f("url") { it.url }, f("label") { it.label }, f("page") { t -> "log".takeIf { t.toLog } },
+            f("args") { it.args }, f("url") { it.url }, f("label") { it.label }, f("page", choices = listOf("log", "plugin")) { t -> if (t.toLog) "log" else "plugin".takeIf { t.toPage } },
             f("form") { it.form }, f("danger") { it.danger },
         )
     }

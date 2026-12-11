@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:06]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -979,6 +979,17 @@ object Keys {
         false,
         "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one"
     )
+
+    /**
+     * Lab's plugin pages ([Lab.Feature.PLUGIN_PAGES]): `page.show` opens a page of cards and buttons in the pages
+     * window. Off by default; off, `page.show` returns false. While Lab is off it does nothing, and `config`,
+     * completion and Settings leave it out ([Lab.shows]).
+     */
+    val LAB_PLUGIN_PAGES = ConfigKey.Bool(
+        "lab.plugin-pages",
+        false,
+        "Plugins can open a page of cards and buttons when you run them, a widget's tap or 'gui <plugin>'.\nOff: page.show returns false and the plugin writes to the log"
+    )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
     // a build without the Assistant names nothing of it here and R8 leaves it all out.
@@ -1113,6 +1124,7 @@ object Keys {
         WIDGET_CORNERS,
         LAB_ON,
         LAB_QUICK_MENU,
+        LAB_PLUGIN_PAGES,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
         // they do (Completer): these change only how a part of home is drawn.

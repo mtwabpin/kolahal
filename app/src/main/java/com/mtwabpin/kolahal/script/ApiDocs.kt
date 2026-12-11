@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -70,6 +71,16 @@ object ApiDocs {
                 "g.clear(style?), g.box(col, row, width, height, style?) and g.bar(col, row, width, value, style?); style is a color role or " +
                 "{ color, bg, bold, faint, italic, underline, strike, inverse }. Each call has ${ScreenSession.CALL_MS / 1000} s; " +
                 "the screen stays for as long as you leave it open. A plugin with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
+
+    /** What `page.show` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
+    private val PAGE_SHOW =
+        "Open this plugin's page in the pages' window (Lab: plugin pages), only in a run you started; true when it opens, " +
+                "false where none can (Lab off, a command typed in the TTY style): then write to the log. " +
+                "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
+                "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
+                "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +
+                "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place. " +
+                "Back leaves the page. A run that ends after you left Kolahal leaves a line to open it. Not on a timer, an event, or from another plugin"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(
@@ -204,6 +215,9 @@ object ApiDocs {
             "widget.clear()",
             "Remove the widget's content; its card then has nothing to show"
         ),
+        ApiDoc("page", "page", "This plugin's page of cards and buttons, opened when you run it: show", kind = NS),
+        ApiDoc("page.show", "page.show{ title, subtitle, cards, buttons } -> bool", PAGE_SHOW, LUA),
+        ApiDoc("page.show", "page.show({ title, subtitle, cards, buttons }) -> bool", PAGE_SHOW, JS),
         ApiDoc("form", "form", "The run of a form that a widget's action or a line's button opened: error", kind = NS),
         ApiDoc(
             "form.error",
@@ -232,7 +246,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(
@@ -579,6 +593,7 @@ object ApiDocs {
             ) { it.id } +
                     ". Sizes: " + WidgetSize.entries.joinToString(" ") { it.id },
         ),
+        Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it (Lab: plugin pages)"),
         Directive(
             "on",
             "<event>, …",

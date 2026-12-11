@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -74,6 +74,7 @@ object SettingTitles {
         "widgets.corners" to "Widget corners",
         "lab.on" to "Lab",
         "lab.quick-menu" to "Quick menu",
+        "lab.plugin-pages" to "Plugin pages",
         "assistant.page" to "Show the Assistant page",
         "assistant.service" to "Service",
         "assistant.model" to "Model",

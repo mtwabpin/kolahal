@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,6 +60,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** Set for a form's run ([FormRuns]): `form.error` refuses its values, and the work's output is its answer ([FormAnswer]). */
         const val KEY_FORM = "form"
+
+        /** Set for a run that may open the plugin's page ([HostApi.pageShow]): the main process decides it ([ScriptScheduler.runNow]). */
+        const val KEY_PAGE = "page"
         const val TIMEOUT_MS = 60_000L
 
         /** The longest a run may go on when a request asked to wait longer (`timeout`, [HostApi.stretchedTo]). */
@@ -218,6 +221,8 @@ internal object ScriptRun {
         // A form's run: form.error refuses the values, and the run's answer goes back to the sheet.
         val formRun = script != null && inputData.getBoolean(ScriptWorker.KEY_FORM, false)
         host.formRun = formRun
+        val pageRun = script != null && inputData.getBoolean(ScriptWorker.KEY_PAGE, false)
+        host.pages = pageRun
         val engine = ScriptEngine.forLang(lang)
         val started = System.currentTimeMillis()
         val errorCtx = LogContext(
@@ -249,7 +254,7 @@ internal object ScriptRun {
                 )
             } else if (repl && host.effects == 0) {
                 logs.add(LogKind.OUTPUT, "nil", name, errorCtx)
-            } else if (script != null && host.effects == 0 && on != "action" && inputData.getBoolean(
+            } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT && inputData.getBoolean(
                     ScriptWorker.KEY_INTERACTIVE,
                     false
                 )
@@ -299,6 +304,7 @@ internal object ScriptRun {
                 failed,
                 switchOff
             )
+            if (pageRun) PluginPages.ended(ctx, name, args, host.pageJson)
         }
         // The sheet's answer: an error that ended the run, else what form.error said last.
         if (formRun && answer != null) {

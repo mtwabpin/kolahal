@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -426,6 +426,21 @@ class Navigation(private val host: Host) {
         widgetSettingsKey.value = key
         openScreen(Screen.WIDGET_SETTINGS)
     }
+
+    /** The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]); null when there is none. */
+    val pluginPage = mutableStateOf<PluginPageState?>(null)
+
+    /**
+     * Shows [state], a plugin's page. On a plugin page already, it takes that page's place, so Back
+     * leaves it as one; otherwise it opens as a page does ([openScreen]).
+     */
+    fun openPluginPage(state: PluginPageState) {
+        pluginPage.value = state
+        openScreen(Screen.PLUGIN_PAGE)
+    }
+
+    /** Whether the pages' window shows a plugin page now: it is the open page. */
+    fun onPluginPage(): Boolean = synchronized(lock) { pages.lastOrNull()?.screen == Screen.PLUGIN_PAGE }
 
     /** The header module, as `header.left` names it, whose page is open ([Screen.HEADER_MODULE]). */
     val headerModule = mutableStateOf<String?>(null)

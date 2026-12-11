@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -230,6 +230,12 @@ class WidgetActions internal constructor(
 
         /** Opens the sheet of [request]'s form over home. Nothing runs until it is saved. */
         fun openForm(request: FormRequest)
+
+        /**
+         * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"`; the run
+         * with [args] fills it. Nothing opens while Lab's plugin pages are off.
+         */
+        fun openPluginPage(script: String, args: String) {}
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -254,7 +260,7 @@ class WidgetActions internal constructor(
             url != null -> host.openUrl(url)
             // The values come first: the run starts on Save, with the same event a tap gives.
             args != null && form != null -> host.openForm(
-                FormRequest(script, args, tap.label, form, tap.danger, widget, event(tap.label, ref.id))
+                FormRequest(script, args, tap.label, form, tap.danger, widget, event(tap.label, ref.id), page = true)
             )
 
             args != null -> {
@@ -262,6 +268,8 @@ class WidgetActions internal constructor(
                 // A quick second tap waits for the first one's 2 seconds, then runs: it is meant (a counter's +).
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
                 if (tap.toLog) host.showLog()
+                // The plugin's page opens at once, loading; the run fills it.
+                if (tap.toPage) host.openPluginPage(script, args)
                 taps.runOrWait("widget:$widget:$args") {
                     host.io {
                         val s = scripts.byName(script)
@@ -282,7 +290,9 @@ class WidgetActions internal constructor(
                                 context,
                                 s,
                                 words(args),
-                                event(tap.label, ref.id)
+                                event(tap.label, ref.id),
+                                // The widgets page is GUI in both styles, so its taps may open the plugin's page.
+                                page = true,
                             )
                         }
                     }

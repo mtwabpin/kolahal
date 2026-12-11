@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -145,6 +145,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * `/` search aren't read, and contacts wait to reload. On return, [onResume] starts them again.
      */
     fun onStarted(on: Boolean) {
+        homeStarted = on
         // On return, [onResume] starts reading again.
         session.onStarted(on)
         com.mtwabpin.kolahal.contacts.ContactsRepository.get(context).setActive(on)
@@ -566,6 +567,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     private val runCommandReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
+            if (intent.action == HostApi.ACTION_PAGE) {
+                val script = intent.getStringExtra(HostApi.EXTRA_SCRIPT) ?: return
+                pluginPages.ended(script, intent.getStringExtra(HostApi.EXTRA_ARGS).orEmpty(), intent.getStringExtra(HostApi.EXTRA_PAGE))
+                return
+            }
             if (intent.action == HostApi.ACTION_OPEN_URL) {
                 intent.getStringExtra(HostApi.EXTRA_URL)?.let { this@TerminalViewModel.openUrl(it) }
                 return
@@ -606,7 +612,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         mediaRepo.start()
         androidx.core.content.ContextCompat.registerReceiver(
             context, runCommandReceiver,
-            android.content.IntentFilter(HostApi.ACTION_RUN_COMMAND).apply { addAction(HostApi.ACTION_OPEN_URL) },
+            android.content.IntentFilter(HostApi.ACTION_RUN_COMMAND).apply {
+                addAction(HostApi.ACTION_OPEN_URL)
+                addAction(HostApi.ACTION_PAGE)
+            },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scriptScreens.start()
@@ -1084,7 +1093,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         val form = button?.form
         if (form != null) {
             val event = mapOf("name" to "action", "label" to label)
-            openForm(FormRequest(name, args, label, form, danger = button.danger, event = event)) {
+            val page = !HomeStyles.ttyNow(config)
+            openForm(FormRequest(name, args, label, form, danger = button.danger, event = event, page = page)) {
                 io { logs.update(entry.id, entry.text, entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())) }
             }
             return
@@ -1114,7 +1124,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 context,
                 script,
                 args.split(Regex("\\s+")).filter { it.isNotEmpty() },
-                mapOf("name" to "action", "label" to label)
+                mapOf("name" to "action", "label" to label),
+                // A line's button is a run you started; in the TTY style its plugin writes to the log.
+                page = !HomeStyles.ttyNow(config),
             )
         }
     }
@@ -1485,6 +1497,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestCalendar() = requestCalendarPermission()
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
+            override fun openPluginPage(script: String, args: String) = pluginPages.loading(script, args)
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)
@@ -1653,6 +1666,35 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     override fun openScreen(screen: Screen) {
         if (screen == Screen.WIDGETS && turnsToArrange()) return
         navigation.openScreen(screen)
+    }
+
+    /** Whether home's window is started (on screen), as MainActivity reports it ([onStarted]). */
+    @Volatile
+    private var homeStarted = false
+
+    /** Plugin pages ([PluginPageRuns]): the pages' window shows them. */
+    private val pluginPages = PluginPageRuns(context, itemTaps, navigation, object : PluginPageRuns.Host {
+        override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
+        override fun onMain(block: () -> Unit) {
+            viewModelScope.launch(Dispatchers.Main) { block() }
+        }
+
+        override fun inFront(): Boolean = homeStarted || _pagesShown.value
+        override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
+        override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
+    })
+
+    override fun openPluginPage(script: String, args: String) = pluginPages.open(script, args)
+
+    /** The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]). */
+    val pluginPage: MutableState<PluginPageState?> get() = navigation.pluginPage
+
+    /** A tap on the plugin page of [state]: a button, a card, a row or a menu action ([PluginPageRuns.tap]). */
+    fun pluginPageTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.tap(state, tap)
+
+    /** Back on the plugin page of [state] ([PluginPageRuns.left]). */
+    fun leavePluginPage(state: PluginPageState?) {
+        if (state == null) navigation.closeScreen() else pluginPages.left(state)
     }
 
     private val _arrangeTurns = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

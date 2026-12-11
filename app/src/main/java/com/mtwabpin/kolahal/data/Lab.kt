@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -42,6 +42,16 @@ object Lab {
             "A button on home that opens a ring of screens, commands, aliases and plugins",
             Build.VERSION_CODES.P,
         ),
+
+        /**
+         * Plugin pages: `page.show` opens a page of cards and buttons in the pages window, from a run the person
+         * started. Its switch ([Keys.LAB_PLUGIN_PAGES]) is on the Lab page, in place of a row ([switched]).
+         */
+        PLUGIN_PAGES(
+            "Plugin pages",
+            "Plugins can open a page of cards and buttons when you run them",
+            Build.VERSION_CODES.P,
+        ),
     }
 
     /** Whether Lab is on in [config]. */
@@ -54,10 +64,13 @@ object Lab {
     fun has(on: Boolean, feature: Feature, sdk: Int): Boolean = on && sdk >= feature.minSdk
 
     /** The features turned on and off by a switch of their own on the Lab page, which have no row of their own there. */
-    val switched: Set<Feature> = setOf(Feature.QUICK_MENU)
+    val switched: Set<Feature> = setOf(Feature.QUICK_MENU, Feature.PLUGIN_PAGES)
 
     /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
     fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
+
+    /** Whether plugins may open pages (`page.show`): Lab is on, and so is its switch ([Keys.LAB_PLUGIN_PAGES]). */
+    fun pluginPages(config: Config): Boolean = has(config, Feature.PLUGIN_PAGES) && config[Keys.LAB_PLUGIN_PAGES]
 
     /** The features that are on, in order: Settings' Lab page has a row for each but the [switched] ones. */
     fun features(on: Boolean, sdk: Int): List<Feature> = Feature.entries.filter { has(on, it, sdk) }

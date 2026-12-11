@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -28,6 +28,7 @@ import com.mtwabpin.kolahal.ui.settings.ThemeBuilderScreen
 import com.mtwabpin.kolahal.ui.shaders.GetShadersScreen
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.wallpaper.PictureScreen
+import com.mtwabpin.kolahal.ui.widgets.PluginPageScreen
 import com.mtwabpin.kolahal.ui.widgets.WidgetPickerScreen
 import com.mtwabpin.kolahal.ui.widgets.WidgetSettingsScreen
 import com.mtwabpin.kolahal.widgets.ProviderEntry
@@ -87,6 +88,8 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
             Screen.ALIASES -> AliasesScreen(vm)
             // Lab's picture composer (data/Lab.kt).
             Screen.PICTURE -> PictureScreen(vm)
+            // A plugin's page (page.show), while Lab's plugin pages are on.
+            Screen.PLUGIN_PAGE -> PluginPageScreen(vm)
             // Home's own: never a page.
             Screen.TERMINAL, Screen.WIDGETS -> Unit
         }

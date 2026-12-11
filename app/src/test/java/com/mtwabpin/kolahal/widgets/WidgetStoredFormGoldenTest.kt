@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -737,6 +737,7 @@ class WidgetStoredFormGoldenTest {
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text)?.toString() ?: "null")
+            .replace(", toPage=false)", ")")
             .replace(", form=null, danger=false)", ")")
             .replace(", button=null, menu=[])", ")")
             .replace(", menu=[])", ")")

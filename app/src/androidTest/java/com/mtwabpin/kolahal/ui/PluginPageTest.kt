@@ -1,0 +1,172 @@
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui
+
+import android.app.Activity
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import androidx.work.workDataOf
+import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.MainActivity
+import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.script.ScriptRun
+import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.stays
+import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.terminal.SharedTerminal
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
+import com.mtwabpin.kolahal.waitForValue
+import com.mtwabpin.kolahal.waitUntil
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A plugin's page (`page.show`, Lab's plugin pages), all of it real: the plugin runs in the `:script`
+ * process, and its page opens in the pages' window. `gui <plugin>` opens it; a button on it runs the
+ * plugin again, which changes the page in place; Back closes it. A run on a timer opens none.
+ */
+@RunWith(AndroidJUnit4::class)
+class PluginPageTest {
+    @get:Rule
+    val logLines = LogLinesSince()
+
+    @get:Rule
+    val configReset = ConfigReset()
+
+    @get:Rule
+    val pagesClosed = PagesWindowClosed()
+
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val scripts = ScriptRepository.get(context)
+    private val made = mutableListOf<Long>()
+
+    /** A page with a count, and a button that runs the plugin with the next one. */
+    private val counter = """
+        -- @command
+        -- @page 1
+        local n = tonumber(args[1]) or 1
+        page.show{
+          title = "Counter",
+          subtitle = "Count " .. n,
+          cards = { { kind = "stat", value = n, label = "Count" } },
+          buttons = { { label = "Next", icon = "chevron_right", args = tostring(n + 1) } },
+        }
+    """.trimIndent()
+
+    @Before
+    fun setUp() {
+        notFirstStart(context)
+        val config = Config.get(context)
+        config.set(Keys.LAB_ON, "on")
+        config.set(Keys.LAB_PLUGIN_PAGES, "on")
+    }
+
+    @After
+    fun tearDown() = made.forEach {
+        ScriptScheduler.cancel(context, it)
+        scripts.delete(it)
+    }
+
+    private fun script(name: String, code: String): Script =
+        scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
+
+    /** The resumed activity of class [type], once there is one. */
+    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
+        var found: T? = null
+        instrumentation.runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance(type).firstOrNull()
+        }
+        found
+    }
+
+    /** Home, as Android shows it, with its view model, for [block]. */
+    private fun home(block: (TerminalViewModel) -> Unit) =
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            scenario.onActivity { vm = SharedTerminal.of(it) }
+            block(vm)
+        }
+
+    private fun subtitle(vm: TerminalViewModel): String? {
+        var s: String? = null
+        instrumentation.runOnMainSync { s = vm.pluginPage.value?.page?.subtitle }
+        return s
+    }
+
+    @Test
+    fun guiOpensThePageAButtonChangesItInPlaceAndBackClosesIt() {
+        script("pptest", counter)
+        home { vm ->
+            vm.runCommand("gui pptest")
+            val pages = resumed(PagesActivity::class.java)
+            assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
+            waitUntil("the page shows it") { compose.onAllNodesWithText("Count 1").fetchSemanticsNodes().isNotEmpty() }
+
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Count 2" }
+            waitUntil("the page shows it") { compose.onAllNodesWithText("Count 2").fetchSemanticsNodes().isNotEmpty() }
+            // In place: still the one page, not a second one on the stack.
+            assertEquals(listOf(Screen.PLUGIN_PAGE.name), vm.savedPages().map { it.trimEnd('!') })
+
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back closes the window") { pages.isDestroyed }
+            assertNull(vm.page.value)
+        }
+    }
+
+    @Test
+    fun aRunOnATimerOpensNoPage() {
+        val s = script("pptimer", counter)
+        home { vm ->
+            // As the timer starts it: not a run you started, though the run may open a page.
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_EVENT to """{"name":"every"}""",
+                        ScriptWorker.KEY_PAGE to true,
+                    )
+                )
+            }
+            val logs = LogRepository.get(context)
+            waitUntil("the run says why") {
+                logs.recent(50, afterId = logLines.start).any {
+                    StyledText.plain(it.text).contains("page.show only opens when you start the plugin")
+                }
+            }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,6 +14,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.multiprocess.RemoteListenableWorker
 import androidx.work.multiprocess.RemoteWorkerService
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -180,13 +182,19 @@ object ScriptScheduler {
         prefs.edit { remove("script:$scriptId") }
     }
 
+    /**
+     * Runs [script] now, as a run you started. With [page], it may open the plugin's page
+     * ([HostApi.pageShow]) when Lab's plugin pages are on: the caller says where the run comes from
+     * (a widget's tap, the page itself, `gui <plugin>`, or a command typed in the GUI style).
+     */
     fun runNow(
         context: Context,
         script: Script,
         args: List<String> = emptyList(),
-        event: Map<String, Any?>? = null
+        event: Map<String, Any?>? = null,
+        page: Boolean = false,
     ) {
-        enqueueWatched(context, nowRequest(context, script, args, event))
+        enqueueWatched(context, nowRequest(context, script, args, event, page = page))
     }
 
     /**
@@ -194,8 +202,8 @@ object ScriptScheduler {
      * and its `form.error` refuses them ([ScriptWorker.KEY_FORM]). Returns the work's id: its output
      * is the run's answer ([FormAnswer]).
      */
-    internal fun runForm(context: Context, script: Script, args: List<String>, event: Map<String, Any?>): UUID {
-        val request = nowRequest(context, script, args, event, form = true)
+    internal fun runForm(context: Context, script: Script, args: List<String>, event: Map<String, Any?>, page: Boolean = false): UUID {
+        val request = nowRequest(context, script, args, event, form = true, page = page)
         enqueueWatched(context, request)
         return request.id
     }
@@ -207,6 +215,7 @@ object ScriptScheduler {
         args: List<String>,
         event: Map<String, Any?>?,
         form: Boolean = false,
+        page: Boolean = false,
     ): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
@@ -219,6 +228,7 @@ object ScriptScheduler {
                 // A sample event, run from the editor.
                 if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
                 if (form) putBoolean(ScriptWorker.KEY_FORM, true)
+                if (page && Lab.pluginPages(Config.get(context))) putBoolean(ScriptWorker.KEY_PAGE, true)
                 fromCommand(context)
             })
             .build()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -789,6 +789,16 @@ object WidgetParser {
         return given
     }
 
+    /** The words of a tap's `page`: the page that shows after the tap. */
+    private val TAP_PAGES = listOf("log", "plugin")
+
+    /**
+     * A plugin page's button ([PageParser]), [raw] as the plugin gave it. An error starts with
+     * "page: " and then [at] ("button 2: "). [text] masks secrets, as `widget.show`'s does.
+     */
+    internal fun pageButton(raw: Map<*, *>, at: String, known: List<String>, text: (String) -> String): WidgetSpec.Button =
+        Table(raw, at, "no field", known, text, { it }, prefix = "page: ").pageButton()
+
     /** A day as `last` gives it. */
     private val ISO_DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 
@@ -1216,7 +1226,8 @@ object WidgetParser {
         /**
          * `tap`: what a tap does. Exactly one of:
          * - `args`: the script runs again with these arguments. They may be empty. With `page = "log"`,
-         *   home turns to the log after the tap.
+         *   home turns to the log after the tap; with `page = "plugin"`, the plugin's page opens at
+         *   once, loading, and the run fills it.
          * - `url`: a web link opens. It must pass [link], and have at most [WidgetJson.MAX_LINK]
          *   characters: it is never cut, as a cut link opens another page.
          * `label` is what a screen reader says for it. With args, `form` ([form]) opens a sheet first;
@@ -1228,21 +1239,27 @@ object WidgetParser {
             val t = nested(map, "${at}tap: ", TAP)
             if (stored) return t.storedTap()
             val label = t.text("label", MAX_TAP_LABEL)
-            val toLog = t.values["page"]?.let { page ->
-                if (page == "log") true else t.fail(
-                    "page must be 'log', not ${
-                        shown(page)
-                    }"
-                )
-            } ?: false
-            return t.action(label, toLog)
+            val page = t.values["page"]?.let { page ->
+                page.takeIf { it in TAP_PAGES } ?: t.fail("page must be 'log' or 'plugin', not ${shown(page)}")
+            }
+            return t.action(label, toLog = page == "log", toPage = page == "plugin")
+        }
+
+        /**
+         * A plugin page's button ([PageParser]): `{ label, icon, args, form, danger }`. `label` and
+         * `args` are needed: a button runs the plugin again, so it takes no link.
+         */
+        fun pageButton(): WidgetSpec.Button {
+            val label = label("label", MAX_TAP_LABEL) ?: fail("label is needed: the button's words")
+            if (!has("args")) fail("args is needed: the words the plugin runs with, such as \"month 2026-11\"")
+            return WidgetSpec.Button(label, action(label, toLog = false), icon())
         }
 
         /**
          * What this table does, a tap's or a menu action's: exactly one of `args` and `url`, as [tap]
          * says, with its `form` (only with args) and `danger`.
          */
-        private fun action(label: String?, toLog: Boolean): WidgetTap {
+        private fun action(label: String?, toLog: Boolean, toPage: Boolean = false): WidgetTap {
             val danger = flag("danger")
             return when {
                 has("args") && has("url") -> fail("give args or url, not both")
@@ -1250,11 +1267,11 @@ object WidgetParser {
                     // Never cut, as a link isn't: a cut "open <link>" would run with other args.
                     val args = need("args", Int.MAX_VALUE, "the arguments")
                     if (args.length > MAX_ARGS) fail("args is over $MAX_ARGS characters: keep the long part in store and pass its key")
-                    WidgetTap(args = args, label = label, toLog = toLog, form = form(), danger = danger)
+                    WidgetTap(args = args, label = label, toLog = toLog, form = form(), danger = danger, toPage = toPage)
                 }
 
                 has("url") -> {
-                    if (toLog) fail("page goes with args, not with url")
+                    if (toLog || toPage) fail("page goes with args, not with url")
                     if (has("form")) fail("form goes with args, not with url: a link opens no form")
                     val given = values["url"]
                     val url = link(
@@ -1279,9 +1296,10 @@ object WidgetParser {
             }
             val form = form()
             if (form != null && args == null) fail("form goes with args")
+            val page = choice("page", TAP_PAGES)
             return WidgetTap(
-                args, url, text("label", 0), toLog = choice("page", listOf("log")) != null,
-                form = form, danger = flag("danger"),
+                args, url, text("label", 0), toLog = page == "log",
+                form = form, danger = flag("danger"), toPage = page == "plugin",
             )
         }
 

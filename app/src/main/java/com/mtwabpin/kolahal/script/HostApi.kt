@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -18,6 +18,8 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.FormField
+import com.mtwabpin.kolahal.widgets.PageJson
+import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -993,6 +995,41 @@ class HostApi(
         )
     }
 
+    /**
+     * Whether this run may open the plugin's page ([pageShow]): the main process said so when it
+     * queued the run (a run you started, with Lab's plugin pages on, and not typed in the TTY style).
+     */
+    internal var pages = false
+
+    /** The page the run showed last ([pageShow]), as [PageJson] writes it: the main process gets it when the run ends. */
+    @Volatile
+    var pageJson: String? = null
+        private set
+
+    /**
+     * `page.show{ title, subtitle, cards, buttons }`: the plugin's page, in the pages' window
+     * ([PageParser]). The run hands it over when it ends; a later call takes the place of an earlier.
+     * - It is for a run you started, as [screenOpen] is: not a timer, an event or a refresh, and not
+     *   a run another plugin started with launcher.run.
+     * - The page is checked either way, so a mistake shows. It returns false, and opens nothing,
+     *   where no page can open ([pages]): Lab's plugin pages are off, the command was typed in the
+     *   TTY style, or the code is not a saved plugin's. The plugin then writes to the log instead.
+     */
+    fun pageShow(desc: Map<*, *>?): Boolean {
+        live()
+        effects++
+        flush()
+        check(interactive) { "page.show only opens when you start the plugin\nNot on a timer or an event" }
+        check(!byScript) { "page.show only opens when you start the plugin\nNot when another plugin starts it" }
+        val raw = desc ?: throw IllegalArgumentException("page.show expects a page\nA table or object such as { title, cards }")
+        val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
+        val json = PageJson.encode(page)
+        require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
+        if (!pages || scriptId == null) return false
+        pageJson = json
+        return true
+    }
+
     /** A drawing call of the screen's grid (`g.put`…), for the engines ([ScreenDrawing]). */
     fun screenDraw(op: String, args: List<Any?>) {
         val open = screen ?: throw IllegalStateException("g.$op works only inside the functions of tty.screen")
@@ -1402,6 +1439,16 @@ class HostApi(
 
         /** `web.open`'s link, on its way to home, which opens it ([HostApi.webOpen]). */
         const val ACTION_OPEN_URL = "com.mtwabpin.kolahal.OPEN_URL"
+
+        /**
+         * The end of a run that could open the plugin's page ([pageShow]), to the main process: the
+         * plugin's name ([EXTRA_SCRIPT]), the run's arguments ([EXTRA_ARGS]) and the page it showed
+         * ([EXTRA_PAGE]), which is missing when it showed none.
+         */
+        const val ACTION_PAGE = "com.mtwabpin.kolahal.PLUGIN_PAGE"
+        const val EXTRA_SCRIPT = "script"
+        const val EXTRA_ARGS = "args"
+        const val EXTRA_PAGE = "page"
         const val EXTRA_URL = "url"
 
         /** The context keys a script's line may carry. Anything else is dropped. */

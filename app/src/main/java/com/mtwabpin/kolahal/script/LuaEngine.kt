@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -237,6 +237,11 @@ class LuaEngine : ScriptEngine {
             "widget",
             "show" to { l: Lua -> l.push(host.widgetShow(l.mapArg(1))); 1 },
             "clear" to { l: Lua -> host.widgetClear(); 0 },
+        )
+        // page.show{ … }: the page is its one argument, as widget.show's description is.
+        lua.table(
+            "page",
+            "show" to { l: Lua -> l.push(host.pageShow(l.mapArg(1))); 1 },
         )
         lua.table(
             "shader",

@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.script.ScriptMeta
 
 /**
  * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage,
@@ -101,4 +103,14 @@ object GuiScreens {
     /** The entries `gui` offers and opens while the commands in [off] are turned off: a plain word that is off isn't one. */
     fun offered(off: Set<String>): List<Entry> =
         ALL.filter { it.window != null || it.screen != null || !com.mtwabpin.kolahal.commands.CommandsOff.isOff(it.name, off) }
+
+    /** What the listing says of a plugin's page. */
+    const val PAGE_WHAT = "A plugin's page"
+
+    /**
+     * The plugins whose page `gui <name>` opens while Lab's plugin pages are on: each with an `@page`
+     * line, and a name that no entry of [offered] has, as a built-in screen wins.
+     */
+    fun pagePlugins(scripts: List<Script>, offered: List<Entry>): List<Script> =
+        scripts.filter { s -> ScriptMeta.page(s.code) != null && offered.none { s.name.lowercase() in it.names } }
 }

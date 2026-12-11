@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -23,7 +23,8 @@ import java.util.UUID
  * - [widget]: the widget's id ([com.mtwabpin.kolahal.widgets.WidgetRef]) when it came from a card, else
  *   null: a log line's button.
  * - [event]: the `event` the run gets, as a tap would give it (`name` "action", `label`, `widget`,
- *   `instance`); [FormRuns.run] adds `values`.
+ *   `instance`; `name` "page" for a plugin page's); [FormRuns.run] adds `values`.
+ * - [page]: the run may open the plugin's page ([ScriptScheduler.runNow]).
  */
 data class FormRequest(
     val script: String,
@@ -33,6 +34,7 @@ data class FormRequest(
     val danger: Boolean = false,
     val widget: String? = null,
     val event: Map<String, Any?> = emptyMap(),
+    val page: Boolean = false,
 )
 
 /**
@@ -97,7 +99,7 @@ object FormRuns {
             ?: return Outcome.NotRun("No plugin named '${request.script}'")
         if (!script.enabled) return Outcome.NotRun("${request.script} is off")
         val id = withContext(Dispatchers.IO) {
-            ScriptScheduler.runForm(context, script, words(request.args), event(request, values))
+            ScriptScheduler.runForm(context, script, words(request.args), event(request, values), request.page)
         }
         var ended = false
         val info = withTimeoutOrNull(timeoutMs) { end(context, id).also { ended = true } }

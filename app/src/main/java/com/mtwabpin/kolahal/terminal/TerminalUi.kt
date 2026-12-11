@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:47]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.data.Script
  * Full-screen GUI pages of home, other than the terminal. The script editor is separate. The screens
  * that only the `gui` command opens are windows of their own instead ([GuiWindow], [GuiScreens]).
  */
-enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES }
+enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES, PLUGIN_PAGE }
 
 /**
  * Operations that only the UI can do. The processor cannot do them from an application context.
@@ -28,6 +28,12 @@ interface TerminalUi {
      * brings the window to the front as it was left ([GuiWindow]).
      */
     fun openWindow(window: GuiWindow)
+
+    /**
+     * For `gui <plugin>` and a widget's tap with `page = "plugin"`: opens [script]'s page in the pages'
+     * window, loading, and runs it with [args] so that it may fill the page ([PluginPageRuns.open]).
+     */
+    fun openPluginPage(script: String, args: String)
     fun pickScriptFolder()
 
     /** Opens the file picker for `font import` (a .ttf/.otf file). */

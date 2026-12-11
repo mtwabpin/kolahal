@@ -84,6 +84,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`shader.give(name, value)`](#shadergivename-value) | nothing; gives a value that shaders' parameters can follow |
 | [`shader.play(name, seconds?)`](#shaderplayname-seconds) | nothing; plays a one-off shader over home |
 | [`tty.screen(spec)`](#ttyscreenspec) | nothing; opens a full-screen [screen of its own](#screens) |
+| [`page.show(page)`](#pageshowpage) | `true` if its [page](#pages) opens (Lab) |
 | [`http.get(url, headers?)`](#httpgeturl-headers) | `{ status, ok, body, headers }` |
 | [`http.request(opts)`](#httprequestopts) | same as `http.get` |
 | [`http.cached(url, seconds?)`](#httpcachedurl-seconds) | same, plus `cached` |
@@ -3251,6 +3252,9 @@ An action can also have:
 - `label`: what a screen reader says for it, up to 24 characters.
 - `page = "log"`, with `args`: home turns to the log after the tap. Use it for a run that logs
   something.
+- `page = "plugin"`, with `args`: the plugin's [page](#pages) opens at once, loading, and the run
+  fills it with `page.show`. Only on a `tap`, and only while Lab's plugin pages are on; without
+  them the tap runs the plugin as any tap does. Needs Kolahal 0.5.38.
 - `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
   the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
 - `danger = true`: the action removes something. Its menu entry and its form's button are in the
@@ -3794,6 +3798,110 @@ tty.screen({
   function that isn't awaited is dropped when the function ends.
 - In one call a plugin can draw as much as 8 full screens, and more is an error. The whole screen
   each frame is one of them.
+
+## Pages
+
+A plugin can open a page of its own in Kolahal's pages window: a title, a line under it, a column
+of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such as a
+month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn at the
+page's width; the plugin places nothing else.
+
+Pages are in Lab: turn on **Plugin pages** on Settings' Lab page. While it is off, `page.show`
+returns `false` and opens nothing, so write what the page shows to the log as well.
+
+### page.show(page)
+
+Opens the plugin's page, or changes the one that shows. Returns `true` when it opens, `false` where
+no page can open: Lab's plugin pages are off, or the command was typed in the TTY style. Then write
+to the log instead. Needs Kolahal 0.5.38.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 40 | Needed. The page's name, in its top bar. |
+| `subtitle` | text, up to 80 | A line under the title. |
+| `cards` | a list of 1 to 8 cards | Needed. Top to bottom. Each is what [`widget.show`](#widgetshowdesc) takes, with its `kind`, and a `size`: `4x1`, `4x2` or `4x4`, all as wide as the page. Without a size, the kind's own 4-wide size, or `4x2`. |
+| `buttons` | a list of up to 3 `{ label, icon, args, form, danger }` | One row at the bottom, each the same size. `label` and `args` are needed. |
+
+- A page opens only from a run you started: a command you typed, a tap on its widget (its `tap`,
+  `menu` or a button), a button under one of its lines, the page's own buttons, or
+  `gui <plugin>`. Never on a timer, an event, or from another plugin: there `page.show` is an
+  error.
+- A tap on a page's button, or on a card, a row or a button inside a card that has `args`, runs the
+  plugin again with them, and `event.name` is `"page"`. If that run calls `page.show`, the page
+  changes in place; if not, it stays as it was. Back leaves the page. A `form` opens its sheet over
+  the page first, as on a card.
+- The page keeps nothing of its own: keep what it needs in `args` (up to 200 characters) and in
+  [`store`](#storegetkey--storesetkey-value).
+- A widget's tap with `page = "plugin"` opens the page at once, loading, so the tap answers before
+  the run ends ([Taps](#taps)).
+- A run that ends after you left Kolahal opens nothing: a line in the log says the page is ready,
+  and a tap on it opens it.
+- A widget's page is drawn as the widgets page is, in either home style. A command typed in the TTY
+  style gets `false`, and the plugin writes its text in the log.
+- A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
+  would refuse on the widgets page.
+
+With an `@page` line, `gui <plugin>` opens the page: `-- @page month` runs the plugin with `month`.
+Words after the name take the line's place: `gui mood month 2026-11`. A built-in screen's name wins.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @page month
+if args[1] == "month" then
+  local shown = page.show{
+    title = "Mood",
+    subtitle = "December 2026",
+    cards = {
+      { kind = "chart", size = "4x4", style = "dots",
+        points = { 3, 4, 0, 5, 2 }, min = 1, max = 5,
+        last = "2026-12-05",
+        zones = {
+          { from = 1, color = "bad" },
+          { from = 3, color = "muted" },
+          { from = 5, color = "good" },
+        } },
+      { kind = "stat", value = "4 days", label = "Current streak" },
+    },
+    buttons = {
+      { label = "November", icon = "chevron_left", args = "month 2026-11" },
+      { label = "January", icon = "chevron_right", args = "month 2027-01" },
+    },
+  }
+  if not shown then log("Mood in December", "3, 4, 5, 2") end
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @page month
+if (args[0] === "month") {
+  const shown = page.show({
+    title: "Mood",
+    subtitle: "December 2026",
+    cards: [
+      { kind: "chart", size: "4x4", style: "dots",
+        points: [3, 4, 0, 5, 2], min: 1, max: 5,
+        last: "2026-12-05",
+        zones: [
+          { from: 1, color: "bad" },
+          { from: 3, color: "muted" },
+          { from: 5, color: "good" },
+        ] },
+      { kind: "stat", value: "4 days", label: "Current streak" },
+    ],
+    buttons: [
+      { label: "November", icon: "chevron_left", args: "month 2026-11" },
+      { label: "January", icon: "chevron_right", args: "month 2027-01" },
+    ],
+  });
+  if (!shown) log("Mood in December", "3, 4, 5, 2");
+}
+```
+</TabItem>
+</Tabs>
 
 ## HTTP
 
@@ -4649,6 +4757,8 @@ Other runs:
   values by field name ([event.values](/scripting/forms/#eventvalues)).
 - A run that the widgets page asks for gets `event.name` `"widget"`
   ([when a widget's plugin runs](#when-a-widgets-plugin-runs)).
+- A run that a tap on the plugin's [page](#pages) starts gets `event.name` `"page"`, and
+  `event.label`, the tapped thing's label, when it has one.
 - A run for a [further widget](#several-widgets-from-one-plugin) of the plugin also gets
   `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run and in a
   run that a tap on that card starts. For the plugin's first widget, `event.instance` is not there.

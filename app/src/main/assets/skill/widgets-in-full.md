@@ -1,1 +1,1 @@
-This guide leaves out the details of forms (fields a sheet asks for before a tap's run, in `event.values`), Kolahal's own icon names, and sizes and looks. For a widget that needs them, the user types `skill.md widgets`.
+This guide leaves out the details of forms (fields a sheet asks for before a tap's run, in `event.values`), Kolahal's own icon names, sizes and looks, and plugin pages (Lab). For a widget that needs them, the user types `skill.md widgets`.

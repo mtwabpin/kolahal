@@ -587,6 +587,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
+| `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. In Lab, with Plugin pages on. |
 | `@tags <word>[, …]` | Search keywords for Get more plugins. |
 | `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get more plugins until you have that version or newer. |
 

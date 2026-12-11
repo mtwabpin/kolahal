@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1527,7 +1527,7 @@ class WidgetParserTest {
             tap("url" to "https://example.com", "page" to "log")
         )
         assertEquals(
-            "widget: tap: page must be 'log', not 'widgets'",
+            "widget: tap: page must be 'log' or 'plugin', not 'widgets'",
             tap("args" to "", "page" to "widgets")
         )
         assertEquals("widget: tap: url must be a web link, not 7", tap("url" to 7))

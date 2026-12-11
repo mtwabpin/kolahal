@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -102,7 +102,8 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
  * What a tap does. It has exactly one of:
  * - [args]: the script runs again with these arguments.
  * - [url]: the web link opens.
- * [label] is what a screen reader says. With [toLog], home turns to the log after a tap that runs the script.
+ * [label] is what a screen reader says. With [toLog], home turns to the log after a tap that runs the script;
+ * with [toPage], the script's page opens at once, loading, and the run fills it (`page.show`).
  * With [form] (only with [args]), the tap opens the form's sheet first, and the script runs on Save with
  * the values ([WidgetForm]). [danger]: the action removes something; its menu entry and its form's button
  * are red.
@@ -114,6 +115,7 @@ data class WidgetTap(
     val toLog: Boolean = false,
     val form: WidgetForm? = null,
     val danger: Boolean = false,
+    val toPage: Boolean = false,
 )
 
 /**

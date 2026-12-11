@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -283,13 +283,28 @@ class SystemCommands(
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
+     * - With Lab's plugin pages on, a plugin's name that is no screen's opens its page
+     *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
+     *   A built-in screen's name wins.
      */
     fun gui(args: List<String>, off: Set<String>, run: (String) -> Unit) {
         val offered = GuiScreens.offered(off)
         val asked = args.firstOrNull()?.lowercase()
         // Another name opens its screen: one of the screen's (`2fa`), or one of its plain word's as a command (`scripts`).
         val other = if (asked == null) null else (offered.firstOrNull { asked in it.aka } ?: GuiScreens.plainWord(offered, asked))?.name
-        val name = screenName("gui", "GUI", offered.map { it.name to it.what }, if (other != null) listOf(other) else args) ?: return
+        val pages = if (com.mtwabpin.kolahal.data.Lab.pluginPages(conf)) {
+            GuiScreens.pagePlugins(com.mtwabpin.kolahal.data.ScriptRepository.get(context).all(), offered)
+        } else emptyList()
+        if (other == null && asked != null && offered.none { it.name == asked }) {
+            pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->
+                if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
+                val words = args.drop(1).joinToString(" ").ifEmpty { com.mtwabpin.kolahal.script.ScriptMeta.page(script.code).orEmpty() }
+                ui.openPluginPage(script.name, words)
+                return
+            }
+        }
+        val screens = offered.map { it.name to it.what } + pages.map { it.name to GuiScreens.PAGE_WHAT }
+        val name = screenName("gui", "GUI", screens, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
         val window = entry.window
         val screen = entry.screen

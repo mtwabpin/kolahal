@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -38,6 +38,13 @@ class SkillTextTest {
      */
     private val labOnlyWords = setOf(ShaderMeta.STILL)
     private val labOnlyUniforms = setOf(ShaderMeta.SEED)
+
+    /**
+     * Lab's plugin pages: `page.show` and the header's `@page`. The API and header tables leave them out while
+     * Lab is hidden; the widgets guide describes them in a section of their own.
+     */
+    private val labOnlyApi = setOf("page.show")
+    private val labOnlyDirectives = setOf("page")
 
     /** Each guide's text, as the command copies it. */
     private val guides: Map<Guide, String> =
@@ -101,6 +108,14 @@ class SkillTextTest {
     }
 
     /** Each piece in assets/skill is in a guide, each guide has a piece once, and the words after `skill.md` pick them. */
+    /** The widgets guide alone describes Lab's plugin pages, which the tables leave out ([labOnlyApi]). */
+    @Test
+    fun theWidgetsGuideHasPluginPages() {
+        assertEquals(listOf(Guide.WIDGETS), having("### Plugin pages (Lab)"))
+        val pages = section(Guide.WIDGETS, "### Plugin pages (Lab)")
+        for (word in labOnlyApi + labOnlyDirectives.map { "@$it" } + "page = \"plugin\"") assertTrue(word, word in pages)
+    }
+
     @Test
     fun eachPieceIsInAGuide() {
         val files = sourceFile("src/main/assets/${SkillText.FOLDER}").listFiles().orEmpty().map { it.name }.sorted()
@@ -163,7 +178,7 @@ class SkillTextTest {
     fun namesEveryFunctionOfTheScriptApi() {
         for (guide in having("### Plugin API")) {
             val named = spans(section(guide, "### Plugin API"))
-            val missing = api.filter { name ->
+            val missing = (api - labOnlyApi).filter { name ->
                 named.none { it == name || Regex("^(await )?${Regex.escape(name)}[ ({]").containsMatchIn(it) }
             }
             assertEquals(guide.command, emptyList<String>(), missing.sorted())
@@ -183,7 +198,7 @@ class SkillTextTest {
             assertEquals(guide.command, emptyList<String>(), calls.filter { it !in api }.distinct())
             val table = sectionOrNull(text, "### Plugin API") ?: continue
             val rows = firstCells(table).flatMap(::spans).mapNotNull { lead.find(it)?.groupValues?.get(1) }
-            assertTrue(rows.toString(), rows.size >= api.size)
+            assertTrue(rows.toString(), rows.size >= (api - labOnlyApi).size)
             assertEquals(guide.command, emptyList<String>(), rows.filter { it !in api })
             assertTrue(calls.toString(), "http.get" in calls && "widget.show" in calls)
         }
@@ -196,9 +211,10 @@ class SkillTextTest {
         for (guide in having("### Plugin header")) {
             val header = section(guide, "### Plugin header")
             val said = word.findAll(header).map { it.groupValues[1] }.toSet()
-            assertEquals(guide.command, emptyList<String>(), ScriptCheck.DIRECTIVES.filter { it !in said }.sorted())
+            val directives = ScriptCheck.DIRECTIVES - labOnlyDirectives
+            assertEquals(guide.command, emptyList<String>(), directives.filter { it !in said }.sorted())
             val rows = firstCells(header).flatMap { cell -> word.findAll(cell).map { it.groupValues[1] }.toList() }
-            assertEquals(guide.command, ScriptCheck.DIRECTIVES.sorted(), rows.distinct().sorted())
+            assertEquals(guide.command, directives.sorted(), rows.distinct().sorted())
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -38,6 +38,7 @@ private fun icon(feature: Lab.Feature): Int = when (feature) {
     Lab.Feature.PICTURE -> R.drawable.ic_image
     Lab.Feature.HAPTICS -> R.drawable.ic_touch
     Lab.Feature.QUICK_MENU -> R.drawable.ic_apps
+    Lab.Feature.PLUGIN_PAGES -> R.drawable.ic_apps
 }
 
 /**

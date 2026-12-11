@@ -69,3 +69,14 @@ Each error starts with `widget:` and names the place: `widget: a stat widget has
 ### Icons
 
 Kolahal's own names: sun, moon, cloud, rain, snow, storm, wind, fog, temp, drop, alarm, timer, clock, calendar, bell, home, work, lock, unlock, wifi, battery, bolt, torch, phone, dnd, person, people, mail, chat, quote, music, play, pause, news, book, feed, heart, star, check, flag, fire, leaf, trophy, ball, cricket, money, cart, chart, up, down, parcel, gift, car, bus, train, plane, walk, pin, globe, coffee, code, bug, link; or any Material Symbols Rounded name (`name.fill`: filled). Other lowercase words over 4 letters are errors.
+
+### Plugin pages (Lab)
+
+Only while the user has turned on Lab's Plugin pages; elsewhere `page.show` returns false and opens nothing, so log the same facts as well.
+
+- `page.show{ title, subtitle, cards, buttons }` (JS: `page.show({ … })`) opens the plugin's page in Kolahal's pages window, from a run the user started: a typed command, a widget's tap, menu or button, a button under a line, the page's own buttons, or `gui <name>`. On a timer, an event or from another plugin it is an error. A command typed in the TTY style gets false.
+- `title` (needed, 40), `subtitle` (80), `cards`: 1 to 8, top to bottom, each a description as `widget.show` takes it, with its `kind` and a `size` of `4x1`, `4x2` or `4x4` (else the kind's 4-wide size); `buttons`: up to 3 `{ label, icon, args, form, danger }` in one row at the bottom, `label` and `args` needed. More is an error; the page is at most 64 KB.
+- A tap on a button, or on a card, row or button with `args`, runs the plugin with those `args` and `event.name` `"page"` (`event.label`); a `page.show` in that run changes the page in place, and none leaves it. Back leaves it. Keep state in `args` and `store`.
+- A widget tap with `page = "plugin"` (with `args`) opens the page at once, loading; its run fills it.
+- `-- @page <args>`: `gui <name>` runs it with those args to open the page; `gui <name> <args>` with others.
+- A run that ends after the user left Kolahal leaves a line to tap instead of a page.

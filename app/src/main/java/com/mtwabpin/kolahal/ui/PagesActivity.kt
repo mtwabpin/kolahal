@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:21]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -207,6 +207,12 @@ class PagesActivity : WindowActivity() {
         outState.putString(KEY_THEME, vm.themeBuilderName.value)
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
+        // A plugin's page as it shows: its plugin, the run's words and the page. One still loading isn't kept.
+        vm.pluginPage.value?.let { p ->
+            p.page?.let { page ->
+                outState.putStringArray(KEY_PLUGIN_PAGE, arrayOf(p.script, p.args, com.mtwabpin.kolahal.widgets.PageJson.encode(page)))
+            }
+        }
         widgetBinder.save(outState)
     }
 
@@ -218,6 +224,9 @@ class PagesActivity : WindowActivity() {
         vm.themeBuilderName.value = state.getString(KEY_THEME)
         vm.widgetSettingsKey.value = state.getString(KEY_WIDGET)
         vm.headerModule.value = state.getString(KEY_MODULE)
+        vm.pluginPage.value = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
+            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let { com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it) }
+        }
     }
 
     @Deprecated("Needed for AppWidgetHost.startAppWidgetConfigureActivityForResult, which reports here")
@@ -243,6 +252,7 @@ class PagesActivity : WindowActivity() {
         private const val KEY_CATEGORY = "pages.category"
         private const val KEY_THEME = "pages.theme"
         private const val KEY_WIDGET = "pages.widget"
+        private const val KEY_PLUGIN_PAGE = "pages.plugin-page"
         private const val KEY_MODULE = "pages.module"
 
         /** How many of these windows exist now (0 or 1). Main thread. */

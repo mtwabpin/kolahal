@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -471,6 +471,10 @@ class Completer(private val context: Context, private val data: Data) {
      * - `gesture.*` settings (a word or any command), number and text settings;
      * - command scripts' own arguments: a script decides what it takes.
      */
+    /** The names of the plugins whose page `gui` opens, while Lab's plugin pages are on ([GuiScreens.pagePlugins]). */
+    private fun pagePlugins(scripts: List<Script>, offered: List<GuiScreens.Entry>): List<String> =
+        if (com.mtwabpin.kolahal.data.Lab.pluginPages(config)) GuiScreens.pagePlugins(scripts, offered).map { it.name } else emptyList()
+
     private fun choiceAt(cmd: String, parts: List<String>, scripts: List<Script>): FixedList? {
         val place = parts.size - 1
         val sub = parts.getOrNull(1)?.lowercase()
@@ -478,7 +482,8 @@ class Completer(private val context: Context, private val data: Data) {
         return when (cmd) {
             // `gui 2` is the start of `2fa`: the screens take no number.
             "gui" -> if (place == 1) {
-                FixedList(GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)).flatMap { it.names }, numbersStart = true)
+                val offered = GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty))
+                FixedList(offered.flatMap { it.names } + pagePlugins(scripts, offered), numbersStart = true)
             } else null
             "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
             "theme" -> if (place == 1) FixedList(Keys.THEME.choices) else null
@@ -1172,8 +1177,11 @@ class Completer(private val context: Context, private val data: Data) {
 
             // `gui n`: offer the screens' names, as `gui` lists them, each with its own icon: a plain word
             // turned off isn't one. A screen's other name (`2fa`) is offered too, with the same icon.
-            "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty()))
-                .flatMap { it.names.filter { n -> n.starts(arg) }.map { n -> Suggestion.Completion(n, "$head $n", icon = it.icon) } }
+            "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty())).let { offered ->
+                offered.flatMap { it.names.filter { n -> n.starts(arg) }.map { n -> Suggestion.Completion(n, "$head $n", icon = it.icon) } } +
+                        // A plugin with a page, while Lab's plugin pages are on ([GuiScreens.pagePlugins]).
+                        pagePlugins(scriptList, offered).filter { it.starts(arg) }.map { Suggestion.Completion(it, "$head $it") }
+            }
 
             // `tty m`: offer the screens' names.
             "tty" -> com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names.filter { it.starts(arg) }

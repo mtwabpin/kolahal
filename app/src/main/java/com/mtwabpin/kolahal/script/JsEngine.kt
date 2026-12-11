@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -194,6 +194,9 @@ class JsEngine : ScriptEngine {
         js.define("widget") {
             function("show") { args -> host.widgetShow(args.getOrNull(0) as? Map<*, *>) }
             function("clear") { host.widgetClear() }
+        }
+        js.define("page") {
+            function("show") { args -> host.pageShow(args.getOrNull(0) as? Map<*, *>) }
         }
         // tty.screen's functions stay in JavaScript: screen.js passes what is data, and calls them.
         js.define("tty") {
@@ -477,7 +480,7 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);
