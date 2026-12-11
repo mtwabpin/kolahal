@@ -7,7 +7,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -35,9 +35,8 @@
 -- chance of rain, then sunrise and sunset. Its buttons pick another city and fetch it again. It
 -- asks wttr.in once for its full answer (format j1), only when the page opens or you tap Refresh;
 -- the timer and the widget keep the short answer. Temperatures are in °F for a place in the United
--- States, in °C elsewhere. Pages are in Lab (Plugin pages on Settings' Lab page); without them, a
--- tap writes the weather now and the next days in the log. A typed command writes to the log; gui
--- weather opens the page.
+-- States, in °C elsewhere. With its page switched off on its sheet, a tap writes the weather now
+-- and the next days in the log. A typed command writes to the log; gui weather opens the page.
 
 local function urlencode(s)
   return (s:gsub("[^%w%-_%.~]", function(c)
