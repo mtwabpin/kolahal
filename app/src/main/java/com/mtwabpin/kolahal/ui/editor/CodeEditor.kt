@@ -416,9 +416,14 @@ internal fun CodeEditor(
 
     BackHandler(enabled = state.findOpen) { closeFind() }
     LaunchedEffect(state) { if (focusOnOpen) runCatching { state.focus.requestFocus() } }
+    // The flashed line's band shows for 3 s, then fades out.
+    val flashFade = remember { Animatable(1f) }
+    val fadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     LaunchedEffect(state.flashLine) {
         if (state.flashLine != null) {
+            flashFade.snapTo(1f)
             delay(3_000.milliseconds)
+            flashFade.animateTo(0f, fadeOut)
             state.flashLine = null
         }
     }
@@ -651,7 +656,7 @@ internal fun CodeEditor(
                             decorationBox = { field ->
                                 // The field keeps its minimum width, as it would without a box around it.
                                 Box(propagateMinConstraints = true) {
-                                    EditorMarks(highlights, state.flashLine) { layout }
+                                    EditorMarks(highlights, state.flashLine, { flashFade.value }) { layout }
                                     field()
                                     EditorCaret(value, { layout }, state.focused, Term.prompt)
                                 }

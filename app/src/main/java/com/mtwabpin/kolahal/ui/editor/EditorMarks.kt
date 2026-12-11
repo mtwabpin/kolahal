@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -35,6 +35,7 @@ internal class MatchHighlights(val starts: IntArray, val length: Int, val curren
  * editor's text from its [layout]. They are not part of the text's colors, so a jump to the next
  * match, or the flash going out, draws again and does not lay the whole text out again.
  * - Each match has a light wash. The current one is stronger, with an outline.
+ * - The flashed line's band is drawn at [flashAlpha], as it fades out.
  * - Offsets can be briefly out of date while matches are found again after an edit: those past the
  *   end are left out.
  */
@@ -42,6 +43,7 @@ internal class MatchHighlights(val starts: IntArray, val length: Int, val curren
 internal fun BoxScope.EditorMarks(
     highlights: MatchHighlights?,
     flashLine: Int?,
+    flashAlpha: () -> Float,
     layout: () -> TextLayoutResult?
 ) {
     if (highlights == null && flashLine == null) return
@@ -84,7 +86,8 @@ internal fun BoxScope.EditorMarks(
                 }
                 val stroke = Stroke(width = 1.5.dp.toPx())
                 onDrawBehind {
-                    flashed?.let { drawPath(it, flash) }
+                    // Read while drawing: the band's fade redraws the marks and nothing else.
+                    flashed?.let { drawPath(it, flash.copy(alpha = flash.alpha * flashAlpha())) }
                     drawPath(others, other)
                     mine?.let {
                         drawPath(it, current)
