@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -507,12 +507,15 @@ internal fun Modifier.fadesInOnChange(key: Any?, fadesFrom: (Any?) -> Boolean = 
     val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // The key shown last, kept across changes.
     val seen = remember { arrayOf<Any?>(key) }
-    val alpha = remember(key) {
+    val fade = remember(key) {
         val fades = seen[0] != key && fadesFrom(seen[0]) && ValueAnimator.areAnimatorsEnabled()
         seen[0] = key
-        Animatable(if (fades) 0f else 1f)
+        Animatable(if (fades) 0f else 1f) to fades
     }
-    LaunchedEffect(alpha) { alpha.animateTo(1f, spec) }
+    val alpha = fade.first
+    // Only a fade has something to run: a key that shows at once starts at 1, so it starts no
+    // coroutine and waits for no frame.
+    if (fade.second) LaunchedEffect(alpha) { alpha.animateTo(1f, spec) }
     return graphicsLayer { this.alpha = alpha.value }
 }
 
