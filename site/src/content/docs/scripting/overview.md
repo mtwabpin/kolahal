@@ -738,8 +738,9 @@ until you switch them off:
   widget of it already on the widgets page stays there and says **Widget is off**. A tap on it
   opens Plugins, where you switch it on again.
 - **Page**, for a plugin with a `@page` line or a call of `page.show` (in Lab, with Plugin pages on).
-  When off, `gui <name>` doesn't offer or open it, and `page.show` returns false, so the plugin writes
-  to the log. A widget's button with `page = "plugin"` runs it, and home turns to the log.
+  When off, `gui <name>` doesn't offer or open it: it runs the plugin as its command does, and
+  `page.show` returns false, so the plugin writes to the log. A widget's button with
+  `page = "plugin"` runs it, and home turns to the log.
 
 A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
 writes to the log, in either home style.

@@ -43,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -278,19 +279,21 @@ class PluginPageTest {
     }
 
     /**
-     * With its page switched off on its sheet ([PluginParts]), `gui <plugin>` has no such screen, and
-     * a run that could open the page gets false from page.show, so the plugin writes to the log.
+     * With its page switched off on its sheet ([PluginParts]), `gui <plugin>` runs the plugin as its
+     * typed command does, with its `@page` line's words, and a run that could open the page gets false
+     * from page.show: either way the plugin writes to the log.
      */
     @Test
     fun aPageSwitchedOffDoesNotOpen() {
         val s = script(
             "ppoff",
-            "-- @command\n-- @page\nif not page.show{ title = 'Off', cards = { { kind = 'stat', value = 1 } } } then log('ppoff: no page') end",
+            "-- @command\n-- @page month\nif not page.show{ title = 'Off', cards = { { kind = 'stat', value = 1 } } } then log('ppoff: ' .. (args[1] or 'no page')) end",
         )
         scripts.setPart(s.id, PluginParts.PAGE, false)
         home { vm ->
             vm.runCommand("gui ppoff")
-            waitUntil("gui says there is no such screen") { logged("No GUI screen called ppoff") }
+            waitUntil("gui runs it, and it writes to the log", 30_000) { logged("ppoff: month") }
+            assertFalse(logged("No GUI screen called ppoff"))
 
             // As `gui` or a widget's tap starts it: a run you started, that may open its page.
             runBlocking {

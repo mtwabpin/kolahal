@@ -3856,7 +3856,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 
 With an `@page` line, `gui <plugin>` opens the page: `-- @page month` runs the plugin with `month`.
 Words after the name take the line's place: `gui mood month 2026-11`. Without words, a page that is
-ready shows instead, as above. A built-in screen's name wins.
+ready shows instead, as above. A built-in screen's name wins. With the plugin's **Page** switch
+off, `gui <plugin>` runs it as its command does, with the same words, and it writes to the log.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">

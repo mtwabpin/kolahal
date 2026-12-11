@@ -11,6 +11,9 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.MonthCalendar
 import com.mtwabpin.kolahal.terminal.Screen
@@ -287,20 +290,30 @@ class SystemCommands(
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
      *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
      *   ([com.mtwabpin.kolahal.terminal.PluginPageRuns.open]). A built-in screen's name wins.
+     * - A plugin with an `@page` line whose page is switched off ([com.mtwabpin.kolahal.data.Script.pageOn])
+     *   runs as its typed command does, with the same words, and writes to the log.
      */
     fun gui(args: List<String>, off: Set<String>, run: (String) -> Unit) {
         val offered = GuiScreens.offered(off)
         val asked = args.firstOrNull()?.lowercase()
         // Another name opens its screen: one of the screen's (`2fa`), or one of its plain word's as a command (`scripts`).
         val other = if (asked == null) null else (offered.firstOrNull { asked in it.aka } ?: GuiScreens.plainWord(offered, asked))?.name
-        val pages = if (com.mtwabpin.kolahal.data.Lab.pluginPages(conf)) {
-            GuiScreens.pagePlugins(com.mtwabpin.kolahal.data.ScriptRepository.get(context).all(), offered)
+        val plugins = if (com.mtwabpin.kolahal.data.Lab.pluginPages(conf)) {
+            com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
         } else emptyList()
+        val pages = GuiScreens.pagePlugins(plugins, offered)
         if (other == null && asked != null && offered.none { it.name == asked }) {
             pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->
                 if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
                 // With no words, the page that is ready shows, or the run takes the `@page` line's words.
                 ui.openPluginPage(script.name, args.drop(1).joinToString(" "))
+                return
+            }
+            // Its page switched off: it runs as a typed command does, so page.show gets false and it writes to the log.
+            plugins.firstOrNull { s -> !s.pageOn && s.name.lowercase() == asked && ScriptMeta.page(s.code) != null }?.let { script ->
+                if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
+                val words = args.drop(1).ifEmpty { FormRuns.words(ScriptMeta.page(script.code).orEmpty()) }
+                ScriptScheduler.runNow(context, script, words)
                 return
             }
         }
