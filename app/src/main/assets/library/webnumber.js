@@ -4,7 +4,7 @@
 // @desc One number from a JSON address, set by its url and path options: a widget, and a page of its last readings
 // @connects *
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @widget stat 2x1
 // @page history
 // @every 1h
@@ -34,8 +34,7 @@
 // It keeps each card's last 60 readings with their times (2.5 days at one an hour), at most one in
 // 10 minutes. gui webnumber, or History in a card's menu, opens a page of them: the number now with
 // the lowest, highest and average of those kept, and a line of them all. Refresh asks the address
-// again. Pages are in Lab (Plugin pages on Settings' Lab page); without them it writes the same
-// figures in the log.
+// again. With its page switched off on its sheet, it writes the same figures in the log.
 
 // The widgets page asked for this run.
 const quiet = !!event && event.name === "widget";
