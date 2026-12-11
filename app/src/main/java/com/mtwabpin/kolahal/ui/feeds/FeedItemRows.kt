@@ -1,10 +1,16 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,14 +319,23 @@ internal fun ItemRow(
                 { ItemThumbnail(picture?.getOrNull(), item.durationS) }
             },
         ) {
+            // Read or unread, the title's color and the bar fade to their new look; the weight changes at once.
+            val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+            // The theme's quiet accent: the accent mixed toward the background.
+            val accent = MaterialTheme.colorScheme.inversePrimary
+            val bar by animateColorAsState(if (look.read) accent.copy(alpha = 0f) else accent, fade, label = "unread bar")
+            val titleColor by animateColorAsState(
+                if (look.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                fade,
+                label = "title",
+            )
             Text(
                 if (marks.isEmpty()) AnnotatedString(item.title) else markMatches(AnnotatedString(item.title), marks),
                 fontWeight = if (look.read) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (look.read) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                // The theme's quiet accent: the accent mixed toward the background.
-                modifier = if (look.read) Modifier else Modifier.unreadBar(MaterialTheme.colorScheme.inversePrimary),
+                modifier = Modifier.unreadBar { bar },
             )
         }
     }
@@ -344,7 +359,10 @@ private class Held(val item: FeedItem)
  * what is in it to its shape, so the bar shows as tall as the card and follows its corners, also
  * while a press rounds them.
  */
-private fun Modifier.unreadBar(color: Color) = drawBehind {
+private fun Modifier.unreadBar(color: () -> Color) = drawBehind {
+    // Read while drawing: the bar's fade redraws it and nothing else.
+    val color = color()
+    if (color.alpha == 0f) return@drawBehind
     val width = UNREAD_BAR.toPx()
     val edge = ITEM_START_PADDING.toPx()
     val x = if (layoutDirection == LayoutDirection.Rtl) size.width + edge - width else -edge
@@ -394,22 +412,35 @@ internal fun ItemDetails(
             color = grey,
             maxLines = 1,
         )
+        val commentsColor by animateColorAsState(
+            if (read) grey else MaterialTheme.colorScheme.tertiary,
+            MaterialTheme.motionScheme.defaultEffectsSpec(),
+            label = "comments",
+        )
         if (comments != null) Text(
             " · " + FeedWords.comments(comments),
             style = style,
-            color = if (read) grey else MaterialTheme.colorScheme.tertiary,
+            color = commentsColor,
             maxLines = 1,
         )
-        if (saved) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                painterResource(R.drawable.ic_star),
-                "Saved",
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier
-                    .size(14.dp)
-                    .testTag(SAVED_MARK_TAG),
-            )
+        // The star grows in as the item is saved, and shrinks away as it is taken out.
+        AnimatedVisibility(
+            visible = saved,
+            enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+            exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            label = "saved star",
+        ) {
+            Row {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    painterResource(R.drawable.ic_star),
+                    "Saved",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier
+                        .size(14.dp)
+                        .testTag(SAVED_MARK_TAG),
+                )
+            }
         }
     }
 }
