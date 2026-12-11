@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:47]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -46,6 +46,9 @@ internal fun <T> rowKeys(ids: List<T>): List<Pair<T, Int>> {
  * This row slides from where it was in its column to its new place, on the theme's default spatial
  * spring, when the rows around it change. Its place is taken within its parent, so the card's own
  * moves (a page swipe, Arrange widgets) move the row with it at once. Its first place is taken as it is.
+ * It reads its place while it is placed, so Compose places the row again whenever a layout above it
+ * moves: on every frame of a page swipe or a scroll. For a handful of rows in a plain column, not for
+ * a long list or a lazy list's items.
  */
 @Composable
 internal fun Modifier.moving(): Modifier {
