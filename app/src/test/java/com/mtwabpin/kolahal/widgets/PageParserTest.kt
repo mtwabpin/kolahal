@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -74,7 +74,7 @@ class PageParserTest {
         )
         assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
         assertEquals(
-            "page: no field 'cardz'; use title, subtitle, cards, buttons",
+            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter",
             refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
         )
     }
@@ -120,6 +120,46 @@ class PageParserTest {
         )
     }
 
+    /** `refresh = { args }` is the run that shows the page again, its words read as a button's; a page without one has none. */
+    @Test
+    fun aPageTakesItsRefresh() {
+        val page = parse(mapOf("title" to "News", "cards" to listOf(stat), "refresh" to mapOf("args" to " front ")))
+        assertEquals("front", page.refresh)
+        assertEquals(WidgetTap(args = "front", label = "Refresh"), page.refreshTap)
+        assertEquals("", parse(mapOf("title" to "News", "cards" to listOf(stat), "refresh" to mapOf("args" to ""))).refresh)
+        val bare = parse(mapOf("title" to "News", "cards" to listOf(stat)))
+        assertNull(bare.refresh)
+        assertNull(bare.refreshTap)
+    }
+
+    @Test
+    fun aWrongRefreshIsRefused() {
+        fun refresh(v: Any?) = refused(mapOf("title" to "a", "cards" to listOf(stat), "refresh" to v))
+        assertEquals(
+            "page: refresh must be { args }, the words that show the page again: a page has no timer",
+            refresh(60),
+        )
+        assertEquals("page: refresh must be { args }, not 'front'", refresh("front"))
+        assertEquals("page: refresh: args is needed: the words that show the page again, such as \"front\"", refresh(mapOf<String, Any>()))
+        assertEquals("page: refresh: no field 'label'; use args", refresh(mapOf("args" to "front", "label" to "Again")))
+        assertEquals("page: refresh: args is over 200 characters: keep the long part in store and pass its key", refresh(mapOf("args" to "x".repeat(201))))
+    }
+
+    /** `staleAfter` is seconds, kept within a card's limits; without it the page has none, and counts as current for an hour. */
+    @Test
+    fun aPageTakesItsStaleAfter() {
+        fun stale(v: Any?) = parse(mapOf("title" to "a", "cards" to listOf(stat), "staleAfter" to v)).staleAfter
+        assertEquals(900, stale(900))
+        assertEquals(60, stale(5))
+        assertEquals(604_800, stale(10_000_000))
+        assertNull(stale(0))
+        assertNull(parse(mapOf("title" to "a", "cards" to listOf(stat))).staleAfter)
+        assertEquals(
+            "page: staleAfter must be a number of seconds, not 'soon'",
+            refused(mapOf("title" to "a", "cards" to listOf(stat), "staleAfter" to "soon")),
+        )
+    }
+
     @Test
     fun secretsAreMasked() {
         val page = parse(mapOf("title" to "key s3cret", "subtitle" to "s3cret", "cards" to listOf(mapOf("kind" to "text", "text" to "s3cret"))))
@@ -134,9 +174,12 @@ class PageParserTest {
             mapOf(
                 "title" to "Mood", "subtitle" to "December", "cards" to listOf(dots, stat),
                 "buttons" to listOf(mapOf("label" to "Next", "icon" to "calendar", "args" to "month 2027-01")),
+                "refresh" to mapOf("args" to "month 2026-12"), "staleAfter" to 900,
             )
         )
         assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        assertEquals("month 2026-12", page.refresh)
+        assertEquals(900, page.staleAfter)
         val bare = parse(mapOf("title" to "Mood", "cards" to listOf(stat)))
         assertEquals(bare, PageJson.decode(PageJson.encode(bare)))
         assertNull(PageJson.decode("{}"))

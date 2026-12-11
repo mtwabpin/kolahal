@@ -1,9 +1,14 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
+import com.mtwabpin.kolahal.widgets.PageCard
+import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetSize
+import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -154,5 +159,42 @@ class PluginPageRunsTest {
         var asked = false
         assertFalse(WidgetActions.turnsToLog(WidgetTap(args = "add 1")) { asked = true; false })
         assertFalse("a plain tap opens no page", asked)
+    }
+
+    /** A page shown at [shownAt], with [refresh] and [staleAfter] as the plugin gave them. */
+    private fun shown(shownAt: Long, refresh: String? = "front", staleAfter: Int? = null, busy: Boolean = false) =
+        PluginPageState(
+            "hn", "front",
+            PluginPage("Hacker News", cards = listOf(PageCard(WidgetSpec.Text(WidgetBase(), "x"), WidgetSize.S4X1)), refresh = refresh, staleAfter = staleAfter),
+            busy = busy,
+            shownAt = shownAt,
+        )
+
+    /**
+     * A page is old once it was shown longer ago than its staleAfter, an hour without one, as a
+     * widget's content is; a page whose time isn't known never is.
+     */
+    @Test
+    fun aPageIsOldAfterItsStaleAfter() {
+        val at = 1_000_000_000L
+        val hour = 3_600_000L
+        assertFalse(PageAge.old(shown(at), at + hour - 1))
+        assertTrue(PageAge.old(shown(at), at + hour))
+        assertFalse(PageAge.old(shown(at, staleAfter = 900), at + 899_000))
+        assertTrue(PageAge.old(shown(at, staleAfter = 900), at + 900_000))
+        assertFalse("a time not known", PageAge.old(shown(0), at + 10 * hour))
+        assertFalse("a page still loading", PageAge.old(PluginPageState("hn", "", page = null, shownAt = at), at + 10 * hour))
+    }
+
+    /** An old page runs its refresh by itself as it comes back, once: not without a refresh, and not while a run is on. */
+    @Test
+    fun anOldPageWithARefreshIsDue() {
+        val at = 1_000_000_000L
+        val later = at + 2 * 3_600_000L
+        assertTrue(PageAge.due(shown(at), later))
+        assertFalse("not old yet", PageAge.due(shown(at), at + 60_000))
+        assertFalse("no refresh: it only says its age", PageAge.due(shown(at, refresh = null), later))
+        assertFalse("a run is on", PageAge.due(shown(at, busy = true), later))
+        assertTrue("args may be empty", PageAge.due(shown(at, refresh = ""), later))
     }
 }

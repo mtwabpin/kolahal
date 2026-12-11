@@ -18,12 +18,14 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -60,6 +62,7 @@ import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -238,6 +241,90 @@ class PluginPageTest {
                 "the open bar's line takes two lines, whole: ${layouts.map { it.lineCount to it.hasVisualOverflow }}",
                 layouts.any { it.lineCount == 2 && !it.hasVisualOverflow },
             )
+        }
+    }
+
+    /**
+     * A page's `refresh`: Refresh in the title row, and a drag down at the top, each run the plugin
+     * with its args and `event.label` "Refresh".
+     */
+    @Test
+    fun refreshAndADragDownRunThePageAgain() {
+        script(
+            "pprefresh",
+            """
+            -- @command
+            -- @page
+            page.show{
+              title = "Fresh",
+              subtitle = ((event and event.label) or "opened") .. " " .. (args[1] or ""),
+              refresh = { args = "again" },
+              cards = { { kind = "stat", value = 1, label = "Count" } },
+              buttons = { { label = "Reset", args = "reset" } },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui pprefresh")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
+            compose.onNodeWithContentDescription(PluginPage.REFRESH).performClick()
+            waitUntil("Refresh runs the page's refresh", 30_000) { subtitle(vm) == "Refresh again" }
+
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Reset reset" }
+            compose.waitForIdle()
+            // Far enough for the bar to be open and the pull to pass its threshold.
+            compose.onNodeWithTag(pageCardTag(0)).performTouchInput {
+                swipeDown(startY = top, endY = top + 480.dp.toPx(), durationMillis = 600)
+            }
+            waitUntil("a drag down runs the page's refresh", 30_000) { subtitle(vm) == "Refresh again" }
+        }
+    }
+
+    /** A page shown longer ago than its staleAfter, an hour without one, says its age under its title. */
+    @Test
+    fun anOldPageSaysItsAge() {
+        script("ppage", counter)
+        home { vm ->
+            vm.runCommand("gui ppage")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
+            instrumentation.runOnMainSync {
+                vm.pluginPage.value = vm.pluginPage.value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
+            }
+            waitUntil("the page says its age") {
+                compose.onAllNodesWithText("ppage · Count 1 · Updated 2 h ago").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
+    /**
+     * An old page with a refresh runs it once by itself as it comes back to the front, here as Back
+     * closes Settings over it: it shows as it was until the run ends.
+     */
+    @Test
+    fun anOldPageRunsItsRefreshAsItComesBack() {
+        script(
+            "ppstale",
+            "-- @command\n-- @page\npage.show{ title = 'Stale', subtitle = (event and event.label) or 'opened', refresh = { args = '' }, cards = { { kind = 'stat', value = 1 } } }",
+        )
+        home { vm ->
+            vm.runCommand("gui ppstale")
+            val pages = resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
+            stays("a page just shown doesn't run again") { subtitle(vm) == "opened" }
+
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SETTINGS) }
+            waitUntil("Settings shows over the page") { vm.screen.value == Screen.SETTINGS }
+            compose.waitForIdle()
+            // Meanwhile the page grows two hours old.
+            instrumentation.runOnMainSync {
+                vm.pluginPage.value = vm.pluginPage.value?.let { it.copy(shownAt = it.shownAt - 2 * HOUR_MS) }
+            }
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back returns to the page") { vm.screen.value == Screen.PLUGIN_PAGE }
+            waitUntil("the old page runs its refresh", 30_000) { subtitle(vm) == "Refresh" }
         }
     }
 
@@ -752,3 +839,6 @@ class PluginPageTest {
         }
     }
 }
+
+/** An hour, in milliseconds: an old page is older than this without a staleAfter of its own. */
+private const val HOUR_MS = 3_600_000L

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -846,6 +846,13 @@ object WidgetParser {
     internal fun pageButton(raw: Map<*, *>, at: String, known: List<String>, text: (String) -> String): WidgetSpec.Button =
         Table(raw, at, "no field", known, text, { it }, prefix = "page: ").pageButton()
 
+    /**
+     * A plugin page's `refresh` ([PageParser]): `{ args }`, read as a button's args are; they may be
+     * empty. An error starts with "page: " and then [at] ("refresh: ").
+     */
+    internal fun pageArgs(raw: Map<*, *>, at: String, text: (String) -> String): String =
+        Table(raw, at, "no field", listOf("args"), text, { it }, prefix = "page: ").pageArgs()
+
     /** A day as `last` gives it. */
     private val ISO_DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 
@@ -1312,6 +1319,12 @@ object WidgetParser {
             val label = label("label", MAX_TAP_LABEL) ?: fail("label is needed: the button's words")
             if (!has("args")) fail("args is needed: the words the plugin runs with, such as \"month 2026-11\"")
             return WidgetSpec.Button(label, action(label, toLog = false), icon())
+        }
+
+        /** A plugin page's `refresh` ([PageParser]): `{ args }`, which may be empty. */
+        fun pageArgs(): String {
+            if (!has("args")) fail("args is needed: the words that show the page again, such as \"front\"")
+            return action(null, toLog = false).args.orEmpty()
         }
 
         /**

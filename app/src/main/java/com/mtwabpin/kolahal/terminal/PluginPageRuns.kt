@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,7 +26,9 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
  * "" for its first widget and for a page `gui` opened. The page's taps are for that widget: their
  * runs have its options, as its card's taps do. [failure]: what the run a loading page waited for
  * wrote to the log, when it ended without a page (empty when it wrote nothing): the page shows it in
- * place of the loading mark, with Try again ([PluginPageRuns.again]). Null otherwise.
+ * place of the loading mark, with Try again ([PluginPageRuns.again]). Null otherwise. [shownAt]:
+ * when the run that showed [page] ended, in milliseconds on the wall clock, so the page's age outlives
+ * a restart ([PageAge]); 0 when it isn't known.
  */
 data class PluginPageState(
     val script: String,
@@ -35,6 +37,7 @@ data class PluginPageState(
     val busy: Boolean = false,
     val widget: String = "",
     val failure: List<String>? = null,
+    val shownAt: Long = 0,
 )
 
 /**
@@ -47,7 +50,8 @@ data class PluginPageState(
  *   that showed none hands over what it wrote to the log: a page still loading shows that, with Try
  *   again; a page with its cards keeps them, and the pages' window says the first line ([Host.say]).
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
- *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it.
+ *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it. The
+ *   page's Refresh is such a tap ([PluginPage.refreshTap]); an old page runs it by itself ([PageAge.due]).
  * - [again]: Try again on a page whose run ended without one runs that again.
  * - [left]: Back on the page. The runs it waits for go on, and their page doesn't open. A page
  *   still loading when the longest a run may take is over says so ([RUN_LIMIT_MS]).
@@ -142,6 +146,7 @@ class PluginPageRuns(
     fun ended(script: String, args: String, json: String?, widget: String, said: List<String> = emptyList()) {
         val left = !waits.ended(script)
         val page = PageJson.decode(json)?.takeIf { host.pageOn(script) }
+        val now = System.currentTimeMillis()
         // The plugin's page is the pages' window's open page, with that window in front or behind home.
         val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
         val action = PageEnds.decide(
@@ -161,16 +166,16 @@ class PluginPageRuns(
             PageEnds.Action.SAY -> host.say(said.first().substringBefore('\n'))
             PageEnds.Action.CHANGE -> if (page != null) {
                 ready -= script
-                navigation.pluginPage.value = PluginPageState(script, args, page, widget = widget)
+                navigation.pluginPage.value = PluginPageState(script, args, page, widget = widget, shownAt = now)
             }
 
             PageEnds.Action.OPEN -> if (page != null) {
                 ready -= script
-                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget))
+                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget, shownAt = now))
             }
 
             PageEnds.Action.LINE -> if (page != null) {
-                val state = PluginPageState(script, args, page, widget = widget)
+                val state = PluginPageState(script, args, page, widget = widget, shownAt = now)
                 // Kept, so that the line's tap shows this page and runs nothing again. A page of the
                 // plugin's behind home takes it as well, so that it isn't left loading.
                 ready[script] = state
@@ -363,6 +368,30 @@ internal object PageEnds {
         onScreen && !pagesInFront -> Action.OPEN
         else -> Action.LINE
     }
+}
+
+/**
+ * How old a plugin's page is, and when it runs its refresh by itself. Pure. Times are in
+ * milliseconds on the wall clock, as a widget's ([WidgetAge]): a page's age outlives a restart.
+ */
+internal object PageAge {
+    /**
+     * True when the page [state] shows was shown more than its `staleAfter` ago at [now], an hour
+     * without one, as a widget's content counts as old ([WidgetAge.old]): the page then says its age.
+     * A page whose time isn't known ([PluginPageState.shownAt] 0) is never old.
+     */
+    fun old(state: PluginPageState, now: Long): Boolean {
+        val page = state.page ?: return false
+        return state.shownAt > 0 && WidgetAge.old(state.shownAt, page.staleAfter, now)
+    }
+
+    /**
+     * True when the page [state] shows should run its refresh once by itself as it comes back to the
+     * front at [now] (its window returns, or a page over it closes): it has a refresh, it is [old],
+     * and no run it waits for is on. It shows as it was meanwhile, as an old widget does.
+     */
+    fun due(state: PluginPageState, now: Long): Boolean =
+        state.page?.refresh != null && !state.busy && old(state, now)
 }
 
 /**

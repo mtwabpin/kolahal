@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -8,13 +8,27 @@ import com.mtwabpin.kolahal.script.Json
 /**
  * A plugin's page (`page.show`), in the pages' window: a title, an optional [subtitle] line, a
  * column of [cards] at full width, and one row of [buttons] at the bottom.
+ * - [refresh]: the args of the run that shows the page again (Refresh in the title row, a drag
+ *   down at its top, and one run by itself when an old page comes back); null for a page without.
+ * - [staleAfter]: how many seconds the page counts as current; null for an hour. Older, it says its
+ *   age under its title.
  */
 data class PluginPage(
     val title: String,
     val subtitle: String? = null,
     val cards: List<PageCard>,
     val buttons: List<WidgetSpec.Button> = emptyList(),
-)
+    val refresh: String? = null,
+    val staleAfter: Int? = null,
+) {
+    /** What Refresh runs: [refresh], with the label "Refresh" (`event.label`). Null without one. */
+    val refreshTap: WidgetTap? get() = refresh?.let { WidgetTap(args = it, label = REFRESH) }
+
+    companion object {
+        /** The words of a page's Refresh, and the `event.label` of the run it starts. */
+        const val REFRESH = "Refresh"
+    }
+}
 
 /** One card of a [PluginPage]: what `widget.show` takes ([spec]), drawn at full width at [size]. */
 data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
@@ -29,6 +43,9 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  *   a `table`, which takes no size, as it is as tall as its rows.
  * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, form, danger }`, in one row at the
  *   bottom. Each runs the plugin again with its `args` ([WidgetParser.pageButton]).
+ * - `refresh`: `{ args }`, the words that show the page again ([WidgetParser.pageArgs]); they may be
+ *   empty. A number is an error: a card's `refresh` is seconds, but a page has no timer.
+ * - `staleAfter`: seconds, as a card's: from [WidgetParser.MIN_STALE] to [WidgetParser.MAX_STALE].
  * More cards or buttons is an error, not a cut: a part that went missing is one the plugin meant.
  * An error starts with "page: ".
  */
@@ -43,7 +60,7 @@ object PageParser {
     /** The sizes of a page's cards: every one is as wide as the page. */
     val SIZES: List<WidgetSize> = listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
 
-    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons")
+    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter")
     val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "form", "danger")
 
     /** The size a card of [kind] takes without one of its own: the kind's own when it is 4 wide, else its first 4-wide one, else 4x2. */
@@ -75,6 +92,11 @@ object PageParser {
         if (cards.size > MAX_CARDS) fail("cards has ${cards.size} cards: give $MAX_CARDS at most")
         val buttons = list(raw, "buttons", "a list of up to $MAX_BUTTONS { ${BUTTON_FIELDS.joinToString()} }").orEmpty()
         if (buttons.size > MAX_BUTTONS) fail("buttons has ${buttons.size} buttons: give $MAX_BUTTONS at most")
+        val refresh = raw["refresh"]?.let { v ->
+            if (v is Number) fail("refresh must be { args }, the words that show the page again: a page has no timer")
+            val map = v as? Map<*, *> ?: fail("refresh must be { args }, not ${shown(v)}")
+            WidgetParser.pageArgs(map, "refresh: ", text)
+        }
         return PluginPage(
             title = title,
             subtitle = subtitle,
@@ -83,7 +105,16 @@ object PageParser {
                 val map = b as? Map<*, *> ?: fail("button ${i + 1}: must be { ${BUTTON_FIELDS.joinToString()} }, not ${shown(b)}")
                 WidgetParser.pageButton(map, "button ${i + 1}: ", BUTTON_FIELDS, text)
             },
+            refresh = refresh,
+            staleAfter = staleAfter(raw["staleAfter"]),
         )
+    }
+
+    /** `staleAfter` ([v]), as a card's: a number of seconds, kept between the least and the most; none for 0 or less. */
+    private fun staleAfter(v: Any?): Int? {
+        if (v == null) return null
+        val s = (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: fail("staleAfter must be a number of seconds, not ${shown(v)}")
+        return if (s <= 0) null else s.coerceIn(WidgetParser.MIN_STALE.toDouble(), WidgetParser.MAX_STALE.toDouble()).toInt()
     }
 
     /**
@@ -138,16 +169,18 @@ object PageParser {
 
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
- * buttons }`, each card `{ size, spec }` with its spec as [WidgetJson] stores it, and the buttons as
- * a buttons widget's stored form. [decode] reads it back, and never throws.
+ * buttons, refresh, staleAfter }`, each card `{ size, spec }` with its spec as [WidgetJson] stores
+ * it, and the buttons as a buttons widget's stored form. [decode] reads it back, and never throws.
  */
 object PageJson {
     fun encode(page: PluginPage): String = Json.stringify(
-        linkedMapOf(
+        linkedMapOf<String, Any?>(
             "title" to page.title,
             "subtitle" to page.subtitle,
             "cards" to page.cards.map { linkedMapOf("size" to it.size.id, "spec" to WidgetJson.encode(it.spec)) },
             "buttons" to page.buttons.takeIf { it.isNotEmpty() }?.let { WidgetJson.encode(WidgetSpec.Buttons(WidgetBase(), it)) },
+            "refresh" to page.refresh,
+            "staleAfter" to page.staleAfter,
         ).filterValues { it != null }
     )
 
@@ -162,7 +195,12 @@ object PageJson {
                 PageCard(WidgetJson.decode(card["spec"] as? String, page = true) ?: return null, size)
             } ?: return null
             val buttons = (map["buttons"] as? String)?.let { (WidgetJson.decode(it) as? WidgetSpec.Buttons)?.items ?: return null }
-            PluginPage(map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty())
+            val refresh = map["refresh"]?.let { it as? String ?: return null }
+            val staleAfter = map["staleAfter"]?.let { (it as? Number)?.toInt() ?: return null }
+            PluginPage(
+                map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty(),
+                refresh = refresh, staleAfter = staleAfter,
+            )
         } catch (_: Throwable) {
             null
         }

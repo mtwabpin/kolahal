@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -218,10 +218,12 @@ class PagesActivity : WindowActivity() {
         outState.putString(KEY_THEME, vm.themeBuilderName.value)
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
-        // A plugin's page as it shows: its plugin, the run's words and the page. One still loading isn't kept.
+        // A plugin's page as it shows: its plugin, the run's words, the page and when it was shown, for
+        // its age. One still loading isn't kept.
         vm.pluginPage.value?.let { p ->
             p.page?.let { page ->
                 outState.putStringArray(KEY_PLUGIN_PAGE, arrayOf(p.script, p.args, com.mtwabpin.kolahal.widgets.PageJson.encode(page)))
+                outState.putLong(KEY_PLUGIN_PAGE_AT, p.shownAt)
             }
         }
         widgetBinder.save(outState)
@@ -232,7 +234,9 @@ class PagesActivity : WindowActivity() {
         val pages = state.getStringArrayList(KEY_PAGES) ?: return
         // Without its page, a plugin page is left off the stack.
         val pluginPage = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
-            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let { com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it) }
+            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let {
+                com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it, shownAt = state.getLong(KEY_PLUGIN_PAGE_AT, 0))
+            }
         }
         if (!vm.restorePages(pages, pluginPage)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
@@ -269,6 +273,7 @@ class PagesActivity : WindowActivity() {
         private const val KEY_THEME = "pages.theme"
         private const val KEY_WIDGET = "pages.widget"
         private const val KEY_PLUGIN_PAGE = "pages.plugin-page"
+        private const val KEY_PLUGIN_PAGE_AT = "pages.plugin-page-at"
         private const val KEY_MODULE = "pages.module"
 
         /** How many of these windows exist now (0 or 1). Main thread. */

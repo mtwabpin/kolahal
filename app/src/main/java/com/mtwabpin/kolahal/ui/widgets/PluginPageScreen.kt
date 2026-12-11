@@ -41,6 +41,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,8 +60,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
+import com.mtwabpin.kolahal.terminal.PageAge
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
@@ -66,7 +73,9 @@ import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.FadeText
+import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.PopIn
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.forms.FormHost
@@ -74,6 +83,7 @@ import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
+import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -102,6 +112,10 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
  * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
  *   wider window.
+ * - A page with a refresh ([PluginPage.refreshTap]) has Refresh in the title row and refreshes on a
+ *   drag down at its top, as Feeds does; the indicator follows the drag and goes as the finger lifts,
+ *   and the wavy line shows the run. An old page says its age after its subtitle ([PageSubtitleLine]),
+ *   and one with a refresh runs it once as it comes back to the front ([PageAge.due]).
  * - The cards, top to bottom at the page's width, each as tall as its size makes it on the widgets
  *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
  *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
@@ -132,6 +146,12 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
     PageBack(own = state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
+    // An old page with a refresh runs it once as it comes back to the front: its window returns from
+    // Recents, or a page over it closes. It shows as it was meanwhile.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        val shown = vm.pluginPage.value ?: return@LifecycleEventEffect
+        if (PageAge.due(shown, System.currentTimeMillis())) shown.page?.refreshTap?.let { vm.pluginPageTap(shown, it) }
+    }
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
     val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
@@ -157,14 +177,39 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
             rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f)
         )
+        // The page's own refresh, as Feeds has it: Refresh in the title row, and a drag down at the top.
+        val refresh = page?.refreshTap
+        val shownRefresh = lastShown(refresh)
+        val pull = rememberPullToRefreshState()
         Scaffold(
-            modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+            // The pull is the bar's parent: a drag down opens the bar first, then pulls; a drag up takes
+            // the pull back before the bar folds.
+            modifier = Modifier
+                .pullToRefresh(
+                    isRefreshing = false,
+                    state = pull,
+                    enabled = refresh != null && state?.busy != true,
+                    onRefresh = { refresh?.let(onTap) },
+                )
+                .nestedScroll(bar.nestedScrollConnection),
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 MediumFlexibleTopAppBar(
                     title = { FadeText(page?.title ?: plugin) },
-                    subtitle = page?.let { p -> { PageSubtitle(PluginOwner.subtitle(plugin, p.title, p.subtitle)) } },
+                    subtitle = if (state != null && page != null) {
+                        { PageSubtitleLine(state, page, plugin) }
+                    } else null,
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
+                    actions = {
+                        PopIn(refresh != null) {
+                            LabeledIconButton(
+                                R.drawable.ic_refresh,
+                                PluginPage.REFRESH,
+                                onClick = { shownRefresh?.let(onTap) },
+                                enabled = state?.busy != true,
+                            )
+                        }
+                    },
                     scrollBehavior = bar,
                     // One color, folded or open, as a CommandScreen's medium bar has.
                     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
@@ -209,6 +254,14 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                             .padding(top = padding.calculateTopPadding())
                     )
                 }
+                // It follows a drag down, and goes back as the finger lifts: then the wavy line shows the run.
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pull,
+                    isRefreshing = false,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = padding.calculateTopPadding()),
+                )
             }
         }
         menu?.let { m ->
@@ -322,6 +375,20 @@ private fun PageColumn(content: @Composable () -> Unit) {
                 .widthIn(max = PAGE_WIDTH)
         ) { content() }
     }
+}
+
+/**
+ * The line under the title of [page], which [state] shows: the [plugin]'s title and the page's
+ * subtitle ([PluginOwner.subtitle]), then, once the page is old ([PageAge.old]), when it was shown, as
+ * an old widget says it: "Hacker News · 24 stories · Updated 2 h ago". It reads the time itself, so a
+ * minute's tick draws this line alone.
+ */
+@Composable
+private fun PageSubtitleLine(state: PluginPageState, page: PluginPage, plugin: String) {
+    val now by rememberMillis(seconds = false)
+    val zone = remember { ZoneId.systemDefault() }
+    val age = if (PageAge.old(state, now)) WidgetWords.updated(state.shownAt, now, zone) else null
+    PageSubtitle(listOfNotNull(PluginOwner.subtitle(plugin, page.title, page.subtitle), age).joinToString(" · "))
 }
 
 /**

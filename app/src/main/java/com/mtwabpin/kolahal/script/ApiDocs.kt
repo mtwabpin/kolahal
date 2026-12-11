@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.widgets.PageParser
+import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -79,7 +80,9 @@ object ApiDocs {
                 "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
-                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, form, danger }). " +
+                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, form, danger }), " +
+                "refresh ({ args }: Refresh in the title row and a drag down at the top run the plugin with them, event.label \"${PluginPage.REFRESH}\"; " +
+                "an old page runs it once by itself as it comes back), staleAfter (seconds, as a card's, an hour without it: an older page says its age under its title). " +
                 "A page's card may also be a table, which no widget has: kind \"table\", a title, and rows, header and align as fmt.table takes them; " +
                 "it is as tall as its rows and takes no size, a cell too long is cut, and a table too wide scrolls sideways. " +
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +

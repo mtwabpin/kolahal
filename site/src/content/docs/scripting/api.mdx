@@ -3875,6 +3875,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 | `subtitle` | text, up to 80 | A line under the title, after the plugin's title, which Kolahal writes there and the page can't change: Habit streak's page titled "Run" says "Habit streak · December 2026". Without a subtitle, the plugin's title alone; with the plugin's title as the page's `title`, the subtitle alone. While the page loads, its title is the plugin's. |
 | `cards` | a list of 1 to 8 cards | Needed. Top to bottom. Each is what [`widget.show`](#widgetshowdesc) takes, with its `kind`, and a `size`: `4x1`, `4x2` or `4x4`, all as wide as the page. Without a size, the kind's own 4-wide size, or `4x2`. |
 | `buttons` | a list of up to 3 `{ label, icon, args, form, danger }` | One row at the bottom, each the same size. Three are smaller, each icon over its label. A label takes two lines where one is too short: with two or three buttons, about 9 letters a line on a phone 360 dp wide. `label` and `args` are needed. |
+| `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row and a drag down at the top run the plugin with these `args` (they may be empty), with `event.label` `"Refresh"`. So a page needs no Refresh button of its own. A number is an error: a page has no timer. |
+| `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`; an hour without it. Older, the line under the title ends with its age: "Updated 2 h ago". |
 
 - A page opens only from `gui <plugin>`, a tap on its widget (its `tap`, `menu` or a button), or
   the page's own buttons. A typed command writes to the log, in either home style: `page.show`
@@ -3902,6 +3904,9 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap
   on the page does (`event.name` is `"page"`). So a plugin whose fetch fails can `log` why, or end
   in an error, and the page says it.
+- A page left with Home shows as it was when you come back to it. Once it is older than its
+  `staleAfter`, it says its age, and a page with a `refresh` runs it once by itself as it comes back,
+  as an old widget does when the widgets page shows it. It shows as it was until the run ends.
 - A page comes up by itself only over home, or in the place of its own page. A run that ends after
   you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
   line in the log says the page is ready. A tap on it runs `gui <plugin>`, which shows that page as
