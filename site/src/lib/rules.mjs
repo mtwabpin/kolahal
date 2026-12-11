@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.38, bbc2e1cf55fc), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.38, e0640552c047), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -10,7 +10,8 @@
 // Two sets of rules, each issue saying which it is from:
 // - "kolahal": what Kolahal's own editor says when a script is saved (ScriptCheck), and what keeps a shader
 //   from being used (ShaderMeta.problems and .warnings), in the app's words. A script is saved either way.
-//   With them, the few features that an older Kolahal fails at without a word ([olderKolahalIssues]).
+//   With them, the few features that an older Kolahal fails at without a word ([olderKolahalIssues]). An
+//   `@icon` name is checked in shape only: the font's names aren't here (ICON_NAME).
 // - "library": what this repository asks of a script or shader it shares: a full header, the @requires that
 //   newer features need, a size that can be read, and so on.
 // Syntax isn't checked here: check.mjs has luac and Node for that, the website Lua 5.4 and acorn.
@@ -83,6 +84,10 @@ export const WIDGET_SIZES_OF = {
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
+// As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
+// .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
+// its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
+const ICON_NAME = /^(?=.{1,48}$)[a-z0-9_]+(\.fill)?$/;
 // As Kolahal's CommandParsing.MAX_INTERVAL_MIN: a week.
 const MAX_INTERVAL = 7 * 24 * 60;
 
@@ -144,6 +149,7 @@ const SINCE = {
   listFields: '0.5.28', // the list fields of LIST_FIELDS_NEW
   unlockLimit: '0.5.28', // device.unlockLimit
   forms: '0.5.33', // form.error, and a form, a menu or a card's button in a widget or a log line's actions
+  pages: '0.5.38', // page.show, a tap's page "plugin", and the chart fields of CHART_FIELDS_PAGES
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -193,6 +199,18 @@ const CHART_FIELDS_NEW = [
 const LIST_FIELDS_NEW = [
   [new RegExp(`${NOT_DECLARED}image["']?\\s*[:=](?!=)`), 'a list row\'s image', ['list']],
   [new RegExp(`${NOT_DECLARED}avatars["']?\\s*[:=](?!=)`), 'a list\'s avatars', ['list']],
+];
+// Plugin pages, Kolahal 0.5.38: page.show, and a tap that opens the plugin's page (`page = "plugin"`). An older
+// Kolahal has no `page`, so the run stops with an error, and it refuses the tap: "page must be 'log'".
+const PAGE_SHOW = /(?<![.\w])page\s*\.\s*show\b/;
+const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugin\\s*["'\`]`);
+// Widgets of Kolahal 0.5.38 too: a chart's zones (as a gauge's, for dots and bars) and last (the day of the last
+// dot), each found in the code with its field, in a script whose @widget line names chart, as a gauge and a
+// clock have zones of their own and `last` is a common word. An older Kolahal refuses them: "a chart widget has
+// no field 'zones'".
+const CHART_FIELDS_PAGES = [
+  [new RegExp(`${NOT_DECLARED}zones["']?\\s*[:=](?!=)`), 'a chart\'s zones', ['chart']],
+  [new RegExp(`${NOT_DECLARED}last["']?\\s*[:=](?!=)`), 'a chart\'s last', ['chart']],
 ];
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
@@ -452,6 +470,11 @@ function editorIssues(code, lang, api) {
       const problem = widgetIssue(rest);
       if (problem) add(i + 1, problem);
     }
+    if (name === 'icon') {
+      const icon = rest.trim();
+      if (!icon) add(i + 1, '@icon needs a name: Icons in the reference lists them');
+      else if (!ICON_NAME.test(icon)) add(i + 1, `@icon ${icon} isn't an icon name: Icons in the reference lists them`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -523,6 +546,30 @@ function callArguments(body, call) {
       else if (')}]'.includes(c) && --depth === 0) break;
     }
     out.push({ index: m.index, text: body.slice(start, i + 1) });
+  }
+  return out;
+}
+
+/**
+ * The text of each quoted string in [body], "…", '…' or `…`. A quote that isn't closed on its line (an
+ * apostrophe in a comment after the code) ends there; only a backtick's string goes on to the next line.
+ */
+function stringsOf(body) {
+  const out = [];
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote || (c === '\n' && quote !== '`')) {
+        out.push(body.slice(start, i));
+        quote = null;
+      }
+    } else if (c === '"' || c === "'" || c === '`') {
+      quote = c;
+      start = i + 1;
+    }
   }
   return out;
 }
@@ -633,6 +680,8 @@ function libraryIssues(name, code, lang) {
       if (chart.length) needs(widget.line, `It uses ${chart.join(', ')}`, SINCE.chartFields);
       const list = LIST_FIELDS_NEW.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
       if (list.length) needs(widget.line, `It uses ${list.join(', ')}`, SINCE.listFields);
+      const chartPages = CHART_FIELDS_PAGES.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
+      if (chartPages.length) needs(widget.line, `It uses ${chartPages.join(', ')}`, SINCE.pages);
     }
   }
 
@@ -675,6 +724,26 @@ function libraryIssues(name, code, lang) {
   if (webOpen) needs(webOpen, 'It calls web.open', SINCE.webOpen);
   const unlockLimit = firstHit(/(?<![.\w])device\s*\.\s*unlockLimit\b/);
   if (unlockLimit) needs(unlockLimit, 'It calls device.unlockLimit', SINCE.unlockLimit);
+  const pageShow = firstHit(PAGE_SHOW);
+  if (pageShow) needs(pageShow, 'It calls page.show', SINCE.pages);
+  const tapPage = firstHit(TAP_PAGE);
+  if (tapPage) needs(tapPage, 'A tap opens its page', SINCE.pages);
+
+  // Its page: `gui <name>` opens it only for a plugin with an @page line, and runs the plugin with the first
+  // line's words, so the code compares the first word with a string of its own (`args[1] == "month"`).
+  const pageLine = every(code, 'page')[0];
+  const gui = `gui ${name ?? '<name>'}`;
+  if (pageShow && !pageLine) {
+    add(pageShow, `page.show needs a \`${lang === 'lua' ? '--' : '//'} @page\` line\n${gui} opens the page only with one, and runs the plugin with its words`);
+  }
+  if (pageLine && !pageShow) add(pageLine.line, `@page needs a page.show call\nWithout one ${gui} has no page to open`);
+  const pageWord = pageLine?.rest.trim().split(/\s+/)[0];
+  if (pageShow && pageWord) {
+    const word = new RegExp(`(?<![\\w-])${pageWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
+    if (!stringsOf(body).some((s) => word.test(s))) {
+      add(pageLine.line, `@page ${pageWord}: the code never reads "${pageWord}"\n${gui} runs the plugin with it to open the page`, 'warning');
+    }
+  }
 
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const mark = lang === 'lua' ? '--' : '//';
