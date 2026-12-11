@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:56]
+// LAST_UPDATED: [2026-12-11 Fri 14:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -26,7 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -229,8 +228,8 @@ private fun NoteRow(
  * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
  * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
  * in one a button at the bottom opens it ([NoteLinks]). The body has lists ([NoteBody]): while it
- * is typed in, the bar at the bottom has Bullets, Numbers and Checklist, and while an item is
- * checked, Reset checklist.
+ * is typed in, the bar at the bottom has a row of Bullets, Numbers, Checklist and Reset checklist;
+ * without typing, Reset checklist while an item is checked. A link the cursor is in gets a row above.
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -265,9 +264,9 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
     val kind by remember(draft) {
         derivedStateOf { if (inBody) NoteLists.kindAt(body.text, body.selection.min, body.selection.max) else null }
     }
-    // Reset checklist shows while an item is checked, unless the link button takes its place.
+    // The tool row shows while the body is typed in, and without typing while an item is checked.
     val checked by remember(draft) { derivedStateOf { NoteLists.hasChecked(body.text) } }
-    val reset = checked && link == null
+    val tools = inBody || checked
 
     CommandScreen(
         title = {
@@ -308,36 +307,33 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 }
             }
         },
-        // While the body is typed in, the list buttons; after them the link the cursor is in, which
-        // takes the room that is left and shortens its address to fit, or Reset checklist.
-        actions = if (!inBody && link == null && !reset) null else {
+        // Two rows of their own: the link the cursor is in, across the bar, and under it the tool
+        // row, whose places share the width evenly ([ToolRow]).
+        actions = if (!tools && link == null) null else {
             {
-                if (inBody) ListButtons(kind) { convertLines(body, it) }
-                link?.let { open ->
-                    Button(
-                        onClick = {
-                            if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .testTag("note-open-link"),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    link?.let { open ->
+                        Button(
+                            onClick = {
+                                if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("note-open-link"),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                }
-                if (reset) FilledTonalButton(
-                    onClick = { resetChecklist(body, scope, snackbar) },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .testTag("note-reset-checklist"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_restart), null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Reset checklist", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (tools) ToolRow(
+                        lists = inBody,
+                        current = kind,
+                        canReset = checked,
+                        onKind = { convertLines(body, it) },
+                        onReset = { resetChecklist(body, scope, snackbar) },
+                    )
                 }
             }
         },

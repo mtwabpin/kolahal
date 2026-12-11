@@ -75,8 +75,9 @@ can share the screen with home or another app in split screen.
 - Checklists: a line that starts with `- [ ] ` is a checklist item, shown with a checkbox. Tap the
   box to check the item; it is struck through, and the note keeps it as `- [x] `. Enter after an
   item starts an unchecked one.
-- While an item is checked, **Reset checklist** is at the bottom: it unchecks every item at once,
-  to use the list again. **Undo** checks them again.
+- While an item is checked, **Reset checklist** is at the bottom (**Reset** beside the list buttons
+  while you type; dimmed when nothing is checked): it unchecks every item at once, to use the list
+  again. **Undo** checks them again.
 - The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
   list of notes, checklist items show as ☐ and ☑.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is

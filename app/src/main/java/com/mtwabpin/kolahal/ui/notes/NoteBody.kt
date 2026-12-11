@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:49]
+// LAST_UPDATED: [2026-12-11 Fri 14:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -20,6 +22,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
@@ -272,39 +276,96 @@ internal fun convertLines(state: TextFieldState, kind: NoteLists.Kind) {
     state.edit { become(edit.text, edit.start, edit.end) }
 }
 
+/** The height of the tool row's buttons, over their labels. */
+private val TOOL_HEIGHT = 40.dp
+
 /**
- * The bar's list buttons: Bullets, Numbers and Checklist, the one of the line the cursor is on
- * ([current]) shown on. A tap calls [onKind] with its kind.
+ * The bar's tools: one row of equal places that fills the bar. While the body is typed in
+ * ([lists]): Bullets, Numbers and Checklist, the kind of the cursor's lines ([current]) shown on,
+ * and Reset checklist, dimmed while nothing is checked ([canReset]), so the four keep their places.
+ * Without typing there are no lines to turn, and Reset checklist has the row to itself.
  */
 @Composable
-internal fun RowScope.ListButtons(current: NoteLists.Kind?, onKind: (NoteLists.Kind) -> Unit) {
-    ListButton(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
-    ListButton(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }
-    ListButton(R.drawable.ic_checklist, "Checklist", "note-checklist", current == NoteLists.Kind.CHECKLIST) { onKind(NoteLists.Kind.CHECKLIST) }
+internal fun ToolRow(
+    lists: Boolean,
+    current: NoteLists.Kind?,
+    canReset: Boolean,
+    onKind: (NoteLists.Kind) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (lists) {
+            Tool(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
+            Tool(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }
+            Tool(R.drawable.ic_checklist, "Checklist", "note-checklist", current == NoteLists.Kind.CHECKLIST) { onKind(NoteLists.Kind.CHECKLIST) }
+        }
+        Tool(
+            icon = R.drawable.ic_restart,
+            label = if (lists) "Reset" else "Reset checklist",
+            tag = "note-reset-checklist",
+            on = null,
+            enabled = canReset,
+            name = "Reset checklist",
+            onClick = onReset,
+        )
+    }
 }
 
-/** A toggle button with [label] under it. */
+/**
+ * One of the tool row's places: a button as wide as the place, with [label] under it. A toggle while
+ * [on] is given, shown on when it is true; a plain button without it. [name] is what a screen reader
+ * and the long-press bubble say.
+ */
 @Composable
-private fun ListButton(@DrawableRes icon: Int, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Labeled(label) {
+private fun RowScope.Tool(
+    @DrawableRes icon: Int,
+    label: String,
+    tag: String,
+    on: Boolean?,
+    enabled: Boolean = true,
+    name: String = label,
+    onClick: () -> Unit,
+) {
+    val fill = Modifier
+        .fillMaxWidth()
+        .height(TOOL_HEIGHT)
+        .testTag(tag)
+    Column(
+        Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (on != null) Labeled(name, Modifier.fillMaxWidth()) {
             IconToggleButton(
                 checked = on,
                 onCheckedChange = { onClick() },
+                enabled = enabled,
                 shapes = IconButtonDefaults.toggleableShapes(),
                 colors = IconButtonDefaults.iconToggleButtonColors(
                     checkedContainerColor = MaterialTheme.colorScheme.primary,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
-                modifier = Modifier
-                    .size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide))
-                    .testTag(tag),
-            ) { Icon(painterResource(icon), label) }
+                modifier = fill,
+            ) { Icon(painterResource(icon), name) }
+        } else Labeled(name, Modifier.fillMaxWidth()) {
+            IconButton(
+                onClick = onClick,
+                enabled = enabled,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = fill,
+            ) { Icon(painterResource(icon), name) }
         }
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when {
+                !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                on == true -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},
         )
     }

@@ -1,15 +1,17 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:56]
+// LAST_UPDATED: [2026-12-11 Fri 14:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -435,27 +437,51 @@ class NotesScreenTest {
         compose.waitForNode(hasTestTag("note-reset-checklist"))
     }
 
-    /** With the cursor in a link of a list item, the list buttons and the link's button share the bar. */
+    /**
+     * While the body is typed in, the tool row has Bullets, Numbers, Checklist and Reset checklist,
+     * equally wide and filling the bar. With the cursor in a link, Open <link> gets a row of its
+     * own above it, as wide as the bar's content.
+     */
     @Test
-    fun theListButtonsShareTheBarWithTheLinkButton() {
+    fun theToolRowIsEvenAndTheLinkHasARowAbove() {
         val body = "- read https://example.com/a-rather-long-page-name"
         openNote("$MARK links\n$body\n- [x] done")
         cursorAt(body.indexOf("example"))
         compose.waitForNode(hasTestTag("note-open-link"))
         compose.onNodeWithTag("note-bullets").assertIsOn()
-        // The link takes Reset checklist's place.
-        compose.onAllNodesWithTag("note-reset-checklist").assertCountEquals(0)
+        compose.onNodeWithTag("note-reset-checklist").assertIsEnabled()
         val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
         fun at(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val bullets = at("note-bullets")
-        val numbers = at("note-numbers")
-        val checklist = at("note-checklist")
+        val tools = listOf("note-bullets", "note-numbers", "note-checklist", "note-reset-checklist").map(::at)
         val link = at("note-open-link")
-        for (b in listOf(bullets, numbers, checklist, link)) {
+        for (b in tools + link) {
             assertTrue("$b isn't in the bar $bar", b.top >= bar.top && b.bottom <= bar.bottom)
         }
-        assertTrue("the buttons overlap", bullets.right <= numbers.left && numbers.right <= checklist.left && checklist.right <= link.left)
-        assertTrue("the link button ends at ${link.right}, the bar at ${bar.right}", link.right <= bar.right)
+        // Equal widths, side by side in one row, from the bar's start margin to its end margin.
+        val width = tools.first().width
+        for (b in tools) assertEquals("the tools' widths", width, b.width, 1.5f)
+        for (b in tools) assertEquals("the tools' row", tools.first().top, b.top, 1.5f)
+        tools.zipWithNext().forEach { (a, b) -> assertTrue("$a and $b overlap", a.right <= b.left) }
+        val margin = tools.first().left - bar.left
+        assertEquals("the row's end margin", margin, bar.right - tools.last().right, 1.5f)
+        val gaps = tools.zipWithNext().sumOf { (a, b) -> (b.left - a.right).toDouble() }
+        assertTrue("the tools leave room: $gaps between them", gaps < width / 2)
+        // The link: its own row above, with the same margins.
+        assertTrue("the link ends at ${link.bottom}, the tools start at ${tools.first().top}", link.bottom <= tools.first().top)
+        assertEquals("the link's start", tools.first().left, link.left, 1.5f)
+        assertEquals("the link's end", tools.last().right, link.right, 1.5f)
+    }
+
+    /** While nothing is checked, Reset checklist keeps its place in the tool row, dimmed. */
+    @Test
+    fun resetChecklistIsDimmedWhileNothingIsChecked() {
+        openNote("$MARK todo\n- [ ] buy milk")
+        cursorAt(8)
+        compose.onNodeWithTag("note-reset-checklist").assertIsNotEnabled()
+        box("buy milk").performClick()
+        compose.waitFor("Reset checklist stays dimmed") {
+            compose.onAllNodes(hasTestTag("note-reset-checklist") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     /** Back on the list closes the window. */
