@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1676,6 +1676,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** For Arrange widgets: whether its Back goes to the log, not to the page that opened it ([Navigation.closesToHome]). */
     fun closesToHome(): Boolean = navigation.closesToHome()
+
+    /** Whether Arrange widgets was opened from home itself; it answers once ([Navigation.takeArrangeOverHome]). */
+    fun takeArrangeOverHome(): Boolean = navigation.takeArrangeOverHome()
 
     /** Home's own screen: the log and its pages, or Arrange widgets ([Navigation.homeScreen]). */
     val homeScreen: StateFlow<Screen> get() = navigation.homeScreen

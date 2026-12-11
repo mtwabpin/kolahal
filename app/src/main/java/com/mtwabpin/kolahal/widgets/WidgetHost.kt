@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -356,6 +356,9 @@ class WidgetHost private constructor(context: Context) {
 
     /** Whether Arrange widgets is opening from home by a long-press ([openingFromHome]). It asks once. */
     fun takeFromHome(): Boolean = fromHome.also { fromHome = false }
+
+    /** Whether Arrange widgets is opening from home by a long-press, without taking it ([takeFromHome]). */
+    fun opensFromHome(): Boolean = fromHome
 
     /** Ids allocated by a bind/configure flow that is still running. [prune] leaves them alone. */
     private val inFlight = HashSet<Int>()

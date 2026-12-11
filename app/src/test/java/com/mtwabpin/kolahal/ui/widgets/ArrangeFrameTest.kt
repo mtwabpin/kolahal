@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:04]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,6 +31,23 @@ class ArrangeFrameTest {
         assertEquals(0.4f, ArrangeFrame.scale(1000f, 5000f, 1000f, 1000f, 0f, 0f, 300f), 0.0001f)
         // Room for everything: the most.
         assertEquals(ArrangeFrame.MAX_SCALE, ArrangeFrame.scale(1000f, 5000f, 1000f, 1000f, 10f, 10f, 10f), 0f)
+    }
+
+    /**
+     * Over home: Arrange starts a little larger and clear, and ends as laid out; home starts whole and has
+     * faded out before Arrange settles, a little smaller. Past either end nothing goes further.
+     */
+    @Test
+    fun overHomeArrangeZoomsOutAndHomeFades() {
+        assertEquals(ArrangeFrame.OVER_HOME_FROM, ArrangeFrame.overHomeScale(0f), 0f)
+        assertEquals(1f, ArrangeFrame.overHomeScale(1f), 0.0001f)
+        assertEquals(0f, ArrangeFrame.overHomeAlpha(0f), 0f)
+        assertEquals(1f, ArrangeFrame.overHomeAlpha(1.2f), 0f)
+        assertEquals(1f, ArrangeFrame.homeAlpha(0f), 0f)
+        assertEquals(0.5f, ArrangeFrame.homeAlpha(ArrangeFrame.HOME_GONE / 2), 0.0001f)
+        assertEquals(0f, ArrangeFrame.homeAlpha(ArrangeFrame.HOME_GONE), 0f)
+        assertEquals(1f, ArrangeFrame.homeScale(-0.1f), 0f)
+        assertEquals(ArrangeFrame.HOME_TO, ArrangeFrame.homeScale(1f), 0.0001f)
     }
 
     /** A screen too small for the room keeps a frame that can still be seen; a page not measured yet gets the most. */

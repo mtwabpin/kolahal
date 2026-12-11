@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:21]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -147,6 +147,26 @@ class NavigationTest {
         assertTrue(navigation.closesToHome())
         navigation.closeScreen()
         assertEquals(Screen.TERMINAL, navigation.screen.value)
+    }
+
+    /**
+     * Arrange widgets opened from home itself comes in over home, once; from a page or the picker it
+     * doesn't.
+     */
+    @Test
+    fun arrangeWidgetsFromHomeComesInOverIt() {
+        navigation.openScreen(Screen.WIDGETS)
+        assertTrue(navigation.takeArrangeOverHome())
+        assertFalse("it answers once", navigation.takeArrangeOverHome())
+        navigation.closeScreen()
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.openScreen(Screen.WIDGETS)
+        assertFalse(navigation.takeArrangeOverHome())
+        navigation.closeScreen()
+        navigation.openScreen(Screen.TERMINAL)
+        navigation.openScreen(Screen.WIDGET_PICKER)
+        navigation.widgetPlaced()
+        assertFalse(navigation.takeArrangeOverHome())
     }
 
     /** The tour's Try one goes to the log: the window closes. */

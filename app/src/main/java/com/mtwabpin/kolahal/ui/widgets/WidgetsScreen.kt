@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:35]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +60,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -237,14 +239,18 @@ internal fun offersWidgetSettings(w: PlacedWidget, running: Boolean, setUpAgain:
  *   background shows its background.
  * - Opened by a long-press on a widgets page of home, home's page zooms out into the frame: it starts
  *   where and as large as home shows it, with home's strip, and the pages beside it and the controls
- *   under it come in. Done and Back zoom it back, then home shows that page. Opened another way, or
- *   with Android's animations off, the screen comes and goes at once.
+ *   under it come in. Done and Back zoom it back, then home shows that page.
+ * - Opened from home another way (the `widgets` command, a quick action, a log line's action), it
+ *   fades in over home, zooming out into place, while home fades and moves away ([overHome]). Done
+ *   and Back to the log do the reverse. Opened from elsewhere, or with Android's animations off, the
+ *   screen comes and goes at once.
  * Entries restored from a backup show an "Add again" row under the page's name.
  */
 @Composable
 fun WidgetsScreen(
     vm: TerminalViewModel,
     onSettings: (PlacedWidget) -> Unit = {},
+    overHome: ArrangeOverHome? = null,
     onReAdd: (ProviderEntry, PlacedWidget) -> Unit,
 ) {
     val context = LocalContext.current
@@ -262,6 +268,8 @@ fun WidgetsScreen(
     // The zoom from home has ended; and the zoom back to home has begun, which takes no more taps.
     var zoomed by remember { mutableStateOf(!zoomIn) }
     var leaving by remember { mutableStateOf(false) }
+    // On the way back to the log, fading out over home ([ArrangeOverHome.goBack]): it takes no more taps.
+    var fadingBack by remember { mutableStateOf(false) }
     val motion = MaterialTheme.motionScheme
     LaunchedEffect(Unit) {
         if (!zoomIn) return@LaunchedEffect
@@ -534,12 +542,22 @@ fun WidgetsScreen(
 
     // Done and Back. Opened from home by a long-press, and on the way back there, the frame first grows back
     // into home's page, and home shows that page, scrolled as the frame has it. Not while the pager is away
-    // from the frame (a swipe, the card that adds a page): then the screen closes at once, as from elsewhere.
+    // from the frame (a swipe, the card that adds a page). Otherwise, come in over home, back to the log it
+    // fades out over home ([overHome]); back to a page, or with Android's animations off, it closes at once.
     fun close() {
-        if (leaving) return
+        if (leaving || fadingBack) return
         val atFrame = pager.currentPage == frameSlot && pager.currentPageOffsetFraction == 0f && !pager.isScrollInProgress
-        if (!fromHome || !atFrame || onAddCard || !ValueAnimator.areAnimatorsEnabled() || !vm.closesToHome()) {
-            vm.closeScreen()
+        val animate = ValueAnimator.areAnimatorsEnabled() && vm.closesToHome()
+        if (!fromHome || !atFrame || onAddCard || !animate) {
+            if (overHome == null || !overHome.cameOver || !animate) {
+                vm.closeScreen()
+                return
+            }
+            fadingBack = true
+            scope.launch {
+                overHome.goBack(motion.defaultSpatialSpec())
+                vm.closeScreen()
+            }
             return
         }
         leaving = true
@@ -554,7 +572,7 @@ fun WidgetsScreen(
     }
     BackHandler {
         when {
-            leaving -> Unit
+            leaving || fadingBack -> Unit
             selected != null -> selected = null
             else -> close()
         }
@@ -1031,7 +1049,7 @@ fun WidgetsScreen(
                 }
             }
             // On the way back to home, over everything: a touch does nothing.
-            if (leaving) Box(
+            if (leaving || fadingBack) Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
@@ -1273,4 +1291,50 @@ private fun PendingRow(
             }
         },
     ) { Text(pendingTitle(label, kind), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+/**
+ * Arrange widgets coming in over home, and going back to it, when it was opened from home itself (the
+ * `widgets` command, a quick action, a log line's action): home's window draws home under Arrange
+ * while [homeDrawn], and both by [progress] ([ArrangeFrame.overHomeScale], [ArrangeFrame.homeAlpha]).
+ * Home's window makes one each time its screen changes; [fading] says whether this one comes in.
+ */
+@Stable
+class ArrangeOverHome(fading: Boolean) {
+    /** It came in over home: Done and Back to the log go back the same way ([goBack]). */
+    val cameOver = fading
+
+    /** How far Arrange has come in over home: 0 is home alone, 1 Arrange alone. */
+    val progress = Animatable(if (fading) 0f else 1f).apply {
+        // A spring that would go past either end stops there.
+        updateBounds(0f, 1f)
+    }
+
+    /** Whether home is drawn under Arrange. */
+    var homeDrawn by mutableStateOf(fading)
+        private set
+
+    /**
+     * Arrange comes in over home by [spec], and home is left out once it has: taking it away takes a
+     * frame's time, unseen then. Arrange's first frame, the slow one, is drawn before the fade starts.
+     * Nothing when it isn't coming in.
+     */
+    suspend fun comeIn(spec: AnimationSpec<Float>) {
+        if (progress.value >= 1f) return
+        withFrameNanos { }
+        withFrameNanos { }
+        progress.animateTo(1f, spec)
+        homeDrawn = false
+    }
+
+    /**
+     * Back to home: home is drawn under Arrange again, and Arrange fades out over it by [spec]. Home is
+     * composed and drawn first, so the fade starts from a whole frame of it.
+     */
+    suspend fun goBack(spec: AnimationSpec<Float>) {
+        homeDrawn = true
+        withFrameNanos { }
+        withFrameNanos { }
+        progress.animateTo(0f, spec)
+    }
 }

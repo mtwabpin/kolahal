@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 22:04]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -97,6 +97,37 @@ internal object ArrangeFrame {
         val from = 1f / scale.coerceAtLeast(MIN_SCALE)
         return Zoom(from + (1f - from) * p, -left * from * (1f - p), -top * (1f - p))
     }
+
+    /**
+     * How large Arrange widgets starts, opened from home another way than by a long-press on a widgets
+     * page (the `widgets` command, a quick action, a log line's action): it zooms out from this into
+     * place as it fades in over home ([overHomeScale]).
+     */
+    const val OVER_HOME_FROM = 1.08f
+
+    /** How small home gets as Arrange widgets comes in over it ([homeScale]). */
+    const val HOME_TO = 0.94f
+
+    /** The part of the way in by which home has faded out ([homeAlpha]). */
+    const val HOME_GONE = 0.6f
+
+    /**
+     * How large Arrange widgets is drawn, around the screen's middle, at [progress] of its way in over
+     * home: 0 just opened ([OVER_HOME_FROM]), 1 at rest. Back to home, the same way back.
+     */
+    fun overHomeScale(progress: Float): Float = OVER_HOME_FROM + (1f - OVER_HOME_FROM) * progress.coerceIn(0f, 1f)
+
+    /** How opaque Arrange widgets is at [progress] of its way in over home. */
+    fun overHomeAlpha(progress: Float): Float = progress.coerceIn(0f, 1f)
+
+    /**
+     * How opaque home is under Arrange widgets at [progress] of its way in: gone by [HOME_GONE], so the
+     * two are never seen half and half for long.
+     */
+    fun homeAlpha(progress: Float): Float = (1f - progress / HOME_GONE).coerceIn(0f, 1f)
+
+    /** How large home is drawn under Arrange widgets at [progress] of its way in: it moves away, to [HOME_TO]. */
+    fun homeScale(progress: Float): Float = 1f + (HOME_TO - 1f) * progress.coerceIn(0f, 1f)
 
     /** In [slots], the card that adds a page. */
     const val ADD = -1

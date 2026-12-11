@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -115,7 +115,8 @@ class WidgetsScreenTest {
     private fun show(
         fresh: Boolean = false,
         onSettings: (PlacedWidget) -> Unit = {},
-        onReAdd: (ProviderEntry, PlacedWidget) -> Unit = { _, _ -> }
+        overHome: ArrangeOverHome? = null,
+        onReAdd: (ProviderEntry, PlacedWidget) -> Unit = { _, _ -> },
     ): TerminalViewModel {
         if (!fresh) widgets.chosen()
         lateinit var vm: TerminalViewModel
@@ -123,7 +124,11 @@ class WidgetsScreenTest {
             vm = vms.terminal(app)
             vm.openScreen(Screen.WIDGETS)
         }
-        compose.setContent { WidgetsScreen(vm, onSettings = onSettings, onReAdd = onReAdd) }
+        compose.setContent {
+            // As home's window does: [overHome] comes in, here at once.
+            overHome?.let { o -> androidx.compose.runtime.LaunchedEffect(o) { o.comeIn(androidx.compose.animation.core.snap()) } }
+            WidgetsScreen(vm, onSettings = onSettings, onReAdd = onReAdd, overHome = overHome)
+        }
         return vm
     }
 
@@ -1293,5 +1298,50 @@ class WidgetsScreenTest {
         assertNull(t.get(pending.key))
         compose.onNodeWithText("App not installed").assertDoesNotExist()
         compose.onNodeWithText("Restored from backup").assertDoesNotExist()
+    }
+
+    /**
+     * Come in over the log, Done fades the screen out over home before the log shows: home is drawn
+     * under it again first, and frames come in between with the fade part of the way.
+     */
+    @Test
+    fun doneFadesOutOverHomeBeforeTheLogShows() = com.mtwabpin.kolahal.withAnimations {
+        val over = ArrangeOverHome(fading = true)
+        val vm = show(overHome = over)
+        compose.waitForIdle()
+        compose.runOnIdle { assertFalse("home is left out once the screen is in", over.homeDrawn) }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Done").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle {
+            assertTrue("home is drawn under the screen", over.homeDrawn)
+            assertEquals(Screen.WIDGETS, vm.homeScreen.value)
+        }
+        compose.mainClock.advanceTimeBy(64)
+        compose.runOnIdle {
+            assertTrue("part of the way: ${over.progress.value}", over.progress.value > 0f && over.progress.value < 1f)
+            assertEquals(Screen.WIDGETS, vm.homeScreen.value)
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle {
+            assertTrue("all the way: ${over.progress.value}", over.progress.value <= 0f)
+            assertEquals(Screen.TERMINAL, vm.homeScreen.value)
+        }
+    }
+
+    /** With Android's animations off, Done shows the log at once, with nothing drawn under the screen. */
+    @Test
+    fun withoutAnimationsDoneShowsTheLogAtOnce() {
+        assumeTrue(!android.animation.ValueAnimator.areAnimatorsEnabled())
+        val over = ArrangeOverHome(fading = true)
+        val vm = show(overHome = over)
+        compose.waitForIdle()
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle {
+            assertEquals(Screen.TERMINAL, vm.homeScreen.value)
+            assertFalse(over.homeDrawn)
+            assertEquals(1f, over.progress.value, 0f)
+        }
     }
 }
