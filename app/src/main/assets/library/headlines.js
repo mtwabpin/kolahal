@@ -3,7 +3,7 @@
 // @desc The newest items of one feed, set by its url option: a widget, and a page of 24 with pictures
 // @connects *
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @widget list 4x2
 // @page items
 // @every 1h
@@ -15,14 +15,14 @@
 //
 // Its widget, once you placed it on the widgets page, lists the feed's newest items under the
 // feed's own title. An item that carries a picture (a thumbnail, an image enclosure, a picture in
-// its text) shows it at the start of its row. A tap on a row opens that item. Change the feed in the script's sheet
-// (Options), or with:
-//   script set headlines url https://example.com/feed.xml
+// its text) shows it at the start of its row. A tap on a row opens that item. Change the feed in the
+// plugin's sheet (Options), or with:
+//   plugin set headlines url https://example.com/feed.xml
 //
 // Its page (gui headlines, or All items in the card's menu) shows the newest 24 items, each with
 // its picture, its date and its author; a tap on one opens it, and Refresh reads the feed again.
-// Pages are in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log, as
-// headlines does without pages: headlines items puts the items there, each opening its item.
+// Pages are in Lab (Plugin pages on Settings' Lab page). Run by hand (plugin run headlines items),
+// or where no page opens, the items go in the log, each opening its item.
 //
 // Otherwise it logs no headlines: the widget is what it is for. To read a feed in the log, with
 // unread counts, use the feed command.
@@ -35,7 +35,7 @@ const quiet = started === "widget";
 // The page was asked for: gui headlines, the card's menu or the page's Refresh.
 const forPage = (args || [])[0] === "items" && (started == null || started === "action" || started === "page");
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed and the card says so.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
@@ -68,6 +68,17 @@ const row = (it, more) => {
   return r;
 };
 
+// The feed at [url], read and parsed. A failure throws "Couldn't read the feed" and why.
+async function readFeed(url) {
+  try {
+    const r = await http.get(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return rss.parse(r.body);
+  } catch (e) {
+    throw new Error(`Couldn't read the feed: ${e.message || e}`);
+  }
+}
+
 // The page: the feed's newest 24 items, 12 to a list, the newest first. Where no page opens, each
 // is a line in the log, opening its item.
 if (forPage) {
@@ -75,11 +86,9 @@ if (forPage) {
   if (!web.test(url)) return log(fmt.color("bad", "No headlines"), "Set its url option to a feed's address (https://…)");
   let feed;
   try {
-    const r = await http.get(url);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    feed = rss.parse(r.body);
+    feed = await readFeed(url);
   } catch (e) {
-    return log(fmt.color("bad", "No headlines"), `Couldn't read the feed: ${e.message || e}`);
+    return log(fmt.color("bad", "No headlines"), e.message);
   }
   const name = (feed.title || "").trim() || "Headlines";
   const items = (feed.items || []).slice(0, 24);
@@ -103,7 +112,7 @@ if (forPage) {
 }
 
 // Only a placed widget is filled. Until then its timer has nothing to do, so it reads no feed.
-const placed = typeof widget !== "undefined" && (quiet || allowed("widget"));
+const placed = quiet || allowed("widget");
 if (!placed) {
   // Say once where the widget is, for a run by hand. Later runs say nothing.
   if (!store.get("told")) {
@@ -119,11 +128,9 @@ if (!web.test(url)) return fail("No headlines", "Set its url option to a feed's 
 // After a failure the card keeps the headlines it had.
 let feed;
 try {
-  const r = await http.get(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  feed = rss.parse(r.body);
+  feed = await readFeed(url);
 } catch (e) {
-  return fail("No headlines", `Couldn't read the feed: ${e.message || e}`);
+  return fail("No headlines", e.message);
 }
 
 // The newest 12 items: a list keeps that many, and shows as many as fit its size.
