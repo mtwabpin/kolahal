@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 17:06]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -178,6 +178,8 @@ internal fun MediaArtGround(spec: WidgetSpec.Media, look: WidgetLook, box: Widge
         modifier = Modifier
             .fillMaxSize()
             .then(if (split) Modifier.clip(SplitCorners.inColumn(0, 1)) else Modifier)
+            // A new track's cover fades in over the card's color.
+            .fadesInOnChange(spec.title to spec.artist)
             .testTag(MEDIA_ART_GROUND_TAG),
         contentScale = ContentScale.Crop,
     )
@@ -318,6 +320,7 @@ private fun MediaContent(
                     if (spec.lastPlayed && tall >= labelHeight + texts) LastPlayed(muted)
                     Text(
                         title,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.titleSmallEmphasized,
                         color = scheme.onSurface,
                         maxLines = 1,
@@ -325,6 +328,7 @@ private fun MediaContent(
                     )
                     if (line.isNotEmpty()) Text(
                         line,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.bodySmall,
                         color = muted,
                         maxLines = 1,
@@ -372,6 +376,7 @@ private fun MediaContent(
                     if (label) LastPlayed(muted)
                     Text(
                         title,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.titleMediumEmphasized,
                         color = scheme.onSurface,
                         maxLines = 1,
@@ -379,6 +384,7 @@ private fun MediaContent(
                     )
                     if (line.isNotEmpty()) Text(
                         line,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.bodySmall,
                         color = muted,
                         maxLines = 1,
@@ -462,7 +468,10 @@ private fun ArtFace(cover: Bitmap, icon: @Composable () -> Unit) {
         Image(
             image,
             contentDescription = null,
-            modifier = Modifier.matchParentSize(),
+            // A new track's cover fades in.
+            modifier = Modifier
+                .matchParentSize()
+                .fadesInOnChange(cover),
             contentScale = ContentScale.Crop
         )
         Box(
@@ -970,6 +979,7 @@ private fun SplitMedia(
                         )
                         Text(
                             title,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = type.titleSmallEmphasized,
                             color = looks.content,
                             maxLines = 1,
@@ -977,6 +987,7 @@ private fun SplitMedia(
                         )
                         if (line.isNotEmpty()) Text(
                             line,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = type.bodySmall,
                             color = looks.muted,
                             maxLines = 1,
@@ -1092,10 +1103,11 @@ private fun SplitMedia(
                         color = looks.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(top = 4.dp).fadesInOnChange(title to line)
                     )
                     if (line.isNotEmpty()) Text(
                         line,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.bodySmall,
                         color = looks.muted,
                         maxLines = 1,
@@ -1247,6 +1259,7 @@ private fun ShapeMedia(
                     )
                     Text(
                         title,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.titleSmallEmphasized,
                         color = looks.content,
                         maxLines = 1,
@@ -1254,6 +1267,7 @@ private fun ShapeMedia(
                     )
                     if (line.isNotEmpty()) Text(
                         line,
+                        modifier = Modifier.fadesInOnChange(title to line),
                         style = type.bodySmall,
                         color = looks.muted,
                         maxLines = 1,
@@ -1293,6 +1307,7 @@ private fun ShapeMedia(
                         )
                         Text(
                             title,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = songTitle,
                             color = looks.content,
                             maxLines = 1,
@@ -1300,6 +1315,7 @@ private fun ShapeMedia(
                         )
                         if (line.isNotEmpty()) Text(
                             line,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = type.bodySmall,
                             color = looks.muted,
                             maxLines = 1,
@@ -1348,6 +1364,7 @@ private fun ShapeMedia(
                         if (spec.lastPlayed) LastPlayed(looks.muted)
                         Text(
                             title,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = type.titleSmallEmphasized,
                             color = looks.content,
                             maxLines = 2,
@@ -1355,6 +1372,7 @@ private fun ShapeMedia(
                         )
                         if (line.isNotEmpty()) Text(
                             line,
+                            modifier = Modifier.fadesInOnChange(title to line),
                             style = type.bodySmall,
                             color = looks.muted,
                             maxLines = 1,
