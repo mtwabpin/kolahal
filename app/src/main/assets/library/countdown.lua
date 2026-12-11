@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -28,8 +28,7 @@
 --
 -- The page counts to the nearest one, and lists every saved countdown, the ones to come first:
 -- its date, and the days to it or since it. A long-press on a row removes it, and Add saves one (a
--- name, a date and Every year). Pages are in Lab (Plugin pages on Settings' Lab page). A typed
--- command writes to the log: countdown writes the list there.
+-- name, a date and Every year). A typed command writes to the log: countdown writes the list there.
 
 local DAY = 86400
 -- What started this run: the page's rows and buttons ("page"), a tap on the card ("action"), the
