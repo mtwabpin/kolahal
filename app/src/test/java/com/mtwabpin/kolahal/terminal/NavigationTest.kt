@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -284,6 +284,34 @@ class NavigationTest {
                 Screen.SHADERS to ScreenMove.TAB_BEFORE,
                 Screen.FEEDS to ScreenMove.NEXT_TAB,
                 Screen.TERMINAL to ScreenMove.HOME,
+            ),
+            seen,
+        )
+    }
+
+    /**
+     * A window's ask comes after the page it is for: the window that acts on it at once (home
+     * bringing the pages' window up) reads the page it is to show, not the one before.
+     */
+    @Test
+    fun theAskComesAfterThePage(): Unit = runBlocking {
+        val seen = ArrayList<Pair<Navigation.WindowAsk, Screen?>>()
+        val watching = launch(Dispatchers.Unconfined) {
+            navigation.windowAsk.collect { ask ->
+                if (ask != null) seen += ask to navigation.page.value?.screen
+                navigation.takeWindowAsk(ask ?: return@collect)
+            }
+        }
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.homeToLog()
+        // Arrange widgets, then its Add widget: the window comes up on the picker alone.
+        navigation.openScreen(Screen.WIDGETS)
+        navigation.openScreen(Screen.WIDGET_PICKER)
+        watching.cancel()
+        assertEquals(
+            listOf(
+                Navigation.WindowAsk.SHOW_PAGES to Screen.SETTINGS,
+                Navigation.WindowAsk.SHOW_PAGES to Screen.WIDGET_PICKER,
             ),
             seen,
         )

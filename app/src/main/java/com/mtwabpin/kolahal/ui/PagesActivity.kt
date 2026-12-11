@@ -1,15 +1,17 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:55]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -66,6 +68,9 @@ class PagesActivity : WindowActivity() {
         super.onCreate(savedInstanceState)
         // A surface that can be see-through, for the wallpaper behind a look at home. It can't change once the surface exists.
         window.setFormat(PixelFormat.TRANSLUCENT)
+        // Android's starting window (its color, while the window draws its first page) goes the moment the
+        // page is drawn, not in a fade over it: the page shows at once.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         vm.page // Holds the shared view model from here on (SharedTerminal.of).
         alive += 1
         // A page's widget was being added when Android stopped Kolahal. Its result is still coming.
@@ -162,6 +167,7 @@ class PagesActivity : WindowActivity() {
             Screen.entries.filter { it.name !in stack }.forEach { saved.removeState(it.name) }
         }
         if (page != null) key(page.stack) {
+            SideEffect { drawnStack = page.stack }
             ScreenTransition(page.screen, move = { vm.screenMove }) { drawn ->
                 CompositionLocalProvider(LocalFirstPage provides (drawn == page.screen && vm.onFirstPage())) {
                     saved.SaveableStateProvider(drawn.name) { PageContent(vm, drawn) { widgetBinder.add(it) } }
@@ -223,6 +229,7 @@ class PagesActivity : WindowActivity() {
 
     override fun onDestroy() {
         alive -= 1
+        drawnStack = null
         // Closed for good (Back on the first page, or a close asked for): navigation forgets its pages.
         if (isFinishing) vm.onPagesClosed()
         SharedTerminal.release(this)
@@ -231,6 +238,7 @@ class PagesActivity : WindowActivity() {
 
     companion object {
         private const val EXTRA_SCREEN = "com.mtwabpin.kolahal.extra.SCREEN"
+        private const val EXTRA_FRESH = "com.mtwabpin.kolahal.extra.FRESH"
         private const val KEY_PAGES = "pages"
         private const val KEY_CATEGORY = "pages.category"
         private const val KEY_THEME = "pages.theme"
@@ -243,12 +251,27 @@ class PagesActivity : WindowActivity() {
             private set
 
         /**
+         * The stack ([Navigation.Shown.stack]) whose page the window drew last, while it exists. Main thread.
+         * Android shows the window's last picture as it comes back, so a page that is not this stack's
+         * must not come up with that picture ([open]).
+         */
+        @Volatile
+        var drawnStack: Int? = null
+            private set
+
+        /**
          * Brings the window up: on the page navigation has open, or on [screen] when given (from
          * outside home, as the feed reader's Settings). A task of its own, found again if it exists.
+         * - [fresh]: the page isn't the one the window drew last (a page opened from home starts the
+         *   stack again). Android brings a window back showing its last picture until it draws again:
+         *   the page it had (Settings → Widgets) would show before the page asked for (the widget
+         *   picker). Android shows that picture only for an intent that carries nothing new, so this
+         *   one carries a mark, and the window comes up once it has drawn the page asked for.
          */
-        fun open(context: Context, screen: Screen? = null) {
+        fun open(context: Context, screen: Screen? = null, fresh: Boolean = false) {
             val intent = Intent(context, PagesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (screen != null) intent.putExtra(EXTRA_SCREEN, screen.name)
+            if (fresh) intent.putExtra(EXTRA_FRESH, true)
             context.startActivity(intent)
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -158,7 +158,9 @@ class MainActivity : ComponentActivity(), HidesBars {
         lifecycleScope.launch {
             vm.windowAsk.collect { ask ->
                 when (ask) {
-                    Navigation.WindowAsk.SHOW_PAGES -> if (vm.takeWindowAsk(ask)) runCatching { PagesActivity.open(this@MainActivity) }
+                    Navigation.WindowAsk.SHOW_PAGES -> if (vm.takeWindowAsk(ask)) runCatching {
+                        PagesActivity.open(this@MainActivity, fresh = vm.page.value?.stack != PagesActivity.drawnStack)
+                    }
                     Navigation.WindowAsk.SHOW_HOME -> if (PagesActivity.alive == 0 && vm.takeWindowAsk(ask)) {
                         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                             runCatching { startActivity(Intent(this@MainActivity, MainActivity::class.java)) }

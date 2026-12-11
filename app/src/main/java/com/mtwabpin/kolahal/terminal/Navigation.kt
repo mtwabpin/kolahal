@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -121,7 +121,13 @@ class Navigation(private val host: Host) {
     var move: ScreenMove = ScreenMove.HOME
         private set
 
-    /** Sets the flows from the fields. Called with [lock] held, after each change. */
+    /** The ask the change being made has for a window, made known by [publish]. */
+    private var asked: WindowAsk? = null
+
+    /**
+     * Sets the flows from the fields. Called with [lock] held, after each change. The window's ask
+     * comes last: a window that follows it may act at once, and it reads the page it is to show.
+     */
     private fun publish() {
         val top = pages.lastOrNull()
         if (top == null) frontWindow = Window.HOME
@@ -129,10 +135,15 @@ class Navigation(private val host: Host) {
         _page.value = top?.let { Shown(it.screen, stackNumber) }
         _front.value = frontWindow
         _screen.value = if (frontWindow == Window.PAGES && top != null) top.screen else home
+        asked?.let {
+            asked = null
+            _windowAsk.value = it
+        }
     }
 
+    /** Asks a window for [ask], once the change is published ([publish]). [lock] is held. */
     private fun ask(ask: WindowAsk) {
-        _windowAsk.value = ask
+        asked = ask
     }
 
     fun openScreen(screen: Screen) {

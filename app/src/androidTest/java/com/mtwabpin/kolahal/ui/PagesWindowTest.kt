@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -161,6 +161,29 @@ class PagesWindowTest {
             assertSame(pages, resumed(PagesActivity::class.java))
             waitUntil("on Config") { vm.screen.value == Screen.CONFIG }
             assertEquals(listOf("CONFIG"), vm.savedPages())
+        }
+    }
+
+    /**
+     * Arrange widgets' Add widget, with the window behind on Settings: the window comes up drawn on the
+     * picker, a stack the window hadn't drawn, so Android isn't let show its last picture of Settings first.
+     */
+    @Test
+    fun aPageFromHomeComesUpOnThatPage() {
+        home { scenario, vm, _ ->
+            vm.runCommand("settings")
+            resumed(PagesActivity::class.java)
+            compose.waitUntil(10_000) { PagesActivity.drawnStack != null && PagesActivity.drawnStack == vm.page.value?.stack }
+            val settings = PagesActivity.drawnStack
+            backHome(scenario)
+            instrumentation.runOnMainSync {
+                vm.openScreen(Screen.WIDGETS)
+                vm.openScreen(Screen.WIDGET_PICKER)
+            }
+            assertNotEquals("a page the window hasn't drawn", settings, vm.page.value?.stack)
+            resumed(PagesActivity::class.java)
+            compose.waitUntil(10_000) { PagesActivity.drawnStack == vm.page.value?.stack }
+            assertEquals(Screen.WIDGET_PICKER, vm.screen.value)
         }
     }
 
