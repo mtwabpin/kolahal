@@ -962,6 +962,8 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]],
    with =WidgetCard= for its cards. A tap on a button, card or row goes to =PluginPageRuns.tap=,
    which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again.
+   The top bar writes the plugin's title before the page's subtitle, and a form that a page or a
+   widget opened names it under its title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]]): words the plugin can't set.
 
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,14 +34,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
@@ -68,7 +71,9 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
- * - The top bar has Back, the page's title and its subtitle.
+ * - The top bar has Back, the page's title and, under it, the plugin's title, which the plugin can't
+ *   set, before the page's subtitle ([PluginOwner.subtitle]). While the first run loads, the title is
+ *   the plugin's.
  * - The cards, top to bottom at the page's width, each as tall as its size makes it on the widgets
  *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
  *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
@@ -87,6 +92,8 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
 internal fun PluginPageScreen(vm: TerminalViewModel) {
     val state = vm.pluginPage.value
     val page = state?.page
+    val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
+    val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
     // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
     BackHandler(enabled = !LocalFirstPage.current || state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
@@ -96,8 +103,8 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 MediumFlexibleTopAppBar(
-                    title = { FadeText(page?.title ?: state?.script.orEmpty()) },
-                    subtitle = page?.subtitle?.let { s -> { FadeText(s) } },
+                    title = { FadeText(page?.title ?: plugin) },
+                    subtitle = page?.let { p -> { FadeText(PluginOwner.subtitle(plugin, p.title, p.subtitle)) } },
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
                 )
             },
@@ -233,6 +240,37 @@ private fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> 
             }
         }
     }
+}
+
+/**
+ * Whose page or form it is, in words the plugin can't set: a page's top bar and a form's sheet name
+ * the plugin, so a page titled "Settings" doesn't pass for one of Kolahal's. Pure.
+ */
+internal object PluginOwner {
+    /** The plugin [name]'s title, as the Plugins tab shows it: its `@title`, else its name. [scripts] as the view model reads them. */
+    fun title(name: String, scripts: Map<String, WidgetScript>?): String =
+        scripts?.get(name)?.title?.takeIf { it.isNotBlank() } ?: name
+
+    /**
+     * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]
+     * ("Habit streak · December 2026"). The plugin's title alone when there is no subtitle, or the
+     * subtitle is the plugin's title; the subtitle alone when the page's title already is the
+     * plugin's.
+     */
+    fun subtitle(plugin: String, title: String, subtitle: String?): String = when {
+        subtitle.isNullOrBlank() || same(subtitle, plugin) -> plugin
+        same(title, plugin) -> subtitle
+        else -> "$plugin · $subtitle"
+    }
+
+    /**
+     * The line under a form's [title] when a page or a widget opened it: the [plugin]'s title. Null
+     * when the form's title already is the plugin's.
+     */
+    fun formLine(plugin: String, title: String): String? = plugin.takeUnless { same(title, plugin) }
+
+    /** Two names that read the same: with other spaces around them, or other capitals. */
+    private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
 }
 
 /** The room at the page's sides, and between two cards: the widgets page's. */

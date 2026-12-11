@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:37]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -91,6 +91,7 @@ import com.mtwabpin.kolahal.ui.home.SheetShown
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.widgets.PluginOwner
 import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import com.mtwabpin.kolahal.widgets.FormField
@@ -100,6 +101,9 @@ import java.time.LocalDate
 
 /** The test tag of the sheet's button. */
 internal const val FORM_SAVE_TAG = "form-save"
+
+/** The test tag of the line under the sheet's title that names the plugin. */
+internal const val FORM_PLUGIN_TAG = "form-plugin"
 
 /** The test tag of the message under the sheet's title. */
 internal const val FORM_TOP_TAG = "form-top"
@@ -116,6 +120,7 @@ internal fun formFieldTag(name: String) = "form-field-$name"
 fun FormHost(vm: TerminalViewModel) {
     val request by vm.form.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
+    val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
     // A Home press closes home's sheets, this one too. Leaving home closes it.
     LaunchedEffect(vm) { vm.sheetCloses.drop(1).collect { vm.closeForm() } }
     DisposableEffect(vm) { onDispose { vm.closeForm() } }
@@ -124,7 +129,10 @@ fun FormHost(vm: TerminalViewModel) {
     GuiTheme {
         // A new form starts afresh, also when one replaces another.
         key(shown) {
-            FormSheet(shown, run = { values -> vm.runForm(shown, values) }, onClose = vm::closeForm, apps = apps)
+            // A form that a page or a widget opened names its plugin under its title. A log line's
+            // button sits under the plugin's own line, which names it.
+            val plugin = if (shown.page) PluginOwner.title(shown.script, scripts) else null
+            FormSheet(shown, run = { values -> vm.runForm(shown, values) }, onClose = vm::closeForm, apps = apps, plugin = plugin)
         }
     }
 }
@@ -133,9 +141,11 @@ fun FormHost(vm: TerminalViewModel) {
  * The sheet of a form ([com.mtwabpin.kolahal.widgets.WidgetForm]), in Material 3 Expressive in
  * both home styles: the title, the fields in order, and the button at the foot, full width, over
  * the keyboard.
- * - The title is the form's, else the action's label, else "Save". The button is the form's word,
- *   else "Save", red for an action that removes something ([FormRequest.danger]). A form whose
- *   only field is a choice has no button: picking a choice saves it.
+ * - The title is the form's, else the action's label, else "Save". Under it, [plugin]: the title
+ *   of the plugin whose page or widget opened the form, which the plugin can't set
+ *   ([PluginOwner.formLine]). The button is the form's word, else "Save", red for an action that
+ *   removes something ([FormRequest.danger]). A form whose only field is a choice has no button:
+ *   picking a choice saves it.
  * - An optional field's label ends with "(optional)", or with its default when it has one:
  *   "(default: 30 days)" ([FormFill.suffix]). A needed field's label and a switch's have nothing.
  * - Each field says what is wrong under it as it is filled in ([FormFill.message]); Save is off
@@ -159,6 +169,7 @@ fun FormSheet(
     apps: List<AppEntry> = emptyList(),
     clock24: Boolean = rememberClock24(),
     today: LocalDate = remember { LocalDate.now() },
+    plugin: String? = null,
 ) {
     val form = request.form
     var fill by remember(request) { mutableStateOf(FormFill.start(form, today)) }
@@ -187,11 +198,22 @@ fun FormSheet(
         }
     }
     GuiSheet(onDismiss = onClose, scroll = true, closer = closer, foot = foot) {
+        val title = FormFill.title(request)
         Text(
-            FormFill.title(request),
+            title,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
+        plugin?.let { PluginOwner.formLine(it, title) }?.let { owner ->
+            Text(
+                owner,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag(FORM_PLUGIN_TAG),
+            )
+        }
         // A refused or failed run's message opens under the title, so the sheet grows to it rather than jumping.
         AnimatedContent(targetState = fill.top, contentKey = { it != null }, transitionSpec = fadeSwap(), label = "form message") { top ->
             if (top != null) Text(

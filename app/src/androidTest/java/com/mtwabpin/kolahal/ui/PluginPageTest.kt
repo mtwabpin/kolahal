@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -52,6 +52,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -139,11 +140,11 @@ class PluginPageTest {
             val pages = resumed(PagesActivity::class.java)
             assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
-            waitUntil("the page shows it") { compose.onAllNodesWithText("Count 1").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("the page shows it, under the plugin's name") { compose.onAllNodesWithText("pptest · Count 1").fetchSemanticsNodes().isNotEmpty() }
 
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Count 2" }
-            waitUntil("the page shows it") { compose.onAllNodesWithText("Count 2").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("the page shows it") { compose.onAllNodesWithText("pptest · Count 2").fetchSemanticsNodes().isNotEmpty() }
             // In place: still the one page, not a second one on the stack.
             assertEquals(listOf(Screen.PLUGIN_PAGE.name), vm.savedPages().map { it.trimEnd('!') })
 
@@ -170,6 +171,26 @@ class PluginPageTest {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
             }
             waitUntil("the loading indicator goes") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    /**
+     * The line under a page's title starts with the plugin's `@title`, which the page can't set: a
+     * page that calls itself "Settings" still says whose it is.
+     */
+    @Test
+    fun aPageSaysWhosePageItIs() {
+        script(
+            "ppowner",
+            "-- @command\n-- @title Owner plugin\n-- @page\npage.show{ title = 'Settings', subtitle = 'Keys', cards = { { kind = 'stat', title = 'Saved', value = 1 } } }",
+        )
+        home { vm ->
+            vm.runCommand("gui ppowner")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page names its plugin", 30_000) {
+                compose.onAllNodesWithText("Owner plugin · Keys").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue("the page keeps its own title", compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty())
         }
     }
 

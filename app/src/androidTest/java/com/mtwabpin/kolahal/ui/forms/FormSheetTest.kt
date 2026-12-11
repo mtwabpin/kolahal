@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -105,6 +106,20 @@ class FormSheetTest {
         field("what").assertTextContains("Fed the cat twice")
         save().assertIsEnabled()
         assertEquals(1, runs.size)
+    }
+
+    /**
+     * A form that a widget or a plugin's page opened names the plugin under its title, which the
+     * plugin can't set.
+     */
+    @Test
+    fun aWidgetsFormNamesItsPlugin() {
+        val request = FormRequest("days-since", "add", "Add", addForm, widget = "days-since", page = true)
+        compose.setContent {
+            GuiTheme { FormSheet(request, run = { FormRuns.Outcome.Done }, onClose = {}, plugin = "Days since") }
+        }
+        compose.waitForText("Add a thing")
+        compose.onNodeWithTag(FORM_PLUGIN_TAG).assertTextEquals("Days since")
     }
 
     /** A run that ends closes the sheet, with the values the script got. */
