@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
@@ -62,6 +65,8 @@ import com.mtwabpin.kolahal.productivity.NoteLinks
 import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fieldColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /*
@@ -315,3 +320,20 @@ internal fun TextFieldColors.bare() = copy(
     disabledIndicatorColor = Color.Transparent,
 )
 
+/**
+ * Reset checklist: unchecks every item of [state] ([NoteLists.reset]) and says so on [snackbar],
+ * whose Undo checks them again.
+ */
+internal fun resetChecklist(state: TextFieldState, scope: CoroutineScope, snackbar: SnackbarHostState) {
+    val reset = NoteLists.reset(state.text.toString())
+    val keep = state.selection
+    state.edit { become(reset.text, keep.start, keep.end) }
+    scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        val result = snackbar.showSnackbar("Checklist reset", actionLabel = "Undo", duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) state.edit {
+            val now = selection
+            become(NoteLists.check(asCharSequence().toString(), reset.lines), now.start, now.end)
+        }
+    }
+}

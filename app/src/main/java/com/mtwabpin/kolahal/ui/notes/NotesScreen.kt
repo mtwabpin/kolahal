@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -221,7 +222,8 @@ private fun NoteRow(
  * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
  * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
  * in one a button at the bottom opens it ([NoteLinks]). The body has lists ([NoteBody]): while it
- * is typed in, the bar at the bottom has Bullets, Numbers and Checklist.
+ * is typed in, the bar at the bottom has Bullets, Numbers and Checklist, and while an item is
+ * checked, Reset checklist.
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -256,6 +258,9 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
     val kind by remember(draft) {
         derivedStateOf { if (inBody) NoteLists.kindAt(body.text, body.selection.min, body.selection.max) else null }
     }
+    // Reset checklist shows while an item is checked, unless the link button takes its place.
+    val checked by remember(draft) { derivedStateOf { NoteLists.hasChecked(body.text) } }
+    val reset = checked && link == null
 
     CommandScreen(
         title = {
@@ -297,8 +302,8 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
             }
         },
         // While the body is typed in, the list buttons; after them the link the cursor is in, which
-        // takes the room that is left and shortens its address to fit.
-        actions = if (!inBody && link == null) null else {
+        // takes the room that is left and shortens its address to fit, or Reset checklist.
+        actions = if (!inBody && link == null && !reset) null else {
             {
                 if (inBody) ListButtons(kind) { convertLines(body, it) }
                 link?.let { open ->
@@ -315,6 +320,17 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                }
+                if (reset) FilledTonalButton(
+                    onClick = { resetChecklist(body, scope, snackbar) },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag("note-reset-checklist"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_restart), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Reset checklist", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },

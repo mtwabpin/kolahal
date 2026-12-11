@@ -207,6 +207,45 @@ object NoteLists {
         return text.replaceRange(line + 3, line + 4, if (item.checked) " " else "x")
     }
 
+    /** Whether [text] has a checked checklist item. */
+    fun hasChecked(text: CharSequence): Boolean = items(text).any { it.checked }
+
+    /** [text] with every checklist item unchecked, and the lines (counted from 0) that were checked. */
+    data class Reset(val text: String, val lines: List<Int>)
+
+    /** Unchecks every checklist item in [text]. The rest of it stays as it is. */
+    fun reset(text: String): Reset {
+        val out = StringBuilder(text)
+        val lines = ArrayList<Int>()
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val end = lineEnd(text, start)
+            if (item(text, start, end)?.checked == true) {
+                out.setCharAt(start + 3, ' ')
+                lines += line
+            }
+            line++
+            start = end + 1
+        }
+        return Reset(out.toString(), lines)
+    }
+
+    /** [text] with the checklist items on [lines] (counted from 0) checked: Undo of [reset]. */
+    fun check(text: String, lines: Collection<Int>): String {
+        val out = StringBuilder(text)
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val end = lineEnd(text, start)
+            val item = item(text, start, end)
+            if (line in lines && item?.kind == Kind.CHECKLIST && !item.checked) out.setCharAt(start + 3, 'x')
+            line++
+            start = end + 1
+        }
+        return out.toString()
+    }
+
     /** [text] with its checklist markers as ☐ and ☑, for a short look at a note in a list. */
     fun withBoxes(text: String): String = text.lines().joinToString("\n") { line ->
         when (item(line, 0, line.length)?.takeIf { it.kind == Kind.CHECKLIST }?.checked) {

@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * Lists in a note's body: which lines are items, Enter and Backspace in them, the list buttons'
- * changes, checking items, and how the editor shows them.
+ * changes, checking and Reset checklist, and how the editor shows them.
  */
 class NoteListsTest {
     private fun kind(line: String) = NoteLists.item(line, 0, line.length)?.kind
@@ -159,6 +159,21 @@ class NoteListsTest {
         assertEquals("Shop\n- [ ] milk\n- [ ] eggs", NoteLists.toggle(text, 16))
         assertNull(NoteLists.toggle(text, 0))
         assertNull(NoteLists.toggle("- milk", 0))
+    }
+
+    @Test
+    fun resetUnchecksEveryItemAndLeavesTheRestAsItIs() {
+        val text = "Trip\n- [x] passport\n- [ ] tickets\nnotes: [x] stays\n- [X] charger\n- [x] "
+        assertTrue(NoteLists.hasChecked(text))
+        val reset = NoteLists.reset(text)
+        assertEquals("Trip\n- [ ] passport\n- [ ] tickets\nnotes: [x] stays\n- [ ] charger\n- [ ] ", reset.text)
+        assertEquals(listOf(1, 4, 5), reset.lines)
+        assertFalse(NoteLists.hasChecked(reset.text))
+        assertFalse(NoteLists.hasChecked("notes: [x] stays\n- [ ] a"))
+        // Undo checks the same lines again.
+        assertEquals(text.replace("[X]", "[x]"), NoteLists.check(reset.text, reset.lines))
+        // A line that is no longer an item is left alone.
+        assertEquals("plain\n- [x] b", NoteLists.check("plain\n- [ ] b", listOf(0, 1)))
     }
 
     @Test

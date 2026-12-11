@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -50,7 +51,7 @@ import org.junit.runner.RunWith
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
  * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
  * the test hold [MARK]. A link the cursor is in opens from a button at the bottom. Lists: the bar's
- * list buttons, Enter in a list and checklist boxes.
+ * list buttons, Enter in a list, checklist boxes and Reset checklist.
  */
 @RunWith(AndroidJUnit4::class)
 class NotesScreenTest {
@@ -415,14 +416,34 @@ class NotesScreenTest {
         compose.waitFor("no box") { compose.onAllNodesWithTag("note-check").fetchSemanticsNodes().isEmpty() }
     }
 
+    /**
+     * While an item is checked the bar has Reset checklist, without typing in the note. It unchecks
+     * every item; Undo checks them again.
+     */
+    @Test
+    fun resetChecklistUnchecksEveryItemAndUndoChecksThemAgain() {
+        val id = openNote("$MARK trip\n- [x] passport\n- [ ] tickets\nnotes\n- [X] charger")
+        compose.waitForNode(hasTestTag("note-reset-checklist"))
+        compose.onNodeWithTag("note-reset-checklist").performClick()
+        waitUntil("unchecked") { text(id) == "$MARK trip\n- [ ] passport\n- [ ] tickets\nnotes\n- [ ] charger" }
+        compose.waitForText("Checklist reset")
+        // Nothing is checked: the button goes.
+        compose.waitFor("Reset checklist stays") { compose.onAllNodesWithTag("note-reset-checklist").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("checked again") { text(id) == "$MARK trip\n- [x] passport\n- [ ] tickets\nnotes\n- [x] charger" }
+        compose.waitForNode(hasTestTag("note-reset-checklist"))
+    }
+
     /** With the cursor in a link of a list item, the list buttons and the link's button share the bar. */
     @Test
     fun theListButtonsShareTheBarWithTheLinkButton() {
         val body = "- read https://example.com/a-rather-long-page-name"
-        openNote("$MARK links\n$body")
+        openNote("$MARK links\n$body\n- [x] done")
         cursorAt(body.indexOf("example"))
         compose.waitForNode(hasTestTag("note-open-link"))
         compose.onNodeWithTag("note-bullets").assertIsOn()
+        // The link takes Reset checklist's place.
+        compose.onAllNodesWithTag("note-reset-checklist").assertCountEquals(0)
         val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
         fun at(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val bullets = at("note-bullets")
