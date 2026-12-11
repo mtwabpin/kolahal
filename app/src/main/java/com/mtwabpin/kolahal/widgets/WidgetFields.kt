@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -190,7 +190,7 @@ object WidgetFields {
             f(
                 "tap",
                 "{ args } runs this plugin again, { url } opens a link; label is what a screen reader says, " +
-                        "page = \"log\" turns home to the log after the run",
+                        "page = \"log\" turns home to the log after the run, page = \"plugin\" opens the plugin's page",
                 inner = TAP, many = false
             ) { it.tap },
             f("staleAfter", "seconds") { it.staleAfter },

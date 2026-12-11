@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -36,7 +36,7 @@ object PageParser {
     const val MAX_BUTTONS = 3
     const val MAX_SUBTITLE = 80
 
-    /** The most a page's stored form may be, in bytes: twice a widget's. */
+    /** The most a page's stored form may be, in bytes (UTF-8): twice a widget's. */
     const val MAX_BYTES = 64 * 1024
 
     /** The sizes of a page's cards: every one is as wide as the page. */
@@ -130,14 +130,13 @@ object PageParser {
 }
 
 /**
- * A [PluginPage] as text, for the run to hand it to the main process: `{ v, title, subtitle, cards,
+ * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
  * buttons }`, each card `{ size, spec }` with its spec as [WidgetJson] stores it, and the buttons as
  * a buttons widget's stored form. [decode] reads it back, and never throws.
  */
 object PageJson {
     fun encode(page: PluginPage): String = Json.stringify(
         linkedMapOf(
-            "v" to WidgetJson.FORMAT,
             "title" to page.title,
             "subtitle" to page.subtitle,
             "cards" to page.cards.map { linkedMapOf("size" to it.size.id, "spec" to WidgetJson.encode(it.spec)) },
@@ -147,7 +146,7 @@ object PageJson {
 
     /** The page stored as [text], or null for anything that isn't one. */
     fun decode(text: String?): PluginPage? {
-        if (text.isNullOrEmpty() || text.length > PageParser.MAX_BYTES) return null
+        if (text.isNullOrEmpty() || text.toByteArray().size > PageParser.MAX_BYTES) return null
         return try {
             val map = Json.decode(text) as? Map<*, *> ?: return null
             val cards = (map["cards"] as? List<*>)?.map { c ->

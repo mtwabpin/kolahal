@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -789,8 +789,8 @@ object WidgetParser {
         return given
     }
 
-    /** The words of a tap's `page`: the page that shows after the tap. */
-    private val TAP_PAGES = listOf("log", "plugin")
+    /** The words of a tap's `page`: the page that shows after the tap ([WidgetFields.TAP]). */
+    private val TAP_PAGES = WidgetFields.TAP.first { it.name == "page" }.choices
 
     /**
      * A plugin page's button ([PageParser]), [raw] as the plugin gave it. An error starts with
