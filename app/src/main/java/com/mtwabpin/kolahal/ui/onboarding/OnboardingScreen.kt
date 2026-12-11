@@ -4,9 +4,6 @@ package com.mtwabpin.kolahal.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -75,6 +72,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.settings.StatusDot
 import com.mtwabpin.kolahal.ui.settings.ThemeSwatches
@@ -160,7 +158,6 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                     },
                     dots = { PageDots(pager.currentPage, pages.size) { pager.currentPage + pager.currentPageOffsetFraction } },
                     end = {
-                        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                         Button(
                             shapes = ButtonDefaults.shapes(),
                             onClick = { if (last) vm.closeScreen() else go(pager.currentPage + 1) },
@@ -169,7 +166,7 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                             // Next becomes Start on the last page: the words cross-fade and the button takes their width.
                             AnimatedContent(
                                 if (last) "Start" else "Next",
-                                transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                                transitionSpec = crossFade(resize = true),
                                 label = "next",
                             ) { Text(it) }
                         }

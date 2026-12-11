@@ -1,12 +1,9 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -84,6 +81,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -228,11 +226,10 @@ internal interface TotpActions {
 @Composable
 internal fun TotpScreen(ui: TotpUi, actions: TotpActions, clock: () -> Long = System::currentTimeMillis) {
     // One page fades through to the next, as the list after the unlock. The beta notice is over the locked page.
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
         targetState = ui.phase,
         contentKey = { if (it is TotpPhase.Locked) TotpPhase.Beta else it },
-        transitionSpec = { (fadeIn(fade) togetherWith fadeOut(fade)).using(null) },
+        transitionSpec = crossFade(resize = false),
         label = "2FA phase",
     ) { phase ->
         when (phase) {
@@ -680,10 +677,9 @@ private class ShownCode(val hidden: Boolean, val code: String, val dots: String)
  */
 @Composable
 private fun CodeText(shown: ShownCode, color: Color, style: TextStyle, tag: String, modifier: Modifier = Modifier) {
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
         targetState = shown.hidden,
-        transitionSpec = { (fadeIn(fade) togetherWith fadeOut(fade)).using(null) },
+        transitionSpec = crossFade(resize = false),
         label = "totp-hidden",
         modifier = modifier,
     ) { hidden ->

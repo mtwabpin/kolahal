@@ -3,7 +3,9 @@
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -140,8 +142,22 @@ internal fun rememberReveal(ready: Boolean): State<Float> {
  */
 @Composable
 internal fun FadeText(text: String) {
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    AnimatedContent(text, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "text") {
+    AnimatedContent(text, transitionSpec = crossFade(resize = true), label = "text") {
         Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * One content cross-fading to the next in the same place, for an AnimatedContent's transitionSpec, on
+ * the theme's default effects spec: a page fading through to the next, a button's words. With [resize]
+ * the place takes the new one's size over Compose's default size spring, clipped; without it, each
+ * content takes its own size at once. [fadeSwap] is the quick one, with the theme's spring for the size.
+ */
+@Composable
+internal fun <S> crossFade(resize: Boolean): AnimatedContentTransitionScope<S>.() -> ContentTransform {
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    return {
+        if (resize) fadeIn(fade) togetherWith fadeOut(fade)
+        else (fadeIn(fade) togetherWith fadeOut(fade)).using(null)
     }
 }

@@ -829,6 +829,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | something else that moves as a page does                    | =rememberPageMotion()= and its =transform= (the reference over home)                    |
 | a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]]), the theme's fast specs                         |
 | one content giving way to another in the same place         | =fadeSwap()=, for an =AnimatedContent=                                                  |
+| content that fades through to the next (a page, a button)   | =crossFade(resize)=, for an =AnimatedContent=, on the default effects spec              |
 | a picture that comes after its place is drawn               | =Modifier.arrival(here)=                                                                |
 | an icon or button that comes and goes where it stands       | =PopIn=, or =popInSlot= in a text field's slot ([[src:ui/AppearMotion.kt::internal fun PopIn][AppearMotion.kt]])                    |
 | a floating button, or an icon that grows from nothing       | =growIn()= and =shrinkAway()=, from a corner if given (=TransformOrigin=)               |

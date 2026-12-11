@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -6,9 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +102,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -282,14 +280,13 @@ private fun ShaderFoot(
         on -> FootButton.TURN_OFF
         else -> FootButton.USE
     }
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val wide = Modifier
             .weight(1f)
             .heightIn(size)
         if (first != null) AnimatedContent(
             first,
-            transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) using null },
+            transitionSpec = crossFade(resize = false),
             modifier = wide,
             label = "foot",
         ) { shown ->
