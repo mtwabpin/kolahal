@@ -1,7 +1,16 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:47]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +32,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,14 +146,15 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
             ) {
                 if (next != null) {
                     Text("Next", style = type.labelMedium, color = muted, maxLines = 1)
-                    Text(
-                        cardText(next.text),
-                        style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    NextChange(next, Modifier.weight(1f, fill = false)) { shown ->
+                        Text(
+                            cardText(shown?.text.orEmpty()),
+                            style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 } else {
                     Text(
                         "Nothing open",
@@ -223,20 +237,22 @@ private fun NextRow(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (next != null) CheckShape(next, t.done, role, side, onTap, Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                if (next != null) cardText(next.text) else cardText("Nothing open"),
-                style = if (next != null) type.titleMediumEmphasized else type.titleMedium,
-                color = if (next != null) MaterialTheme.colorScheme.onSurface else muted,
-                maxLines = lines,
-                overflow = TextOverflow.Ellipsis
-            )
+            NextChange(next) { shown ->
+                Text(
+                    if (shown != null) cardText(shown.text) else cardText("Nothing open"),
+                    style = if (shown != null) type.titleMediumEmphasized else type.titleMedium,
+                    color = if (shown != null) MaterialTheme.colorScheme.onSurface else muted,
+                    maxLines = lines,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             val then = if (ring) OwnDesigns.thenWords(t, rest) else null
             // Without a ring the foot holds Undo and "+3 more" together.
             if (!ring) {
                 NextFoot(t.undo, more = t.left - 1, role, onTap)
             } else if (then != null || t.undo != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    t.undo?.let { UndoText(it, role, onTap, Modifier.padding(end = 12.dp)) }
+                    FadingUndo(t.undo, role, onTap)
                     if (then != null) Text(
                         cardText(then),
                         style = type.bodyMedium,
@@ -353,7 +369,7 @@ private fun NextFoot(
 ) {
     if (undo == null && more <= 0) return
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (undo != null) UndoText(undo, role, onTap, Modifier.padding(end = 12.dp))
+        FadingUndo(undo, role, onTap)
         if (more > 0) Text(
             "+$more more",
             style = MaterialTheme.typography.labelMedium,
@@ -361,6 +377,42 @@ private fun NextFoot(
             maxLines = 1,
             modifier = Modifier.opensList()
         )
+    }
+}
+
+/**
+ * The next todo's words, drawn by [content] for [next]: when the next todo changes (a tick, Undo), the
+ * words go up and out as the new ones come up in their place, as rolling digits do, in the theme's
+ * motion; at once with Android's animations off. A new text for the same todo shows at once.
+ */
+@Composable
+private fun NextChange(next: Todo?, modifier: Modifier = Modifier, content: @Composable (Todo?) -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        next,
+        modifier,
+        transitionSpec = {
+            (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(slideOutVertically(motion.defaultSpatialSpec()) { -it / 2 } + fadeOut(motion.fastEffectsSpec()))
+        },
+        contentKey = { it?.id },
+        label = "next todo",
+    ) { content(it) }
+}
+
+/** Undo for [undo] ([UndoText]), which fades in as it comes and out as it goes, the line making room. */
+@Composable
+private fun RowScope.FadingUndo(undo: Todo?, role: Color, onTap: ((WidgetTap) -> Unit)?) {
+    val motion = MaterialTheme.motionScheme
+    // The todo Undo was for, kept while it fades out.
+    var last by remember { mutableStateOf(undo) }
+    if (undo != null && undo != last) last = undo
+    AnimatedVisibility(
+        undo != null,
+        enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec()),
+        exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec()),
+    ) {
+        last?.let { UndoText(it, role, onTap, Modifier.padding(end = 12.dp)) }
     }
 }
 
