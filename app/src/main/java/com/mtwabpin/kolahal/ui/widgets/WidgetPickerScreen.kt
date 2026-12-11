@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -373,14 +373,13 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
             }
         }
         val anyOwn = builtinsShown.isNotEmpty() || ownShown.isNotEmpty()
-        // One of Kolahal's own widgets is placed at once. [placedNow] is false when it was on the page already.
+        // One of Kolahal's own widgets is placed at once. [placedNow] is false when nothing was placed: a card that can
+        // add no more can't be tapped, so then the page changed between a frame and the tap, and nothing is said.
         val picked: (Boolean, String) -> Unit = { placedNow, name ->
             if (placedNow) {
                 widgets.message("Added $name")
                 // As after an app's widget is bound: the picker closes and Arrange widgets shows it, on home.
                 vm.widgetPlaced()
-            } else {
-                widgets.message(if (addingTo == null) "$name is already on the widgets page" else "$name is already on a widgets page")
             }
         }
         GuiListPage(
@@ -439,7 +438,6 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                         val full =
                             "${w.title} has ${WidgetRef.MAX_PER_SCRIPT} widgets already, the most a plugin may have"
                         when {
-                            !WidgetRef.roomFor(onPage.map { it.id }) -> widgets.message(full)
                             // Its first widget, when that one is not on the page. A run on the script's
                             // timer fills only the first, so it comes before any further widget.
                             onPage.none { it.first } -> picked(
