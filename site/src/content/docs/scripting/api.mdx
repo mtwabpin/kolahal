@@ -73,6 +73,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`fmt.tag(role?, text)`](#tags) | a label on a shaded chip |
 | [`fmt.bar(value, opts?)`, `fmt.bars`, `fmt.ranges`](#bars) | bars, for a body |
 | [`fmt.stats(items)`](#big-numbers) | a line of big numbers, for a body |
+| [`fmt.clock(t)`, `fmt.day`, `fmt.ago`, `fmt.duration`](#times) | a time, a day or a span in Kolahal's words |
 | [`ctx.actions`](#buttons) | buttons under a line |
 | [`form.error(message, field?)`](/scripting/forms/#formerrormessage-field) | nothing; refuses a [form](/scripting/forms/)'s values, the sheet stays open |
 | [`line.set(title, body?, ctx?)`](#lineset) | changes a line in place |
@@ -755,6 +756,51 @@ log(
 </Tabs>
 
 <Cards items={[{ src: logStats, alt: 'Big numbers in the log: 25°C large with Sunny under it, then 36% humidity and 9 km/h wind', width: 360 }]} />
+
+### Times
+
+`fmt.clock`, `fmt.day`, `fmt.ago` and `fmt.duration` write a time in the words Kolahal's own
+screens use for it. Each gives plain text, for a title, a body, a widget or a page. A time is in
+seconds since 1970, as every time in the API: `os.time()` in Lua, `Date.now() / 1000` in
+JavaScript.
+
+| Call | Gives |
+| --- | --- |
+| `fmt.clock(t)` | the time of day: `15:00`, or `3:00 PM` with `clock.24h` off, as the header and the Agenda card write it |
+| `fmt.day(t)` | the day: `Today`, `Tomorrow`, `Yesterday`, else `Tue 20 Oct`, with the year when it isn't this one (`Sat 2 Jan 2027`), as the Agenda card heads its days |
+| `fmt.ago(t)` | how long ago: `now`, `12 min`, `2 h`, `3 d`, then the day (`3 Dec`), as the Feeds page says it. A time still to come is `now`. |
+| `fmt.duration(s)` | a span of `s` seconds: `4h 12m`, `3h`, `38m`, as `usage` writes screen time. Under a minute is `0m`; a span below 0 starts with `-`. |
+
+- They follow the phone's time zone and language, and `fmt.clock` follows Kolahal's `clock.24h`
+  setting, which a plugin can't read otherwise.
+- The words are written when the plugin runs: a widget's `fmt.ago` stays as it was until its next
+  run.
+- A number that isn't a time in seconds is an error. So is one over 100 billion, which is most
+  likely milliseconds.
+- Needs Kolahal 0.5.38.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local kickoff = os.time() + 3 * 3600
+log(
+  "Arsenal v Chelsea",
+  fmt.day(kickoff) .. " " .. fmt.clock(kickoff)
+)
+log("Screen time today", fmt.duration(15120))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const kickoff = Date.now() / 1000 + 3 * 3600;
+log(
+  "Arsenal v Chelsea",
+  `${fmt.day(kickoff)} ${fmt.clock(kickoff)}`,
+);
+log("Screen time today", fmt.duration(15120));
+```
+</TabItem>
+</Tabs>
 
 ### Buttons
 

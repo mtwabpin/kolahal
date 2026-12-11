@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -119,7 +119,7 @@ object ApiDocs {
         ApiDoc(
             "fmt",
             "fmt",
-            "Styles for any log line: bold, italic, underline, strike, code, color, tag, link, list, table, bar, bars, ranges, stats, plain",
+            "Styles for any log line: bold, italic, underline, strike, code, color, tag, link, list, table, bar, bars, ranges, stats, plain; and times in Kolahal's words: clock, day, ago, duration",
             kind = NS
         ),
         ApiDoc(
@@ -188,6 +188,27 @@ object ApiDocs {
             "fmt.plain",
             "fmt.plain(text) -> string",
             "The text without its styles, for anything other than the log"
+        ),
+        // The time words: plain text, so they serve a log line, a widget and a page alike.
+        ApiDoc(
+            "fmt.clock",
+            "fmt.clock(t) -> string",
+            "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off. t is in seconds since 1970, as every time in the API"
+        ),
+        ApiDoc(
+            "fmt.day",
+            "fmt.day(t) -> string",
+            "A day as the Agenda card heads it: Today, Tomorrow, Yesterday, else Tue 20 Oct, with the year when it isn't this one. t is in seconds"
+        ),
+        ApiDoc(
+            "fmt.ago",
+            "fmt.ago(t) -> string",
+            "How long ago t (seconds) was, as the Feeds page says it: now, 12 min, 2 h, 3 d, then the day (3 Dec)"
+        ),
+        ApiDoc(
+            "fmt.duration",
+            "fmt.duration(s) -> string",
+            "A span of s seconds as usage writes screen time: 4h 12m, 3h, 38m"
         ),
         ApiDoc(
             "notify",

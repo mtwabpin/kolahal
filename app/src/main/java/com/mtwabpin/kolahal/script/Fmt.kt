@@ -1,16 +1,25 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.TimeFormats
+import java.time.Instant
+import java.time.ZonedDateTime
+import kotlin.math.abs
 
 /**
- * `fmt.tag`, `fmt.link`, `fmt.bar`, `fmt.bars` and `fmt.ranges`, for both engines. They pass
- * their arguments as Kotlin values (strings, numbers, lists and maps) and a way to turn a value
- * into text as the script would show it ([text]). A wrong argument is an error for the script that
- * says what to pass.
+ * `fmt.tag`, `fmt.link`, `fmt.bar`, `fmt.bars`, `fmt.ranges`, `fmt.stats` and the time words
+ * (`fmt.clock`, `fmt.day`, `fmt.ago`, `fmt.duration`), for both engines. They pass their arguments
+ * as Kotlin values (strings, numbers, lists and maps) and a way to turn a value into text as the
+ * script would show it ([text]). A wrong argument is an error for the script that says what to pass.
+ * [now] is the moment the time words are seen from, with the phone's zone, language and 24-hour
+ * setting: the run's ([HostApi.now]).
  */
-internal class Fmt(private val text: (Any?) -> String) {
+internal class Fmt(
+    private val now: () -> TimeFormats.Now = { TimeFormats.Now.system(clock24 = false) },
+    private val text: (Any?) -> String,
+) {
 
     /** `fmt.tag(text)` in the accent color, or `fmt.tag(role, text)`. */
     fun tag(args: List<Any?>): String {
@@ -83,6 +92,60 @@ internal class Fmt(private val text: (Any?) -> String) {
                 "value, label"
             ).map { r -> text(r.getOrNull(0)) to (r.getOrNull(1)?.let(text) ?: "") })
 
+    /**
+     * `fmt.clock(t)`: the time of day of [t], in seconds, as Kolahal writes it: `15:00`, or `3:00 PM`
+     * without the 24-hour setting. The Agenda card and the header write a time so ([TimeFormats.clockFormat]).
+     */
+    fun clock(args: List<Any?>): String {
+        val now = now()
+        return TimeFormats.clockFormat(now.clock24, now.locale).format(at("fmt.clock", args.getOrNull(0), now))
+    }
+
+    /**
+     * `fmt.day(t)`: the day of [t], in seconds, as the Agenda card heads it: `Today`, `Tomorrow`,
+     * `Yesterday`, else `Tue 20 Oct`, with the year when it isn't this one ([TimeFormats.dayName]).
+     */
+    fun day(args: List<Any?>): String {
+        val now = now()
+        return TimeFormats.dayName(at("fmt.day", args.getOrNull(0), now).toLocalDate(), now.today, now.locale)
+    }
+
+    /**
+     * `fmt.ago(t)`: how long ago [t], in seconds, was, as the Feeds page says it: `now`, `12 min`,
+     * `2 h`, `3 d`, then the day ([TimeFormats.age]). A time still to come is `now`.
+     */
+    fun ago(args: List<Any?>): String {
+        val now = now()
+        return TimeFormats.age(millis("fmt.ago", args.getOrNull(0), "the time"), now.ms, now.zone, now.locale)
+    }
+
+    /**
+     * `fmt.duration(s)`: a span of [s] seconds as `usage` writes screen time: `4h 12m`, `3h`, `38m`
+     * ([TimeFormats.duration]). Under a minute is `0m`. A span below 0 starts with a minus sign.
+     */
+    fun duration(args: List<Any?>): String {
+        val ms = millis("fmt.duration", args.getOrNull(0), "the span")
+        val words = TimeFormats.duration(abs(ms))
+        return if (ms < 0 && words != "0m") "-$words" else words
+    }
+
+    /** [value], a time in seconds, as a moment in [now]'s zone. */
+    private fun at(call: String, value: Any?, now: TimeFormats.Now): ZonedDateTime =
+        Instant.ofEpochMilli(millis(call, value, "the time")).atZone(now.zone)
+
+    /**
+     * [value], a number of seconds, in milliseconds. A number past [MAX_SECONDS] either way is an
+     * error: it is most likely milliseconds (`Date.now()`), and a time that far off has no day.
+     */
+    private fun millis(call: String, value: Any?, what: String): Long {
+        val seconds = number(call, value, what)
+        if (seconds.isNaN()) throw IllegalArgumentException("$call: $what must be a number, not NaN")
+        if (!(abs(seconds) < MAX_SECONDS)) throw IllegalArgumentException(
+            "$call: $what must be in seconds, not milliseconds\nDivide Date.now() by 1000"
+        )
+        return (seconds * 1000).toLong()
+    }
+
     private fun role(call: String, value: Any?): StyledText.ColorRole =
         color(call, value as? String, shown = text(value))
 
@@ -120,6 +183,12 @@ internal class Fmt(private val text: (Any?) -> String) {
     }
 
     companion object {
+        /**
+         * The most seconds a time or a span may have either way: about the year 5138. Today in
+         * milliseconds is more than ten times as much.
+         */
+        const val MAX_SECONDS = 100_000_000_000.0
+
         /**
          * The color with the role [name], for [call] (`fmt.color`, `fmt.tag`, …). If there is no such
          * role, the script gets an error that lists the roles. [shown] is the name as the error quotes it.

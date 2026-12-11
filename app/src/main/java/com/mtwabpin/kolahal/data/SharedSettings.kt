@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 03:18]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -20,7 +20,9 @@ object SharedSettings {
         Keys.DATA_PLAN,
         Keys.DATA_START_DAY,
         Keys.USAGE_SCREEN_TIME_LIMIT,
-        Keys.USAGE_UNLOCK_LIMIT
+        Keys.USAGE_UNLOCK_LIMIT,
+        // The time words of `fmt` (`fmt.clock`) write a time as this setting says.
+        Keys.CLOCK_24H,
     )
 
     fun <T> get(context: Context, key: ConfigKey<T>): T {

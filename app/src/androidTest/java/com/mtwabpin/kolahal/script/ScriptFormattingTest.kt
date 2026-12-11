@@ -1,14 +1,17 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shownText
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -17,6 +20,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** `md.log` and `fmt.*`: styles in the log, plain text everywhere else. */
 @RunWith(AndroidJUnit4::class)
@@ -158,5 +164,36 @@ class ScriptFormattingTest {
     fun searchFindsAPhraseAcrossAStyle() {
         lua("""md.log("**${name}3** new releases")""")
         assertEquals(1, logs.search(listOf("${name}3 new")).total)
+    }
+
+    /**
+     * The time words in Lua and JavaScript, as the app's own screens write the same moment: the
+     * time of day as the 24-hour setting says, the day by its name, a span in hours and minutes.
+     */
+    @Test
+    fun timesInTheAppsWords() {
+        val before = SharedSettings.get(context, Keys.CLOCK_24H)
+        val zone = ZoneId.systemDefault()
+        // Half past six this evening on this phone, in seconds.
+        val t = LocalDate.now(zone).atTime(18, 30).atZone(zone).toEpochSecond()
+        try {
+            for (clock24 in listOf(true, false)) {
+                SharedSettings.set(context, Keys.CLOCK_24H, clock24)
+                lua("log(fmt.clock($t) .. ' ' .. fmt.day($t), fmt.duration(15120))")
+                js("log(fmt.clock($t) + ' ' + fmt.day($t), fmt.duration(15120))")
+                val clock = TimeFormats.clockFormat(clock24).format(Instant.ofEpochSecond(t).atZone(zone))
+                assertEquals(2, lines().size)
+                for (line in lines()) {
+                    assertEquals("$clock Today", line.text)
+                    assertEquals("4h 12m", line.ctx.body)
+                }
+                lines().forEach { logs.delete(it.id) }
+            }
+        } finally {
+            SharedSettings.set(context, Keys.CLOCK_24H, before)
+        }
+        // A time in milliseconds is an error for the plugin, in either language.
+        assertTrue(runCatching { lua("log(fmt.ago(${t * 1000}))") }.isFailure)
+        assertTrue(runCatching { js("log(fmt.ago(Date.now()))") }.isFailure)
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:59]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -121,7 +121,8 @@ internal object ReferenceExamples {
     /**
      * A sample for each `fmt` function: one short `log` call, and the line it makes. The reference
      * draws it under the function's entry ([com.mtwabpin.kolahal.script.ApiDoc] of the same name), and the website shows it in
-     * the guide's table of `fmt` functions. `fmt.plain` has none: its text has no styles to show.
+     * the guide's table of `fmt` functions. `fmt.plain` and the time words (`fmt.clock`, `fmt.day`,
+     * `fmt.ago`, `fmt.duration`) have none: their text has no styles to show.
      */
     val fmt: List<Log> = ReferenceExamplesLogs.fmt
 

@@ -11,7 +11,7 @@ return "hello, " .. (argline ~= "" and argline or "world")
 
 Saved as `hello`, `hello Asha` prints the line. What a run returns is printed (tables and objects as JSON). An error stops the run with a red line; a tap on it opens the editor at the failing line.
 
-Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs inside an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. No `require`, file, process or network access but the API below.
+Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs in an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. No `require`, file, process or network access but the API below.
 
 ### Plugin header
 
@@ -62,7 +62,7 @@ A plugin runs when typed as a command or by `plugin run`, on its timer or daily 
 | `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-In a run for the plugin's second or later widget, `event.instance` is its number as text (`"2"`).
+For its second or later widget, `event.instance` is that widget's number as text (`"2"`).
 
 ### Plugin API
 
@@ -73,22 +73,22 @@ In a run for the plugin's second or later widget, `event.instance` is its number
 | Call | What it does |
 | --- | --- |
 | `log(title, body?, ctx?)` | Adds a line: the title, and the body muted under it. `log(title, ctx)` works too. Returns the line; `line.set(title, body?, ctx?)` changes it in place while the run lasts. |
-| `logs(titles)` | One title line per item of a list, or per argument: `logs("a", "b")`. |
+| `logs(titles)` | One title line per item of a list or per argument: `logs("a", "b")`. |
 | `print(...)`, `console.log(...values)` | Logs the values, joined by tabs (Lua) or spaces (JavaScript). |
 | `console.error(...values)` | JavaScript only: logs them as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
 | `md.escape(text)` | → string: text with Markdown marks escaped, to put web text in `md.log`. |
-| `notify(title, body, ctx?)` | → bool. Posts a notification if they are on for this plugin; `ctx.url` opens on a tap. At most 10 a run. |
+| `notify(title, body, ctx?)` | → bool. Posts one if this plugin's notifications are on; `ctx.url` opens on a tap. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each a two-item list `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
+`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
 
 A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
 
 #### Styles
 
-Each returns text with styles, to join with other text in a title or body. Roles: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn`, `bad`; the theme picks the colors, so never give a color value.
+Each returns styled text to join with other text in a title or body. Roles: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn`, `bad`; the theme picks the colors, so never give a color value.
 
 | Call | What it makes |
 | --- | --- |
@@ -98,12 +98,13 @@ Each returns text with styles, to join with other text in a title or body. Roles
 | `fmt.tag(role?, text)` | a short label on a shaded chip (`LIVE`, `v1.2`); accent without a role |
 | `fmt.link(text, url)` | text that opens a web link |
 | `fmt.list(items, numbered?)` | a body list: bullets, or 1., 2. … |
-| `fmt.table(rows, {header?, align?})` | a body table: each row a list of cells; `header = true` makes the first row the header; `align = "lrr"`, one letter a column. Up to 8 columns and 50 rows |
+| `fmt.table(rows, {header?, align?})` | a body table: each row a list of cells; `header = true`: the first row is the header; `align = "lrr"`, one letter a column. Up to 8 columns and 50 rows |
 | `fmt.bar(value, {max?, color?})` | a bar as wide as the line, `value` of `max` (1) |
 | `fmt.bars(rows, {max?, color?, unit?})` | a bar a row, one scale; each row a list `{ label, value, text? }`: `{ "Mon", 42 }` |
 | `fmt.ranges(rows, {min?, max?, color?, unit?})` | a bar from low to high a row; each row a list `{ label, low, high, lowText?, highText? }` |
 | `fmt.stats(items)` | a line of big numbers; each item a list `{ value, label }`: `{ "25°C", "sunny" }`. Up to 5 |
 | `fmt.plain(text)` | the text without styles, before storing or sending it |
+| `fmt.clock(t)`, `fmt.day`, `fmt.ago`, `fmt.duration(s)` | plain text, `t` and `s` in seconds: `3:00 PM` (per `clock.24h`), `Today`, `12 min`, `4h 12m` |
 
 #### Web and data
 
@@ -117,7 +118,7 @@ Each returns text with styles, to join with other text in a title or body. Roles
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
 | `store.get(key)` | → string or nil/null. This plugin's own store, kept between runs. |
 | `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a plugin. |
-| `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills in the value only in https requests to that line's site. |
+| `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills in the value only in https requests to that site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
@@ -133,7 +134,7 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
 | `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it), always nil for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it), always for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
@@ -144,23 +145,23 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 
 #### Your lists and app usage
 
-Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed.
+Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses` with its table's name (`@uses todos` for `todos.list`).
 
 | Call | What it does |
 | --- | --- |
-| `todos.list()` | → `[{ id, text, done }]`, open ones first, up to 200. `@uses todos`. |
-| `todos.setDone(id, done)` | Marks a todo done (true) or open (false); `id` may be text; → true when it changed. 20 a run. `@uses todos`. |
-| `notes.list(n?)` | → `[{ id, text, created }]`, newest first, 10 (up to 50). `@uses notes`. |
-| `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. `@uses reminders`. |
-| `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. `@uses calendar`. |
-| `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. `@uses feeds`. |
-| `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. `@uses usage`. |
-| `usage.days(n?)` | → `[minutes]` for the last `n` days (7, up to 30), oldest first; only days Android has. `@uses usage`. |
-| `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"` gives the data plan's month, adding `since`, `plan`, `pace`, `daysLeft`. `@uses usage`. |
-| `usage.unused(days?)` | → `[{ app, pkg, days, bytes }]`, apps not opened for `days` (30; 7 to 365) or more, up to 50. `@uses usage`. |
-| `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }`. `@uses usage`. |
+| `todos.list()` | → `[{ id, text, done }]`, open ones first, up to 200. |
+| `todos.setDone(id, done)` | Marks a todo done (true) or open (false); `id` may be text; → true when it changed. 20 a run. |
+| `notes.list(n?)` | → `[{ id, text, created }]`, newest first, 10 (up to 50). |
+| `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
+| `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. |
+| `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
+| `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
+| `usage.days(n?)` | → `[minutes]` for the last `n` days (7, up to 30), oldest first; only days Android has. |
+| `usage.data(since?)` | → `{ mobile, wifi }` bytes since a time (midnight); `"month"` gives the data plan's month, adding `since`, `plan`, `pace`, `daysLeft`. |
+| `usage.unused(days?)` | → `[{ app, pkg, days, bytes }]`, apps not opened for `days` (30; 7 to 365) or more, up to 50. |
+| `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }`. |
 
-The usage calls return nil without usage access. With an `@uses` switch off, the list calls return empty lists.
+Without usage access the usage calls return nil; with an `@uses` switch off the list calls return empty lists.
 
 #### Shaders, widgets, screens and run values
 

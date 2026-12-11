@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -23,12 +23,16 @@ class ReferenceExamplesTest {
         }
     }
 
-    /** Each fmt function of the reference has a sample, but fmt.plain, whose text has no styles; and each sample is of a function there. */
+    /**
+     * Each fmt function of the reference has a sample, but those whose text has no styles: fmt.plain
+     * and the time words, whose text also changes with the moment. And each sample is of a function there.
+     */
     @Test
     fun eachFmtFunctionHasASample() {
         val functions = com.mtwabpin.kolahal.script.ApiDocs.forLang(ScriptLang.LUA).map { it.name }
             .filter { it.startsWith("fmt.") }.toSet()
-        assertEquals(functions - "fmt.plain", ReferenceExamples.fmt.map { it.name }.toSet())
+        val plain = setOf("fmt.plain", "fmt.clock", "fmt.day", "fmt.ago", "fmt.duration")
+        assertEquals(functions - plain, ReferenceExamples.fmt.map { it.name }.toSet())
         assertEquals(
             ReferenceExamples.fmt.size,
             ReferenceExamples.fmt.map { it.name }.distinct().size

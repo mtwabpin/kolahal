@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:44]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -16,8 +16,26 @@ import java.util.Locale
  *
  * [clock] and [DAY] are patterns. [DateTimeFormatter] and [java.text.SimpleDateFormat] read them
  * the same way, so code that needs a longer pattern (`Tue 20 Oct, `) builds on them.
+ *
+ * A plugin gets the same words from `fmt.clock`, `fmt.day`, `fmt.ago` and `fmt.duration`, worked
+ * out at a [Now].
  */
 object TimeFormats {
+    /**
+     * A moment as the phone sees it: [ms] since 1970, the phone's time zone and language, and the
+     * 24-hour setting ([Keys.CLOCK_24H]). A plugin's words for a time are worked out at one.
+     */
+    data class Now(val ms: Long, val zone: ZoneId, val locale: Locale, val clock24: Boolean) {
+        /** The day it is, in [zone]. */
+        val today: LocalDate get() = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+
+        companion object {
+            /** This moment on this phone, with [clock24] as the setting says. */
+            fun system(clock24: Boolean): Now =
+                Now(System.currentTimeMillis(), ZoneId.systemDefault(), Locale.getDefault(), clock24)
+        }
+    }
+
     /** The pattern for a day: `Tue 20 Oct`. */
     const val DAY = "EEE d MMM"
 
@@ -87,6 +105,19 @@ object TimeFormats {
         today.minusDays(1) -> if (capital) "Yesterday" else "yesterday"
         else -> day.format(dayFormat(locale))
     }
+
+    /**
+     * [day] as a heading names it, seen from [today]: `Today`, `Tomorrow`, `Yesterday`, or the day
+     * itself (`Tue 20 Oct`), with the year when it isn't [today]'s (`Thu 2 Dec 2027`). The Agenda
+     * card heads its days so, and `fmt.day` says a day so.
+     */
+    fun dayName(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String =
+        when (day) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            today.minusDays(1) -> "Yesterday"
+            else -> day.format(dayFormat(day.year, today.year, locale))
+        }
 
     /**
      * How long ago [at] was, seen from [now], as a feed's item says it: `now`, `12 min`, `2 h`,

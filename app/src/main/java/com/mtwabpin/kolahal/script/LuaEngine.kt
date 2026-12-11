@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -324,7 +324,7 @@ class LuaEngine : ScriptEngine {
             },
             "escape" to { l: Lua -> l.pushValue(Markdown.escape(l.str(1) ?: "")); 1 },
         )
-        val fmt = Fmt(::cellText)
+        val fmt = Fmt(now = host::now, text = ::cellText)
         lua.table(
             "fmt",
             "bold" to { l: Lua -> l.styled(StyledText.Style.BOLD); 1 },
@@ -371,6 +371,11 @@ class LuaEngine : ScriptEngine {
             "bars" to { l: Lua -> l.pushValue(fmt.bars(l.args())); 1 },
             "ranges" to { l: Lua -> l.pushValue(fmt.ranges(l.args())); 1 },
             "stats" to { l: Lua -> l.pushValue(fmt.stats(l.args())); 1 },
+            // Times in Kolahal's words. A time is in seconds, as os.time() gives it.
+            "clock" to { l: Lua -> l.pushValue(fmt.clock(l.args())); 1 },
+            "day" to { l: Lua -> l.pushValue(fmt.day(l.args())); 1 },
+            "ago" to { l: Lua -> l.pushValue(fmt.ago(l.args())); 1 },
+            "duration" to { l: Lua -> l.pushValue(fmt.duration(l.args())); 1 },
             "plain" to { l: Lua -> l.pushValue(StyledText.plain(l.str(1) ?: "")); 1 },
         )
         lua.table(

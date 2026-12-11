@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 01:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -345,13 +345,18 @@ class JsEngine : ScriptEngine {
                     align = opts?.get("align")?.toString().orEmpty()
                 )
             }
-            val fmt = Fmt(::render)
+            val fmt = Fmt(now = host::now, text = ::render)
             function("tag") { args -> fmt.tag(args.toList()) }
             function("link") { args -> fmt.link(args.toList()) }
             function("bar") { args -> fmt.bar(args.toList()) }
             function("bars") { args -> fmt.bars(args.toList()) }
             function("ranges") { args -> fmt.ranges(args.toList()) }
             function("stats") { args -> fmt.stats(args.toList()) }
+            // Times in Kolahal's words. A time is in seconds: Date.now() / 1000.
+            function("clock") { args -> fmt.clock(args.toList()) }
+            function("day") { args -> fmt.day(args.toList()) }
+            function("ago") { args -> fmt.ago(args.toList()) }
+            function("duration") { args -> fmt.duration(args.toList()) }
             function("plain") { args -> StyledText.plain(args.str(0).orEmpty()) }
         }
         js.define("secrets") {
