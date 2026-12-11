@@ -376,11 +376,14 @@ class LibraryWidgetsTest {
         assertEquals("GB", number.unit)
     }
 
-    /** Unused apps: a row each, its size under its name and the days at its end; none says so. */
+    /**
+     * Unused apps: a row each, the app's icon at its start, its size under its name and the days at
+     * its end; none says so. A tap opens its page at once.
+     */
     @Test
     fun unusedApps() {
         val empty = "Every app you can uninstall was opened in the last 30 days"
-        val tap = luaTable("args" to "list", "page" to "log", "label" to "Show the list")
+        val tap = luaTable("args" to "list", "page" to "plugin", "label" to "Show the list")
         val spec = fromLua(
             "unused-apps.lua",
             luaTable(
@@ -388,10 +391,11 @@ class LibraryWidgetsTest {
                 "items" to luaList(
                     luaTable(
                         "title" to "IRCTC Rail Connect",
+                        "app" to "com.example.rail",
                         "detail" to "96 MB",
                         "trailing" to "112 days"
                     ),
-                    luaTable("title" to "Old Game", "trailing" to "no use recorded"),
+                    luaTable("title" to "Old Game", "app" to "com.example.oldgame", "trailing" to "no use recorded"),
                 ),
             ),
         ) as WidgetSpec.Rows
@@ -400,10 +404,13 @@ class LibraryWidgetsTest {
                 WidgetSpec.Row(
                     "IRCTC Rail Connect",
                     detail = "96 MB",
-                    trailing = "112 days"
-                ), WidgetSpec.Row("Old Game", trailing = "no use recorded")
+                    trailing = "112 days",
+                    app = "com.example.rail"
+                ), WidgetSpec.Row("Old Game", trailing = "no use recorded", app = "com.example.oldgame")
             ), spec.items
         )
+        assertEquals(WidgetTap(args = "list", label = "Show the list", toPage = true), spec.base.tap)
+        assertTrue(sourceFile("src/main/assets/library/unused-apps.lua").readText().contains("app = a.pkg,"))
         assertEquals(
             empty,
             (fromLua(

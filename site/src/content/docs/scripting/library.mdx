@@ -225,7 +225,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [screen-time](#screen-time) | today's screen time, over a bar for each of the last 7 days | opens its [page](#pages) |
 | [screen-time-months](#screen-time-months) | your screen time a day, over a bar for each month Android keeps | opens its [page](#pages) |
 | [data-month](#data-month) | your mobile data this month, as a bar toward your plan | opens its [page](#pages) |
-| [unused-apps](#unused-apps) | the apps you haven't opened for 30 days, with the days and their size | logs the whole list, and home turns to the log |
+| [unused-apps](#unused-apps) | the apps you haven't opened for 30 days, each with its icon, the days and its size | opens its [page](#pages) |
 | [habit](#habit) | your streak in days, over a dot for each day, a row for each week | marks today done; once today is done, takes the mark away again |
 | [counter](#counter) | today's count, toward a target if you set one, and **Undo** | on the count: adds one; on **Undo**: takes one back |
 | [world-clocks](#world-clocks) | the time in up to 4 places you list | refreshes the card |
@@ -270,7 +270,7 @@ turns to the log.
 
 ## Pages
 
-Twenty plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
+Twenty-one plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
 window, with more than their widget holds, such as a month of a habit or the whole front page. To
 open one:
 
@@ -302,6 +302,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
 | [screen-time-months](#screen-time-months) | **Months** or **Years**: the average day of each as a bar, the apps used most with their icons, and a table of them | a tap |
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
+| [unused-apps](#unused-apps) | every app you haven't opened for 30 days, up to 50, each with its icon, its size and the days | a tap |
 | [habit](#habit) | a month: a dot a day, the current and the longest streak; **Set a day** marks any day | **Month** in its menu |
 | [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; **Add one** | **Month** in its menu |
 
@@ -661,13 +662,14 @@ usage access for Kolahal.
 ## unused-apps
 
 **Unused apps**: a [widget](#widgets) that lists the apps you haven't opened for 30 days or more,
-each with the days since and its size: to tidy up. It doesn't use the network. It needs
+each with its icon, the days since and its size: to tidy up. It doesn't use the network. It needs
 `@uses usage` and usage access for Kolahal.
 
 - An app Android has no use recorded for comes first, and says so, with no day count. Apps of
   the phone's own that were never updated are left out: they can't be uninstalled.
 - Its `days` option sets how long an app is not opened to count (7 to 365).
-- A tap on the card logs the whole list as a table. The built-in
+- A tap on the card opens its [page](#pages): every such app, up to 50. `plugin run unused-apps`
+  logs the whole list as a table. The built-in
   [`storage`](/guides/apps/#data-and-storage) command lists them too, where a long-press on one
   offers its info and uninstall.
 
