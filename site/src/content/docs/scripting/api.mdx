@@ -3908,7 +3908,9 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   it is, without running the plugin again.
 - A plugin's page is drawn as the widgets page is, in either home style. On the page a `list` keeps
   60 rows, not 12, and shows every one: its card is as tall as its rows, whatever its `size`, and the
-  page scrolls. An empty list is as tall as its `empty` words.
+  page scrolls. An empty list is as tall as its `empty` words. A card's own `title` names it, such as
+  "Weeks" over a list, with its `badge` beside it, such as how many rows it has. A card without a
+  title has no name there: the page's title is in its top bar already.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

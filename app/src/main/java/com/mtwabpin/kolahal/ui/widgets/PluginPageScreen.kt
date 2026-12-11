@@ -196,8 +196,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 
 /**
  * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
- * whatever its size ([pageListDp]); any other card as tall as its size. A long-press on one with a
- * menu, or on a row or an event with one, opens it ([menus]).
+ * whatever its size ([pageListDp]); any other card as tall as its size. A card's own `title` is its
+ * name, and a card without one has none: no line repeats the page's title. A long-press on one with
+ * a menu, or on a row or an event with one, opens it ([menus]).
  */
 @Composable
 private fun PageCards(
@@ -238,6 +239,8 @@ private fun PageCards(
                         label = "card",
                     ) { card ->
                         val spec = card.spec
+                        // The card draws its own title alone ([LocalOnPage]). One without a title has the
+                        // page's in its menu and at the start of what a screen reader says.
                         val title = spec.base.title ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         val description = remember(spec, title, clock24) { WidgetWords.description(title, spec, now, zone, clock24) }

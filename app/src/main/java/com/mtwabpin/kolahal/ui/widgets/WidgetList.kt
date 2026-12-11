@@ -327,7 +327,8 @@ internal const val ROW_GAP_DP = 2
  * whatever its size. Counted at the phone's font size, as [CardLayout] and [RowsBody] place it:
  * - the card's edges, 14 dp over and under its content;
  * - over the rows, the name line (as tall as a badge, or the card's 40 dp button) and 8 dp under it,
- *   or the lead's value and label and 8 dp under them;
+ *   or the lead's value and label and 8 dp under them. A card on a page is named by its own title
+ *   alone ([LocalOnPage]): one with no title, badge or button has no name line;
  * - every row ([LocalOnPage]) at its own height ([rowsDp]); an empty list's words in their place, on
  *   up to three lines, as [QuietLine] draws them;
  * - the foot line with the plugin's note or footer.
@@ -341,13 +342,15 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val lead = spec.lead
     // The rows are as wide as the card less its 16 dp sides.
     val innerDp = widthDp - 32
-    val nameDp = maxOf(label + 2, if (base.button != null) 40 else 0)
+    // The name line, with the card's own title, its badge or its button; none without any of them.
+    val named = base.title != null || base.badge != null || base.button != null
+    val nameDp = if (named) maxOf(label + 2, if (base.button != null) 40 else 0) else 0
     val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
     val rowDp = listRowDp(items, listDetails(items, innerDp.toFloat()))
     val rows = rowsDp(List(items.size) { rowDp })
     val content = when {
         lead == null && items.isEmpty() -> nameDp + emptyDp
-        lead == null -> nameDp + 8 + rows
+        lead == null -> (if (named) nameDp + 8 else 0) + rows
         else -> linesDp(type.headlineMedium) + (if (lead.label != null) linesDp(type.bodySmall) else 0) +
                 (if (items.isEmpty()) 0 else 8 + rows)
     }

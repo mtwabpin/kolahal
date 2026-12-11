@@ -149,7 +149,8 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 /**
  * True for a card on a plugin's page ([PluginPageScreen]), false on the widgets page. Everything a
  * card draws differently on a page asks here, so the widgets page stays as it is: a list draws every
- * row, and its card is as tall as they need ([pageListDp]).
+ * row, and its card is as tall as they need ([pageListDp]); a card's name is its own title, and a
+ * card without one has no name ([WidgetCard]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
 
@@ -165,7 +166,8 @@ internal const val LARGE_LAYOUT_DP = 150
 /**
  * The card's title, given to its content. No card has a title line, so the content shows the title
  * small where it doesn't say what it is itself ([CardName]): a list, a text, a countdown, a number
- * with no label. A ring card writes it beside the ring. Null in a small Plain or Tonal box.
+ * with no label. A ring card writes it beside the ring. Null in a small Plain or Tonal box, and on a
+ * plugin's page for a card without a title of its own ([LocalOnPage]).
  */
 internal val LocalUntitled = compositionLocalOf<String?> { null }
 
@@ -412,7 +414,9 @@ internal fun WidgetCard(
                 )
             }
         }
-        val named = title.takeUnless { WidgetParts.NAME in hidden }
+        // On a plugin's page the card's name is its own title or none: the page's title is in its top
+        // bar already. [title] still names the card's menu and starts its description.
+        val named = (if (onPage) spec?.base?.title else title)?.takeUnless { WidgetParts.NAME in hidden }
         // A built-in card's look of its own ([body]) is drawn on a Plain card.
         val look = if (body != null) WidgetLook.PLAIN else drawnLook(LocalWidgetLook.current, shown, note, footer)
         // The Shape look draws no badge, as Poster and a 1×1 don't: the shapes are the card. A versus

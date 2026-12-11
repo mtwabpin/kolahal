@@ -5,11 +5,14 @@ package com.mtwabpin.kolahal.ui
 import android.app.Activity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -347,6 +350,40 @@ class PluginPageTest {
                 "a 61st row is left out",
                 compose.onAllNodesWithText("Story 61", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
             )
+        }
+    }
+
+    /**
+     * On a page a card's own title names it, with its badge, and a card without one has no name
+     * line: the page's title is in the top bar alone, not over each card.
+     */
+    @Test
+    fun anUntitledCardHasNoNameLine() {
+        script(
+            "ppnames",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Screen time", cards = {
+              { kind = "list", items = { { title = "Maps" }, { title = "Mail" } } },
+              { kind = "list", title = "Weeks", badge = "4", items = { { title = "5 Dec" } } },
+              { kind = "text", size = "4x2", text = "Android keeps about four weeks." },
+            } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppnames")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(2)).fetchSemanticsNodes().isNotEmpty()
+            }
+            fun inCard(i: Int, text: String) =
+                compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(pageCardTag(i))), useUnmergedTree = true)
+            for (i in listOf(0, 2)) {
+                assertTrue("card ${i + 1} has no name line", inCard(i, "Screen time").fetchSemanticsNodes().isEmpty())
+            }
+            inCard(1, "Weeks").onFirst().assertIsDisplayed()
+            inCard(1, "4").onFirst().assertIsDisplayed()
         }
     }
 
