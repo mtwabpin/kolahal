@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:35]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -122,6 +122,24 @@ internal object WidgetsStripLayout {
         return ((1 - f) * shows(from) + f * shows(from + 1)).coerceIn(0f, 1f)
     }
 
+    /**
+     * How much the page's name shows while the pager is at [position]: during a swipe between two
+     * widgets pages it fades out toward the halfway point, where the name changes, and back in after
+     * it; fully elsewhere. The fade takes the middle half of the swipe.
+     */
+    fun nameAlpha(order: HomeOrder, position: Float): Float {
+        val from = floor(position).toInt()
+        val f = position - from
+        if (f < SETTLED || !isWidgets(order, from) || !isWidgets(order, from + 1)) return 1f
+        return (abs(f - 0.5f) * 4f).coerceAtMost(1f)
+    }
+
+    /**
+     * How lit the mark of the page at [place] is while the pager is at [position]: 1 on that page, 0 a
+     * page or more away, and in between during a swipe, so the lit mark moves with the finger.
+     */
+    fun lit(place: Int, position: Float): Float = (1f - abs(position - place)).coerceIn(0f, 1f)
+
     /** What a screen reader hears: "Daily, page 3 of 4", for the page called [name] at [place] of [count]. */
     fun description(name: String, place: Int, count: Int): String = "$name, page ${place + 1} of $count"
 
@@ -211,8 +229,9 @@ internal fun Modifier.belowWidgetsStrip(): Modifier {
  * ([pageMarks], when home has more than one), and nothing else. One overlay above home's [pager] in
  * [order], so it stays put while the pages move:
  * - It shows over the widgets pages and fades out over the log and the Assistant's page
- *   ([WidgetsStripLayout.alpha]). The name and the lit mark switch at the halfway point between two
- *   widgets pages ([WidgetsStripLayout.shownPlace]).
+ *   ([WidgetsStripLayout.alpha]). Between two widgets pages, the name changes at the halfway point
+ *   ([WidgetsStripLayout.shownPlace]), faded out there ([WidgetsStripLayout.nameAlpha]); the lit mark
+ *   follows the swipe, one dash shrinking as the next grows ([WidgetsStripLayout.lit]).
  * - The name sits at the start corner and the marks at the end corner ([WidgetsStripLayout.place]),
  *   in line with the cards' sides, clear of the screen's rounded corners as the log's header
  *   measures them and of a camera (just inside it when it takes a corner). With the status bar
@@ -269,8 +288,17 @@ internal fun WidgetsStrip(
     val originX = remember { mutableFloatStateOf(windowX ?: 0f) }
     Layout(
         content = {
-            if (showName) Text(name, Modifier.testTag("widgets-strip-name"), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (marks.isNotEmpty()) WidgetPageDots(marks, Modifier.testTag("widgets-strip-dots"))
+            // The name fades out before it changes at the halfway point, and back in after it; read while drawing.
+            if (showName) Text(
+                name,
+                Modifier
+                    .graphicsLayer { alpha = WidgetsStripLayout.nameAlpha(order, position()) }
+                    .testTag("widgets-strip-name"),
+                style = style,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (marks.isNotEmpty()) WidgetPageDots(marks, Modifier.testTag("widgets-strip-dots"), position = ::position)
         },
         modifier = Modifier
             .fillMaxWidth()

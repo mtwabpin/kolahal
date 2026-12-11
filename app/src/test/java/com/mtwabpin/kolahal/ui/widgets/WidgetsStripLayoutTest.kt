@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:37]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -171,6 +171,31 @@ class WidgetsStripLayoutTest {
         assertEquals(0f, WidgetsStripLayout.alpha(order, 0f), 0.001f)
         assertEquals(0.75f, WidgetsStripLayout.alpha(order, 2.25f), 0.001f)
         assertEquals(0.5f, WidgetsStripLayout.alpha(order, 0.5f), 0.001f)
+    }
+
+    /** Between two widgets pages the name fades out toward the halfway point, where it changes, and back in. */
+    @Test
+    fun theNameFadesWhereItChanges() {
+        assertEquals(1f, WidgetsStripLayout.nameAlpha(order, 1f), 0.001f)
+        assertEquals(1f, WidgetsStripLayout.nameAlpha(order, 1.2f), 0.001f)
+        assertEquals(0.4f, WidgetsStripLayout.nameAlpha(order, 1.4f), 0.001f)
+        assertEquals(0f, WidgetsStripLayout.nameAlpha(order, 1.5f), 0.001f)
+        assertEquals(0.4f, WidgetsStripLayout.nameAlpha(order, 1.6f), 0.001f)
+        assertEquals(1f, WidgetsStripLayout.nameAlpha(order, 1.9f), 0.001f)
+        // Toward the log or the Assistant, the whole strip fades instead: the name stays as it is.
+        assertEquals(1f, WidgetsStripLayout.nameAlpha(order, 2.5f), 0.001f)
+        assertEquals(1f, WidgetsStripLayout.nameAlpha(order, 0.5f), 0.001f)
+    }
+
+    /** The lit mark follows the swipe: one dash shrinks as the next one grows. */
+    @Test
+    fun theLitMarkFollowsTheSwipe() {
+        assertEquals(1f, WidgetsStripLayout.lit(1, 1f), 0.001f)
+        assertEquals(0f, WidgetsStripLayout.lit(2, 1f), 0.001f)
+        assertEquals(0.75f, WidgetsStripLayout.lit(1, 1.25f), 0.001f)
+        assertEquals(0.25f, WidgetsStripLayout.lit(2, 1.25f), 0.001f)
+        assertEquals(0f, WidgetsStripLayout.lit(3, 1.25f), 0.001f)
+        assertEquals(0f, WidgetsStripLayout.lit(0, 2.5f), 0.001f)
     }
 
     @Test

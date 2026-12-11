@@ -1,20 +1,24 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:56]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.HomeEntry
@@ -49,29 +53,40 @@ internal fun pageMarks(order: HomeOrder, place: Int): List<PageMark> = order.ent
  * the Assistant are their icons (as in Page order), the current one in the prompt's color. A Row, so in a
  * right-to-left layout the marks run from the right, as the pager's pages do. A screen reader hears
  * "Page 2 of 3".
+ *
+ * With the pager's [position] (its page plus the offset), the marks follow a swipe: each is as lit as
+ * [WidgetsStripLayout.lit] says, a dash as long and in as much of the prompt's color, read while
+ * laying out and drawing. Without it, the current mark is lit.
  */
 @Composable
-internal fun WidgetPageDots(marks: List<PageMark>, modifier: Modifier = Modifier) {
+internal fun WidgetPageDots(marks: List<PageMark>, modifier: Modifier = Modifier, position: (() -> Float)? = null) {
     val current = marks.indexOfFirst { it.current }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.clearAndSetSemantics { contentDescription = "Page ${current + 1} of ${marks.size}" },
     ) {
-        marks.forEach { mark ->
-            val color = if (mark.current) Term.prompt else Term.dim
+        marks.forEachIndexed { i, mark ->
+            fun lit() = position?.let { WidgetsStripLayout.lit(i, it()) } ?: if (mark.current) 1f else 0f
             when (mark.kind) {
                 PageKind.WIDGETS -> Box(
                     Modifier
-                        .size(width = if (mark.current) 14.dp else 6.dp, height = 6.dp)
-                        .background(color, CircleShape)
+                        .layout { measurable, _ ->
+                            val w = (6.dp + 8.dp * lit()).roundToPx()
+                            val h = 6.dp.roundToPx()
+                            val placeable = measurable.measure(Constraints.fixed(w, h))
+                            layout(w, h) { placeable.place(0, 0) }
+                        }
+                        .drawBehind {
+                            drawRoundRect(lerp(Term.dim, Term.prompt, lit()), cornerRadius = CornerRadius(size.height / 2))
+                        }
                 )
-                PageKind.LOG, PageKind.ASSISTANT -> Icon(
-                    painterResource(if (mark.kind == PageKind.LOG) R.drawable.ic_stat_terminal else R.drawable.ic_forum),
-                    null,
-                    tint = color,
-                    modifier = Modifier.size(12.dp),
-                )
+                // The icon in the dim color, the prompt's over it as far as it is lit.
+                PageKind.LOG, PageKind.ASSISTANT -> Box {
+                    val icon = painterResource(if (mark.kind == PageKind.LOG) R.drawable.ic_stat_terminal else R.drawable.ic_forum)
+                    Icon(icon, null, tint = Term.dim, modifier = Modifier.size(12.dp))
+                    Icon(icon, null, tint = Term.prompt, modifier = Modifier.size(12.dp).graphicsLayer { alpha = lit() })
+                }
             }
         }
     }
