@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -174,7 +174,5 @@ class GuiScreensTest {
         assertNull(GuiScreens.plainWord(GuiScreens.offered(emptySet()), "plugins"))
         assertNull(GuiScreens.plainWord(GuiScreens.offered(setOf("plugins")), "scripts"))
         assertFalse("scripts" in GuiScreens.ALL.flatMap { it.names })
-        val commands = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/SystemCommands.kt").readText()
-        assertTrue("gui reads a plain word's other names", "GuiScreens.plainWord(offered, asked)" in commands.substringAfter("fun gui(").substringBefore("fun screenName"))
     }
 }

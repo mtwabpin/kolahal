@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 23:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -93,11 +93,14 @@ class PluginCommandTest {
         }
     }
 
-    /** CommandProcessor runs `plugin` and `script` alike, and `plugins` and `scripts` alike. */
+    /**
+     * CommandProcessor runs `plugin` and `script` alike, and `plugins` and `scripts` alike: each pair is
+     * one branch, whatever it does (ScriptCommandsTest and GuiCommandTest run them on a device).
+     */
     @Test
     fun bothNamesAreDispatched() {
         val processor = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/CommandProcessor.kt").readText()
-        assertTrue("\"plugin\", \"script\" -> scriptCommands.script(args)" in processor)
-        assertTrue("\"plugins\", \"scripts\" -> if (args.isEmpty()) ui.openScreen(Screen.SCRIPTS)" in processor)
+        assertTrue(Regex("\"plugin\",\\s*\"script\"\\s*->").containsMatchIn(processor))
+        assertTrue(Regex("\"plugins\",\\s*\"scripts\"\\s*->").containsMatchIn(processor))
     }
 }
