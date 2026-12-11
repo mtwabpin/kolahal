@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:37]
+// LAST_UPDATED: [2026-12-11 Fri 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,7 +31,8 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  * - [field] and [actions]: the page's field (Todo's add field, Notes' search) and its actions, in one
  *   short row at the bottom within reach of a thumb ([PageBar]), docked like a chat box: the list is
  *   above it, and while the keyboard is up the row sits right on it. [floatingActionButton] goes at
- *   the row's end. With neither there is no bar, and the floating button floats.
+ *   the row's end. With neither there is no bar, and the floating button floats. With
+ *   [fabFloats] it floats above the bar instead.
  * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
  * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
  * - [searchBar]: while it is given, it takes the top bar's place: an open search, as the Feeds
@@ -50,12 +51,13 @@ internal fun CommandScreen(
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleActions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: (@Composable () -> Unit)? = null,
+    fabFloats: Boolean = false,
     bottomBar: (@Composable () -> Unit)? = null,
     searchBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val bar = field != null || actions != null
-    val fabInBar = bar && floatingActionButton != null
+    val fabInBar = bar && floatingActionButton != null && !fabFloats
     BackHandler(onBack = onBack)
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {

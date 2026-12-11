@@ -60,8 +60,8 @@ can share the screen with home or another app in split screen.
 
 - The list shows each note's first line, up to two lines of the rest, and when it was last edited.
   The most recently edited note is on top.
-- **Search notes** is at the bottom, with **New note** at its end. It keeps the notes with every word you type,
-  listed upward from the field: the most recently edited one nearest it.
+- **Search notes** is at the bottom. It keeps the notes with every word you type, listed upward from
+  the field: the most recently edited one nearest it. **New note** floats above it, at the end.
 - Tap a note to edit it, or **New note** to write one. The first line is the title, in large type;
   the rest is the note. It saves as you type, and when you leave.
 - Web addresses in a note are underlined, and the note keeps them as typed. Put the cursor in one

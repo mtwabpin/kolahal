@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:49]
+// LAST_UPDATED: [2026-12-11 Fri 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -104,10 +104,14 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
     else NotesList(actions, snackbar, onBack = onClose)
 }
 
+/** Below the list: the floating New note (56 dp), its 16 dp from the bar, and 8 dp more. */
+private val FAB_ROOM = 80.dp
+
 /**
  * The list: plain rows of the note's title, up to two lines of the rest, and when it was edited
- * ([NoteText.date]). A tap opens one. The search, docked at the bottom with New note at its end,
- * keeps the notes that have every word typed, listed upward from it: the latest nearest the field.
+ * ([NoteText.date]). A tap opens one. The search, docked at the bottom, keeps the notes that have
+ * every word typed, listed upward from it: the latest nearest the field. New note floats above the
+ * search at its end, within reach of a thumb.
  */
 @Composable
 private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack: () -> Unit) {
@@ -130,8 +134,8 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
         title = { Text("Notes") },
         onBack = onBack,
         snackbar = snackbar,
-        // The search docks at the bottom, with New note at its end. It is there before the first
-        // note too, so New note stays in one place.
+        // The search docks at the bottom. New note floats above it at the end, there before the first
+        // note too, so it stays in one place.
         field = {
             SearchField(
                 query = query,
@@ -149,8 +153,10 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
                 onClick = actions::openNew,
                 icon = { Icon(painterResource(R.drawable.ic_add), "New note") },
                 text = { Text("New note") },
+                modifier = Modifier.testTag("notes-new"),
             )
         },
+        fabFloats = true,
     ) { padding ->
         LazyColumn(
             state = listState,
@@ -158,7 +164,8 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + if (searching) 8.dp else 24.dp,
+                // Room for New note, so the last note can scroll clear of it.
+                bottom = padding.calculateBottomPadding() + FAB_ROOM,
             ),
             reverseLayout = searching,
             verticalArrangement = Arrangement.spacedBy(

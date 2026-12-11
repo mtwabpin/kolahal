@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:49]
+// LAST_UPDATED: [2026-12-11 Fri 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -90,7 +90,7 @@ class NotesScreenTest {
         compose.setContent { NotesScreen(vm, onClose = { closed = true }) }
     }
 
-    /** Taps New note, the button at the bottom; its words are inside it (the unmerged tree). */
+    /** Taps New note, the floating button at the bottom; its words are inside it (the unmerged tree). */
     private fun newNote() {
         compose.waitFor("New note isn't shown") {
             compose.onAllNodesWithText("New note", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -132,8 +132,8 @@ class NotesScreenTest {
     }
 
     /**
-     * The search is docked at the bottom with New note at its end, and the notes it finds go up from
-     * it: the latest edited nearest the field.
+     * The search is docked at the bottom, with New note floating above it at its end, and the notes
+     * it finds go up from them: the latest edited nearest, clear of the button.
      */
     @Test
     fun theSearchIsAtTheBottomAndItsNotesGoUpFromIt() {
@@ -145,15 +145,16 @@ class NotesScreenTest {
         val search = compose.onNodeWithTag("notes-search")
         fun field() = search.fetchSemanticsNode().boundsInRoot
         assertTrue("the search ends at ${field().bottom} of ${root.bottom}", field().bottom > root.bottom * 3 / 4)
-        val add = compose.onNodeWithText("New note", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("New note is at ${add.left}, the search ends at ${field().right}", add.left >= field().right)
-        assertTrue("New note isn't beside the search", add.center.y in field().top..field().bottom)
+        fun add() = compose.onNodeWithTag("notes-new").fetchSemanticsNode().boundsInRoot
+        assertTrue("New note ends at ${add().bottom}, the search starts at ${field().top}", add().bottom <= field().top)
+        assertTrue("New note is at ${add().right}, not at the end of ${root.right}", add().right > root.right * 3 / 4)
+        assertTrue("New note is at ${add().top}, far from the search at ${field().top}", add().top > field().top - field().height * 3)
 
         search.performTextInput("milk $MARK")
         compose.waitForIdle()
         val latest = compose.onNodeWithText("$MARK buy milk").fetchSemanticsNode().boundsInRoot
         val older = compose.onNodeWithText("$MARK groceries").fetchSemanticsNode().boundsInRoot
-        assertTrue("the latest ends at ${latest.bottom}, the search starts at ${field().top}", latest.bottom <= field().top)
+        assertTrue("the latest ends at ${latest.bottom}, New note starts at ${add().top}", latest.bottom <= add().top)
         assertTrue("the older one is at ${older.top}, the latest at ${latest.top}", older.bottom <= latest.top)
     }
 
