@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -190,6 +190,43 @@ class TotpScreenTest {
         codeNode(bank).assertTextEquals("••• •••")
         compose.waitForText("Copied GitHub code")
         compose.runOnIdle { assertEquals(listOf(Totp.code(github, now)), fake.copied) }
+    }
+
+    /**
+     * With animations on, a code shown by a tap goes at once when its period ends, as the dots fade in:
+     * in no frame does the next period's code show, and the one that ended goes with the dots' first frame.
+     */
+    @Test
+    fun aShownCodeGoesAtOnceWhenItsPeriodEnds() = withAnimations {
+        // 25 seconds into a 30-second period, then just past its end.
+        var time = 1_700_000_010_000L + 25_000
+        val next = 1_700_000_040_000L + 100
+        val ended = TotpText.spaced(Totp.code(mastodon, time))
+        val coming = TotpText.spaced(Totp.code(mastodon, next))
+        val dots = "••• •••"
+        ui.phase = TotpPhase.Open
+        ui.style = TotpListStyle.ROWS
+        ui.hideCodes = true
+        ui.accounts = listOf(mastodon)
+        compose.setContent { TotpScreen(ui, fake) { time } }
+        compose.waitForText("Mastodon")
+        compose.onNodeWithTag("totp-b").performClick()
+        compose.waitFor("the code shows") { !gone(ended) && gone(dots) }
+
+        compose.mainClock.autoAdvance = false
+        try {
+            time = next
+            // The list reads the time once a second.
+            var frames = 0
+            while (gone(dots)) {
+                compose.mainClock.advanceTimeByFrame()
+                assertTrue("the next period's code never shows", gone(coming))
+                assertTrue("the dots come back within two seconds", ++frames < 125)
+            }
+            assertTrue("the code that ended is gone", gone(ended))
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     /**

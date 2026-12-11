@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -674,8 +674,9 @@ private fun CodeCard(
 private class ShownCode(val hidden: Boolean, val code: String, val dots: String)
 
 /**
- * The code in [color], or its dots, dimmer: a tap that shows a hidden code, and its period ending, cross-fade
- * the two. A new code at the end of a period shows at once. [tag] is the words' test tag.
+ * The code in [color], or its dots, dimmer: a tap that shows a hidden code cross-fades the two. When its
+ * period ends, the code goes at once and the dots fade in. A new code at the end of a period shows at
+ * once. [tag] is the words' test tag.
  */
 @Composable
 private fun CodeText(shown: ShownCode, color: Color, style: TextStyle, tag: String, modifier: Modifier = Modifier) {
@@ -686,7 +687,8 @@ private fun CodeText(shown: ShownCode, color: Color, style: TextStyle, tag: Stri
         label = "totp-hidden",
         modifier = modifier,
     ) { hidden ->
-        Text(
+        // The code on its way out would be the next period's, which stays hidden: nothing of it shows.
+        if (hidden || !shown.hidden) Text(
             if (hidden) shown.dots else shown.code,
             style = style,
             color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color,
