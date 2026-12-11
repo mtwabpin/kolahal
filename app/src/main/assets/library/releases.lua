@@ -6,7 +6,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -135,7 +135,7 @@ local function showList(repos)
     table.insert(cards[n].items, {
       title = repo,
       image = ownerPicture(repo),
-      trailing = newest and newest.tag ~= "" and newest.tag:sub(1, 24) or nil,
+      trailing = newest and newest.tag ~= "" and newest.tag or nil,
       detail = newest and (newest.tag == "" and "No releases yet" or age(newest.date)) or "Not checked yet",
       tap = { args = "repo " .. repo, label = "Show its releases" },
       menu = {
@@ -313,7 +313,17 @@ for _, repo in ipairs(repos) do
     local firstKey = "init:" .. repo
     -- Its newest, for the page. rss.fresh gives only new releases: none on a later check says nothing.
     keepNewest(repo, items[1])
-    if #items == 0 and store.get(firstKey) == nil then store.set("newest:" .. repo, "\t\t") end
+    if #items == 0 and store.get(firstKey) == nil then
+      store.set("newest:" .. repo, "\t\t")
+    elseif #items == 0 and newestOf(repo) == nil then
+      -- A repo checked before its newest release was kept: rss.fresh gives nothing until its next
+      -- release, so its feed is read once with rss.fetch, which counts nothing as seen.
+      local read, all = pcall(rss.fetch, url)
+      if read then
+        local first = (all.items or {})[1]
+        if first then keepNewest(repo, first) else store.set("newest:" .. repo, "\t\t") end
+      end
+    end
     if store.get(firstKey) == nil then
       -- First check: show the latest release, but don't notify.
       firstChecked[#firstChecked + 1] = firstKey

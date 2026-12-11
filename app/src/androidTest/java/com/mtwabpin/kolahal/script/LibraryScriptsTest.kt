@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 23:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1215,6 +1215,38 @@ class LibraryScriptsTest {
             lines().map { StyledText.plain(it.text) },
         )
         assertEquals(listOf(null), lines().map { it.ctx.body }.distinct())
+    }
+
+    /**
+     * A repo checked before its newest release was kept, with no card placed: the check finds nothing
+     * fresh, so it reads the feed once with rss.fetch and keeps the newest for the page. The next
+     * check reads it no more.
+     */
+    @Test
+    fun releasesCheckKeepsTheNewestOfARepoCheckedBefore() {
+        val repos = listOf("mtwabpin/kolahal", "neovim/neovim", "termux/termux-app")
+        repos.forEach { store.set("init:$it", "1") }
+        val feed = """
+            allowed = function(what) return what ~= "widget" end
+            rss = {
+              fresh = function() return { items = {} } end,
+              fetch = function(url)
+                store.set("_fetched", (store.get("_fetched") or "") .. "x")
+                local link = url:gsub("%.atom$", "/tag/v2.0")
+                return { items = { { title = "v2.0", link = link, date = "2026-12-01T10:00:00Z" } } }
+              end,
+            }
+        """.trimIndent() + "\n"
+
+        run("releases.lua", "check", before = feed)
+        assertEquals("xxx", store.get("_fetched"))
+        for (repo in repos) assertEquals(
+            "v2.0\t2026-12-01T10:00:00Z\thttps://github.com/$repo/releases/tag/v2.0",
+            store.get("newest:$repo"),
+        )
+
+        run("releases.lua", "check", before = feed)
+        assertEquals("xxx", store.get("_fetched"))
     }
 
     /**
