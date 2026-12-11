@@ -1,8 +1,15 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,7 +49,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -57,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.BuildConfig
@@ -76,6 +85,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** The tour's pages, in order. */
 internal enum class TourPage { WELCOME, TYPING, QUICK, LOG, LOOK, KEYBOARD, SELECTOR, ACCESS, DONE }
@@ -130,26 +140,42 @@ fun OnboardingScreen(vm: TerminalViewModel) {
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                     start = {
                         // Back, then Skip beside it; on the first page Skip has Back's place. No Skip on the last.
+                        // Each fades and opens or closes its room as the page changes.
+                        val motion = MaterialTheme.motionScheme
+                        val enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
+                        val exit = fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec())
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (pager.currentPage > 0) TextButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = { go(pager.currentPage - 1) },
-                                modifier = Modifier.testTag("tour-back")
-                            ) { Text("Back") }
-                            if (!last) TextButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = vm::closeScreen,
-                                modifier = Modifier.testTag("tour-skip")
-                            ) { Text("Skip") }
+                            AnimatedVisibility(pager.currentPage > 0, enter = enter, exit = exit) {
+                                TextButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = { go(pager.currentPage - 1) },
+                                    modifier = Modifier.testTag("tour-back")
+                                ) { Text("Back") }
+                            }
+                            AnimatedVisibility(!last, enter = enter, exit = exit) {
+                                TextButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = vm::closeScreen,
+                                    modifier = Modifier.testTag("tour-skip")
+                                ) { Text("Skip") }
+                            }
                         }
                     },
-                    dots = { PageDots(pager.currentPage, pages.size) },
+                    dots = { PageDots(pager.currentPage, pages.size) { pager.currentPage + pager.currentPageOffsetFraction } },
                     end = {
+                        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                         Button(
                             shapes = ButtonDefaults.shapes(),
                             onClick = { if (last) vm.closeScreen() else go(pager.currentPage + 1) },
                             modifier = Modifier.testTag("tour-next"),
-                        ) { Text(if (last) "Start" else "Next") }
+                        ) {
+                            // Next becomes Start on the last page: the words cross-fade and the button takes their width.
+                            AnimatedContent(
+                                if (last) "Start" else "Next",
+                                transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                                label = "next",
+                            ) { Text(it) }
+                        }
                     },
                 )
             },
@@ -212,21 +238,27 @@ private fun TourBar(
     }
 }
 
+/**
+ * The page dots. The lit one follows the finger: [position] is where the pager is, between two pages
+ * while it moves, and each dot grows and lights by how near it is, so nothing jumps halfway through a swipe.
+ */
 @Composable
-private fun PageDots(current: Int, count: Int) {
+private fun PageDots(current: Int, count: Int, position: () -> Float) {
+    val lit = MaterialTheme.colorScheme.primary
+    val unlit = MaterialTheme.colorScheme.outlineVariant
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.semantics { contentDescription = "Page ${current + 1} of $count" },
     ) {
         repeat(count) { i ->
-            val on = i == current
             Box(
                 Modifier
-                    .size(if (on) 10.dp else 8.dp)
-                    .background(
-                        if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        CircleShape
-                    )
+                    .size(10.dp)
+                    .drawBehind {
+                        val on = (1f - abs(i - position())).coerceIn(0f, 1f)
+                        drawCircle(lerp(unlit, lit, on), radius = lerp(4.dp, 5.dp, on).toPx())
+                    }
             )
         }
     }
