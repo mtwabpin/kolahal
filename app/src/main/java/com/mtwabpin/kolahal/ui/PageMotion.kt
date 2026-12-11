@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -112,21 +113,8 @@ internal fun pageWay(move: ScreenMove): PageWay = when (move) {
  * - With Android's animations off, the screen changes at once.
  */
 @Composable
-internal fun ScreenTransition(screen: Screen, move: () -> ScreenMove, content: @Composable (Screen) -> Unit) {
-    if (!ValueAnimator.areAnimatorsEnabled()) {
-        content(screen)
-        return
-    }
-    val motion = rememberPageMotion()
-    val turn = updateTransition(screen, label = "screen")
-    turn.AnimatedContent(
-        modifier = Modifier
-            .fillMaxSize()
-            // Read while drawing, so the start and end of a transition only redraw this.
-            .drawBehind { if (turn.isRunning || turn.currentState != turn.targetState) drawRect(Term.bg) },
-        transitionSpec = { motion.transform(pageWay(move())) },
-    ) { shown -> content(shown) }
-}
+internal fun ScreenTransition(screen: Screen, move: () -> ScreenMove, content: @Composable (Screen) -> Unit) =
+    PageTurn(screen, "screen", under = { drawRect(Term.bg) }, way = { pageWay(move()) }, content = content)
 
 /**
  * Pages of one screen opened one from another, as Settings opens a category from its main page and
@@ -155,20 +143,39 @@ internal fun PageStack(
     LaunchedEffect(key) {
         depths.forEach { (page, d) -> if (page != key && d >= depth) saved.removeState(page) }
     }
+    PageTurn(
+        key,
+        "pages",
+        under,
+        way = { if ((depths[targetState] ?: 0) < (depths[initialState] ?: 0)) PageWay.BACK else PageWay.FORWARD },
+    ) { page -> saved.SaveableStateProvider(page) { content(page) } }
+}
+
+/**
+ * What [ScreenTransition] and [PageStack] share: [shown] gives way to the one before it on the theme's
+ * [PageMotion], in the way [way] says for each change, and [under] is drawn under the two while they
+ * change. [label] names the transition for the tools. With Android's animations off, [shown] changes at
+ * once.
+ */
+@Composable
+private fun <T> PageTurn(
+    shown: T,
+    label: String,
+    under: DrawScope.() -> Unit,
+    way: AnimatedContentTransitionScope<T>.() -> PageWay,
+    content: @Composable (T) -> Unit,
+) {
     if (!ValueAnimator.areAnimatorsEnabled()) {
-        saved.SaveableStateProvider(key) { content(key) }
+        content(shown)
         return
     }
     val motion = rememberPageMotion()
-    val turn = updateTransition(key, label = "pages")
+    val turn = updateTransition(shown, label = label)
     turn.AnimatedContent(
         modifier = Modifier
             .fillMaxSize()
             // Read while drawing, so the start and end of a change only redraw this.
             .drawBehind { if (turn.isRunning || turn.currentState != turn.targetState) under() },
-        transitionSpec = {
-            val back = (depths[targetState] ?: 0) < (depths[initialState] ?: 0)
-            motion.transform(if (back) PageWay.BACK else PageWay.FORWARD)
-        },
-    ) { page -> saved.SaveableStateProvider(page) { content(page) } }
+        transitionSpec = { motion.transform(way(this)) },
+    ) { page -> content(page) }
 }
