@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -80,10 +80,13 @@ class ShaderSafety(private val store: Store) {
      * mark it is; another's stays as it is.
      */
     @Synchronized
-    fun begin(id: String, mark: Mark = Mark.HOME) {
+    fun begin(id: String, mark: Mark = Mark.HOME) = addMark(id, mark, now = true)
+
+    /** Marks [id] under [mark] unless it is [proven] or marked already. With [now], it is on disk when this returns. */
+    private fun addMark(id: String, mark: Mark, now: Boolean) {
         val armed = list(mark.armed)
         if (id in list(mark.proven) || id in armed) return
-        store.set(mark.armed, join((armed + id).takeLast(mark.max)), now = true)
+        store.set(mark.armed, join((armed + id).takeLast(mark.max)), now)
     }
 
     /** [id] was [begin]ned and won't be drawn: its mark goes, unless a surface draws it. */
@@ -92,11 +95,15 @@ class ShaderSafety(private val store: Store) {
         if ((mark to id) !in shown) unmark(mark, id)
     }
 
-    /** A surface starts drawing [id]: it is marked until it is [proven]. Each needs its [disarm]. */
+    /**
+     * A surface starts drawing [id]: it is marked until it is [proven]. Each needs its [disarm]. It is [begin]ned
+     * before it compiles, so its first mark is on disk already. Marked again here after a [disarm] (home comes back),
+     * the write doesn't wait for the disk: this runs on the main thread.
+     */
     @Synchronized
     fun arm(id: String, mark: Mark = Mark.HOME) {
         shown[mark to id] = (shown[mark to id] ?: 0) + 1
-        begin(id, mark)
+        addMark(id, mark, now = false)
     }
 
     /** A surface stopped drawing [id] without trouble. The mark goes with the last of them. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -43,15 +43,35 @@ class ShaderSafetyTest {
         assertNotEquals(id, ShaderSafety.id("lcd", "half4 main() {}"))
     }
 
-    /** The mark is on disk before the first frame, so a crash in it is found at the next start. */
+    /** The mark is on disk before the shader compiles, so a crash in it is found at the next start. */
     @Test
     fun aShaderIsMarkedBeforeItIsDrawn() {
-        safety.arm(id)
+        safety.begin(id)
         assertEquals(id, armed)
         assertEquals(listOf("shader.armed"), store.synced)
-        // Only once: the second surface is no second write.
+        // Only once: the surfaces that draw it are no second write.
+        safety.arm(id)
         safety.arm(id)
         assertEquals(1, store.synced.size)
+    }
+
+    /**
+     * Drawn again after its surfaces stopped (home comes back), a compiled shader is marked again on the main
+     * thread: the write doesn't wait for the disk.
+     */
+    @Test
+    fun markedAgainItDoesntWaitForTheDisk() {
+        for (mark in Mark.entries) {
+            val key = if (mark == Mark.HOME) "shader.armed" else "shader.page-armed"
+            safety.begin(id, mark)
+            safety.arm(id, mark)
+            safety.disarm(id, mark)
+            assertNull(store.values[key])
+            store.synced.clear()
+            safety.arm(id, mark)
+            assertEquals(id, store.values[key])
+            assertTrue(store.synced.isEmpty())
+        }
     }
 
     @Test
@@ -208,6 +228,7 @@ class ShaderSafetyTest {
      */
     @Test
     fun aShaderOverAnAppHasAMarkOfItsOwn() {
+        safety.begin(id)
         safety.arm(id)
         safety.overBegin(other)
         assertEquals(id, armed)
@@ -296,6 +317,7 @@ class ShaderSafetyTest {
      */
     @Test
     fun aPageShaderHasAMarkOfItsOwn() {
+        safety.begin(id)
         safety.arm(id)
         safety.begin(other, Mark.PAGE)
         assertEquals(id, armed)
