@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-04 Fri 11:00]
+// LAST_UPDATED: [2026-12-11 Fri 16:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -34,7 +35,7 @@ import org.junit.runner.RunWith
 
 /**
  * Todo (`gui todo`): adding with Enter, a tap that ticks and unticks, Edit, Delete with Undo,
- * Delete finished with Undo, and the list following a write made elsewhere. Todos of the test hold [MARK].
+ * Delete finished with Undo, the search, and the list following a write made elsewhere. Todos of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class TodoScreenTest {
@@ -191,6 +192,43 @@ class TodoScreenTest {
         compose.onNodeWithText("Undo").performClick()
         waitUntil("back after Undo") { mine() == before }
         compose.waitForText("$MARK finished")
+    }
+
+    /**
+     * Search, beside the add field, turns it into a search at the bottom: typing keeps the todos with
+     * every word, open and finished in their places, and a line says when none has them. × closes
+     * the search: every todo shows again, and the add field is back.
+     */
+    @Test
+    fun theSearchFiltersTheTodosAndClosingItShowsThemAll() {
+        store.add("$MARK buy oat milk")
+        val done = store.add("$MARK buy milk powder")
+        store.setDone(done, true)
+        store.add("$MARK call the plumber")
+        show()
+        compose.waitForText("$MARK call the plumber")
+        // The search takes the add field's place, at the bottom, and has the focus.
+        val add = compose.onNodeWithTag("todo-add").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithContentDescription("Search todos").performClick()
+        val search = compose.onNodeWithTag("todo-search")
+        search.assertIsFocused()
+        assertTrue("the add field is still shown", compose.onAllNodes(hasTestTag("todo-add")).fetchSemanticsNodes().isEmpty())
+        val field = search.fetchSemanticsNode().boundsInRoot
+        assertEquals("the search isn't where the add field was", add.left, field.left, 1f)
+
+        search.performTextInput("MILK $MARK")
+        compose.waitFor("only the todos with milk") { gone("$MARK call the plumber") }
+        val open = compose.onNodeWithText("$MARK buy oat milk").fetchSemanticsNode().boundsInRoot
+        val finished = compose.onNodeWithText("$MARK buy milk powder").fetchSemanticsNode().boundsInRoot
+        assertTrue("the finished one isn't after the open one", finished.top >= open.bottom)
+
+        search.performTextReplacement("$MARK nowhere-to-be-found")
+        compose.waitForText("No todos match “$MARK nowhere-to-be-found”")
+
+        compose.onNodeWithContentDescription("Close the search").performClick()
+        compose.waitForText("$MARK call the plumber")
+        compose.onNodeWithText("$MARK buy oat milk").assertExists()
+        compose.onNodeWithTag("todo-add").assertExists()
     }
 
     /** A write from the prompt, the widget or a script shows at once. */

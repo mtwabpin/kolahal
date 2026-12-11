@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 11:00]
+// LAST_UPDATED: [2026-12-11 Fri 16:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoActions
@@ -59,6 +61,8 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -68,7 +72,10 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 /**
  * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list, open items first and
  * finished ones after, in the store's order within each ([TodoStore.all]), with a field to add one
- * docked at the bottom, and its menu beside it. Back closes the window ([onClose]).
+ * docked at the bottom, and Search and the menu beside it. Back closes the window ([onClose]).
+ * - Search turns the field into a search, as Notes' list has ([SearchField]): it keeps the todos that
+ *   have every word typed ([SearchWords]), open and finished in their places. Its × closes it, and
+ *   so does Back, and the add field comes back.
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
  * - A long press on a row offers Edit and Delete; the menu beside the field has Delete finished. Deletes
  *   show Undo ([TodoActions]).
@@ -85,15 +92,36 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val field = rememberTextFieldState()
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Todo?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val words = SearchWords.of(query)
+    val shown = todos?.filter { SearchWords.allIn(words, listOf(it.text)) }
+    val closeSearch = {
+        searching = false
+        query = ""
+    }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
 
     CommandScreen(
         title = { Text("Todo") },
-        onBack = onClose,
+        onBack = if (searching) closeSearch else onClose,
         snackbar = snackbar,
         // Docked at the bottom like a chat box: Enter adds the item and keeps the keyboard up, with the
-        // field right on it, for the next one.
+        // field right on it, for the next one. The search takes its place while it is open.
         field = {
-            TextField(
+            if (searching) SearchField(
+                query = query,
+                onQuery = { query = it },
+                placeholder = "Search todos",
+                clear = "Close the search",
+                onClear = closeSearch,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(searchFocus)
+                    .testTag("todo-search"),
+            ) else TextField(
                 state = field,
                 placeholder = { Text("Add a todo") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_add), null) },
@@ -115,6 +143,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
             )
         },
         actions = {
+            if (!searching) LabeledIconButton(R.drawable.ic_search, "Search todos", onClick = { searching = true })
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
@@ -146,10 +175,11 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 .navigationBarScrim()
                 .testTag("todo-list"),
         ) {
-            val list = todos
+            val list = shown
             when {
                 list == null -> Unit // the first read; the rows come within a frame or two
-                list.isEmpty() -> item(key = "empty") { EmptyNote("No todos yet") }
+                todos!!.isEmpty() -> item(key = "empty") { EmptyNote("No todos yet") }
+                list.isEmpty() -> item(key = "none") { NoMatchNote("No todos match “$query”") }
                 else -> itemsIndexed(list, key = { _, t -> t.id }) { i, todo ->
                     TodoRow(
                         todo,

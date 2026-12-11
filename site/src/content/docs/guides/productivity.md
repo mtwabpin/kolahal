@@ -36,6 +36,7 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
 - **Add a todo** is at the bottom, under the list. Type in it and press Enter to add an item. The keyboard stays up, with the field right above it, so you can add several in a row.
 - Open items come first, finished ones after them, struck through.
 - Tap an item to tick or untick it. Long-press it for **Edit** and **Delete**. Delete shows **Undo** for a while.
+- **Search todos** (the search icon), beside **Add a todo**, turns it into a search: it keeps the todos with every word you type, open and finished ones in their places. × or Back closes it.
 - The menu (⋮), at the end of **Add a todo**, has **Delete finished**, as `todo clear` does, with Undo too.
 - The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
