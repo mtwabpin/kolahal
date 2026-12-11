@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -351,5 +351,29 @@ class LogLineTextTest {
         )
         assertEquals("a\tb\nOvers\t40/50\n• one", widgetText(blocks).text)
         assertEquals(0, widgetText(blocks).spanStyles.size)
+    }
+
+    /** A list row's text keeps its tags as the log draws them: bold, smaller, in their color, marked for the chip. Never a link. */
+    @Test
+    fun aRowsTextKeepsItsTags() {
+        val text = widgetText(
+            "Arsenal v Chelsea " + StyledText.tag(StyledText.ColorRole.BAD, "LIVE") + " " +
+                    StyledText.tag(StyledText.ColorRole.ACCENT, "HT") + " " +
+                    StyledText.link("https://example.com/x", "report"),
+            tags = true,
+        )
+        assertEquals("Arsenal v Chelsea LIVE HT report", text.text)
+        assertEquals(Term.error, text.at("LIVE").color)
+        assertEquals(Term.prompt, text.at("HT").color)
+        assertEquals(FontWeight.Bold, text.at("LIVE").fontWeight)
+        assertEquals(TAG_SIZE, text.at("LIVE").fontSize.value, 0.001f)
+        val chips = text.getStringAnnotations(TAG_CHIP, 0, text.length)
+        assertEquals(listOf(18 to 22, 23 to 25), chips.map { it.start to it.end })
+        assertEquals(0, text.getLinkAnnotations(0, text.length).size)
+        // Without tags, a tag has no chip.
+        assertEquals(
+            0,
+            widgetText("a " + StyledText.tag(StyledText.ColorRole.BAD, "LIVE")).getStringAnnotations(TAG_CHIP, 0, 6).size
+        )
     }
 }

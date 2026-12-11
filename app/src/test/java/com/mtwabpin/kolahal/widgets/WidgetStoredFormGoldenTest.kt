@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -28,6 +28,7 @@ class WidgetStoredFormGoldenTest {
 
     private fun bold(s: String) = StyledText.wrap(StyledText.Style.BOLD, s)
     private fun good(s: String) = StyledText.color(StyledText.ColorRole.GOOD, s)
+    private fun tag(role: StyledText.ColorRole, s: String) = StyledText.tag(role, s)
     private val link = "see " + StyledText.link("https://evil.example/x", bold("here"))
 
     // ---- what is written ----------------------------------------------------------------------
@@ -114,6 +115,18 @@ class WidgetStoredFormGoldenTest {
                     WidgetSpec.Row("A", color = StyledText.ColorRole.MUTED, tap = WidgetTap(args = "x"), done = null, range = WidgetSpec.Range(1f, 2f)),
                 ),
                 empty = "", lead = WidgetSpec.Lead("", "", ""), avatars = false,
+            )
+        )
+        // A row's texts keep their tags (0.5.38).
+        p(
+            "list/tags", WidgetKind.LIST, mapOf(
+                "items" to listOf(
+                    mapOf(
+                        "title" to "Arsenal v Chelsea " + tag(StyledText.ColorRole.ACCENT, "HT"),
+                        "detail" to "12 points " + tag(StyledText.ColorRole.MUTED, "rust"),
+                        "trailing" to tag(StyledText.ColorRole.GOOD, "FT"),
+                    ),
+                ),
             )
         )
 

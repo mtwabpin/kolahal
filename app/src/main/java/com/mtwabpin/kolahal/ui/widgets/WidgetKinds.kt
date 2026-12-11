@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -103,13 +103,14 @@ internal fun KindBody(
 }
 
 /**
- * [text] as a card draws it, with its styles ([widgetText]). Only a few fields may have styles
+ * [text] as a card draws it, with its styles ([widgetText]); with [tags], its tags marked for their
+ * chips, as a list row's texts have them ([RowText]). Only a few fields may have styles
  * ([com.mtwabpin.kolahal.widgets.WidgetParser]). It is made again only when the text or the
  * theme's colors change.
  */
 @Composable
-internal fun cardText(text: String): AnnotatedString =
-    remember(text, Term.palette) { widgetText(text) }
+internal fun cardText(text: String, tags: Boolean = false): AnnotatedString =
+    remember(text, tags, Term.palette) { widgetText(text, tags) }
 
 /** One line in the middle of the body, for "Nothing to show" and the like. */
 @Composable

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:47]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -176,8 +176,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                                 firstColor,
                                 Modifier.padding(end = 8.dp))
                         }
-                        Text(
-                            cardText(first.title),
+                        RowText(
+                            rowText(first.title),
                             style = boldValueStyle(
                                 if (large) 26.sp else 20.sp,
                                 FontWeight.ExtraBold
@@ -193,8 +193,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             Modifier.padding(top = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                cardText(second),
+                            RowText(
+                                rowText(second),
                                 style = type.bodySmall,
                                 color = c.muted,
                                 maxLines = 1,
@@ -210,8 +210,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                                 c.muted)
                         }
                     } else if (second.isNotEmpty()) {
-                        Text(
-                            cardText(second),
+                        RowText(
+                            rowText(second),
                             style = type.bodySmall,
                             color = c.muted,
                             maxLines = 1,
@@ -276,8 +276,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                                 row.color?.let { k -> colorOf(k) } ?: role,
                                 Modifier.padding(end = 8.dp))
                         }
-                        Text(
-                            cardText(row.title),
+                        RowText(
+                            rowText(row.title),
                             style = lineStyle,
                             color = c.content,
                             maxLines = 1,
@@ -292,14 +292,14 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             endStyle,
                             c.muted)
                         else row.trailing?.let {
-                            Text(
-                                cardText(it),
+                            RowText(
+                                rowText(it),
                                 style = endStyle,
                                 color = c.muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .trailingShare(titleWidth(cardText(row.title), lineStyle))
+                                    .trailingShare(titleWidth(rowText(row.title), lineStyle))
                                     .padding(start = 8.dp)
                             )
                         }
@@ -443,16 +443,16 @@ private fun RowWords(
     val end = type.labelMediumEmphasized
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(
-                cardText(row.title),
+            RowText(
+                rowText(row.title),
                 style = style,
                 color = content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (details) row.detail?.let {
-                Text(
-                    cardText(it),
+                RowText(
+                    rowText(it),
                     style = type.bodySmall,
                     color = muted,
                     maxLines = 1,
@@ -468,14 +468,14 @@ private fun RowWords(
             end,
             muted)
         else row.trailing?.let {
-            Text(
-                cardText(it),
+            RowText(
+                rowText(it),
                 style = end,
                 color = muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .trailingShare(titleWidth(cardText(row.title), style))
+                    .trailingShare(titleWidth(rowText(row.title), style))
                     .padding(start = 8.dp)
             )
         }
@@ -849,8 +849,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         .weight(1f),
                                     press = rowPress(row, onTap)
                                 ) {
-                                    Text(
-                                        cardText(row.title),
+                                    RowText(
+                                        rowText(row.title),
                                         style = type.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = c.content,
                                         maxLines = 1,

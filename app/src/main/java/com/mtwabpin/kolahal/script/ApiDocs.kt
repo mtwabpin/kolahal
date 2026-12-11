@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -173,7 +173,7 @@ object ApiDocs {
         ApiDoc(
             "fmt.tag",
             "fmt.tag(role?, text) -> string",
-            "A short label on a shaded chip in one of the theme's colors (accent without a role): LIVE, NEW, v1.2"
+            "A short label on a shaded chip in one of the theme's colors (accent without a role): LIVE, NEW, v1.2. A widget's list row draws it in its title, detail and trailing; other widget texts show its words"
         ),
         ApiDoc(
             "fmt.link",

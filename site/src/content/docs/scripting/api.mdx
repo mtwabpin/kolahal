@@ -597,6 +597,8 @@ as [`fmt.color`](#styles-fmt) takes it. `fmt.tag(text)` uses the accent color.
 - Use it for a state or a version: LIVE, NEW, pre-release, v0.12.0. For code, use `fmt.code`.
 - A tag is one line, in bold and a little smaller than the text around it.
 - Put a space between two tags, and between a tag and the text next to it.
+- A list row's texts in a widget or on a page draw a tag as a chip too; any other text of a widget
+  shows its words ([Styles in a widget](#styles-in-a-widget)).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -1478,11 +1480,11 @@ Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, me
 
 | Field | Value | What it is |
 | --- | --- | --- |
-| `title` | text, up to 80 | The row's text, on one line. On a [page](#pages) it takes two where one is too short, except in a list with a `range`. |
+| `title` | text, up to 80 | The row's text, on one line. On a [page](#pages) it takes two where one is too short, except in a list with a `range`. A row's `title`, `detail` and `trailing` draw a [tag](#tags) as a chip ([Styles in a widget](#styles-in-a-widget)). |
 | `detail` | text, up to 120 | A second line. |
 | `trailing` | text, up to 24 | A short text at the row's end: a price, a count. |
 | `icon` | an icon name, or text up to 4 | An [icon](#icons), an emoji or a letter in front, in the row's color. |
-| `color` | a role | The color of its icon, or of a dot in front when it has no icon. The `trailing` text stays dim. |
+| `color` | a role | The color of its icon, or of a dot in front when it has no icon. The `trailing` text stays dim. Rows without a dot keep its room, so the titles line up. |
 | `tap` | an action | What a tap on the row does ([Taps](#taps)). |
 | `menu` | a list of up to 6 actions | A long-press on the row shows them, with **Arrange widgets** last ([Menus](/scripting/forms/#menus)). Needs Kolahal 0.5.33. |
 | `done` | true or false | The row has a checkbox in front: ticked with `true`, empty with `false`. Without it, the row has none. |
@@ -3234,12 +3236,12 @@ under the value.
 ### Styles in a widget
 
 Some texts of a card keep styles from [`fmt`](#styles-fmt): bold, italic, underline, strike and a
-color.
+color. A list row's texts keep [tags](#tags) too.
 
 | Kind | Texts that keep styles |
 | --- | --- |
 | `text` | `text` and `caption` |
-| `list` | a row's `title`, `detail` and `trailing` |
+| `list` | a row's `title`, `detail` and `trailing`, with tags |
 | `stat` | `label` |
 | `image` | `caption` |
 | `versus` | `caption` |
@@ -3247,9 +3249,14 @@ color.
 - These work there: `fmt.bold`, `fmt.italic`, `fmt.underline`, `fmt.strike` and
   `fmt.color(role, text)`. You join them with other text, as in the log.
 - Every other text is plain. A style there is removed, and its text stays.
-- A widget draws no link, tag, code chip, table or bar inside a text. `fmt.link`, `fmt.tag`,
-  `fmt.code`, `fmt.table` and `fmt.bar` lose their marks there and keep their text. For a link,
-  give the card or the row a [`tap`](#taps).
+- In a list row's `title`, `detail` and `trailing`, `fmt.tag(role, text)` is a chip, as in the
+  log: a state or a label beside the words, such as
+  `"Arsenal v Chelsea " .. fmt.tag("accent", "67'")`, or a story's tags in its `detail`. Its
+  words count toward the text's limit. Put a space between two tags. On a card and on a
+  [page](#pages) alike.
+- A widget draws no link, code chip, table or bar inside a text, and a tag only in a list row's.
+  `fmt.link`, `fmt.code`, `fmt.table`, `fmt.bar` and `fmt.tag` elsewhere lose their marks
+  there and keep their text. For a link, give the card or the row a [`tap`](#taps).
 - A color is a role, as everywhere in a widget. The theme picks the color.
 - A text's limit counts the characters that show, not the styles. A text over its limit is cut,
   with "…" at its end, and its styles end there too.

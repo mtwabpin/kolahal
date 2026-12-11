@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -826,18 +826,22 @@ object StyledText {
     /** The styles [inline] keeps, in the order it writes them. A color is kept too. */
     private val INLINE = listOf(Style.BOLD, Style.ITALIC, Style.UNDERLINE, Style.STRIKE)
 
+    /** The styles [inline] keeps with `tags`: those of [INLINE], and a tag last. */
+    private val INLINE_TAGS = INLINE + Style.TAG
+
     /** A piece of [inline] text: its words, the styles it keeps and its color. */
     private data class Run(val text: String, val styles: List<Style>, val color: ColorRole?) {
         val styled get() = styles.isNotEmpty() || color != null
     }
 
     /**
-     * [text] as runs: what it shows, in order, each piece with the styles [inline] keeps.
-     * - Pieces that follow each other with the same styles are one run.
+     * [text] as runs: what it shows, in order, each piece with the styles [inline] keeps ([kept]).
+     * - Pieces that follow each other with the same styles are one run. So two tags of one color
+     *   with nothing between them are one tag.
      * - A line break is plain text. So is a list item's bullet or number, and all of a table row,
      *   a bar and a line of big numbers. The words are those of [plain].
      */
-    private fun runs(text: String): List<Run> {
+    private fun runs(text: String, kept: List<Style> = INLINE): List<Run> {
         val out = ArrayList<Run>()
         fun add(words: String, styles: List<Style> = emptyList(), color: ColorRole? = null) {
             if (words.isEmpty()) return
@@ -859,7 +863,7 @@ object StyledText {
             add(itemStart(line))
             for (span in line.spans) add(
                 span.text,
-                INLINE.filter { it in span.styles },
+                kept.filter { it in span.styles },
                 span.color
             )
         }
@@ -891,23 +895,25 @@ object StyledText {
      * strike and the color roles. A widget's text is kept so.
      * - A link, a tag, a code chip, a table, a bar and a line of big numbers lose their marks and
      *   keep their words. A link's address goes. What the text shows is what [plain] gives.
+     * - With [tags], a tag keeps its mark: a list row's texts draw it on its chip (`fmt.tag`).
      * - The first [maxRuns] styled pieces keep their styles. Later ones keep their words only, so
      *   the markers can't make a short text long.
      * - The result is in one fixed form: every styled piece opens and closes its own styles. So
      *   this gives the same text when it is run again on its own result.
      */
-    fun inline(text: String, maxRuns: Int = 32): String =
-        if (!has(text)) text else marked(runs(text), maxRuns)
+    fun inline(text: String, maxRuns: Int = 32, tags: Boolean = false): String =
+        if (!has(text)) text else marked(runs(text, if (tags) INLINE_TAGS else INLINE), maxRuns)
 
     /**
      * The first [max] characters that [text] shows, with its [inline] styles. A longer text ends
      * in "…" in the place of its [max]th character. Markers are not counted.
      * - No style is left open, and the cut never ends in half an emoji.
-     * - A text with markers comes back in [inline]'s form, whether it was cut or not.
+     * - A text with markers comes back in [inline]'s form, whether it was cut or not: with [tags],
+     *   the form that keeps its tags.
      */
-    fun take(text: String, max: Int): String {
+    fun take(text: String, max: Int, tags: Boolean = false): String {
         if (!has(text)) return if (text.length <= max) text else text.takeWhole(max - 1) + "…"
-        val all = runs(text)
+        val all = runs(text, if (tags) INLINE_TAGS else INLINE)
         if (all.sumOf { it.text.length } <= max) return marked(all, Int.MAX_VALUE)
         val kept = ArrayList<Run>()
         var left = (max - 1).coerceAtLeast(0)

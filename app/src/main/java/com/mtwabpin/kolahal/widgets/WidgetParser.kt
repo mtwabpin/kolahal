@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -21,8 +21,9 @@ import java.time.LocalDate
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
  *   detail and trailing, a stat's label, an image's and a versus card's caption, and a table's
- *   cells. They keep bold, italic, underline, strike and the color roles. A link, a tag, a code
- *   chip, a table and a bar are for the log: there too they lose their marks and keep their words.
+ *   cells. They keep bold, italic, underline, strike and the color roles; a row's three keep its
+ *   tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
+ *   are for the log: there too they lose their marks and keep their words.
  *
  * Every error is an IllegalArgumentException that starts with "widget: ". The script gets it as
  * its own error, with the line number.
@@ -570,9 +571,10 @@ object WidgetParser {
             base,
             items = t.items("items", keep, "{ ${ROW.joinToString()} }", ROW).map { r ->
                 WidgetSpec.Row(
-                    title = r.need("title", MAX_ROW_TITLE, "the row's text", styled = true),
-                    detail = r.label("detail", MAX_DETAIL, styled = true),
-                    trailing = r.text("trailing", MAX_SHORT, styled = true),
+                    // A row's texts keep their tags, drawn as chips.
+                    title = r.need("title", MAX_ROW_TITLE, "the row's text", styled = true, tags = true),
+                    detail = r.label("detail", MAX_DETAIL, styled = true, tags = true),
+                    trailing = r.text("trailing", MAX_SHORT, styled = true, tags = true),
                     icon = r.icon(),
                     color = r.color(),
                     tap = r.tap(),
@@ -1076,17 +1078,18 @@ object WidgetParser {
          * - With [lines] the text keeps its line breaks; without, they become spaces.
          * - With [styled] the text keeps the styles a card draws ([styledClean]). The
          *   limit [max] then counts what shows, not the marks.
+         * - With [tags] too, it keeps its tags (`fmt.tag`): a list row's texts draw them as chips.
          * In the stored form an empty text is kept.
          */
-        fun text(key: String, max: Int, lines: Boolean = false, styled: Boolean = false): String? =
-            textOrEmpty(key, max, lines, styled)?.takeIf { stored || it.isNotEmpty() }
+        fun text(key: String, max: Int, lines: Boolean = false, styled: Boolean = false, tags: Boolean = false): String? =
+            textOrEmpty(key, max, lines, styled, tags)?.takeIf { stored || it.isNotEmpty() }
 
         /**
          * A text that stands on its own on the card: a label, a caption, a row's second line. It starts
          * with a capital, as all of Kolahal's text does ([StyledText.capitalized]), whatever the script wrote.
          */
-        fun label(key: String, max: Int, styled: Boolean = false): String? =
-            text(key, max, styled = styled)?.let(StyledText::capitalized)
+        fun label(key: String, max: Int, styled: Boolean = false, tags: Boolean = false): String? =
+            text(key, max, styled = styled, tags = tags)?.let(StyledText::capitalized)
 
         /**
          * The `icon` field: a name from [WidgetIcons] ("sun"), or a text cut to [MAX_ICON]
@@ -1107,12 +1110,13 @@ object WidgetParser {
             max: Int,
             what: String,
             lines: Boolean = false,
-            styled: Boolean = false
+            styled: Boolean = false,
+            tags: Boolean = false,
         ): String =
-            textOrEmpty(key, max, lines, styled) ?: fail("$key is needed: $what")
+            textOrEmpty(key, max, lines, styled, tags) ?: fail("$key is needed: $what")
 
-        private fun textOrEmpty(key: String, max: Int, lines: Boolean, styled: Boolean): String? =
-            values[key]?.let { textOf(key, it, max, lines, styled) }
+        private fun textOrEmpty(key: String, max: Int, lines: Boolean, styled: Boolean, tags: Boolean = false): String? =
+            values[key]?.let { textOf(key, it, max, lines, styled, tags) }
 
         /** [v] as the text of [key]. [key] is named in the error. */
         private fun textOf(
@@ -1120,15 +1124,16 @@ object WidgetParser {
             v: Any?,
             max: Int,
             lines: Boolean = false,
-            styled: Boolean = false
+            styled: Boolean = false,
+            tags: Boolean = false,
         ): String {
-            if (stored) return storedText(key, v, styled)
+            if (stored) return storedText(key, v, styled, tags)
             val given = when (v) {
                 is String -> v
                 is Number -> numberText(v)
                 else -> fail("$key must be text, not ${shown(v)}")
             }
-            val cleaned = (if (styled) styledClean(given) else clean(StyledText.plain(given)))
+            val cleaned = (if (styled) styledClean(given, tags) else clean(StyledText.plain(given)))
                 .let {
                     if (lines) it.replace("\r\n", "\n").trim() else it.replace(BREAKS, " ").trim()
                 }
@@ -1136,34 +1141,35 @@ object WidgetParser {
             // blanks is an empty text all the same, as a plain one is: a field that can be left out is left out.
             if (styled && StyledText.has(cleaned) && StyledText.plain(cleaned).isBlank()) return ""
             // For a plain text this is the cut it always was. For a styled one it also closes every style.
-            return StyledText.take(cleaned, max)
+            return StyledText.take(cleaned, max, tags = styled && tags)
         }
 
         /**
          * [v] as a stored text of [key]: as it was written. A styled one passes through
-         * [StyledText.inline] again, so only the styles a card draws come out, never a link, a tag or
-         * a table; what `widget.show` wrote is in that form already. A plain one with a style mark
-         * was not written by `widget.show`, and is refused.
+         * [StyledText.inline] again, so only the styles a card draws come out, never a link or a
+         * table, and a tag only with [tags] (a list row's texts); what `widget.show` wrote is in that
+         * form already. A plain one with a style mark was not written by `widget.show`, and is refused.
          */
-        private fun storedText(key: String, v: Any?, styled: Boolean): String = when {
+        private fun storedText(key: String, v: Any?, styled: Boolean, tags: Boolean): String = when {
             v !is String -> fail("$key must be text, not ${shown(v)}")
             v.length > WidgetJson.MAX_TEXT -> fail("$key is over ${WidgetJson.MAX_TEXT} units")
-            styled -> StyledText.inline(v)
+            styled -> StyledText.inline(v, tags = tags)
             StyledText.hasMarker(v) -> fail("$key has a style mark")
             else -> v
         }
 
         /**
-         * [given] with the styles a card draws ([StyledText.inline]) and its secrets masked.
+         * [given] with the styles a card draws ([StyledText.inline]), its tags with [tags], and its
+         * secrets masked.
          * - The mask ([clean]) runs on the styled text. It looks for a secret as it is written, so
          *   it does not find one that has a style mark in its middle.
          * - So the mask runs again on the plain form, which is what the card shows. If it finds a
          *   secret there, the styles are dropped: the text is kept plain, and masked.
          */
-        private fun styledClean(given: String): String {
+        private fun styledClean(given: String, tags: Boolean): String {
             if (!StyledText.has(given)) return clean(given)
             // A line break is "\n" before the styles are read: a style that ends a line would hide the "\r" of "\r\n".
-            val masked = StyledText.inline(clean(StyledText.inline(given.replace("\r\n", "\n"))))
+            val masked = StyledText.inline(clean(StyledText.inline(given.replace("\r\n", "\n"), tags = tags)), tags = tags)
             val shown = StyledText.plain(masked)
             val again = clean(shown)
             return if (again == shown) masked else again

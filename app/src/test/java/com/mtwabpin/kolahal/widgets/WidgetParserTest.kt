@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1995,6 +1995,35 @@ class WidgetParserTest {
         assertFalse(StyledText.has(body.text))
         // A one-line field has them on one line.
         assertEquals("A\tb Overs\t40/50 • one", stat("label" to table).label)
+    }
+
+    /**
+     * A list row's title, detail and trailing text keep their tags, which the row draws as chips; a
+     * tag's words count toward the limit. Every other field still loses the chip and keeps the words.
+     */
+    @Test
+    fun aRowsTextsKeepTheirTags() {
+        fun tag(role: StyledText.ColorRole, s: String) = StyledText.tag(role, s)
+        val row = list(
+            mapOf(
+                "title" to "Arsenal v Chelsea " + tag(StyledText.ColorRole.ACCENT, "67'"),
+                "detail" to tag(StyledText.ColorRole.MUTED, "rust") + " " + tag(StyledText.ColorRole.MUTED, "web") + " 12 points",
+                "trailing" to tag(StyledText.ColorRole.GOOD, "FT"),
+            )
+        ).items.single()
+        assertEquals("Arsenal v Chelsea " + tag(StyledText.ColorRole.ACCENT, "67'"), row.title)
+        // A detail starts with a capital, also inside its first tag.
+        assertEquals(tag(StyledText.ColorRole.MUTED, "Rust") + " " + tag(StyledText.ColorRole.MUTED, "web") + " 12 points", row.detail)
+        assertEquals(tag(StyledText.ColorRole.GOOD, "FT"), row.trailing)
+        // The tag's words count: a trailing text of 24 is cut inside its tag, which stays closed.
+        val long = list(mapOf("title" to "a", "trailing" to tag(StyledText.ColorRole.WARN, "x".repeat(30)))).items.single()
+        assertEquals(tag(StyledText.ColorRole.WARN, "x".repeat(WidgetParser.MAX_SHORT - 1) + "…"), long.trailing)
+        // Elsewhere a tag keeps its words and color only.
+        assertEquals(StyledText.color(StyledText.ColorRole.BAD, "LIVE"), stat("label" to tag(StyledText.ColorRole.BAD, "LIVE")).label)
+        assertEquals(
+            "LIVE",
+            (parse(mapOf("items" to emptyList<Any>(), "empty" to tag(StyledText.ColorRole.BAD, "LIVE")), WidgetKind.LIST) as WidgetSpec.Rows).empty
+        )
     }
 
     /** A limit counts what shows, not the marks. A cut ends in "…" and leaves no style open. */

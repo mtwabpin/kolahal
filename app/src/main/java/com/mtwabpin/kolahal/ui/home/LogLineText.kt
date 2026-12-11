@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -432,15 +432,29 @@ internal fun styledText(text: String): AnnotatedString =
  * - Anything else the log draws (a tag, a code chip, a table, a bar, a list) shows as its plain
  *   words ([StyledText.inline]). A stored text is in that form already. This runs it again, so a
  *   text from anywhere else is safe too.
+ * - With [tags] (a list row's texts), a tag keeps the log's look: its words in its color (the
+ *   accent without one), bold and a little smaller, marked for the chip [RichText] draws behind
+ *   them ([TAG_CHIP]).
  * - A color is a role of the theme, as in the log ([colorOf]). A piece without one keeps the
  *   color its `Text` gives.
  */
-internal fun widgetText(text: String): AnnotatedString {
+internal fun widgetText(text: String, tags: Boolean = false): AnnotatedString {
     if (!StyledText.has(text)) return AnnotatedString(text)
     return buildAnnotatedString {
-        StyledText.lines(StyledText.inline(text)).forEachIndexed { i, line ->
+        StyledText.lines(StyledText.inline(text, tags = tags)).forEachIndexed { i, line ->
             if (i > 0) append('\n')
             for ((spanText, styles, color) in line.spans) {
+                if (StyledText.Style.TAG in styles) {
+                    val tag = (widgetStyle(styles, color) ?: SpanStyle()).merge(
+                        SpanStyle(
+                            color = colorOf(color ?: StyledText.ColorRole.ACCENT),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = TAG_SIZE.em
+                        )
+                    )
+                    appendShown(spanText, tag, null, true)
+                    continue
+                }
                 val style = widgetStyle(styles, color)
                 if (style == null) append(spanText) else withStyle(style) { append(spanText) }
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -612,6 +612,35 @@ class StyledTextBlocksTest {
         } + "z".repeat(436)
         assertEquals(500, StyledText.plain(worst).length)
         assertTrue(StyledText.inline(worst).length <= 500 + 32 * 20)
+    }
+
+    /** With tags, inline and take keep a tag with its color, as a list row's texts draw it; all else is as without. */
+    @Test
+    fun withTagsATagKeepsItsMark() {
+        val live = StyledText.tag(StyledText.ColorRole.ACCENT, "67'")
+        val text = "Arsenal v Chelsea " + live + " " + StyledText.link("https://example.com", bold("report"))
+        val kept = StyledText.inline(text, tags = true)
+        assertEquals(
+            listOf(
+                Triple("Arsenal v Chelsea ", emptySet(), null),
+                Triple("67'", setOf(Style.TAG), StyledText.ColorRole.ACCENT),
+                Triple(" ", emptySet(), null),
+                Triple("report", setOf(Style.BOLD), null),
+            ),
+            pieces(kept),
+        )
+        // The tag is written as fmt.tag writes it, and the form is fixed.
+        assertTrue(kept.startsWith("Arsenal v Chelsea $live "))
+        assertEquals(kept, StyledText.inline(kept, tags = true))
+        // Without tags, the same text loses the chip and keeps the tag's words and color.
+        assertEquals(
+            Triple("67'", emptySet<Style>(), StyledText.ColorRole.ACCENT),
+            pieces(StyledText.inline(text))[1]
+        )
+        // A cut inside a tag closes it, and the tag keeps its mark.
+        val cut = StyledText.take(StyledText.tag(StyledText.ColorRole.BAD, "LIVE NOW"), 4, tags = true)
+        assertEquals(StyledText.tag(StyledText.ColorRole.BAD, "LIV…"), cut)
+        assertEquals(StyledText.inline(cut), StyledText.take(StyledText.tag(StyledText.ColorRole.BAD, "LIVE NOW"), 4))
     }
 
     /** take counts what shows, not the markers, and ends a longer text in "…" with nothing left open. */

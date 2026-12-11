@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:12]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -170,7 +170,8 @@ class WidgetSpecJsonTest {
     /**
      * The main process trusts no stored text. A styled field is read through StyledText.inline
      * again: a link, a tag, a code chip, a table and a bar come back as their words, whatever
-     * the :script process wrote. So a stored text can't make a card draw one.
+     * the :script process wrote. So a stored text can't make a card draw one, but a list row's
+     * tags, which its texts keep.
      */
     @Test
     fun aStoredStyledFieldKeepsOnlyWhatACardDraws() {
@@ -253,6 +254,12 @@ class WidgetSpecJsonTest {
                 bold("x".repeat(WidgetJson.MAX_TEXT))
             )
         }))
+        // A row's texts keep their tags, and lose a link all the same.
+        val live = StyledText.tag(StyledText.ColorRole.ACCENT, "67'")
+        val tagged = (WidgetJson.decode(changed(rows) {
+            put("items", listOf(mapOf("title" to "Arsenal v Chelsea $live", "detail" to link, "trailing" to live)))
+        }) as WidgetSpec.Rows).items.single()
+        assertEquals(WidgetSpec.Row("Arsenal v Chelsea $live", detail = "See " + bold("here"), trailing = live), tagged)
     }
 
     /** Every other text is plain. One with a style marker in it was not written by `widget.show`, and is refused. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
+import com.mtwabpin.kolahal.ui.home.RichText
+import com.mtwabpin.kolahal.ui.home.TAG_CHIP
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.widgetText
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -85,6 +87,8 @@ private const val MORE_DP = 20
  *   keep their height, as the mockup's Reminders card has them, and so do rows on a page.
  * - A narrow list (under 200 dp) leaves the second lines out.
  * - Rows with a range have a bar between their words and their trailing text ([RangeBars]).
+ * - A row's texts draw their tags (`fmt.tag`) as chips ([RowText]), and the titles of rows without
+ *   a checkbox line up, whether a row has a mark in front or not ([rowLeadDp]).
  * - "+3 more" is the line under the rows.
  * - A large list has the card's name over its rows ([CardName]): "Groceries". The card's button
  *   is at the end of that line ([NameLine]); a list without the line has no button.
@@ -271,6 +275,8 @@ private fun RowList(
         val picture = pictures?.takeIf { rows.any { it.image != null } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
+        // The room in front of the titles, so they line up ([rowLeadDp]).
+        val lead = rowLeadDp(rows, picture?.side?.value, iconWidth(rows, MaterialTheme.typography.titleMedium).value).dp
         // On a page a title may take two lines, and its row grows with them ([pageRows]).
         val paged = if (all) pageRows(rows, maxWidth.value.toInt(), details, rowDp, picture?.side?.value?.toInt()) else null
         // Each row by its words, so rows that come, go or move slide to their places.
@@ -291,6 +297,7 @@ private fun RowList(
                             badge.takeIf { i == 0 },
                             picture,
                             titleLines = paged?.get(i)?.lines ?: 1,
+                            lead = lead,
                         )
                     }
                 }
@@ -386,6 +393,24 @@ internal fun pageFootDp(base: WidgetBase): Int =
 internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
 
 /**
+ * The room in front of the titles of a Plain or Tonal list's [rows] that have no checkbox, in dp, so
+ * that their titles line up ([ListRow]): the widest of their marks with the gap after it. A picture
+ * is [pictureDp] (null where the list draws none) and [RowPictures.GAP_DP], an icon [iconDp]
+ * ([iconWidth]) and 10, a color's dot 8 and 10. A row without a mark keeps the same room, so a dot
+ * on some rows indents no title. 0 when none of them has a mark. A row with a checkbox keeps its
+ * own: its color is on the box, and the checkboxes line up. Pure.
+ */
+internal fun rowLeadDp(rows: List<WidgetSpec.Row>, pictureDp: Float?, iconDp: Float): Float =
+    rows.filter { it.done == null }.maxOfOrNull { r ->
+        when {
+            pictureDp != null && r.image != null -> pictureDp + RowPictures.GAP_DP
+            r.icon != null -> iconDp + 10f
+            r.color != null -> 18f
+            else -> 0f
+        }
+    } ?: 0f
+
+/**
  * What a screen reader says for list card [spec] on a plugin's page, where each row is an item of
  * its own after it ([rowPress]): what [WidgetWords.description] says around the rows ([title], the
  * badge and the note, the lead, the footer), with how many rows there are in their place: "Front
@@ -427,9 +452,10 @@ internal fun pageRowDp(rowDp: Int, lines: Int, titleDp: Int, detailDp: Int): Int
  * are [rowDp] tall ([listRowDp]): [RowList] draws them so, and [pageListDp] counts them so.
  * - A title takes a second line where one is too short, and a third is cut with "…"
  *   ([PAGE_TITLE_LINES]). Its row is as tall as its lines ([pageRowDp]).
- * - A title has the room [ListRow] leaves it: the row less its ends, its checkbox, its picture
- *   ([pictureDp], where the list has pictures), icon or dot, and its trailing text, which gives the
- *   title up to half the row where both don't fit ([trailingShare]).
+ * - A title has the room [ListRow] leaves it: the row less its ends, its checkbox, the room in
+ *   front of the list's titles ([rowLeadDp]) or after its checkbox its picture ([pictureDp], where
+ *   the list has pictures) or icon, and its trailing text, which gives the title up to half the row
+ *   where both don't fit ([trailingShare]).
  * - A list with a range keeps its titles on one line: its bars share one column.
  * Measured at the phone's font size, with the styles the rows draw ([widgetText]).
  */
@@ -447,17 +473,19 @@ private fun pageRows(rows: List<WidgetSpec.Row>, widthDp: Int, details: Boolean,
         fun dpOf(px: Int): Float = with(density) { px.toDp().value }
         fun oneLine(text: AnnotatedString, style: TextStyle): Float =
             dpOf(measurer.measure(text, style, softWrap = false, maxLines = 1).size.width)
+        val lead = rowLeadDp(rows, pictureDp?.toFloat(), iconDp)
         rows.map { row ->
-            val title = widgetText(row.title)
+            val title = widgetText(row.title, tags = true)
+            // A row without a checkbox has the list's room in front of its title; one with a checkbox, its own mark's.
             val mark = when {
+                row.done == null -> lead
                 pictureDp != null && row.image != null -> (pictureDp + RowPictures.GAP_DP).toFloat()
                 row.icon != null -> iconDp + 10f
-                row.done == null && row.color != null -> 18f
                 else -> 0f
             }
             val room = widthDp - (if (row.done != null) CHECK_DP else ROW_PAD.value) - ROW_PAD.value - mark
             // The trailing text with the 8 dp before it, as wide as it is where it fits ([trailingShare]).
-            val trailing = row.trailing?.let { oneLine(widgetText(it), trailingStyle) + 8f } ?: 0f
+            val trailing = row.trailing?.let { oneLine(widgetText(it, tags = true), trailingStyle) + 8f } ?: 0f
             val taken = if (trailing <= room) trailing else room - minOf(oneLine(title, titleStyle), room / 2f)
             val width = with(density) { (room - taken).dp.toPx() }.toInt().coerceAtLeast(0)
             val fit = measurer.measure(title, titleStyle, maxLines = PAGE_TITLE_LINES, constraints = Constraints(maxWidth = width))
@@ -533,6 +561,12 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  *
  * Its title takes up to [titleLines] lines, the last cut with "…": two on a plugin's page where one
  * is too short ([pageRows]), else one.
+ *
+ * Without a checkbox, its picture, icon or dot sits at the start of [lead], the room the list keeps
+ * in front of its titles ([rowLeadDp]), so its title lines up with its neighbors' whether it has a
+ * mark or not. Where the marks give way to the bars, so does that room.
+ *
+ * Its texts draw their tags as chips ([RowText]).
  */
 @Composable
 private fun ListRow(
@@ -547,6 +581,7 @@ private fun ListRow(
     badge: String? = null,
     picture: RowPictureAt? = null,
     titleLines: Int = 1,
+    lead: Dp = 0.dp,
 ) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
@@ -576,49 +611,50 @@ private fun ListRow(
             color ?: scheme.primary,
             Modifier.padding(start = 8.dp, end = 8.dp)
         )
-        if (pictured != null) {
-            RowPicture(
-                row,
-                pictured.side,
-                pictured.shape,
-                role,
-                Modifier.padding(end = RowPictures.GAP_DP.dp)
-            )
-        } else if (icon != null) {
-            // Small and quiet, as in the mockup: the row's text says what it is, the icon only helps.
-            WidgetIconText(
-                icon,
-                type.titleMedium,
-                color ?: muted,
-                size = 18.dp,
-                modifier = Modifier.padding(end = 10.dp)
-            )
-        } else if (done == null && color != null && marks) {
-            Box(
-                Modifier
-                    .padding(end = 10.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
+        val mark: @Composable () -> Unit = {
+            if (pictured != null) {
+                RowPicture(
+                    row,
+                    pictured.side,
+                    pictured.shape,
+                    role,
+                    Modifier.padding(end = RowPictures.GAP_DP.dp)
+                )
+            } else if (icon != null) {
+                // Small and quiet, as in the mockup: the row's text says what it is, the icon only helps.
+                WidgetIconText(
+                    icon,
+                    type.titleMedium,
+                    color ?: muted,
+                    size = 18.dp,
+                    modifier = Modifier.padding(end = 10.dp)
+                )
+            } else if (done == null && color != null && marks) {
+                Box(
+                    Modifier
+                        .padding(end = 10.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+            }
+        }
+        // The list's room in front of its titles, with the row's own mark at its start.
+        if (done == null && marks && lead > 0.dp) {
+            Box(Modifier.width(lead), contentAlignment = Alignment.CenterStart) { mark() }
+        } else {
+            mark()
         }
         BadgedLine(badge, role, Modifier.weight(1f)) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    cardText(row.title),
-                    style = type.bodyMedium,
-                    color = scheme.onSurface,
-                    maxLines = titleLines,
-                    overflow = TextOverflow.Ellipsis
+                RowText(
+                    rowText(row.title),
+                    type.bodyMedium,
+                    scheme.onSurface,
+                    maxLines = titleLines
                 )
                 if (details) row.detail?.let {
-                    Text(
-                        cardText(it),
-                        style = type.bodySmall,
-                        color = muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    RowText(rowText(it), type.bodySmall, muted)
                 }
             }
         }
@@ -634,18 +670,46 @@ private fun ListRow(
             )
         } else {
             row.trailing?.let {
-                Text(
-                    cardText(it),
-                    style = type.labelLarge,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .trailingShare(titleWidth(cardText(row.title), type.bodyMedium))
+                RowText(
+                    rowText(it),
+                    type.labelLarge,
+                    muted,
+                    Modifier
+                        .trailingShare(titleWidth(rowText(row.title), type.bodyMedium))
                         .padding(start = 8.dp)
                 )
             }
         }
+    }
+}
+
+/**
+ * A list row's [text], its title, detail or trailing text, as a card draws it, with its tags marked
+ * for their chips ([cardText]): only a row's texts keep tags ([com.mtwabpin.kolahal.widgets.WidgetParser]).
+ */
+@Composable
+internal fun rowText(text: String): AnnotatedString = cardText(text, tags = true)
+
+/**
+ * A list row's [text] ([rowText]) in [style] and [color], on [maxLines], cut with "…" (or as
+ * [overflow] says). Where it has tags (`fmt.tag`), each is on its chip, drawn behind its words as
+ * the log draws it ([RichText]); else it is a plain [Text]. A screen reader hears the tag's words in
+ * their place.
+ */
+@Composable
+internal fun RowText(
+    text: AnnotatedString,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    if (text.getStringAnnotations(TAG_CHIP, 0, text.length).isEmpty()) {
+        Text(text, modifier, color = color, style = style, maxLines = maxLines, softWrap = softWrap, overflow = overflow)
+    } else {
+        RichText(text, style.copy(color = color), modifier, maxLines = maxLines, softWrap = softWrap, overflow = overflow)
     }
 }
 
@@ -755,8 +819,9 @@ internal fun rangeBars(
 }
 
 /**
- * The width of the widest of [texts] in [style], each on one line with its styles ([widgetText]),
- * rounded up to a whole dp and one more: a text laid out in it is never cut. 0 for no texts.
+ * The width of the widest of [texts] in [style], each on one line with its styles and its tags, as
+ * a row draws them ([widgetText], [rowText]), rounded up to a whole dp and one more: a text laid out
+ * in it is never cut. 0 for no texts.
  */
 @Composable
 internal fun widestText(texts: List<String>, style: TextStyle): Dp {
@@ -765,7 +830,7 @@ internal fun widestText(texts: List<String>, style: TextStyle): Dp {
     return remember(texts, style, measurer, density) {
         val px = texts.maxOfOrNull {
             measurer.measure(
-                widgetText(it),
+                widgetText(it, tags = true),
                 style,
                 softWrap = false,
                 maxLines = 1
@@ -816,13 +881,7 @@ internal fun RangeSlot(
             contentAlignment = Alignment.CenterEnd
         ) {
             row.trailing?.let {
-                Text(
-                    cardText(it),
-                    style = style,
-                    color = muted,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                RowText(rowText(it), style, muted, softWrap = false, overflow = TextOverflow.Clip)
             }
         }
     }

@@ -344,7 +344,11 @@ Rules for every description:
 - *Plain text, with a few exceptions.* Styles from =fmt= are removed. Seven fields keep bold,
   italic, underline, strike and color roles ([[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]):
   a text's =text= and =caption=, a list row's =title=, =detail= and =trailing=, a stat's =label=
-  and a picture's =caption=.
+  and a picture's =caption=. A row's three keep =fmt.tag= too, drawn on its chip as the log draws
+  it ([[src:ui/widgets/WidgetList.kt::internal fun RowText][RowText]]): a state or a tag beside the words.
+- *Titles in line.* In a Plain or Tonal list, the rows without a checkbox keep the room of the
+  widest mark in front of any of them (a picture, an icon, a color's dot), so a dot on some rows
+  indents no title ([[src:ui/widgets/WidgetList.kt::internal fun rowLeadDp][rowLeadDp]]).
 - *Capitals.* A label (a card's, a lead's, a bar's, a button's, a switch's, a caption, a row's
   =detail=, =empty=, =reached=, a chart's =labels=) starts with a capital, whatever the script
   wrote. Titles, values, units and =text= stay as written.

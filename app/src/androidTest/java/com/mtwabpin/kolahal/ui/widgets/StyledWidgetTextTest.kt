@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.ui.home.TAG_CHIP
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -34,7 +36,7 @@ import java.time.ZoneId
 
 /**
  * Styled text on a card: the few fields that keep their styles are drawn with them, as plain
- * words for a screen reader, and never as a link.
+ * words for a screen reader, and never as a link. A list row's tags are on chips.
  */
 @RunWith(AndroidJUnit4::class)
 class StyledWidgetTextTest {
@@ -145,6 +147,49 @@ class StyledWidgetTextTest {
         assertEquals(TextDecoration.LineThrough, end.spanStyles.single().item.textDecoration)
         assertEquals(0 to 6, end.spanStyles.single().let { it.start to it.end })
         assertEquals(listOf("Prices: BTC, Up 1.2%, 67,000 67,120"), said())
+    }
+
+    /** A row's tag is on its chip: its words bold, in its color, marked for the chip. A screen reader hears the words. */
+    @Test
+    fun aRowDrawsItsTagsAsChips() {
+        show(
+            stored(
+                WidgetKind.LIST, "title" to "Matches",
+                "items" to listOf(
+                    mapOf(
+                        "title" to "Liverpool v Everton " + StyledText.tag(StyledText.ColorRole.ACCENT, "HT"),
+                        "trailing" to StyledText.tag(StyledText.ColorRole.GOOD, "FT"),
+                    )
+                ),
+            ),
+        )
+        val title = text("Liverpool v Everton HT")
+        val chip = title.getStringAnnotations(TAG_CHIP, 0, title.length).single()
+        assertEquals(20 to 22, chip.start to chip.end)
+        val style = title.spanStyles.single { it.start == 20 }.item
+        assertEquals(FontWeight.Bold, style.fontWeight)
+        assertEquals(colorOf(StyledText.ColorRole.ACCENT), style.color)
+        val end = text("FT")
+        assertEquals(1, end.getStringAnnotations(TAG_CHIP, 0, end.length).size)
+        assertEquals(listOf("Matches: Liverpool v Everton HT, FT"), said())
+    }
+
+    /** A row with a color's dot and a row without one start their titles at the same place. */
+    @Test
+    fun rowTitlesLineUpWithOrWithoutADot() {
+        show(
+            stored(
+                WidgetKind.LIST, "title" to "Matches",
+                "items" to listOf(
+                    mapOf("title" to "Liverpool v Everton", "color" to "accent"),
+                    mapOf("title" to "Arsenal v Chelsea"),
+                ),
+            ),
+        )
+        text("Arsenal v Chelsea")
+        fun left(words: String) =
+            compose.onNode(hasText(words), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        assertEquals(left("Liverpool v Everton"), left("Arsenal v Chelsea"), 0.5f)
     }
 
     /** A stat's label keeps its styles. Its value, like every other text, is plain. */

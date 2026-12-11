@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -172,8 +172,8 @@ val WidgetSpec.cardBadge: String?
  * - WidgetParser makes one from what a script passes to `widget.show`.
  * - [WidgetJson] stores it and reads it back.
  * - A text is plain. Only the fields [WidgetParser] reads as styled may hold styles: bold, italic,
- *   underline, strike and color roles, in the form of [StyledText.inline]. A card draws them, and
- *   a screen reader hears the plain words.
+ *   underline, strike and color roles, in the form of [StyledText.inline]; a [Row]'s texts hold
+ *   tags too, which a list draws as chips. A card draws them, and a screen reader hears the plain words.
  */
 @Immutable
 sealed interface WidgetSpec {
@@ -594,7 +594,7 @@ sealed interface WidgetSpec {
  *   the same limit.
  * - A text with a style marker in it is refused, except in the few fields that may have styles
  *   (read with `styled = true`). Such a field passes through [StyledText.inline] again, so no stored
- *   text can make a card draw a link, a tag or a table.
+ *   text can make a card draw a link or a table, nor a tag outside a list row's texts.
  * - A list longer than its limit is cut as `widget.show` cuts it, and a number outside its range
  *   is brought into it. The parser has done both already, so this changes nothing it wrote.
  * - Where `widget.show` refuses and does not cut, this refuses too: no buttons or more than
