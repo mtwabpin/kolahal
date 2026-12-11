@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:43]
+// LAST_UPDATED: [2026-12-11 Fri 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1649,7 +1649,38 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun hasSharedSources() = scriptActions.sharedScripts.value.sources.isNotEmpty()
     })
 
-    override fun openScreen(screen: Screen) = navigation.openScreen(screen)
+    override fun openScreen(screen: Screen) {
+        if (screen == Screen.WIDGETS && turnsToArrange()) return
+        navigation.openScreen(screen)
+    }
+
+    private val _arrangeTurns = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * Asks home to turn to the widgets page Arrange widgets opens on, and then to open it from that page
+     * ([turnsToArrange]). Home's pager collects it and opens Arrange ([openArrangeNow]).
+     */
+    val arrangeTurns: SharedFlow<Unit> = _arrangeTurns
+
+    /**
+     * Arrange widgets opened from the log (the `widgets` command, the Widgets quick action, a log line's
+     * action): the keyboard goes down and home's pager turns to the widgets page first ([arrangeTurns]),
+     * so Arrange zooms out of that page as after a long-press there. Not when it is opened that way (a
+     * long-press already on the page), from another window, with the widgets pages off or nothing to
+     * turn, or with Android's animations off: then it opens at once.
+     */
+    private fun turnsToArrange(): Boolean {
+        if (navigation.front.value != Navigation.Window.HOME || navigation.homeScreen.value != Screen.TERMINAL) return false
+        if (!config[Keys.WIDGETS_SHOW] || !android.animation.ValueAnimator.areAnimatorsEnabled()) return false
+        if (com.mtwabpin.kolahal.widgets.WidgetHost.get(context).opensFromHome()) return false
+        if (_arrangeTurns.subscriptionCount.value == 0) return false
+        _events.tryEmit(UiEvent.HideKeyboard)
+        askTurn { _arrangeTurns.tryEmit(Unit) }
+        return true
+    }
+
+    /** Opens Arrange widgets now, with no turn of home first: home's pager, at the end of its turn ([arrangeTurns]). */
+    fun openArrangeNow() = navigation.openScreen(Screen.WIDGETS)
 
     /** `gui notes`, `gui todo`, `gui usage`, `gui feeds`: MainActivity opens the window ([UiEvent.OpenWindow]). */
     override fun openWindow(window: GuiWindow) {
@@ -1676,9 +1707,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** For Arrange widgets: whether its Back goes to the log, not to the page that opened it ([Navigation.closesToHome]). */
     fun closesToHome(): Boolean = navigation.closesToHome()
-
-    /** Whether Arrange widgets was opened from home itself; it answers once ([Navigation.takeArrangeOverHome]). */
-    fun takeArrangeOverHome(): Boolean = navigation.takeArrangeOverHome()
 
     /** Home's own screen: the log and its pages, or Arrange widgets ([Navigation.homeScreen]). */
     val homeScreen: StateFlow<Screen> get() = navigation.homeScreen

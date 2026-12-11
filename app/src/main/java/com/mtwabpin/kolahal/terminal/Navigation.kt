@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:43]
+// LAST_UPDATED: [2026-12-11 Fri 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -80,9 +80,6 @@ class Navigation(private val host: Host) {
 
     /** Arrange widgets was opened from a page: its Back brings the pages' window back. */
     private var arrangeFromPages = false
-
-    /** Arrange widgets was opened while home's window showed home, until it is asked ([takeArrangeOverHome]). */
-    private var arrangeOverHome = false
 
     private var frontWindow = Window.HOME
     private var stackNumber = 0
@@ -167,7 +164,6 @@ class Navigation(private val host: Host) {
                 }
                 // Arrange widgets is home's. Opened from a page, the pages' window waits behind it.
                 Screen.WIDGETS -> {
-                    arrangeOverHome = frontWindow == Window.HOME && home == Screen.TERMINAL
                     if (frontWindow == Window.PAGES && pages.isNotEmpty()) {
                         arrangeFromPages = true
                         ask(WindowAsk.SHOW_HOME)
@@ -308,13 +304,6 @@ class Navigation(private val host: Host) {
     fun closesToHome(): Boolean = synchronized(lock) { !(arrangeFromPages && pages.isNotEmpty()) }
 
     /**
-     * Whether the Arrange widgets home shows was opened from home itself (the `widgets` command, a
-     * quick action, a log line's action), not from a page or the widget picker. It answers once:
-     * Arrange comes in over home as it opens.
-     */
-    fun takeArrangeOverHome(): Boolean = synchronized(lock) { arrangeOverHome.also { arrangeOverHome = false } }
-
-    /**
      * A widget was placed from the picker: the picker closes and home shows Arrange widgets. The
      * pages' window closes when the picker was its only page, and otherwise waits behind home.
      */
@@ -329,8 +318,6 @@ class Navigation(private val host: Host) {
                     ask(WindowAsk.CLOSE_PAGES)
                 } else ask(WindowAsk.SHOW_HOME)
             }
-            // It shows as the picker goes, not over home.
-            arrangeOverHome = false
             // Opened from the log or a widgets page, Arrange widgets goes back there.
             if (home != Screen.WIDGETS || pages.isEmpty()) arrangeFromPages = false
             home = Screen.WIDGETS

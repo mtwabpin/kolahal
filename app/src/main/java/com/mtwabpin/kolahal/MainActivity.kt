@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:43]
+// LAST_UPDATED: [2026-12-11 Fri 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,7 +71,6 @@ import com.mtwabpin.kolahal.ui.widgets.WidgetsStrip
 import com.mtwabpin.kolahal.ui.widgets.WidgetsScreen
 import com.mtwabpin.kolahal.widgets.WidgetBinder
 import com.mtwabpin.kolahal.widgets.WidgetHost
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -226,75 +224,19 @@ class MainActivity : ComponentActivity(), HidesBars {
                 // A launcher never "goes back" from the home screen.
                 BackHandler { }
                 val screen by vm.homeScreen.collectAsStateWithLifecycle()
-                val context = androidx.compose.ui.platform.LocalContext.current
-                // Arrange widgets opened from home itself (the `widgets` command, a quick action, a log
-                // line's action) comes in over home: home stays drawn under it until it has, and comes
-                // back under it on the way back to the log. A long-press on a widgets page zooms that page
-                // instead, and with Android's animations off it comes and goes at once. So does it over a
-                // widgets page: one widget's view can't show on that page and in Arrange at once. Asked once
-                // each time home's screen changes, before home is left out below.
-                val overHome = androidx.compose.runtime.remember(screen) {
-                    com.mtwabpin.kolahal.ui.widgets.ArrangeOverHome(
-                        screen == Screen.WIDGETS && vm.takeArrangeOverHome() &&
-                            !WidgetHost.get(context).opensFromHome() && android.animation.ValueAnimator.areAnimatorsEnabled() &&
-                            homeShowsNoWidgets(vm)
-                    )
-                }
-                // While home is drawn under Arrange, its widgets pages wait ([rememberPagesComposed]).
-                val screenNow = androidx.compose.runtime.rememberUpdatedState(screen)
-                val underArrangeNow = androidx.compose.runtime.remember { { screenNow.value != Screen.TERMINAL } }
-                val motion = androidx.compose.material3.MaterialTheme.motionScheme
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                    val underArrange = screen != Screen.TERMINAL
-                    if (!underArrange || overHome.homeDrawn) androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            // Under Arrange widgets, home fades and moves away as Arrange comes in, and back.
-                            .graphicsLayer {
-                                if (underArrange) {
-                                    val p = overHome.progress.value
-                                    alpha = com.mtwabpin.kolahal.ui.widgets.ArrangeFrame.homeAlpha(p)
-                                    scaleX = com.mtwabpin.kolahal.ui.widgets.ArrangeFrame.homeScale(p)
-                                    scaleY = scaleX
-                                }
-                            }
-                    ) {
-                        androidx.compose.runtime.CompositionLocalProvider(LocalUnderArrange provides underArrangeNow) {
-                            HomePager(vm) {
-                                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                                    TerminalScreen(vm)
-                                    // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
-                                    HomeScreenOverlay(vm)
-                                }
-                            }
-                        }
+                if (screen == Screen.TERMINAL) HomePager(vm) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        TerminalScreen(vm)
+                        // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
+                        HomeScreenOverlay(vm)
                     }
-                    if (underArrange) androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            // Coming in over home: Arrange fades in, zooming out into place; back, the reverse.
-                            .graphicsLayer {
-                                val p = overHome.progress.value
-                                alpha = com.mtwabpin.kolahal.ui.widgets.ArrangeFrame.overHomeAlpha(p)
-                                scaleX = com.mtwabpin.kolahal.ui.widgets.ArrangeFrame.overHomeScale(p)
-                                scaleY = scaleX
-                            }
-                    ) {
-                        // The keyboard goes down with the log, not after it. The same spring as the zoom from a page.
-                        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                        androidx.compose.runtime.LaunchedEffect(overHome) {
-                            if (overHome.homeDrawn) keyboard?.hide()
-                            overHome.comeIn(motion.defaultSpatialSpec())
-                        }
-                        // Arrange widgets draws its own background, with the window showing through its pages
-                        // as it does through home's widgets pages. Adding a widget needs this activity.
-                        WidgetsScreen(
-                            vm,
-                            onSettings = { widgetBinder.reconfigure(it) },
-                            onReAdd = { entry, w -> widgetBinder.add(entry, w.key) },
-                            overHome = overHome,
-                        )
-                    }
+                } else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    // Arrange widgets draws its own background, with the window showing through its pages
+                    // as it does through home's widgets pages. Adding a widget needs this activity.
+                    WidgetsScreen(
+                        vm,
+                        onSettings = { widgetBinder.reconfigure(it) },
+                        onReAdd = { entry, w -> widgetBinder.add(entry, w.key) })
                 }
                 // A widget's or a log line's form, over the widgets pages and the log alike, in either style.
                 if (screen == Screen.TERMINAL) com.mtwabpin.kolahal.ui.forms.FormHost(vm)
@@ -504,16 +446,6 @@ private fun HomePager(
     }
 }
 
-/** Whether home is drawn under Arrange widgets, as it comes in over home or goes back to it. */
-private val LocalUnderArrange = androidx.compose.runtime.staticCompositionLocalOf<() -> Boolean> { { false } }
-
-/**
- * Whether home shows a page with no widgets as it is now: the log or the Assistant, as it last
- * showed, or its first page when that is not a widgets page ([homeStartPlace]).
- */
-private fun homeShowsNoWidgets(vm: TerminalViewModel): Boolean =
-    vm.homePageShown?.let { !HomeOrder.isWidgetsId(it) } ?: !Keys.widgetsFirst(vm.config)
-
 /**
  * Whether a Home intent is a Home press while home is in front, which resets home
  * ([TerminalViewModel.onHomePressed]), rather than a return from another app, which keeps what was
@@ -543,17 +475,14 @@ internal fun homeStartPlace(keptId: String?, order: HomeOrder, homePage: Int): I
  * inflated where it is composed: home opening on the log (after a restart, a Back from a screen) shows
  * it without waiting for them, and ten pages don't all come in the same frame. The next pages are
  * there a frame or two later, long before a swipe can reach them. [start] is read once: home moving
- * to another page never takes a page's content away. While [held] is true, no page but [start] comes.
+ * to another page never takes a page's content away.
  */
 @androidx.compose.runtime.Composable
-internal fun rememberPagesComposed(count: Int, start: Int, held: () -> Boolean = { false }): (Int) -> Boolean {
+internal fun rememberPagesComposed(count: Int, start: Int): (Int) -> Boolean {
     val from = androidx.compose.runtime.remember { start }
     val far = maxOf(from, count - 1 - from)
     var reach by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(far) {
-        // While [held], only [start]: home drawn under Arrange widgets as it comes back, whose widgets'
-        // views a widgets page would take from it.
-        androidx.compose.runtime.snapshotFlow { held() }.first { !it }
         while (reach < far) {
             androidx.compose.runtime.withFrameNanos { }
             reach++
@@ -592,7 +521,7 @@ private fun HomePages(
     val startPage = homeStartPlace(vm.homePageShown, order, homePage)
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = startPage) { count }
     // The page home opens on comes in the first frame, the log too; the widgets pages beside it a frame later.
-    val composed = rememberPagesComposed(count, startPage, LocalUnderArrange.current)
+    val composed = rememberPagesComposed(count, startPage)
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }
             .collect { place ->
@@ -627,6 +556,38 @@ private fun HomePages(
             if (pages.isEmpty()) return@collect
             val to = placeOf((page - 1).coerceIn(0, pages.size - 1))
             this@LaunchedEffect.launch { pager.animateScrollToPage(to) }
+        }
+    }
+    // Arrange widgets from the log (the `widgets` command, the Widgets quick action, a log line's action):
+    // home turns to the widgets page it opens on, then Arrange zooms out of that page, as after a long-press
+    // there. That page is the one with the widget Arrange is asked to choose, else the page a new widget
+    // goes on (the widgets page home showed last). A swipe that stops the turn opens Arrange at once.
+    androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
+        vm.arrangeTurns.collect {
+            this@LaunchedEffect.launch {
+                val chosen = widgets.toChoose.value?.let { key -> widgets.widgets.value.firstOrNull { it.key == key } }
+                val index = com.mtwabpin.kolahal.widgets.WidgetPages.indexOf(pages, chosen?.location ?: widgets.addTo).coerceAtLeast(0)
+                val to = if (pages.isEmpty()) -1 else placeOf(index)
+                // Arrange opens as the page lands, within a hundredth of a page: the spring's last, unseen
+                // part doesn't hold it back. The turn is the pager's own, as for Back.
+                fun near() = pager.currentPage == to && kotlin.math.abs(pager.currentPageOffsetFraction) < 0.01f
+                var landed = false
+                try {
+                    if (to >= 0) {
+                        val turn = this@LaunchedEffect.launch { pager.animateScrollToPage(to) }
+                        while (turn.isActive && !near()) androidx.compose.runtime.withFrameNanos { }
+                        landed = near()
+                    }
+                } finally {
+                    if (landed) {
+                        val location = pages[index].location
+                        widgets.addTo = location
+                        vm.homePageShown = HomeOrder.idOf(location)
+                        widgets.openingFromHome()
+                    }
+                    vm.openArrangeNow()
+                }
+            }
         }
     }
     // The page actions a screen reader or Switch Access offers: the swipe is the only other way across.

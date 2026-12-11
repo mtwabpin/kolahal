@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -205,6 +205,39 @@ class ArrangeWidgetsAcrossChangesTest {
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance(type).firstOrNull()
         }
         found
+    }
+
+    /**
+     * Opened from the log with Android's animations on, home first turns to the widgets page Arrange
+     * opens on: Arrange isn't shown at once, the page is home's page when it is, and Done zooms back into
+     * that page, where home stays.
+     */
+    @Test
+    fun fromTheLogHomeTurnsToTheWidgetsPageFirst() = com.mtwabpin.kolahal.withAnimations {
+        config.set(Keys.WIDGETS_SHOW, "on")
+        try {
+            launch().use { scenario ->
+                assertHome(scenario, "at start")
+                val model = vm(scenario)
+                val page = com.mtwabpin.kolahal.data.HomeOrder.idOf(com.mtwabpin.kolahal.widgets.WidgetLocation.PANEL)
+                // Home's pager listens for the turn once home has settled.
+                compose.waitForIdle()
+                var right = Screen.WIDGETS
+                instrumentation.runOnMainSync {
+                    model.openScreen(Screen.WIDGETS)
+                    right = model.homeScreen.value
+                }
+                assertEquals("home turns first", Screen.TERMINAL, right)
+                assertArrange(scenario, "after the turn")
+                assertEquals("home turned to the widgets page", page, model.homePageShown)
+                compose.onNodeWithTag(ARRANGE_DONE_TAG).performClick()
+                compose.waitUntil(10_000) { !arrangeShown() }
+                assertEquals(Screen.TERMINAL, model.homeScreen.value)
+                assertEquals("home stays on the widgets page", page, model.homePageShown)
+            }
+        } finally {
+            config.reset(Keys.WIDGETS_SHOW)
+        }
     }
 
     private companion object {
