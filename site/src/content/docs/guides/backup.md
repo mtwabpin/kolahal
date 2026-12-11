@@ -30,7 +30,7 @@ the system file picker. The file contains:
 The file is plain JSON, so you can edit it on a computer. Use **Import a backup** to load it on any phone.
 
 ```json
-{ "kolahal": 2,
+{ "kolahal": 3,
   "config":  { "theme.name": "gruvbox-material", "log.spacing": "16" },
   "aliases": { "m": "open maps" },
   "apps":    { "hidden": [], "labels": {}, "pinned": [] },
