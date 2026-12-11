@@ -215,7 +215,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [exchange](#exchange) | one unit of your currency in each of the others you chose | runs `exchange`, and home turns to the log |
 | [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story; elsewhere: opens its [page](#pages) |
 | [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item; elsewhere: opens its [page](#pages) |
-| [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release |
+| [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release; elsewhere: opens its [page](#pages) |
 | [quote](#quote) | the last quote, and who said it | fetches a new quote |
 | [xkcd](#xkcd) | the latest comic, with its number and title under it | opens the comic on xkcd.com |
 | [countdown](#countdown) | the days to your nearest saved date | opens its [page](#pages) |
@@ -286,7 +286,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | --- | --- | --- |
 | [hn](#hn) | the whole front page, about 20 stories, each with its points, its comments and how old it is | a tap beside the stories |
 | [lobsters](#lobsters) | the whole front page, 25 stories, each with its score, its comments, how old it is and its tags | (no widget) |
-| [releases](#releases) | each watched repository with its newest release; a tap shows a repository's last 12 releases | **Repositories** in its menu |
+| [releases](#releases) | each watched repository with its newest release; a tap opens a repository's releases, and Back returns | a tap beside the repositories |
 | [headlines](#headlines) | the feed's items, up to 60, each with its picture, its author and how old it is | a tap beside the items |
 | [weather](#weather) | the weather now, today every three hours, and three days with their sky, temperatures and chance of rain | a tap |
 | [forecast](#forecast) | 7 days: the highs and lows as two lines, the chance of rain as bars, and a row a day | a tap |
@@ -341,9 +341,9 @@ releases list                # the watched repos; tap one for its releases
 ```
 
 Its [widget](#widgets) has a row for each watched repository, up to 12: the repository, its newest
-release's tag, and how old that release is ("3 days ago").
+release's tag, and how old that release is ("3 d").
 
-- A tap on a row opens the release.
+- A tap on a row opens the release. A tap elsewhere on the card opens its [page](#pages).
 - While the widget is on the widgets page, each check reads every feed once more, to fill it.
 - A release on the card doesn't count as seen. The next check still logs it and notifies you.
 - A repository that can't be read says so in its row, and the other rows still show.

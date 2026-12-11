@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:12]
+// LAST_UPDATED: [2026-12-12 Sat 02:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1311,33 +1311,29 @@ class LibraryScriptsTest {
     }
 
     /**
-     * Releases' widget: a row for each repo, with its newest release's tag and how old it is. It is
-     * read with rss.fetch, so a release on the card is still new to the check. A run for the widget
-     * checks nothing and logs nothing.
+     * Releases' widget: a row for each repo, with its newest release's tag as a chip and how old it
+     * is, as Kolahal says an age ("3 d"). It is read with rss.fetch, so a release on the card is
+     * still new to the check. A run for the widget checks nothing and logs nothing.
      */
     @Test
     fun releasesFillsItsWidgetAndLeavesTheCheckAlone() {
-        val today = LocalDate.now()
+        val now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        // How long ago each repo's newest release came out, in hours, clear of an age's edges.
         val ages = mapOf(
-            "mtwabpin/kolahal" to 3L,
-            "x/today" to 0L,
-            "x/yesterday" to 1L,
-            "x/months" to 75L,
-            "x/years" to 800L
+            "mtwabpin/kolahal" to 73L,
+            "x/today" to 2L,
+            "x/yesterday" to 25L,
+            "x/months" to 75L * 24,
+            "x/years" to 800L * 24
         )
+        val dates = ages.mapValues { (_, hours) -> now.minus(java.time.Duration.ofHours(hours)) }
+        // An age as the plugin's fmt.ago writes it: "3 d", "2 h", then the day ("28 Sep").
+        fun age(repo: String) = com.mtwabpin.kolahal.data.TimeFormats.age(dates.getValue(repo).toEpochMilli(), System.currentTimeMillis())
         // Each repo's newest release is as old as [ages] says, and has an older one after it. neovim
         // has none yet, termux can't be read, and x/undated has no date and no tag in its link.
         // A check (rss.fresh) leaves a mark in the store.
         val feeds = """
-            local dates = { ${
-            ages.entries.joinToString { (repo, days) ->
-                "[\"$repo\"] = \"${
-                    today.minusDays(
-                        days
-                    )
-                }T10:00:00Z\""
-            }
-        } }
+            local dates = { ${dates.entries.joinToString { (repo, at) -> "[\"$repo\"] = \"$at\"" }} }
             local function feed(url)
               local repo = url:match("github%.com/(.-)/releases%.atom")
               if repo == "termux/termux-app" then error("HTTP 404") end
@@ -1354,13 +1350,13 @@ class LibraryScriptsTest {
         val empty = "No repos: releases add owner/repo"
         // Each row starts with its owner's GitHub picture, round (avatars).
         fun picture(repo: String) = "https://github.com/${repo.substringBefore('/')}.png?size=96"
-        fun release(repo: String, age: String?) = listOfNotNull(
+        fun release(repo: String) = mapOf(
             "title" to repo,
-            "trailing" to "v2.0",
-            age?.let { "detail" to it },
+            "detail" to StyledText.tag(StyledText.ColorRole.ACCENT, "v2.0"),
+            "trailing" to age(repo),
             "tap" to mapOf("url" to "https://github.com/$repo/releases/tag/v2.0"),
             "image" to picture(repo),
-        ).toMap()
+        )
 
         run("releases.lua", event = forWidget, before = feeds)
         assertEquals(emptyList<LogEntry>(), lines())
@@ -1368,7 +1364,7 @@ class LibraryScriptsTest {
         assertEquals(
             mapOf(
                 "items" to listOf(
-                    release("mtwabpin/kolahal", "3 days ago"),
+                    release("mtwabpin/kolahal"),
                     mapOf("title" to "neovim/neovim", "detail" to "No releases yet", "image" to picture("neovim/neovim")),
                     mapOf(
                         "title" to "termux/termux-app",
@@ -1378,13 +1374,13 @@ class LibraryScriptsTest {
                     ),
                 ),
                 "empty" to empty, "icon" to "code", "staleAfter" to 21_600.0, "avatars" to true,
-                // Its menu opens the page of the repositories.
-                "menu" to listOf(mapOf("label" to "Repositories", "args" to "list")),
+                // A tap on the card opens the page of the repositories.
+                "tap" to mapOf("args" to "list", "page" to "plugin", "label" to "Show the repositories"),
             ),
             shown(),
         )
 
-        // Each age in its own words. A release with no date has no second line, and one with no tag has its name.
+        // Each age in Kolahal's words. A release with no date has nothing at its end, and one with no tag has its name as the chip.
         for (repo in listOf("neovim/neovim", "termux/termux-app")) run("releases.lua", "rm $repo")
         for (repo in listOf(
             "x/today",
@@ -1396,14 +1392,14 @@ class LibraryScriptsTest {
         run("releases.lua", event = forWidget, before = feeds)
         assertEquals(
             listOf(
-                release("mtwabpin/kolahal", "3 days ago"),
-                release("x/today", "Today"),
-                release("x/yesterday", "Yesterday"),
-                release("x/months", "2 months ago"),
-                release("x/years", "2 years ago"),
+                release("mtwabpin/kolahal"),
+                release("x/today"),
+                release("x/yesterday"),
+                release("x/months"),
+                release("x/years"),
                 mapOf(
                     "title" to "x/undated",
-                    "trailing" to "First",
+                    "detail" to StyledText.tag(StyledText.ColorRole.ACCENT, "First"),
                     "tap" to mapOf("url" to "https://github.com/x/undated/releases/1"),
                     "image" to picture("x/undated"),
                 ),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:20]
+// LAST_UPDATED: [2026-12-12 Sat 02:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -414,26 +414,29 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * Each watched repo with its newest release: the tag at the row's end, and its age under the
-     * repo's name. It gives no title, so the card has the script's `@title`.
+     * Each watched repo with its newest release: the tag as a chip under the repo's name, and its age
+     * at the row's end. It gives no title, so the card has the script's `@title`. A tap on the card
+     * opens the page of the repos.
      */
     @Test
     fun releases() {
         val empty = "No repos: releases add owner/repo"
+        val tag = StyledText.tag(StyledText.ColorRole.ACCENT, "v0.11.4")
+        val named = StyledText.tag(StyledText.ColorRole.ACCENT, "Kolahal 0.5.8: widgets from scripts")
         val spec = fromLua(
             "releases.lua",
             luaTable(
                 "items" to luaList(
                     luaTable(
                         "title" to "neovim/neovim",
-                        "trailing" to "v0.11.4",
-                        "detail" to "3 days ago",
+                        "detail" to tag,
+                        "trailing" to "3 d",
                         "tap" to luaTable("url" to "https://github.com/neovim/neovim/releases/tag/v0.11.4")
                     ),
-                    // A release with no tag in its link has its name at the end. A long name is cut. With no date it has no second line.
+                    // A release with no tag in its link has its name as the chip, whole. With no date it has nothing at its end.
                     luaTable(
                         "title" to "a/named",
-                        "trailing" to "Kolahal 0.5.8: widgets from scripts",
+                        "detail" to named,
                         "tap" to luaTable("url" to "https://github.com/a/named/releases/1")
                     ),
                     luaTable("title" to "a/new", "detail" to "No releases yet"),
@@ -444,21 +447,23 @@ class LibraryWidgetsTest {
                     ),
                 ),
                 "empty" to empty, "staleAfter" to 21_600.0,
+                "tap" to luaTable("args" to "list", "page" to "plugin", "label" to "Show the repositories"),
             ),
         )
+        val toList = WidgetTap(args = "list", label = "Show the repositories", toPage = true)
         assertEquals(
             WidgetSpec.Rows(
-                WidgetBase(staleAfter = 21_600),
+                WidgetBase(tap = toList, staleAfter = 21_600),
                 items = listOf(
                     WidgetSpec.Row(
                         "neovim/neovim",
-                        detail = "3 days ago",
-                        trailing = "v0.11.4",
+                        detail = tag,
+                        trailing = "3 d",
                         tap = WidgetTap(url = "https://github.com/neovim/neovim/releases/tag/v0.11.4")
                     ),
                     WidgetSpec.Row(
                         "a/named",
-                        trailing = "Kolahal 0.5.8: widgets …",
+                        detail = named,
                         tap = WidgetTap(url = "https://github.com/a/named/releases/1")
                     ),
                     WidgetSpec.Row("a/new", detail = "No releases yet"),

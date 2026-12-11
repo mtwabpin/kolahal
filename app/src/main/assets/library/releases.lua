@@ -6,7 +6,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -25,14 +25,16 @@
 -- The first check of a repo only records what exists, so you are not
 -- flooded with old releases.
 -- Its widget, once you placed it on the widgets page, lists the newest release of each repo,
--- each row with the picture of the repo's owner. Repositories in its menu opens its page.
+-- each row with the picture of the repo's owner, its tag and how old it is. A tap on a row opens
+-- the release, and a tap elsewhere on the card opens its page.
 --
 -- Its page lists the watched repos, each with its newest release as the last check or the card
--- found it (kept for the page, which asks nothing for it). A tap on one shows its last 12 releases,
--- read from its release feed on github.com once a tap; Open on GitHub and Stop watching are in a
--- row's menu (a long-press). Add a repository watches another, and Check now checks them all as
--- releases does. The page opens with gui releases. A typed command writes to the log, as releases
--- does where no page opens: releases list and releases repo write the same there.
+-- found it (kept for the page, which asks nothing for it). A tap on one opens the page of its
+-- releases over it, read from its release feed on github.com once a tap, with Open on GitHub; Back
+-- returns to the repos. Open on GitHub and Stop watching are in a row's menu (a long-press). Add
+-- watches another repo, and Refresh, or a drag down, checks them all as releases does. The page
+-- opens with gui releases. A typed command writes to the log, as releases does where no page
+-- opens: releases list and releases repo write the same there.
 
 local DEFAULT_REPOS = { "mtwabpin/kolahal", "neovim/neovim", "termux/termux-app" }
 
@@ -67,20 +69,32 @@ local function indexOf(list, value)
   return nil
 end
 
--- How long ago a feed's date was ("2026-11-01T12:34:56Z"): "Today", "3 days ago", "2 months ago".
--- Nil when it isn't such a date. It counts whole days, and noon keeps clear of a clock change.
-local function age(date)
-  local y, m, d = (date or ""):match("^(%d%d%d%d)-(%d%d)-(%d%d)")
+-- When a feed's date was ("2026-11-01T12:34:56Z", or with an offset such as "+05:30"), in seconds,
+-- or nil when it isn't such a date. The days since 1970 come from the date by the calendar's rules,
+-- so the phone's own time zone plays no part.
+local function timeOf(date)
+  local y, m, d, h, mi, sec, rest = (date or ""):match("^(%d%d%d%d)-(%d%d)-(%d%d)T(%d%d):(%d%d):(%d%d)(.*)$")
   if not y then return nil end
-  local now = os.date("*t")
-  local today = os.time({ year = now.year, month = now.month, day = now.day, hour = 12 })
-  local that = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
-  local days = math.floor(os.difftime(today, that) / 86400 + 0.5)
-  if days <= 0 then return "Today" end
-  if days == 1 then return "Yesterday" end
-  if days < 60 then return days .. " days ago" end
-  if days < 730 then return math.floor(days / 30) .. " months ago" end
-  return math.floor(days / 365) .. " years ago"
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if m <= 2 then y = y - 1 end
+  local era = y // 400
+  local yoe = y - era * 400
+  local doy = (153 * (m + (m > 2 and -3 or 9)) + 2) // 5 + d - 1
+  local days = era * 146097 + yoe * 365 + yoe // 4 - yoe // 100 + doy - 719468
+  local sign, oh, om = rest:match("([+-])(%d%d):?(%d%d)$")
+  local offset = sign and (tonumber(oh) * 3600 + tonumber(om) * 60) * (sign == "-" and -1 or 1) or 0
+  return days * 86400 + tonumber(h) * 3600 + tonumber(mi) * 60 + tonumber(sec) - offset
+end
+
+-- How long ago a feed's date was, as Kolahal says it ("3 d"), or nil when it isn't such a date.
+local function age(date)
+  local t = timeOf(date)
+  return t and fmt.ago(t) or nil
+end
+
+-- How long ago a feed's item came out: its time where the feed's date could be read, else its date.
+local function itemAge(item)
+  return item.time and fmt.ago(item.time) or age(item.date)
 end
 
 -- The picture of a repo's owner, a user's or an organization's, at a row's size. Nil when it isn't owner/repo.
@@ -111,44 +125,50 @@ end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
--- The buttons of the page: Add a repository (a form of its owner/name) and Check now.
+-- A row of a repo's newest release, on the card and the page: the repo's name and its owner's
+-- picture, the release's tag as a chip, and how old it is at the row's end. [newest] is { tag, date }.
+local function repoRow(repo, newest)
+  return {
+    title = repo,
+    image = ownerPicture(repo),
+    detail = newest.tag ~= "" and fmt.tag(newest.tag) or nil,
+    trailing = age(newest.date),
+  }
+end
+
+-- The page's button: Add, a form of the repo's owner/name.
 local ADD = {
-  label = "Add a repository", icon = "add", args = "add",
+  label = "Add", icon = "add", args = "add",
   form = {
     title = "Add a repository",
     fields = { { name = "repo", kind = "text", label = "Repository", hint = "owner/name", max = 100 } },
   },
 }
-local CHECK = { label = "Check now", icon = "refresh", args = "check" }
 
 -- The page of watched repos: each with its owner's picture, its newest release and how old it is.
--- A tap shows its releases; its menu has Open on GitHub and Stop watching. Returns false where no
--- page opens.
+-- A tap opens the page of its releases over this one; its menu has Open on GitHub and Stop
+-- watching. Refresh, and a drag down, check every repo; after 6 hours the page says its age, as the
+-- card does. Returns false where no page opens.
 local function showList(repos)
-  local cards = {}
+  local rows = {}
   for i, repo in ipairs(repos) do
-    if i > 24 then break end
-    local n = (i - 1) // 12 + 1
-    cards[n] = cards[n] or { kind = "list", size = "4x4", avatars = true, items = {} }
     local newest = newestOf(repo)
-    table.insert(cards[n].items, {
-      title = repo,
-      image = ownerPicture(repo),
-      trailing = newest and newest.tag ~= "" and newest.tag or nil,
-      detail = newest and (newest.tag == "" and "No releases yet" or age(newest.date)) or "Not checked yet",
-      tap = { args = "repo " .. repo, label = "Show its releases" },
-      menu = {
-        { label = "Open on GitHub", url = "https://github.com/" .. repo .. "/releases" },
-        { label = "Stop watching", args = "rm " .. repo, danger = true },
-      },
-    })
+    local row = newest and repoRow(repo, newest) or { title = repo, image = ownerPicture(repo), detail = "Not checked yet" }
+    if newest and newest.tag == "" then row.detail = "No releases yet" end
+    row.tap = { args = "repo " .. repo, page = "plugin", label = "Show its releases" }
+    row.menu = {
+      { label = "Open on GitHub", url = "https://github.com/" .. repo .. "/releases" },
+      { label = "Stop watching", args = "rm " .. repo, danger = true },
+    }
+    rows[i] = row
   end
-  if #cards == 0 then cards[1] = { kind = "list", size = "4x2", items = {}, empty = "No repositories: add one" } end
   return page.show{
     title = "GitHub releases",
     subtitle = plural(#repos, "repository", "repositories"),
-    cards = cards,
-    buttons = { ADD, CHECK },
+    cards = { { kind = "list", avatars = true, items = rows, empty = "No repositories yet. Tap Add to watch one" } },
+    buttons = { ADD },
+    refresh = { args = "check" },
+    staleAfter = 6 * 3600,
   }
 end
 
@@ -168,8 +188,9 @@ if cmd == "list" then
   return
 end
 
--- releases repo owner/repo: the page of its last 12 releases, read from its feed with rss.fetch
--- (none counts as seen), or lines in the log where no page opens.
+-- releases repo owner/repo: the page of its releases, as many as its feed gives, read with rss.fetch
+-- (none counts as seen), or its last 12 as lines in the log where no page opens. A row has the
+-- release's name, its tag as a chip where the name isn't the tag, and how old it is.
 if cmd == "repo" then
   if not arg:match("^[%w%.%-_]+/[%w%.%-_]+$") then return hint("Usage: releases repo owner/repo") end
   local read, feed = pcall(rss.fetch, "https://github.com/" .. arg .. "/releases.atom")
@@ -178,27 +199,28 @@ if cmd == "repo" then
   if indexOf(repos, arg) then keepNewest(arg, items[1]) end
   local rows = {}
   for i, item in ipairs(items) do
-    if i > 12 then break end
     local link = (item.link or ""):match("^https?://%S+$")
     local tag = tagOf(item)
     local title = item.title or tag
     rows[i] = {
       title = title,
-      trailing = tag ~= title and #tag <= 24 and tag or nil,
-      detail = age(item.date),
+      detail = tag ~= title and fmt.tag(tag) or nil,
+      trailing = itemAge(item),
       tap = link and { url = link } or nil,
     }
   end
   if mayShow and page.show{
     title = "GitHub releases",
     subtitle = arg,
-    cards = { { kind = "list", size = "4x4", items = rows, empty = "No releases yet" } },
-    buttons = { { label = "All", icon = "chevron_left", args = "list" }, ADD, CHECK },
+    cards = { { kind = "list", items = rows, empty = "No releases yet" } },
+    buttons = { { label = "Open on GitHub", url = "https://github.com/" .. arg .. "/releases" } },
+    refresh = { args = "repo " .. arg },
+    staleAfter = 3600,
   } then return end
   if #items == 0 then return log(arg, "No releases yet", { url = "https://github.com/" .. arg .. "/releases" }) end
   for i, item in ipairs(items) do
     if i > 12 then break end
-    local when = age(item.date)
+    local when = itemAge(item)
     log((item.title or tagOf(item)) .. (when and fmt.color("muted", ", " .. when) or ""), { url = item.link, gap = true })
   end
   return
@@ -234,7 +256,7 @@ if cmd == "add" or cmd == "rm" then
   end
 end
 
--- releases check is releases: the page's Check now, which then shows the page again.
+-- releases check is releases: the page's Refresh, which then shows the page again.
 local fromPage = cmd == "check" and mayShow and started ~= nil
 if cmd == "check" then cmd = "" end
 
@@ -245,7 +267,7 @@ end
 -- ---------------------------------------------------------------- widget
 
 -- Its widget: a row for each watched repo, with its newest release and how old that is. A tap on
--- a row opens the release; Repositories in the card's menu opens the page. Only a placed widget is
+-- a row opens the release, and a tap elsewhere on the card opens the page. Only a placed widget is
 -- filled, because this reads each feed once more.
 -- It reads with rss.fetch: the releases it shows must not count as seen for the check below.
 if widget and (quiet or allowed("widget")) then
@@ -257,14 +279,8 @@ if widget and (quiet or allowed("widget")) then
     keepNewest(repo, newest)
     if newest then
       local link = (newest.link or ""):match("^https?://%S+$")
-      rows[i] = {
-        title = repo,
-        image = ownerPicture(repo),
-        -- The tag is the end of the release's link (…/releases/tag/v1.2.0). It is shorter than the title.
-        trailing = link and link:match("/releases/tag/([^/?#]+)$") or newest.title,
-        detail = age(newest.date),
-        tap = link and { url = link } or nil,
-      }
+      rows[i] = repoRow(repo, { tag = tagOf(newest), date = newest.date })
+      rows[i].tap = link and { url = link } or nil
     elseif read then
       store.set("newest:" .. repo, "\t\t")
       rows[i] = { title = repo, image = ownerPicture(repo), detail = "No releases yet" }
@@ -283,7 +299,7 @@ if widget and (quiet or allowed("widget")) then
     -- Owners' pictures are round, as people's are.
     widget.show{
       icon = "code", items = rows, avatars = true, empty = "No repos: releases add owner/repo",
-      menu = { { label = "Repositories", args = "list" } },
+      tap = { args = "list", page = "plugin", label = "Show the repositories" },
       staleAfter = 6 * 3600,
     }
   end
