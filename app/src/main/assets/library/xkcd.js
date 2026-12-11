@@ -6,7 +6,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -24,13 +24,16 @@
 // On a timer (no arguments) it notifies only when a new comic is out.
 // The comic shows in the log under its title; tap the title to open it on xkcd.com.
 // Its widget, once you placed it on the widgets page, shows the latest comic with its number and
-// title under it; a tap on it opens the comic on xkcd.com, and Read here in its menu opens its page.
+// title under it; a tap on it opens its page, and Open on xkcd.com in its menu (a long-press) the
+// comic on xkcd.com.
 //
-// The page shows the comic whole, its title text under it (half the joke, which the card leaves
-// out), and links to it on xkcd.com and to its explanation on explainxkcd.com. Its buttons go to
-// the comic before, a random one and the one after (left out on the latest). Each asks xkcd.com for
-// that comic once, as xkcd <number> does. With its page switched off on its sheet, the comic goes
-// in the log as xkcd <number> puts it. A typed command writes to the log; gui xkcd opens the page.
+// The page shows the comic whole, as tall as its own shape, its title text under it (half the
+// joke, which the card leaves out), and links to it on xkcd.com and to its explanation on
+// explainxkcd.com. The arrows at the bottom, and a swipe, go to the comic before and the one after
+// (none after the latest), and Random to any one. Each asks xkcd.com for that comic once, as
+// xkcd <number> does. On the latest comic's page, Refresh or a drag down asks for the latest again.
+// With its page switched off on its sheet, the comic goes in the log as xkcd <number> puts it. A
+// typed command writes to the log; gui xkcd opens the page.
 
 // What started this run: the widgets page ("widget"), a tap or a menu ("action"), a page's button
 // ("page"), its timer ("every"), or you (nil).
@@ -46,8 +49,8 @@ const fail = (what, why) => {
 };
 
 const words = (argline || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-// xkcd comic [<number>|random]: the page, from gui xkcd, a menu or the page's buttons. Typed, or
-// where no page opens, the same comic goes in the log.
+// xkcd comic [<number>|random]: the page, from gui xkcd, a tap on the card or the page's own buttons.
+// Typed, or where no page opens, the same comic goes in the log.
 const forPage = words[0] === "comic";
 const arg = forPage ? words.slice(1).join(" ") : (argline || "").trim().toLowerCase();
 
@@ -64,37 +67,45 @@ async function comic(num) {
   return c;
 }
 
-// The comic's page: the whole comic, its title text, links to it and to its explanation, and
-// buttons to the comic before, a random one and the one after. #404 doesn't exist, so the buttons
-// step over it. The texts go whole: the page cuts each where its field ends. Returns false where no
-// page opens.
-function showPage(c, link, name) {
-  const date = `${c.year}-${String(c.month).padStart(2, "0")}-${String(c.day).padStart(2, "0")}`;
+// The day a comic came out, as Kolahal writes a day: "Fri 10 Oct 2008", or "Today".
+const dayOf = (c) => fmt.day(new Date(Number(c.year), Number(c.month) - 1, Number(c.day), 12).getTime() / 1000);
+
+// The comic's page: the whole comic at its own shape, its title text as a paragraph, and links to
+// it and to its explanation. The arrows go to the comic before and the one after, and Random to any
+// one; #404 doesn't exist, so the arrows step over it. The page of the latest comic (no number)
+// asks for the latest again on Refresh. The texts go whole: the page cuts each where its field
+// ends. Returns false where no page opens.
+function showPage(c, link, name, latestAsked) {
   const alt = String(c.alt || c.transcript || name).trim() || name;
   const step = (n) => (n === 404 ? n + Math.sign(n - c.num) : n);
   const cards = [];
   if (c.img) {
-    cards.push({
-      kind: "image", size: "4x4", fit: "fit",
-      image: String(c.img).replace(/^http:/, "https:"),
-      alt,
-      caption: `#${c.num} ${name}`,
-    });
+    cards.push({ kind: "image", fit: "fit", image: String(c.img).replace(/^http:/, "https:"), alt, tap: { url: link, label: "Open on xkcd.com" } });
   }
-  if (c.alt) cards.push({ kind: "text", size: "4x2", text: String(c.alt), caption: date });
+  if (c.alt) cards.push({ kind: "text", text: String(c.alt) });
   cards.push({
-    kind: "list", size: "4x2",
+    kind: "list", title: "Links",
     items: [
       { title: "Open on xkcd.com", icon: "open_in_new", tap: { url: link } },
       { title: "Explain", detail: "explainxkcd.com", icon: "help", tap: { url: `https://www.explainxkcd.com/wiki/index.php/${c.num}` } },
     ],
   });
-  const buttons = [];
-  if (c.num > 1) buttons.push({ label: "Previous", icon: "chevron_left", args: `comic ${step(c.num - 1)}` });
-  buttons.push({ label: "Random", icon: "shuffle", args: "comic random" });
+  const p = {
+    title: "xkcd",
+    subtitle: `#${c.num} ${name}, ${dayOf(c)}`,
+    cards,
+    buttons: [{ label: "Random", icon: "shuffle", args: "comic random" }],
+  };
+  const before = step(c.num - 1);
+  const after = step(c.num + 1);
   const latest = newest();
-  if (!latest || c.num < latest) buttons.push({ label: "Next", icon: "chevron_right", args: `comic ${step(c.num + 1)}` });
-  return page.show({ title: "xkcd", subtitle: `#${c.num} ${name}, ${date}`, cards, buttons });
+  if (c.num > 1) p.previous = { label: `#${before}`, args: `comic ${before}` };
+  if (!latest || c.num < latest) p.next = { label: `#${after}`, args: `comic ${after}` };
+  if (latestAsked) {
+    p.refresh = { args: "comic" };
+    p.staleAfter = 6 * 3600;
+  }
+  return page.show(p);
 }
 
 let c;
@@ -123,11 +134,11 @@ const link = `https://xkcd.com/${c.num}/`;
 const name = c.safe_title || c.title || "xkcd";
 
 // The page, in a run you started. Where none opens, the comic goes in the log below.
-if (forPage && (started == null || started === "action" || started === "page") && showPage(c, link, name)) return;
+if (forPage && (started == null || started === "action" || started === "page") && showPage(c, link, name, arg === "")) return;
 
 // Its widget, for the latest comic (no arguments): the whole comic, with its number and title under
 // it. Home fetches the picture itself, and only over https. The comic's own words are what a screen
-// reader says. A long-press shows Read here, which opens its page.
+// reader says. A tap opens its page; a long-press shows Open on xkcd.com.
 if (arg === "" && !forPage && c.img) {
   widget.show({
     icon: "book",
@@ -135,15 +146,15 @@ if (arg === "" && !forPage && c.img) {
     alt: c.alt || name,
     caption: `#${c.num} ${name}`,
     fit: "fit",
-    tap: { url: link, label: "Open on xkcd.com" },
-    menu: [{ label: "Read here", args: "comic" }],
+    tap: { args: "comic", page: "plugin", label: "Read here" },
+    menu: [{ label: "Open on xkcd.com", url: link }],
     staleAfter: 6 * 3600,
   });
 }
 if (quiet) return;
 
-// The comic's title, its alt text under it.
-log(`#${c.num} ${name} (${c.year}-${String(c.month).padStart(2, "0")}-${String(c.day).padStart(2, "0")})`, c.alt, {
+// The comic's title and its day, its alt text under it.
+log(`#${c.num} ${name}, ${dayOf(c)}`, c.alt, {
   url: link,
   copy: link,
   image: c.img,

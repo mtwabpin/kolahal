@@ -217,7 +217,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item; elsewhere: opens its [page](#pages) |
 | [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release; elsewhere: opens its [page](#pages) |
 | [quote](#quote) | the last quote, and who said it | fetches a new quote |
-| [xkcd](#xkcd) | the latest comic, with its number and title under it | opens the comic on xkcd.com |
+| [xkcd](#xkcd) | the latest comic, with its number and title under it | opens its [page](#pages) |
 | [countdown](#countdown) | the days to your nearest saved date | opens its [page](#pages) |
 | [cricket](#cricket) | the followed match: a row for each side with its score and overs, how it stands, and in a chase the runs against the target as a bar | opens its [page](#pages) |
 | [football](#football) | the followed match: a row for each team with its score, the minute, the last goal, the scorers at 4×2, and possession as a bar | opens its [page](#pages) |
@@ -294,7 +294,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [sun](#sun) | the sun's path, the day's length and its change since yesterday, and the day length through the year | a tap |
 | [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins, or **Charts** in its menu |
 | [webnumber](#webnumber) | the number now with the lowest, highest and average of its last 60 readings, and a line of them | **History** in its menu |
-| [xkcd](#xkcd) | the comic whole, with its title text; the comic before, a random one and the one after | **Read here** in its menu |
+| [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
 | [countdown](#countdown) | the nearest countdown, and every saved one with its date; **Add** saves one | a tap |
 | [cricket](#cricket) | the followed match large, and every match ESPN's score panel has | a tap |
 | [football](#football) | the followed match large, and every match of the league's day; the day before and after | a tap |
@@ -507,7 +507,9 @@ plugin set webnumber label BTC
 **xkcd**: the comic itself in the log, with its alt text below. Use `xkcd`, `xkcd 327` or
 `xkcd random`. On a timer, it notifies you only when a new comic is out.
 
-Its widget is **Comic of the day**: the latest comic, whole, with its number and title under it.
+Its widget is **Comic of the day**: the latest comic, whole, with its number and title under it. A
+tap opens its [page](#pages), and **Open on xkcd.com** in its menu (a long-press) opens the comic
+there.
 
 - Kolahal fetches the picture itself, over https only, and only while the widgets page is in view.
 - A screen reader says the comic's own words (its alt text). The card shows them too where it

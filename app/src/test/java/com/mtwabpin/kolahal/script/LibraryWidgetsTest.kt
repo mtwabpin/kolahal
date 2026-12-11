@@ -759,7 +759,7 @@ class LibraryWidgetsTest {
 
     /**
      * Comic of the day: the latest comic whole, with its number and title under it. The comic's own
-     * words are its alt text. A tap opens the comic on xkcd.com.
+     * words are its alt text. A tap opens its page, and its menu the comic on xkcd.com.
      */
     @Test
     fun xkcd() {
@@ -771,17 +771,17 @@ class LibraryWidgetsTest {
                 "alt" to alt,
                 "caption" to "#327 $title",
                 "fit" to "fit",
-                "tap" to mapOf("url" to "https://xkcd.com/327/", "label" to "Open on xkcd.com"),
+                "tap" to mapOf("args" to "comic", "page" to "plugin", "label" to "Read here"),
+                "menu" to listOf(mapOf("label" to "Open on xkcd.com", "url" to "https://xkcd.com/327/")),
                 "staleAfter" to 21_600L,
             ),
         ) as WidgetSpec.Image
         assertEquals(
             WidgetSpec.Image(
                 WidgetBase(
-                    tap = WidgetTap(
-                        url = "https://xkcd.com/327/",
-                        label = "Open on xkcd.com"
-                    ), staleAfter = 21_600
+                    tap = WidgetTap(args = "comic", label = "Read here", toPage = true),
+                    staleAfter = 21_600,
+                    menu = listOf(WidgetTap(url = "https://xkcd.com/327/", label = "Open on xkcd.com")),
                 ),
                 image = "https://imgs.xkcd.com/comics/exploits_of_a_mom.png",
                 alt = words,
