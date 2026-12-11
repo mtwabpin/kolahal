@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 23:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.ui.reference.ReferenceExamples
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.withAnimations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -326,6 +327,33 @@ class EditorBarsTest {
         compose.onNodeWithText("Lua").assertExists()
         list().performScrollToNode(hasText("log(title, body?, ctx?) -> line"))
         compose.onNodeWithText("log(title, body?, ctx?) -> line").performClick()
+        referenceClosed()
+        assertEquals("apple pie\nlog(banana apple\nApple cider", text())
+    }
+
+    /**
+     * With animations on, the reference takes no tap while it slides out after a pick: a second tap on
+     * the same row a moment later (a double tap) puts nothing more in.
+     */
+    @Test
+    fun theLeavingReferenceTakesNoTap() = withAnimations {
+        show()
+        cursorAt(10)
+        openReference()
+        list().performScrollToNode(hasText("log(title, body?, ctx?) -> line"))
+        val row = compose.onNodeWithText("log(title, body?, ctx?) -> line")
+        compose.mainClock.autoAdvance = false
+        try {
+            row.performClick()
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeByFrame()
+            // Still there, on its way out.
+            compose.onNodeWithTag("reference").assertExists()
+            row.performClick()
+            compose.mainClock.advanceTimeBy(1_000)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         referenceClosed()
         assertEquals("apple pie\nlog(banana apple\nApple cider", text())
     }

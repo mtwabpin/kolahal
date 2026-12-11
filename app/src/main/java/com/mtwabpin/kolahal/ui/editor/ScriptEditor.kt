@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:48]
+// LAST_UPDATED: [2026-12-11 Fri 23:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -34,6 +34,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -449,42 +451,57 @@ fun ScriptEditor(
             exit = motion.transform(PageWay.BACK).initialContentExit,
             label = "reference",
         ) {
-            ReferencePage(
-                script.lang,
-                onBack = { closeReference(inserted = false) },
-                onPick = { doc ->
-                    state.insert(doc.name + if (doc.kind == ApiDoc.Kind.FUNCTION) "(" else "")
-                    closeReference(inserted = true)
-                },
-                onDirective = { line ->
-                    // A directive is a line of its own. It goes above the line the cursor is on.
-                    val done = EditorLogic.insertDirective(
-                        state.value.text,
-                        state.value.selection.min,
-                        line
-                    )
-                    state.edit(TextFieldValue(done.text, TextRange(done.cursor)))
-                    closeReference(inserted = true)
-                },
-                onIcon = { name ->
-                    state.insert(
-                        EditorLogic.iconInsert(
+            Box {
+                ReferencePage(
+                    script.lang,
+                    onBack = { closeReference(inserted = false) },
+                    onPick = { doc ->
+                        state.insert(doc.name + if (doc.kind == ApiDoc.Kind.FUNCTION) "(" else "")
+                        closeReference(inserted = true)
+                    },
+                    onDirective = { line ->
+                        // A directive is a line of its own. It goes above the line the cursor is on.
+                        val done = EditorLogic.insertDirective(
                             state.value.text,
                             state.value.selection.min,
-                            name
+                            line
                         )
+                        state.edit(TextFieldValue(done.text, TextRange(done.cursor)))
+                        closeReference(inserted = true)
+                    },
+                    onIcon = { name ->
+                        state.insert(
+                            EditorLogic.iconInsert(
+                                state.value.text,
+                                state.value.selection.min,
+                                name
+                            )
+                        )
+                        closeReference(inserted = true)
+                    },
+                    onExample = { code ->
+                        // An example goes in on lines of its own.
+                        val done =
+                            EditorLogic.insertBlock(state.value.text, state.value.selection.min, code)
+                        state.edit(TextFieldValue(done.text, TextRange(done.cursor)))
+                        closeReference(inserted = true)
+                    },
+                    ref = reference,
+                )
+                // On its way out after a pick or Back, the page takes no tap, and Back is the editor's again.
+                if (!referenceOpen) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                }
+                            },
                     )
-                    closeReference(inserted = true)
-                },
-                onExample = { code ->
-                    // An example goes in on lines of its own.
-                    val done =
-                        EditorLogic.insertBlock(state.value.text, state.value.selection.min, code)
-                    state.edit(TextFieldValue(done.text, TextRange(done.cursor)))
-                    closeReference(inserted = true)
-                },
-                ref = reference,
-            )
+                    BackHandler { close() }
+                }
+            }
         }
     }
 
