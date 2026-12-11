@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-11 Fri 22:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,9 +62,9 @@ import com.mtwabpin.kolahal.ui.FEATURE_TABS
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.ListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageSearch
+import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
@@ -144,26 +145,17 @@ fun SettingsScreen(vm: TerminalViewModel) {
     // The view model holds the open page, so returning from a manager screen (Feeds, Widgets) reopens it.
     var openId by vm.settingsCategory
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val open = allCategories().firstOrNull { it.id == openId }
+    // The page open now. Each page drawn works out its own from its id (PageStack).
+    val now = SettingsPage(openId)
     // The Commands page's search. It is empty again each time that page opens.
-    val commandsOpen = open?.id == COMMANDS_CATEGORY
-    var commandQuery by androidx.compose.runtime.saveable.rememberSaveable(commandsOpen) {
+    val commandsNow = now.open?.id == COMMANDS_CATEGORY
+    var commandQuery by androidx.compose.runtime.saveable.rememberSaveable(commandsNow) {
         mutableStateOf(
             ""
         )
     }
-    val crashPage = openId == CRASHES_PAGE
-    val aboutPage = openId == ABOUT_PAGE
-    // Lab's haptics test opens from Lab's page.
-    val hapticsPage = openId == HAPTICS_PAGE
     // Crash reports open from About, so Back returns to About; the haptics test returns to Lab.
-    val closePage = { openId = if (crashPage) ABOUT_PAGE else if (hapticsPage) LAB_CATEGORY else null }
-    val pageSubtitle = open?.subtitle ?: when {
-        crashPage -> "Kept on this phone"
-        hapticsPage -> "Lab"
-        aboutPage -> "Kolahal"
-        else -> null
-    }
+    val closePage = { openId = if (now.crash) ABOUT_PAGE else if (now.haptics) LAB_CATEGORY else null }
     // For Look & feel → Your themes.
     val customThemes by CustomThemes.themes.collectAsStateWithLifecycle()
     val ownThemes = remember(customThemes) { customThemes.keys.sorted() }
@@ -199,7 +191,6 @@ fun SettingsScreen(vm: TerminalViewModel) {
     }
     // Lab's haptics test: its taps and marks are kept while Settings is open, and the phone is asked once a visit.
     val haptics = remember { HapticsTestState() }
-    val hapticSupport = remember(hapticsPage) { if (hapticsPage) readHapticSupport(context) else emptyList() }
     // For About → Crash reports. They are read off the main thread, and read again after a delete.
     var crashReads by remember { mutableIntStateOf(0) }
     var openCrash by remember { mutableStateOf<CrashRow?>(null) }
@@ -220,30 +211,18 @@ fun SettingsScreen(vm: TerminalViewModel) {
         if (peek == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek",
     )
     val tapScope = rememberCoroutineScope()
-    // The main page: the navigation bar at the bottom, and the search behind its button.
-    val mainPage = open == null && !aboutPage && !crashPage && !hapticsPage
-    // Search results fill the list from the top, the best first.
-    val searching = mainPage && query.isNotBlank()
-    // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
-    val peekTyping = PEEK_PAGES[open?.id]
-    // Each page has its own scroll place: a category opens at its top, and Back finds the main list
-    // where it was. Both places are kept through a rotation.
+    // The main page's scroll place, where Back finds it. Each other page keeps its own (below).
     val mainListState = rememberLazyListState()
-    val pageListState = androidx.compose.runtime.saveable.rememberSaveable(openId, saver = LazyListState.Saver) {
-        LazyListState()
-    }
-    val listState = if (mainPage) mainListState else pageListState
-    LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
     val importTheme =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importTheme)
     // Back closes, in order: the Commands page's search, an open category page, then Settings. An open
     // search on the main page takes Back first (GuiListPage). On the pages' window's first page, Settings'
     // own Back is Android's, which closes the window (LocalFirstPage).
-    val inner = commandsOpen && commandQuery.isNotEmpty() || open != null || aboutPage || crashPage || hapticsPage
+    val inner = commandsNow && commandQuery.isNotEmpty() || !now.main
     BackHandler(enabled = inner || !LocalFirstPage.current) {
         when {
-            commandsOpen && commandQuery.isNotEmpty() -> commandQuery = ""
-            open != null || aboutPage || crashPage || hapticsPage -> closePage()
+            commandsNow && commandQuery.isNotEmpty() -> commandQuery = ""
+            !now.main -> closePage()
             else -> vm.closeScreen()
         }
     }
@@ -262,338 +241,358 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     snackbar.showSnackbar(text)
                 }
             }
-            val labPage = open?.id == LAB_CATEGORY
-            LaunchedEffect(labOn, labPage, hapticsPage) {
-                if ((labPage || hapticsPage) && !labOn) {
+            val labPage = now.open?.id == LAB_CATEGORY
+            LaunchedEffect(labOn, labPage, now.haptics) {
+                if ((labPage || now.haptics) && !labOn) {
                     openId = null
                     hint("Lab is off")
                 }
             }
 
-            val pageTitle = open?.title ?: if (crashPage) "Crash reports" else if (hapticsPage) "Haptics test" else if (aboutPage) "About" else "Settings"
-            GuiListPage(
-                title = { Text(pageTitle) },
-                subtitle = if (pageSubtitle != null) {
-                    { Text(pageSubtitle) }
-                } else null,
-                // Opening a page moves it in, and Back moves it out (GuiListPage). Crash reports open from About.
-                page = ListPage(
-                    key = if (mainPage) null else openId,
-                    depth = if (mainPage) 0 else if (crashPage || hapticsPage) 2 else 1,
-                    title = pageTitle,
-                    subtitle = pageSubtitle,
-                ),
-                onBack = { if (open != null || aboutPage || crashPage || hapticsPage) closePage() else vm.closeScreen() },
-                snackbar = snackbar,
-                // The eye is the page's one action: it floats at the bottom end, held there, rather than
-                // taking a bar of its own. It fades with the page, as the top bar does.
-                floatingActionButton = if (peekTyping != null) {
-                    {
-                        val typing: Boolean = peekTyping
-                        PeekButton(
-                            onHold = { holding ->
-                                vm.peek(
-                                    if (holding) TerminalViewModel.Peek(
-                                        null,
-                                        typing
-                                    ) else null
-                                )
-                            },
-                            onTap = {
-                                tapScope.launch {
-                                    snackbar.currentSnackbarData?.dismiss()
-                                    snackbar.showSnackbar("Tap and hold the eye to see the home screen")
-                                }
-                            },
-                            modifier = Modifier.graphicsLayer { alpha = shown.value },
-                            floating = true,
-                        )
-                    }
-                } else null,
-                // The haptics test's Copy report, at the foot.
-                bottomBar = if (hapticsPage && labOn) {
-                    { HapticsCopyBar({ haptics.report(hapticSupport) }, say) }
-                } else null,
-                search = if (mainPage) PageSearch(
-                    query,
-                    { query = it },
-                    "Search settings",
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                ) else null,
-                onTabSwipe = { next -> vm.swipeTab(Screen.SETTINGS, next) },
-                tabs = if (mainPage) {
-                    { FeatureTabs(vm, Screen.SETTINGS) }
-                } else null,
-                fade = { shown.value },
-                top = 0.dp,
-                // The page leaves room for the eye itself (GuiListPage measures it).
-                bottom = if (searching) 8.dp else 32.dp,
-                verticalArrangement = Arrangement.Top,
-                state = listState,
-                // A drag down at the top brings the list down to the middle, for one hand. Not on the
-                // crash reports page while it has none: it is only a note then.
-                reach = !(crashPage && crashList.isNullOrEmpty()),
-                // The Header page pins a preview of the top of home, so the user sees each change.
-                // Only when the header is on: when it is off, there is no header to show.
-                pinned = if (remember(version.value) { config[Keys.HEADER_SHOW] } && open?.id == HEADER_CATEGORY) {
-                    { PeekFade(peek) { HeaderPreview(vm) } }
-                } else null,
-            ) {
-                if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT && open?.id == ASSISTANT_CATEGORY) {
-                    assistantSettings(vm, version, undo, say)
-                    return@GuiListPage
+            // Opening a page moves the whole page in, bars and all, and Back moves it out (PageStack).
+            // Under the two pages while they move, the page's background, faded with it.
+            val surface = MaterialTheme.colorScheme.surface
+            PageStack(
+                key = openId ?: MAIN_PAGE,
+                depth = now.depth,
+                under = { drawRect(surface, alpha = shown.value) },
+            ) { drawn ->
+                val page = SettingsPage(drawn.takeIf { it != MAIN_PAGE })
+                val open = page.open
+                val crashPage = page.crash
+                val aboutPage = page.about
+                val hapticsPage = page.haptics
+                val mainPage = page.main
+                val commandsOpen = open?.id == COMMANDS_CATEGORY
+                val pageSubtitle = page.subtitle
+                // Search results fill the list from the top, the best first.
+                val searching = mainPage && query.isNotBlank()
+                // On a page with the eye (PEEK_PAGES), whether it shows home as if typing.
+                val peekTyping = PEEK_PAGES[open?.id]
+                // A page other than the main one opens at its top. Its place is kept through a rotation,
+                // and while a page opened from it is in front (About under Crash reports).
+                val listState = if (mainPage) mainListState else androidx.compose.runtime.saveable.rememberSaveable(saver = LazyListState.Saver) {
+                    LazyListState()
                 }
-                if (open != null) {
-                    if (open.id == LAB_CATEGORY) labIntro()
-                    if (open.manage.isNotEmpty()) {
-                        item(key = "manage:${open.id}") {
-                            PeekFade(peek) {
-                                Spacer(Modifier.height(8.dp))
-                                ActionGroup(
-                                    open.manage.map { m ->
-                                        Action(
-                                            m.icon ?: open.icon,
-                                            m.title,
-                                            m.subtitle,
-                                            chevron = true
-                                        ) { vm.openScreen(m.screen) }
+                LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
+                val hapticSupport = remember { if (hapticsPage) readHapticSupport(context) else emptyList() }
+                GuiListPage(
+                    title = { Text(page.title) },
+                    subtitle = if (pageSubtitle != null) {
+                        { Text(pageSubtitle) }
+                    } else null,
+                    onBack = { if (!mainPage) closePage() else vm.closeScreen() },
+                    snackbar = snackbar,
+                    // The eye is the page's one action: it floats at the bottom end, held there, rather than
+                    // taking a bar of its own. It fades with the page, as the top bar does.
+                    floatingActionButton = if (peekTyping != null) {
+                        {
+                            val typing: Boolean = peekTyping
+                            PeekButton(
+                                onHold = { holding ->
+                                    vm.peek(
+                                        if (holding) TerminalViewModel.Peek(
+                                            null,
+                                            typing
+                                        ) else null
+                                    )
+                                },
+                                onTap = {
+                                    tapScope.launch {
+                                        snackbar.currentSnackbarData?.dismiss()
+                                        snackbar.showSnackbar("Tap and hold the eye to see the home screen")
                                     }
-                                )
-                            }
-                        }
-                    }
-                    for ((title, all) in open.groups) {
-                        val shows = groupShows(all.filter { it in applicableKeys }, missing)
-                        val keys = shows.keys
-                        if (shows.isEmpty) continue
-                        item(key = "h:${open.id}:$title") {
-                            PeekFade(
-                                peek,
-                                modifier = Modifier.animateItem()
-                            ) { if (title != null) GroupHeader(title) else Spacer(Modifier.height(8.dp)) }
-                        }
-                        keys.forEachIndexed { index, key ->
-                            item(key = key.key) {
-                                PeekFade(
-                                    peek,
-                                    keep = peek?.key == key.key,
-                                    modifier = Modifier.animateItem()
-                                ) {
-                                    SettingItem(vm, key, version, index, keys.size, undo, hint)
-                                }
-                            }
-                        }
-                        accessItems(shows, "${open.id}:$title", { peek }, ask)
-                    }
-                    if (open.id == BACKUP_CATEGORY) {
-                        item(key = "h:backup-files") { Spacer(Modifier.height(16.dp)) }
-                        item(key = "backup") {
-                            val backupVersion by vm.backupActions.backupVersion.collectAsStateWithLifecycle()
-                            val folder by produceState<String?>(null, backupVersion) {
-                                value =
-                                    withContext(Dispatchers.IO) { vm.backupActions.backupFolderLine() }
-                            }
-                            ActionGroup(
-                                listOf(
-                                    Action(
-                                        R.drawable.ic_folder,
-                                        "Backup folder",
-                                        folder
-                                            ?: "Not chosen yet: automatic backups and Back up now write there"
-                                    ) { vm.askBackupFolder(false) },
-                                    Action(
-                                        R.drawable.ic_download,
-                                        "Back up now",
-                                        "Today's backup file, in the backup folder",
-                                        onClick = { vm.backupActions.backUpNow() }),
-                                    Action(
-                                        R.drawable.ic_download,
-                                        "Export everything",
-                                        "Settings, apps, plugins, todos, notes, reminders, feeds and the log in one file (notification and call lines stay on the phone)",
-                                        onClick = vm::requestBackupExport
-                                    ),
-                                    Action(
-                                        R.drawable.ic_upload,
-                                        "Import a backup",
-                                        "Restores everything (replaces todos, notes, feeds and the log)",
-                                        onClick = vm::requestBackupImport
-                                    ),
-                                )
+                                },
+                                modifier = Modifier.graphicsLayer { alpha = shown.value },
+                                floating = true,
                             )
                         }
+                    } else null,
+                    // The haptics test's Copy report, at the foot.
+                    bottomBar = if (hapticsPage && labOn) {
+                        { HapticsCopyBar({ haptics.report(hapticSupport) }, say) }
+                    } else null,
+                    search = if (mainPage) PageSearch(
+                        query,
+                        { query = it },
+                        "Search settings",
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    ) else null,
+                    onTabSwipe = { next -> vm.swipeTab(Screen.SETTINGS, next) },
+                    tabs = if (mainPage) {
+                        { FeatureTabs(vm, Screen.SETTINGS) }
+                    } else null,
+                    fade = { shown.value },
+                    top = 0.dp,
+                    // The page leaves room for the eye itself (GuiListPage measures it).
+                    bottom = if (searching) 8.dp else 32.dp,
+                    verticalArrangement = Arrangement.Top,
+                    state = listState,
+                    // A drag down at the top brings the list down to the middle, for one hand. Not on the
+                    // crash reports page while it has none: it is only a note then.
+                    reach = !(crashPage && crashList.isNullOrEmpty()),
+                    // The Header page pins a preview of the top of home, so the user sees each change.
+                    // Only when the header is on: when it is off, there is no header to show.
+                    pinned = if (remember(version.value) { config[Keys.HEADER_SHOW] } && open?.id == HEADER_CATEGORY) {
+                        { PeekFade(peek) { HeaderPreview(vm) } }
+                    } else null,
+                ) {
+                    if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT && open?.id == ASSISTANT_CATEGORY) {
+                        assistantSettings(vm, version, undo, say)
+                        return@GuiListPage
                     }
-                    if (commandsOpen) commandsPage(vm, version, commandQuery) { commandQuery = it }
-                    if (open.id == LAB_CATEGORY) labFeatures(labOn) { feature ->
-                        when (feature) {
-                            // Make a picture is in a scene's details, on the Shaders tab.
-                            Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
-                            Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
-                            Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES -> Unit
-                        }
-                    }
-                    if (open.id == "look") {
-                        // What the wallpaper can become, as `wallpaper` lists it: the theme's color, a shader, Android's list.
-                        item(key = "h:wallpaper") { PeekFade(peek) { GroupHeader("Wallpaper") } }
-                        item(key = "wallpaper") {
-                            PeekFade(peek) {
-                                WallpaperGroup(
-                                    inUse.takeIf(com.mtwabpin.kolahal.data.MaterialYou::isOne) ?: com.mtwabpin.kolahal.data.MaterialYou.NAME,
-                                    say,
-                                ) { vm.openScreen(Screen.SHADERS) }
+                    if (open != null) {
+                        if (open.id == LAB_CATEGORY) labIntro()
+                        if (open.manage.isNotEmpty()) {
+                            item(key = "manage:${open.id}") {
+                                PeekFade(peek) {
+                                    Spacer(Modifier.height(8.dp))
+                                    ActionGroup(
+                                        open.manage.map { m ->
+                                            Action(
+                                                m.icon ?: open.icon,
+                                                m.title,
+                                                m.subtitle,
+                                                chevron = true
+                                            ) { vm.openScreen(m.screen) }
+                                        }
+                                    )
+                                }
                             }
                         }
-                        item(key = "h:own-themes") { PeekFade(peek) { GroupHeader("Your themes") } }
-                        item(key = "own-themes") {
-                            PeekFade(peek) {
+                        for ((title, all) in open.groups) {
+                            val shows = groupShows(all.filter { it in applicableKeys }, missing)
+                            val keys = shows.keys
+                            if (shows.isEmpty) continue
+                            item(key = "h:${open.id}:$title") {
+                                PeekFade(
+                                    peek,
+                                    modifier = Modifier.animateItem()
+                                ) { if (title != null) GroupHeader(title) else Spacer(Modifier.height(8.dp)) }
+                            }
+                            keys.forEachIndexed { index, key ->
+                                item(key = key.key) {
+                                    PeekFade(
+                                        peek,
+                                        keep = peek?.key == key.key,
+                                        modifier = Modifier.animateItem()
+                                    ) {
+                                        SettingItem(vm, key, version, index, keys.size, undo, hint)
+                                    }
+                                }
+                            }
+                            accessItems(shows, "${open.id}:$title", { peek }, ask)
+                        }
+                        if (open.id == BACKUP_CATEGORY) {
+                            item(key = "h:backup-files") { Spacer(Modifier.height(16.dp)) }
+                            item(key = "backup") {
+                                val backupVersion by vm.backupActions.backupVersion.collectAsStateWithLifecycle()
+                                val folder by produceState<String?>(null, backupVersion) {
+                                    value =
+                                        withContext(Dispatchers.IO) { vm.backupActions.backupFolderLine() }
+                                }
                                 ActionGroup(
-                                    ownThemes.map { name ->
+                                    listOf(
                                         Action(
-                                            R.drawable.ic_palette,
-                                            name,
-                                            if (name == inUse) "In use · tap to change it" else "Tap to change it",
+                                            R.drawable.ic_folder,
+                                            "Backup folder",
+                                            folder
+                                                ?: "Not chosen yet: automatic backups and Back up now write there"
+                                        ) { vm.askBackupFolder(false) },
+                                        Action(
+                                            R.drawable.ic_download,
+                                            "Back up now",
+                                            "Today's backup file, in the backup folder",
+                                            onClick = { vm.backupActions.backUpNow() }),
+                                        Action(
+                                            R.drawable.ic_download,
+                                            "Export everything",
+                                            "Settings, apps, plugins, todos, notes, reminders, feeds and the log in one file (notification and call lines stay on the phone)",
+                                            onClick = vm::requestBackupExport
+                                        ),
+                                        Action(
+                                            R.drawable.ic_upload,
+                                            "Import a backup",
+                                            "Restores everything (replaces todos, notes, feeds and the log)",
+                                            onClick = vm::requestBackupImport
+                                        ),
+                                    )
+                                )
+                            }
+                        }
+                        if (commandsOpen) commandsPage(vm, version, commandQuery) { commandQuery = it }
+                        if (open.id == LAB_CATEGORY) labFeatures(labOn) { feature ->
+                            when (feature) {
+                                // Make a picture is in a scene's details, on the Shaders tab.
+                                Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
+                                Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
+                                Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES -> Unit
+                            }
+                        }
+                        if (open.id == "look") {
+                            // What the wallpaper can become, as `wallpaper` lists it: the theme's color, a shader, Android's list.
+                            item(key = "h:wallpaper") { PeekFade(peek) { GroupHeader("Wallpaper") } }
+                            item(key = "wallpaper") {
+                                PeekFade(peek) {
+                                    WallpaperGroup(
+                                        inUse.takeIf(com.mtwabpin.kolahal.data.MaterialYou::isOne) ?: com.mtwabpin.kolahal.data.MaterialYou.NAME,
+                                        say,
+                                    ) { vm.openScreen(Screen.SHADERS) }
+                                }
+                            }
+                            item(key = "h:own-themes") { PeekFade(peek) { GroupHeader("Your themes") } }
+                            item(key = "own-themes") {
+                                PeekFade(peek) {
+                                    ActionGroup(
+                                        ownThemes.map { name ->
+                                            Action(
+                                                R.drawable.ic_palette,
+                                                name,
+                                                if (name == inUse) "In use · tap to change it" else "Tap to change it",
+                                                chevron = true
+                                            ) {
+                                                vm.openThemeBuilder(name)
+                                            }
+                                        } + Action(
+                                            R.drawable.ic_add,
+                                            "Create a theme",
+                                            "Start from the theme in use and pick any color",
                                             chevron = true
                                         ) {
-                                            vm.openThemeBuilder(name)
-                                        }
-                                    } + Action(
-                                        R.drawable.ic_add,
-                                        "Create a theme",
-                                        "Start from the theme in use and pick any color",
-                                        chevron = true
-                                    ) {
-                                        vm.openThemeBuilder(null)
-                                    } + Action(
-                                        R.drawable.ic_upload,
-                                        "Import a theme",
-                                        "A theme file someone shared, or one you exported"
-                                    ) {
-                                        importTheme.launch(
-                                            arrayOf(
-                                                "application/json",
-                                                "text/*",
-                                                "application/octet-stream"
+                                            vm.openThemeBuilder(null)
+                                        } + Action(
+                                            R.drawable.ic_upload,
+                                            "Import a theme",
+                                            "A theme file someone shared, or one you exported"
+                                        ) {
+                                            importTheme.launch(
+                                                arrayOf(
+                                                    "application/json",
+                                                    "text/*",
+                                                    "application/octet-stream"
+                                                )
                                             )
-                                        )
-                                    },
-                                )
+                                        },
+                                    )
+                                }
                             }
                         }
+                        return@GuiListPage
                     }
-                    return@GuiListPage
-                }
 
-                if (aboutPage) {
-                    aboutItems(
-                        crashList?.size,
-                        isHome = isHome,
-                        canBeHome = canBeHome,
-                        onRefreshIsHome = { vm.refreshIsHome() },
-                        onTour = { vm.openScreen(Screen.ONBOARDING) },
-                        onCrashReports = { openId = CRASHES_PAGE },
-                        say = say,
-                        labOn = { Lab.on(config) },
-                        onLabOn = { config.set(Keys.LAB_ON, "on") },
-                        sayNow = labToast,
-                    )
-                    return@GuiListPage
-                }
-
-                if (hapticsPage) {
-                    if (labOn) hapticsPage(haptics, hapticSupport)
-                    return@GuiListPage
-                }
-
-                if (crashPage) {
-                    crashReportsPage(
-                        crashList,
-                        onOpen = { openCrash = it },
-                        onDeleteAll = { askingDeleteAll = true },
-                    )
-                    return@GuiListPage
-                }
-
-                if (searching) {
-                    // From the top, in reading order: the screens, then each category's settings under its title.
-                    val hits = allCategories().flatMap { c ->
-                        c.keys.filter {
-                            it in applicableKeys && matches(
-                                it,
-                                query.trim()
-                            )
-                        }.map { c to it }
-                    }
-                    val screens = SCREEN_ROWS.filter { it.matches(query.trim()) }
-                    if (hits.isEmpty() && screens.isEmpty()) animatedItem(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
-                    if (screens.isNotEmpty()) item(key = "hit:screens") {
-                        PeekFade(peek, Modifier.animateItem()) {
-                            Column(Modifier.padding(top = 12.dp)) {
-                                // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
-                                ActionGroup(screens.map { row ->
-                                    row.action { s ->
-                                        when {
-                                            row.module != null -> vm.openHeaderModule(row.module)
-                                            s in FEATURE_TABS -> vm.switchTab(s)
-                                            else -> vm.openScreen(s)
-                                        }
-                                    }
-                                })
-                            }
-                        }
-                    }
-                    hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
-                        val shows = groupShows(found, missing)
-                        val keys = shows.keys
-                        item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title) } }
-                        keys.forEachIndexed { index, key ->
-                            item(key = "hit:" + key.key) {
-                                PeekFade(
-                                    peek,
-                                    keep = peek?.key == key.key,
-                                    modifier = Modifier.animateItem()
-                                ) { SettingItem(vm, key, version, index, keys.size, undo, hint) }
-                            }
-                        }
-                        accessItems(shows, "hit:${c.id}", { peek }, ask)
-                    }
-                    return@GuiListPage
-                }
-
-                item(key = "h:settings") { Spacer(Modifier.height(12.dp)) }
-                item(key = "categories") {
-                    // Feed settings are in the Feeds tab, but search here still finds them.
-                    ActionGroup(shownCategories(labOn)
-                        .flatMap { c ->
-                            listOf(Action(c.icon, c.title, c.subtitle, chevron = true) {
-                                openId = c.id
-                            }) + SCREEN_ROWS.filter { it.after == c.id }
-                                .map { it.action(vm::openScreen) }
-                        })
-                }
-                item(key = "h:more") { Spacer(Modifier.height(16.dp)) }
-                item(key = "more") {
-                    val backup = allCategories().first { it.id == BACKUP_CATEGORY }
-                    ActionGroup(
-                        listOf(
-                            Action(
-                                R.drawable.ic_check,
-                                "Setup checklist",
-                                "Default launcher, permissions, battery",
-                                chevron = true
-                            ) { vm.openScreen(Screen.SETUP) },
-                            Action(
-                                backup.icon,
-                                backup.title,
-                                backup.subtitle,
-                                chevron = true
-                            ) { openId = BACKUP_CATEGORY },
-                            Action(
-                                R.drawable.ic_info,
-                                "About",
-                                "Guide, tour, crash reports, version",
-                                chevron = true
-                            ) { openId = ABOUT_PAGE },
+                    if (aboutPage) {
+                        aboutItems(
+                            crashList?.size,
+                            isHome = isHome,
+                            canBeHome = canBeHome,
+                            onRefreshIsHome = { vm.refreshIsHome() },
+                            onTour = { vm.openScreen(Screen.ONBOARDING) },
+                            onCrashReports = { openId = CRASHES_PAGE },
+                            say = say,
+                            labOn = { Lab.on(config) },
+                            onLabOn = { config.set(Keys.LAB_ON, "on") },
+                            sayNow = labToast,
                         )
-                    )
+                        return@GuiListPage
+                    }
+
+                    if (hapticsPage) {
+                        if (labOn) hapticsPage(haptics, hapticSupport)
+                        return@GuiListPage
+                    }
+
+                    if (crashPage) {
+                        crashReportsPage(
+                            crashList,
+                            onOpen = { openCrash = it },
+                            onDeleteAll = { askingDeleteAll = true },
+                        )
+                        return@GuiListPage
+                    }
+
+                    if (searching) {
+                        // From the top, in reading order: the screens, then each category's settings under its title.
+                        val hits = allCategories().flatMap { c ->
+                            c.keys.filter {
+                                it in applicableKeys && matches(
+                                    it,
+                                    query.trim()
+                                )
+                            }.map { c to it }
+                        }
+                        val screens = SCREEN_ROWS.filter { it.matches(query.trim()) }
+                        if (hits.isEmpty() && screens.isEmpty()) animatedItem(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
+                        if (screens.isNotEmpty()) item(key = "hit:screens") {
+                            PeekFade(peek, Modifier.animateItem()) {
+                                Column(Modifier.padding(top = 12.dp)) {
+                                    // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
+                                    ActionGroup(screens.map { row ->
+                                        row.action { s ->
+                                            when {
+                                                row.module != null -> vm.openHeaderModule(row.module)
+                                                s in FEATURE_TABS -> vm.switchTab(s)
+                                                else -> vm.openScreen(s)
+                                            }
+                                        }
+                                    })
+                                }
+                            }
+                        }
+                        hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
+                            val shows = groupShows(found, missing)
+                            val keys = shows.keys
+                            item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title) } }
+                            keys.forEachIndexed { index, key ->
+                                item(key = "hit:" + key.key) {
+                                    PeekFade(
+                                        peek,
+                                        keep = peek?.key == key.key,
+                                        modifier = Modifier.animateItem()
+                                    ) { SettingItem(vm, key, version, index, keys.size, undo, hint) }
+                                }
+                            }
+                            accessItems(shows, "hit:${c.id}", { peek }, ask)
+                        }
+                        return@GuiListPage
+                    }
+
+                    item(key = "h:settings") { Spacer(Modifier.height(12.dp)) }
+                    item(key = "categories") {
+                        // Feed settings are in the Feeds tab, but search here still finds them.
+                        ActionGroup(shownCategories(labOn)
+                            .flatMap { c ->
+                                listOf(Action(c.icon, c.title, c.subtitle, chevron = true) {
+                                    openId = c.id
+                                }) + SCREEN_ROWS.filter { it.after == c.id }
+                                    .map { it.action(vm::openScreen) }
+                            })
+                    }
+                    item(key = "h:more") { Spacer(Modifier.height(16.dp)) }
+                    item(key = "more") {
+                        val backup = allCategories().first { it.id == BACKUP_CATEGORY }
+                        ActionGroup(
+                            listOf(
+                                Action(
+                                    R.drawable.ic_check,
+                                    "Setup checklist",
+                                    "Default launcher, permissions, battery",
+                                    chevron = true
+                                ) { vm.openScreen(Screen.SETUP) },
+                                Action(
+                                    backup.icon,
+                                    backup.title,
+                                    backup.subtitle,
+                                    chevron = true
+                                ) { openId = BACKUP_CATEGORY },
+                                Action(
+                                    R.drawable.ic_info,
+                                    "About",
+                                    "Guide, tour, crash reports, version",
+                                    chevron = true
+                                ) { openId = ABOUT_PAGE },
+                            )
+                        )
+                    }
                 }
             }
             PeekHint(peek != null, Modifier.align(Alignment.TopCenter))
@@ -623,6 +622,32 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
             }
         }
+    }
+}
+
+/** The key of Settings' main page in [PageStack]. */
+private const val MAIN_PAGE = ""
+
+/** One of Settings' pages, by its id ([TerminalViewModel.settingsCategory]): null for the main page. */
+private class SettingsPage(id: String?) {
+    val open = allCategories().firstOrNull { it.id == id }
+    val crash = id == CRASHES_PAGE
+    val about = id == ABOUT_PAGE
+
+    // Lab's haptics test opens from Lab's page.
+    val haptics = id == HAPTICS_PAGE
+
+    /** The main page: the navigation bar at the bottom, and the search behind its button. */
+    val main = open == null && !about && !crash && !haptics
+
+    /** The main page 0, a page opened from it 1, and Crash reports (from About) and the haptics test (from Lab) 2. */
+    val depth = if (main) 0 else if (crash || haptics) 2 else 1
+    val title = open?.title ?: if (crash) "Crash reports" else if (haptics) "Haptics test" else if (about) "About" else "Settings"
+    val subtitle = open?.subtitle ?: when {
+        crash -> "Kept on this phone"
+        haptics -> "Lab"
+        about -> "Kolahal"
+        else -> null
     }
 }
 

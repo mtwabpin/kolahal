@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:01]
+// LAST_UPDATED: [2026-12-11 Fri 22:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,9 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -112,4 +115,49 @@ internal fun ScreenTransition(screen: Screen, move: () -> ScreenMove, content: @
             .drawBehind { if (turn.isRunning || turn.currentState != turn.targetState) drawRect(Term.bg) },
         transitionSpec = { motion.transform(pageWay(move())) },
     ) { shown -> content(shown) }
+}
+
+/**
+ * Pages of one screen opened one from another, as Settings opens a category from its main page and
+ * Crash reports from About. [key] is the page shown and [depth] how deep it is (the first page 0).
+ * [content] draws a page whole, with its own bars, list and buttons, and is called for each page on
+ * its own: while pages change, the one going out goes on drawing itself.
+ * - Going to a deeper page moves forward, to a shallower one back, on the theme's [PageMotion]: the
+ *   whole page moves as one, as Android's own Settings does.
+ * - Each page keeps its saved state (its scroll place, an open search) while a page opened from it
+ *   is in front. A page Back leaves, or one another as deep replaces, loses it: it opens afresh.
+ * - [under] is drawn under the two pages while they change, so what is under the screen doesn't
+ *   show through them as they fade.
+ * - With Android's animations off, the page changes at once.
+ */
+@Composable
+internal fun PageStack(
+    key: String,
+    depth: Int,
+    under: DrawScope.() -> Unit,
+    content: @Composable (String) -> Unit,
+) {
+    val depths = remember { HashMap<String, Int>() }
+    depths[key] = depth
+    val saved = rememberSaveableStateHolder()
+    // A page still drawn as it goes out keeps its state until it is gone, and doesn't save it then.
+    LaunchedEffect(key) {
+        depths.forEach { (page, d) -> if (page != key && d >= depth) saved.removeState(page) }
+    }
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+        saved.SaveableStateProvider(key) { content(key) }
+        return
+    }
+    val motion = rememberPageMotion()
+    val turn = updateTransition(key, label = "pages")
+    turn.AnimatedContent(
+        modifier = Modifier
+            .fillMaxSize()
+            // Read while drawing, so the start and end of a change only redraw this.
+            .drawBehind { if (turn.isRunning || turn.currentState != turn.targetState) under() },
+        transitionSpec = {
+            val back = (depths[targetState] ?: 0) < (depths[initialState] ?: 0)
+            motion.transform(if (back) PageWay.BACK else PageWay.FORWARD)
+        },
+    ) { page -> saved.SaveableStateProvider(page) { content(page) } }
 }
