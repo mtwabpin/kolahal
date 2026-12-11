@@ -19,7 +19,8 @@ checked in your browser: nothing runs and nothing is uploaded.
   JavaScript as Kolahal runs it: the body of an async function, so `return` and `await` work at the
   top. For a shader, it is what keeps Kolahal from using it, and the header lines it leaves out.
 - **Sharing on kolahal-scripts** adds what the [library](/scripting/library/) asks of a plugin it
-  shares: a full header, the `@requires` that newer features need, and a size that can be read.
+  shares: a full header, the `@requires` that newer features need, a size that can be read, and
+  for a page, warnings where it differs from [how a page is laid out](/scripting/api/#how-a-page-is-laid-out).
   These are the rules its pull requests are checked by, from
   [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts).
 

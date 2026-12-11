@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.38, e0640552c047), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (0.5.38, a36a4793a729), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -149,7 +149,7 @@ const SINCE = {
   listFields: '0.5.28', // the list fields of LIST_FIELDS_NEW
   unlockLimit: '0.5.28', // device.unlockLimit
   forms: '0.5.33', // form.error, and a form, a menu or a card's button in a widget or a log line's actions
-  pages: '0.5.38', // page.show, a tap's page "plugin", and the chart fields of CHART_FIELDS_PAGES
+  pages: '0.5.38', // page.show, page.log, fmt's time words, a tap's page "plugin", CHART_FIELDS_PAGES, LIST_FIELDS_PAGES
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -204,13 +204,26 @@ const LIST_FIELDS_NEW = [
 // Kolahal has no `page`, so the run stops with an error, and it refuses the tap: "page must be 'log'".
 const PAGE_SHOW = /(?<![.\w])page\s*\.\s*show\b/;
 const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugin\\s*["'\`]`);
-// Widgets of Kolahal 0.5.38 too: a chart's zones (as a gauge's, for dots and bars) and last (the day of the last
-// dot), each found in the code with its field, in a script whose @widget line names chart, as a gauge and a
-// clock have zones of their own and `last` is a common word. An older Kolahal refuses them: "a chart widget has
+// Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
+// has none of them, so the run stops with an error, in a plugin without a page too.
+const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
+const TIME_WORDS = /(?<![.\w])fmt\s*\.\s*(clock|day|ago|duration)\b/;
+// Widgets of Kolahal 0.5.38 too: a chart's zones (as a gauge's, for dots and bars), last (the day of the last
+// dot), texts (each point's value in words) and empty (the words in the plot's place), each found in the code
+// with its field, in a script whose @widget line names chart, as a gauge and a clock have zones of their own, a
+// list and an agenda have empty, and `last` is a common word. An older Kolahal refuses them: "a chart widget has
 // no field 'zones'".
 const CHART_FIELDS_PAGES = [
   [new RegExp(`${NOT_DECLARED}zones["']?\\s*[:=](?!=)`), 'a chart\'s zones', ['chart']],
   [new RegExp(`${NOT_DECLARED}last["']?\\s*[:=](?!=)`), 'a chart\'s last', ['chart']],
+  [new RegExp(`${NOT_DECLARED}texts["']?\\s*[:=](?!=)`), 'a chart\'s texts', ['chart']],
+  [new RegExp(`${NOT_DECLARED}empty["']?\\s*[:=](?!=)`), 'a chart\'s empty', ['chart']],
+];
+// Lists of Kolahal 0.5.38: a row's app (a package name, for that app's icon), found in the code with its field in
+// a script whose @widget line names list, as `app` is also a common word. An older Kolahal refuses it: "item 1 of
+// items: no field 'app'". A row's app in a plugin of another kind is on a page, which needs 0.5.38 already.
+const LIST_FIELDS_PAGES = [
+  [new RegExp(`${NOT_DECLARED}app["']?\\s*[:=](?!=)`), 'a row\'s app', ['list']],
 ];
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
@@ -614,6 +627,98 @@ function olderKolahalIssues(code, lang) {
   return out;
 }
 
+/**
+ * [body] as code alone: the text inside each string and each comment after code turned into spaces, so that a
+ * page.show in a log's words or a brace in a string doesn't count. Every character keeps its place, and a quote
+ * keeps its mark. A string ends at its line's end, but a JavaScript template's.
+ */
+function codeOnly(body, lang) {
+  const out = body.split('');
+  const comment = lang === 'lua' ? '--' : '//';
+  let quote = null;
+  for (let i = 0; i < out.length; i++) {
+    const c = body[i];
+    if (quote) {
+      if (c === '\\' && body[i + 1] !== '\n') { out[i] = ' '; out[++i] = ' '; } else if (c === quote) quote = null;
+      else if (c === '\n') { if (quote !== '`') quote = null; } else out[i] = ' ';
+    } else if (c === '"' || c === "'" || (c === '`' && lang === 'js')) quote = c;
+    else if (body.startsWith(comment, i)) {
+      for (; i < out.length && body[i] !== '\n'; i++) out[i] = ' ';
+    }
+  }
+  return out.join('');
+}
+
+/** The text of the bracket that opens at [start] of [code] (as codeOnly gives it), to the one that closes it, or null. */
+function bracketAt(code, start) {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    if ('({['.includes(code[i])) depth++;
+    else if (')}]'.includes(code[i]) && --depth === 0) return { start, end: i + 1 };
+  }
+  return null;
+}
+
+/**
+ * What a page's description says against the way a page is laid out (the API guide's "How a page is laid out"), as
+ * [line, words] pairs, read from the code alone and only where the code says it plainly:
+ * - a call of page.show that stands alone, so the code can't know that no page opened and write to the log;
+ * - in a `cards` written out with two lists or more, a list with no `title` of its own;
+ * - a label "Previous" or "Next", which says nothing of where it goes.
+ */
+function pageIssues(body, lang) {
+  const out = [];
+  const code = codeOnly(body, lang);
+  // A value is taken after these: the call's answer is used. After anything else (`then`, `)`, `}`, a name
+  // that ends the line before) the call is a statement of its own.
+  const taken = lang === 'lua'
+    ? /(?:[=(,[{<>+\-*/%^#~]|\.\.|\b(?:return|not|and|or|if|elseif|while|until))$/
+    : /(?:[=(,[?:!<>+\-*/%&|^~]|\$\{|\b(?:return|await|void|typeof|yield|in|of|case))$/;
+  for (const m of code.matchAll(/(?<![.\w$])page\s*\.\s*show\b/g)) {
+    if (!taken.test(code.slice(0, m.index).trimEnd())) {
+      out.push([lineAt(body, m.index), 'page.show\'s answer isn\'t used\nWhere it is false, no page opens: page.log writes the page to the log']);
+    }
+  }
+  // Each `cards = { … }` or `cards: [ … ]` written out: its own cards, the text of each at its own level.
+  for (const m of code.matchAll(/(?<![.\w$])["']?cards["']?\s*[:=]\s*([{[])/g)) {
+    const all = bracketAt(code, m.index + m[0].length - 1);
+    if (!all) continue;
+    // Each card: where it starts, and its text at its own level (nested tables as spaces), as written and as code.
+    const cards = [];
+    let card = null;
+    let depth = 0;
+    for (let i = all.start + 1; i < all.end - 1; i++) {
+      const c = code[i];
+      if (')}]'.includes(c)) depth--;
+      if (depth === 0 && (c === ',' || c === ';')) {
+        if (card) cards.push(card);
+        card = null;
+        continue;
+      }
+      if (!card && c.trim()) card = { at: i, text: '', code: '' };
+      if (card) {
+        card.text += depth <= 1 ? body[i] : ' ';
+        card.code += depth <= 1 ? c : ' ';
+      }
+      if ('({['.includes(c)) depth++;
+    }
+    if (card) cards.push(card);
+    const lists = cards.filter((x) => /(?<![.\w$])["']?kind["']?\s*[:=]\s*["'`]list["'`]/.test(x.text));
+    if (lists.length < 2) continue;
+    for (const { at, text, code: own } of lists) {
+      // A title in a spread (`...base`) can't be seen here.
+      if (/(?<![.\w$])["']?title["']?\s*[:=]/.test(text) || own.includes('...')) continue;
+      out.push([lineAt(body, at), 'A list on the page has no title\nWith two lists or more, each has its own title, and its count as its badge']);
+    }
+  }
+  for (const m of body.matchAll(/(?<![.\w$])["']?label["']?\s*[:=]\s*["'`](Previous|Next)["'`]/gi)) {
+    if (!code[m.index].trim()) continue; // in a string or a comment
+    out.push([lineAt(body, m.index), `"${m[1]}" doesn't say where it goes\nThe page's previous and next name it, such as November or Fri 11`]);
+  }
+  const seen = new Set();
+  return out.filter(([line, text]) => !seen.has(`${line}\n${text}`) && seen.add(`${line}\n${text}`));
+}
+
 function libraryIssues(name, code, lang) {
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
@@ -682,6 +787,8 @@ function libraryIssues(name, code, lang) {
       if (list.length) needs(widget.line, `It uses ${list.join(', ')}`, SINCE.listFields);
       const chartPages = CHART_FIELDS_PAGES.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
       if (chartPages.length) needs(widget.line, `It uses ${chartPages.join(', ')}`, SINCE.pages);
+      const listPages = LIST_FIELDS_PAGES.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
+      if (listPages.length) needs(widget.line, `It uses ${listPages.join(', ')}`, SINCE.pages);
     }
   }
 
@@ -728,6 +835,10 @@ function libraryIssues(name, code, lang) {
   if (pageShow) needs(pageShow, 'It calls page.show', SINCE.pages);
   const tapPage = firstHit(TAP_PAGE);
   if (tapPage) needs(tapPage, 'A tap opens its page', SINCE.pages);
+  const pageLog = firstHit(PAGE_LOG);
+  if (pageLog) needs(pageLog, 'It calls page.log', SINCE.pages);
+  const timeWord = TIME_WORDS.exec(body);
+  if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 
   // Its page: `gui <name>` opens it only for a plugin with an @page line, and runs the plugin with the first
   // line's words, so the code compares the first word with a string of its own (`args[1] == "month"`).
@@ -744,6 +855,8 @@ function libraryIssues(name, code, lang) {
       add(pageLine.line, `@page ${pageWord}: the code never reads "${pageWord}"\n${gui} runs the plugin with it to open the page`, 'warning');
     }
   }
+
+  if (pageShow) out.push(...pageIssues(body, lang).map(([line, text]) => issue(line, text, 'library', 'warning')));
 
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const mark = lang === 'lua' ? '--' : '//';
