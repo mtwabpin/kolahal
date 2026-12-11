@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -122,7 +122,7 @@ class PageTextTest {
         )
         // 15:00 in London is midnight in Tokyo. A zone the phone doesn't know is left out.
         assertEquals(
-            listOf(StyledText.table(listOf(listOf("Tokyo", "00:00"), listOf("Home", "15:00")), header = false, align = "lr")),
+            StyledText.table(listOf(listOf("Tokyo", "00:00"), listOf("Home", "15:00")), header = false, align = "lr").split('\n'),
             body(
                 WidgetSpec.Clock(
                     WidgetBase(),
