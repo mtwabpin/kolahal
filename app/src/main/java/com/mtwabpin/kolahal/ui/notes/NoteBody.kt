@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:21]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.NoteLinks
 import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -283,7 +285,8 @@ private val TOOL_HEIGHT = 40.dp
  * The bar's tools: one row of equal places that fills the bar. While the body is typed in
  * ([lists]): Bullets, Numbers and Checklist, the kind of the cursor's lines ([current]) shown on,
  * and Reset checklist, dimmed while nothing is checked ([canReset]), so the four keep their places.
- * Without typing there are no lines to turn, and Reset checklist has the row to itself.
+ * Without typing there are no lines to turn, and Reset checklist has the row to itself. The two rows
+ * cross-fade as one gives way to the other.
  */
 @Composable
 internal fun ToolRow(
@@ -294,7 +297,24 @@ internal fun ToolRow(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    AnimatedContent(
+        targetState = lists,
+        transitionSpec = fadeSwap(),
+        label = "tool row",
+        modifier = modifier.fillMaxWidth(),
+    ) { lists -> ToolPlaces(lists, current, canReset, onKind, onReset) }
+}
+
+/** The tool row's places, with the list tools while [lists] ([ToolRow]). */
+@Composable
+private fun ToolPlaces(
+    lists: Boolean,
+    current: NoteLists.Kind?,
+    canReset: Boolean,
+    onKind: (NoteLists.Kind) -> Unit,
+    onReset: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (lists) {
             Tool(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
             Tool(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }

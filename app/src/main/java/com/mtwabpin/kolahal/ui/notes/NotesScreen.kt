@@ -361,29 +361,40 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
         // row, whose places share the width evenly ([ToolRow]).
         actions = if (!tools && link == null) null else {
             {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    link?.let { open ->
-                        Button(
-                            onClick = {
-                                if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
-                            },
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("note-open-link"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    // The link's row opens above the tools as the cursor goes into a link, and closes as it leaves.
+                    AnimatedContent(
+                        targetState = link,
+                        contentKey = { it != null },
+                        transitionSpec = fadeSwap(),
+                        label = "link row",
+                    ) { open ->
+                        if (open != null) Column {
+                            Button(
+                                onClick = {
+                                    if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("note-open-link"),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (tools) Spacer(Modifier.height(8.dp))
                         }
                     }
-                    if (tools) ToolRow(
-                        lists = inBody,
-                        current = kind,
-                        canReset = checked,
-                        onKind = { convertLines(body, it) },
-                        onReset = { resetChecklist(body, scope, snackbar) },
-                    )
+                    AnimatedVisibility(visible = tools, enter = openIn(), exit = closeOut(), label = "tool row") {
+                        ToolRow(
+                            lists = inBody,
+                            current = kind,
+                            canReset = checked,
+                            onKind = { convertLines(body, it) },
+                            onReset = { resetChecklist(body, scope, snackbar) },
+                        )
+                    }
                 }
             }
         },
