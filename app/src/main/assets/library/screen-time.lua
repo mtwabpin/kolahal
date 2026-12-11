@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows 30 days, today's apps and Android's weeks
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -29,7 +29,7 @@
 -- Its Weeks button shows Android's weeks instead: a bar for each week's average day, the five apps
 -- used most over them, and a row for each week. Pages are in Lab (Plugin pages on Settings' Lab
 -- page); without them, a tap logs the apps you used most today, as a run by
--- hand (script run screen-time) does.
+-- hand (plugin run screen-time) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
@@ -48,8 +48,13 @@ local function duration(minutes)
   return minutes .. "m"
 end
 
-local today = usage.today(8)
-local days = usage.days(7)
+-- A run that may show today's page asks Android once for the page's 30 days and 12 apps; the card
+-- and the log take the last 7 days and the first 8 apps of them.
+local forPage = wantsToday and not (word == nil and started == nil)
+local today = usage.today(forPage and 12 or 8)
+local month = usage.days(forPage and 30 or 7)
+local days = month
+if month and #month > 7 then days = { table.unpack(month, #month - 6) } end
 
 -- Nil without usage access or the switch: the card says so, and a tap says what to do.
 if today == nil or days == nil then
@@ -136,8 +141,6 @@ end
 -- Android keeps (up to 30), and the apps used most today, each with a bar on one scale. Returns
 -- false where no page can open.
 local function showToday()
-  local month = usage.days(30) or days
-  local apps = usage.today(12) or today
   local limit = today.limit
   local sum, over = 0, 0
   for _, m in ipairs(month) do
@@ -152,7 +155,7 @@ local function showToday()
     more[#more + 1] = { value = tostring(over), label = over == 1 and "Day over it" or "Days over it" }
   end
   local rows = {}
-  for i, a in ipairs(apps.apps) do
+  for i, a in ipairs(today.apps) do
     rows[i] = { title = a.app, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
   end
   local said = {}
@@ -219,7 +222,10 @@ local function logToday()
     return
   end
   local rows = {}
-  for i, a in ipairs(today.apps) do rows[i] = { a.app, a.minutes, duration(a.minutes) } end
+  for i = 1, math.min(8, #today.apps) do
+    local a = today.apps[i]
+    rows[i] = { a.app, a.minutes, duration(a.minutes) }
+  end
   log("Screen time today: " .. duration(today.total), fmt.bars(rows))
 end
 
@@ -234,7 +240,7 @@ local function logWeeks(s)
 end
 
 -- A tap on the widget, gui screen-time or the page's buttons: the page, or today's apps (or the
--- weeks) in the log. A run by hand (script run screen-time) writes to the log: it gets no page.
+-- weeks) in the log. A run by hand (plugin run screen-time) writes to the log: it gets no page.
 if wantsWeeks then
   local s = usage.summary("week")
   if not s then
