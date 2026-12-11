@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -399,7 +399,7 @@ fun ShadersScreen(
             onDismiss = { templates = false },
             onPick = { templates = false; actions.startFrom(it) },
         )
-        if (peeking != null) PeekHint(Modifier.align(Alignment.TopCenter))
+        PeekHint(peeking != null, Modifier.align(Alignment.TopCenter))
       }
     }
 }

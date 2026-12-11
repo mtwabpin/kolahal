@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:58]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -109,14 +112,26 @@ internal fun PeekButton(onHold: (Boolean) -> Unit, onTap: () -> Unit, modifier: 
     }
 }
 
-/** The hint at the top while home shows through Settings. */
+/** The hint at the top while home shows through Settings: it fades in and out with the page. */
 @Composable
-internal fun PeekHint(modifier: Modifier) {
+internal fun PeekHint(visible: Boolean, modifier: Modifier) {
+    AnimatedVisibility(
+        visible,
+        modifier,
+        enter = fadeIn(tween(PEEK_FADE_MS)),
+        exit = fadeOut(tween(PEEK_FADE_MS)),
+    ) {
+        PeekHintText()
+    }
+}
+
+@Composable
+private fun PeekHintText() {
     Text(
         "Release to return",
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
+        modifier = Modifier
             .statusBarsPadding()
             .padding(top = 8.dp)
             .background(

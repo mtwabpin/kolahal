@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -596,7 +596,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     )
                 }
             }
-            if (peek != null) PeekHint(Modifier.align(Alignment.TopCenter))
+            PeekHint(peek != null, Modifier.align(Alignment.TopCenter))
             // The tapped crash report. After a delete, the list is read again.
             openCrash?.let { c ->
                 CrashSheet(
