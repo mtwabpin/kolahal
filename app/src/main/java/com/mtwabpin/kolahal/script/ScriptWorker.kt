@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -224,7 +224,7 @@ internal object ScriptRun {
         host.formRun = formRun
         val pageRun = script != null && inputData.getBoolean(ScriptWorker.KEY_PAGE, false)
         // With its page switched off ([PluginParts]), page.show returns false and the plugin writes to the log.
-        // The run still ends as one that could open its page, so a page left loading closes.
+        // The run still ends as one that could open its page, so a page left loading shows what it wrote.
         // Its switch shows only when its code has a page ([ScriptMeta.hasPage]). So a plugin that hides the call opens none.
         host.pages = pageRun && script?.pageOn == true && ScriptMeta.parse(code).hasPage
         val engine = ScriptEngine.forLang(lang)
@@ -308,7 +308,12 @@ internal object ScriptRun {
                 failed,
                 switchOff
             )
-            if (pageRun) PluginPages.ended(ctx, name, args, host.pageJson, widgetId)
+            // A run that showed no page hands over what it wrote, so the page that waited for it says so.
+            if (pageRun) {
+                val json = host.pageJson
+                val said = if (json == null) PluginPages.said(host.said(), failed) else emptyList()
+                PluginPages.ended(ctx, name, args, json, widgetId, said)
+            }
         }
         // The sheet's answer: an error that ended the run, else what form.error said last.
         if (formRun && answer != null) {

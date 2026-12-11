@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
@@ -191,6 +192,55 @@ class PluginPageTest {
                 compose.onAllNodesWithText("Owner plugin · Keys").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue("the page keeps its own title", compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    /**
+     * A page still loading whose run ends without a page shows what the run wrote to the log, and
+     * stays open. Try again runs the plugin again, as a tap on the page does, and that run fills it.
+     */
+    @Test
+    fun aRunWithoutAPageSaysWhatItWroteAndTryAgainRunsIt() {
+        script(
+            "ppfail",
+            """
+            -- @command
+            -- @page
+            if event and event.name == "page" then
+              page.show{ title = "News", cards = { { kind = "stat", title = "Stories", value = 3 } } }
+            else
+              log("Couldn't fetch the news", "HTTP 503")
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppfail")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page says what the run wrote", 30_000) {
+                compose.onAllNodesWithText("Couldn't fetch the news", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(PAGE_FAILURE_TAG).assertIsDisplayed()
+            compose.onNodeWithText("HTTP 503", useUnmergedTree = true).assertIsDisplayed()
+            stays("the page stays open") { vm.screen.value == Screen.PLUGIN_PAGE }
+
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("Try again fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
+    /** A run that ends in an error shows the error's line on the page still loading. */
+    @Test
+    fun aRunThatFailsShowsItsErrorOnThePage() {
+        script("ppboom", "-- @command\n-- @page\nerror('the feed has moved')")
+        home { vm ->
+            vm.runCommand("gui ppboom")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page shows the error", 30_000) {
+                compose.onAllNodesWithText("ppboom: the feed has moved", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
         }
     }
 

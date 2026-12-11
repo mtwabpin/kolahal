@@ -3834,9 +3834,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   run another plugin started write to the log too. On a timer or an event `page.show` is an error.
 - A tap on a page's button, or on a card, a row or a button inside a card that has `args`, runs the
   plugin again with them, and `event.name` is `"page"`. If that run calls `page.show`, the page
-  changes in place; if not, it stays as it was. Back leaves the page, and a run still going on
-  doesn't open it again. A run whose plugin or **Page** switch was turned off while it ran opens no
-  page. A `form` opens its sheet over the page first, as on a card.
+  changes in place; if not, it stays as it was, and a message at the bottom says the first line the
+  run wrote to the log. Back leaves the page, and a run still going on doesn't open it again. A
+  run whose plugin or **Page** switch was turned off while it ran opens no page. A `form` opens its
+  sheet over the page first, as on a card.
 - The page keeps nothing of its own: keep what it needs in `args` (up to 200 characters) and in
   [`store`](#storegetkey--storesetkey-value).
 - A page that a widget's tap or menu opened belongs to that widget: the runs its taps start have
@@ -3845,6 +3846,11 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   first widget's.
 - A widget's tap with `page = "plugin"` opens the page at once, loading, so the tap answers before
   the run ends ([Taps](#taps)).
+- A page still loading whose run ends without `page.show` shows what that run wrote to the log in
+  place of the loading mark: its error, or the first lines it logged, or "Nothing to show". It stays
+  open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap
+  on the page does (`event.name` is `"page"`). So a plugin whose fetch fails can `log` why, or end
+  in an error, and the page says it.
 - A page comes up by itself only over home, or in the place of its own page. A run that ends after
   you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
   line in the log says the page is ready. A tap on it runs `gui <plugin>`, which shows that page as

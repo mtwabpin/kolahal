@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -252,5 +252,42 @@ class RunLogTest {
         set(n, "late")
         log.flush()
         assertEquals(listOf("a"), texts)
+    }
+
+    /**
+     * What a page the run was to fill shows when it ends without one: its first lines as last set, a
+     * script's line with its body under it, an error's first line, before and after a flush.
+     */
+    @Test
+    fun theFirstLinesAreKeptForAPage() {
+        val n = log.add(LogKind.SCRIPT, "Couldn't fetch", LogContext.of(LogContext.BODY to "HTTP 503"))
+        log.add(LogKind.ERROR, "refused\nAdd @uses x", LogContext(base))
+        log.flush()
+        set(n, "Couldn't fetch the news")
+        repeat(6) { line("row $it") }
+        assertEquals(
+            listOf("Couldn't fetch the news", "refused", "row 0", "row 1", "row 2"),
+            log.said(),
+        )
+        assertEquals(PluginPages.SAID_LINES, log.said().size)
+        // set() above dropped the body, as a line.set without one does.
+        assertEquals("Couldn't fetch the news", log.said().first())
+    }
+
+    /** A script line's body comes under its title. */
+    @Test
+    fun aLinesBodyComesUnderIt() {
+        log.add(LogKind.SCRIPT, "Couldn't fetch", LogContext.of(LogContext.BODY to "HTTP 503"))
+        assertEquals(listOf("Couldn't fetch\nHTTP 503"), log.said())
+    }
+
+    /** The error that ended the run always has its place, after the run's own lines, by its first line. */
+    @Test
+    fun theRunsErrorIsSaidLast() {
+        val lines = (1..9).map { "line $it" }
+        assertEquals(lines.take(4) + "hn: bad value", PluginPages.said(lines, "hn: bad value\nTap to edit line 12"))
+        assertEquals(lines.take(5), PluginPages.said(lines, null))
+        assertEquals(listOf("x".repeat(PluginPages.SAID_CHARS)), PluginPages.said(emptyList(), "x".repeat(400)))
+        assertEquals(emptyList<String>(), PluginPages.said(emptyList(), null))
     }
 }

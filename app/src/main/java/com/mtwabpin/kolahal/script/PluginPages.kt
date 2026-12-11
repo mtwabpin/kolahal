@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,6 +16,15 @@ object PluginPages {
     /** The extra of [ended]'s message: the id of the widget whose options the run had, "" for the first. */
     const val EXTRA_INSTANCE = "instance"
 
+    /** The extra of [ended]'s message from a run that showed no page: what it wrote to the log ([said]). */
+    const val EXTRA_SAID = "said"
+
+    /** How many of a run's lines a page that it left without one shows ([said]). */
+    const val SAID_LINES = 5
+
+    /** How long each of those lines may be, in characters. */
+    const val SAID_CHARS = 300
+
     /**
      * The `event` of a run that a tap on the page starts. [label] is the tapped thing's, when it has one.
      * [widget] is the id of the widget whose tap opened the page ([com.mtwabpin.kolahal.widgets.WidgetRef.id]):
@@ -30,11 +39,23 @@ object PluginPages {
     }
 
     /**
-     * Tells the main process that [script]'s run with [args] ended, with the page it showed ([json])
-     * or none. [widget] is the id of the widget the run was for: its page's taps are for that widget
-     * too. Sent within the app only. It never throws: the run's own end is on its way out.
+     * What a run that ended without a page wrote to the log, for the page that waited for it: the
+     * first of its own [lines] ([RunLog.said]), then the first line of the [error] that ended it, if
+     * one did. At most [SAID_LINES] of them, each cut to [SAID_CHARS]; the error always has its place.
      */
-    fun ended(context: Context, script: String, args: List<String>, json: String?, widget: String = "") {
+    fun said(lines: List<String>, error: String?): List<String> {
+        val failed = error?.lineSequence()?.firstOrNull { it.isNotBlank() }
+        return (lines.take(if (failed != null) SAID_LINES - 1 else SAID_LINES) + listOfNotNull(failed))
+            .map { it.take(SAID_CHARS) }
+    }
+
+    /**
+     * Tells the main process that [script]'s run with [args] ended, with the page it showed ([json])
+     * or none, and then with what it wrote to the log ([said]). [widget] is the id of the widget the
+     * run was for: its page's taps are for that widget too. Sent within the app only. It never
+     * throws: the run's own end is on its way out.
+     */
+    fun ended(context: Context, script: String, args: List<String>, json: String?, widget: String = "", said: List<String> = emptyList()) {
         runCatching {
             context.sendBroadcast(
                 Intent(HostApi.ACTION_PAGE).setPackage(context.packageName)
@@ -42,6 +63,7 @@ object PluginPages {
                     .putExtra(HostApi.EXTRA_ARGS, args.joinToString(" "))
                     .putExtra(EXTRA_INSTANCE, widget)
                     .apply { if (json != null) putExtra(HostApi.EXTRA_PAGE, json) }
+                    .apply { if (json == null && said.isNotEmpty()) putStringArrayListExtra(EXTRA_SAID, ArrayList(said)) }
             )
         }
     }

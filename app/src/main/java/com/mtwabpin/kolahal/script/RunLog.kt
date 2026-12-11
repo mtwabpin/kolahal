@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.StyledText
 
 /**
  * The lines one run logs, on their way to the log ([HostApi] keeps one for the run).
@@ -12,6 +13,7 @@ import com.mtwabpin.kolahal.data.LogRepository
  * - A run has limits: [HostApi.MAX_LINES_PER_RUN] lines and [HostApi.MAX_CHARS_PER_RUN] characters.
  *   Past them, the rest are dropped with one note.
  * - A script can change a line it logged (`line.set`, [set]), while it waits here and after it is written.
+ * - It keeps the words of its first lines, for a page the run was to fill and didn't ([said]).
  *
  * [add], [set] and [flush] share one lock, so a line can't be written while it is being changed.
  * There is no Android here: [write] and [change] reach the log, and a JVM test passes its own.
@@ -57,6 +59,12 @@ internal class RunLog(
     /** The lines this run logged with `log` or `md.log`, in order. A script's line handle is its number here, from 1. */
     private val runLines = ArrayList<RunLine>()
 
+    /**
+     * The first [PluginPages.SAID_LINES] lines this run logged, of any kind, as last set: what a
+     * plugin's page shows when the run ends without one ([said]).
+     */
+    private val first = ArrayList<Pair<LogKind, RunLine>>()
+
     /** The line in [runLines] that each entry of [pending] is, if any. */
     private val pendingLines = ArrayList<RunLine?>()
 
@@ -76,12 +84,9 @@ internal class RunLog(
                 return 0
             }
             pending += LogRepository.Pending(kind, text, source, ctx, now())
-            val line = if (kind == LogKind.SCRIPT) RunLine(
-                pending.size - 1,
-                size,
-                text,
-                ctx
-            ).also { runLines += it } else null
+            val made = RunLine(pending.size - 1, size, text, ctx)
+            if (first.size < PluginPages.SAID_LINES) first += kind to made
+            val line = made.takeIf { kind == LogKind.SCRIPT }?.also { runLines += it }
             pendingLines += line
             val number = if (line != null) runLines.size else 0
             if (pending.size >= 50 || now() - lastFlush > 300) flushLocked()
@@ -114,6 +119,19 @@ internal class RunLog(
 
     /** Writes buffered lines, and the changes to lines already written. The worker calls this when the run ends (success or failure). */
     fun flush() = synchronized(pending) { flushLocked() }
+
+    /**
+     * The words of the run's first lines, as plain text, for a page the run was to fill and didn't
+     * ([PluginPages.said]): a script's line with its body under it, an error (`console.error`, a call
+     * that was refused) as its first line.
+     */
+    fun said(): List<String> = synchronized(pending) {
+        first.map { (kind, line) ->
+            val title = StyledText.plain(line.text)
+            if (kind == LogKind.SCRIPT) listOfNotNull(title, line.ctx.body?.let(StyledText::plain)).joinToString("\n")
+            else title.lineSequence().first()
+        }
+    }
 
     /** [flush], when something waits to be written. Without anything it costs nothing. */
     fun flushWaiting() = synchronized(pending) {

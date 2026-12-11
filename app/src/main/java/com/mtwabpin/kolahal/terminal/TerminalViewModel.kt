@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -575,6 +575,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     intent.getStringExtra(HostApi.EXTRA_ARGS).orEmpty(),
                     intent.getStringExtra(HostApi.EXTRA_PAGE),
                     intent.getStringExtra(PluginPages.EXTRA_INSTANCE).orEmpty(),
+                    intent.getStringArrayListExtra(PluginPages.EXTRA_SAID).orEmpty(),
                 )
                 return
             }
@@ -1690,6 +1691,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
         override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
+
+        // The run already wrote the line to the log: the page only shows it.
+        override fun say(text: String) = show(text)
     })
 
     override fun openPluginPage(script: String, args: String) = pluginPages.open(script, args)
@@ -1699,6 +1703,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** A tap on the plugin page of [state]: a button, a card or a row ([PluginPageRuns.tap]). */
     fun pluginPageTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.tap(state, tap)
+
+    /** Try again on the plugin page of [state], whose run ended without a page ([PluginPageRuns.again]). */
+    fun pluginPageAgain(state: PluginPageState) = pluginPages.again(state)
 
     /** Back on the plugin page of [state] ([PluginPageRuns.left]). */
     fun leavePluginPage(state: PluginPageState?) {

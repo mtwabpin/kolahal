@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -30,6 +33,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +55,8 @@ import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.forms.FormHost
+import com.mtwabpin.kolahal.ui.home.lastShown
+import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -68,6 +75,9 @@ internal fun pageButtonTag(index: Int) = "plugin-page-button-$index"
 /** The test tag of the loading indicator of a plugin page whose first run is on. */
 internal const val PAGE_LOADING_TAG = "plugin-page-loading"
 
+/** The test tag of what a plugin page shows in place of the loading mark when its run showed no page. */
+internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
+
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
@@ -82,9 +92,12 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
  *   one width. One with a form opens its sheet over the page ([FormHost]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
- * - The loading indicator cross-fades into the cards. A run that changes the page in place
- *   cross-fades each card, the title and the buttons that changed; a card that comes or goes fades,
- *   and the others slide to their places. What didn't change stays still.
+ * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
+ *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
+ *   page with its cards, a snackbar says its first line (the pages' window's notices).
+ * - The loading indicator cross-fades into the cards, or into what the run wrote. A run that
+ *   changes the page in place cross-fades each card, the title and the buttons that changed; a card
+ *   that comes or goes fades, and the others slide to their places. What didn't change stays still.
  * - Back leaves the page, and a run it waits for doesn't open it again ([TerminalViewModel.leavePluginPage]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -97,8 +110,18 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
     BackHandler(enabled = !LocalFirstPage.current || state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
+    // What a run that ended without a page wrote, kept while it fades out after Try again.
+    val failure = state?.failure
+    val shownFailure = lastShown(failure)
+    val stage = when {
+        page != null -> PageStage.SHOWN
+        failure != null -> PageStage.FAILED
+        else -> PageStage.LOADING
+    }
     GuiTheme {
         val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        // A run that ends without a page says its first line here, as the pages' window says its notices.
+        val snackbar = rememberNoticeSnackbar(vm)
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
@@ -108,19 +131,30 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
                 )
             },
-            bottomBar = { page?.buttons?.takeIf { it.isNotEmpty() }?.let { PageButtons(it, onTap) } },
+            bottomBar = {
+                when {
+                    page != null -> page.buttons.takeIf { it.isNotEmpty() }?.let { PageButtons(it, onTap) }
+                    // Try again sits where the page's buttons go, within reach of a thumb.
+                    failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
+                    else -> Unit
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Box(Modifier.fillMaxSize()) {
-                Crossfade(page != null, animationSpec = fade, label = "loaded") { loaded ->
+                Crossfade(stage, animationSpec = fade, label = "loaded") { shown ->
                     Box(Modifier.fillMaxSize()) {
-                        // The indicator stays while it fades out over the cards coming in.
-                        if (!loaded) {
-                            if (state?.busy == true || page != null) LoadingIndicator(
+                        when (shown) {
+                            // The indicator stays while it fades out over the cards, or the run's lines, coming in.
+                            PageStage.LOADING -> if (state?.busy == true || page != null || failure != null) LoadingIndicator(
                                 Modifier
                                     .align(Alignment.Center)
                                     .testTag(PAGE_LOADING_TAG)
                             )
-                        } else if (state != null && page != null) PageCards(state, page.cards, padding, onTap)
+
+                            PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
+                            PageStage.SHOWN -> if (state != null && page != null) PageCards(state, page.cards, padding, onTap)
+                        }
                     }
                 }
                 AnimatedVisibility(
@@ -192,6 +226,56 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
                             onClick = tap?.let { t -> { onTap(t) } },
                             onClickLabel = tap?.label,
                             onTap = onTap,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What a plugin page shows in its middle: its first run loading, what a run wrote when it showed no page, or the cards. */
+private enum class PageStage { LOADING, FAILED, SHOWN }
+
+/** The button that runs again what a page's run that showed no page ran ([TerminalViewModel.pluginPageAgain]). */
+private val TRY_AGAIN = WidgetSpec.Button(label = "Try again", tap = WidgetTap(label = "Try again"), icon = "refresh")
+
+/**
+ * What the run a loading page waited for wrote to the log when it ended without a page ([lines],
+ * [PluginPageState.failure]), between the bars' [padding]: each line's first line, and what is
+ * under it muted, as the log draws them; "Nothing to show" when it wrote nothing. In the middle of the
+ * page, as a page with nothing to list says so; it scrolls when it is longer than the room.
+ */
+@Composable
+private fun PageFailure(lines: List<String>, padding: PaddingValues) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .testTag(PAGE_FAILURE_TAG),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            lines.ifEmpty { listOf(WidgetWords.NOTHING) }.forEach { line ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        line.substringBefore('\n'),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    line.substringAfter('\n', "").takeIf { it.isNotBlank() }?.let { under ->
+                        Text(
+                            under,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }

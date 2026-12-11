@@ -957,7 +957,9 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    process ([[src:script/PluginPages.kt::fun ended][PluginPages.ended]], a broadcast within the app).
 4. *Main process.* The view model's receiver hands it to [[src:terminal/PluginPageRuns.kt::fun ended(][PluginPageRuns.ended]], which
    decides: the plugin page that shows changes in place, a new one opens, or a line in the log says
-   the page is ready and opens it with a tap. A run that showed no page closes one still loading.
+   the page is ready and opens it with a tap. A run that showed no page hands over the first lines it
+   wrote (=PluginPages.said=): a page still loading shows them with Try again, one with its cards says
+   the first in a snackbar.
 5. *On screen.* =Navigation.openPluginPage= keeps the page (=pluginPage=) and opens
    =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]],
    with =WidgetCard= for its cards. A tap on a button, card or row goes to =PluginPageRuns.tap=,

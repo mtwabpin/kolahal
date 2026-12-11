@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -277,6 +277,9 @@ class HostApi(
 
     /** Writes buffered lines, and the changes to lines already written. The worker calls this when the run ends (success or failure). */
     fun flush() = runLog.flush()
+
+    /** The words of this run's first lines ([RunLog.said]), for a page the run was to fill and didn't. */
+    internal fun said(): List<String> = runLog.said()
 
     /**
      * `log(title, body?, ctx?)`: a bold title line, with [body] (any number of lines) muted under it.

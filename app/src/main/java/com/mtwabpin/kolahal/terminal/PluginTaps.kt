@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,25 +15,23 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 internal object PluginTaps {
     /**
      * The plugin [name] when it is there and on. Otherwise the log says why, with the command that
-     * helps as what Copy gives, and it returns null. Reads the database: not on the main thread.
+     * helps as what Copy gives, [refused] gets the line's first line (a plugin's page shows it), and
+     * it returns null. Reads the database: not on the main thread.
      */
-    fun startable(scripts: ScriptRepository, logs: LogRepository, name: String): Script? {
+    fun startable(scripts: ScriptRepository, logs: LogRepository, name: String, refused: (String) -> Unit = {}): Script? {
         val s = scripts.byName(name)
-        when {
-            s == null -> logs.add(
-                LogKind.ERROR,
-                "No plugin named '$name'\n'plugin ls' lists them",
-                ctx = LogContext.of(LogContext.COPY to "plugin ls"),
-            )
-
-            !s.enabled -> logs.add(
+        val (kind, text, ctx) = when {
+            s == null -> Triple(LogKind.ERROR, "No plugin named '$name'\n'plugin ls' lists them", LogContext.of(LogContext.COPY to "plugin ls"))
+            !s.enabled -> Triple(
                 LogKind.INFO,
                 "$name is off\n'plugin on $name' turns it on",
-                ctx = LogContext.of(LogContext.COMMAND to "plugin on $name", LogContext.COPY to "plugin on $name"),
+                LogContext.of(LogContext.COMMAND to "plugin on $name", LogContext.COPY to "plugin on $name"),
             )
 
             else -> return s
         }
+        logs.add(kind, text, ctx = ctx)
+        refused(text.substringBefore('\n'))
         return null
     }
 }

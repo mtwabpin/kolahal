@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,23 +7,11 @@ import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What the main process does with a plugin's page ([PluginPageRuns]), in the parts that are pure. */
 class PluginPageRunsTest {
-    private val navigation = Navigation(object : Navigation.Host {
-        override fun clearNotice() = Unit
-        override fun clearPeek() = Unit
-        override fun refreshSetup() = Unit
-        override fun refreshScripts() = Unit
-        override fun loadSharedScripts() = Unit
-        override fun hasSharedSources() = true
-    })
-
-    private fun loading(script: String) = PluginPageState(script, "", page = null, busy = true)
-
     /** [PageEnds.decide], where each fact has the value of the common case unless a test sets it. */
     private fun decide(
         page: Boolean = true,
@@ -33,9 +21,10 @@ class PluginPageRunsTest {
         waiting: Boolean = false,
         pagesInFront: Boolean = false,
         onScreen: Boolean = true,
+        said: Boolean = false,
     ) = PageEnds.decide(
         page = page, left = left, own = own, loading = loading, waiting = waiting,
-        pagesInFront = pagesInFront, onScreen = onScreen,
+        pagesInFront = pagesInFront, onScreen = onScreen, said = said,
     )
 
     /** A clock for [PageWaits], in milliseconds, that a test moves. */
@@ -73,16 +62,24 @@ class PluginPageRunsTest {
         assertEquals(PageEnds.Action.LINE, decide(pagesInFront = true, onScreen = false))
     }
 
-    /** A run that showed no page closes its plugin's loading page, in front or behind home; a page with content stays. */
+    /**
+     * A run that showed no page speaks on its own page: a loading one, in front or behind home, shows
+     * what the run wrote, with Try again, and stays; one with its cards in front keeps them and says the
+     * first line. Elsewhere it changes nothing: the log has what it wrote.
+     */
     @Test
-    fun aRunWithNoPageClosesItsLoadingPage() {
-        assertEquals(PageEnds.Action.CLOSE, decide(page = false, own = true, loading = true, pagesInFront = true))
-        assertEquals(PageEnds.Action.CLOSE, decide(page = false, own = true, loading = true))
+    fun aRunWithNoPageSaysWhatItWrote() {
+        assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true))
+        assertEquals(PageEnds.Action.FAIL, decide(page = false, own = true, loading = true, said = true))
+        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, pagesInFront = true, said = true))
+        // A run that wrote nothing leaves a page with its cards as it was; one behind home isn't showing.
         assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, said = true))
         // Another run the loading page waits for may still fill it.
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, loading = true, waiting = true))
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false))
-        assertEquals(PageEnds.Action.NOTHING, decide(page = false, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, loading = true, waiting = true, said = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, said = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, pagesInFront = true, said = true))
     }
 
     /** A run whose page was left with Back changes nothing, wherever the person is now. */
@@ -130,31 +127,6 @@ class PluginPageRunsTest {
         assertEquals(0, waits.count("weather"))
     }
 
-    /** A loading page behind home leaves the pages' stack, and what is in front (Arrange widgets) stays. */
-    @Test
-    fun aLoadingPageBehindHomeGoesAndWhatIsInFrontStays() {
-        navigation.openPluginPage(loading("weather"))
-        navigation.homeToLog()
-        navigation.openScreen(Screen.WIDGETS)
-        navigation.dropPluginPage()
-        assertEquals(Screen.WIDGETS, navigation.screen.value)
-        assertEquals(Navigation.Window.HOME, navigation.front.value)
-        assertNull(navigation.page.value)
-        assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
-    }
-
-    /** A loading page in front closes as Back closes it; a page that isn't a plugin's stays. */
-    @Test
-    fun aLoadingPageInFrontClosesAsBackDoes() {
-        navigation.openScreen(Screen.SETTINGS)
-        navigation.dropPluginPage()
-        assertEquals(Screen.SETTINGS, navigation.screen.value)
-        navigation.openPluginPage(loading("weather"))
-        assertEquals(Screen.PLUGIN_PAGE, navigation.screen.value)
-        navigation.dropPluginPage()
-        assertEquals(Screen.SETTINGS, navigation.screen.value)
-        assertEquals(ScreenMove.BACK, navigation.move)
-    }
     /**
      * The "is ready" line runs `gui <plugin>` alone, whatever the args of the run that showed the
      * page: they are the plugin's own text, and `&&` or `|` in them must not become commands.
