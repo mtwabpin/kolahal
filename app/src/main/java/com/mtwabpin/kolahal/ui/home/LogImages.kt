@@ -1,17 +1,21 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.util.LruCache
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -450,35 +455,44 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null)
             script = script,
         )
         val image = state?.getOrNull()
-        if (image == null) {
-            Text(
-                if (state == null) "Loading image…" else "Image unavailable",
-                style = Term.text.copy(color = Term.dim),
-            )
-        } else {
-            var w = min(widthPx.toFloat(), image.width * 2f)
-            var h = w * image.height / image.width
-            if (h > maxHeightPx) {
-                w *= maxHeightPx / h
-                h = maxHeightPx
-            }
-            // Dark lines with nothing behind them, on a dark log (or light ones on a light log): on a backdrop.
-            val backdrop = pictureBackdrop(LogImages.inkOf(url), Term.bg)
-            with(density) {
-                Image(
-                    image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(w.toDp(), h.toDp())
-                        .then(
-                            if (backdrop == null) Modifier
-                            else Modifier
-                                .background(backdrop, RoundedCornerShape(8.dp))
-                                .padding(6.dp)
-                                .testTag("picture-backdrop"),
-                        ),
+        // A picture ready at once (from the cache) shows at once. One that loads grows from its note to its size
+        // and fades in.
+        val motion = MaterialTheme.motionScheme
+        val atOnce = remember(url) { image != null }
+        val fade = remember(url) { Animatable(if (atOnce) 1f else 0f) }
+        if (image != null) LaunchedEffect(url) { fade.animateTo(1f, motion.defaultEffectsSpec()) }
+        Box(if (atOnce) Modifier else Modifier.animateContentSize(motion.defaultSpatialSpec())) {
+            if (image == null) {
+                Text(
+                    if (state == null) "Loading image…" else "Image unavailable",
+                    style = Term.text.copy(color = Term.dim),
                 )
+            } else {
+                var w = min(widthPx.toFloat(), image.width * 2f)
+                var h = w * image.height / image.width
+                if (h > maxHeightPx) {
+                    w *= maxHeightPx / h
+                    h = maxHeightPx
+                }
+                // Dark lines with nothing behind them, on a dark log (or light ones on a light log): on a backdrop.
+                val backdrop = pictureBackdrop(LogImages.inkOf(url), Term.bg)
+                with(density) {
+                    Image(
+                        image,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = fade.value }
+                            .size(w.toDp(), h.toDp())
+                            .then(
+                                if (backdrop == null) Modifier
+                                else Modifier
+                                    .background(backdrop, RoundedCornerShape(8.dp))
+                                    .padding(6.dp)
+                                    .testTag("picture-backdrop"),
+                            ),
+                    )
+                }
             }
         }
     }
