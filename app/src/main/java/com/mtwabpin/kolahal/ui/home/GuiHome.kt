@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -258,9 +258,11 @@ internal fun GuiHome(
             onCommand = calls.onHeaderCommand,
             onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
         ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
-        // What's playing and the pinned status lines, shown in turns.
+        // What's playing and the pinned status lines, shown in turns. The line expands when the first item comes
+        // and shrinks away when the last goes, as it does for a search.
+        val pinned = pinnedItems(nowPlaying, pinnedLines).isNotEmpty()
         androidx.compose.animation.AnimatedVisibility(
-            visible = !searching,
+            visible = !searching && pinned,
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(),
         ) {

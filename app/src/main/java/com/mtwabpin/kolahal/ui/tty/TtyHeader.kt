@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -68,6 +68,8 @@ import com.mtwabpin.kolahal.terminal.tty.filledCells
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
+import com.mtwabpin.kolahal.ui.home.lastPinned
+import com.mtwabpin.kolahal.ui.home.pinnedItems
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
 import com.mtwabpin.kolahal.ui.home.showsSeconds
@@ -265,7 +267,6 @@ internal fun TtyPinned(
     screenReader: Boolean = rememberScreenReader(),
 ) {
     val frame = LocalTtyFrame.current ?: return
-    val (now, _) = rememberNow()
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
     val density = LocalDensity.current
@@ -283,10 +284,8 @@ internal fun TtyPinned(
             }
         }
     }
-    val items = buildList {
-        nowPlaying?.takeIf { it.showInHeader(now.time) }?.let { add(PinnedItem.Media(it)) }
-        lines.forEach { add(PinnedItem.Script(it)) }
-    }
+    // While the rows shrink away after the last item went, they keep showing that item.
+    val items = lastPinned(pinnedItems(nowPlaying, lines))
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }

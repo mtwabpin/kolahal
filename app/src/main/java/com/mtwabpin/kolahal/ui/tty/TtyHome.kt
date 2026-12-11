@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.home.HeldNotice
 import com.mtwabpin.kolahal.ui.home.HomeCalls
 import com.mtwabpin.kolahal.ui.home.HomeState
 import com.mtwabpin.kolahal.ui.home.LogArea
+import com.mtwabpin.kolahal.ui.home.pinnedItems
 import com.mtwabpin.kolahal.ui.home.rememberNoticeRoom
 import com.mtwabpin.kolahal.ui.home.pinchToZoomFont
 import com.mtwabpin.kolahal.ui.home.swipeDownOnStillLog
@@ -200,9 +201,11 @@ internal fun TtyHome(
                 onCommand = calls.onHeaderCommand,
                 onSwipeDown = { calls.onGesture(Keys.GESTURE_SWIPE_DOWN) },
             ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
-            // What's playing and the pinned status lines; hidden while typing, so the suggestions have the room.
+            // What's playing and the pinned status lines; hidden while typing, so the suggestions have the room. The rows
+            // expand when the first item comes and shrink when the last goes, as they do when typing starts and stops.
+            val pinned = pinnedItems(nowPlaying, pinnedLines).isNotEmpty()
             AnimatedVisibility(
-                visible = !searching,
+                visible = !searching && pinned,
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {

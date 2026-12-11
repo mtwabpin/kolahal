@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -79,6 +79,35 @@ internal sealed interface PinnedItem {
 }
 
 /**
+ * What the pinned header shows: what is playing, then the pinned status lines. `now` updates every
+ * minute, so a paused media session leaves after 30 minutes.
+ */
+@Composable
+internal fun pinnedItems(nowPlaying: NowPlaying?, lines: List<StatusLine>): List<PinnedItem> {
+    val (now, _) = rememberNow()
+    return buildList {
+        nowPlaying?.takeIf { it.showInHeader(now.time) }?.let { add(PinnedItem.Media(it)) }
+        lines.forEach { add(PinnedItem.Script(it)) }
+    }
+}
+
+/**
+ * [items], or while there are none, the last items there were. Home shrinks the line away when its
+ * last item goes, and the line shows that item until it is gone.
+ */
+@Composable
+internal fun lastPinned(items: List<PinnedItem>): List<PinnedItem> {
+    val last = remember { LastPinned() }
+    if (items.isNotEmpty()) last.items = items
+    return items.ifEmpty { last.items }
+}
+
+/** Holds [lastPinned]'s items between compositions. It is not state: a change to it redraws nothing. */
+private class LastPinned {
+    var items: List<PinnedItem> = emptyList()
+}
+
+/**
  * A pinned line, from the top:
  * - [PINNED_TOP] of space,
  * - the text row ([pinnedRow]),
@@ -108,7 +137,8 @@ internal fun pinnedRow(): Dp =
  *   focus would be replaced. The dots show then whatever `header.pinned-dots` says, so the next item
  *   is one double-tap away.
  * - Changed text updates in place.
- * - With nothing to show, it takes no space.
+ * - With nothing to show, it takes no space. Home shows it only while there is something
+ *   ([pinnedItems]), so it expands when the first item comes and shrinks when the last goes.
  * - While it is on screen, it calls [onRefresh] every second to run lines that ask to run again.
  */
 @Composable
@@ -127,8 +157,6 @@ internal fun PinnedHeader(
     /** Whether a screen reader (touch exploration) is on. Then the items stay until the dots are tapped. */
     screenReader: Boolean = rememberScreenReader(),
 ) {
-    // `now` updates every minute, so a paused media session leaves the header after 30 minutes.
-    val (now, _) = rememberNow()
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
     val barAbove = remember(version) { config[Keys.HEADER_PINNED_BAR_ABOVE].dp }
@@ -147,10 +175,8 @@ internal fun PinnedHeader(
         }
     }
 
-    val items = buildList {
-        nowPlaying?.takeIf { it.showInHeader(now.time) }?.let { add(PinnedItem.Media(it)) }
-        lines.forEach { add(PinnedItem.Script(it)) }
-    }
+    // While the line shrinks away after its last item went, it keeps showing that item.
+    val items = lastPinned(pinnedItems(nowPlaying, lines))
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }
