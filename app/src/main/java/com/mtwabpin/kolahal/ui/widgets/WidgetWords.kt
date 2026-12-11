@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -117,10 +117,11 @@ internal object WidgetWords {
     /**
      * A chart's series in words, for a screen reader, each by its label: "This week: 7 values, from
      * 4300 to 9100, the latest 8210; Last week: 7 values, from 5100 to 9600, the latest 7700". Every
-     * series, whatever the size draws of them. Null for a chart of one.
+     * series, whatever the size draws of them. With names and words, each point is said by them
+     * ([ChartPoints.summary]). Null for a chart of one.
      */
     fun seriesSummary(spec: WidgetSpec.Chart): String? =
-        spec.series.takeIf { it.isNotEmpty() }?.joinToString("; ") { "${it.label}: ${chartSummary(it.points)}" }
+        spec.series.takeIf { it.isNotEmpty() }?.joinToString("; ") { "${it.label}: ${ChartPoints.summary(spec, it.points, it.texts)}" }
 
     /**
      * A chart's goal and marks in words, for a screen reader: "Budget 1500; marked: Rent, point 5;
@@ -420,9 +421,10 @@ internal object WidgetWords {
                         spec.summary
                             ?: ChartPoints.emptyWords(spec)
                             ?: seriesSummary(spec)
-                            ?: if (spec.style == "dots") dotsSummary(spec.points) else chartSummary(
-                                spec.points
-                            )
+                            ?: if (spec.style == "dots") dotsSummary(spec.points)
+                            // Each point by its words and its name, where the plugin gave them.
+                            else if (ChartPoints.hasWords(spec)) ChartPoints.summary(spec, spec.points, spec.texts)
+                            else chartSummary(spec.points)
                     )
                     // The goal and the marks, as every size says them: a small card leaves them out.
                     if (spec.summary == null) add(marksSummary(spec))

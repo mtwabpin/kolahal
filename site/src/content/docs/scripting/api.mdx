@@ -1881,18 +1881,21 @@ widget.show({
 | `min`, `max` | numbers | The scale. Without them, it comes from the points; bars start at 0. `min` must be below `max`. |
 | `value` | text or a number, up to 40 | The headline over the chart. |
 | `label` | text, up to 60 | What the headline is. |
-| `labels` | a list of two texts, up to 16 each | Words for the first and the last point: `Mon`, `Today`. |
+| `labels` | a list of texts, up to 16 each | Two: words for the first and the last point, `Mon` and `Today`. Or a name for each point, the oldest first (with `series`, for each point of the longest), cut with the points to the last 60: a card writes the first and the last under the plot, and a screen reader hears each point it says by its name. A list of another length keeps its first two. A name for each point needs Kolahal 0.5.38. |
+| `texts` | a list of texts, up to 16 each | Each point's value in words, the oldest first, such as `3h 41m` or `12°`, one for each point (another number is an error), cut with the points to the last 60. A screen reader says the points in these words. With `series`, each series has its own `texts`, and the chart none. Needs Kolahal 0.5.38. |
 | `summary` | text, up to 200 | What a screen reader says for the chart. |
 | `marks` | a list of up to 3 `{ at, label }` | Points to call out, such as a release day. `at` is the point's place in `points` as given, a whole number from 1; a mark on a point the 60-point cut dropped is left out. `label` is text, up to 12. On a line, a ring on the point; on bars, its bar in full color. A large card writes the labels at the plot's top, with a hairline down to a line's ring; of two labels that would touch, the later one shows. A wide card has the rings without labels; a `1x1` card, **Bold**, **Shape** and `dots` leave marks out. Needs Kolahal 0.5.28. |
 | `goal` | `{ value, label }` | A level to reach or to stay under, such as a budget: a dashed line across the plot. `value` is a number, needed; the scale takes it in, so a line under the goal is drawn under it. `label` is text, up to 16, beside the line at the plot's end on a large card. A wide card, **Bold** and **Shape** draw the line without the label; a `1x1` card and `dots` leave it out. Needs Kolahal 0.5.28. |
-| `series` | a list of 2 or 3 `{ points, label, color }` | Lines or bars to compare, such as this week and last week, given in place of `points` (both is an error). Each `points` is as the chart's: the last 60 are kept. `label` is text, up to 16, and needed: the legend names each series. `color` is a role; without one, the first is in the card's color, the second in `link` and the third in `warn`. The second line is dashed and the third dotted, so they part without color too. All share one scale, and series of different lengths line up at their newest point, at the right. The first keeps the line's wash and its dot; bars stand in a group a point, each at most 12 dp, the latest group in full color. A 4x2 card has the legend at the end of the label's line, a 2x2 in the label's place; a wide card draws every series without a legend; a `1x1` card, **Bold** and **Shape** draw the first only. `marks` count the first series' points, and the scale takes in the goal and every series. `dots` takes no series: a dot a day holds one number. Needs Kolahal 0.5.28: an older one says `points` is needed, so give the plugin `@requires 0.5.28`. |
+| `series` | a list of 2 or 3 `{ points, label, color, texts }` | Lines or bars to compare, such as this week and last week, given in place of `points` (both is an error). Each `points` is as the chart's: the last 60 are kept. `label` is text, up to 16, and needed: the legend names each series. `color` is a role; without one, the first is in the card's color, the second in `link` and the third in `warn`. `texts` are the series' own, as the chart's are. The second line is dashed and the third dotted, so they part without color too. All share one scale, and series of different lengths line up at their newest point, at the right. The first keeps the line's wash and its dot; bars stand in a group a point, each at most 12 dp, the latest group in full color. A 4x2 card has the legend at the end of the label's line, a 2x2 in the label's place; a wide card draws every series without a legend; a `1x1` card, **Bold** and **Shape** draw the first only. `marks` count the first series' points, and the scale takes in the goal and every series. `dots` takes no series: a dot a day holds one number. Needs Kolahal 0.5.28: an older one says `points` is needed, so give the plugin `@requires 0.5.28`. |
 | `zones` | a list of up to 5 `{ from, color }` | Colors by value, as a gauge's zones: each dot or bar is in the color of its value's zone, the last whose `from` is at or below it. `from` is a number, each above the one before, and `color` is a role (`good`, `warn`, `bad`, …), never a color value: the theme colors it. A point below the first zone keeps the card's color. The latest bar is in full color and the others lighter, as without zones. `line` and `series` take no zones. Needs Kolahal 0.5.38. |
 | `last` | a day, `YYYY-MM-DD` | With `dots`: the day of the last point, such as the last day of a past month. Without it, the last point is the day the plugin last ran. Needs Kolahal 0.5.38. |
 | `empty` | text, up to 60 | The words in the plot's place while it has nothing to draw: fewer than 2 points for a line or bars, no point for `dots`, such as "The line starts tomorrow". A screen reader says them too. Without it, the plot draws what it has. Needs Kolahal 0.5.38. |
 
 Without a `summary`, a screen reader says the goal and the marks after the points: "Budget 1500;
 marked: Rent, point 5; Trip, point 15". With series it says each one by its label, also where the
-card draws the first only: "This week: 7 values, from 4300 to 9100, the latest 8210; Last week: …".
+card draws the first only: "This week: 7 values, from 4300 to 9100, the latest 8210; Last week: …". With
+`labels` for each point or `texts`, it says the lowest, the highest and the latest point by their
+words and names: "7 values, from 1h 36m (Sat) to 5h 12m (Thu), the latest 3h 41m (Sun)".
 
 With `style = "dots"`, each point is a day, and the last point is today, or the day `last` names.
 Needs Kolahal 0.5.16.
@@ -3172,7 +3175,8 @@ What a description keeps, and what it refuses.
 | `progress`: `stages` | 2 to 6 names | an error, as for fewer than 2 |
 | `progress`: `details` | one for each stage | the first ones are kept; without `stages`, an error |
 | `chart`: `points` | 60 numbers | the last 60 are kept: the newest |
-| `chart`: `labels` | 2 texts | the first 2 are kept |
+| `chart`: `labels` | 2 texts, or one for each point | another number keeps the first 2; one for each point is cut with the points |
+| `chart`: `texts` | one for each point | another number is an error; they are cut with the points |
 | `chart`: `marks` | 3 marks | the first 3 are kept |
 | `chart`: `series` | 2 or 3 series | an error, as for 1; each keeps its last 60 points |
 | `chart`: `zones` | 5 zones | the first 5 are kept |
@@ -3204,7 +3208,7 @@ writes: `label = "unlocks today"` shows "Unlocks today". This goes for the `labe
 `lead`, of a `progress` bar, of a button and of a switch, the names of `stages` and their
 `details`, each `caption`, `footer`, a row's and a side's `detail`, `empty`, `reached` and a
 chart's `labels`, and for the labels of [`fmt.stats`](#big-numbers) in the log. Every other text stays as written, such as titles, `note`, `badge`, `text`,
-`trailing`, `where`, values and units (a stat's `target`, a button's or a switch's `value`), a
+`trailing`, `where`, values and units (a stat's `target`, a button's or a switch's `value`, a chart's `texts`), a
 clock's place names and a tap's `label`.
 
 A label also stays as written when:

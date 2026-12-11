@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -319,18 +319,23 @@ sealed interface WidgetSpec {
      * One of a [Chart]'s [Chart.series]: a line or a set of bars of its own, on the chart's one
      * scale. [label] names it in the legend. [color] is its role; null for the default, which the
      * card's color decides (ChartLines.roles).
+     * [texts] are its points' values in words, one for each, as a chart's [Chart.texts]; empty: none.
      */
     data class ChartSeries(
         val points: List<Float>,
         val label: String,
         val color: StyledText.ColorRole? = null,
+        val texts: List<String> = emptyList(),
     )
 
     /**
      * Kind `chart`: numbers over time. [style] is `line`, `bars` or `dots`: a dot for each day, the
      * last point today, laid out as a calendar (DotCalendar). [labels] name the first and the last
-     * point; dots have the days of the week instead. [marks] call out up to 3 points, and [goal]
-     * draws a level the scale takes in. Dots have neither: they have no height scale.
+     * point, or each point: one for each slot (ChartPoints.named); dots have the days of the week
+     * instead. [texts] are the points' values in words, one for each point, such as "3h 41m": what a
+     * screen reader says of a point. With [series] each has its own ([ChartSeries.texts]), and these
+     * are empty. [marks] call out up to 3 points, and [goal] draws a level the scale takes in. Dots
+     * have neither: they have no height scale.
      * - [series]: 2 or 3 lines or bar groups on one scale, given in place of the points. Then
      *   [points] are the first series' points, so what draws one series (Bold, Shape, a 1×1 card)
      *   draws the first, and [marks] count its points. Dots have none. Empty: one series, [points].
@@ -357,6 +362,7 @@ sealed interface WidgetSpec {
         val series: List<ChartSeries> = emptyList(),
         val zones: List<GaugeZone> = emptyList(),
         val last: String? = null,
+        val texts: List<String> = emptyList(),
         val empty: String? = null,
     ) : WidgetSpec
 

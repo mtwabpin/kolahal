@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -66,7 +66,7 @@ object WidgetParser {
 
     const val MAX_BAR_LABEL = 40
 
-    /** One of a chart's two `labels`, under its first and its last point. */
+    /** A chart's `labels`, one under a point, and its `texts`, a point's value in words. */
     const val MAX_POINT_LABEL = 16
 
     /** A chart keeps its first [MAX_MARKS] marks. A mark's label has [MAX_MARK_LABEL] characters, a goal's [MAX_GOAL_LABEL]. */
@@ -899,6 +899,8 @@ object WidgetParser {
      * - `last`: dots only, the day of the last dot ([lastDay]).
      * - `empty`: up to [MAX_LABEL], the words the card shows in the plot's place while it has
      *   nothing to draw, as a list's `empty`.
+     * - `labels`: two, or one for each point ([chartLabels]). `texts`: a point's value in words, one
+     *   for each point, or with series one for each point of its own series ([pointTexts]).
      */
     private fun chart(t: Table, base: WidgetBase): WidgetSpec.Chart {
         val style = t.choice("style", CHART_STYLES) ?: "line"
@@ -934,19 +936,53 @@ object WidgetParser {
             max = max,
             value = t.text("value", MAX_VALUE),
             label = t.label("label", MAX_LABEL),
-            labels = t.texts("labels", 2, MAX_POINT_LABEL).map(StyledText::capitalized),
+            labels = chartLabels(t, given = series?.maxOf { it.first.size } ?: all.size, kept = series?.maxOf { it.second.points.size } ?: points.size),
             summary = t.text("summary", MAX_SUMMARY),
             marks = marks,
             goal = goal,
             series = series?.map { it.second }.orEmpty(),
             zones = chartZones(t, style, series != null),
             last = lastDay(t, style),
+            texts = if (series == null) pointTexts(t, all.size) else noTexts(t),
             empty = t.label("empty", MAX_LABEL),
         )
     }
 
     /** The last [MAX_POINTS] of [all], a chart's or a series' `points` as given, each a finite number. */
     private fun chartPoints(t: Table, all: List<Any?>): List<Float> = all.takeLast(MAX_POINTS).map(t::point)
+
+    /**
+     * A chart's `labels`, each up to [MAX_POINT_LABEL], starting with a capital.
+     * - One for each of the [given] points of its longest series (of its points, without series):
+     *   a name for each point, cut with the points to the last [MAX_POINTS].
+     * - Any other number: the first two, under the first and the last point. A longer list keeps
+     *   its first two, as it always did.
+     * A stored chart has one for each of its [kept] points, or two.
+     */
+    private fun chartLabels(t: Table, given: Int, kept: Int): List<String> {
+        val raw = t.list("labels", "texts") ?: return emptyList()
+        val each = raw.size == (if (t.stored) kept else given)
+        return t.textsOf("labels", if (each) raw.takeLast(MAX_POINTS) else raw.take(2), MAX_POINT_LABEL)
+            .map(StyledText::capitalized)
+    }
+
+    /**
+     * The `texts` of a chart's points or of one series' ([t]): each point's value in words, as
+     * written, up to [MAX_POINT_LABEL] each. One for each of its [given] points as given, cut with them
+     * to the last [MAX_POINTS]; another number is an error, as the words would belong to other
+     * points. A stored one is read as it was written.
+     */
+    private fun pointTexts(t: Table, given: Int): List<String> {
+        val raw = t.list("texts", "texts") ?: return emptyList()
+        if (!t.stored && raw.size != given) t.fail("texts must have one text for each point: $given, not ${raw.size}")
+        return t.textsOf("texts", raw.takeLast(MAX_POINTS), MAX_POINT_LABEL)
+    }
+
+    /** A chart with series has no `texts` of its own: each series has its own, beside its points. */
+    private fun noTexts(t: Table): List<String> {
+        if (t.has("texts")) t.failOnShow("texts go in each series, beside its points")
+        return emptyList()
+    }
 
     /**
      * A chart's `series`, each with its points as given (for the marks, which count the first one's)
@@ -964,7 +1000,7 @@ object WidgetParser {
                 ?: s.fail("points is needed: a list of numbers, the oldest first")
             val label = s.label("label", MAX_SERIES_LABEL)
                 ?: s.fail("label is needed: a chart's series needs a label for the legend")
-            all to WidgetSpec.ChartSeries(chartPoints(s, all), label, s.color())
+            all to WidgetSpec.ChartSeries(chartPoints(s, all), label, s.color(), pointTexts(s, all.size))
         }
     }
 
@@ -1157,6 +1193,9 @@ object WidgetParser {
                 if (cell == null) "" else textOf("cell ${i + 1} of row $at", cell, max, styled = true)
             }
         }
+
+        /** [items], taken from the list [key], each as a text cut at [max]. An empty text stays, so the others keep their places. */
+        fun textsOf(key: String, items: List<Any?>, max: Int): List<String> = items.map { textOf(key, it, max) }
 
         /** A finite number. One stored must be finite as the float a card holds, and is read as that float. */
         fun number(key: String, what: String): Double? {

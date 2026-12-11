@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1367,7 +1367,8 @@ internal object ReferenceExamplesVariants {
         Widget(
             "chart-words", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
             lua = """
-            -- Minutes a day this week, Monday first.
+            -- Minutes a day this week, Monday first,
+            -- with a name and words for each day.
             -- Until there are two, the card says its
             -- empty words in the plot's place.
             widget.show{
@@ -1378,12 +1379,20 @@ internal object ReferenceExamplesVariants {
               min = 0,
               value = "3h 41m",
               label = "Today",
-              labels = { "Mon", "Sun" },
+              labels = {
+                "Mon", "Tue", "Wed", "Thu",
+                "Fri", "Sat", "Sun",
+              },
+              texts = {
+                "3h 12m", "4h 5m", "2h 11m", "5h 12m",
+                "3h 28m", "1h 36m", "3h 41m",
+              },
               empty = "The bars start tomorrow",
             }
             """,
             js = """
-            // Minutes a day this week, Monday first.
+            // Minutes a day this week, Monday first,
+            // with a name and words for each day.
             // Until there are two, the card says its
             // empty words in the plot's place.
             widget.show({
@@ -1394,11 +1403,18 @@ internal object ReferenceExamplesVariants {
               min: 0,
               value: "3h 41m",
               label: "Today",
-              labels: ["Mon", "Sun"],
+              labels: [
+                "Mon", "Tue", "Wed", "Thu",
+                "Fri", "Sat", "Sun",
+              ],
+              texts: [
+                "3h 12m", "4h 5m", "2h 11m", "5h 12m",
+                "3h 28m", "1h 36m", "3h 41m",
+              ],
               empty: "The bars start tomorrow",
             });
             """,
-            of = "chart", variant = "Empty words",
+            of = "chart", variant = "Names and words",
         ) { _, _ ->
             WidgetSpec.Chart(
                 WidgetBase(title = "Screen time"),
@@ -1407,7 +1423,8 @@ internal object ReferenceExamplesVariants {
                 min = 0f,
                 value = "3h 41m",
                 label = "Today",
-                labels = listOf("Mon", "Sun"),
+                labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                texts = listOf("3h 12m", "4h 5m", "2h 11m", "5h 12m", "3h 28m", "1h 36m", "3h 41m"),
                 empty = "The bars start tomorrow",
             )
         },

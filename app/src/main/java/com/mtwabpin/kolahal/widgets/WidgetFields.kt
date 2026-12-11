@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -296,6 +296,7 @@ object WidgetFields {
             f("points", always = true) { it.points },
             f("label", "needed: the legend names it") { it.label },
             f("color") { it.color },
+            f("texts", "its points' values in words, one for each") { it.texts },
         )
     }
 
@@ -304,7 +305,8 @@ object WidgetFields {
             // With series, the points are the first one's: they are stored once, in it.
             f("points", always = true) { c -> c.points.takeIf { c.series.isEmpty() } },
             f("style", choices = listOf("line", "bars", "dots")) { it.style }, f("min") { it.min }, f("max") { it.max },
-            f("value") { it.value }, f("label") { it.label }, f("labels") { it.labels }, f("summary") { it.summary },
+            f("value") { it.value }, f("label") { it.label }, f("labels", "2, the first and the last point's; or one for each point") { it.labels },
+            f("texts", "each point's value in words, one for each; with series, in each") { it.texts }, f("summary") { it.summary },
             f("marks", "up to ${WidgetParser.MAX_MARKS} points called out; dots draw none", inner = MARK) { it.marks },
             f("goal", "a level the scale takes in, drawn dashed; dots draw none", inner = GOAL, many = false) { it.goal },
             f(

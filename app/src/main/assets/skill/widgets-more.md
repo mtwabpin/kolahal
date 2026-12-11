@@ -30,7 +30,7 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `text`: small has no `caption`; large shows the text bold.
 - `list`: as many rows as fit, then "+3 more". Under 200 dp wide (a 2x2 on most phones) `detail` is left out. Small and wide show only the `lead`, when there is one; large shows it over the rows.
 - `progress`: without `style` the space picks a ring or a bar. A wide ring has the title and `label` beside it; a large one has `label` under it. Stage `details` show at 4x2 and up.
-- `chart`: `labels` show on large only, with `value` large and `label`; so do `marks` and `goal` labels and a `series` legend (in `label`'s place at 2x2). Series share one scale; 1x1, Bold and Shape draw the first.
+- `chart`: `labels` show on large only, with `value` large and `label`; so do `marks` and `goal` labels and a `series` legend (in `label`'s place at 2x2). Series share one scale; 1x1, Bold and Shape draw the first. `labels` may name each point, one for each (of the longest series), and `texts` give each point's value in words, one for each (with `series`, in each series): a card writes the first and the last label, and a screen reader says the points by their words and names. `empty` shows in the plot's place while a line or bars have under 2 points, or dots none.
 - `countdown`: the `from` bar is left out on small, takes the label's place on wide, and is at the bottom with dates at its ends on large.
 - `buttons`: 2 fit at 2x1, 4 at 2x2 and 4x1, 8 at 4x2; a button is never under 48 dp, so later ones drop: put the most used first. A button's or switch's `value` is left out in icon-only and low cells.
 - `clock`: small, or one zone: one large time. Wide: zones side by side. Large: a row a zone.

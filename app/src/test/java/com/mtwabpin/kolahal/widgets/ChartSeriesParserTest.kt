@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 23:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -64,19 +64,19 @@ class ChartSeriesParserTest {
     @Test
     fun oneOrFourSeriesAreRefused() {
         assertEquals(
-            "widget: series must be a list of 2 or 3 { points, label, color }; this one has 1",
+            "widget: series must be a list of 2 or 3 { points, label, color, texts }; this one has 1",
             refused(mapOf("series" to listOf(thisWeek))),
         )
         assertEquals(
-            "widget: series must be a list of 2 or 3 { points, label, color }; this one has 4",
+            "widget: series must be a list of 2 or 3 { points, label, color, texts }; this one has 4",
             refused(mapOf("series" to listOf(thisWeek, lastWeek, thisWeek, lastWeek))),
         )
         assertEquals(
-            "widget: series must be a list of 2 or 3 { points, label, color }; this one has 0",
+            "widget: series must be a list of 2 or 3 { points, label, color, texts }; this one has 0",
             refused(mapOf("series" to emptyList<Any>())),
         )
         assertEquals(
-            "widget: series must be a list of 2 or 3 { points, label, color }, not 5",
+            "widget: series must be a list of 2 or 3 { points, label, color, texts }, not 5",
             refused(mapOf("series" to 5)),
         )
     }
@@ -111,7 +111,7 @@ class ChartSeriesParserTest {
         // A field a series doesn't have is named.
         assertTrue(
             refused(mapOf("series" to listOf(thisWeek, lastWeek + ("style" to "bars"))))!!
-                .startsWith("widget: item 2 of series: no field 'style'; use points, label, color"),
+                .startsWith("widget: item 2 of series: no field 'style'; use points, label, color, texts"),
         )
     }
 
