@@ -437,6 +437,17 @@ class LibraryScriptsTest {
     private val luaKeepsShown =
         "do local show = widget.show; widget = { show = function(d) store.set('_shown', json.encode(d)); return show(d) end } end\n"
 
+    /**
+     * [jsKeepsShown] for `page.show`. Pages are off here, so `page.show` checks the page with the
+     * real parser and returns false, and the plugin goes on to write to the log.
+     */
+    private val jsKeepsPage =
+        "const page = { show: (p) => { store.set('_page', JSON.stringify(p)); return globalThis.page.show(p); } };\n"
+
+    /** The cards the last run handed to `page.show`. */
+    private fun pageCards(): List<Map<*, *>> =
+        ((Json.parse(store.get("_page")!!) as Map<*, *>)["cards"] as List<*>).map { it as Map<*, *> }
+
     /** What the last run handed to `widget.show`, with every number as a double. Null when it handed nothing. It is forgotten once read. */
     private fun shown(): Any? = store.get("_shown")?.let {
         store.set("_shown", null)
@@ -1116,6 +1127,23 @@ class LibraryScriptsTest {
         assertEquals("ARS 2–1 CHE · 67'", status.get(name))
         assertEquals(true, store.get("match")?.contains("\"9\""))
         assertEquals(true, store.get("match.2")?.contains("\"10\""))
+    }
+
+    /** A day of 30 matches on Football's page: two lists of 12, and the second says how many more there are. */
+    @Test
+    fun footballDayListsTwentyFourMatchesAndHowManyMore() {
+        val matches = (1..30).joinToString(",") {
+            """{"id":"$it","name":"B$it at A$it","date":"2026-11-08T15:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[{"homeAway":"home","team":{"abbreviation":"A$it"}},{"homeAway":"away","team":{"abbreviation":"B$it"}}]}]}"""
+        }
+        run(
+            "football.js",
+            "match 20261108",
+            event = mapOf("name" to "action"),
+            before = standIns("""{"events":[$matches]}""") + jsKeepsPage,
+        )
+        val lists = pageCards().filter { it["kind"] == "list" }
+        assertEquals(listOf(12, 12), lists.map { (it["items"] as List<*>).size })
+        assertEquals(listOf(null, "+6 more"), lists.map { it["footer"] })
     }
 
     /** Typed, the quote is on screen; the notification is for its daily time. */

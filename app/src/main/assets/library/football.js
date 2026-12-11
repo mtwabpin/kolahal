@@ -3,7 +3,7 @@
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @connects site.api.espn.com
 // @author Kolahal
-// @version 2.4
+// @version 2.5
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -19,15 +19,14 @@
 // notice.
 //
 // On its timer it looks in the league option for a live match of the team option and keeps its
-// score as its status line, the minutes played as the bar. Pin it (`script pin football`) and the
-// score shows at the top of home, fetched again every refresh seconds while home shows it (from
-// Kolahal 0.4.14; older ones show the line in the header, updated on the timer). Once the match
-// ends, its result stays two hours. `football Arsenal` shows Arsenal's match in the league and
+// score as its status line, the minutes played as the bar. Pin it (`plugin pin football`) and the
+// score shows at the top of home, fetched again every refresh seconds while home shows it. Once the
+// match ends, its result stays two hours. `football Arsenal` shows Arsenal's match in the league and
 // follows it if it's on; `football live` lists the league's live matches.
 //
-// From Kolahal 0.4.16, `football live` shows as a table (fmt.table), a match with a tag for how it
-// stands (LIVE, FT, UPCOMING) and the minutes played as a bar; a typed command shows "Fetching
-// scores…" at once, which turns into the answer. An older Kolahal shows lines, as before.
+// `football live` shows as a table (fmt.table), a match with a tag for how it stands (LIVE, FT,
+// UPCOMING) and the minutes played as a bar; a typed command shows "Fetching scores…" at once,
+// which turns into the answer.
 //
 // Its widget, once you placed it on the widgets page, is the match: a row for each team with its
 // initials and its score, the minute at the top (HT, FT), the last goal, and possession as a thin
@@ -38,17 +37,18 @@
 // Its page (a tap on the card, or gui football) shows the league's day: the
 // followed match large, as on the card, and every match of the day under it, each with its score
 // or kick-off time in the phone's time; a tap on one puts it on top. Its buttons go to the day
-// before and after, and Refresh fetches the day again. The page asks for the scores once, as a
-// typed command does, and each day button asks for that day's once, a tap at a time
-// (scoreboard?dates=). `gui football match Arsenal 20261213` opens it at a team and a day. Pages
-// are in Lab (Plugin pages on Settings' Lab page); without them the tap lists the live matches in
-// the log. A typed command writes to the log: `football match` with a day writes it as a table.
+// before and after, and Refresh fetches the day again. Its lists hold the first 24 matches, and say
+// how many more there are. The page asks for the scores once, as a typed command does, and each day
+// button asks for that day's once, a tap at a time (scoreboard?dates=). `gui football match Arsenal
+// 20261213` opens it at a team and a day. Pages are in Lab (Plugin pages on Settings' Lab page);
+// without them the tap lists the live matches in the log. A typed command writes to the log:
+// `football match` with a day writes it as a table.
 
 const league = (options.league || "eng.1").trim();
 const BOARD = `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league)}/scoreboard`;
 const RESULT_HOURS = 2;
 // A second or later widget (event.instance is "2", "3"…) can have options of its own, so it follows
-// its own match, kept under a key of its own, and leaves the status line to the script's own options.
+// its own match, kept under a key of its own, and leaves the status line to the plugin's own options.
 const slot = event && event.instance ? `.${event.instance}` : "";
 const MATCH = "match" + slot;
 
@@ -65,6 +65,9 @@ async function matches() {
 
 const sides = (event) => (event.competitions && event.competitions[0] && event.competitions[0].competitors) || [];
 const state = (event) => (event.status && event.status.type && event.status.type.state) || "";
+// The match's two sides, home first, and a side's abbreviation ("ARS").
+const homeAway = (e) => ["home", "away"].map((h) => sides(e).find((c) => c.homeAway === h) || {});
+const abbrOf = (c) => (c.team && c.team.abbreviation) || "?";
 
 // How well a team named [name] plays in the match, by its name, short name or abbreviation:
 // 2 for the exact name, 1 for a longer name that starts with it ("Manchester" for "Manchester
@@ -92,11 +95,10 @@ function matchesOf(list, name) {
 
 // "ARS 2–1 CHE · 67'", home first; "HT" or "FT" when it's that.
 function line(event) {
-  const [home, away] = ["home", "away"].map((h) => sides(event).find((c) => c.homeAway === h) || {});
-  const abbr = (c) => (c.team && c.team.abbreviation) || "?";
+  const [home, away] = homeAway(event);
   const type = (event.status && event.status.type) || {};
   const clock = state(event) === "in" && type.shortDetail !== "HT" ? event.status.displayClock : type.shortDetail;
-  return `${abbr(home)} ${home.score ?? ""}–${away.score ?? ""} ${abbr(away)}` + (clock ? ` · ${clock}` : "");
+  return `${abbrOf(home)} ${home.score ?? ""}–${away.score ?? ""} ${abbrOf(away)}` + (clock ? ` · ${clock}` : "");
 }
 
 // Minutes played out of 90, 0 to 1; extra time stays full.
@@ -104,9 +106,6 @@ function progress(event) {
   const m = ((event.status && event.status.displayClock) || "").match(/^(\d+)/);
   return m ? Math.min(1, Number(m[1]) / 90) : null;
 }
-
-// An older Kolahal has no widgets: there the script only keeps its status line.
-const hasWidget = typeof widget !== "undefined";
 
 // A tap on its widget opens its page of the day's matches. Without pages, it lists the league's live
 // matches in the log.
@@ -174,7 +173,7 @@ function scorers(event, c) {
 // thin bar under the rows ("58%"). While it's on, the widgets page asks again every [every] seconds
 // while it shows the card.
 function card(event, live, every) {
-  const [home, away] = ["home", "away"].map((h) => sides(event).find((c) => c.homeAway === h) || {});
+  const [home, away] = homeAway(event);
   const type = (event.status && event.status.type) || {};
   const clock = state(event) === "post" ? "FT"
     : type.shortDetail === "HT" ? "HT"
@@ -217,13 +216,13 @@ function showMatch(event) {
   const every = Math.max(10, Number(options.refresh) || 30);
   if (!slot && live) status(line(event), p == null ? { refresh: every } : { progress: p, refresh: every });
   else if (!slot) status(line(event));
-  if (hasWidget) widget.show(card(event, live, every));
+  widget.show(card(event, live, every));
 }
 
 // No match to follow: no status line, and its widget says so, as one big value.
 function showNone() {
   if (!slot) status(null);
-  if (hasWidget) widget.show({ kind: "stat", icon: "ball", value: "–", label: `No live match in ${league}`, tap: TAP, staleAfter: 900 });
+  widget.show({ kind: "stat", icon: "ball", value: "–", label: `No live match in ${league}`, tap: TAP, staleAfter: 900 });
 }
 
 // The followed match ({ league, id, ended }).
@@ -309,8 +308,6 @@ const hm = (iso) => {
   const d = new Date(iso);
   return isNaN(d) ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const abbrOf = (c) => (c.team && c.team.abbreviation) || "?";
-const homeAway = (e) => ["home", "away"].map((h) => sides(e).find((c) => c.homeAway === h) || {});
 
 // The match to show large: [team]'s (live first), else the followed one, else the team option's,
 // else the first live one, else the first.
@@ -334,7 +331,8 @@ function focus(all, team) {
 
 // The page of a day: the match in focus as a versus card, as the widget draws it (before kick-off,
 // the time as its badge), and every match of the day, live ones in the accent color, each a tap
-// that puts it on top. Buttons: the day before, Refresh and the day after. [day] is the day asked for, or null for ESPN's matchday.
+// that puts it on top, 12 to a list and 24 at most, and how many more where there are. Buttons: the
+// day before, Refresh and the day after. [day] is the day asked for, or null for ESPN's matchday.
 // Returns false where no page opens.
 function showDay(data, team, day) {
   const all = data.events || [];
@@ -354,7 +352,7 @@ function showDay(data, team, day) {
     }
     cards.push({ ...d, size: "4x2" });
   }
-  const rows = all.slice(0, 12).map((e) => {
+  const rows = all.slice(0, 24).map((e) => {
     const [home, away] = homeAway(e);
     const type = (e.status && e.status.type) || {};
     const st = state(e);
@@ -371,7 +369,9 @@ function showDay(data, team, day) {
     if (st === "in") row.color = "accent";
     return row;
   });
-  cards.push({ kind: "list", size: "4x4", items: rows, empty: "No matches this day" });
+  cards.push({ kind: "list", size: "4x4", items: rows.slice(0, 12), empty: "No matches this day" });
+  if (rows.length > 12) cards.push({ kind: "list", size: "4x4", items: rows.slice(12) });
+  if (all.length > rows.length) cards[cards.length - 1].footer = `+${all.length - rows.length} more`;
   const name = (data.leagues && data.leagues[0] && (data.leagues[0].name || data.leagues[0].abbreviation)) || league;
   const date = dateOf(shown);
   const label = (d) => `${DAYS[d.getDay()]} ${d.getDate()}`;
@@ -401,7 +401,6 @@ function logDay(all, day) {
     const when = st === "pre" ? hm(e.date) : st === "post" ? "FT" : type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "";
     return [abbrOf(home), st === "pre" ? "v" : `${home.score ?? ""}–${away.score ?? ""}`, abbrOf(away), when];
   });
-  if (typeof fmt.table !== "function") return logs(rows.map((r) => r.join(" ")));
   log(title, fmt.table(rows, { align: "rllr" }));
 }
 
@@ -427,12 +426,9 @@ if (/^match\b/i.test(words)) {
   words = team || "live";
 }
 
-// From Kolahal 0.4.16: a tag for how the match stands, a bar for the minutes played, and "Fetching
-// scores…" at once, which turns into the answer in place (log returns the line). An older Kolahal
-// has no fmt.bar, and gets lines as before.
-const rich = typeof fmt.bar === "function";
-const pending = rich ? log(fmt.color("muted", "Fetching scores…")) : null;
-const show = (...a) => (pending ? pending.set(...a) : log(...a));
+// "Fetching scores…" at once, which turns into the answer in place (log returns the line).
+const pending = log(fmt.color("muted", "Fetching scores…"));
+const show = (...a) => pending.set(...a);
 
 let all;
 try {
@@ -444,15 +440,12 @@ try {
 if (words.toLowerCase() === "live") {
   const live = all.filter((e) => state(e) === "in");
   if (!live.length) return show(fmt.color("muted", `No live matches in ${league}`), "plugin set football league <code> picks another league");
-  if (typeof fmt.table !== "function") return logs(live.map(line));
-  // One row a match: home, the score, away and the clock. Tables need Kolahal 0.4.16; an older one
-  // gets the lines above.
+  // One row a match: home, the score, away and the clock.
   const rows = live.map((e) => {
-    const [home, away] = ["home", "away"].map((h) => sides(e).find((c) => c.homeAway === h) || {});
-    const abbr = (c) => (c.team && c.team.abbreviation) || "?";
+    const [home, away] = homeAway(e);
     const type = (e.status && e.status.type) || {};
     const clock = type.shortDetail !== "HT" ? (e.status && e.status.displayClock) || "" : "HT";
-    return [abbr(home), `${home.score ?? ""}–${away.score ?? ""}`, abbr(away), clock];
+    return [abbrOf(home), `${home.score ?? ""}–${away.score ?? ""}`, abbrOf(away), clock];
   });
   return show(`${live.length} live in ${league}`, fmt.table(rows, { align: "rllr" }));
 }
@@ -463,20 +456,19 @@ const theirs = matchesOf(all, words);
 const found = theirs.find((e) => state(e) === "in") || theirs[0];
 if (!found) return show(fmt.color("muted", `No match for ${words} in ${league}`), "football live lists the live ones");
 const when = state(found) === "pre" ? `Starts ${new Date(found.date).toLocaleString()}` : "";
-const tag = rich ? { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "FT"), pre: fmt.tag("info", "UPCOMING") }[state(found)] : "";
-const p = rich && state(found) === "in" ? progress(found) : null;
+const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "FT"), pre: fmt.tag("info", "UPCOMING") }[state(found)];
+const p = state(found) === "in" ? progress(found) : null;
 const bar = p == null ? "" : fmt.bars([["Minute", p, (found.status && found.status.displayClock) || ""]], { max: 1, color: "good" });
-// From Kolahal 0.5.0, once it has started: the match by its teams' names as the title, then big
-// numbers: the score large, with the teams under it, and the minute (HT, or FT at the end) beside it.
-const [home, away] = ["home", "away"].map((h) => sides(found).find((c) => c.homeAway === h) || {});
-const shortOf = (c) => (c.team && c.team.abbreviation) || "?";
-const nameOf = (c) => (c.team && c.team.displayName) || shortOf(c);
-if (typeof fmt.stats === "function" && (state(found) === "in" || state(found) === "post")) {
+// Once it has started: the match by its teams' names as the title, then big numbers: the score
+// large, with the teams under it, and the minute (HT, or FT at the end) beside it.
+const [home, away] = homeAway(found);
+const nameOf = (c) => (c.team && c.team.displayName) || abbrOf(c);
+if (state(found) === "in" || state(found) === "post") {
   const type = (found.status && found.status.type) || {};
   const clock = state(found) === "post" ? ["FT", "full time"]
     : type.shortDetail === "HT" ? ["HT", "half time"]
     : [(found.status && found.status.displayClock) || "", "minute"];
-  const numbers = fmt.stats([[`${home.score ?? ""}–${away.score ?? ""}`, `${shortOf(home)} v ${shortOf(away)}`], clock]);
+  const numbers = fmt.stats([[`${home.score ?? ""}–${away.score ?? ""}`, `${abbrOf(home)} v ${abbrOf(away)}`], clock]);
   show([tag, `${nameOf(home)} v ${nameOf(away)}`].filter(Boolean).join(" "), [numbers, bar].filter(Boolean).join("\n"));
 } else {
   show([tag, line(found)].filter(Boolean).join(" "), [[found.name, when].filter(Boolean).join(" · "), bar].filter(Boolean).join("\n"));
