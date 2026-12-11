@@ -216,7 +216,7 @@ class WidgetActions internal constructor(
         /**
          * Runs [command] as if you had typed it and pressed Enter, as a gesture runs the command you
          * set for it, and turns home to the log. So it may be a sensitive command. Only for a command
-         * that you chose yourself (a Shortcuts button), or a fixed one of Kolahal's own (`todo`).
+         * that you chose yourself (a Shortcuts button), or a fixed one of Kolahal's own (`reminders`, `agenda`).
          */
         fun runTyped(command: String)
 

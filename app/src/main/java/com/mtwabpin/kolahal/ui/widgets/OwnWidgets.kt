@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -473,8 +473,9 @@ internal fun OwnWidget(id: String, height: Dp, actions: WidgetCardActions?, own:
  * - A tap on the card sends [cardTap] to [WidgetCardActions.own], and a tap on a row sends the row's
  *   own words. [onRowTap] sees a row's words first.
  * - [cardTaps] false: the card takes no tap of its own, so a tap that misses a row or a button does
- *   nothing and the page stays. With [listOpens], "+3 more" and the list's name send [cardTap]
- *   instead ([LocalListOpen]). The long-press still arranges the widgets.
+ *   nothing and the page stays. The long-press still arranges the widgets.
+ * - [listOpens]: "+3 more" and the list's name send [cardTap] too ([LocalListOpen]), with or
+ *   without [cardTaps]. The Todos card has both on.
  * - While the page is in view, and each time home comes back to it, the card says so
  *   ([WidgetCardActions.ownShown]), so that old data is read again. With [againMs] it says so
  *   again that often while the card can be seen ([cardSeen]): for data that changes with no sign, as a calendar does.

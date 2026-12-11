@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -186,7 +186,8 @@ class ShaderSafety(private val store: Store) {
     /**
      * As [recover], for the shaders that an earlier process was drawing behind widgets pages ([Mark.PAGE]) when it
      * ended. They are kept from the pages ([pageBarred]) until their file changes or the user turns a shader on
-     * ([turnedOn]), also after another shader trips. The caller trips each, which keeps it from home too.
+     * ([turnedOn]), also after another shader trips. The caller trips each; only the last one tripped is
+     * kept from home too ([tripped] holds one id).
      */
     @Synchronized
     fun pageRecover(exit: Exit): List<String> {

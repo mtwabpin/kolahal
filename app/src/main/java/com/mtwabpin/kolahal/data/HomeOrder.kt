@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -19,7 +19,7 @@ sealed interface HomeEntry {
         override val id = "log"
     }
 
-    /** The widgets page at [index] of the pages (from 0). Its id comes from its location, so it survives a rename and the removal of a page before it. */
+    /** The widgets page at [index] of the pages (from 0). Its id comes from its location, so it survives a rename and the removal of a page before it, except page 2 when page 1 is removed: it takes page 1's ([WidgetPages.withoutPage]). */
     data class Widgets(val index: Int, val page: WidgetPage) : HomeEntry {
         override val id get() = HomeOrder.idOf(page.location)
     }

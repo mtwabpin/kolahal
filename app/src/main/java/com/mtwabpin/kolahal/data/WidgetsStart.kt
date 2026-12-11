@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -10,7 +10,9 @@ import com.mtwabpin.kolahal.widgets.WidgetPages
  * `widgets.start`: the widgets page home opens on, or none. Pure, so it can be unit tested.
  * - It is stored as the page's id in `home.pages` ([HomeOrder.idOf]): `widgets` for page 1,
  *   `widgets:3` for a later one. The id stays with the page when it is renamed, moved in Page order,
- *   or when a page before it is removed, so home keeps opening on the same page.
+ *   or when a page before it is removed, so home keeps opening on the same page. When page 1 is
+ *   removed, page 2 takes its id ([WidgetPages.withoutPage]) and the setting follows it
+ *   ([com.mtwabpin.kolahal.widgets.WidgetHost.removePage]).
  * - It is typed as the page's number or name ([typed]): `config widgets.start 2`.
  * - A page that is gone gives page 1 ([index]).
  */
