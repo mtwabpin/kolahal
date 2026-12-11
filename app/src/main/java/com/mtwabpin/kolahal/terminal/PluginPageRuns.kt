@@ -90,7 +90,7 @@ class PluginPageRuns(
     /**
      * Opens [script]'s page, loading, and runs it with [args] so that it may fill the page; with no
      * [args], with its `@page` line's words. A plugin that isn't there or is off gets the line a
-     * widget's tap gives, and no page.
+     * widget's tap gives ([PluginTaps.startable]), and its loading page closes.
      * - With no [args], a page that is ready ([ready]) shows as it is, with no run: this is what a tap
      *   on its "is ready" line runs.
      * - `gui` calls it from the commands' thread: it moves to the main thread, where the pages' state
@@ -246,27 +246,9 @@ class PluginPageRuns(
      * runs with its `@page` line's words, as `gui <plugin>` does.
      */
     private fun run(script: String, args: String, event: Map<String, Any?>?, pageLine: Boolean = false) = host.io {
-        val s = scripts.byName(script)
-        when {
-            s == null -> {
-                logs.add(LogKind.ERROR, "No plugin named '$script'\n'plugin ls' lists them", ctx = LogContext.of(LogContext.COPY to "plugin ls"))
-                notRun(script)
-            }
-
-            !s.enabled -> {
-                logs.add(
-                    LogKind.INFO,
-                    "$script is off\n'plugin on $script' turns it on",
-                    ctx = LogContext.of(LogContext.COMMAND to "plugin on $script", LogContext.COPY to "plugin on $script"),
-                )
-                notRun(script)
-            }
-
-            else -> {
-                val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
-                ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true)
-            }
-        }
+        val s = PluginTaps.startable(scripts, logs, script) ?: return@io notRun(script)
+        val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
+        ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true)
     }
 
     /** Nothing ran for [script]: its page stops loading, as after a run that showed none. */

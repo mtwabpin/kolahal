@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
 import com.mtwabpin.kolahal.control.LastPlayer
-import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -241,8 +240,9 @@ class WidgetActions internal constructor(
          * widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
          * widget too. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
          * switched off ([WidgetScript.pageOn]): the run then writes to the log. Returns whether the page opened.
+         * Nothing runs here: the tap starts the run.
          */
-        fun openPluginPage(script: String, args: String, widget: String): Boolean = false
+        fun showPluginPageLoading(script: String, args: String, widget: String): Boolean
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -276,32 +276,18 @@ class WidgetActions internal constructor(
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
                 // The plugin's page opens at once, loading; the run fills it. Where no page can open, the
                 // run writes to the log, so home turns to it, as for `page = "log"`.
-                if (turnsToLog(tap) { host.openPluginPage(script, args, ref.id) }) host.showLog()
+                if (turnsToLog(tap) { host.showPluginPageLoading(script, args, ref.id) }) host.showLog()
                 taps.runOrWait("widget:$widget:$args") {
                     host.io {
-                        val s = scripts.byName(script)
-                        when {
-                            s == null -> logs.add(
-                                LogKind.ERROR,
-                                "No plugin named '$script'\n'plugin ls' lists them",
-                                ctx = LogContext.of(LogContext.COPY to "plugin ls"),
-                            )
-
-                            !s.enabled -> logs.add(
-                                LogKind.INFO,
-                                "$script is off\n'plugin on $script' turns it on",
-                                ctx = LogContext.of(LogContext.COMMAND to "plugin on $script", LogContext.COPY to "plugin on $script")
-                            )
-
-                            else -> ScriptScheduler.runNow(
-                                context,
-                                s,
-                                words(args),
-                                event(tap.label, ref.id),
-                                // The widgets page is GUI in both styles, so its taps may open the plugin's page.
-                                page = true,
-                            )
-                        }
+                        val s = PluginTaps.startable(scripts, logs, script) ?: return@io
+                        ScriptScheduler.runNow(
+                            context,
+                            s,
+                            words(args),
+                            event(tap.label, ref.id),
+                            // The widgets page is GUI in both styles, so its taps may open the plugin's page.
+                            page = true,
+                        )
                     }
                 }
             }

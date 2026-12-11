@@ -1107,20 +1107,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         }
         if (!itemTaps.allow("action:${entry.id}")) return
         io {
-            val script = scripts.byName(name) ?: return@io run {
-                logs.add(
-                    LogKind.ERROR,
-                    "No plugin named '$name'\n'plugin ls' lists them",
-                    ctx = LogContext.of(LogContext.COPY to "plugin ls"),
-                )
-            }
-            if (!script.enabled) return@io run {
-                logs.add(
-                    LogKind.INFO,
-                    "$name is off\n'plugin on $name' turns it on",
-                    ctx = LogContext.of(LogContext.COMMAND to "plugin on $name", LogContext.COPY to "plugin on $name")
-                )
-            }
+            val script = PluginTaps.startable(scripts, logs, name) ?: return@io
             logs.update(
                 entry.id,
                 entry.text,
@@ -1503,7 +1490,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
             // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
-            override fun openPluginPage(script: String, args: String, widget: String): Boolean =
+            override fun showPluginPageLoading(script: String, args: String, widget: String): Boolean =
                 widgetScripts.value?.get(script)?.pageOn != false && pluginPages.loading(script, args, widget)
         })
 
