@@ -1,8 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:56]
+// LAST_UPDATED: [2026-12-11 Fri 19:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -16,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +46,9 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  *   window has ([SearchTopBar]). Back still calls [onBack]: the page closes its search there.
  * - The page makes room for the keyboard: the bars at the bottom sit on it. [content] gets the bars'
  *   padding, the bottom bar's too.
+ * - What comes and goes moves in the theme's quick motion: the bars at the bottom open upward and
+ *   close down ([openIn]), an open search and the top bar cross-fade, and the floating button grows
+ *   in and shrinks away. While one goes, it shows what it showed last.
  */
 @Composable
 internal fun CommandScreen(
@@ -59,6 +69,15 @@ internal fun CommandScreen(
     val bar = field != null || actions != null
     val fabInBar = bar && floatingActionButton != null && !fabFloats
     BackHandler(onBack = onBack)
+    val bottom = if (bar || bottomBar != null) {
+        BottomParts(bar, field, actions, if (fabInBar) floatingActionButton else null, bottomBar)
+    } else null
+    val floating = if (fabInBar) null else floatingActionButton
+    // What the bottom bars, the floating button and the search showed last, drawn while they go.
+    val kept = remember { Kept() }
+    if (bottom != null) kept.bottom = bottom
+    if (floating != null) kept.floating = floating
+    if (searchBar != null) kept.search = searchBar
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {
             // A medium bar kept collapsed, at a small bar's height, as the reference page's.
@@ -76,31 +95,64 @@ internal fun CommandScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
             topBar = {
-                if (searchBar != null) searchBar()
-                else if (large) LargeFlexibleTopAppBar(
-                    title = title,
-                    navigationIcon = { BackButton(onBack) },
-                    actions = titleActions,
-                    scrollBehavior = scroll,
-                ) else MediumFlexibleTopAppBar(
-                    title = title,
-                    navigationIcon = { BackButton(onBack) },
-                    actions = titleActions,
-                    scrollBehavior = scroll,
-                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                )
-            },
-            // A page with nothing at the bottom emits nothing there. An empty column would be a bar 0 dp
-            // tall, and the scaffold would then put the floating button, the snackbar and the content's
-            // end on the window's edge, under the navigation bar, instead of above it.
-            bottomBar = {
-                if (bar || bottomBar != null) Column {
-                    if (bar) PageBar(field = field, actions = actions, end = if (fabInBar) floatingActionButton else null)
-                    bottomBar?.invoke()
+                // Material's search pattern: the open search and the bar cross-fade in one place.
+                AnimatedContent(
+                    targetState = searchBar != null,
+                    transitionSpec = fadeSwap(),
+                    label = "top bar",
+                ) { searching ->
+                    if (searching) (searchBar ?: kept.search)?.invoke()
+                    else if (large) LargeFlexibleTopAppBar(
+                        title = title,
+                        navigationIcon = { BackButton(onBack) },
+                        actions = titleActions,
+                        scrollBehavior = scroll,
+                    ) else MediumFlexibleTopAppBar(
+                        title = title,
+                        navigationIcon = { BackButton(onBack) },
+                        actions = titleActions,
+                        scrollBehavior = scroll,
+                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                    )
                 }
             },
-            floatingActionButton = { if (!fabInBar) floatingActionButton?.invoke() },
+            // A page with nothing at the bottom emits nothing there once its bars have gone. An empty column
+            // would be a bar 0 dp tall, and the scaffold would then put the floating button, the snackbar and
+            // the content's end on the window's edge, under the navigation bar, instead of above it.
+            bottomBar = {
+                AnimatedVisibility(visible = bottom != null, enter = openIn(), exit = closeOut(), label = "bottom bars") {
+                    val shown = bottom ?: kept.bottom ?: return@AnimatedVisibility
+                    Column {
+                        if (shown.bar) PageBar(field = shown.field, actions = shown.actions, end = shown.end)
+                        shown.other?.invoke()
+                    }
+                }
+            },
+            floatingActionButton = {
+                AnimatedVisibility(
+                    visible = floating != null,
+                    enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    label = "floating button",
+                ) { (floating ?: kept.floating)?.invoke() }
+            },
             content = content,
         )
     }
+}
+
+/** What [CommandScreen]'s bottom bars show: the [PageBar] when there is a [bar], and the [other] controls. */
+private class BottomParts(
+    val bar: Boolean,
+    val field: (@Composable RowScope.() -> Unit)?,
+    val actions: (@Composable RowScope.() -> Unit)?,
+    val end: (@Composable () -> Unit)?,
+    val other: (@Composable () -> Unit)?,
+)
+
+/** The bottom bars, the floating button and the search a [CommandScreen] showed last. Read only while they go. */
+private class Kept {
+    var bottom: BottomParts? = null
+    var floating: (@Composable () -> Unit)? = null
+    var search: (@Composable () -> Unit)? = null
 }

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-04 Fri 12:55]
+// LAST_UPDATED: [2026-12-11 Fri 19:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,6 +32,9 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
  * navigation the page's color is behind the buttons, as under every list ([navigationBarScrim]), and
  * the bar ends above them; the gesture handle has the bar's color behind it. The page makes room for
  * the keyboard around it, so the bar sits on the keyboard while one is up.
+ *
+ * When the row turns into another, a field taking the place of actions or the reverse (an open
+ * search), the two cross-fade ([fadeSwap]). A change within the same kind of row shows at once.
  */
 @Composable
 internal fun PageBar(
@@ -41,21 +47,44 @@ internal fun PageBar(
         color = BottomAppBarDefaults.containerColor,
         modifier = modifier.fillMaxWidth().navigationBarScrim(),
     ) {
-        Row(
-            Modifier
+        // The kinds of row, and each one's parts as last given: the one going shows what it showed.
+        val kind = RowKind(field != null, actions != null)
+        val parts = remember { HashMap<RowKind, RowParts>() }
+        val now = RowParts(field, actions, end)
+        parts[kind] = now
+        AnimatedContent(
+            targetState = kind,
+            transitionSpec = fadeSwap(),
+            label = "page bar",
+            modifier = Modifier
                 .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .fillMaxWidth()
                 .testTag("page-bar"),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            field?.invoke(this)
-            actions?.invoke(this)
-            if (end != null) {
-                if (field == null) Spacer(Modifier.weight(1f))
-                end()
+        ) { shown ->
+            val row = if (shown == kind) now else parts[shown] ?: return@AnimatedContent
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                row.field?.invoke(this)
+                row.actions?.invoke(this)
+                if (row.end != null) {
+                    if (row.field == null) Spacer(Modifier.weight(1f))
+                    row.end.invoke()
+                }
             }
         }
     }
 }
+
+/** Which parts a [PageBar]'s row has: a field, actions. */
+private data class RowKind(val field: Boolean, val actions: Boolean)
+
+/** A [PageBar] row's parts. */
+private class RowParts(
+    val field: (@Composable RowScope.() -> Unit)?,
+    val actions: (@Composable RowScope.() -> Unit)?,
+    val end: (@Composable () -> Unit)?,
+)
