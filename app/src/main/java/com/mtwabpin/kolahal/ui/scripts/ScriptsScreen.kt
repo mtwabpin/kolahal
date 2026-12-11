@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -455,11 +456,13 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     onFilters = { filtering = true },
                     sort,
                 ) { sortName = it.name }
+                // The arrow turns as the cards open or close, as each card's own does.
+                val turn by animateFloatAsState(if (expandAll) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "details")
                 LabeledIconButton(
                     R.drawable.ic_expand_more,
                     if (expandAll) "Hide details" else "Show details",
                     onClick = { expandAll = !expandAll; flipped = emptyList() },
-                    iconModifier = Modifier.rotate(if (expandAll) 180f else 0f),
+                    iconModifier = Modifier.rotate(turn),
                 )
             },
             floatingActionButton = {

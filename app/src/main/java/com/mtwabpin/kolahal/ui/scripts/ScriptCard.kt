@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.text.format.DateUtils
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -162,10 +165,21 @@ internal fun ScriptCard(
         },
     )
     // Show on or off at a glance: an on script's card uses the theme color, an off script's card fades into the page.
+    // The colors change over the theme's effects motion as the switch slides, and the details arrow turns.
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val container by animateColorAsState(if (live) colors.primaryContainer else colors.surfaceContainerLow, effects, label = "card")
+    val dot by animateColorAsState(
+        if (!live) colors.outlineVariant else if (failed) colors.error else colors.primary,
+        effects,
+        label = "dot",
+    )
+    val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
+    val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "details")
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        color = if (live) colors.primaryContainer else colors.surfaceContainerLow,
+        color = container,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -178,14 +192,14 @@ internal fun ScriptCard(
                         Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (!live) colors.outlineVariant else if (failed) colors.error else colors.primary)
+                            .background(dot)
                     )
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
                         info.title ?: s.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (live) colors.onPrimaryContainer else colors.outline,
+                        color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -195,7 +209,7 @@ internal fun ScriptCard(
                         Text(
                             "${s.name}.${s.lang.ext}",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                            color = if (live) scriptColor(s.name) else colors.outline,
+                            color = fileColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -232,7 +246,7 @@ internal fun ScriptCard(
                     R.drawable.ic_expand_more,
                     if (expanded) "Hide details" else "Show details",
                     onClick = onExpand,
-                    iconModifier = Modifier.rotate(if (expanded) 180f else 0f),
+                    iconModifier = Modifier.rotate(turn),
                 )
                 Switch(checked = s.enabled, onCheckedChange = onEnabled, enabled = !ttyOnly)
             }
