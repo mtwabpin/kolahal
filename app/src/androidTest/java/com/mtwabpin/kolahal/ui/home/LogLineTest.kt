@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 00:55]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -52,6 +52,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.holdsFor
+import com.mtwabpin.kolahal.withAnimations
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.apps.ProfileKind
@@ -917,6 +918,46 @@ class LogLineTest {
         compose.runOnIdle { Term.foldLines = 0 }
         compose.onAllNodes(hasTestTag("fold-link"), useUnmergedTree = true).assertCountEquals(0)
         compose.runOnIdle { Term.foldLines = Keys.LOG_FOLD.default }
+    }
+
+    /** With Android's animations on, a folded line grows to its whole height when opened, and shrinks back when folded. */
+    @Test
+    fun aLongLineGrowsAsItOpensAndShrinksAsItFolds() = withAnimations {
+        val long = entry(
+            "Long",
+            LogKind.SCRIPT,
+            ctx = mapOf(LogContext.TITLE to "1", LogContext.BODY to (1..30).joinToString("\n") { "line $it" })
+        )
+        compose.runOnIdle { Term.foldLines = 8 }
+        try {
+            show { Line(row(long)) }
+            fun height(e: LogEntry) = bounds(e).let { it.bottom - it.top }
+            fun toggle(label: String) = compose.onNode(
+                hasText(label) and hasAnyAncestor(hasTestTag("line-${long.id}")),
+                useUnmergedTree = true
+            ).performClick()
+            compose.waitForIdle()
+            val folded = height(long)
+            compose.mainClock.autoAdvance = false
+            toggle("▾ 23 more lines")
+            repeat(4) { compose.mainClock.advanceTimeByFrame() }
+            val opening = height(long)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            val open = height(long)
+            assertTrue("on its way open: $folded < $opening < $open", opening > folded + 1.dp && opening < open - 1.dp)
+            compose.mainClock.autoAdvance = false
+            toggle("▴ Show less")
+            repeat(4) { compose.mainClock.advanceTimeByFrame() }
+            val folding = height(long)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertTrue("on its way folded: $folded < $folding < $open", folding > folded + 1.dp && folding < open - 1.dp)
+            assertEquals(folded.value, height(long).value, 1f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+            compose.runOnIdle { Term.foldLines = Keys.LOG_FOLD.default }
+        }
     }
 
     /** Bars in a body line up in columns; a screen reader hears each row's texts, or a lone bar as a percentage. */

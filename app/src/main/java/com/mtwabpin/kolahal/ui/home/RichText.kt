@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,8 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -392,16 +396,25 @@ internal fun Foldable(
     val line = with(density) {
         (style.lineHeight.takeIf { it.isSp } ?: (Term.fontSize * TEXT_LINE).sp).toPx()
     }
+    // A tap opens the line by growing it to its whole height, and folds it by shrinking it back: 0 folded, 1 open.
+    // It is where it should be at once when the line first shows.
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val openness = remember(id) { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) { openness.animateTo(if (open) 1f else 0f, spring) }
+    // While it folds, the whole line stays laid out, so it shrinks from where it was.
+    val folding by remember { derivedStateOf { openness.value > 0f } }
+    val whole = open || folding
     // Remembered, so a measure without a new content or a toggle recomposes nothing.
-    val shownContent: @Composable () -> Unit = remember(content, open) { { content(open) } }
+    val shownContent: @Composable () -> Unit = remember(content, whole) { { content(whole) } }
     SubcomposeLayout(Modifier.testTag("fold-$id")) { constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         // It is one layout (LogLine passes a Column).
         val body = subcompose(FoldSlot.BODY, shownContent).first().measure(loose)
         val limit = (line * lines).roundToInt()
-        val cut = if (open) 0 else cutLines
+        val cut = if (whole) 0 else cutLines
         val folds = cutLines > 0 || body.height > limit + line * FOLD_SLACK
-        val shown = if (folds && !open) minOf(limit, body.height) else body.height
+        val folded = if (folds) minOf(limit, body.height) else body.height
+        val shown = folded + ((body.height - folded) * openness.value.coerceIn(0f, 1f)).roundToInt()
         val hidden = ceil((body.height - limit) / line).toInt().coerceAtLeast(0) + cut
         val link = if (!folds) null else subcompose(FoldSlot.LINK) {
             FoldLink(
