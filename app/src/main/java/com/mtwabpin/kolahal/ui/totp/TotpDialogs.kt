@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
 import android.view.View
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +66,10 @@ import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.closeOut
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import kotlinx.coroutines.launch
 
@@ -313,6 +319,8 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                 tag = "totp-add-secret",
                 error = errorFor(TotpText.AddField.SECRET),
             )
+            // The arrow turns as the options open or close.
+            val turn by animateFloatAsState(if (options) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "totp options arrow")
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = { options = !options },
@@ -325,23 +333,27 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     null,
                     Modifier
                         .size(ButtonDefaults.IconSize)
-                        .rotate(if (options) 180f else 0f),
+                        .rotate(turn),
                 )
             }
-            if (options) {
-                Text("Algorithm", style = MaterialTheme.typography.labelLarge)
-                ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
-                Text("Digits", style = MaterialTheme.typography.labelLarge)
-                ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
-                TotpField(
-                    value = period,
-                    onValue = { edit { period = it.filter(Char::isDigit) } },
-                    label = "Period (seconds)",
-                    tag = "totp-add-period",
-                    error = errorFor(TotpText.AddField.OPTIONS),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                )
-            } else errorFor(TotpText.AddField.OPTIONS)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            // The options open under their button, and close back into it.
+            AnimatedVisibility(visible = options, enter = openIn(), exit = closeOut(), label = "totp options") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Algorithm", style = MaterialTheme.typography.labelLarge)
+                    ConnectedChoices(listOf("SHA1", "SHA256", "SHA512"), algorithm, tagPrefix = "totp-algorithm-") { edit { algorithm = it } }
+                    Text("Digits", style = MaterialTheme.typography.labelLarge)
+                    ConnectedChoices(listOf("6", "7", "8"), digits, tagPrefix = "totp-digits-") { edit { digits = it } }
+                    TotpField(
+                        value = period,
+                        onValue = { edit { period = it.filter(Char::isDigit) } },
+                        label = "Period (seconds)",
+                        tag = "totp-add-period",
+                        error = errorFor(TotpText.AddField.OPTIONS),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    )
+                }
+            }
+            if (!options) errorFor(TotpText.AddField.OPTIONS)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Text(
                 "QR codes aren't scanned. On the site, pick “Can't scan?” and paste the link or the key it shows.",
                 style = MaterialTheme.typography.bodySmall,
