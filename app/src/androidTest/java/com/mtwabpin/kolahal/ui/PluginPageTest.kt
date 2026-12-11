@@ -35,9 +35,15 @@ import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.widgets.WidgetTap
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -185,6 +191,28 @@ class PluginPageTest {
                 logs.recent(50, afterId = logLines.start).any {
                     StyledText.plain(it.text).contains("page.show only opens when you start the plugin")
                 }
+            }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * With Lab's plugin pages off, a widget's tap with `page = "plugin"` opens no page: it runs the
+     * plugin, and home turns to the log, where the run writes, as `page = "log"` does.
+     */
+    @Test
+    fun aPageTapWithPagesOffTurnsHomeToTheLog() {
+        Config.get(context).set(Keys.LAB_PLUGIN_PAGES, "off")
+        script("pptapoff", "-- @command\n-- @page\nif not page.show{ title = 'Tap', cards = { { kind = 'stat', value = 1 } } } then log('pptapoff: no page') end")
+        val logs = LogRepository.get(context)
+        home { vm ->
+            runBlocking {
+                val turned = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(10_000) { vm.logTurns.first() } }
+                instrumentation.runOnMainSync { vm.widgetActions.tap("pptapoff", WidgetTap(args = "", toPage = true)) }
+                assertNotNull("home turns to the log", turned.await())
+            }
+            waitUntil("the plugin writes to the log", 30_000) {
+                logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("pptapoff: no page") }
             }
             stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
         }

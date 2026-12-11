@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -239,9 +239,9 @@ class WidgetActions internal constructor(
         /**
          * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"`; the run
          * with [args] fills it. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
-         * switched off ([WidgetScript.pageOn]): the run then writes to the log.
+         * switched off ([WidgetScript.pageOn]): the run then writes to the log. Returns whether the page opened.
          */
-        fun openPluginPage(script: String, args: String) {}
+        fun openPluginPage(script: String, args: String): Boolean = false
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -273,9 +273,9 @@ class WidgetActions internal constructor(
                 // The gate is by widget: the same button on two widgets of one script starts a run for each.
                 // A quick second tap waits for the first one's 2 seconds, then runs: it is meant (a counter's +).
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
-                if (tap.toLog) host.showLog()
-                // The plugin's page opens at once, loading; the run fills it.
-                if (tap.toPage) host.openPluginPage(script, args)
+                // The plugin's page opens at once, loading; the run fills it. Where no page can open, the
+                // run writes to the log, so home turns to it, as for `page = "log"`.
+                if (turnsToLog(tap) { host.openPluginPage(script, args) }) host.showLog()
                 taps.runOrWait("widget:$widget:$args") {
                     host.io {
                         val s = scripts.byName(script)
@@ -370,6 +370,13 @@ class WidgetActions internal constructor(
         /** The arguments of a tap, split at spaces, as a line button's are. */
         internal fun words(args: String): List<String> =
             args.split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+        /**
+         * Whether a [tap] that runs the plugin turns home to the log: with `page = "log"`, and with
+         * `page = "plugin"` when its page doesn't open. [openPage] opens the page, and says whether it did.
+         */
+        internal fun turnsToLog(tap: WidgetTap, openPage: () -> Boolean): Boolean =
+            tap.toLog || (tap.toPage && !openPage())
 
         /**
          * The `event` of a run that a tap on a widget starts: a line button's event, marked as a

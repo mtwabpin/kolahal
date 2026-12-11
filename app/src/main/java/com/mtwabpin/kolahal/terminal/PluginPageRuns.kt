@@ -92,12 +92,16 @@ class PluginPageRuns(
         run(script, args, event = null, pageLine = true)
     }
 
-    /** The plugin page shows a page loading for [script]: a tap with `page = "plugin"` opened it ([open]); its run starts elsewhere. */
-    fun loading(script: String, args: String) {
-        if (!on()) return
+    /**
+     * The plugin page shows a page loading for [script]: a tap with `page = "plugin"` opened it ([open]);
+     * its run starts elsewhere. Returns false, and opens nothing, while plugin pages are off.
+     */
+    fun loading(script: String, args: String): Boolean {
+        if (!on()) return false
         dropped -= script
         ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
+        return true
     }
 
     /**

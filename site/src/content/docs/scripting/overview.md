@@ -739,7 +739,7 @@ until you switch them off:
   opens Plugins, where you switch it on again.
 - **Page**, for a plugin with a `@page` line or a call of `page.show` (in Lab, with Plugin pages on).
   When off, `gui <name>` doesn't offer or open it, and `page.show` returns false, so the plugin writes
-  to the log. A widget's button with `page = "plugin"` only runs it.
+  to the log. A widget's button with `page = "plugin"` runs it, and home turns to the log.
 
 A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
 writes to the log, in either home style.

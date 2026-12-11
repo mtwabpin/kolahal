@@ -4,7 +4,10 @@ package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
+import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What the main process does with a plugin's page ([PluginPageRuns]), in the parts that are pure. */
@@ -21,5 +24,20 @@ class PluginPageRunsTest {
             assertEquals(args, 1, Chains.split(command).size)
             assertEquals(args, 1, Pipes.split(command).size)
         }
+    }
+
+    /**
+     * A widget's tap with `page = "plugin"` whose page can't open (Lab's pages off, or the plugin's
+     * Page switch) turns home to the log, where its run writes, as `page = "log"` does.
+     */
+    @Test
+    fun aPageTapThatOpensNoPageTurnsHomeToTheLog() {
+        val toPage = WidgetTap(args = "today", toPage = true)
+        assertTrue(WidgetActions.turnsToLog(toPage) { false })
+        assertFalse(WidgetActions.turnsToLog(toPage) { true })
+        assertTrue(WidgetActions.turnsToLog(WidgetTap(args = "", toLog = true)) { error("no page to open") })
+        var asked = false
+        assertFalse(WidgetActions.turnsToLog(WidgetTap(args = "add 1")) { asked = true; false })
+        assertFalse("a plain tap opens no page", asked)
     }
 }

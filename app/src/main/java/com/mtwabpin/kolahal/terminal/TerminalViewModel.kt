@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:48]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1497,9 +1497,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
             // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
-            override fun openPluginPage(script: String, args: String) {
-                if (widgetScripts.value?.get(script)?.pageOn != false) pluginPages.loading(script, args)
-            }
+            override fun openPluginPage(script: String, args: String): Boolean =
+                widgetScripts.value?.get(script)?.pageOn != false && pluginPages.loading(script, args)
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)

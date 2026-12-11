@@ -3254,7 +3254,8 @@ An action can also have:
   something.
 - `page = "plugin"`, with `args`: the plugin's [page](#pages) opens at once, loading, and the run
   fills it with `page.show`. Only on a `tap`, and only while Lab's plugin pages are on; without
-  them the tap runs the plugin as any tap does. Needs Kolahal 0.5.38.
+  them, or with the plugin's **Page** switch off, the tap runs the plugin and home turns to the
+  log, as `page = "log"` does. Needs Kolahal 0.5.38.
 - `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
   the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
 - `danger = true`: the action removes something. Its menu entry and its form's button are in the
