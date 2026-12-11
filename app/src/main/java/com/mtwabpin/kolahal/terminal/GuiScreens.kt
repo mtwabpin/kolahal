@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -113,5 +113,5 @@ object GuiScreens {
      * built-in screen wins.
      */
     fun pagePlugins(scripts: List<Script>, offered: List<Entry>): List<Script> =
-        scripts.filter { s -> s.pageOn && ScriptMeta.page(s.code) != null && offered.none { s.name.lowercase() in it.names } }
+        scripts.filter { s -> s.pageOn && ScriptMeta.parse(s.code).page != null && offered.none { s.name.lowercase() in it.names } }
 }

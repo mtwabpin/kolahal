@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -68,6 +68,7 @@ object ScriptMeta {
         val service by lazy { service(code) }
         val setsStatus by lazy { setsStatus(code) }
         val postsNotifications by lazy { postsNotifications(code) }
+        val page by lazy { page(code) }
         val hasPage by lazy { hasPage(code) }
 
         /** The command line's usage for a script called [name] ([usage]). */
