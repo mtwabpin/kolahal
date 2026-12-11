@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:17]
+// LAST_UPDATED: [2026-12-12 Sat 02:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -595,6 +595,48 @@ class PluginPageTest {
             compose.waitForIdle()
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back on the list closes the window") { pages.isDestroyed }
+        }
+    }
+
+    /**
+     * A button with a form and `page = "plugin"`: Save opens its run's page over the page, as a tap
+     * without a form does, and the run gets the form's values. Back returns to the page it was asked from.
+     */
+    @Test
+    fun aButtonsFormOpensItsPageOverThePage() {
+        script(
+            "ppform",
+            """
+            -- @command
+            -- @page
+            local picked = event and event.values and event.values.fruit
+            if picked then
+              page.show{ title = "Picked " .. picked, cards = { { kind = "stat", value = 1, label = picked } } }
+            else
+              page.show{
+                title = "Fruit",
+                cards = { { kind = "stat", value = 0, label = "None yet" } },
+                buttons = { {
+                  label = "Pick", icon = "chevron_right", args = "pick", page = "plugin",
+                  form = { title = "Pick a fruit", fields = { { name = "fruit", kind = "choice", label = "Fruit", choices = { "pear", "plum" } } } },
+                } },
+              }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppform")
+            val pages = resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { shown(vm) == ("Fruit" to 0) }
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("the form opens over the page") { compose.onAllNodesWithText("Pear").fetchSemanticsNodes().isNotEmpty() }
+            // A form of one choice saves on a tap; the chip shows the word capitalized.
+            compose.onNodeWithText("Pear").performClick()
+            waitUntil("its run's page opens over the page", 30_000) { shown(vm) == ("Picked pear" to 1) }
+
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back returns to the page it was asked from") { shown(vm) == ("Fruit" to 0) }
         }
     }
 

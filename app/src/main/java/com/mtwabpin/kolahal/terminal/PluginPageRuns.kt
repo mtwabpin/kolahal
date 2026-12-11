@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -57,8 +57,9 @@ data class PluginPageState(
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
  *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it. The
  *   page's Refresh is such a tap ([PluginPage.refreshTap]); an old page runs it by itself ([PageAge.due]).
- *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]). A
- *   quick second tap waits and then runs, as a card's does ([TapGate.runOrWait]).
+ *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]); with
+ *   a form, once the form is saved ([formSaved]). A quick second tap waits and then runs, as a
+ *   card's does ([TapGate.runOrWait]).
  * - [again]: Try again on a page whose run ended without one runs that again.
  * - [left]: Back on the page: the page under it shows again as it was, or the page closes. The runs
  *   it waits for go on, and their page doesn't open. A page still loading when the longest a run
@@ -227,7 +228,10 @@ class PluginPageRuns(
         val form = tap.form
         if (form != null) {
             host.openForm(
-                FormRequest(state.script, args, tap.label, form, tap.danger, event = PluginPages.event(tap.label, state.widget), page = true)
+                FormRequest(
+                    state.script, args, tap.label, form, tap.danger,
+                    event = PluginPages.event(tap.label, state.widget), page = true, toPage = tap.toPage,
+                )
             )
             return
         }
@@ -251,12 +255,21 @@ class PluginPageRuns(
      * the place of the one over it. A quick second tap lands on the page over it, so no gate holds it.
      */
     private fun opened(state: PluginPageState, args: String, label: String?) {
-        val top = navigation.pluginPage.value ?: return
-        waits.left(state.script)
-        ready -= state.script
+        if (over(state.script, args)) run(state.script, args, PluginPages.event(label, state.widget))
+    }
+
+    /**
+     * Opens a page of [script] loading over its page on top, for a run with [args] that starts now,
+     * and waits for that run ([opened], [formSaved]). False when the page on top isn't [script]'s:
+     * nothing opens.
+     */
+    private fun over(script: String, args: String): Boolean {
+        val top = navigation.pluginPage.value?.takeIf { it.script == script } ?: return false
+        waits.left(script)
+        ready -= script
         navigation.pluginPage.value = PluginPageStack.push(top, args)
-        started(state.script)
-        run(state.script, args, PluginPages.event(label, state.widget))
+        started(script)
+        return true
     }
 
     /**
@@ -275,10 +288,13 @@ class PluginPageRuns(
 
     /**
      * [request]'s form was saved, and its run is about to start. A form on a plugin's page: the page
-     * waits for that run, as for a button's ([tap]), so Back drops it too.
+     * waits for that run, as for a button's ([tap]), so Back drops it too. With `page = "plugin"`
+     * ([FormRequest.toPage]) the run's page opens over the page the form was asked from, loading, as
+     * a tap without a form opens it ([opened]); Back returns to that page.
      */
     fun formSaved(request: FormRequest) {
-        if (request.event["name"] == PluginPages.EVENT) host.onMain { started(request.script) }
+        if (request.event["name"] != PluginPages.EVENT) return
+        host.onMain { if (!request.toPage || !over(request.script, request.args)) started(request.script) }
     }
 
     /** [request]'s run didn't start: its plugin is gone or off. A page that waits for it stops; the sheet said why. */
