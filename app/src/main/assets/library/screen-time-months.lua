@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget. Its page shows each month's dates, unlocks and top apps, and Android's years
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget chart 2x2
 -- @page months
 -- @uses usage
@@ -21,26 +21,23 @@
 -- usage.screen-time-limit 180, in minutes), the limit shows as a dashed line across the bars, so
 -- the months whose average day went over it stand above it. A tap on it opens its page.
 --
--- The page shows the average day over the months with this month's, the lowest and the highest, a
--- bar for each month in the warning color over the limit (the error color from one and a half
--- times it), a row for each month with its dates and unlocks a day, and the five apps used most
--- over them. Its Years button shows Android's years the same way. With its page switched off on its
--- sheet, a tap logs a row for each month, as a run by hand (plugin run screen-time-months) does.
+-- The page has two views, Months and Years. Each shows the average day with the current month's
+-- (or year's), a bar for each, named, in the warning color over the limit (the error color from
+-- one and a half times it), with the highest and the lowest called out, the five apps used most
+-- over them, each with its icon, and a table of them with their dates, totals and unlocks a day.
+-- A drag down at the top shows it again. With its page switched off on its sheet, a tap logs the
+-- same, as a run by hand (plugin run screen-time-months) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
--- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
+-- What started this run: the widgets page ("widget"), a tap ("action"), a tap on its page ("page"),
 -- or you (nil).
 local started = event and event.name
 local word = (args or {})[1]
--- A run that may open the page or log: one you started, a tap, or the page's own buttons.
+-- A run that may open the page or log: one you started, a tap, or a tap on the page.
 local asked = (started == nil or started == "action" or started == "page") and (word == nil or word == "months" or word == "years")
 
--- Minutes as people say them: "4h 12m", or "38m".
-local function duration(minutes)
-  minutes = math.floor(minutes or 0)
-  if minutes >= 60 then return string.format("%dh %dm", minutes // 60, minutes % 60) end
-  return minutes .. "m"
-end
+-- Minutes in Kolahal's words: "4h 12m", "3h" or "38m".
+local function duration(minutes) return fmt.duration(math.floor(minutes or 0) * 60) end
 
 -- A day of a month's start, from seconds since 1970: "13 Jun"; with the year for a year: "13 Jun 2025".
 local function day(seconds, year) return (os.date(year and "%d %b %Y" or "%d %b", seconds):gsub("^0", "")) end
@@ -96,82 +93,78 @@ if widget then
   end
 end
 
--- The words for a period: "month" or "year", and how a row is named in its stat ("Jun", "2026").
+-- The words for a period: "month" or "year", the current one, the subtitle's start, and the table's
+-- title and first column.
 local WORDS = {
-  months = { one = "month", many = "months", this = "This month", name = "%b", title = "Month", other = "years", button = "Years", icon = "calendar_month" },
-  years = { one = "year", many = "years", this = "This year", name = "%Y", title = "Year", other = "months", button = "Months", icon = "calendar_month", year = true },
+  months = { one = "month", many = "months", this = "This month", by = "By month", table = "Months", column = "Month" },
+  years = { one = "year", many = "years", this = "This year", by = "By year", table = "Years", column = "Year", year = true },
 }
 
--- The page of a period's summary: the average day with the current, the lowest and the highest; a
--- bar for each, in the warning color over the limit and the error color from one and a half times
--- it; a row for each, the newest first; and the five apps used most over them. Returns false where
--- no page can open.
-local function showPage(sum, which)
+-- The page of a period's summary: the average day with the current one's; a bar for each, named,
+-- in the warning color over the limit and the error color from one and a half times it; the five
+-- apps used most over them; and a table of them, the newest first. One description for the page
+-- and, where no page opens, the log.
+local function pageOf(sum, which)
   local w = WORDS[which]
-  local points, list, low, high, current = {}, {}, nil, nil, nil
+  local n = #sum.rows
+  local points, names, words, current = {}, {}, {}, nil
+  local grid = { { w.column, "Total", "A day", "Unlocks a day" } }
   for i, r in ipairs(sum.rows) do
     points[i] = r.perDay
-    if not low or r.perDay < low.perDay then low = r end
-    if not high or r.perDay > high.perDay then high = r end
+    names[i] = r.current and "Now" or (w.year and os.date("%Y", r.from) or day(r.from))
+    words[i] = duration(r.perDay)
     if r.current then current = r end
-    list[#sum.rows - i + 1] = {
-      title = day(r.from, w.year) .. " – " .. (r.current and "now" or day(r.to, w.year)),
-      detail = r.unlocks and (math.floor(r.unlocks) .. " unlocks a day") or nil,
-      trailing = duration(r.perDay) .. " a day",
-      color = r.current and "accent" or nil,
+    grid[n - i + 2] = {
+      day(r.from, w.year) .. " – " .. (r.current and "now" or day(r.to, w.year)),
+      duration(r.minutes), duration(r.perDay),
+      r.unlocks and tostring(math.floor(r.unlocks)) or "",
     }
-  end
-  local more = {}
-  if current then more[#more + 1] = { value = duration(current.perDay), label = w.this } end
-  if low and #sum.rows > 1 then
-    more[#more + 1] = { value = duration(low.perDay), label = "Lowest, " .. os.date(w.name, low.from) }
-    more[#more + 1] = { value = duration(high.perDay), label = "Highest, " .. os.date(w.name, high.from) }
   end
   local top = {}
   for i, a in ipairs(sum.top or {}) do
-    top[i] = { title = a.app, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
+    top[i] = { title = a.app, app = a.pkg, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
   end
-  local n = #sum.rows
-  return page.show{
-    title = "Screen time",
-    subtitle = "Android's " .. w.many,
-    cards = {
-      {
-        kind = "stat", size = "4x1", value = "≈" .. duration(sum.perDay),
-        label = "A day over " .. n .. " " .. (n == 1 and w.one or w.many), more = #more > 0 and more or nil,
-      },
-      {
-        kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
-        labels = n > 1 and { day(sum.rows[1].from, w.year), sum.rows[n].current and "Now" or day(sum.rows[n].from, w.year) } or nil,
-        goal = limit and { value = limit, label = "Limit" } or nil,
-        zones = limit and { { from = limit, color = "warn" }, { from = limit * 1.5, color = "bad" } } or nil,
-      },
-      { kind = "list", size = "4x4", items = list, empty = "No usage recorded yet" },
-      { kind = "list", size = "4x2", items = top, empty = "No apps recorded yet" },
+  local cards = {
+    {
+      kind = "stat", size = "4x1",
+      -- ≈: Android's own totals, about right, as usage month says.
+      value = sum.perDay and ("≈" .. duration(sum.perDay)) or "–",
+      label = "A day over " .. n .. " " .. (n == 1 and w.one or w.many),
+      more = current and { { value = duration(current.perDay), label = w.this } } or nil,
     },
-    buttons = { { label = w.button, icon = w.icon, args = w.other } },
+    {
+      kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
+      labels = names, texts = words,
+      goal = limit and { value = limit, label = "Limit" } or nil,
+      zones = limit and { { from = limit, color = "warn" }, { from = limit * 1.5, color = "bad" } } or nil,
+      empty = n == 0 and "No usage recorded yet" or ("The bars start next " .. w.one),
+    },
+    { kind = "list", title = "Most used", items = top, empty = "No apps recorded yet" },
+  }
+  if n > 0 then
+    cards[#cards + 1] = { kind = "table", title = w.table, rows = grid, header = true, align = "lrrr" }
+  end
+  return {
+    title = "Screen time",
+    subtitle = n > 0 and (w.by .. ", " .. day(sum.rows[1].from, w.year) .. " – now") or w.by,
+    views = {
+      { label = "Months", args = "months", on = which == "months" },
+      { label = "Years", args = "years", on = which == "years" },
+    },
+    refresh = { args = which },
+    -- Android's months and years move slowly: the page is old after an hour.
+    staleAfter = 60 * 60,
+    cards = cards,
   }
 end
 
--- A row for each month (or year) in the log, where no page opens, and from a run by hand.
-local function logRows(sum, which)
-  local w = WORDS[which]
-  local title = "Screen time by " .. w.one
-  if #sum.rows == 0 then return log(title, "No usage recorded yet") end
-  local t = { { w.title, "Total", "A day" } }
-  for _, r in ipairs(sum.rows) do
-    t[#t + 1] = { day(r.from, w.year) .. " – " .. (r.current and "now" or day(r.to, w.year)), duration(r.minutes), duration(r.perDay) }
-  end
-  log(title, fmt.table(t, { header = true, align = "lrr" }))
-end
-
--- A tap on the widget, gui screen-time-months or the page's buttons: the page, or a row for each
--- month (or year) in the log. A run by hand writes to the log: it gets no page.
+-- A tap on the widget, gui screen-time-months or the page's views: the page, or the same in the
+-- log. A run by hand writes to the log: it gets no page.
 if asked then
   local which = word == "years" and "years" or "months"
   local sum = s
   if which == "years" then sum = usage.summary("year") end
   if not sum then return end
-  if word == nil and started == nil then return logRows(sum, which) end
-  if not showPage(sum, which) then logRows(sum, which) end
+  local p = pageOf(sum, which)
+  if not page.show(p) then page.log(p) end
 end

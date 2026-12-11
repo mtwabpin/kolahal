@@ -300,7 +300,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [football](#football) | the followed match large, and every match of the league's day; the day before and after | a tap |
 | [unlock-chart](#unlock-chart) | today's unlocks with the average day, over a bar for each of the last 30 days | a tap |
 | [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
-| [screen-time-months](#screen-time-months) | the average day of each month Android keeps, as a bar and a row, and the apps used most; **Years** | a tap |
+| [screen-time-months](#screen-time-months) | **Months** or **Years**: the average day of each as a bar, the apps used most with their icons, and a table of them | a tap |
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
 | [habit](#habit) | a month: a dot a day, the current and the longest streak; **Set a day** marks any day | **Month** in its menu |
 | [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; **Add one** | **Month** in its menu |
@@ -638,8 +638,10 @@ each month Android keeps (about 6), the oldest first. It doesn't use the network
   Android starts each month where the one before ended, not on the 1st, so the dates are its own.
 - With a [daily limit](/guides/apps/#daily-limits) for screen time, the limit is a dashed line
   across the bars, so the months whose average day went over it stand above it.
-- A tap on the card opens its [page](#pages). `plugin run screen-time-months` logs a row for each
-  month (its dates, its total and its time a day).
+- A tap on the card opens its [page](#pages), with two views, **Months** and **Years**: a bar for
+  each, named, the apps used most with their icons, and a table of them. `plugin run
+  screen-time-months` logs the same: a row for each month (its dates, its total, its time a day
+  and its unlocks a day) and the apps used most.
 
 
 ## data-month
