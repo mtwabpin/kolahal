@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.assistant.Service
 import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.rememberTurn
 
 /** What a screen reader says the picker's button does; the service and model in use follow it. */
 internal const val PICKER_LABEL = "Choose the service and model"
@@ -152,7 +152,7 @@ private fun pickerFit(service: Service, model: String, width: Dp, icons: Int): P
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // motionScheme
 @Composable
 private fun PickerButton(label: String, named: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
+    val turn by rememberTurn(open)
     TextButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(),

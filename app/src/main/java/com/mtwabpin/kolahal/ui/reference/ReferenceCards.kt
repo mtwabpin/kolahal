@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 00:12]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -6,7 +6,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,6 +89,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.rememberTurn
 import com.mtwabpin.kolahal.ui.home.LogLine
 import com.mtwabpin.kolahal.ui.home.rememberLineIndents
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -530,10 +530,7 @@ private fun ExampleDropdown(
     onPick: (Int) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(
-        if (open) 180f else 0f,
-        MaterialTheme.motionScheme.defaultSpatialSpec()
-    )
+    val turn by rememberTurn(open)
     Box(Modifier.fillMaxWidth()) {
         FilledTonalToggleButton(
             checked = open,

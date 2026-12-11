@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:52]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.text.format.DateUtils
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +66,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.relative
+import com.mtwabpin.kolahal.ui.rememberTurn
 import com.mtwabpin.kolahal.ui.theme.Term
 
 /*
@@ -177,7 +177,7 @@ internal fun ScriptCard(
     )
     val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
     val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
-    val turn = animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "details")
+    val turn = rememberTurn(expanded)
     CardSurface(
         onClick = onClick,
         color = container,

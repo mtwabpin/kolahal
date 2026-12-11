@@ -838,6 +838,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | a slot's content that comes and goes (a trailing button)    | =animatedSlot(visible, enter, exit)=: null once gone, as =popInSlot= and =openInSlot=   |
 | a list whose rows wait for a read                           | =rememberReveal(ready)=                                                                 |
 | one line of text that changes (a count, a button's words)   | =FadeText=                                                                              |
+| an arrow that turns as its part opens or closes             | =rememberTurn(open)=, read as a rotation                                                |
 | the rows of a lazy list that come, go and move              | =animatedItem=, =animatedItems=, =animatedItemsIndexed= ([[src:ui/ListMotion.kt::internal fun LazyListScope.animatedItem(][ListMotion.kt]])          |
 | a few rows in a plain column (a card's list)                | =rowKeys= for their keys, then =MovingRow= or =Modifier.moving()= ([[src:ui/widgets/RowMotion.kt::internal fun <T> rowKeys][RowMotion.kt]]) |
 | what a bar shows while it goes, once its value is null      | =lastShown(value)= ([[src:ui/home/LogSearch.kt::internal fun <T : Any> lastShown][LogSearch.kt]])                                          |

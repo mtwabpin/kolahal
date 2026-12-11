@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -10,6 +10,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -135,6 +136,14 @@ internal fun rememberReveal(ready: Boolean): State<Float> {
     LaunchedEffect(ready) { if (ready) reveal.animateTo(1f, spec) }
     return reveal.asState()
 }
+
+/**
+ * How far an arrow that opens something has turned: 180 degrees while [open], none while closed, on the
+ * theme's default spatial spec. Read it while drawing (`graphicsLayer { rotationZ = … }`) where you can.
+ */
+@Composable
+internal fun rememberTurn(open: Boolean): State<Float> =
+    animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "turn")
 
 /**
  * One line of text that cross-fades when it changes (a count, a button's words, a title a run changed),

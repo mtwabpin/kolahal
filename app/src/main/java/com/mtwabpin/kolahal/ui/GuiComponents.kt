@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -7,7 +7,6 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1019,10 +1018,7 @@ internal fun IntervalSelector(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     var open by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(
-        if (open) 180f else 0f,
-        MaterialTheme.motionScheme.defaultSpatialSpec()
-    )
+    val turn by rememberTurn(open)
     SegmentedListItem(
         onClick = { open = !open },
         shapes = rowShapes(),
