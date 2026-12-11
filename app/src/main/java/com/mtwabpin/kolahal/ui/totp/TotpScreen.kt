@@ -1,8 +1,12 @@
-// LAST_UPDATED: [2026-12-09 Wed 12:44]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -78,7 +82,9 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -221,14 +227,23 @@ internal interface TotpActions {
  */
 @Composable
 internal fun TotpScreen(ui: TotpUi, actions: TotpActions, clock: () -> Long = System::currentTimeMillis) {
-    when (val phase = ui.phase) {
-        TotpPhase.Beta -> {
-            LockedPage(TotpPhase.Locked(unlock = null), actions)
-            BetaDialog(onClose = actions::close, onAccept = actions::acceptBeta)
+    // One page fades through to the next, as the list after the unlock. The beta notice is over the locked page.
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    AnimatedContent(
+        targetState = ui.phase,
+        contentKey = { if (it is TotpPhase.Locked) TotpPhase.Beta else it },
+        transitionSpec = { (fadeIn(fade) togetherWith fadeOut(fade)).using(null) },
+        label = "2FA phase",
+    ) { phase ->
+        when (phase) {
+            TotpPhase.Beta -> {
+                LockedPage(TotpPhase.Locked(unlock = null), actions)
+                BetaDialog(onClose = actions::close, onAccept = actions::acceptBeta)
+            }
+            TotpPhase.NoScreenLock -> NoScreenLockPage(actions)
+            is TotpPhase.Locked -> LockedPage(phase, actions)
+            TotpPhase.Open -> OpenPages(ui, actions, clock)
         }
-        TotpPhase.NoScreenLock -> NoScreenLockPage(actions)
-        is TotpPhase.Locked -> LockedPage(phase, actions)
-        TotpPhase.Open -> OpenPages(ui, actions, clock)
     }
 }
 
@@ -325,8 +340,16 @@ private fun OpenPages(ui: TotpUi, actions: TotpActions, clock: () -> Long) {
             snackbar.showSnackbar(notice.text)
         }
     }
-    if (settings) TotpSettingsPage(ui.style, ui.hideCodes, actions, snackbar, onBack = { settings = false })
-    else CodesPage(ui.accounts, ui.style, ui.hideCodes, actions, snackbar, clock, onSettings = { settings = true })
+    // Settings comes in from the side as Settings' pages do, and Back takes it out.
+    val motion = rememberPageMotion()
+    AnimatedContent(
+        targetState = settings,
+        transitionSpec = { motion.transform(if (targetState) PageWay.FORWARD else PageWay.BACK) },
+        label = "2FA page",
+    ) { open ->
+        if (open) TotpSettingsPage(ui.style, ui.hideCodes, actions, snackbar, onBack = { settings = false })
+        else CodesPage(ui.accounts, ui.style, ui.hideCodes, actions, snackbar, clock, onSettings = { settings = true })
+    }
     ui.task?.let { TaskDialog(it, actions) }
 }
 
