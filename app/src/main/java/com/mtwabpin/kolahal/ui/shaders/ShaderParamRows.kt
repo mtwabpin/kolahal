@@ -1,9 +1,14 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +82,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +95,7 @@ import com.mtwabpin.kolahal.shader.ParamTarget
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
+import com.mtwabpin.kolahal.ui.OpenIn
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
@@ -143,30 +150,59 @@ internal fun ShaderParamRows(
                 continue
             }
             add(i to run)
-            if (opened[opener(run)] == true) run.indices.forEach { add(it to null) }
             i = run.last + 1
         }
     }
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // The rows shown, for each row's place in the group of segments.
+    val total = rows.size + rows.sumOf { (_, run) -> if (run != null && opened[opener(run)] == true) run.indices.count() else 0 }
+    @Composable
+    fun Param(i: Int, k: Int, of: Int) = ParamRow(
+        shader, params[i], segShapes(k, of), follow[i], formula[i], followed[i], now[i], given, phone, actions,
+        // The run's row says what they follow, while one still follows what its header says.
+        inSeries = i in inRun && follow[i] == params[i].follow,
+    )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        rows.forEachIndexed { k, (i, run) ->
-            key(i, run != null) {
-                if (run != null) {
-                    val name = opener(run)
-                    SeriesRow(run, params, now, open = opened[name] == true, segShapes(k, rows.size)) {
+        var k = 0
+        rows.forEach { (i, run) ->
+            if (run == null) key(i, false) { Param(i, k++, total) }
+            else {
+                val name = opener(run)
+                val open = opened[name] == true
+                val at = k++
+                key(i, true) {
+                    SeriesRow(run, params, now, open = open, segShapes(at, total)) {
                         opened[name] = opened[name] != true
                     }
-                } else ParamRow(
-                    shader, params[i], segShapes(k, rows.size), follow[i], formula[i], followed[i], now[i], given, phone, actions,
-                    // The run's row says what they follow, while one still follows what its header says.
-                    inSeries = i in inRun && follow[i] == params[i].follow,
-                )
+                }
+                // A run's own rows open and close under it, and the rows below move along.
+                key(i, "run") {
+                    AnimatedVisibility(
+                        open,
+                        enter = expandVertically(spatial) + fadeIn(effects),
+                        exit = shrinkVertically(spatial) + fadeOut(effects),
+                    ) {
+                        // While they close, each keeps the place it had in the open group.
+                        val of = if (open) total else total + run.indices.count()
+                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                            run.indices.forEachIndexed { j, c -> key(c, false) { Param(c, at + 1 + j, of) } }
+                        }
+                    }
+                }
+                if (open) k += run.indices.count()
             }
         }
-        if (params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow }) TextButton(
-            onClick = { actions.resetParams(shader) },
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.align(Alignment.End),
-        ) { Text("Reset") }
+        // Reset opens its line once something differs, and closes it again after a reset.
+        OpenIn(
+            params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
+            Modifier.align(Alignment.End),
+        ) {
+            TextButton(
+                onClick = { actions.resetParams(shader) },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text("Reset") }
+        }
     }
 }
 
