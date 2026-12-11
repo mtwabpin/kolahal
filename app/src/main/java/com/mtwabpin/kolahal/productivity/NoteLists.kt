@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:49]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -263,7 +263,8 @@ object NoteLists {
      * - A checklist item's marker shows as one zero-width space, where the editor draws a checkbox
      *   ([boxes]). Its line is a paragraph of its own ([paragraphs]), so it can be taller and start
      *   further in; the line breaks next to it show as zero-width spaces too, as the paragraphs break
-     *   the lines there already.
+     *   the lines there already. When the text ends with an item's line break, one more zero-width
+     *   space after it holds the empty last line.
      * - [muted]: the bullets and numbers. [done]: the words of checked items.
      */
     class Look(
@@ -320,6 +321,10 @@ object NoteLists {
                     if (item.end < text.length) {
                         swaps += Swap(item.end, item.end + 1, HIDDEN.toString())
                         lastBreak = item.end
+                        // A line break that ends the text leaves an empty last line. One more hidden
+                        // space after it, outside the item's paragraph, makes that line, so the cursor
+                        // after the break shows there and not at the end of the item.
+                        if (item.end == text.length - 1) swaps += Swap(text.length, text.length, HIDDEN.toString())
                     }
                     paragraphs += s until end + if (item.end < text.length) 1 else 0
                     if (item.checked && end > s + 1) done += s + 1 until end

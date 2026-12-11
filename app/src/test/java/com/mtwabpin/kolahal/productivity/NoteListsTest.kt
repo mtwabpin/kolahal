@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:49]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -230,5 +230,28 @@ class NoteListsTest {
         assertEquals("a${NoteLists.HIDDEN}${NoteLists.HIDDEN}", shown(look, text))
         assertEquals(listOf(2 until 3), look.paragraphs)
         assertEquals(listOf(NoteLists.Box(2, 2, false, "")), look.boxes)
+    }
+
+    /**
+     * A line break after the last item, as Enter on an empty item leaves it: the break is hidden in
+     * the item's paragraph, and one more hidden space after that paragraph is the empty last line,
+     * where the cursor after the break is.
+     */
+    @Test
+    fun anEmptyLineAfterAChecklistItemAtTheEndHasALineOfItsOwn() {
+        val z = NoteLists.HIDDEN
+        val text = "- [ ] a\n"
+        val look = NoteLists.look(text)
+        assertEquals("${z}a${z}${z}", shown(look, text))
+        assertEquals(listOf(0 until 3), look.paragraphs)
+        assertEquals(3, look.shown(text.length))
+
+        val two = "- [ ] a\n- [x] b\n"
+        val both = NoteLists.look(two)
+        assertEquals("${z}a${z}${z}b${z}${z}", shown(both, two))
+        assertEquals(listOf(0 until 3, 3 until 6), both.paragraphs)
+        assertEquals(6, both.shown(two.length))
+        // A line after the item: nothing more is added.
+        assertEquals("${z}a${z}b", shown(NoteLists.look("- [ ] a\nb"), "- [ ] a\nb"))
     }
 }

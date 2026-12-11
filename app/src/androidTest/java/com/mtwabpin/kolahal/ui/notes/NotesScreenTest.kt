@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:44]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -435,6 +436,33 @@ class NotesScreenTest {
         waitUntil("an unchecked item") { text(id) == "$MARK shop\n- [x] eggs\n- [ ] bread" }
         compose.waitForNode(hasTestTag("note-check") and hasContentDescription("bread"))
         box("bread").assertIsOff()
+    }
+
+    /**
+     * Enter on an empty item at the end of the note ends the checklist with an empty last line: the
+     * cursor shows on that line, under the item, not at the end of the item's words.
+     */
+    @Test
+    fun theCursorIsOnTheEmptyLineAfterAChecklistEndsTheNote() {
+        val id = openNote("$MARK shop\n- [ ] eggs")
+        cursorAt("- [ ] eggs".length)
+        enter()
+        waitUntil("an empty item") { text(id) == "$MARK shop\n- [ ] eggs\n- [ ] " }
+        enter()
+        waitUntil("the list ends") { text(id) == "$MARK shop\n- [ ] eggs\n" }
+        compose.waitForIdle()
+        val layouts = ArrayList<TextLayoutResult>()
+        body().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        // The selection in the text shown, as the layout has it.
+        val cursor = body().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+        assertTrue("the cursor is a selection: $cursor", cursor.collapsed)
+        val item = layout.getLineForOffset(layout.layoutInput.text.text.indexOf("eggs"))
+        val at = layout.getCursorRect(cursor.start)
+        assertTrue(
+            "the cursor is at ${at.top}, the item's line ends at ${layout.getLineBottom(item)}",
+            at.top >= layout.getLineBottom(item) - 1f,
+        )
     }
 
     /** The Checklist button turns the cursor's line into a checklist item, and back. */
