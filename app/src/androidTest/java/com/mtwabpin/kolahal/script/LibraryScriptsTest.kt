@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1541,6 +1541,24 @@ class LibraryScriptsTest {
             card().let { listOf(it["value"], it["points"], it["tap"]) })
         assertEquals(history(*(50L downTo 1L).toList().toLongArray()), store.get("history"))
         assertEquals(days(60), store.get("since"))
+    }
+
+    /**
+     * Habit's Set a day: a day set done far back makes it the habit's first; cleared again, the first
+     * day is the oldest day done after it, so the days between don't count as missed.
+     */
+    @Test
+    fun habitDaySetBackAndClearedLeavesNoMissedDays() {
+        val today = LocalDate.now()
+        val back = today.minusDays(20).toString()
+        run("habit.lua", "done")
+        assertEquals(today.toString(), store.get("since"))
+        run("habit.lua", "set $back done")
+        assertEquals(back, store.get("since"))
+        run("habit.lua", "set $back clear", before = luaKeepsShown)
+        assertEquals(today.toString(), store.get("since"))
+        // The card has today's dot alone, done.
+        assertEquals(listOf(1.0), (shown() as Map<*, *>)["points"])
     }
 
     /** Daily counter's Undo button, as the script sends it. */

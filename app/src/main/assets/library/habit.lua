@@ -1,11 +1,11 @@
 -- habit.lua — one thing you do every day: your streak, over a dot for each day, a row for each week, and a page of a month. No network.
 -- @command
--- @desc A daily habit's streak, over a dot for each day, a row for each week: a widget. habit opens a page of the month
+-- @desc A daily habit's streak, over a dot for each day, a row for each week: a widget. gui habit opens a page of the month
 -- @usage [done|undo|month [YYYY-MM] [<card>]|set <YYYY-MM-DD> <done|clear> [<card>]]
 -- @title Habit streak
 -- @icon fire
 -- @author Kolahal
--- @version 2.1
+-- @version 2.2
 -- @widget chart 2x2
 -- @page month
 -- @at 00:01
@@ -327,8 +327,10 @@ if word == "month" then
 end
 
 -- habit set <YYYY-MM-DD> <done|clear> [<card>]: the page's Set a day, whose form gives the day and
--- whether it was done, or typed. A day before the habit's first one makes it the first. The page
--- then shows that day's month.
+-- whether it was done, or typed. A day before the habit's first one makes it the first. Clearing
+-- the first day when it was done makes the oldest day done after it the first, or today: a day set
+-- far back by mistake and cleared again leaves no missed days behind. The page then shows that
+-- day's month.
 if word == "set" then
   local values = (event and event.values) or {}
   local date = values.day or askedDay
@@ -338,12 +340,18 @@ if word == "set" then
   if not real then return form.error("Not a day: such as " .. day(1), "day") end
   if date > day(0) then return form.error("Not after today", "day") end
   if state ~= "done" and state ~= "clear" then return form.error("Pick done or clear", "state") end
+  local wasDone = done[date] == true
   done[date] = state == "done" or nil
   save()
-  if date < since then
-    since = date
-    store.set("since" .. slot, since)
+  if date < since then since = date end
+  if state == "clear" and wasDone and date == since then
+    since = nil
+    for dd in pairs(done) do
+      if dd > date and (not since or dd < since) then since = dd end
+    end
+    since = since or day(0)
   end
+  if since ~= store.get("since" .. slot) then store.set("since" .. slot, since) end
   if started == nil then log(name .. " on " .. dayMonth(date) .. ": " .. (state == "done" and "done" or "not done")) end
   shownMonth = { tonumber(y), tonumber(m) }
 end
@@ -354,7 +362,7 @@ local label = current == 1 and "Day in a row" or "Days in a row"
 -- Its widget: the streak large, over a dot for each day since its first, the oldest first: 1 for a
 -- day you did it, 0 for any other. Kolahal lays the dots out as a calendar, with today's dot
 -- larger: a day done is a filled dot, and a day missed a ring. Once today is done, the widget is
--- in the theme's good colour, with "Done today" as the note at the foot of a large one. A tap runs this script
+-- in the theme's good color, with "Done today" as the note at the foot of a large one. A tap runs this plugin
 -- again with "done", or with "undo" once today is done: a second tap takes the first one back.
 -- An undo changes only today, so the streak, the dots and the first day are as they were before.
 -- A long-press shows Done (or Undo) and Month, which opens this card's page.
@@ -388,11 +396,9 @@ end
 -- habit month and habit set: the month's page, or the month in the log.
 if shownMonth then return month(monthOf(shownMonth[1], shownMonth[2])) end
 
--- A run by hand: the streak and the week in the log, for habit, habit done and habit undo. habit
--- alone asks for this month's page first, which a typed command never opens. A run for the widgets page, for a tap or at its daily
--- time logs nothing.
+-- A run by hand: the streak and the week in the log, for habit, habit done and habit undo. A run
+-- for the widgets page, for a tap or at its daily time logs nothing.
 if started == nil then
-  if word == nil and showPage(monthOf(now.year, now.month)) then return end
   local marks = {}
   for back = 6, 0, -1 do
     marks[#marks + 1] = (back == 0 and "Today" or os.date("%a", noon(back))) .. " " .. (done[day(back)] and "✓" or "·")
