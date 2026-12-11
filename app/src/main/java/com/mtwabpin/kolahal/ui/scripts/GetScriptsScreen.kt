@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.PagerState
@@ -43,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -330,10 +333,15 @@ internal fun SharedButtons(
 internal fun SharedCode(result: Result<String>?, show: @Composable (String) -> Unit) {
     // Folded at first: few read it, and its long lines, which scroll sideways, would take the swipe to the next page.
     var open by remember { mutableStateOf(false) }
+    // The button's own padding before its icon hangs out past the page's edge, so the icon lines up with the
+    // facts above it (Runs, Uses, …) and its press still has its full shape.
+    val padding = ButtonDefaults.TextButtonWithIconContentPadding
+    val start = padding.calculateStartPadding(LocalLayoutDirection.current)
     TextButton(
         shapes = ButtonDefaults.shapes(),
         onClick = { open = !open },
-        modifier = Modifier.testTag("shared-code-toggle"),
+        contentPadding = padding,
+        modifier = Modifier.offset(x = -start).testTag("shared-code-toggle"),
     ) { IconLabel(R.drawable.ic_code, if (open) "Hide code" else "Show code") }
     if (!open) return
     Spacer(Modifier.height(8.dp))
