@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -19,7 +19,7 @@ class LibraryFilesTest {
 
     @Test
     fun theyAreAllThere() {
-        assertEquals(58, files.size)
+        assertEquals(60, files.size)
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -118,13 +118,13 @@ class LibraryTagsTest {
     fun theChipsOfTheLibrary() {
         assertEquals(
             mapOf(
-                TEMPLATE to 20,
-                WIDGET to 30,
-                COMMAND to 32,
+                TEMPLATE to 22,
+                WIDGET to 32,
+                COMMAND to 34,
                 TIMER to 26,
                 EVENT to 4,
                 INTERNET to 30,
-                OFFLINE to 28
+                OFFLINE to 30
             ),
             LibraryTags.counts(library, emptyList()),
         )
@@ -159,7 +159,7 @@ class LibraryTagsTest {
             library.filter { it.title.startsWith("Template") }.map { it.name },
             named(TEMPLATE)
         )
-        assertEquals(20, named(TEMPLATE).size)
+        assertEquals(22, named(TEMPLATE).size)
     }
 
     @Test
@@ -193,6 +193,8 @@ class LibraryTagsTest {
             "screen-time",
             "template-event-js",
             "template-event",
+            "template-page-js",
+            "template-page",
             "template-screen-js",
             "template-screen",
             "template-widget-form-js",

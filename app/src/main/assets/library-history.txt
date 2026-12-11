@@ -379,6 +379,8 @@ template-logs.lua 3e1d1c5c819ae86f
 template-logs.lua a304dbed5ebe0039
 template-logs.lua ad70fe6127e74bce
 template-logs.lua eac8d521802e1d4c
+template-page-js.js 3280b91f0e313dbc
+template-page.lua 2b10be1a53378cad
 template-screen-js.js a19f3e7b95181105
 template-screen-js.js a8a9d9f09ec64cfb
 template-screen-js.js c6e7ca8deea159aa

@@ -1,6 +1,6 @@
 ---
 title: Plugin library
-description: The 58 ready-made Lua and JavaScript plugins bundled with Kolahal.
+description: The 60 ready-made Lua and JavaScript plugins bundled with Kolahal.
 ---
 
 import Cards from "../../../components/Cards.astro";
@@ -24,7 +24,7 @@ import webnumber from "../../../assets/widgets/webnumber-2x1.png";
 import football from "../../../assets/widgets/bold-kind-versus-2x2.png";
 import sun from "../../../assets/widgets/shape-kind-sky-2x2.png";
 
-Kolahal includes 58 ready-made plugins, 20 of them templates to start your own from. You can install one with a single tap in the plugin manager
+Kolahal includes 60 ready-made plugins, 22 of them templates to start your own from. You can install one with a single tap in the plugin manager
 (**Add plugin → From the library**), or from the prompt:
 
 ```sh
@@ -129,7 +129,7 @@ pin the plugin: run `plugin pin weather`, or long-press the line.
 
 Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
 and three [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty
-have a [page](#pages) of their own, with more than their widget holds.
+have a [page](#pages) of their own, with more than their widget holds; template-page shows how to make one.
 
 None of the network plugins need an API key.
 
@@ -191,6 +191,8 @@ None of the network plugins need an API key.
 | [template-widget-list-js](#templates) | JS | | daily 00:01 | |
 | [template-widget-form](#templates) | Lua | | | |
 | [template-widget-form-js](#templates) | JS | | | |
+| [template-page](#templates) | Lua | yes | | |
+| [template-page-js](#templates) | JS | yes | | |
 | [template-screen](#templates) | Lua | yes | | |
 | [template-screen-js](#templates) | JS | yes | | |
 
@@ -302,6 +304,8 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
 | [habit](#habit) | a month: a dot a day, the current and the longest streak; **Set a day** marks any day | **Month** in its menu |
 | [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; **Add one** | **Month** in its menu |
+
+To make a page of your own, start from **template-page** ([Templates](#templates)).
 
 Each plugin's sheet has a **Page** switch, under **Enabled**. With it off, `gui <name>` and its
 card run the plugin, and it writes to the log ([widget and page](/scripting/overview/#widget-and-page)).
@@ -868,6 +872,11 @@ and in JavaScript: the JavaScript one has `-js` at the end of its name.
   and **Add** puts a row in the list; the field says "Already in the list" for a row it has. A
   long-press on a row shows **Remove**, which asks first. The rows are kept in `store`. Needs
   Kolahal 0.5.33.
+- **template-page** / **template-page-js**: a [page of its own](/scripting/api/#pages), opened by a
+  tap on its card. The page lists ideas you write down, newest first, in two titled lists with their
+  counts, this week's and the rest, each with its age at its end. **Add** writes one in a sheet,
+  **Remove** is in a row's long-press menu, and **Refresh** is the page's own. Typed, it writes the
+  same page to the log with `page.log`. Needs Kolahal 0.5.38.
 - **template-screen** / **template-screen-js**: a [screen of its own](/scripting/api/#screens),
   drawn with `tty.screen` on the character grid: a line of text, and a block that goes back and
   forth under it. A tap or Space changes the block's color, and Q closes the screen. Its comments
