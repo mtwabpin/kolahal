@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,6 +84,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.SheetShown
@@ -189,9 +191,10 @@ fun FormSheet(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        fill.top?.let {
-            Text(
-                it,
+        // A refused or failed run's message opens under the title, so the sheet grows to it rather than jumping.
+        AnimatedContent(targetState = fill.top, contentKey = { it != null }, transitionSpec = fadeSwap(), label = "form message") { top ->
+            if (top != null) Text(
+                top,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
@@ -255,13 +258,16 @@ private fun SaveButton(word: String, danger: Boolean, enabled: Boolean, running:
             .semantics { if (running) contentDescription = word }
             .testTag(FORM_SAVE_TAG),
     ) {
-        if (running) LoadingIndicator(
-            Modifier
-                .size(32.dp)
-                .clearAndSetSemantics {},
-            color = LocalContentColor.current,
-        )
-        else Text(word, style = ButtonDefaults.textStyleFor(size))
+        // The word and the indicator cross-fade.
+        AnimatedContent(targetState = running, transitionSpec = fadeSwap(), label = "form button") { busy ->
+            if (busy) LoadingIndicator(
+                Modifier
+                    .size(32.dp)
+                    .clearAndSetSemantics {},
+                color = LocalContentColor.current,
+            )
+            else Text(word, style = ButtonDefaults.textStyleFor(size))
+        }
     }
 }
 
@@ -276,16 +282,17 @@ private fun FieldLabel(label: String) {
     )
 }
 
-/** What is wrong with a field of chips or a row, under it, as a text field says it. */
+/** What is wrong with a field of chips or a row, under it, as a text field says it. It opens and closes rather than jumping. */
 @Composable
 private fun FieldMessage(message: String?) {
-    if (message == null) return
-    Text(
-        message,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-    )
+    AnimatedContent(targetState = message, contentKey = { it != null }, transitionSpec = fadeSwap(), label = "field message") { shown ->
+        if (shown != null) Text(
+            shown,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+        )
+    }
 }
 
 /** A chip's check while it is picked, at the chip's icon size. */
