@@ -6,7 +6,7 @@
 // @title Wikipedia
 // @icon book
 // @author Kolahal
-// @version 1.1
+// @version 1.2
 // @requires 0.5.0
 // @option lang en The language edition: en, de, hi, simple…
 //
@@ -52,34 +52,34 @@ function picture(p) {
   return p.thumbnail && p.thumbnail.source ? p.thumbnail.source.replace(/\/\d+px-/, "/960px-") : null;
 }
 
-let page;
+let article;
 try {
   if (!topic) {
     const r = await http.get(`${base}/api/rest_v1/page/random/summary`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    page = JSON.parse(r.body);
+    article = JSON.parse(r.body);
   } else {
-    page = await summary(topic);
-    if (!page || page.type === "disambiguation") {
+    article = await summary(topic);
+    if (!article || article.type === "disambiguation") {
       const best = await search(topic);
-      if (best && (!page || best !== page.title)) page = (await summary(best)) || page;
+      if (best && (!article || best !== article.title)) article = (await summary(best)) || article;
     }
   }
 } catch (e) {
   return fail("No article", `${e.message || e}`);
 }
-if (!page) return log(fmt.color("muted", `Wikipedia has nothing for '${topic}'`));
+if (!article) return log(fmt.color("muted", `Wikipedia has nothing for '${topic}'`));
 
 const link =
-  (page.content_urls && page.content_urls.mobile && page.content_urls.mobile.page) ||
-  `${base}/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`;
+  (article.content_urls && article.content_urls.mobile && article.content_urls.mobile.page) ||
+  `${base}/wiki/${encodeURIComponent(article.title.replace(/ /g, "_"))}`;
 
-const title = page.title + (page.description ? ` — ${page.description}` : "");
-let extract = (page.extract || "").trim();
+const title = article.title + (article.description ? ` — ${article.description}` : "");
+let extract = (article.extract || "").trim();
 if (extract.length > MAX_CHARS) extract = extract.slice(0, MAX_CHARS).replace(/\s+\S*$/, "") + "…";
 
 // The article's title, its summary under it; Copy text takes the whole summary.
-const ctx = { url: link, copy: `${title}\n${(page.extract || "").trim()}` };
-const img = picture(page);
+const ctx = { url: link, copy: `${title}\n${(article.extract || "").trim()}` };
+const img = picture(article);
 if (img) ctx.image = img;
 log(title, extract, ctx);

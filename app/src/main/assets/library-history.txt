@@ -479,6 +479,7 @@ webnumber.js bb6347eaf82d9c00
 webnumber.js c7168e4448e9dc9d
 webnumber.js feac13cc42186f88
 wikipedia.js 00340392abaa297f
+wikipedia.js 6154c35be651ec61
 wikipedia.js 969b424777558a7c
 wikipedia.js 97cb29c24ee29bdf
 wikipedia.js a5a59f8f98fe0a14
