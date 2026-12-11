@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.DialogProperties
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
@@ -300,6 +303,7 @@ internal fun TtyServiceSheet(notice: ServiceNotice, onCancel: () -> Unit, onAgre
  * A dialog of the grid's parts at the bottom of the screen, on the theme's background, at most 90 %
  * of the screen tall (its rows scroll past that). A tap outside it, Back or Esc closes it; [onKey]
  * gets the other keys first and says whether it used them. It hides the bars that home hides ([DialogBars]).
+ * It opens and closes at once, as a terminal draws a box.
  * [pinned] stays at the top of the box while the rest scrolls; with [fromBottom] the rest opens
  * showing its end.
  */
@@ -315,6 +319,12 @@ private fun TtyDialog(
     val keyFocus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DialogBars()
+        // A terminal's box appears and goes at once: its window gets none of Android's dialog animations.
+        val view = LocalView.current
+        DisposableEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0)
+            onDispose { }
+        }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
