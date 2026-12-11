@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-11 Fri 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,8 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -370,8 +374,18 @@ fun LogLine(
     val blocks = model.blocks
     val bar = model.bar
     val buttons = model.buttons
+    // The highlight comes on quickly and fades off more slowly, so a search result's flash fades
+    // rather than vanishes. The line counts as lit until the fade has finished.
+    val motion = MaterialTheme.motionScheme
+    val light = animateFloatAsState(
+        if (highlighted) 1f else 0f,
+        if (highlighted) motion.fastEffectsSpec() else motion.slowEffectsSpec(),
+        label = "highlight",
+    )
+    val fading by remember { derivedStateOf { light.value > 0f } }
+    val lit = highlighted || fading
     val byPart =
-        dim && model.dimmed && !highlighted && body !is LineModel.Body.AppGrid && blocks.isEmpty() && bar == null && buttons.isEmpty() && marks.isEmpty() &&
+        dim && model.dimmed && !lit && body !is LineModel.Body.AppGrid && blocks.isEmpty() && bar == null && buttons.isEmpty() && marks.isEmpty() &&
                 remember(lineText, body) {
                     when (body) {
                         is LineModel.Body.Words -> fadesByPart(lineText!!)
@@ -501,7 +515,9 @@ fun LogLine(
                 .heightIn(min = minHeight + itemGap)
                 .testTag("line-${entry.id}")
                 .then(if (!dim || !model.dimmed) Modifier else if (byPart && !touched) DIMMED_BY_PART else DIMMED)
-                .background(if (highlighted) Term.surface else Color.Transparent)
+                .then(if (!lit) Modifier else Modifier.drawBehind {
+                    drawRect(Term.surface.copy(alpha = Term.surface.alpha * light.value))
+                })
                 .then(if (!gutter) Modifier else Modifier.drawBehind {
                     drawRect(
                         gutterColor,
@@ -928,7 +944,11 @@ private fun AppGrid(
             addAll(shown)
             if (capped) add(null)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // "+N more" grows the grid to every app, and "▴ Show less" shrinks it back.
+        Column(
+            Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             for (row in cells.chunked(columns)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (i in row) {
