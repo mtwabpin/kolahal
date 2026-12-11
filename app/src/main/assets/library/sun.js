@@ -6,7 +6,7 @@
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
@@ -24,7 +24,7 @@
 // handling is needed.
 //
 // Its widget, once you placed it on the widgets page, is the sun on its path from sunrise to sunset
-// at the saved location. Kolahal moves the sun as the day goes; the script gives the times once a
+// at the saved location. Kolahal moves the sun as the day goes; the plugin gives the times once a
 // day. A tap opens the page.
 //
 // The page shows the sun's path, sunrise, sunset, the day's length and how much longer or shorter
@@ -38,7 +38,7 @@
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
 // In the page's Place form it is said under the field, so the sheet stays.
 const fail = (what, why) => {
@@ -145,7 +145,7 @@ try {
   const sky = to > from && to - from < 86400000
     ? { kind: "sky", title: place, icon: "sun", color: "warn", rises: Math.floor((from - offset) / 1000), sets: Math.floor((to - offset) / 1000) }
     : { kind: "stat", title: place, icon: "sun", value: day || "–", label: "Of daylight" };
-  if (typeof widget !== "undefined") widget.show({ ...sky, staleAfter: 86400, tap });
+  widget.show({ ...sky, staleAfter: 86400, tap });
   if (quiet) return;
 
   // The page: the sun's path, today's times with the change on yesterday, and the year's day length.
