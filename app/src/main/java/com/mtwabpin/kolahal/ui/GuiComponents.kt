@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -9,11 +9,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -406,12 +411,25 @@ internal fun GuiListPage(
     // at its end would be pushed back by that much.
     val tabFabHeight = remember { mutableIntStateOf(0) }
     val pageFabHeight = remember { mutableIntStateOf(0) }
-    var fabHeight by (if (tabPage) tabFabHeight else pageFabHeight)
+    val fabHeight by (if (tabPage) tabFabHeight else pageFabHeight)
+    // Whether this page has floating buttons at all: the last ones measured stay measured while they fade out.
+    val hasFab = if (tabPage) search != null || floatingActionButton != null else floatingActionButton != null
     val fabRoom = with(LocalDensity.current) {
-        if (!searching && !fabInBar && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
+        if (hasFab && !searching && !fabInBar && fabHeight > 0) fabHeight.toDp() + FAB_SPACING else 0.dp
     }
-    // Something at the bottom: the tabs or the open search, the actions, or the caller's bar.
-    val hasBar = tabPage || actions != null || bottomBar != null
+    // The tabs slide down out of view on a page opened from a tab page (a Settings category), and back
+    // up on the way back, as Material's navigation bar does for a page that goes deeper. They are kept,
+    // with the tab page's floating buttons, to be drawn while they go.
+    val tabsShown = remember { MutableTransitionState(tabPage) }
+    tabsShown.targetState = tabPage
+    val kept = remember { KeptBarParts() }
+    if (tabPage) {
+        kept.tabs = tabs
+        kept.tabFab = floatingActionButton
+        kept.search = search
+    } else if (floatingActionButton != null) kept.pageFab = floatingActionButton
+    // Something at the bottom: the tabs or the open search (also while they go), the actions, or the caller's bar.
+    val hasBar = tabPage || !tabsShown.isIdle || actions != null || bottomBar != null
     // While pages change, each title and subtitle is drawn for its own page.
     val barTitle: @Composable () -> Unit = if (turn == null) title else {
         {
@@ -442,21 +460,23 @@ internal fun GuiListPage(
             surface
         ),
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
+        // The bar's height follows from a tab page's small bar to a page's large one, and back.
         topBar = {
+            val swap = Modifier.heightSwap(tabPage)
             if (tabPage) MediumFlexibleTopAppBar(
                 title = barTitle,
                 navigationIcon = { BackButton(onBack) },
                 actions = actions ?: {},
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = surface),
-                modifier = faded,
+                modifier = swap.then(faded),
             ) else LargeFlexibleTopAppBar(
                 title = barTitle,
                 subtitle = barSubtitle,
                 actions = barActions ?: {},
                 navigationIcon = { BackButton(onBack) },
                 scrollBehavior = scroll,
-                modifier = faded,
+                modifier = swap.then(faded),
             )
         },
         // A page with nothing at the bottom emits nothing there. An empty column would be a bar 0 dp
@@ -464,44 +484,65 @@ internal fun GuiListPage(
         // end on the window's edge, under the navigation bar, instead of above it.
         bottomBar = {
             if (hasBar) Column(faded) {
-                if (tabPage) AnimatedContent(
-                    targetState = searching,
-                    transitionSpec = { fadeIn(tween(SEARCH_SWAP_MS)) togetherWith fadeOut(tween(SEARCH_SWAP_MS)) },
-                    label = "search",
-                ) { open ->
-                    val shown = search
-                    if (open && shown != null) OpenSearch(shown, focusSearch, onClose = closeSearch)
-                    else tabs?.invoke()
-                } else if (actions != null) PageBar(
+                val motion = MaterialTheme.motionScheme
+                AnimatedVisibility(
+                    visibleState = tabsShown,
+                    enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
+                    exit = slideOutVertically(motion.defaultSpatialSpec()) { it } + fadeOut(motion.defaultEffectsSpec()),
+                ) {
+                    AnimatedContent(
+                        targetState = searching,
+                        transitionSpec = { fadeIn(tween(SEARCH_SWAP_MS)) togetherWith fadeOut(tween(SEARCH_SWAP_MS)) },
+                        label = "search",
+                    ) { open ->
+                        val shown = search
+                        if (open && shown != null) OpenSearch(shown, focusSearch, onClose = closeSearch)
+                        else (tabs ?: kept.tabs)?.invoke()
+                    }
+                }
+                if (!tabPage && actions != null) PageBar(
                     actions = actions,
                     end = if (fabInBar) floatingActionButton else null,
                 )
                 bottomBar?.invoke()
             }
         },
+        // A tab page's floating buttons fade out as a page opened from it comes in, and that page's own
+        // button (the eye) fades and grows in; the other way back the same.
         floatingActionButton = {
-            if (!tabPage) {
-                if (!fabInBar) Box(Modifier.onSizeChanged { fabHeight = it.height }) { floatingActionButton?.invoke() }
-            } else AnimatedVisibility(
-                visible = !searching,
-                enter = fadeIn(tween(SEARCH_SWAP_MS)),
-                exit = fadeOut(tween(SEARCH_SWAP_MS)),
-            ) {
-                Column(
-                    Modifier.onSizeChanged { fabHeight = it.height },
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            Box(contentAlignment = Alignment.BottomEnd) {
+                AnimatedVisibility(
+                    visible = tabPage && !searching,
+                    enter = fadeIn(tween(SEARCH_SWAP_MS)),
+                    exit = fadeOut(tween(SEARCH_SWAP_MS)),
                 ) {
-                    if (search != null) SearchButton(
-                        search.label,
-                        small = floatingActionButton != null,
-                        onClick = {
-                            focusSearch = true
-                            searchOpen = true
-                        },
-                        modifier = faded,
-                    )
-                    floatingActionButton?.invoke()
+                    Column(
+                        Modifier.onSizeChanged { tabFabHeight.intValue = it.height },
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val shownSearch = if (tabPage) search else kept.search
+                        val tabFab = if (tabPage) floatingActionButton else kept.tabFab
+                        if (shownSearch != null) SearchButton(
+                            shownSearch.label,
+                            small = tabFab != null,
+                            onClick = {
+                                focusSearch = true
+                                searchOpen = true
+                            },
+                            modifier = faded,
+                        )
+                        tabFab?.invoke()
+                    }
+                }
+                val motion = MaterialTheme.motionScheme
+                AnimatedVisibility(
+                    visible = !tabPage && !fabInBar && floatingActionButton != null,
+                    enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f),
+                    exit = fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultEffectsSpec(), targetScale = 0.6f),
+                ) {
+                    val pageFab = if (tabPage) kept.pageFab else floatingActionButton ?: kept.pageFab
+                    Box(Modifier.onSizeChanged { pageFabHeight.intValue = it.height }) { pageFab?.invoke() }
                 }
             }
         },
@@ -603,6 +644,14 @@ private val FAB_SPACING = 16.dp
 
 /** How long the navigation bar and the open search take to swap, fading. */
 private const val SEARCH_SWAP_MS = 150
+
+/** What a [GuiListPage] drew in its tab page's bars and its page's floating button, kept to draw while they go. */
+private class KeptBarParts {
+    var tabs: (@Composable () -> Unit)? = null
+    var tabFab: (@Composable () -> Unit)? = null
+    var pageFab: (@Composable () -> Unit)? = null
+    var search: PageSearch? = null
+}
 
 /**
  * Shows [TerminalViewModel.notice] as a snackbar. Each new notice shows once.
