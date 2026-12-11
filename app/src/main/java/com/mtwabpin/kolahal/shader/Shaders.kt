@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -337,14 +337,18 @@ object Shaders {
 
     /**
      * Once per process, before a shader is first drawn on home or behind a widgets page: a shader that was on
-     * screen when Kolahal last crashed or hung is turned off ([recoverFrom]).
+     * screen when Kolahal last crashed or hung is turned off ([recoverFrom]). A second caller meanwhile waits until
+     * that is done, so it doesn't draw a shader that is about to be turned off.
      */
     fun recover(context: Context) {
         if (recovered) return
         synchronized(this) {
             if (recovered) return
-            recovered = true
-            recoverFrom(context, ShaderSafety.lastExit(context))
+            try {
+                recoverFrom(context, ShaderSafety.lastExit(context))
+            } finally {
+                recovered = true
+            }
         }
     }
 
