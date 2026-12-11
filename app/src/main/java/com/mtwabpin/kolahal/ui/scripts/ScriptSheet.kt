@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:09]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
@@ -452,7 +453,7 @@ internal fun ScriptSheet(
                         "Set times",
                         onClick = { timesError = !vm.scriptActions.setScriptTimes(s, times) })
                 },
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     .fillMaxWidth()
                     .onFocusChanged { if (!it.isFocused) applyTimes.value() }
                     .testTag("daily-at"),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -87,6 +87,7 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -417,7 +418,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 ),
                 shape = TextFieldDefaults.roundedShape,
                 colors = fieldColors().bare(),
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
                     .onFocusChanged { inTitle = it.isFocused }

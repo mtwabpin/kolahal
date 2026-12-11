@@ -382,7 +382,7 @@ ink. A fold never hides a match (rows with marks do not fold). `TtySearchSummary
 ### 3.6 Prompt and keyboard: `TtyPrompt`
 
 The editing engine is a `BasicTextField` on `vm.input`/`vm.onInputChange`, so IME composition,
-hardware keys, autofill hints, `ime.suggestions`, editable-text semantics and every `PromptActions`
+hardware keys, `ime.suggestions`, autofill kept out (`noAutofill`), editable-text semantics and every `PromptActions`
 path are the GUI's. Its own text and cursor are transparent.
 
 `TtyPrompt` (`ui/tty/TtyPrompt.kt`, cells from `PromptCells`) draws `$ `, the text, `✕` and `⌨`

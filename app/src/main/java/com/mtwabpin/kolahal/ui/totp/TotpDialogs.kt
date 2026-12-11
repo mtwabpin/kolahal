@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:37]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
-import android.view.View
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,7 +31,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +41,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +66,7 @@ import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import kotlinx.coroutines.launch
@@ -121,8 +119,8 @@ internal fun StartOverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) = Con
 
 /**
  * A text field of the 2FA screen, in the app's shape and colors, with [error] under it when there is
- * one. Autofill services are never offered its window: a sheet or a dialog is a window of its own,
- * outside the 2FA window's exclusion ([TotpActivity]).
+ * one. Like every text field in the app, it is never offered to an autofill service
+ * ([com.mtwabpin.kolahal.ui.NoAutofill]).
  */
 @Composable
 private fun TotpField(
@@ -138,8 +136,6 @@ private fun TotpField(
     errorLine: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
-    val view = LocalView.current
-    SideEffect { view.rootView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
     TextField(
         shape = TextFieldDefaults.roundedShape,
         colors = fieldColors(),
@@ -157,7 +153,7 @@ private fun TotpField(
         keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { onDone() }),
         visualTransformation = visualTransformation,
         trailingIcon = trailingIcon,
-        modifier = Modifier
+        modifier = Modifier.noAutofill()
             .fillMaxWidth()
             .semantics { contentDescription = label }
             .testTag(tag),

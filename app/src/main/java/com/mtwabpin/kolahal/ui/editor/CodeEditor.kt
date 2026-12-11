@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -94,6 +94,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.openIn
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import kotlin.math.floor
@@ -667,7 +668,7 @@ internal fun CodeEditor(
                                 // Plain text (not password), so non-Latin layouts and voice input work in code.
                                 keyboardType = KeyboardType.Text,
                             ),
-                            modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth))
+                            modifier = (if (wrap) Modifier.fillMaxWidth() else Modifier.width(fieldWidth)).noAutofill()
                                 .padding(end = 12.dp)
                                 .focusRequester(state.focus)
                                 .onFocusChanged {

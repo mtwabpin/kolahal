@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -230,7 +231,7 @@ internal fun RunWithDialog(
                         placeholder = { Text("Words after its name", style = body.copy(color = dim)) },
                         textStyle = body.copy(color = fg),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                        modifier = Modifier
+                        modifier = Modifier.noAutofill()
                             .fillMaxWidth()
                             .testTag("run-args"),
                     )
@@ -369,7 +370,7 @@ private fun BarField(
                 inner()
             }
         },
-        modifier = modifier.onPreviewKeyEvent(onKey),
+        modifier = modifier.noAutofill().onPreviewKeyEvent(onKey),
     )
 }
 
@@ -492,7 +493,7 @@ internal fun GotoLineDialog(lineCount: Int, onDismiss: () -> Unit, onGo: (Int) -
                         imeAction = ImeAction.Go
                     ),
                     keyboardActions = KeyboardActions(onGo = { line?.let(onGo) }),
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .focusRequester(focus)
                         .onPreviewKeyEvent { e ->
                             if (e.type == KeyEventType.KeyDown && e.isEnter()) {

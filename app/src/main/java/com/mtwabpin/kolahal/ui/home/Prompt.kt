@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:05]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.ScreenCorners
@@ -361,7 +362,7 @@ internal fun Prompt(
                 imeAction = ImeAction.Go,
             ),
             keyboardActions = KeyboardActions(onGo = { vm.submit() }),
-            modifier = Modifier
+            modifier = Modifier.noAutofill()
                 .weight(1f)
                 // Where the field is on the line, for the double tap. Kept without state: nothing is drawn from it.
                 .onPlaced {

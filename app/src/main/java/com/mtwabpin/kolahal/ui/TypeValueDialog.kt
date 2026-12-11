@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -93,7 +93,7 @@ internal fun <T : Any> TypeValueDialog(
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { applyTyped() }),
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     .fillMaxWidth()
                     .focusRequester(focus)
                     // Enter on a keyboard that sends keys rather than Done.

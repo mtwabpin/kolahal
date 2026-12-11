@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -46,6 +46,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -193,7 +194,7 @@ private fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (ScriptSources.Source)
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.noAutofill().fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(

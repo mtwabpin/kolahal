@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:47]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.Shortcut
@@ -273,7 +274,7 @@ private fun ShortcutDialog(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = plain,
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("shortcut-command"),
                 )
@@ -305,7 +306,7 @@ private fun ShortcutDialog(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Next
                     ),
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("shortcut-label"),
                 )
@@ -321,7 +322,7 @@ private fun ShortcutDialog(
                     placeholder = { Text("A name such as torch, or an emoji") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("shortcut-icon"),
                 )

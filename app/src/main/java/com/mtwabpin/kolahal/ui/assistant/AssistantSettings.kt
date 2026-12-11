@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:00]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.settings.SettingItem
@@ -204,7 +205,7 @@ private fun TypedModel(service: Service, stored: String, onApply: (String) -> Un
         trailingIcon = if (valid && text != typed) {
             { com.mtwabpin.kolahal.ui.LabeledIconButton(R.drawable.ic_check, "Apply", { onApply(text) }) }
         } else null,
-        modifier = Modifier.fillMaxWidth().testTag("field assistant.model"),
+        modifier = Modifier.noAutofill().fillMaxWidth().testTag("field assistant.model"),
     )
 }
 
@@ -279,7 +280,7 @@ private fun KeyDialog(service: Service, onDismiss: () -> Unit, onSave: (String) 
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (ok) onSave(key) }),
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth().testTag("key-field"),
+                    modifier = Modifier.noAutofill().fillMaxWidth().testTag("key-field"),
                 )
             }
         },

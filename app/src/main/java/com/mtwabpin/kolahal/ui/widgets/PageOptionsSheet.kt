@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.widgets.WidgetPage
@@ -166,7 +167,7 @@ internal fun PageOptionsSheet(
                 latest()
                 defaultKeyboardAction(ImeAction.Done)
             }),
-            modifier = Modifier
+            modifier = Modifier.noAutofill()
                 .fillMaxWidth()
                 .padding(top = 16.dp)
                 .testTag("page-name"),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -114,6 +114,8 @@ class LauncherApp : Application(), Configuration.Provider {
         startInEveryProcess()
         // The :script process only needs the database and notifications, and the :wallpaper one less.
         if (!Singleton.inMainProcess) return
+        // Before any window shows: password managers are never offered anything in Kolahal.
+        AutofillOff.install(this)
         prepareFirstFrame()
         startWhenIdle()
         repairAndScheduleInBackground()

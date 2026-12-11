@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -88,6 +88,7 @@ import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.SheetShown
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
@@ -369,7 +370,7 @@ private fun TypedField(
             imeAction = ime,
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier
+        modifier = Modifier.noAutofill()
             .fillMaxWidth()
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .testTag(formFieldTag(field.name)),

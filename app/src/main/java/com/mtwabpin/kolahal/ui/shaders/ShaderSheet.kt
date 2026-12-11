@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:09]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -107,6 +107,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.scripts.Fact
@@ -598,7 +599,7 @@ private fun ShaderWordsField(name: String, actions: ShaderActions, onAskNotifica
             singleLine = true,
             shape = TextFieldDefaults.roundedShape,
             colors = fieldColors(),
-            modifier = Modifier
+            modifier = Modifier.noAutofill()
                 .fillMaxWidth()
                 .testTag("shader-words"),
         )

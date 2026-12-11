@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -124,7 +125,7 @@ internal fun NoteBody(
             shape = TextFieldDefaults.roundedShape,
             colors = fieldColors().bare(),
             contentPadding = padding,
-            modifier = Modifier
+            modifier = Modifier.noAutofill()
                 .fillMaxSize()
                 .onFocusChanged { onFocus(it.isFocused) }
                 .semantics { contentDescription = "Note" }

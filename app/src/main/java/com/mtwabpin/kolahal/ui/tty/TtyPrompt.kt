@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:39]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.terminal.tty.HomeCells
 import com.mtwabpin.kolahal.terminal.tty.PromptCells
 import com.mtwabpin.kolahal.ui.home.promptDoubleTap
 import com.mtwabpin.kolahal.ui.home.promptSwipes
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.LocalBottomCorners
 import com.mtwabpin.kolahal.ui.theme.LocalHomePage
 import com.mtwabpin.kolahal.ui.theme.ScreenCorners
@@ -111,7 +112,7 @@ internal class PromptKeys(
  *
  * The typing goes into a real text field under the text's cells, in the grid's font and size and
  * stretched to the grid's cells, with its own text and cursor clear. So keyboards, composition,
- * hardware keys, autofill and the selection's handles work as anywhere else, and the handles sit
+ * hardware keys and the selection's handles work as anywhere else, and the handles sit
  * on the drawn text. The field never scrolls itself: it is as wide as its text and is moved by
  * whole cells to keep the cursor in view, as the drawn text is.
  * - [value], [onValueChange]: the prompt's text; [readOnly] for Settings' preview.
@@ -339,7 +340,7 @@ private fun PromptField(
                     imeAction = ImeAction.Go,
                 ),
                 keyboardActions = KeyboardActions(onGo = { keys.onSubmit() }),
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     // A double tap on the empty prompt runs gesture.prompt-double-tap ([promptDoubleTap]).
                     // It only watches the touches, so the field takes its taps as before.
                     .promptDoubleTap(armed = armed, onDoubleTap = doubleTap)

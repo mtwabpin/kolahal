@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -83,6 +83,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palette
@@ -262,7 +263,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                                 autoCorrectEnabled = false,
                                 imeAction = ImeAction.Done
                             ),
-                            modifier = Modifier
+                            modifier = Modifier.noAutofill()
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
                                 .testTag("theme-name"),
@@ -588,7 +589,7 @@ private fun ColorSheet(
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Done
             ),
-            modifier = Modifier
+            modifier = Modifier.noAutofill()
                 .fillMaxWidth()
                 .padding(top = 4.dp),
         )

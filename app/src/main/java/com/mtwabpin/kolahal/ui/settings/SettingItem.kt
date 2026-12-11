@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:09]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PopIn
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
@@ -391,7 +392,7 @@ internal fun SettingItem(
                                         "Apply",
                                         onClick = { vm.setConfig(key, text) })
                                 },
-                                modifier = Modifier
+                                modifier = Modifier.noAutofill()
                                     .fillMaxWidth()
                                     .onFocusChanged { if (!it.isFocused) applyTyped.value() }
                                     .testTag("field ${key.key}"),

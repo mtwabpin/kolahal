@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -123,6 +123,7 @@ import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.settings.ChipChoices
@@ -540,7 +541,7 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note:
                     onValueChange = { note = it },
                     label = { Text("Note (optional)") },
                     maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().testTag("report-note"),
+                    modifier = Modifier.noAutofill().fillMaxWidth().testTag("report-note"),
                 )
                 Text(AnswerReport.SENT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -635,7 +636,7 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (ok) onSave(key) }),
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.weight(1f).testTag("assistant-key"),
+                    modifier = Modifier.noAutofill().weight(1f).testTag("assistant-key"),
                 )
                 Button(shapes = ButtonDefaults.shapes(), enabled = ok, onClick = { onSave(key) }) { Text("Save") }
             }
@@ -667,7 +668,7 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { ask() }),
             maxLines = 4,
-            modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
+            modifier = Modifier.noAutofill().weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
         )
         // Ask and Stop cross-fade in one place.
         AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -100,6 +100,7 @@ import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -676,7 +677,7 @@ private fun FormulaField(param: ShaderParam, follow: String, formula: String?, p
         shape = TextFieldDefaults.roundedShape,
         colors = fieldColors(),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-        modifier = Modifier
+        modifier = Modifier.noAutofill()
             .fillMaxWidth()
             .padding(top = 8.dp)
             .testTag("formula ${param.name}"),

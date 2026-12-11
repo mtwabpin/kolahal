@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -137,7 +138,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 },
                 shape = TextFieldDefaults.roundedShape,
                 colors = fieldColors(),
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     .weight(1f)
                     .semantics { contentDescription = "Add a todo" }
                     .testTag("todo-add"),
@@ -300,7 +301,7 @@ private fun EditTodoDialog(todo: Todo, onDismiss: () -> Unit, onSave: (String) -
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { if (ok) onSave(text.text) }),
-                modifier = Modifier
+                modifier = Modifier.noAutofill()
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .testTag("todo-edit"),

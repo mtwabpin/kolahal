@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
@@ -386,7 +387,7 @@ internal fun SecretDialog(
                             tint = if (visible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("secret-value"),
                 )
@@ -459,7 +460,7 @@ internal fun OptionDialog(
                         onValueChange = { value = it },
                         singleLine = true,
                         placeholder = { if (fallback.isNotEmpty()) Text(fallback) },
-                        modifier = Modifier
+                        modifier = Modifier.noAutofill()
                             .fillMaxWidth()
                             .testTag("option-value"),
                     )
@@ -531,7 +532,7 @@ internal fun RenameDialog(
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { if (valid) onRename(clean) }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.noAutofill().fillMaxWidth(),
             )
         },
         confirmButton = {
@@ -591,7 +592,7 @@ internal fun NewScriptDialog(
                         autoCorrectEnabled = false,
                         capitalization = KeyboardCapitalization.None
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.noAutofill().fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 ConnectedChoices(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 22:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -243,7 +244,7 @@ private fun AliasDialog(
                         )
                     },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("alias-name"),
                 )
@@ -268,7 +269,7 @@ private fun AliasDialog(
                         )
                     },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                    modifier = Modifier
+                    modifier = Modifier.noAutofill()
                         .fillMaxWidth()
                         .testTag("alias-expansion"),
                 )
