@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +48,7 @@ import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -66,8 +65,7 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
  */
 @Composable
 internal fun HomePagesScreen(vm: TerminalViewModel) {
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
     val config = vm.config
     val version by config.version.collectAsStateWithLifecycle()
     val context = LocalContext.current

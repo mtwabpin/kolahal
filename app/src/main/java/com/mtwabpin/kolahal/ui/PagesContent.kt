@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,9 +38,19 @@ import com.mtwabpin.kolahal.widgets.ProviderEntry
  * True while the page drawn is the first page of the pages' window ([PagesActivity]): Back there is
  * Android's, which closes the window with its own animation, so the page's Back handler stands aside
  * unless it has something of its own to close first (a search, a category, a draft). False elsewhere,
- * as on a page drawn on its own (a test): Back then closes the page itself.
+ * as on a page drawn on its own (a test): Back then closes the page itself. A page's Back is [PageBack].
  */
 val LocalFirstPage = compositionLocalOf { false }
+
+/**
+ * A page's Back: it runs [onBack]. On the pages' window's first page ([LocalFirstPage]) Back is
+ * Android's, which closes the window with its own animation, unless the page has something of its
+ * [own] to close first (a search, a sheet, a draft): then [onBack] runs and chooses what closes.
+ */
+@Composable
+internal fun PageBack(own: Boolean = false, onBack: () -> Unit) {
+    BackHandler(enabled = own || !LocalFirstPage.current, onBack = onBack)
+}
 
 /**
  * One of the pages ([screen]: not home's [Screen.TERMINAL] or [Screen.WIDGETS]), as the pages' window

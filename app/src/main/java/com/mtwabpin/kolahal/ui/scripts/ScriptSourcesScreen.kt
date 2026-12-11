@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +42,7 @@ import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -65,8 +64,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 fun ScriptSourcesScreen(vm: TerminalViewModel) {
     val shared by vm.scriptActions.sharedScripts.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
     val sources = shared.sources
 
     GuiTheme {

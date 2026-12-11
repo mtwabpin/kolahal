@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +59,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -329,8 +328,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     var expandAll by rememberSaveable { mutableStateOf(false) }
     var flipped by rememberSaveable { mutableStateOf(listOf<Long>()) }
     val sort = runCatching { ScriptSort.valueOf(sortName) }.getOrDefault(ScriptSort.NAME)
-    // On the pages' window's first page, Back is Android's once the search is clear (LocalFirstPage).
-    BackHandler(enabled = query.isNotEmpty() || !LocalFirstPage.current) {
+    PageBack(own = query.isNotEmpty()) {
         when {
             query.isNotEmpty() -> query = ""
             else -> vm.closeScreen()

@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
@@ -80,7 +79,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
@@ -161,8 +160,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
         name != editing && CustomThemes.colors(name) != null -> "You already have a theme with this name"
         else -> null
     }
-    // On the pages' window's first page, Back is Android's unless there are changes to ask about (LocalFirstPage).
-    BackHandler(enabled = ThemeDraft.changed(startColors, draft, startName, name) || !LocalFirstPage.current) { leave() }
+    PageBack(own = ThemeDraft.changed(startColors, draft, startName, name)) { leave() }
     val export =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             editing?.let { vm.exportTheme(it, uri) }

@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +47,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.Labeled
-import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -108,8 +107,7 @@ internal fun ConfigOverHome(vm: TerminalViewModel) {
  */
 @Composable
 internal fun ConfigScreen(vm: TerminalViewModel) {
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
     val config = vm.config
     val version = config.version.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }

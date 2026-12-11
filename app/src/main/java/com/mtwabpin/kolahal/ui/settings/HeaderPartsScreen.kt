@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -59,7 +58,7 @@ import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.rememberMissing
@@ -197,8 +196,7 @@ internal fun stuck(rows: List<ArrangeRow>, index: Int, missing: Set<String>): Bo
  */
 @Composable
 internal fun HeaderPartsScreen(vm: TerminalViewModel) {
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
     val config = vm.config
     var rows by remember {
         mutableStateOf(

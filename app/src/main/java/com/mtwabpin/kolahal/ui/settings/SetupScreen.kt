@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:37]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -42,7 +41,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -55,8 +54,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 @Composable
 fun SetupScreen(vm: TerminalViewModel) {
     val checks by vm.setupChecks.collectAsStateWithLifecycle()
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
 
     GuiTheme {
         val done = checks.count { it.ok || it.fix == null }

@@ -404,7 +404,8 @@ this phone.
   branch in =PageContent= (=ui/PagesContent.kt=: the pages' window draws it), and an entry in
   =SCREEN_ROWS= (=ui/settings/SettingsCatalog.kt=) with the words the search finds it by. Its Back
   stands aside on the window's first page, where Back is Android's and closes the window, as every
-  page's does: =BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }=. A page that
+  page's does: =PageBack { vm.closeScreen() }= (=ui/PagesContent.kt=), or =PageBack(own = …)=
+  when it has something of its own to close first, such as a search. A page that
   shows one of many things (a category, a widget's settings) keeps which in =Navigation=, beside
   the stack, and the pages' window saves it with the stack (=PagesActivity.onSaveInstanceState= and
   =restore=), so the page comes back after Android stopped Kolahal. A page of settings is a

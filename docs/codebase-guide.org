@@ -631,7 +631,7 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
   (the tour's Try one) closes the window (=CLOSE_PAGES=). A Home press resets home only: the card
   keeps its page. Each window resumes as the one in front (=homeInFront=, =pagesInFront=).
 - *Back.* Pages move inside the window on Material's shared axis ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). On the first
-  page a page's own =BackHandler= stands aside ([[src:ui/PagesContent.kt::val LocalFirstPage][LocalFirstPage]]) unless it has something to
+  page a page's own Back ([[src:ui/PagesContent.kt::fun PageBack][PageBack]]) stands aside ([[src:ui/PagesContent.kt::val LocalFirstPage][LocalFirstPage]]) unless it has something to
   close first, so Android's Back closes the window with its own animation, and the card goes
   (=autoRemoveFromRecents=).
 - *Home under a page.* Settings, Shaders and =gui config= draw home under themselves while the eye

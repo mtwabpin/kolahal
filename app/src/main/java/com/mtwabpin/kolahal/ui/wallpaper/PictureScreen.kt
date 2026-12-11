@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.util.TypedValue
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,7 +93,7 @@ import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.shaders.ShaderParamRows
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -301,8 +300,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         }
     }
 
-    // On the pages' window's first page, Back is Android's unless a picture is being made (LocalFirstPage).
-    BackHandler(enabled = job != null || !LocalFirstPage.current) {
+    PageBack(own = job != null) {
         val running = job
         if (running != null) {
             running.cancel()

@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:47]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -85,7 +84,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
-import com.mtwabpin.kolahal.ui.LocalFirstPage
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
@@ -259,8 +258,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
     val key = remember { vm.widgetSettingsKey.value }
     val all by widgets.widgets.collectAsStateWithLifecycle()
     val w = all.firstOrNull { it.key == key }
-    // On the pages' window's first page, Back is Android's: it closes the window (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current) { vm.closeScreen() }
+    PageBack { vm.closeScreen() }
     // The card is gone, removed from another screen or by a command: there is nothing to set.
     if (w == null || w.source == null) {
         LaunchedEffect(Unit) { vm.closeScreen() }

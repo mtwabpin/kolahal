@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,8 +45,8 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.editor.Syntax
@@ -94,8 +93,7 @@ fun GetShadersScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     val inUse = remember(settings, files) { actions.inUse() }
-    // On the pages' window's first page, Back is Android's once the search is clear (LocalFirstPage).
-    BackHandler(enabled = query.isNotEmpty() || !LocalFirstPage.current) { if (query.isNotEmpty()) query = "" else onBack() }
+    PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else onBack() }
 
     // Where each stands: installed, edited, has an update, and so on. It reads the user's files.
     val states by produceIo(

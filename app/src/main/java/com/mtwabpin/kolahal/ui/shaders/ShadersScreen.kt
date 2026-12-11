@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -92,8 +91,8 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
-import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
@@ -206,8 +205,8 @@ fun ShadersScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
             actions.importFiles(it)
         }
-    // An open search takes Back first (GuiListPage). On the pages' window's first page, Back is Android's (LocalFirstPage).
-    BackHandler(enabled = !LocalFirstPage.current, onBack = onBack)
+    // An open search takes Back first (GuiListPage).
+    PageBack(onBack = onBack)
     // While home shows through (an eye is held), the page and an open sheet clear.
     val peeking by peek.collectAsStateWithLifecycle()
     val shown = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")

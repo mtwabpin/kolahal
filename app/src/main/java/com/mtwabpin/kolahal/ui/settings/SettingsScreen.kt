@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -55,7 +54,6 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.animatedItem
-import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -64,6 +62,7 @@ import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
@@ -223,10 +222,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val importTheme =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importTheme)
     // Back closes, in order: the Commands page's search, an open category page, then Settings. An open
-    // search on the main page takes Back first (GuiListPage). On the pages' window's first page, Settings'
-    // own Back is Android's, which closes the window (LocalFirstPage).
+    // search on the main page takes Back first (GuiListPage).
     val inner = commandsNow && commandQuery.isNotEmpty() || !now.main
-    BackHandler(enabled = inner || !LocalFirstPage.current) {
+    PageBack(own = inner) {
         when {
             commandsNow && commandQuery.isNotEmpty() -> commandQuery = ""
             !now.main -> closePage()
