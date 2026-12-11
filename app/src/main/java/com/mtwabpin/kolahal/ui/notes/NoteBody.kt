@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -404,7 +404,7 @@ internal fun TextFieldColors.bare() = copy(
 
 /**
  * Reset checklist: unchecks every item of [state] ([NoteLists.reset]) and says so on [snackbar],
- * whose Undo checks them again.
+ * whose Undo checks them again while the body is as the reset left it ([NoteLists.undo]).
  */
 internal fun resetChecklist(state: TextFieldState, scope: CoroutineScope, snackbar: SnackbarHostState) {
     val reset = NoteLists.reset(state.text.toString())
@@ -415,7 +415,7 @@ internal fun resetChecklist(state: TextFieldState, scope: CoroutineScope, snackb
         val result = snackbar.showSnackbar("Checklist reset", actionLabel = "Undo", duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) state.edit {
             val now = selection
-            become(NoteLists.check(asCharSequence().toString(), reset.lines), now.start, now.end)
+            NoteLists.undo(asCharSequence().toString(), reset)?.let { become(it, now.start, now.end) }
         }
     }
 }

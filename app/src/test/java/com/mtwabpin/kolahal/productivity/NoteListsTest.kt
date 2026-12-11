@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -174,6 +174,16 @@ class NoteListsTest {
         assertEquals(text.replace("[X]", "[x]"), NoteLists.check(reset.text, reset.lines))
         // A line that is no longer an item is left alone.
         assertEquals("plain\n- [x] b", NoteLists.check("plain\n- [ ] b", listOf(0, 1)))
+    }
+
+    /** Undo of Reset checklist checks the items again only while the body is as the reset left it. */
+    @Test
+    fun undoOfAResetIsForTheTextItLeft() {
+        val reset = NoteLists.reset("- [x] a\n- [ ] b")
+        assertEquals("- [x] a\n- [ ] b", NoteLists.undo(reset.text, reset))
+        // A line added above since: line 0 is no longer a, and b would be checked.
+        assertNull(NoteLists.undo("\n" + reset.text, reset))
+        assertNull(NoteLists.undo("- [ ] a\n- [x] b", reset))
     }
 
     @Test

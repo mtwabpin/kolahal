@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -518,6 +518,27 @@ class NotesScreenTest {
         compose.onNodeWithText("Undo").performClick()
         waitUntil("checked again") { text(id) == "$MARK trip\n- [x] passport\n- [ ] tickets\nnotes\n- [x] charger" }
         compose.waitForNode(hasTestTag("note-reset-checklist"))
+    }
+
+    /**
+     * Undo of Reset checklist does nothing once the note has changed since: a line added above the
+     * list moves the items, and Undo would check the wrong ones.
+     */
+    @Test
+    fun undoOfResetChecklistLeavesANoteChangedSince() {
+        val id = openNote("$MARK trip\nlist\n- [ ] a\n- [x] b")
+        compose.waitForNode(hasTestTag("note-reset-checklist"))
+        compose.onNodeWithTag("note-reset-checklist").performClick()
+        waitUntil("unchecked") { text(id) == "$MARK trip\nlist\n- [ ] a\n- [ ] b" }
+        compose.waitForText("Checklist reset")
+        // A line above the list while Undo shows.
+        cursorAt(0)
+        enter()
+        waitUntil("a line above") { text(id) == "$MARK trip\n\nlist\n- [ ] a\n- [ ] b" }
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals("\nlist\n- [ ] a\n- [ ] b", vm.actions.draft.value?.body?.text?.toString())
+        assertEquals("$MARK trip\n\nlist\n- [ ] a\n- [ ] b", text(id))
     }
 
     /**

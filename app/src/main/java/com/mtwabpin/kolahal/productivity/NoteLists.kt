@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -245,6 +245,12 @@ object NoteLists {
         }
         return out.toString()
     }
+
+    /**
+     * Undo of [reset] on the body's [text] now: the items it unchecked checked again ([check]). Null
+     * when [text] has changed since, as its lines may have moved and other boxes would be checked.
+     */
+    fun undo(text: String, reset: Reset): String? = if (text == reset.text) check(text, reset.lines) else null
 
     /** [text] with its checklist markers as ☐ and ☑, for a short look at a note in a list. */
     fun withBoxes(text: String): String = text.lines().joinToString("\n") { line ->

@@ -78,7 +78,7 @@ can share the screen with home or another app in split screen.
   item starts an unchecked one.
 - While an item is checked, **Reset checklist** is at the bottom (**Reset** beside the list buttons
   while you type; dimmed when nothing is checked): it unchecks every item at once, to use the list
-  again. **Undo** checks them again.
+  again. **Undo** checks them again, unless the note has changed since.
 - The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
   list of notes, checklist items show as ☐ and ☑, checked ones struck through.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
