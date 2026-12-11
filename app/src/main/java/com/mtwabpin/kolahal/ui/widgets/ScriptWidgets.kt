@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 20:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.animation.ValueAnimator
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -422,10 +426,12 @@ internal fun WidgetCard(
         val scene = CardScenes.shown(LocalChosenScene.current, (shown as? WidgetSpec.Stat)?.scene)
         // On Now playing the cover wins while there is one: album art and a scene are one choice ([CardScenes.overArt]).
         val art = shown is WidgetSpec.Media && MediaArt.ground(LocalAlbumArt.current, shown.cover != null, look, box)
+        // The card's color moves to a new look's, as a note gives way to content in Bold or Tonal.
+        val ground by animateColorAsState(colors.card, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "card")
         // Split's tiles take the corners too, and so does what is cut to them: the cover under Now playing's tiles.
         CompositionLocalProvider(LocalCardCorners provides corners) {
             Surface(
-                color = if (bare) Color.Transparent else colors.card,
+                color = if (bare) Color.Transparent else ground,
                 contentColor = colors.content,
                 shape = if (bare) RectangleShape else RoundedCornerShape(CardCorners.dp(corners, small).dp),
                 modifier = Modifier
@@ -437,6 +443,11 @@ internal fun WidgetCard(
                         .fillMaxSize()
                         .then(press)
                         .then(if (cardMenu != null && menus != null) Modifier.menuActions(cardMenu, menus) else Modifier)
+                        // A note giving way to content, or content to a note, fades in: loading, then the
+                        // numbers. Not new content in the same state: its kinds move their own values.
+                        // Not from the moment before the stored state is read, which would fade every
+                        // card each time a page shows.
+                        .fadesInOnChange(note) { it != CardNote.WAITING }
                         .semantics { contentDescription = description }) {
                     // A scene is the card's ground, under its body ([CardScene]).
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
@@ -484,6 +495,25 @@ internal fun WidgetCard(
             }
         }
     }
+}
+
+/**
+ * Fades this in again when [key] changes, over what is under it, in the theme's effects motion: what
+ * it draws reads as one change. The first key shows at once, and so does a change from a key that
+ * [fadesFrom] refuses, and every change with Android's animations off.
+ */
+@Composable
+internal fun Modifier.fadesInOnChange(key: Any?, fadesFrom: (Any?) -> Boolean = { true }): Modifier {
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // The key shown last, kept across changes.
+    val seen = remember { arrayOf<Any?>(key) }
+    val alpha = remember(key) {
+        val fades = seen[0] != key && fadesFrom(seen[0]) && ValueAnimator.areAnimatorsEnabled()
+        seen[0] = key
+        Animatable(if (fades) 0f else 1f)
+    }
+    LaunchedEffect(alpha) { alpha.animateTo(1f, spec) }
+    return graphicsLayer { this.alpha = alpha.value }
 }
 
 /**
