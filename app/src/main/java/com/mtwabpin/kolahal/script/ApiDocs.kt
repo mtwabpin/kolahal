@@ -84,7 +84,8 @@ object ApiDocs {
                 "refresh ({ args }: Refresh in the title row and a drag down at the top run the plugin with them, event.label \"${PluginPage.REFRESH}\"; " +
                 "an old page runs it once by itself as it comes back), staleAfter (seconds, as a card's, an hour without it: an older page says its age under its title), " +
                 "previous and next ({ label, args } each: at the start and the end of the row of buttons, and a sideways swipe; one left out is dimmed in its place; " +
-                "with either, buttons holds ${PageParser.MAX_BUTTONS_WITH_TURNS} at most). " +
+                "with either, buttons holds ${PageParser.MAX_BUTTONS_WITH_TURNS} at most), views (${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} " +
+                "{ label, args, on } under the title, exactly one with on = true: a tap on another runs the plugin with its args, and its page starts at its top). " +
                 "A page's card may also be a table, which no widget has: kind \"table\", a title, and rows, header and align as fmt.table takes them; " +
                 "it is as tall as its rows and takes no size, a cell too long is cut, and a table too wide scrolls sideways. " +
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +

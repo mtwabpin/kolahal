@@ -977,7 +977,9 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    (=ON_START=) one with a refresh runs it once ([[src:terminal/PluginPageRuns.kt::internal object PageAge][PageAge]]), as an old widget does.
 7. *Moving about.* A page's =previous= and =next= take the ends of the row of buttons, also where
    the page left one out, dimmed ([[src:ui/widgets/PluginPageScreen.kt::internal object PageRow][PageRow]]), and a sideways swipe over the page turns it,
-   as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Each is a tap with its =args=.
+   as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Its =views= are =ConnectedChoices= under the title
+   ([[src:ui/widgets/PluginPageScreen.kt::private fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
+   with its =args=.
 
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.

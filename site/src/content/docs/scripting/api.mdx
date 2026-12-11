@@ -3879,6 +3879,7 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`; an hour without it. Older, the line under the title ends with its age: "Updated 2 h ago". |
 | `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom, with an arrow before its label, and a swipe to the right. Both fields are needed; `event.label` is the label. |
 | `next` | `{ label, args }` | The page after this one: the last place of the row, its arrow after the label, and a swipe to the left. |
+| `views` | a list of 2 to 4 `{ label, args, on }` | Other ways to show the same thing, such as **Today** and **Weeks**, under the title as one row of choices. Exactly one has `on = true`: the one that shows. A tap on another runs the plugin with its `args` and its label as `event.label`, and its page starts at its top. A label is up to 16 characters, on two lines where one is too short. |
 
 - A page opens only from `gui <plugin>`, a tap on its widget (its `tap`, `menu` or a button), or
   the page's own buttons. A typed command writes to the log, in either home style: `page.show`
@@ -3910,6 +3911,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   between them. At an end, leave one out: its place stays, dimmed, so the button between doesn't
   move under the thumb. A sideways swipe over the page does the same, toward the start side for
   next; a card that takes a sideways drag first keeps it.
+- The page keeps no view of its own: each `page.show` says which of its `views` is on, so keep the
+  view in `args` or [`store`](#storegetkey--storesetkey-value) as well.
 - A page left with Home shows as it was when you come back to it. Once it is older than its
   `staleAfter`, it says its age, and a page with a `refresh` runs it once by itself as it comes back,
   as an old widget does when the widgets page shows it. It shows as it was until the run ends.

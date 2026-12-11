@@ -14,6 +14,8 @@ import com.mtwabpin.kolahal.script.Json
  *   age under its title.
  * - [previous] and [next]: the pages before and after this one (last month, next round), at the
  *   ends of the row of buttons and on a sideways swipe; null at an end.
+ * - [views]: the page's other ways to show the same thing (Today and Weeks), under its title, one
+ *   of them on; empty for a page without.
  */
 data class PluginPage(
     val title: String,
@@ -24,6 +26,7 @@ data class PluginPage(
     val staleAfter: Int? = null,
     val previous: PageTurn? = null,
     val next: PageTurn? = null,
+    val views: List<PageView> = emptyList(),
 ) {
     /** What Refresh runs: [refresh], with the label "Refresh" (`event.label`). Null without one. */
     val refreshTap: WidgetTap? get() = refresh?.let { WidgetTap(args = it, label = REFRESH) }
@@ -39,6 +42,14 @@ data class PluginPage(
  * and the [args] of the run that shows that page. Its [tap] has the label as `event.label`.
  */
 data class PageTurn(val label: String, val args: String) {
+    val tap: WidgetTap get() = WidgetTap(args = args, label = label)
+}
+
+/**
+ * One of a page's [PluginPage.views]: its [label] ("Weeks"), the [args] of the run that shows it, and
+ * whether it is the one [on] the page. Its [tap] has the label as `event.label`.
+ */
+data class PageView(val label: String, val args: String, val on: Boolean) {
     val tap: WidgetTap get() = WidgetTap(args = args, label = label)
 }
 
@@ -61,6 +72,8 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `previous` and `next`: `{ label, args }` each, read as a button's ([TURN_FIELDS]). With either,
  *   `buttons` holds [MAX_BUTTONS_WITH_TURNS] at most: the row has previous, the page's own button and
  *   next.
+ * - `views`: [MIN_VIEWS] to [MAX_VIEWS] `{ label, args, on }` ([VIEW_FIELDS]), each read as a
+ *   button's, its label cut to [MAX_VIEW_LABEL]; exactly one has `on = true`, the one that shows.
  * More cards or buttons is an error, not a cut: a part that went missing is one the plugin meant.
  * An error starts with "page: ".
  */
@@ -78,9 +91,17 @@ object PageParser {
     /** How many buttons a page with a previous or a next may have: the row holds those two as well. */
     const val MAX_BUTTONS_WITH_TURNS = 1
 
-    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next")
+    /** How many views a page may have: two to choose between, four in one row at most. */
+    const val MIN_VIEWS = 2
+    const val MAX_VIEWS = 4
+
+    /** The longest a view's label may be: four share a row, on two lines at a large font. */
+    const val MAX_VIEW_LABEL = 16
+
+    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next", "views")
     val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "form", "danger")
     val TURN_FIELDS: List<String> = listOf("label", "args")
+    val VIEW_FIELDS: List<String> = listOf("label", "args", "on")
 
     /** The size a card of [kind] takes without one of its own: the kind's own when it is 4 wide, else its first 4-wide one, else 4x2. */
     fun sizeOf(kind: WidgetKind): WidgetSize =
@@ -133,7 +154,25 @@ object PageParser {
             staleAfter = staleAfter(raw["staleAfter"]),
             previous = previous,
             next = next,
+            views = views(raw, text),
         )
+    }
+
+    /** `views`: [MIN_VIEWS] to [MAX_VIEWS] `{ label, args, on }`, exactly one of them on. None when left out. */
+    private fun views(raw: Map<*, *>, text: (String) -> String): List<PageView> {
+        val shape = "{ ${VIEW_FIELDS.joinToString()} }"
+        val given = list(raw, "views", "a list of $MIN_VIEWS to $MAX_VIEWS $shape") ?: return emptyList()
+        if (given.size !in MIN_VIEWS..MAX_VIEWS) fail("views has ${given.size} views: give $MIN_VIEWS to $MAX_VIEWS")
+        val views = given.mapIndexed { i, v ->
+            val at = "view ${i + 1}: "
+            val map = v as? Map<*, *> ?: fail("${at}must be $shape, not ${shown(v)}")
+            val button = WidgetParser.pageButton(map, at, VIEW_FIELDS, text)
+            val on = map["on"]?.let { it as? Boolean ?: fail("${at}on must be true or false, not ${shown(it)}") } ?: false
+            PageView(StyledText.take(button.label, MAX_VIEW_LABEL), button.tap.args.orEmpty(), on)
+        }
+        val on = views.count { it.on }
+        if (on != 1) fail("views: exactly one needs on = true, the view that shows; $on have it")
+        return views
     }
 
     /** `previous` or `next` ([key]): `{ label, args }`, each needed, read as a button's are. */
@@ -203,9 +242,9 @@ object PageParser {
 
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
- * buttons, refresh, staleAfter, previous, next }`, each card `{ size, spec }` with its spec as
- * [WidgetJson] stores it, the buttons as a buttons widget's stored form, and previous and next each
- * `{ label, args }`. [decode] reads it back, and never throws.
+ * buttons, refresh, staleAfter, previous, next, views }`, each card `{ size, spec }` with its spec as
+ * [WidgetJson] stores it, the buttons as a buttons widget's stored form, previous and next each
+ * `{ label, args }`, and each view `{ label, args, on }`. [decode] reads it back, and never throws.
  */
 object PageJson {
     fun encode(page: PluginPage): String = Json.stringify(
@@ -218,6 +257,7 @@ object PageJson {
             "staleAfter" to page.staleAfter,
             "previous" to page.previous?.let { turnMap(it) },
             "next" to page.next?.let { turnMap(it) },
+            "views" to page.views.takeIf { it.isNotEmpty() }?.map { linkedMapOf<String, Any?>("label" to it.label, "args" to it.args, "on" to it.on) },
         ).filterValues { it != null }
     )
 
@@ -227,6 +267,16 @@ object PageJson {
     private fun turnOf(v: Any?): PageTurn? {
         val map = v as? Map<*, *> ?: return null
         return PageTurn(map["label"] as? String ?: return null, map["args"] as? String ?: return null)
+    }
+
+    /** A view [encode] wrote, or null for anything else. */
+    private fun viewOf(v: Any?): PageView? {
+        val map = v as? Map<*, *> ?: return null
+        return PageView(
+            map["label"] as? String ?: return null,
+            map["args"] as? String ?: return null,
+            map["on"] as? Boolean ?: return null,
+        )
     }
 
     /** The page stored as [text], or null for anything that isn't one. */
@@ -244,9 +294,10 @@ object PageJson {
             val staleAfter = map["staleAfter"]?.let { (it as? Number)?.toInt() ?: return null }
             val previous = map["previous"]?.let { turnOf(it) ?: return null }
             val next = map["next"]?.let { turnOf(it) ?: return null }
+            val views = map["views"]?.let { v -> (v as? List<*>)?.map { viewOf(it) ?: return null } ?: return null }
             PluginPage(
                 map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty(),
-                refresh = refresh, staleAfter = staleAfter, previous = previous, next = next,
+                refresh = refresh, staleAfter = staleAfter, previous = previous, next = next, views = views.orEmpty(),
             )
         } catch (_: Throwable) {
             null

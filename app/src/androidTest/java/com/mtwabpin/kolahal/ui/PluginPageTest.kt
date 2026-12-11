@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -60,6 +62,7 @@ import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
+import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
@@ -369,6 +372,41 @@ class PluginPageTest {
             compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Same"))
             compose.onNodeWithTag(pageCardTag(0)).performTouchInput { swipeRight() }
             waitUntil("a swipe to the right shows the previous page", 30_000) { subtitle(vm) == "Page 2" }
+        }
+    }
+
+    /**
+     * A page's views show under its title, the one on checked. A tap on another runs the plugin with
+     * its args, and the page it shows has that one on.
+     */
+    @Test
+    fun aPagesViewsSwitchWhatItShows() {
+        script(
+            "ppviews",
+            """
+            -- @command
+            -- @page today
+            local view = args[1] or "today"
+            page.show{
+              title = "Views",
+              subtitle = view .. " " .. ((event and event.label) or ""),
+              views = {
+                { label = "Today", args = "today", on = view == "today" },
+                { label = "Weeks", args = "weeks", on = view == "weeks" },
+              },
+              cards = { { kind = "stat", value = 1 } },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppviews")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "today" }
+            compose.onNodeWithTag(PAGE_VIEW_TAG + 0).assertIsOn()
+            compose.onNodeWithTag(PAGE_VIEW_TAG + 1).assertIsOff().performClick()
+            waitUntil("the other view runs, with its label", 30_000) { subtitle(vm) == "weeks Weeks" }
+            waitUntil("it is the one on") { runCatching { compose.onNodeWithTag(PAGE_VIEW_TAG + 1).assertIsOn() }.isSuccess }
+            compose.onNodeWithTag(PAGE_VIEW_TAG + 0).assertIsOff()
         }
     }
 

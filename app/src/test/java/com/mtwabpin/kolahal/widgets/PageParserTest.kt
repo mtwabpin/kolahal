@@ -74,7 +74,7 @@ class PageParserTest {
         )
         assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
         assertEquals(
-            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next",
+            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next, views",
             refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
         )
     }
@@ -199,6 +199,40 @@ class PageParserTest {
         )
     }
 
+    /** `views` are 2 to 4 `{ label, args, on }`, exactly one on; without them a page has none. */
+    @Test
+    fun aPageTakesItsViews() {
+        val page = parse(
+            mapOf(
+                "title" to "Screen time", "cards" to listOf(stat),
+                "views" to listOf(
+                    mapOf("label" to "Today", "args" to "today", "on" to true),
+                    mapOf("label" to "Weeks", "args" to "weeks"),
+                    mapOf("label" to "Each app over the last year", "args" to "year", "on" to false),
+                ),
+            )
+        )
+        assertEquals(listOf("Today", "Weeks", "Each app over t…"), page.views.map { it.label })
+        assertEquals(listOf(true, false, false), page.views.map { it.on })
+        assertEquals(WidgetTap(args = "weeks", label = "Weeks"), page.views[1].tap)
+        assertEquals(emptyList<PageView>(), parse(mapOf("title" to "a", "cards" to listOf(stat))).views)
+    }
+
+    @Test
+    fun wrongViewsAreRefused() {
+        fun views(vararg v: Any?) = refused(mapOf("title" to "a", "cards" to listOf(stat), "views" to listOf(*v)))
+        val today = mapOf("label" to "Today", "args" to "today", "on" to true)
+        val weeks = mapOf("label" to "Weeks", "args" to "weeks")
+        assertEquals("page: views has 1 views: give 2 to 4", views(today))
+        assertEquals("page: views has 5 views: give 2 to 4", views(today, weeks, weeks, weeks, weeks))
+        assertEquals("page: views: exactly one needs on = true, the view that shows; 0 have it", views(weeks, weeks))
+        assertEquals("page: views: exactly one needs on = true, the view that shows; 2 have it", views(today, today))
+        assertEquals("page: view 2: on must be true or false, not 'yes'", views(today, weeks + ("on" to "yes")))
+        assertEquals("page: view 2: no field 'icon'; use label, args, on", views(today, weeks + ("icon" to "calendar")))
+        assertEquals("page: view 2: must be { label, args, on }, not 'weeks'", views(today, "weeks"))
+        assertEquals("page: view 1: label is needed: the button's words", views(mapOf("args" to "today", "on" to true), weeks))
+    }
+
     @Test
     fun secretsAreMasked() {
         val page = parse(mapOf("title" to "key s3cret", "subtitle" to "s3cret", "cards" to listOf(mapOf("kind" to "text", "text" to "s3cret"))))
@@ -216,12 +250,14 @@ class PageParserTest {
                 "refresh" to mapOf("args" to "month 2026-12"), "staleAfter" to 900,
                 "previous" to mapOf("label" to "November", "args" to "month 2026-11"),
                 "next" to mapOf("label" to "January", "args" to "month 2027-01"),
+                "views" to listOf(mapOf("label" to "Month", "args" to "month", "on" to true), mapOf("label" to "Year", "args" to "year")),
             )
         )
         assertEquals(page, PageJson.decode(PageJson.encode(page)))
         assertEquals("month 2026-12", page.refresh)
         assertEquals(900, page.staleAfter)
         assertEquals(PageTurn("January", "month 2027-01"), page.next)
+        assertEquals(listOf(PageView("Month", "month", true), PageView("Year", "year", false)), page.views)
         val bare = parse(mapOf("title" to "Mood", "cards" to listOf(stat)))
         assertEquals(bare, PageJson.decode(PageJson.encode(bare)))
         assertNull(PageJson.decode("{}"))

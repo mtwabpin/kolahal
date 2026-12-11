@@ -16,15 +16,18 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,19 +80,23 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PopIn
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.lastShown
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.tabSwipes
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
 import com.mtwabpin.kolahal.widgets.PageTurn
+import com.mtwabpin.kolahal.widgets.PageView
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -110,6 +117,9 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
 /** The test tag of what a plugin page shows in place of the loading mark when its run showed no page. */
 internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
 
+/** The start of the test tag of each of a plugin page's views ([PageViews]): then the view's place, from 0. */
+internal const val PAGE_VIEW_TAG = "plugin-page-view-"
+
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
@@ -119,6 +129,8 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
  * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
  *   wider window.
+ * - A page's views are the app's connected choices under its title, staying as the bar folds
+ *   ([PageViews]). Another view's page starts at its top.
  * - A page with a refresh ([PluginPage.refreshTap]) has Refresh in the title row and refreshes on a
  *   drag down at its top, as Feeds does; the indicator follows the drag and goes as the finger lifts,
  *   and the wavy line shows the run. An old page says its age after its subtitle ([PageSubtitleLine]),
@@ -200,6 +212,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         val turns = rememberUpdatedState(turn)
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
+        // The page's views, null for none; what they showed last while they go.
+        val views = page?.views?.takeIf { it.isNotEmpty() }
+        val shownViews = lastShown(views)
         Scaffold(
             // The pull is the bar's parent: a drag down opens the bar first, then pulls; a drag up takes
             // the pull back before the bar folds. The swipe sees a drag after the page's parts: a card
@@ -215,26 +230,32 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                 .then(swipes),
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
-                MediumFlexibleTopAppBar(
-                    title = { FadeText(page?.title ?: plugin) },
-                    subtitle = if (state != null && page != null) {
-                        { PageSubtitleLine(state, page, plugin) }
-                    } else null,
-                    navigationIcon = { BackButton { vm.leavePluginPage(state) } },
-                    actions = {
-                        PopIn(refresh != null) {
-                            LabeledIconButton(
-                                R.drawable.ic_refresh,
-                                PluginPage.REFRESH,
-                                onClick = { shownRefresh?.let(onTap) },
-                                enabled = state?.busy != true,
-                            )
-                        }
-                    },
-                    scrollBehavior = bar,
-                    // One color, folded or open, as a CommandScreen's medium bar has.
-                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                )
+                Column {
+                    MediumFlexibleTopAppBar(
+                        title = { FadeText(page?.title ?: plugin) },
+                        subtitle = if (state != null && page != null) {
+                            { PageSubtitleLine(state, page, plugin) }
+                        } else null,
+                        navigationIcon = { BackButton { vm.leavePluginPage(state) } },
+                        actions = {
+                            PopIn(refresh != null) {
+                                LabeledIconButton(
+                                    R.drawable.ic_refresh,
+                                    PluginPage.REFRESH,
+                                    onClick = { shownRefresh?.let(onTap) },
+                                    enabled = state?.busy != true,
+                                )
+                            }
+                        },
+                        scrollBehavior = bar,
+                        // One color, folded or open, as a CommandScreen's medium bar has, and as the views under it.
+                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                    )
+                    // The page's views, under its title: they stay as the bar folds. They come and go as a row does.
+                    AnimatedVisibility(views != null, enter = openIn(), exit = closeOut(), label = "views") {
+                        shownViews?.let { PageViews(it, onTap) }
+                    }
+                }
             },
             bottomBar = {
                 when {
@@ -261,7 +282,16 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 
                             PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
                             PageStage.SHOWN -> if (state != null && page != null) PageColumn {
-                                PageCards(state, page.cards, padding, onTap, menus)
+                                // Another view starts at its top: the cards fade through to its own, in
+                                // a list of their own. A run that keeps the view changes the cards in place.
+                                AnimatedContent(
+                                    state,
+                                    contentKey = { s -> s.page?.views?.firstOrNull { it.on }?.label },
+                                    transitionSpec = crossFade(resize = false),
+                                    label = "view",
+                                ) { s ->
+                                    s.page?.let { p -> PageCards(s, p.cards, padding, onTap, menus) }
+                                }
                             }
                         }
                     }
@@ -397,6 +427,42 @@ private fun PageColumn(content: @Composable () -> Unit) {
                 .fillMaxHeight()
                 .widthIn(max = PAGE_WIDTH)
         ) { content() }
+    }
+}
+
+/**
+ * A page's [views] under its title, as the app's own connected choices (Usage's Day, Week, Month,
+ * Year), [PAGE_WIDTH] wide at most as the cards are. The one on is checked; a tap on another runs it
+ * as a tap on the page does ([PageView.tap]), and a tap on the one on does nothing. A label takes
+ * two lines where one is too short.
+ */
+@Composable
+private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                Modifier
+                    .widthIn(max = PAGE_WIDTH)
+                    .fillMaxWidth()
+                    .padding(start = SIDE, end = SIDE, bottom = 8.dp)
+            ) {
+                ConnectedChoices(
+                    choices = views.indices.map { it.toString() },
+                    selected = views.indexOfFirst { it.on }.toString(),
+                    tagPrefix = PAGE_VIEW_TAG,
+                    label = { views[it.toInt()].label },
+                    lines = 2,
+                ) { pick ->
+                    val view = views[pick.toInt()]
+                    if (!view.on) onTap(view.tap)
+                }
+            }
+        }
     }
 }
 
