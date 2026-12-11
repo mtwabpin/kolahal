@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +83,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 
 /**
@@ -457,6 +459,9 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
     }
 }
 
+/** How long an empty page being removed waits for home to turn to the page before it, in milliseconds. */
+private const val TURN_WAIT_MS = 1_000L
+
 /**
  * A widgets page's content, under the strip ([belowWidgetsStrip]): the widgets; or, when there are none, the empty page ([EmptyWidgetsPage]) with its
  * Add a widget, and Remove page while there is another page. They work on this page ([location]): a new widget
@@ -481,13 +486,25 @@ private fun WidgetPanelContent(
     // An empty page can be removed from here while there is another. Home then opens on the widgets page
     // before it; page 1 removed, on page 2, which takes page 1's place and id.
     val pages by widgets.pages.collectAsStateWithLifecycle()
+    // Home slides to the page before first, then this page goes: the pager doesn't jump to another page.
+    val removing = rememberCoroutineScope()
     val onRemove: (() -> Unit)? = remember(location, pages.size > 1) {
         if (pages.size < 2) null else {
             {
                 val pages = widgets.pages.value
-                pages.getOrNull(WidgetPages.indexOf(pages, location) - 1)
-                    ?.let { vm.homePageShown = HomeOrder.idOf(it.location) }
-                widgets.removePage(location)
+                val index = WidgetPages.indexOf(pages, location)
+                val before = pages.getOrNull(index - 1)
+                if (before == null) widgets.removePage(location)
+                else removing.launch {
+                    val id = HomeOrder.idOf(before.location)
+                    if (ValueAnimator.areAnimatorsEnabled()) {
+                        vm.showWidgetsPage(index)
+                        // Home tells which page it rests on once the turn ends; the page goes after [TURN_WAIT_MS] at most.
+                        withTimeoutOrNull(TURN_WAIT_MS) { while (vm.homePageShown != id) withFrameNanos { } }
+                    }
+                    vm.homePageShown = id
+                    widgets.removePage(location)
+                }
             }
         }
     }
