@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -385,14 +385,12 @@ internal fun SettingItem(
                                         text
                                     )
                                 }),
-                                trailingIcon = if (text != value && valid) {
-                                    {
-                                        LabeledIconButton(
-                                            R.drawable.ic_check,
-                                            "Apply",
-                                            onClick = { vm.setConfig(key, text) })
-                                    }
-                                } else null,
+                                trailingIcon = popInSlot(text != value && valid) {
+                                    LabeledIconButton(
+                                        R.drawable.ic_check,
+                                        "Apply",
+                                        onClick = { vm.setConfig(key, text) })
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .onFocusChanged { if (!it.isFocused) applyTyped.value() }

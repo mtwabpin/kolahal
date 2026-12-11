@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
@@ -85,6 +86,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
+import com.mtwabpin.kolahal.ui.OpenIn
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.shader.ShaderCatalog
@@ -422,8 +424,13 @@ private fun ShaderDetails(
         }
         // What its parameters follow of the phone's use needs usage access. Without it, they keep their own values.
         val follows by ShaderParams.follows.collectAsStateWithLifecycle()
-        rememberMissing(AccessNeeds.ofParams(row.meta.params, follows[row.name].orEmpty())).forEach {
-            AccessNeeded(it, { openUsageAccess(context) }, Modifier.padding(top = 16.dp))
+        // A line closes once its access is given: each asked for so far stays, shown while it is missing.
+        val missing = rememberMissing(AccessNeeds.ofParams(row.meta.params, follows[row.name].orEmpty()))
+        val asked = remember(row.name) { LinkedHashSet<String>() }.apply { addAll(missing) }
+        asked.forEach {
+            key(it) {
+                OpenIn(it in missing) { AccessNeeded(it, { openUsageAccess(context) }, Modifier.padding(top = 16.dp)) }
+            }
         }
         if (row.meta.once != null) ShaderWordsField(row.name, actions, onAskNotifications, Modifier.padding(top = 16.dp))
         if (row.meta.suits.isNotEmpty()) SuitsRow(row.meta.suits, Modifier.padding(top = 16.dp))

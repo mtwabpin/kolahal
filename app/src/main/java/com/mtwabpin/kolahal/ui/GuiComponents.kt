@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:37]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -1121,9 +1121,10 @@ internal fun SearchField(
         singleLine = true,
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-        trailingIcon = if (clear != null && (query.isNotEmpty() || onClear != null)) {
-            { LabeledIconButton(R.drawable.ic_close, clear, onClick = onClear ?: { onQuery("") }) }
-        } else null,
+        // The × fades in with the first letter and out when the field is emptied.
+        trailingIcon = popInSlot(clear != null && (query.isNotEmpty() || onClear != null)) {
+            LabeledIconButton(R.drawable.ic_close, clear.orEmpty(), onClick = onClear ?: { onQuery("") })
+        },
         keyboardOptions = keyboardOptions,
         modifier = modifier,
     )

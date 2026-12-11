@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 20:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -78,6 +78,8 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.openInSlot
+import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.ValueRow
@@ -434,9 +436,8 @@ internal fun ScriptSheet(
                 },
                 singleLine = true,
                 isError = timesError,
-                supportingText = if (timesError) {
-                    { Text("Use HH:mm, separated by commas") }
-                } else null,
+                // The error line opens under the field, and the sheet below moves along.
+                supportingText = openInSlot(timesError) { Text("Use HH:mm, separated by commas") },
                 keyboardOptions = KeyboardOptions(
                     autoCorrectEnabled = false,
                     capitalization = KeyboardCapitalization.None,
@@ -445,14 +446,12 @@ internal fun ScriptSheet(
                 keyboardActions = KeyboardActions(onDone = {
                     timesError = !vm.scriptActions.setScriptTimes(s, times)
                 }),
-                trailingIcon = if (times != s.atTimes.joinToString(", ")) {
-                    {
-                        LabeledIconButton(
-                            R.drawable.ic_check,
-                            "Set times",
-                            onClick = { timesError = !vm.scriptActions.setScriptTimes(s, times) })
-                    }
-                } else null,
+                trailingIcon = popInSlot(times != s.atTimes.joinToString(", ")) {
+                    LabeledIconButton(
+                        R.drawable.ic_check,
+                        "Set times",
+                        onClick = { timesError = !vm.scriptActions.setScriptTimes(s, times) })
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { if (!it.isFocused) applyTimes.value() }
