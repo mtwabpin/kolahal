@@ -352,6 +352,9 @@ class PluginPageTest {
             }
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back returns to the page") { vm.screen.value == Screen.PLUGIN_PAGE }
+            // The test's compose rule draws a frame only when the test asks: let the window draw the
+            // page again, which is what starts the run, as a frame on the phone does.
+            compose.waitForIdle()
             waitUntil("the old page runs its refresh", 30_000) { subtitle(vm) == "Refresh" }
         }
     }
