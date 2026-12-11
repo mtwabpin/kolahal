@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,6 +24,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
  * The card's badge ([shownBadge]) is at the end of the name line; a wide box, with no name line,
  * has it at the top end beside the text, where the whole text still fits in the width it leaves
  * ([BadgedBlock]).
+ * On a plugin's page ([LocalOnPage]) a text is a paragraph: body text in regular weight, every line,
+ * in the large layout, and the card as tall as they are ([pageTextDp]).
  */
 @Composable
 internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
@@ -33,10 +35,11 @@ internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
         return
     }
     val type = MaterialTheme.typography
-    val style = when (box) {
-        WidgetSizes.Box.SMALL -> type.bodySmall
-        WidgetSizes.Box.WIDE -> type.bodyMedium
-        WidgetSizes.Box.LARGE -> type.titleMediumEmphasized
+    val style = when {
+        LocalOnPage.current -> type.bodyLarge
+        box == WidgetSizes.Box.SMALL -> type.bodySmall
+        box == WidgetSizes.Box.WIDE -> type.bodyMedium
+        else -> type.titleMediumEmphasized
     }
     val badge = shownBadge(spec, box)
     val role = roleColor(spec.base)
@@ -76,4 +79,21 @@ internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
             )
         }
     }
+}
+
+/**
+ * The height of text card [spec] on a plugin's page, [widthDp] wide, in dp: as tall as what it draws
+ * in the large layout ([TextBody]), which [WidgetCard] gives it there at any height ([growsOnPage]),
+ * and at least [sizeDp], its size's height. Counted at the phone's font size: the card's edges, the
+ * name line and 4 dp under it ([pageNameDp]), every line of the text in body type, its caption, and
+ * the foot line ([pageFootDp]).
+ */
+@Composable
+internal fun pageTextDp(spec: WidgetSpec.Text, widthDp: Int, sizeDp: Int): Int {
+    val type = MaterialTheme.typography
+    val nameDp = pageNameDp(spec.base).let { if (it > 0) it + 4 else 0 }
+    // The text is as wide as the card less its 16 dp sides.
+    val wordsDp = textDp(cardText(spec.text), type.bodyLarge, widthDp - 32)
+    val captionDp = if (spec.caption != null) linesDp(type.labelMedium) else 0
+    return maxOf(sizeDp, PAGE_EDGES_DP + nameDp + wordsDp + captionDp + pageFootDp(spec.base) + PAGE_SPARE_DP)
 }

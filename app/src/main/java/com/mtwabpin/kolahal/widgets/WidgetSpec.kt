@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -606,8 +606,9 @@ object WidgetJson {
     const val MAX_JSON = 131_072
 
     /**
-     * The longest text in one field, in UTF-16 units. The longest limit a field has is 500
-     * characters, and one emoji can take several units. So this never refuses what the parser cut.
+     * The longest text in one field, in UTF-16 units. The longest limit a field has is 2000 units, a
+     * text on a plugin's page ([WidgetParser.MAX_PAGE_TEXT]), with the style marks of at most 32 styled
+     * pieces on top. So this never refuses what the parser cut.
      */
     const val MAX_TEXT = 4_000
 

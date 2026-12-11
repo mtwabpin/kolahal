@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -149,16 +149,19 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 /**
  * True for a card on a plugin's page ([PluginPageScreen]), false on the widgets page. Everything a
  * card draws differently on a page asks here, so the widgets page stays as it is: a list draws every
- * row, and its card is as tall as they need ([pageListDp]); a card's name is its own title, and a
- * card without one has no name ([WidgetCard]).
+ * row, and its card is as tall as they need ([pageListDp]); a text, a stat and an agenda show every
+ * word, value and event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a card's name is its own title,
+ * and a card without one has no name ([WidgetCard]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
 
 /**
- * Whether a card of [spec] on a plugin's page is as tall as its content, whatever its size: a list.
- * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted for.
+ * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a text or an agenda.
+ * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted
+ * for. A stat is not one: it keeps its wide layout while every value fits in it ([pageStatDp]).
  */
-internal fun growsOnPage(spec: WidgetSpec?): Boolean = spec is WidgetSpec.Rows
+internal fun growsOnPage(spec: WidgetSpec?): Boolean =
+    spec is WidgetSpec.Rows || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
 internal const val LARGE_LAYOUT_DP = 150

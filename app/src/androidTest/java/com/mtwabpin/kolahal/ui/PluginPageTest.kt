@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -419,6 +419,43 @@ class PluginPageTest {
             assertEquals("the title takes two lines", 2, layout.lineCount)
             assertFalse("the title ends in …", layout.isLineEllipsized(1))
             assertFalse("the title is cut", layout.hasVisualOverflow)
+        }
+    }
+
+    /**
+     * On a page a text is as tall as its lines, whatever its size: a 400-character text in a 4x1 card
+     * shows its last word. A 4x1 stat keeps all three of its smaller values, where on a phone the wide
+     * layout leaves the third out.
+     */
+    @Test
+    fun aLongTextShowsItsLastWordAndAStatEveryValue() {
+        // 400 characters.
+        val text = "Every second counts toward your life total. ".repeat(8) + "And so does reading this reminder, word by word."
+        script(
+            "pptext",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Comic", cards = {
+              { kind = "text", size = "4x1", text = "$text" },
+              { kind = "stat", value = "42", label = "Unlocks today", more = {
+                { value = "38", label = "A day" }, { value = "77", label = "Most" }, { value = "12", label = "Least" },
+              } },
+            } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui pptext")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(1)).fetchSemanticsNodes().isNotEmpty()
+            }
+            val layouts = ArrayList<TextLayoutResult>()
+            compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertFalse("the text ends in …", layout.isLineEllipsized(layout.lineCount - 1))
+            assertFalse("the text is cut", layout.hasVisualOverflow)
+            compose.onNodeWithText("Least", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
     }
 

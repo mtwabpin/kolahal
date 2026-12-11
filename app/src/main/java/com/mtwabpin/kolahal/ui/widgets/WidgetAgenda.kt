@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:47]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -90,7 +91,8 @@ private val AGENDA_NARROW = 120.dp
 private val AGENDA_PLACES = 200.dp
 
 /**
- * `agenda`: events under "Today", "Tomorrow" and dates, as many as fit, then "+3 more".
+ * `agenda`: events under "Today", "Tomorrow" and dates, as many as fit, then "+3 more". On a plugin's
+ * page ([LocalOnPage]), every event, and the card as tall as they need ([pageAgendaDp]).
  * - Kolahal writes the times, in the form the setting says, and drops an event when it has ended.
  *   That happens on the minute's tick ([rememberNow]), with no run of the script and no tick of
  *   its own.
@@ -145,32 +147,16 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
     val card = lookColors(look, color).card
     val heading = smallInk(color, tile?.compositeOver(card) ?: card)
     val gapDp = if (tile != null) ROW_GAP_DP else 0
-    val type = MaterialTheme.typography
-    // An event's text at the phone's font size: its title over its time when narrow, else one line.
-    val narrowLinesDp = linesDp(type.bodySmall, type.labelSmall)
-    val lineDp = maxOf(linesDp(type.labelLarge), linesDp(type.bodyMedium))
-    val headDp = WidgetWords.textRowDp(AGENDA_HEAD_DP, linesDp(type.labelMedium))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < AGENDA_NARROW
         val places = maxWidth >= AGENDA_PLACES
-        val textDp = if (narrow) narrowLinesDp else lineDp
-        val rowDp = WidgetWords.textRowDp(
-            if (days.any { day -> day.lines.any { it.event.tap != null || it.event.menu.isNotEmpty() } }) TAP_ROW_DP else 32,
-            textDp
-        )
-        // A day's first row has its heading at its top.
-        val headedDp = maxOf(
-            rowDp,
-            headDp + WidgetWords.textRowDp(
-                if (narrow) AGENDA_NARROW_LINE_DP else AGENDA_LINE_DP,
-                textDp
-            )
-        )
+        val (rowDp, headedDp, headDp) = agendaRows(days, narrow)
         val heightDp = maxHeight.value.toInt()
         val total = days.sumOf { it.lines.size }
         val moreDp = AGENDA_MORE_DP
-        // Each row takes its gap too, and the last one has none after it.
-        val shown = WidgetWords.agendaShown(
+        // Each row takes its gap too, and the last one has none after it. On a plugin's page, every
+        // event: the card is as tall as they need ([pageAgendaDp]).
+        val shown = if (LocalOnPage.current) total else WidgetWords.agendaShown(
             days.map { it.lines.size },
             heightDp + gapDp,
             headedDp - rowDp,
@@ -228,6 +214,57 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
             }
         }
     }
+}
+
+/** How tall an agenda's rows are, in dp ([agendaRows]): an event's [rowDp], a day's first row [headedDp], and the day's heading [headDp] at its top. */
+internal data class AgendaRows(val rowDp: Int, val headedDp: Int, val headDp: Int)
+
+/**
+ * How tall the rows of [days] are in an agenda, [narrow] or not ([AgendaBody]), at the phone's font
+ * size: an event's text (its title over its time when narrow, else one line) in a tap row's 44 dp
+ * ([TAP_ROW_DP]) where an event can be tapped or has a menu, else 32 dp; a day's first row with its
+ * heading at its top.
+ */
+@Composable
+private fun agendaRows(days: List<WidgetWords.AgendaDay>, narrow: Boolean): AgendaRows {
+    val type = MaterialTheme.typography
+    val textDp = if (narrow) linesDp(type.bodySmall, type.labelSmall) else maxOf(linesDp(type.labelLarge), linesDp(type.bodyMedium))
+    val headDp = WidgetWords.textRowDp(AGENDA_HEAD_DP, linesDp(type.labelMedium))
+    val rowDp = WidgetWords.textRowDp(
+        if (days.any { day -> day.lines.any { it.event.tap != null || it.event.menu.isNotEmpty() } }) TAP_ROW_DP else 32,
+        textDp
+    )
+    val headedDp = maxOf(
+        rowDp,
+        headDp + WidgetWords.textRowDp(
+            if (narrow) AGENDA_NARROW_LINE_DP else AGENDA_LINE_DP,
+            textDp
+        )
+    )
+    return AgendaRows(rowDp, headedDp, headDp)
+}
+
+/**
+ * The height of agenda card [spec] on a plugin's page, [widthDp] wide, in dp: as tall as every event
+ * of its days at this minute, which [AgendaBody] shows there, in the large layout that [WidgetCard]
+ * gives it at any height ([growsOnPage]), and at least [sizeDp], its size's height. A page's Plain
+ * card has no gap between two events. An agenda with nothing to show is as tall as its `empty` words.
+ */
+@Composable
+internal fun pageAgendaDp(spec: WidgetSpec.Agenda, widthDp: Int, sizeDp: Int): Int {
+    val (minute, zoneChanges) = rememberNow()
+    val zone = remember(zoneChanges) { ZoneId.systemDefault() }
+    val clock24 = rememberClock24()
+    val days = remember(spec, minute, zone, clock24) { WidgetWords.agenda(spec, minute.time / 1000, zone, clock24) }
+    // The events are as wide as the card less its 16 dp sides.
+    val innerDp = widthDp - 32
+    val rows = agendaRows(days, narrow = innerDp < AGENDA_NARROW.value)
+    val content = if (days.isEmpty()) {
+        textDp(AnnotatedString(spec.empty ?: WidgetWords.NO_EVENTS), MaterialTheme.typography.bodyMedium, innerDp, maxLines = 3)
+    } else {
+        days.sumOf { rows.headedDp + (it.lines.size - 1) * rows.rowDp }
+    }
+    return maxOf(sizeDp, PAGE_EDGES_DP + content + pageFootDp(spec.base) + PAGE_SPARE_DP)
 }
 
 /** A day's heading in an agenda: "TODAY", "TOMORROW", "TUE 20 OCT", in bold capitals in the card's [color], [heightDp] tall. */

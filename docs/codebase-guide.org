@@ -968,7 +968,8 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    The top bar writes the plugin's title before the page's subtitle, and a form that a page or a
    widget opened names it under its title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]]): words the plugin can't set.
    The cards draw as a page's ([[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets
-   page): a list keeps 60 rows (=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are.
+   page): a list keeps 60 rows (=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, and a text,
+   a stat and an agenda show every word, value and event (=pageTextDp=, =pageStatDp=, =pageAgendaDp=).
 
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.

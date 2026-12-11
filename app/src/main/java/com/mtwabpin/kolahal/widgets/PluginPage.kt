@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -88,7 +88,8 @@ object PageParser {
 
     /**
      * One card: a widget's description with its `kind`, and its `size`; or a table, with no size.
-     * A list keeps [WidgetParser.MAX_PAGE_ITEMS] rows here.
+     * A list keeps [WidgetParser.MAX_PAGE_ITEMS] rows here, and a text [WidgetParser.MAX_PAGE_TEXT]
+     * characters.
      */
     private fun card(
         raw: Any?,

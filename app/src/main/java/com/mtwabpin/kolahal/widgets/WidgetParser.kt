@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -146,6 +146,9 @@ object WidgetParser {
      */
     const val MAX_PAGE_ITEMS = 60
 
+    /** A text on a plugin's page keeps [MAX_PAGE_TEXT] characters, where a widget's keeps [MAX_TEXT]: the page shows every line. */
+    const val MAX_PAGE_TEXT = 2_000
+
     /** A progress widget keeps its first [MAX_BARS] bars. A chart keeps its last [MAX_POINTS] points: the newest. */
     const val MAX_BARS = 4
     const val MAX_POINTS = 60
@@ -286,8 +289,8 @@ object WidgetParser {
      * - [picture] is called after [link] for a picture's link alone, which home fetches without a
      *   tap. It returns the link, or throws for one that is refused.
      * - [page]: the description is a card of a plugin's page ([PageParser]), where a list keeps
-     *   [MAX_PAGE_ITEMS] rows and the kind may be one only a page has ([WidgetKind.forPages]). A
-     *   widget's refuses such a kind, and says where it goes.
+     *   [MAX_PAGE_ITEMS] rows, a text [MAX_PAGE_TEXT] characters, and the kind may be one only a page
+     *   has ([WidgetKind.forPages]). A widget's refuses such a kind, and says where it goes.
      */
     fun parse(
         raw: Map<*, *>,
@@ -354,7 +357,7 @@ object WidgetParser {
             WidgetKind.STAT -> stat(t, base)
             WidgetKind.TEXT -> WidgetSpec.Text(
                 base,
-                text = t.need("text", MAX_TEXT, "the text to show", lines = true, styled = true),
+                text = t.need("text", if (page) MAX_PAGE_TEXT else MAX_TEXT, "the text to show", lines = true, styled = true),
                 caption = t.label("caption", MAX_CAPTION, styled = true),
             )
 

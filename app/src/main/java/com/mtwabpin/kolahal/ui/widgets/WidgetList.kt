@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.widgetText
+import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -340,14 +341,11 @@ internal const val ROW_GAP_DP = 2
 internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val items = spec.items
     val type = MaterialTheme.typography
-    val label = linesDp(type.labelMedium)
     val base = spec.base
     val lead = spec.lead
     // The rows are as wide as the card less its 16 dp sides.
     val innerDp = widthDp - 32
-    // The name line, with the card's own title, its badge or its button; none without any of them.
-    val named = base.title != null || base.badge != null || base.button != null
-    val nameDp = if (named) maxOf(label + 2, if (base.button != null) 40 else 0) else 0
+    val nameDp = pageNameDp(base)
     val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
     val details = listDetails(items, innerDp.toFloat())
     val rowDp = listRowDp(items, details)
@@ -356,13 +354,31 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val rows = rowsDp(pageRows(items, innerDp, details, rowDp, pictureDp).map { it.heightDp })
     val content = when {
         lead == null && items.isEmpty() -> nameDp + emptyDp
-        lead == null -> (if (named) nameDp + 8 else 0) + rows
+        lead == null -> (if (nameDp > 0) nameDp + 8 else 0) + rows
         else -> linesDp(type.headlineMedium) + (if (lead.label != null) linesDp(type.bodySmall) else 0) +
                 (if (items.isEmpty()) 0 else 8 + rows)
     }
-    val foot = if (base.note != null || base.footer != null) 4 + label else 0
-    return 28 + content + foot + PAGE_SPARE_DP
+    return PAGE_EDGES_DP + content + pageFootDp(base) + PAGE_SPARE_DP
 }
+
+/** What a large card has over and under its content, in dp: 14 dp each ([CardLayout]). */
+internal const val PAGE_EDGES_DP = 28
+
+/**
+ * How tall the name line over a large list or text is on a plugin's page, in dp ([NameLine]): as
+ * tall as a badge, or as the card's 40 dp button. 0 for a card with no title, badge or button of its
+ * own, which has no name line there ([LocalOnPage]).
+ */
+@Composable
+internal fun pageNameDp(base: WidgetBase): Int {
+    if (base.title == null && base.badge == null && base.button == null) return 0
+    return maxOf(linesDp(MaterialTheme.typography.labelMedium) + 2, if (base.button != null) 40 else 0)
+}
+
+/** How tall a large card's foot line is with the plugin's note or footer, in dp, and 4 over it ([FootLine]); 0 without either. */
+@Composable
+internal fun pageFootDp(base: WidgetBase): Int =
+    if (base.note != null || base.footer != null) 4 + linesDp(MaterialTheme.typography.labelMedium) else 0
 
 /** How tall rows of the heights [rowDps] are in a list, in dp, with [ROW_GAP_DP] between two. Pure. */
 internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
@@ -449,8 +465,8 @@ internal fun textDp(text: AnnotatedString, style: TextStyle, widthDp: Int, maxLi
     }
 }
 
-/** A few dp to spare around a page's list ([pageListDp]), for lines that round up to whole pixels. */
-private const val PAGE_SPARE_DP = 4
+/** A few dp to spare around a card on a page that is as tall as its content ([pageListDp]), for lines that round up to whole pixels. */
+internal const val PAGE_SPARE_DP = 4
 
 /**
  * The shape of row [index] of [count] in a segmented list: 16 dp corners at the list's two ends,

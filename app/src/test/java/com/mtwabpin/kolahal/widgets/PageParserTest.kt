@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -156,6 +156,20 @@ class PageParserTest {
         val widget = WidgetParser.parse(mapOf("items" to rows), WidgetKind.LIST, { it }, { it }) as WidgetSpec.Rows
         assertEquals(WidgetParser.MAX_ITEMS, widget.items.size)
         assertEquals(WidgetParser.MAX_ITEMS, (WidgetJson.decode(WidgetJson.encode(list)) as WidgetSpec.Rows).items.size)
+    }
+
+    @Test
+    fun aTextOnAPageKeeps2000Characters() {
+        val words = "word ".repeat(500).trim()
+        val page = parse(mapOf("title" to "Comic", "cards" to listOf(mapOf("kind" to "text", "text" to words))))
+        val text = (page.cards[0].spec as WidgetSpec.Text).text
+        assertEquals(WidgetParser.MAX_PAGE_TEXT, text.length)
+        assertTrue(text.endsWith("…"))
+        // The page's stored form keeps it whole.
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        // A widget's text keeps 500.
+        val widget = WidgetParser.parse(mapOf("text" to words), WidgetKind.TEXT, { it }, { it }) as WidgetSpec.Text
+        assertEquals(WidgetParser.MAX_TEXT, widget.text.length)
     }
 
     @Test

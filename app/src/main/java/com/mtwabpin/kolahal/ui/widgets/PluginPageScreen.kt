@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -196,9 +196,11 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 
 /**
  * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
- * whatever its size ([pageListDp]); any other card as tall as its size. A card's own `title` is its
- * name, and a card without one has none: no line repeats the page's title. A long-press on one with
- * a menu, or on a row or an event with one, opens it ([menus]).
+ * whatever its size ([pageListDp]); a text, a stat and an agenda show every word, value and event,
+ * at least as tall as their size ([pageTextDp], [pageStatDp], [pageAgendaDp]); any other card as
+ * tall as its size. A card's own `title` is its name, and a card without one has none: no line
+ * repeats the page's title. A long-press on one with a menu, or on a row or an event with one, opens
+ * it ([menus]).
  */
 @Composable
 private fun PageCards(
@@ -245,12 +247,18 @@ private fun PageCards(
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         val description = remember(spec, title, clock24) { WidgetWords.description(title, spec, now, zone, clock24) }
                         val tap = spec.base.tap
-                        // A list and a table are as tall as their rows, whatever their size; any other card as its size.
-                        val heightDp = if (spec is WidgetSpec.Rows) {
-                            pageListDp(spec, pageDp)
-                        } else if (spec is WidgetSpec.Table) {
-                            pageTableDp(spec, named = !title.isNullOrEmpty())
-                        } else WidgetSizes.heightDp(card.size, pageDp)
+                        // A list and a table are as tall as their rows, whatever their size. A text, a stat and an
+                        // agenda show every word, value and event, and their size is their least height. Any other
+                        // card is as tall as its size.
+                        val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
+                        val heightDp = when (spec) {
+                            is WidgetSpec.Rows -> pageListDp(spec, pageDp)
+                            is WidgetSpec.Table -> pageTableDp(spec, named = !spec.base.title.isNullOrEmpty())
+                            is WidgetSpec.Text -> pageTextDp(spec, pageDp, sizeDp)
+                            is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
+                            is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
+                            else -> sizeDp
+                        }
                         WidgetCard(
                             title = title,
                             height = heightDp.dp,

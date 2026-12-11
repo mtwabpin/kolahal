@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:16]
+// LAST_UPDATED: [2026-12-12 Sat 01:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -56,7 +56,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - Wide: the value with its change at the start, and a column at the end with the label. The
  *   smaller values go between them in their order, as many as fit, and the next one under the label
  *   ([StatWide]). A box under 150 dp has no room for that column: the label goes under the value,
- *   and a bar takes the label's place.
+ *   and a bar takes the label's place. On a plugin's page a stat that would leave a value out is
+ *   given the large layout's height ([pageStatDp]).
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
  * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line.
  * - With `points`, a wide or large card has them as a soft line under the value, from edge to edge
@@ -391,7 +392,60 @@ internal object StatWide {
         val between = fit(widthDp - value - COLUMN_DP)
         return Split(column = true, between = between, inColumn = between < count && !targetUnder)
     }
+
+    /**
+     * Whether a wide stat whose content is [widthDp] wide leaves out one of [spec]'s smaller values
+     * ([split]), with the target and the badge where [StatBody] puts them. [label] says whether it
+     * has a label: its own, or the card's name.
+     */
+    fun leavesOut(spec: WidgetSpec.Stat, widthDp: Float, label: Boolean): Boolean {
+        val target = spec.target != null
+        val after = target && StatTarget.afterValue(widthDp)
+        val split = split(
+            widthDp,
+            spec.more.size,
+            label,
+            targetAfter = after,
+            targetUnder = target && widthDp >= SIDE_FROM_DP && !after,
+            badge = spec.cardBadge != null
+        )
+        return split.between + (if (split.inColumn) 1 else 0) < spec.more.size
+    }
 }
+
+/**
+ * The height of stat card [spec] on a plugin's page, [widthDp] wide, in dp. A stat keeps every
+ * smaller value there:
+ * - [sizeDp], its size's height, while the layout that height draws shows them all: a large one,
+ *   or a wide one wide enough ([StatWide.leavesOut]).
+ * - Else the height of the large layout ([StatBody]), which has them in a row under the value: the
+ *   value, its label and change, a sparkline's room ([PAGE_SPARK_DP]), the smaller values, the bar and
+ *   the share past a target, with the card's edges and foot line, and at least a large box's height
+ *   ([LARGE_LAYOUT_DP]).
+ */
+@Composable
+internal fun pageStatDp(spec: WidgetSpec.Stat, widthDp: Int, sizeDp: Int): Int {
+    if (WidgetSizes.box(widthDp, sizeDp) != WidgetSizes.Box.WIDE) return sizeDp
+    // A card's name is its label where it has none of its own; on a page that is its own title ([LocalOnPage]).
+    val label = spec.label != null || spec.base.title != null
+    // A wide card's content is as wide as the card less its 16 dp sides.
+    if (!StatWide.leavesOut(spec, (widthDp - 32).toFloat(), label)) return sizeDp
+    val type = MaterialTheme.typography
+    val change = spec.trend != null || spec.delta != null
+    val labelDp = if (label || spec.target != null || change) maxOf(linesDp(type.bodyMedium), linesDp(type.titleSmall)) else 0
+    val sparkDp = if (spec.points.size >= 2) PAGE_SPARK_DP else 0
+    val moreDp = linesDp(type.titleSmallEmphasized, type.labelSmall)
+    val barDp = if (spec.progress != null) 8 + STAT_BAR_DP else 0
+    val shareDp = if (StatTarget.over(spec.target, spec.progress)) 2 + linesDp(type.labelSmall) else 0
+    val content = linesDp(valueStyle(WidgetSizes.Box.LARGE)) + labelDp + sparkDp + moreDp + barDp + shareDp
+    return maxOf(sizeDp, LARGE_LAYOUT_DP, PAGE_EDGES_DP + content + pageFootDp(spec.base) + PAGE_SPARE_DP)
+}
+
+/** The room a large stat's sparkline gets on a plugin's page, in dp ([pageStatDp]): about what a 4x2 card leaves it. */
+private const val PAGE_SPARK_DP = 64
+
+/** The room a stat's bar takes, in dp ([StatBar]), with some to spare. */
+private const val STAT_BAR_DP = 16
 
 /**
  * Where a stat's target goes ("of 8,000", [WidgetSpec.Stat.target]) and its bar past it. Pure:
