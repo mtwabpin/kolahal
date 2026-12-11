@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 01:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
