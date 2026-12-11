@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -6,8 +6,11 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -131,17 +136,24 @@ fun HomeScreenOverlay(vm: TerminalViewModel) {
     // A touch or a key only closes the screensaver; from a screen you opened, a typed key goes on into the prompt.
     val close: (String?) -> Unit = if (saver) { _ -> vm.closeScreenSaver() } else vm::closeTtyScreen
     val app = LocalContext.current.applicationContext
-    TtyScreenHost(
-        name = shown,
-        data = remember(shown) { vm.ttyScreenData() },
-        clock24 = remember(shown) { vm.config[Keys.CLOCK_24H] },
-        onClose = close,
-        saver = saver,
-        shader = if (inPlace) ShaderCatalog.OFF else remember(configVersion) { vm.config[Keys.SCREEN_SHADER] },
-        seeThrough = inPlace,
-        // A script's own screen (tty.screen), or one of Kolahal's.
-        make = { if (inPlace) LogDecodeScreen(vm.logDecode) else ScriptScreenRequests.screen(app, it) ?: TtyScreens.named(it) },
-    )
+    // The screensaver fades in over home, as Android's own screen saver does. Its close on a touch, and a screen
+    // opened by a command, are at once: a terminal answers at once. Nothing inside it moves for this.
+    val fadeIn = remember(shown, saver) { Animatable(if (saver) 0f else 1f) }
+    val fadeSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    if (saver) LaunchedEffect(shown) { fadeIn.animateTo(1f, fadeSpec) }
+    Box(Modifier.graphicsLayer { alpha = fadeIn.value }, propagateMinConstraints = true) {
+        TtyScreenHost(
+            name = shown,
+            data = remember(shown) { vm.ttyScreenData() },
+            clock24 = remember(shown) { vm.config[Keys.CLOCK_24H] },
+            onClose = close,
+            saver = saver,
+            shader = if (inPlace) ShaderCatalog.OFF else remember(configVersion) { vm.config[Keys.SCREEN_SHADER] },
+            seeThrough = inPlace,
+            // A script's own screen (tty.screen), or one of Kolahal's.
+            make = { if (inPlace) LogDecodeScreen(vm.logDecode) else ScriptScreenRequests.screen(app, it) ?: TtyScreens.named(it) },
+        )
+    }
 }
 
 /** True once the keyboard is down, or after [KEYBOARD_WAIT_MS] at most. */
