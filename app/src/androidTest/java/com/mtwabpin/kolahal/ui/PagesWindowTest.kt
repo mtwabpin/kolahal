@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-12 Sat 00:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.TestWidgets
@@ -246,15 +247,18 @@ class PagesWindowTest {
             home { scenario, vm, _ ->
                 lateinit var homeWindow: MainActivity
                 scenario.onActivity { homeWindow = it }
-                val before = waitForValue("the clock on home") { widgetView(homeWindow, id) }
+                // Both windows compose only while the rule waits, as its clock moves them on: each wait for a view
+                // is the rule's.
+                compose.waitFor("the clock on home", 10_000) { widgetView(homeWindow, id) != null }
+                val before = widgetView(homeWindow, id)
                 vm.runCommand("settings")
                 val pages = resumed(PagesActivity::class.java)
                 instrumentation.runOnMainSync { vm.peek(TerminalViewModel.Peek(Keys.WIDGETS_WALLPAPER.key, typing = false)) }
-                waitForValue("the clock in the look") { widgetView(pages, id) }
+                compose.waitFor("the clock in the look", 10_000) { widgetView(pages, id) != null }
                 instrumentation.runOnMainSync { vm.peek(null) }
                 compose.waitUntil(5_000) { !homeDrawn() }
                 backHome(scenario)
-                waitUntil("home made its view again") { widgetView(homeWindow, id).let { it != null && it !== before } }
+                compose.waitFor("home made its view again", 10_000) { widgetView(homeWindow, id).let { it != null && it !== before } }
             }
         } finally {
             t.close()
