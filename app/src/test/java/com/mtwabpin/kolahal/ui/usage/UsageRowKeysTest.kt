@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:45]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
 import com.mtwabpin.kolahal.usage.AndroidBuckets.App
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The Usage list's app rows are kept by package, so a tap on another bar moves them rather than drawing new ones. */
@@ -24,9 +25,7 @@ class UsageRowKeysTest {
 
     @Test
     fun aKeyIsNoOtherItemOfTheList() {
-        // The list's other items have fixed keys; a package can't be one of them.
-        for (fixed in listOf("line", "what", "access", "loading", "empty", "chart", "picked", "no-apps", "all", "events-note", "timeline-header", "timeline")) {
-            assertNotEquals(fixed, appKey(app(fixed, 1, 1)))
-        }
+        // The list's other items have fixed keys without a colon; an app's starts with "app:", whatever its package.
+        assertTrue(appKey(app("line", 1, 1)).startsWith("app:"))
     }
 }
