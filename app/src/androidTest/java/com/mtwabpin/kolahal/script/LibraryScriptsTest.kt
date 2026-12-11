@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:02]
+// LAST_UPDATED: [2026-12-12 Sat 02:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -354,7 +354,7 @@ class LibraryScriptsTest {
         run("countdown.lua", "add ${today.plusDays(5)} Birthday")
         // The fourth is added on the page, which then shows the list in the order that run saved.
         run("countdown.lua", "add ${today.plusDays(10)} Delta", event = onPage, before = luaKeepsPage)
-        val rows = (pageCards()[1] as Map<*, *>)["items"] as List<*>
+        val rows = (pageCards()[0] as Map<*, *>)["items"] as List<*>
         val birthday = rows.map { it as Map<*, *> }.single { it["title"] == "Birthday" }
         val remove = (birthday["menu"] as List<*>).single() as Map<*, *>
         run("countdown.lua", remove["args"] as String, event = onPage)
@@ -367,7 +367,7 @@ class LibraryScriptsTest {
                 .map { it.split('\t')[1] })
     }
 
-    /** Fifteen countdowns: the page lists every one, 12 to a list card. */
+    /** Fifteen countdowns: the page lists every one in one list, the nearest first, and says which comes next. */
     @Test
     fun countdownPageListsEveryCountdown() {
         val today = LocalDate.now()
@@ -376,11 +376,12 @@ class LibraryScriptsTest {
             Json.stringify((1..15).map { mapOf("date" to today.plusDays(it.toLong()).toString(), "label" to "Day $it") })
         )
         run("countdown.lua", "list", event = onPage, before = luaKeepsPage)
+        val page = Json.parse(store.get("_page")!!) as Map<*, *>
         val cards = pageCards()
-        assertEquals(listOf("countdown", "list", "list"), cards.map { (it as Map<*, *>)["kind"] })
-        assertEquals(
-            (1..15).map { "Day $it" },
-            cards.drop(1).flatMap { (it as Map<*, *>)["items"] as List<*> }.map { (it as Map<*, *>)["title"] })
+        assertEquals(listOf("list"), cards.map { it["kind"] })
+        assertEquals(listOf("Coming", "15"), listOf(cards[0]["title"], cards[0]["badge"]))
+        assertEquals((1..15).map { "Day $it" }, (cards[0]["items"] as List<*>).map { (it as Map<*, *>)["title"] })
+        assertEquals("Next: Day 1, tomorrow", page["subtitle"])
     }
 
     /** The nightly timer sets the status line and fills the widget, and writes nothing to the log. */

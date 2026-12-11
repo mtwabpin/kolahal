@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -26,9 +26,10 @@
 -- On a timer (e.g. daily) it sets the nearest upcoming countdown as its status line. Its widget,
 -- once you placed it on the widgets page, counts the days to that one; a tap opens the page.
 --
--- The page counts to the nearest one, and lists every saved countdown, the ones to come first:
--- its date, and the days to it or since it. A long-press on a row removes it, and Add saves one (a
--- name, a date and Every year). A typed command writes to the log: countdown writes the list there.
+-- The page lists every saved countdown, those to come and the past ones, each with its day and the
+-- days to it or since it, and says which comes next. A long-press on a row removes it, and Add
+-- saves one (a name, a date and Every year). A typed command writes to the log: countdown writes
+-- the list there.
 
 local DAY = 86400
 -- What started this run: the page's rows and buttons ("page"), a tap on the card ("action"), the
@@ -252,9 +253,16 @@ local function standing(item)
   return { t = t, days = daysUntil(t), name = title(item.label, date, yearly, t), date = date, yearly = yearly }
 end
 
--- The page: a countdown to the nearest one to come, then every saved one, those to come first and
--- the past ones after them (the latest first). A long-press on a row removes it; Add saves one.
--- Returns false where no page can open.
+-- The seconds to the next midnight, when every count of days moves on: at least a minute.
+local function untilMidnight()
+  local now = os.date("*t")
+  return math.max(60, os.time({ year = now.year, month = now.month, day = now.day + 1, hour = 0 }) - os.time())
+end
+
+-- The page: every saved countdown in two lists, those to come (the nearest first) and the past
+-- ones (the latest first), with the nearest to come in the line under the title. A long-press on a
+-- row removes it; Add saves one. The page is old at midnight, when every count moves on. Returns
+-- false where no page can open.
 local function showPage(list)
   local coming, past = {}, {}
   for i, item in ipairs(list) do
@@ -264,13 +272,16 @@ local function showPage(list)
       if s.days >= 0 then coming[#coming + 1] = s else table.insert(past, 1, s) end
     end
   end
-  local rows = {}
-  for _, group in ipairs({ coming, past }) do
+  -- A row: the name, its day ("Fri 25 Dec, every year"), and the days to it or since it. Today's
+  -- says so on a chip.
+  local function rowsOf(group)
+    local rows = {}
     for _, s in ipairs(group) do
-      local count = s.days == 0 and "Today" or (s.days > 0 and (s.days .. (s.days == 1 and " day" or " days")))
+      local count = s.days == 0 and fmt.tag("good", "Today") or (s.days > 0 and (s.days .. (s.days == 1 and " day" or " days")))
         or ((-s.days) .. (s.days == -1 and " day ago" or " days ago"))
       local color = (s.days < 0 and "muted") or (s.days == 0 and "good") or (s.days <= 7 and "warn") or nil
-      local where = os.date("%a", s.t) .. " " .. dayMonth(s.t) .. (s.yearly and ", every year" or "")
+      local where
+      if s.days ~= 0 then where = fmt.day(s.t) .. (s.yearly and ", every year" or "") elseif s.yearly then where = "Every year" end
       rows[#rows + 1] = {
         title = s.name, detail = where, trailing = count, color = color, icon = s.yearly and "cake" or "calendar",
         menu = { {
@@ -279,30 +290,25 @@ local function showPage(list)
         } },
       }
     end
+    return rows
+  end
+  local cards
+  if #coming + #past == 0 then
+    cards = { { kind = "list", items = {}, empty = "No countdowns yet. Tap Add to save one" } }
+  else
+    cards = { {
+      kind = "list", title = "Coming", badge = #coming > 0 and tostring(#coming) or nil,
+      items = rowsOf(coming), empty = "None to come. Tap Add to save one",
+    } }
+    if #past > 0 then cards[2] = { kind = "list", title = "Past", badge = tostring(#past), items = rowsOf(past) } end
   end
   local first = coming[1]
-  local top
-  if first then
-    local to = dayStart(first.t)
-    top = {
-      kind = "countdown", size = "4x1", title = first.name, icon = "calendar", label = toDay(first.t),
-      style = "days", reached = "Today", to = to, from = waitStart(first.item, first.date, first.yearly, first.t, to),
-    }
-  else
-    top = { kind = "stat", size = "4x1", icon = "calendar", value = "None to come", label = "Tap Add to save one" }
-  end
-  -- 12 rows a card, the most a list takes: a page's eight cards hold 84 countdowns.
-  local cards = { top }
-  for first = 1, math.max(1, #rows), 12 do
-    if #cards == 8 then break end
-    local part = {}
-    for i = first, math.min(first + 11, #rows) do part[#part + 1] = rows[i] end
-    cards[#cards + 1] = { kind = "list", size = "4x4", items = part, empty = "No countdowns yet. Tap Add to save one" }
-  end
   return page.show{
     title = "Countdowns",
-    subtitle = #list == 1 and "1 countdown" or (#list .. " countdowns"),
+    subtitle = first and ("Next: " .. first.name .. ", " .. when(first.days)) or nil,
     cards = cards,
+    refresh = { args = "list" },
+    staleAfter = untilMidnight(),
     buttons = { {
       label = "Add", icon = "add", args = "add",
       form = { title = "Add a countdown", button = "Add", fields = {
