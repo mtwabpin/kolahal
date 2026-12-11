@@ -834,6 +834,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | a floating button, or an icon that grows from nothing       | =growIn()= and =shrinkAway()=, from a corner if given (=TransformOrigin=)               |
 | a button or word that comes and goes beside others in a row | =widenIn()= and =narrowOut()= (=quickFade= for a fast fade)                             |
 | a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=: =openIn(Alignment.Bottom, quick = false)=, default specs     |
+| a slot's content that comes and goes (a trailing button)    | =animatedSlot(visible, enter, exit)=: null once gone, as =popInSlot= and =openInSlot=   |
 | a list whose rows wait for a read                           | =rememberReveal(ready)=                                                                 |
 | one line of text that changes (a count, a button's words)   | =FadeText=                                                                              |
 | the rows of a lazy list that come, go and move              | =animatedItem=, =animatedItems=, =animatedItemsIndexed= ([[src:ui/ListMotion.kt::internal fun LazyListScope.animatedItem(][ListMotion.kt]])          |

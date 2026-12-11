@@ -45,7 +45,7 @@ internal fun PopIn(visible: Boolean, modifier: Modifier = Modifier, content: @Co
  */
 @Composable
 internal fun popInSlot(visible: Boolean, content: @Composable () -> Unit): (@Composable () -> Unit)? =
-    slot(visible, popIn(), popOut(), content)
+    animatedSlot(visible, popIn(), popOut(), content)
 
 /** [PopIn]'s way in: it fades in and grows from 0.6 of its size. */
 @Composable
@@ -64,11 +64,16 @@ private fun popOut(): ExitTransition {
 /** A slot's content that comes and goes as [OpenIn] does (a text field's error line), as [popInSlot] says. */
 @Composable
 internal fun openInSlot(visible: Boolean, content: @Composable () -> Unit): (@Composable () -> Unit)? {
-    return slot(visible, openIn(Alignment.Bottom, quick = false), closeOut(Alignment.Bottom, quick = false), content)
+    return animatedSlot(visible, openIn(Alignment.Bottom, quick = false), closeOut(Alignment.Bottom, quick = false), content)
 }
 
+/**
+ * A slot's content that comes and goes by [enter] and [exit] (a text field's icon, a row's trailing
+ * button): the slot is there while it shows and while it goes, and null once it is gone, so what holds
+ * it lays out as without it.
+ */
 @Composable
-private fun slot(
+internal fun animatedSlot(
     visible: Boolean,
     enter: EnterTransition,
     exit: ExitTransition,

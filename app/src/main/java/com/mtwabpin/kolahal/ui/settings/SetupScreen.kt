@@ -2,11 +2,9 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +21,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +33,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.FadeText
+import com.mtwabpin.kolahal.ui.animatedSlot
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.narrowOut
@@ -83,22 +81,12 @@ fun SetupScreen(vm: TerminalViewModel) {
                 val dot: @Composable () -> Unit = { StatusDot(c.ok, c.fix == null) }
                 val detail: @Composable () -> Unit = { Text(c.detail) }
                 // An item turned done: its Fix button fades and narrows away, and the row takes its new height.
-                val fixShown = remember(c.title) { MutableTransitionState(fixable) }
-                fixShown.targetState = fixable
+                val fix = animatedSlot(fixable, widenIn(), narrowOut()) {
+                    FilledTonalButton(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { if (fixable) vm.fixSetup(c) }) { Text("Fix") }
+                }
                 val motion = MaterialTheme.motionScheme
-                val fix: (@Composable () -> Unit)? = if (fixable || !fixShown.isIdle) {
-                    {
-                        AnimatedVisibility(
-                            fixShown,
-                            enter = widenIn(),
-                            exit = narrowOut(),
-                        ) {
-                            FilledTonalButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = { if (fixable) vm.fixSetup(c) }) { Text("Fix") }
-                        }
-                    }
-                } else null
                 val row = Modifier.animateContentSize(motion.defaultSpatialSpec())
                 // Only a row with something to fix takes a tap. A done row, or one with nothing to do, is not a button.
                 if (fixable) SegmentedListItem(
