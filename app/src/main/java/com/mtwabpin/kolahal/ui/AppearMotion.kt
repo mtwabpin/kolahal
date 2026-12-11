@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:37]
+// LAST_UPDATED: [2026-12-12 Sat 00:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -102,7 +102,7 @@ internal fun OpenIn(visible: Boolean, modifier: Modifier = Modifier, content: @C
 /**
  * How much a list whose rows wait for a read is shown: nothing until [ready], then it fades in, so the
  * rows don't all appear in one frame after the empty ones. A list ready from its first frame (a kept read)
- * shows at once.
+ * shows at once. [arrival] is the same for a picture.
  */
 @Composable
 internal fun rememberReveal(ready: Boolean): State<Float> {
