@@ -1,10 +1,13 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.appwidget.AppWidgetHostView
 import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.lifecycle.Lifecycle
@@ -16,6 +19,8 @@ import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
@@ -23,6 +28,7 @@ import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.widgets.TestWidgets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -232,6 +238,51 @@ class PagesWindowTest {
             instrumentation.runOnMainSync { vm.peek(null) }
             compose.waitUntil(5_000) { !homeDrawn() }
         }
+    }
+
+    /**
+     * The `widgets.wallpaper` slider's look at home draws the widgets page, an app's widget with it, in
+     * this window. The widget then sends its updates there; once the look ends, home makes its own view
+     * of it again, so the widget on home keeps updating.
+     */
+    @Test
+    fun aLookAtTheWidgetsPageLeavesHomeItsWidgets() {
+        val t = TestWidgets()
+        try {
+            val clock = t.clocks().first()
+            t.allowBinding(clock)
+            val id = t.place(clock).id!!
+            val config = Config.get(context)
+            config.set(Keys.WIDGETS_SHOW, "on")
+            config.set(Keys.WIDGETS_START, "widgets")
+            config.set(Keys.SELECTOR_RAIL, "on")
+            home { scenario, vm, _ ->
+                lateinit var homeWindow: MainActivity
+                scenario.onActivity { homeWindow = it }
+                val before = waitForValue("the clock on home") { widgetView(homeWindow, id) }
+                vm.runCommand("settings")
+                val pages = resumed(PagesActivity::class.java)
+                instrumentation.runOnMainSync { vm.peek(TerminalViewModel.Peek(Keys.WIDGETS_WALLPAPER.key, typing = false)) }
+                waitForValue("the clock in the look") { widgetView(pages, id) }
+                instrumentation.runOnMainSync { vm.peek(null) }
+                compose.waitUntil(5_000) { !homeDrawn() }
+                backHome(scenario)
+                waitUntil("home made its view again") { widgetView(homeWindow, id).let { it != null && it !== before } }
+            }
+        } finally {
+            t.close()
+        }
+    }
+
+    /** The view of app widget [id] in [activity]'s window, if it has one. */
+    private fun widgetView(activity: Activity, id: Int): AppWidgetHostView? {
+        var found: AppWidgetHostView? = null
+        fun look(view: View) {
+            if (view is AppWidgetHostView && view.appWidgetId == id) found = view
+            if (view is ViewGroup) for (i in 0 until view.childCount) look(view.getChildAt(i))
+        }
+        instrumentation.runOnMainSync { look(activity.window.decorView) }
+        return found
     }
 
     /** Built again (as after a change Android doesn't hand to it), the window opens on the page it had. */

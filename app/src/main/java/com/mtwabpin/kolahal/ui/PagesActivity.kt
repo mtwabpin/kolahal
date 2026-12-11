@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.widgets.WidgetBinder
+import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -256,6 +257,8 @@ class PagesActivity : WindowActivity() {
         // Closed for good (Back on the first page, or a close asked for): navigation forgets the pages
         // this window showed. A page opened while it closed is in the next window, and stays.
         if (isFinishing) shownStack?.let { vm.onPagesClosed(it) }
+        // Release the widget views a look at the widgets page made here, as home does.
+        WidgetHost.get(this).releaseViews(this)
         SharedTerminal.release(this)
         super.onDestroy()
     }

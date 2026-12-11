@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:20]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -72,6 +73,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetPanel
+import com.mtwabpin.kolahal.widgets.WidgetHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,8 +118,13 @@ internal fun HomeUnder(vm: TerminalViewModel) {
             lastPeek[0]?.let { p ->
                 Box(Modifier.fillMaxSize().testTag("home-under")) {
                     // widgets.wallpaper affects the widgets page, so show that page instead of the terminal.
-                    if (p.key == Keys.WIDGETS_WALLPAPER.key) WidgetPanel(vm)
-                    else TerminalScreen(vm, preview = p)
+                    if (p.key == Keys.WIDGETS_WALLPAPER.key) {
+                        WidgetPanel(vm)
+                        // Other apps' widgets send their updates to the views made last: these, in this
+                        // window. Once they go, home makes its own again ([WidgetHost.redraw]).
+                        val context = LocalContext.current
+                        DisposableEffect(Unit) { onDispose { WidgetHost.get(context).redraw() } }
+                    } else TerminalScreen(vm, preview = p)
                     Box(
                         Modifier
                             .fillMaxSize()
