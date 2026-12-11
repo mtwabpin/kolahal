@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -246,13 +246,23 @@ class MainActivity : ComponentActivity(), HidesBars {
                 val homeReferences = androidx.compose.runtime.remember {
                     HashMap<com.mtwabpin.kolahal.data.ScriptLang, com.mtwabpin.kolahal.ui.reference.ReferenceState>()
                 }
-                referenceLang?.let { lang ->
-                    com.mtwabpin.kolahal.ui.reference.ReferenceOverHome(
-                        lang,
-                        homeReferences.getOrPut(lang) { com.mtwabpin.kolahal.ui.reference.ReferenceState() },
-                        onClose = vm::closeReference,
-                        onCopy = vm::copyFromReference,
-                    )
+                // It comes in and goes as the pages opened from home do (shared axis), showing its last language
+                // while it goes.
+                val shownLang = com.mtwabpin.kolahal.ui.home.lastShown(referenceLang)
+                val pageMotion = com.mtwabpin.kolahal.ui.rememberPageMotion()
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = referenceLang != null,
+                    enter = pageMotion.transform(com.mtwabpin.kolahal.ui.PageWay.FORWARD).targetContentEnter,
+                    exit = pageMotion.transform(com.mtwabpin.kolahal.ui.PageWay.BACK).initialContentExit,
+                ) {
+                    shownLang?.let { lang ->
+                        com.mtwabpin.kolahal.ui.reference.ReferenceOverHome(
+                            lang,
+                            homeReferences.getOrPut(lang) { com.mtwabpin.kolahal.ui.reference.ReferenceState() },
+                            onClose = vm::closeReference,
+                            onCopy = vm::copyFromReference,
+                        )
+                    }
                 }
                 // The access questions, while home is the window in front; the pages' window asks them itself.
                 val front by vm.front.collectAsStateWithLifecycle()
