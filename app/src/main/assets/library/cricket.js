@@ -3,7 +3,7 @@
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @connects site.web.api.espn.com
 // @author Kolahal
-// @version 2.4
+// @version 2.5
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -38,9 +38,9 @@
 // with how it stands under it, and every match ESPN's score panel has: live ones first, then
 // results, then those to come, with their start in the phone's time, 24 at most and how many more
 // where there are. A tap on one puts it on top, and Refresh fetches them again. It makes the same request as cricket <team>, and nothing more.
-// `gui cricket match India` opens it at India's match. Pages are in Lab (Plugin pages on Settings'
-// Lab page); without them the tap lists the live matches in the log. A typed command writes to the
-// log: `cricket match India` shows India's match there.
+// `gui cricket match India` opens it at India's match. With its page switched off on its sheet, the
+// tap lists the live matches in the log. A typed command writes to the log: `cricket match India`
+// shows India's match there.
 
 const PANEL = "https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel";
 const BOARD = (league) => `https://site.web.api.espn.com/apis/site/v2/sports/cricket/${league}/scoreboard`;
@@ -146,8 +146,8 @@ const progress = (event) => {
   return o ? o.share : null;
 };
 
-// A tap on its widget opens its page of every match. Without pages, it lists the live matches in
-// the log.
+// A tap on its widget opens its page of every match. Where no page opens, it lists the live matches
+// in the log.
 const TAP = { args: "match", page: "plugin", label: "Every match" };
 
 // A team's mark on the card: its initials, a letter or two ("New Zealand" is NZ, "India" I). Two
