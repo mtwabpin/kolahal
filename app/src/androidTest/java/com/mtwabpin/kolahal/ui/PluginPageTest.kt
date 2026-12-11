@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitForValue
@@ -157,6 +158,25 @@ class PluginPageTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back closes the window") { pages.isDestroyed }
             assertNull(vm.page.value)
+        }
+    }
+
+    /** While its first run is on, the page shows a loading indicator, which gives way to the cards. */
+    @Test
+    fun aPageLoadsThenShowsItsCards() {
+        // Two seconds of work before the page, so the loading indicator is there to see.
+        script(
+            "ppslow",
+            "-- @command\n-- @page\nlocal t = os.time()\nwhile os.time() < t + 2 do end\npage.show{ title = 'Slow', cards = { { kind = 'stat', value = 1 } } }",
+        )
+        home { vm ->
+            vm.runCommand("gui ppslow")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page loads") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitUntil("the loading indicator goes") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isEmpty() }
         }
     }
 
