@@ -84,8 +84,8 @@ MVVM (Model, View, ViewModel) separates the three.
 | Role      | Its job                                                                                                                                 | It knows about   | In Kolahal                                                               |
 |-----------+-----------------------------------------------------------------------------------------------------------------------------------------+------------------+--------------------------------------------------------------------------|
 | Model     | The data and the rules. Reads and writes storage, talks to Android services.                                                            | Nothing above it | Repositories and stores: =LogRepository=, =Config=, =AppRepository=, ... |
-| ViewModel | Holds the screen's state and exposes it as observable streams. Receives user actions as function calls and turns them into Model calls. | The Model        | =TerminalViewModel= (one for every screen of home) and its helpers       |
-| View      | Draws the current state. Forwards user actions to the ViewModel.                                                                        | The ViewModel    | Compose functions in =ui/= and the =MainActivity= that hosts them        |
+| ViewModel | Holds the screen's state and exposes it as observable streams. Receives user actions as function calls and turns them into Model calls. | The Model        | =TerminalViewModel= (one for home and the pages' window) and its helpers |
+| View      | Draws the current state. Forwards user actions to the ViewModel.                                                                        | The ViewModel    | Compose functions in =ui/=, and the activities that host them (=MainActivity=, =PagesActivity=) |
 
 The dependency arrows only point *down*: the View knows the ViewModel, the ViewModel knows the
 Model, and nothing points back up. In packages: =ui/= is the View, =terminal/= is the ViewModel
@@ -141,34 +141,32 @@ Called /unidirectional data flow/: the View never changes state directly. It ask
 ViewModel, the ViewModel updates the state, and the new state flows back down and redraws the
 View.
 
-A real example, which page is showing. In the ViewModel's page helper
-([[src:terminal/Navigation.kt::private val _screen][Navigation]]; =TerminalViewModel.screen= hands it on):
+A real example, which screen home shows. In the ViewModel's page helper
+([[src:terminal/Navigation.kt::private val _homeScreen][Navigation]]; =TerminalViewModel.homeScreen= hands it on):
 
 #+begin_src kotlin
-private val _screen = MutableStateFlow(Screen.TERMINAL)   // private, writable
-val screen: StateFlow<Screen> = _screen.asStateFlow()      // public, read-only
+private val _homeScreen = MutableStateFlow(Screen.TERMINAL)   // private, writable
+val homeScreen: StateFlow<Screen> = _homeScreen.asStateFlow()  // public, read-only
 #+end_src
 
 This "backing property" pattern appears dozens of times. The underscore version is private and
-mutable; the public one is read-only. Only the ViewModel can change the page; anyone can watch it.
+mutable; the public one is read-only. Only the ViewModel can change the screen; anyone can watch it.
 (A few newer fields use Kotlin's explicit backing field instead, =val scriptList: StateFlow<…>=
 followed by =field = MutableStateFlow(…)=: the same idea in one declaration.)
 
-In the View ([[src:MainActivity.kt::val screen by vm.screen][MainActivity]]):
+In the View ([[src:MainActivity.kt::val screen by vm.homeScreen][MainActivity]]):
 
 #+begin_src kotlin
-val screen by vm.screen.collectAsStateWithLifecycle()
+val screen by vm.homeScreen.collectAsStateWithLifecycle()
 if (screen == Screen.TERMINAL) HomePager(vm) { TerminalScreen(vm); HomeScreenOverlay(vm) }
-else when (screen) {
-    Screen.SETTINGS -> SettingsOverHome(vm)
-    Screen.SCRIPTS -> ScriptsScreen(vm)
-    ...
-}
+else WidgetsScreen(vm, ...)   // Arrange widgets
 #+end_src
 
 =collectAsStateWithLifecycle()= subscribes to the flow while the screen is visible and hands
-Compose a value. When =_screen.value= changes, Compose re-runs ("recomposes") this function and
-the new page appears. Nobody calls "refresh the screen"; the subscription does it.
+Compose a value. When =_homeScreen.value= changes, Compose re-runs ("recomposes") this function and
+the new screen appears. Nobody calls "refresh the screen"; the subscription does it. The pages'
+window does the same with =vm.page=, and [[src:ui/PagesContent.kt::internal fun PageContent][PageContent]] draws the open page with a
+=when (screen)= (=Screen.SETTINGS -> SettingsOverHome(vm)=, …).
 
 An event going up, from the prompt ([[src:ui/home/Prompt.kt::vm::onInputChange][Prompt.kt]]):
 
@@ -215,12 +213,13 @@ A ViewModel deliberately outlives screens, so it must never hold a reference to 
 So the ViewModel /asks/ and the Activity /does/:
 
 1. The ViewModel emits an event, e.g. =UiEvent.RequestContactsPermission=.
-2. =MainActivity= collects =vm.events= and launches the system dialog.
-3. The dialog's result comes back to =MainActivity=, which calls =vm.onContactsPermission(granted)=.
+2. The window in front collects =vm.events= and launches the system dialog. Home's window and the
+   pages' window each have a [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] for this; only the one in front (=vm.front=) answers.
+3. The dialog's result comes back to that window, which calls =vm.onContactsPermission(granted)=.
 
-Look at the block of =registerForActivityResult= declarations at the top of [[src:MainActivity.kt::class MainActivity][MainActivity]]:
-fourteen of them. Twelve end in a =vm.something(...)= call (some through a helper, as
-=vm.backupActions.exportBackup(it)=); the two for =edit= open the picked file in the text editor's
+Look at the block of =registerForActivityResult= declarations at the top of =WindowAsks=:
+fourteen of them. Twelve end in a =vm().something(...)= call (some through a helper, as
+=vm().backupActions.exportBackup(it)=); the two for =edit= open the picked file in the text editor's
 own window. That's this pattern, a dozen times over.
 
 ** Why a ViewModel at all, if Kolahal handles rotation itself?
@@ -231,9 +230,13 @@ less here. The ViewModel still earns its place:
 
 - it is the one place where screen state and screen logic live, apart from drawing code;
 - =viewModelScope= gives coroutines that are cancelled when the ViewModel is cleared;
-- =SavedStateHandle= survives /process death/: Kolahal stores the id of a script waiting for
-  the "save as" picker there ([[src:terminal/ScriptActions.kt::fun beginExportScript][beginExportScript]]), because the system may kill the app while
-  the picker is open.
+- home's window and the pages' window share one ViewModel ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]), so a page and
+  home see the same state, and it outlives either window.
+
+What must survive /process death/ is kept by a window, in its saved state: the pages' window keeps
+its stack, and the window that opened the "save as" picker keeps the id of the script waiting for it
+([[src:terminal/ScriptActions.kt::fun beginExportScript][beginExportScript]], [[src:ui/WindowAsks.kt::fun start()][WindowAsks.start]]), because the system may kill the app while the
+picker is open.
 
 ** Vocabulary you'll meet constantly
 
@@ -267,11 +270,12 @@ less here. The ViewModel still earns its place:
 #+begin_example
 ┌──────────────────────── main process: com.mtwabpin.kolahal ─────────────────────────┐
 │                                                                                     │
-│  VIEW        MainActivity  (router, permissions, file pickers, theme)               │
-│                 │ hosts                                                             │
+│  VIEW        MainActivity (home) · PagesActivity (the pages), each with             │
+│                 │ host        a WindowAsks (permissions, pickers, windows)          │
 │                 ▼                                                                   │
-│              TerminalScreen (GuiHome or TtyHome) · widgets page · SettingsScreen ·  │
-│              ScriptsScreen · ShadersScreen · FeedsScreen · ...                      │
+│              home: TerminalScreen (GuiHome or TtyHome) · widgets pages · ...        │
+│              pages: SettingsScreen · ScriptsScreen · ShadersScreen · FeedsScreen ·  │
+│                     the widget picker · ...                                         │
 │                 │ calls vm.xxx()                    ▲ collects StateFlows           │
 │                 ▼                                   │                               │
 │  VIEWMODEL   TerminalViewModel ─── uses ──▶ PromptActions, LogPager, Navigation,    │
@@ -394,8 +398,8 @@ are on no Settings page, only at the prompt (=Keys.CONFIG_ONLY=: =home.style=, t
 
 ** ViewModel layer: =TerminalViewModel=
 
-[[src:terminal/TerminalViewModel.kt::class TerminalViewModel][terminal/TerminalViewModel.kt]] (about 1,770 lines) is home's only ViewModel. =MainActivity=
-creates it with =private val vm: TerminalViewModel by viewModels()= and passes it to every
+[[src:terminal/TerminalViewModel.kt::class TerminalViewModel][terminal/TerminalViewModel.kt]] (about 2,200 lines) is the one ViewModel of home and the pages' window. Each window
+takes it with =SharedTerminal.of(this)= (see [[*The pages' window][The pages' window]]) and passes it to every
 screen. (The text editor is a window of its own, with its own small ViewModel: see
 [[*The text editor: a second window][The text editor]] below.)
 
@@ -467,7 +471,7 @@ the housekeeping on resume.
 
 *** Helpers with narrow interfaces
 
-An 1,770-line class stays manageable because the heavy logic lives in helpers, and each helper
+A 2,200-line class stays manageable because the heavy logic lives in helpers, and each helper
 declares exactly what it needs from the ViewModel as a small interface (usually a nested =Host=),
 which the ViewModel fills with an =object= when it builds the helper:
 
@@ -515,17 +519,20 @@ starting other screens.
 *** MainActivity: host and router
 
 [[src:MainActivity.kt::override fun onCreate][MainActivity.onCreate]] sets up edge-to-edge drawing and a see-through window (so the phone's
-wallpaper can show behind home), then calls three named steps:
+wallpaper can show behind home), then takes these steps, in order:
 
-1. [[src:MainActivity.kt::private fun followTheme][followTheme]]: applies the theme now, and again whenever =vm.config.version=, a previewed value
-   or the page changes; and, while a shader is the live wallpaper, runs =WallpaperWriter=;
-2. [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] (made with the activity, started in =onCreate=): collects =vm.events= for the
-   requests only an Activity can carry out: permissions, and the file pickers (a font, a script
+1. [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] (made with the activity, started first in =onCreate=): collects =vm.events= for the
+   requests only an Activity can carry out: permissions, the file pickers (a font, a script
    folder, a backup to export or import, scripts to import, a script to export, a text file for
-   =edit=). A screen never gets a callback for these: it asks the ViewModel, which emits the event.
-   The pages' window has one too; only the window in front (=vm.front=) answers;
-3. [[src:MainActivity.kt::private fun followNavigation][followNavigation]]: brings the pages' window up when navigation asks (=vm.windowAsk=);
-4. [[src:MainActivity.kt::private fun setHomeContent][setHomeContent]]: calls =setContent { ... }=, which shows home or Arrange widgets
+   =edit=), and the windows of their own (Notes, the editors). A screen never gets a callback for
+   these: it asks the ViewModel, which emits the event. The pages' window has one too; only the
+   window in front (=vm.front=) answers;
+2. [[src:MainActivity.kt::private fun followTheme][followTheme]]: applies the theme now, and again whenever =vm.config.version=, a previewed value
+   or the page changes; and, while a shader is the live wallpaper, runs =WallpaperWriter=;
+3. [[src:MainActivity.kt::private fun handleEvents][handleEvents]]: brings home to the front when a run from the script editor's window asks
+   home for a question or a screen of its own (=vm.asksForHome=);
+4. [[src:MainActivity.kt::private fun followNavigation][followNavigation]]: brings the pages' window up when navigation asks (=vm.windowAsk=);
+5. [[src:MainActivity.kt::private fun setHomeContent][setHomeContent]]: calls =setContent { ... }=, which shows home or Arrange widgets
    (=vm.homeScreen=), and the dialogs over them. (Every other page is in the pages' window; the
    script and shader editors are windows of their own: =UiEvent.OpenScriptEditor= and
    =UiEvent.OpenShaderEditor= open them.)
@@ -535,8 +542,9 @@ It also forwards lifecycle callbacks: =onStart= / =onStop= → =vm.onStarted(on)
 =vm.onUserInput()= for the screensaver, and every Home intent (=onNewIntent=) → =vm.closeSheets()=,
 which closes home's sheets, and a Home press while home is in front → =vm.onHomePressed()=. A
 sheet or question of home's own holds the focus in a window of its own, so =isHomePress= counts
-home as in front then, unless home was stopped since it was last resumed. The add-a-widget flow (=WidgetBinder=) lives here too, because binding a
-widget needs an Activity.
+home as in front then, unless home was stopped since it was last resumed. Binding a widget needs
+an Activity, so each window has a =WidgetBinder=: home's for Arrange widgets (a widget's setup,
+adding one back), the pages' window's for the widget picker.
 
 *** The screens
 
@@ -554,7 +562,7 @@ widget needs an Activity.
 | widgets page              | [[src:ui/widgets/HostedWidgets.kt::fun WidgetPanel][ui/widgets/HostedWidgets.kt]]                                                                                    | beside the log (=HomePager=); see [[*Widgets][Widgets]]                                |
 | Settings                  | [[src:ui/settings/SettingsScreen.kt::fun SettingsScreen][ui/settings/SettingsScreen.kt]]                                                                                   | pages come from [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][ui/settings/SettingsCatalog.kt]]                                    |
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
-| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | shown over home, so a shader can be seen on it                           |
+| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | home drawn under it while its eye is held, so a shader can be seen on it |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
 | Notes, Todo, Usage, Feeds | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=, =gui feeds=); see below |
 | 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
@@ -601,7 +609,7 @@ lost when you leave. So the text editor is a second activity, with its own three
   ("Open with"). Home and [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]], which the editor extends, call [[src:ui/theme/Theme.kt::fun applyTermSettings][applyTermSettings]].
 - *From the prompt.* =EditCommands= (in =terminal/commands/=) can't name the activity, as
   =terminal/= never reads =ui/=. It asks through =TerminalUi=, the ViewModel emits a =UiEvent=, and
-  =MainActivity= opens the picker or the editor.
+  the window in front ([[src:ui/WindowAsks.kt::private fun handle][WindowAsks]]) opens the picker or the editor.
 
 *** The pages' window
 
@@ -622,16 +630,16 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
   asks for home (=SHOW_HOME=), and its Back brings the page back. The log asked for from a page
   (the tour's Try one) closes the window (=CLOSE_PAGES=). A Home press resets home only: the card
   keeps its page. Each window resumes as the one in front (=homeInFront=, =pagesInFront=).
-- *Back.* Pages move inside the window as they did over home ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). On the first
+- *Back.* Pages move inside the window on Material's shared axis ([[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]]). On the first
   page a page's own =BackHandler= stands aside ([[src:ui/PagesContent.kt::val LocalFirstPage][LocalFirstPage]]) unless it has something to
   close first, so Android's Back closes the window with its own animation, and the card goes
   (=autoRemoveFromRecents=).
 - *Home under a page.* Settings, Shaders and =gui config= draw home under themselves while the eye
-  is held or a look slider dragged (=HomeUnder=), as before. The window is opaque to Android, so
+  is held or a look slider dragged (=HomeUnder=). The window is opaque to Android, so
   home behind it stops and its shader with it; only during such a look does it show the phone's
   wallpaper behind it, when home's look does.
-- *Process death.* The window keeps its stack and the open category, theme, widget and header
-  module in its saved state, and puts them back when the new ViewModel has no pages.
+- *Process death.* The window keeps its stack and the open category, theme, widget, header
+  module and plugin page in its saved state, and puts them back when the new ViewModel has no pages.
 - *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so
   Setup's =allow …= asks over Setup.
 
@@ -647,7 +655,7 @@ tab keeps the subscriptions and their settings.
   =launchMode="singleTask"=: opening one again finds its task and brings it back as it was, with
   the new intent in =onNewIntent=. =GuiWindowsManifestTest= keeps the attributes in place.
 - *Opened from home.* =gui notes= asks through =TerminalUi.openWindow=; the ViewModel emits
-  =UiEvent.OpenWindow=, and =MainActivity= hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
+  =UiEvent.OpenWindow=, and the window in front (=WindowAsks=) hands it to [[src:ui/GuiWindows.kt::object GuiWindows][GuiWindows]]. A =note= line's tap does the
   same with the note's id, after home checks the note is still there. The Feeds tab opens the Feeds
   window itself: Open feeds on every feed, a feed's Show items on that one (=GuiWindows.EXTRA_FEED=); the window's Settings opens
   the pages' window on the Feeds tab (=GuiWindows.openFeedSettings=).
@@ -665,10 +673,9 @@ tab keeps the subscriptions and their settings.
 
 *** The script and shader editors: a window per file
 
-The script editor and the shader editor were pages of home, so looking at Notes or at another
-script meant closing the one open. They work as the text editor does now: each script and each
+The script editor and the shader editor work as the text editor does: each script and each
 shader is a task of its own, with a card in Recents named after its file (=clock.lua=, =rain.agsl=).
-Going home closes nothing; another script opens another window.
+Going home closes nothing; another script opens another window, and Notes opens beside them.
 
 - *One window per file.* [[src:ui/editor/ScriptEditorActivity.kt::class ScriptEditorActivity][ScriptEditorActivity]] and [[src:ui/editor/ShaderEditorActivity.kt::class ShaderEditorActivity][ShaderEditorActivity]] have
   =documentLaunchMode="intoExisting"= and an address each: =kolahal://script/<id>= (the id, so a
@@ -678,7 +685,7 @@ Going home closes nothing; another script opens another window.
 - *Opened from home.* =script edit=, the script's sheet, an error line's tap and "Edit x.lua" go
   through =TerminalViewModel.openEditorAt=; =shader edit=, a shader's details and Lab's picture
   through =ShaderActions.edit=, which checks the shader is there. Both emit a =UiEvent=
-  (=OpenScriptEditor=, =OpenShaderEditor=) and =MainActivity= starts the window.
+  (=OpenScriptEditor=, =OpenShaderEditor=) and the window in front (=WindowAsks=) starts the window.
 - *Home has no part in them.* =ScriptEditorViewModel= and =ShaderEditorViewModel= (in =terminal/=)
   save and run through [[src:terminal/CodeEdits.kt::class ScriptEdits][ScriptEdits]] and =ShaderEdits=: the code, its =@every= and =@at=
   timers, what saving allows, the run and its lines, a shader's check and its copy in the script
@@ -693,7 +700,7 @@ Going home closes nothing; another script opens another window.
 - *What only home shows.* A script that draws a screen (=tty.screen=) brings home to the front
   when Run starts it; home's questions that a run can bring (a profile to resume, an access to
   allow) bring home to the front by themselves (=TerminalViewModel.asksForHome=).
-- *Messages.* The editor's own line says what each button did, as before. What the page under the
+- *Messages.* The editor's own line says what each button did. What the page under the
   editor said when it closed ("Saved clock.lua", and what saving changed) goes to the log.
 
 *** How =TerminalScreen= consumes the ViewModel
@@ -861,7 +868,7 @@ top when the surface fills the window. Two fingers held still for a second turn 
 
 The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whose Use and Edit
 are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
-=ScriptSheet=), shown over home so the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
+=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
 own (see [[*Three processes][Three processes]]); =WallpaperChoice= is the shader it draws.
 
@@ -875,8 +882,8 @@ for each page. A page holds three kinds of card in one layout:
 
 - *Other apps' widgets.* [[src:widgets/WidgetHost.kt::class WidgetHost private constructor][WidgetHost]] owns the one =AppWidgetHost= and the list of placed widgets
   (where each sits, its size, its look); the pure parts (=WidgetModel=, =WidgetPlacement=,
-  =WidgetDrag=) are unit-tested. =WidgetBinder= in =MainActivity= runs Android's bind and configure
-  steps, and opens a placed widget's setup again (Widget settings in Arrange widgets).
+  =WidgetDrag=) are unit-tested. =WidgetBinder= (the pages' window's for the picker, home's for
+  Arrange widgets) runs Android's bind and configure steps, and opens a placed widget's setup again (Widget settings in Arrange widgets).
 - *A script's widget.* A script with a =@widget= line calls =widget.show{…}= with a description:
   one of a fixed set of kinds (stat, list, chart, …) and its fields. [[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]] checks it into
   a [[src:widgets/WidgetSpec.kt::sealed interface WidgetSpec][WidgetSpec]], and [[src:widgets/WidgetStates.kt::object WidgetStates][WidgetStates]] stores it in =kv=. The script runs in =:script=, so
@@ -903,7 +910,7 @@ user chats with Claude, Gemini or ChatGPT with their own API key. It is split as
 
 - =assistant/= (Model, no Compose): [[src:assistant/Services.kt::object Services][Services.ALL]], the one list of services, each a [[src:assistant/Service.kt::abstract class Service(][Service]]
   object (=Anthropic=, =Google=, =OpenAi=) that makes its request as a =Call= (address, headers, body; pure, so
-  tested without a network) and reads the reply or its error into plain words (=Problem=). [[src:assistant/Asker.kt::class HttpAsker(][HttpAsker]] sends a
+  tested without a network) and reads the reply or its error into plain words (=Problem=). [[src:assistant/Asker.kt::class HttpAsker internal constructor(][HttpAsker]] sends a
   =Call= with the app's OkHttp client, after =KeyRule= checks the key goes only to its own host. [[src:assistant/AssistantKeys.kt::class AssistantKeys(][AssistantKeys]]
   keeps the keys in =SecretStore=; [[src:assistant/Conversations.kt::class ConversationStore(][ConversationStore]] keeps the newest fifty conversations in the
   =Stores.ASSISTANT= scope (this phone only); [[src:assistant/Prompts.kt::object Prompts][Prompts]] holds the system prompt and takes the A2UI messages out
@@ -1023,8 +1030,9 @@ stays.
 6. =followSettings=: copies the shared settings, trims the log on =log.keep-lines=, and follows
    =backup.auto=, the feeds' Wi-Fi setting, and time zone or clock changes.
 
-Then =MainActivity.onCreate= runs (=followTheme=, =handleEvents=, =setHomeContent=), and the first
-=by viewModels()= read builds =TerminalViewModel=. Its one =init= is the last thing in the class
+Then the first window's =onCreate= runs: home's (=MainActivity.onCreate=: =asks.start()=, =followTheme=,
+=handleEvents=, =followNavigation=, =setHomeContent=), or the pages' window's when Android brings that
+one back first. The window's first read of its =vm= (=SharedTerminal.of=) builds =TerminalViewModel=. Its one =init= is the last thing in the class
 and starts the watching (the reload pipeline, now playing once the main thread is idle, the
 =launcher.run= receiver, scripts' screens), the log search, and the first-run check. Keep it last: a launch started earlier could
 find later fields still unset.
@@ -1154,9 +1162,9 @@ Type =contacts= without having granted the permission:
    ViewModel.
 2. [[src:terminal/TerminalViewModel.kt::override fun requestContactsPermission][TerminalViewModel.requestContactsPermission()]] hands over to =RequestActions=, which emits
    =UiEvent.RequestContactsPermission=.
-3. =MainActivity= is collecting =vm.events= (=handleEvents=) and calls
+3. The window in front is collecting =vm.events= ([[src:ui/WindowAsks.kt::UiEvent.RequestContactsPermission -> contactsPermission][WindowAsks]]) and calls
    =contactsPermission.launch(READ_CONTACTS)=. Android shows its dialog.
-4. The result arrives at the callback registered at the top of =MainActivity=, which calls
+4. The result arrives at the callback registered at the top of =WindowAsks=, which calls
    [[src:terminal/TerminalViewModel.kt::fun onContactsPermission][vm.onContactsPermission(granted)]].
 5. [[src:terminal/RequestActions.kt::fun onContactsPermission][RequestActions.onContactsPermission]] refreshes the contacts and writes "Contacts allowed" (or
    an error whose tap runs =allow contacts=) to the log, which shows up through the usual pipeline.
@@ -1171,8 +1179,9 @@ contacts permission: there =contacts= opens Android's contact picker through =pi
    =SharedPreferences=, and bumps =Config.version=.
 3. Several observers react:
    - the Settings row, through its =derivedStateOf=, redraws with the new value;
-   - =MainActivity='s =followTheme= collects =config.version= and calls =applyTheme()=, which
-     updates =Term= (so a theme or font change repaints everything);
+   - the pages' window, where Settings is ([[src:ui/WindowActivity.kt::config.version.collect { applyTheme() }][WindowActivity]], while it shows), and =MainActivity='s
+     =followTheme= collect =config.version= and call =applyTheme()=, which updates =Term= (so a
+     theme or font change repaints everything);
    - =TerminalScreen='s =remember(configVersion) { ... }= blocks re-read their settings (a change
      of =home.style= switches the body there);
    - =LauncherApp.followSettings= copies the settings =:script= reads, and follows the few that
@@ -1194,10 +1203,10 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
 1. *One ViewModel for every screen.* The textbook gives each screen its own. Here, the
    terminal, Settings, Scripts, Shaders, Feeds and Widgets pages share =TerminalViewModel=. The
    upside is that shared state (config, scripts, the notice line, the back stack) needs no
-   plumbing; the cost is a 1,770-line file. The helpers with narrow interfaces (Part 3) are how it
-   stays readable. The windows of their own have their own (the text editor, the script and shader
-   editors, Notes, Todo): each is another activity, and shares nothing with home but the settings
-   and the stores.
+   plumbing; the cost is a 2,200-line file. The helpers with narrow interfaces (Part 3) are how it
+   stays readable. The pages' window is another activity, and shares it ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]). The
+   windows of their own have their own (the text editor, the script and shader editors, Notes,
+   Todo): each is another activity, and shares nothing with home but the settings and the stores.
 
 2. *Some screens reach the Model directly.* [[src:ui/feeds/FeedsScreen.kt::val repo = remember { FeedRepository.get(context) }][FeedsScreen]] and =FeedReaderScreen= use =FeedRepository= themselves, load
    its lists with =produceState= and marks items read; the Widgets screen and the picker place,
@@ -1292,7 +1301,8 @@ Tick these off as you go (=C-c C-c= on a checkbox).
 - [ ] [[src:data/Keys.kt::sealed class ConfigKey][data/Keys.kt]]: a complete small Model (10 min; skim the keys)
 - [ ] [[src:terminal/TerminalModels.kt::sealed interface UiEvent][terminal/TerminalModels.kt]] and [[src:terminal/TerminalUi.kt::enum class Screen][terminal/TerminalUi.kt]]: events, screens, the UI port
 - [ ] [[src:LauncherApp.kt::override fun onCreate][LauncherApp.onCreate]]: what starts when the process starts
-- [ ] [[src:MainActivity.kt::override fun onCreate][MainActivity.onCreate]]: the host, the router, the permission plumbing
+- [ ] [[src:MainActivity.kt::override fun onCreate][MainActivity.onCreate]]: home's host; then [[src:ui/PagesActivity.kt::class PagesActivity][PagesActivity]] (the pages' window) and
+  [[src:ui/WindowAsks.kt::class WindowAsks][WindowAsks]] (the permission plumbing)
 - [ ] [[src:terminal/TerminalViewModel.kt::class TerminalViewModel][TerminalViewModel]], up to and including =startWatching()= and =reload()=: the pipeline
 - [ ] [[src:terminal/LogPager.kt::suspend fun reload][LogPager.reload]], then [[src:terminal/LogRows.kt::fun buildRows][terminal/LogRows.kt]] and its test
 - [ ] [[src:terminal/commands/CommandProcessor.kt::fun run(line: String][CommandProcessor.run]] and =execute=: skim the =when=, it's the command index
