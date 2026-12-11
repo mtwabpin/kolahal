@@ -1005,7 +1005,8 @@ A page has the room a widget lacks, and no pager under a finger: =PageCards= giv
 its highest and lowest point (=ChartPoints=, =ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only
 the head shows: it runs nothing, and the card's tap gives way, as does a sideways swipe of the page.
 For a screen reader the plot is an adjustable item. A month's dots there have the day under each dot, and are
-picked the same way. The widgets page never sets it.
+picked the same way. A picture that shows whole tells the page its shape once it has
+loaded ([[src:ui/widgets/WidgetImage.kt::internal class PagePictures][PagePictures]]), and its card takes that height. The widgets page has none of these.
 
 ** Lab
 

@@ -2734,6 +2734,9 @@ picture.
 - The link must start with `https://`. A link with plain `http://` is an error here. A line's
   [`ctx.image`](#logtitle-body-ctx) still takes one.
 - The link is never cut. One over 2000 characters is an error.
+- On a plugin's [page](#pages), a picture with `fit = "fit"` makes its card as tall as its own shape
+  needs at the page's width, up to three times that width, once it has loaded; until then the card
+  is its `size`'s height, with the `alt` words. Its caption shows there at any height.
 - It is checked as every link of a widget is ([Taps](#taps)): the plugin's internet access must be
   on, and a link that is refused is an error in the plugin.
 - `alt` is for a screen reader, which can't see the picture. The card also shows it while it has
@@ -3952,6 +3955,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   through the points with a swipe up or down.
 - A large calendar of `dots` on a page writes the day of the month under each dot, and a finger
   on a dot shows its day and its words, as a chart's point does.
+- An `image` with `fit = "fit"` on a page is as tall as its picture's shape needs, up to three times
+  its width: a strip is low and a tall comic is tall, and the page scrolls.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

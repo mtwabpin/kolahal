@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -355,15 +355,18 @@ private fun PageCards(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val clock24 = rememberClock24()
     val zone = remember { ZoneId.systemDefault() }
+    // A picture that shows whole makes its card as tall as its shape ([PagePictures]).
+    val pictures = remember { PagePictures() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
         // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. The cards
-        // draw as a page's ([LocalOnPage]): a list draws every row, and a chart draws for the room a
-        // page has.
+        // draw as a page's ([LocalOnPage]): a list draws every row, a chart and its dots draw for the
+        // room a page has, and a picture that shows whole tells the page its height ([LocalPagePictures]).
         CompositionLocalProvider(
             LocalWidgetsShown provides true,
             LocalPictureScript provides state.script,
             LocalOnPage provides true,
+            LocalPagePictures provides pictures,
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -395,7 +398,7 @@ private fun PageCards(
                         val tap = spec.base.tap
                         // A list and a table are as tall as their rows, whatever their size. A text, a stat and an
                         // agenda show every word, value and event, and their size is their least height. Any other
-                        // card is as tall as its size.
+                        // card is as tall as its size, and a picture that shows whole as its own shape.
                         val sizeDp = WidgetSizes.pageHeightDp(card.size)
                         val heightDp = when (spec) {
                             is WidgetSpec.Rows -> pageListDp(spec, pageDp)
@@ -403,7 +406,7 @@ private fun PageCards(
                             is WidgetSpec.Text -> pageTextDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
-                            else -> sizeDp
+                            else -> pictures.heightDp(spec, sizeDp)
                         }
                         WidgetCard(
                             title = title,

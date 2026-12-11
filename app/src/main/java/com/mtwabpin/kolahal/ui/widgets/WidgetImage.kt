@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,9 +33,68 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
+import kotlin.math.abs
 
 /** The corners of a picture inside its card. The card's own corners are rounder. */
 private val PICTURE_SHAPE = RoundedCornerShape(12.dp)
+
+/**
+ * On a plugin's page (PluginPageScreen), the heights of the cards of pictures that show whole
+ * (`fit = "fit"`): each is as tall as its picture's shape needs at the card's width, up to
+ * [MAX_TALL] times that width, once the picture has loaded ([ImageBody] tells it, [tell]); until then,
+ * and for every other card, its size's height. Null elsewhere: the widgets page keeps its boxes.
+ */
+internal val LocalPagePictures = compositionLocalOf<PagePictures?> { null }
+
+/** The cards' heights of a page's pictures that show whole ([LocalPagePictures]), by their description. */
+@Stable
+internal class PagePictures {
+    /** The height each picture's card was last given, in dp. No drawing reads it: it is plain. */
+    private val given = HashMap<WidgetSpec.Image, Int>()
+
+    /** The height each card takes for its picture's shape, once the picture told it. */
+    private val heights = mutableStateMapOf<WidgetSpec.Image, Int>()
+
+    /** The height of [spec]'s card, in dp: its size's [sizeDp] until a picture that shows whole told its shape. */
+    fun heightDp(spec: WidgetSpec, sizeDp: Int): Int {
+        if (spec !is WidgetSpec.Image || spec.fit != "fit") return sizeDp
+        return (heights[spec] ?: sizeDp).also { given[spec] = it }
+    }
+
+    /**
+     * Told by [spec]'s picture: it has [placeDp] of height in its card, and its shape wants [wantDp].
+     * The card grows or shrinks by the difference, to [LEAST_DP] at least. What is
+     * around the picture (the card's edges, its name, the caption) stays as it is, so a second word
+     * from the picture finds it as tall as it wants and changes nothing.
+     */
+    fun tell(spec: WidgetSpec.Image, placeDp: Int, wantDp: Int) {
+        val card = given[spec] ?: return
+        val next = (card - placeDp + wantDp).coerceAtLeast(LEAST_DP)
+        // A dp of rounding between the picture's room and the card's is no change.
+        if (abs(next - card) > 1) heights[spec] = next
+    }
+
+    companion object {
+        /** A picture is at most this many times as tall as it is wide: a taller one is shrunk to fit. */
+        const val MAX_TALL = 3
+
+        /**
+         * The lowest a picture's card goes, in dp: the least a large card is ([WidgetSizes.box]), so the
+         * card keeps the one layout while it takes its picture's height. A very wide strip has room
+         * around it.
+         */
+        const val LEAST_DP = 150
+
+        /**
+         * The height a picture of [widthPx] by [heightPx] wants at [widthDp] wide, in dp: its own
+         * shape, up to [MAX_TALL] times the width. Null for a picture of no size.
+         */
+        fun wantDp(widthDp: Int, widthPx: Int, heightPx: Int): Int? {
+            if (widthPx <= 0 || heightPx <= 0 || widthDp <= 0) return null
+            return minOf((widthDp.toLong() * heightPx / widthPx).toInt(), widthDp * MAX_TALL)
+        }
+    }
+}
 
 /**
  * `image`: a picture from the web, with its caption under it.
@@ -45,6 +108,9 @@ private val PICTURE_SHAPE = RoundedCornerShape(12.dp)
  * - With `fit = "fit"`, the card's badge ([cardBadge]) is right after the caption, on its line
  *   ([BadgedLine]). A cropped picture has none: it would sit on the photo. Nor has a card without
  *   the caption.
+ * - On a plugin's page ([LocalPagePictures]), a picture with `fit = "fit"` tells the page its shape once
+ *   it has loaded, and its card becomes as tall as the shape needs ([PagePictures]); its caption shows
+ *   at any height there.
  *
  * Home fetches the picture, not the script ([rememberWebImage], [LogImages]):
  * - Only while the widgets page is in view ([LocalWidgetsShown]). The page is composed beside the
@@ -62,7 +128,9 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
     // Shape cuts the picture to a Material shape: WidgetImageShape.kt.
     if (LocalWidgetLook.current == WidgetLook.SHAPE) return ShapedImage(spec, box)
     val inView = LocalWidgetsShown.current
-    val caption = spec.caption.takeIf { box == WidgetSizes.Box.LARGE && !bleed }
+    // On a page, a picture that shows whole makes its card as tall as its shape.
+    val pictures = LocalPagePictures.current?.takeIf { spec.fit == "fit" && !bleed }
+    val caption = spec.caption.takeIf { (box == WidgetSizes.Box.LARGE || pictures != null) && !bleed }
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(
             Modifier
@@ -80,6 +148,11 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 script = LocalPictureScript.current
             )
             val picture = state?.getOrNull()
+            if (picture != null && pictures != null) {
+                val placeDp = maxHeight.value.toInt()
+                val wantDp = PagePictures.wantDp(maxWidth.value.toInt(), picture.width, picture.height)
+                if (wantDp != null) LaunchedEffect(placeDp, wantDp) { pictures.tell(spec, placeDp, wantDp) }
+            }
             if (picture != null) {
                 // A see-through picture whose lines barely show on the card: on a backdrop (pictureBackdrop).
                 val backdrop = pictureBackdrop(
