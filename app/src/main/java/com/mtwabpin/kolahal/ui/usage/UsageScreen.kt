@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -160,7 +160,9 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     }
 
     val app = page?.let { pkg -> bucket?.apps?.firstOrNull { it.pkg == pkg } }
-    val open = if (app != null && bucket != null && shown != null) OpenApp(app, bucket, shown) else null
+    // The same OpenApp while what it holds is the same: a new one at each recomposition would be a new target
+    // for the page's motion, and one during the slide drops the list going out.
+    val open = remember(app, bucket, shown) { if (app != null && bucket != null && shown != null) OpenApp(app, bucket, shown) else null }
     // An app's page comes in from the side as Settings' pages do, and Back takes it out.
     val motion = rememberPageMotion()
     AnimatedContent(
