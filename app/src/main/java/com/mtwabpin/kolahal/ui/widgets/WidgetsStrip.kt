@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-11 Fri 23:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -243,8 +243,9 @@ internal fun Modifier.belowWidgetsStrip(): Modifier {
  * - [windowX]: where the line starts in the window, where it is drawn somewhere else than it is laid out
  *   (scaled in Arrange widgets); null reads it from where it is placed.
  * [pages] are the widgets pages, for their names ([HomeOrder.name]).
- * The pager's position is read in a derived state and in the draw phase: a swipe redraws the strip,
- * and composes it again only when the page it speaks for changes.
+ * The pager's position is read in a derived state, while the dashes are measured and while drawing: a
+ * swipe measures the dashes again, lays the strip out again whenever the row of marks changes its width,
+ * and composes the strip again only when the page it speaks for changes.
  */
 @Composable
 internal fun WidgetsStrip(
