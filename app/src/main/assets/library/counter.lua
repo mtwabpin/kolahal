@@ -5,7 +5,7 @@
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @widget buttons 2x1
 -- @page month
 -- @option name Water What you count
@@ -32,9 +32,8 @@
 --
 -- The page shows a month: a bar for each day's count, in the good color from the target, with the
 -- target as a dashed line, and today's count with the average day, the days at the target and the
--- best day. Its buttons go to the month before and after, and Add one adds one to today. Pages are
--- in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log: counter month
--- writes the month's days there.
+-- best day. Its buttons go to the month before and after, and Add one adds one to today. A typed
+-- command writes to the log: counter month writes the month's days there.
 --
 -- Its options say what it counts: name (Water), unit (glasses), target (8 a day; 0 for none) and
 -- icon (drop, another icon name such as coffee, or an emoji). To count two things, place the
