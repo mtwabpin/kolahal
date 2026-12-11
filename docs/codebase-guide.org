@@ -946,7 +946,7 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
 1. *A run that may open a page.* =gui <plugin>=, a tap on its widget and a tap on its page queue the
    run with =page = true= ([[src:script/ScriptScheduler.kt::fun runNow(][ScriptScheduler.runNow]]), which marks the work
    (=ScriptWorker.KEY_PAGE=). =gui= and a
-   tap with =page = "plugin"= show the page loading at once ([[src:terminal/PluginPageRuns.kt::fun open(][PluginPageRuns.open]], =loading=). A
+   tap or a menu's entry with =page = "plugin"= show the page loading at once ([[src:terminal/PluginPageRuns.kt::fun open(][PluginPageRuns.open]], =loading=). A
    typed command, a log line's button, a timer and an event never mark it.
 2. *The page, checked.* In =:script=, [[src:script/HostApi.kt::fun pageShow][HostApi.pageShow]] is for a run you started: on a timer
    or an event it is an error. It checks the page ([[src:widgets/PluginPage.kt::object PageParser][PageParser]]: the title, the cards and buttons, 64 KB

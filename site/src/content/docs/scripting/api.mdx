@@ -3324,7 +3324,8 @@ An action can also have:
 - `page = "log"`, with `args`: home turns to the log after the tap. Use it for a run that logs
   something.
 - `page = "plugin"`, with `args`: the plugin's [page](#pages) opens at once, loading, and the run
-  fills it with `page.show`. Only on a `tap`. With the plugin's **Page** switch off, the tap runs
+  fills it with `page.show`. On a `tap`, and on an entry of a [menu](/scripting/forms/#menus),
+  whose page opens as the menu closes. With the plugin's **Page** switch off, the tap runs
   the plugin and home turns to the log, as `page = "log"` does. On the plugin's page, the run's
   page opens over the one that shows, and Back returns to it ([Pages](#pages)). Needs Kolahal 0.5.38.
 - `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
@@ -3931,8 +3932,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   that widget's [`options`](#options) and `event.instance`, and `widget.show` fills that widget
   ([several widgets](#several-widgets-from-one-plugin)). A page that `gui <plugin>` opened is the
   first widget's.
-- A widget's tap with `page = "plugin"` opens the page at once, loading, so the tap answers before
-  the run ends ([Taps](#taps)).
+- A widget's tap or menu entry with `page = "plugin"` opens the page at once, loading, so it
+  answers before the run ends ([Taps](#taps)).
 - A page still loading whose run ends without `page.show` shows what that run wrote to the log in
   place of the loading mark: its error, or the first lines it logged, or "Nothing to show". It stays
   open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap

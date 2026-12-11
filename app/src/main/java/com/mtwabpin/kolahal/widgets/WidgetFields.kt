@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -81,9 +81,16 @@ object WidgetFields {
         )
     }
 
-    /** One action of a menu ([WidgetBase.menu]): a tap with a label it needs, and no `page`. */
+    /**
+     * One action of a menu ([WidgetBase.menu]): a tap with a label it needs. Its `page` is a tap's:
+     * with "plugin" the plugin's page opens at once, loading, as the menu closes.
+     */
     val MENU: List<WidgetField> = of<WidgetTap> {
-        listOf(f("label") { it.label }, f("args") { it.args }, f("url") { it.url }, f("form") { it.form }, f("danger") { it.danger })
+        listOf(
+            f("label") { it.label }, f("args") { it.args }, f("url") { it.url },
+            f("page", choices = listOf("log", "plugin")) { t -> if (t.toLog) "log" else "plugin".takeIf { t.toPage } },
+            f("form") { it.form }, f("danger") { it.danger },
+        )
     }
 
     /** The card's button at the end of its title row ([WidgetButton]). */
@@ -201,7 +208,7 @@ object WidgetFields {
             f("badge", "up to ${WidgetParser.MAX_BADGE} characters in a pill at the top; not on buttons or toggles") { it.badge },
             f("footer", "a quiet line at the foot of a large card, such as a source") { it.footer },
             f("button", "{ icon, tap }: an icon button at the end of the title row, on list and text; its tap needs args and a label") { it.button },
-            f("menu", "up to ${WidgetBase.MAX_MENU} actions, each { label, args or url, form, danger }, a long-press shows them") { it.menu },
+            f("menu", "up to ${WidgetBase.MAX_MENU} actions, each { label, args or url, page, form, danger }, a long-press shows them") { it.menu },
         )
     }
 

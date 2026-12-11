@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -70,6 +70,8 @@ import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.WidgetKind
+import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.CoroutineStart
@@ -846,6 +848,30 @@ class PluginPageTest {
                 logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("Counter is ready") }
             }
             stays("Settings stays") { vm.screen.value == Screen.SETTINGS && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * A widget's menu entry with `page = "plugin"`, as the parser reads it, opens the plugin's page at
+     * once, loading, as a tap with it does, and its run fills the page.
+     */
+    @Test
+    fun aMenuEntryOpensThePageAtOnce() {
+        script(
+            "ppmenupage",
+            "-- @command\n-- @page\nlocal t = os.time()\nwhile os.time() < t + 2 do end\n" +
+                "page.show{ title = 'Month', subtitle = (event and event.label) or 'none', cards = { { kind = 'stat', value = 1 } } }",
+        )
+        val spec = WidgetParser.parse(
+            mapOf("value" to 1, "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin"))),
+            WidgetKind.STAT, { it }, { it },
+        )
+        home { vm ->
+            waitUntil("the view model reads the plugin") { vm.widgetScripts.value?.get("ppmenupage") != null }
+            instrumentation.runOnMainSync { vm.widgetActions.tap("ppmenupage", spec.base.menu.single()) }
+            resumed(PagesActivity::class.java)
+            waitUntil("the page opens at once, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("the run fills it", 30_000) { subtitle(vm) == "Month" }
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -236,8 +236,8 @@ class WidgetActions internal constructor(
         fun openForm(request: FormRequest)
 
         /**
-         * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"` on the
-         * widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
+         * Opens [script]'s page in the pages' window, loading, for a tap or a menu's entry with
+         * `page = "plugin"` on the widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
          * widget too. Nothing opens while the plugin's page is switched off ([WidgetScript.pageOn]):
          * the run then writes to the log. Returns whether the page opened.
          * Nothing runs here: the tap starts the run.

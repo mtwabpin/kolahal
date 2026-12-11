@@ -78,7 +78,7 @@ add one", so a new card never asks you to type.
 ## Menus
 
 `menu` is a list of up to 6 actions. It can be on the card, on a `list` row or on an `agenda`
-event. Each entry is `{ label, args, form, danger }` or `{ label, url }`; `label` is needed.
+event. Each entry is `{ label, args, page, form, danger }` or `{ label, url }`; `label` is needed.
 
 - A long-press on a row or an event with a menu opens the long-press sheet with the row's words on
   top, then its entries, then **Arrange widgets**, always last.
@@ -88,6 +88,9 @@ event. Each entry is `{ label, args, form, danger }` or `{ label, url }`; `label
 - An entry with `danger = true` is in the error color. Put it last.
 - An entry with `args` runs the plugin, after its form when it has one. An entry with `url` opens
   the link.
+- An entry's `page` is a [tap](/scripting/api/#taps)'s: with `page = "plugin"` the plugin's page
+  opens at once, loading, as the menu closes, and the run fills it; with `page = "log"` home turns
+  to the log: `{ label = "Month", args = "month", page = "plugin" }`. Needs Kolahal 0.5.38.
 - On a [plugin's page](/scripting/api/#pages) the same long-press opens the same sheet, without
   **Arrange widgets**.
 

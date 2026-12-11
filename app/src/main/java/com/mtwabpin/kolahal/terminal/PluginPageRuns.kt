@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -47,8 +47,8 @@ data class PluginPageState(
 
 /**
  * Plugin pages in the main process.
- * - [open]: `gui <plugin>` and a widget's tap with `page = "plugin"` open the page at once, loading,
- *   and run the plugin; the run fills it.
+ * - [open]: `gui <plugin>` and a widget's tap or menu entry with `page = "plugin"` open the page at
+ *   once, loading, and run the plugin; the run fills it.
  * - [ended]: a run that could open a page ended ([PluginPages.ended]). A page it showed takes the
  *   place of the plugin page that shows; else it opens while home is on screen; else it is kept,
  *   and a line in the log shows it with a tap (`gui <plugin>`), as nothing comes up unasked. A run
@@ -124,8 +124,8 @@ class PluginPageRuns(
     }
 
     /**
-     * The plugin page shows a page loading for [script]: a tap with `page = "plugin"` on its widget
-     * [widget] opened it ([open]); its run starts elsewhere. Returns true: the page opened.
+     * The plugin page shows a page loading for [script]: a tap or a menu's entry with `page = "plugin"`
+     * on its widget [widget] opened it ([open]); its run starts elsewhere. Returns true: the page opened.
      */
     fun loading(script: String, args: String, widget: String): Boolean {
         ready -= script
@@ -550,7 +550,7 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
     /**
      * A run of [script] ended. False when its page was left while it ran, so that its page doesn't
      * open. The runs end in the order they started (one plugin's runs go one after another); one that
-     * wasn't counted (a widget menu's) takes the place of the oldest.
+     * wasn't counted (a widget's tap without `page = "plugin"`) takes the place of the oldest.
      */
     fun ended(script: String): Boolean = of(script).removeFirstOrNull()?.left != true
 }

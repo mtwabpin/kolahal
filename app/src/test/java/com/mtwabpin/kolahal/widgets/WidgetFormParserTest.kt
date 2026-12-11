@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -282,9 +282,35 @@ class WidgetFormParserTest {
             "widget: item 1 of menu: give args or url",
             refused(mapOf("value" to "1", "menu" to listOf(mapOf("label" to "A")))),
         )
-        assertTrue(
-            refused(mapOf("value" to "1", "menu" to listOf(mapOf("label" to "A", "args" to "a", "page" to "log"))))!!
-                .startsWith("widget: item 1 of menu: no field 'page'"),
+    }
+
+    /**
+     * A menu's action takes a tap's `page`: with "plugin" the plugin's page opens at once, loading, as
+     * the menu closes; with "log" home turns to the log. It goes with args, and is kept in the stored form.
+     */
+    @Test
+    fun aMenuActionMayOpenThePage() {
+        val menu = listOf(
+            mapOf("label" to "Month", "args" to "month", "page" to "plugin"),
+            mapOf("label" to "Log it", "args" to "log", "page" to "log"),
+            mapOf("label" to "Clear", "args" to "clear"),
+        )
+        val list = parse(mapOf("menu" to menu, "items" to listOf(mapOf("title" to "a", "menu" to menu))), WidgetKind.LIST) as WidgetSpec.Rows
+        val want = listOf(
+            WidgetTap(args = "month", label = "Month", toPage = true),
+            WidgetTap(args = "log", label = "Log it", toLog = true),
+            WidgetTap(args = "clear", label = "Clear"),
+        )
+        assertEquals(want, list.base.menu)
+        assertEquals(want, list.items[0].menu)
+        assertEquals(list, WidgetJson.decode(WidgetJson.encode(list)))
+        assertEquals(
+            "widget: item 1 of menu: page must be 'log' or 'plugin', not 'home'",
+            refused(mapOf("value" to "1", "menu" to listOf(mapOf("label" to "A", "args" to "a", "page" to "home")))),
+        )
+        assertEquals(
+            "widget: item 1 of menu: page goes with args, not with url",
+            refused(mapOf("value" to "1", "menu" to listOf(mapOf("label" to "A", "url" to "https://example.com", "page" to "plugin")))),
         )
     }
 

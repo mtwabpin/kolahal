@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1446,9 +1446,10 @@ object WidgetParser {
 
         /**
          * `menu`: 1 to [WidgetBase.MAX_MENU] actions, a card's, a row's or an event's, each
-         * `{ label, args | url, form, danger }` ([action]). Each needs its label, the words in the
-         * menu, up to [MAX_TAP_LABEL] characters. More actions is an error, not a cut: an action that
-         * went missing can't be taken. Empty when it is left out.
+         * `{ label, args | url, page, form, danger }` ([action]). Each needs its label, the words in
+         * the menu, up to [MAX_TAP_LABEL] characters. Its `page` is a tap's ([tap]): with "plugin" the
+         * plugin's page opens at once, loading, as the menu closes. More actions is an error, not a
+         * cut: an action that went missing can't be taken. Empty when it is left out.
          */
         fun menu(): List<WidgetTap> {
             val shape = "{ ${MENU.joinToString()} }"
@@ -1456,11 +1457,12 @@ object WidgetParser {
             if (all.isEmpty()) failOnShow("menu is empty: give 1 to ${WidgetBase.MAX_MENU} actions, each $shape")
             if (all.size > WidgetBase.MAX_MENU) failOnShow("menu has ${all.size} actions: give ${WidgetBase.MAX_MENU} at most")
             return items("menu", WidgetBase.MAX_MENU, shape, MENU).map { m ->
-                if (m.stored) m.storedTap()
-                else m.action(
-                    m.label("label", MAX_TAP_LABEL) ?: m.fail("label is needed: the action's words in the menu"),
-                    toLog = false,
-                )
+                if (m.stored) return@map m.storedTap()
+                val label = m.label("label", MAX_TAP_LABEL) ?: m.fail("label is needed: the action's words in the menu")
+                val page = m.values["page"]?.let { page ->
+                    page.takeIf { it in TAP_PAGES } ?: m.fail("page must be 'log' or 'plugin', not ${shown(page)}")
+                }
+                m.action(label, toLog = page == "log", toPage = page == "plugin")
             }
         }
 
