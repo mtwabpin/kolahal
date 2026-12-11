@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -271,8 +271,9 @@ object LogImages {
      * than [maxBytes] stops, and the link is noted in [notPictures].
      *
      * With [script], redirects are followed one hop at a time ([Net.follow]), and every hop is
-     * checked first ([PictureReach.check]): the https rule too. A hop that fails the check, or a
-     * script that is gone, off or without the internet, gives no file, and the link is noted in [notPictures].
+     * checked first ([PictureReach.check]): the https rule too. A hop that fails the check gives no file, and the
+     * link is noted in [notPictures]. A script that is gone, off or without the internet gives no file either, but
+     * nothing is noted: switched on again, its pictures load the next time their lines are drawn.
      */
     private fun file(context: Context, url: String, httpsOnly: Boolean, maxBytes: Long, script: String?): File? {
         val httpUrl = url.toHttpUrlOrNull()
@@ -286,12 +287,10 @@ object LogImages {
         }
         if (httpUrl == null) return null
         // A script's picture: the hosts its `@connects` lists. A script that is gone can't say, and one that is
-        // off or has its Internet off may not reach any, so nothing is fetched.
+        // off or has its Internet off may not reach any, so nothing is fetched. Asking costs one small read, so
+        // it is asked again each time, and a script switched on again gets its pictures at once.
         val connects = script?.let {
-            runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: run {
-                notPictures.put(refusedFor(it, url), System.currentTimeMillis())
-                return null
-            }
+            runCatching { PictureReach.connectsOf(context, it) }.getOrNull() ?: return null
         }
         val tmp = File(dir, "$name.${System.nanoTime()}.part")
         var tooLarge = false

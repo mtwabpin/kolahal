@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -156,12 +156,19 @@ class ScriptConnectsRequestsTest {
         }
     }
 
+    /** Not while the script is off; switched on again, at once. */
     @Test
     fun aPictureOfAScriptThatIsOffIsNotFetched() {
         TinyServer().use { server ->
             withScript("connpicsoff", "-- @connects 127.0.0.1\nlog('x', nil, { image = 'p' })", enabled = false) {
-                assertNull(LogImages.load(context, server.url + "d.png", 100, script = "connpicsoff"))
+                val url = server.url + "d.png"
+                assertNull(LogImages.load(context, url, 100, script = "connpicsoff"))
                 assertEquals(0, server.accepted.get())
+                val scripts = ScriptRepository.get(context)
+                scripts.setEnabled(scripts.byName("connpicsoff")!!.id, true)
+                // "ok" is no picture, but it was fetched.
+                assertNull(LogImages.load(context, url, 100, script = "connpicsoff"))
+                assertEquals(1, server.accepted.get())
             }
         }
     }
