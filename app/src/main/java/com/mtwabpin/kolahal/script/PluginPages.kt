@@ -10,7 +10,7 @@ import android.content.Intent
  * card starts, and the message a run that could open a page sends the main process when it ends.
  */
 object PluginPages {
-    /** `event.name` of a run that a tap on a plugin's page starts: a button, a card or a row. */
+    /** `event.name` of a run that a tap on a plugin's page starts: a button, a card, a row, a menu's entry or Try again. */
     const val EVENT = "page"
 
     /** The extra of [ended]'s message: the id of the widget whose options the run had, "" for the first. */

@@ -188,7 +188,7 @@ class PluginPageRuns(
         mark(script)
     }
 
-    /** A tap on the page of [state]: a button, a card or a row. A tap with nothing to do does nothing. */
+    /** A tap on the page of [state]: a button, a card, a row or a menu's entry. A tap with nothing to do does nothing. */
     fun tap(state: PluginPageState, tap: WidgetTap) {
         val url = tap.url
         val args = tap.args ?: return run { if (url != null) host.openUrl(url) }

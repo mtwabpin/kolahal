@@ -4,13 +4,16 @@ package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,12 +35,14 @@ import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.sheetAction
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
+import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitForValue
@@ -241,6 +246,44 @@ class PluginPageTest {
                 compose.onAllNodesWithText("ppboom: the feed has moved", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
+        }
+    }
+
+    /**
+     * A long-press on a row with a menu opens it on the page, without Arrange widgets, and an entry
+     * runs as a tap on the page does: `event.name` "page", with the entry's label and args.
+     */
+    @Test
+    fun aRowsMenuOpensOnThePage() {
+        script(
+            "ppmenu",
+            """
+            -- @command
+            -- @page
+            local said = "none"
+            if event and event.name == "page" then said = (event.label or "") .. " " .. (args[1] or "") end
+            page.show{
+              title = "Menu",
+              subtitle = said,
+              cards = { { kind = "list", items = { { title = "Haircut", menu = { { label = "Remove", args = "remove" } } } } } },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppmenu")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "none" }
+            waitUntil("the row shows") {
+                compose.onAllNodesWithText("Haircut", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNode(hasText("Haircut"), useUnmergedTree = true).performTouchInput { longClick() }
+            waitUntil("the row's menu opens") { runCatching { compose.sheetAction("Remove").fetchSemanticsNode() }.isSuccess }
+            assertTrue(
+                "a page's menu has no Arrange widgets",
+                compose.onAllNodesWithText(WidgetMenus.ARRANGE).fetchSemanticsNodes().isEmpty(),
+            )
+            compose.sheetAction("Remove").performClick()
+            waitUntil("the entry runs as a tap on the page", 30_000) { subtitle(vm) == "Remove remove" }
         }
     }
 

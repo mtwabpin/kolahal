@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,5 +61,18 @@ class WidgetMenusTest {
         val spoken = WidgetMenus.spoken(menu)
         assertEquals(listOf("Rename…", "Done", "Remove", "Arrange widgets"), spoken.map { it.first })
         assertEquals(listOf(rename, done, remove, null), spoken.map { it.second })
+    }
+
+    /** On a plugin's page, which has no Arrange widgets, the sheet and a screen reader have the entries alone. */
+    @Test
+    fun aPagesMenuHasNoArrangeWidgets() {
+        val ran = mutableListOf<WidgetTap>()
+        val actions = WidgetMenus.actions(menu, { ran += it }, arrange = null)
+        assertEquals(listOf("Remove", "Rename…", "Done"), actions.map { it.label })
+        actions[2].run()
+        assertEquals(listOf(done), ran)
+        val spoken = WidgetMenus.spoken(menu, arrange = false)
+        assertEquals(listOf("Rename…", "Done", "Remove"), spoken.map { it.first })
+        assertEquals(listOf(rename, done, remove), spoken.map { it.second })
     }
 }

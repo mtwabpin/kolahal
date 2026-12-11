@@ -1701,7 +1701,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]). */
     val pluginPage: MutableState<PluginPageState?> get() = navigation.pluginPage
 
-    /** A tap on the plugin page of [state]: a button, a card or a row ([PluginPageRuns.tap]). */
+    /** A tap on the plugin page of [state]: a button, a card, a row or a menu's entry ([PluginPageRuns.tap]). */
     fun pluginPageTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.tap(state, tap)
 
     /** Try again on the plugin page of [state], whose run ended without a page ([PluginPageRuns.again]). */

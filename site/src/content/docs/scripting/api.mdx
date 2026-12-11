@@ -3838,6 +3838,9 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   run wrote to the log. Back leaves the page, and a run still going on doesn't open it again. A
   run whose plugin or **Page** switch was turned off while it ran opens no page. A `form` opens its
   sheet over the page first, as on a card.
+- A long-press on a card, a row or an event with a `menu` opens it, as on the widgets page but
+  without **Arrange widgets**, and TalkBack offers its entries as actions. An entry runs as a tap on
+  the page does, with `event.name` `"page"` and `event.label` the entry's label.
 - The page keeps nothing of its own: keep what it needs in `args` (up to 200 characters) and in
   [`store`](#storegetkey--storesetkey-value).
 - A page that a widget's tap or menu opened belongs to that widget: the runs its taps start have

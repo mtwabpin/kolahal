@@ -39,7 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -47,9 +49,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetScript
+import com.mtwabpin.kolahal.ui.ActionMenu
+import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
@@ -88,6 +93,9 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
  *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
  *   button inside it, runs the plugin again ([TerminalViewModel.pluginPageTap]).
+ * - A long-press on a card, a row or an event with a menu opens it in the long-press sheet, as on the
+ *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
+ *   actions. An entry runs as a tap on the page does.
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
  *   one width. One with a form opens its sheet over the page ([FormHost]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
@@ -110,6 +118,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
     BackHandler(enabled = !LocalFirstPage.current || state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
+    // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
+    var menu by remember { mutableStateOf<CardMenu?>(null) }
+    val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
     val shownFailure = lastShown(failure)
@@ -153,7 +164,7 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                             )
 
                             PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
-                            PageStage.SHOWN -> if (state != null && page != null) PageCards(state, page.cards, padding, onTap)
+                            PageStage.SHOWN -> if (state != null && page != null) PageCards(state, page.cards, padding, onTap, menus)
                         }
                     }
                 }
@@ -170,13 +181,28 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                 }
             }
         }
+        menu?.let { m ->
+            ActionSheet(
+                ActionMenu(m.title, WidgetMenus.actions(m, onTap, arrange = null), null, detail = m.detail),
+                onDismiss = { menu = null },
+            )
+        }
         FormHost(vm)
     }
 }
 
-/** The page's [cards], top to bottom, between the bars' [padding]. */
+/**
+ * The page's [cards], top to bottom, between the bars' [padding]. A long-press on one with a menu,
+ * or on a row or an event with one, opens it ([menus]).
+ */
 @Composable
-private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: PaddingValues, onTap: (WidgetTap) -> Unit) {
+private fun PageCards(
+    state: PluginPageState,
+    cards: List<PageCard>,
+    padding: PaddingValues,
+    onTap: (WidgetTap) -> Unit,
+    menus: CardMenus,
+) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val clock24 = rememberClock24()
     val zone = remember { ZoneId.systemDefault() }
@@ -226,6 +252,7 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
                             onClick = tap?.let { t -> { onTap(t) } },
                             onClickLabel = tap?.label,
                             onTap = onTap,
+                            menus = menus,
                         )
                     }
                 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 22:34]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -40,13 +40,14 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 /**
  * What a card's menus need ([CardMenu]): [open] shows a menu in the long-press sheet, [arrange]
  * opens Arrange widgets with the card chosen, and [run] does an entry as a tap on the card does
- * (one with a form opens its sheet). The card gives them to its content ([LocalCardMenus]); where
- * the card takes no touches (the Widgets screen) there are none.
+ * (one with a form opens its sheet). A plugin's page has no Arrange widgets: its [arrange] is null.
+ * The card gives them to its content ([LocalCardMenus]); where the card takes no touches (the
+ * Widgets screen) there are none.
  */
 @Immutable
 internal class CardMenus(
     val open: (CardMenu) -> Unit,
-    val arrange: () -> Unit,
+    val arrange: (() -> Unit)?,
     val run: (WidgetTap) -> Unit,
 )
 
@@ -87,28 +88,32 @@ internal object WidgetMenus {
     /**
      * The long-press sheet's actions for [menu]: its entries as chips, those with `danger` red and
      * last ([com.mtwabpin.kolahal.terminal.MenuLayout]), then [ARRANGE] on a line of its own. A tap on an entry
-     * gives it to [run]; Arrange widgets calls [arrange].
+     * gives it to [run]; Arrange widgets calls [arrange]. Without [arrange] (a plugin's page) the
+     * entries are all.
      */
-    fun actions(menu: CardMenu, run: (WidgetTap) -> Unit, arrange: () -> Unit): List<LogAction> =
+    fun actions(menu: CardMenu, run: (WidgetTap) -> Unit, arrange: (() -> Unit)?): List<LogAction> =
         menu.entries.map { entry ->
             LogAction(words(entry), destructive = entry.danger, place = GROUP) { run(entry) }
-        } + LogAction(ARRANGE, icon = ActionIcon.Drawable(R.drawable.ic_widgets), run = arrange)
+        } + listOfNotNull(arrange?.let { LogAction(ARRANGE, icon = ActionIcon.Drawable(R.drawable.ic_widgets), run = it) })
 
     /**
      * What a screen reader offers on a part with [menu], in the sheet's order: each entry's words
-     * with the entry, then [ARRANGE] with null.
+     * with the entry, then [ARRANGE] with null where the sheet has it ([arrange]).
      */
-    fun spoken(menu: CardMenu): List<Pair<String, WidgetTap?>> {
+    fun spoken(menu: CardMenu, arrange: Boolean = true): List<Pair<String, WidgetTap?>> {
         val (danger, rest) = menu.entries.partition { it.danger }
-        return (rest + danger).map { words(it) to it } + (ARRANGE to null)
+        return (rest + danger).map { words(it) to it } + listOfNotNull((ARRANGE to null).takeIf { arrange })
     }
 }
 
-/** A custom action for a screen reader for each entry of [menu] and Arrange widgets ([WidgetMenus.spoken]). */
+/**
+ * A custom action for a screen reader for each entry of [menu], and Arrange widgets where [menus]
+ * has it ([WidgetMenus.spoken]).
+ */
 internal fun Modifier.menuActions(menu: CardMenu, menus: CardMenus): Modifier = semantics {
-    customActions = WidgetMenus.spoken(menu).map { (words, entry) ->
+    customActions = WidgetMenus.spoken(menu, arrange = menus.arrange != null).map { (words, entry) ->
         CustomAccessibilityAction(words) {
-            if (entry != null) menus.run(entry) else menus.arrange()
+            if (entry != null) menus.run(entry) else menus.arrange?.invoke()
             true
         }
     }

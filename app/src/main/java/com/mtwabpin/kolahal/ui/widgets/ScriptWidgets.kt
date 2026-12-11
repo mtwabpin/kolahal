@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:37]
+// LAST_UPDATED: [2026-12-12 Sat 00:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -336,7 +336,8 @@ internal fun WidgetCard(
         val heightDp = maxHeight.value.toInt()
         val box = WidgetSizes.box(widthDp, heightDp)
         // The card's menu ([WidgetBase.menu]): a long-press opens it, with Arrange widgets last, where
-        // a card without one arranges the widgets at once. A card with a note shows no content, and no menu.
+        // a card without one arranges the widgets at once. On a plugin's page, which has no long-press of
+        // its own, a card with a menu opens it all the same. A card with a note shows no content, and no menu.
         // The card's button ([WidgetBase.button]) leads the menu too, so a size or a look that draws no
         // name line, where the button sits, still reaches its action.
         val cardMenu = remember(spec, note, title, menus) {
@@ -347,7 +348,7 @@ internal fun WidgetCard(
             entries.takeIf { it.isNotEmpty() && note == null && menus != null }?.let { CardMenu(title, null, it) }
         }
         val held: (() -> Unit)? = remember(cardMenu, menus, onLongClick) {
-            if (cardMenu != null && menus != null && onLongClick != null) {
+            if (cardMenu != null && menus != null) {
                 { menus.open(cardMenu) }
             } else onLongClick
         }
