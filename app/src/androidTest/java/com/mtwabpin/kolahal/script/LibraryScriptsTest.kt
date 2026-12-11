@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:53]
+// LAST_UPDATED: [2026-12-12 Sat 00:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1237,7 +1237,7 @@ class LibraryScriptsTest {
         assertEquals(
             listOf("mtwabpin/kolahal", "termux/termux-app", "sharkdp/fd"),
             lines().map { it.text })
-        // A word it doesn't know. (check is a word now: the page's Check now.)
+        // A word it doesn't know.
         run("releases.lua", "nope")
         assertEquals(
             Triple(

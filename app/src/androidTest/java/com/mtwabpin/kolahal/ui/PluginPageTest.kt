@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -60,10 +60,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A plugin's page (`page.show`, Lab's plugin pages), all of it real: the plugin runs in the `:script`
- * process, and its page opens in the pages' window. `gui <plugin>` opens it; a button on it runs the
- * plugin again, which changes the page in place; Back closes it. A typed command writes to the log,
- * and a run on a timer opens none.
+ * A plugin's page (`page.show`, Lab's plugin pages) in the pages' window. `gui <plugin>` opens it; a
+ * button on it runs the plugin again, which changes the page in place; Back closes it. A typed command
+ * writes to the log, and a run on a timer opens none. `gui` and a typed command run the plugin in the
+ * `:script` process; the other tests start the run themselves, as the scheduler would.
  */
 @RunWith(AndroidJUnit4::class)
 class PluginPageTest {
