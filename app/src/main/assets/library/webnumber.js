@@ -4,7 +4,7 @@
 // @desc One number from a JSON address, set by its url and path options: a widget, and a page of its last readings
 // @connects *
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @widget stat 2x1
 // @page history
 // @every 1h
@@ -17,8 +17,8 @@
 // Talks to: the address in its url option.
 //
 // Its widget, once you placed it on the widgets page, shows the number large, with its label
-// under it. A tap opens the address; History in its menu (a long-press) opens its page. Set it up
-// in the plugin's sheet (Options), or with:
+// under it. A tap opens its page; Open the address in its menu (a long-press) opens the address.
+// Set it up in the plugin's sheet (Options), or with:
 //   plugin set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
 //   plugin set webnumber path bitcoin.usd
 //   plugin set webnumber label BTC
@@ -32,13 +32,15 @@
 //   gui webnumber history 2      the page of the second card's
 //
 // It keeps each card's last 60 readings with their times (2.5 days at one an hour), at most one in
-// 10 minutes. gui webnumber, or History in a card's menu, opens a page of them: the number now with
-// the lowest, highest and average of those kept, and a line of them all. Refresh asks the address
-// again. With its page switched off on its sheet, it writes the same figures in the log.
+// 10 minutes. gui webnumber, or a tap on a card, opens a page of them: the number now with its
+// change on the reading before, the lowest, highest and average of those kept, and a line of them
+// all, where a finger says each reading and its time. Refresh, or a drag down, asks the address
+// again, and Open the address opens it. A failure shows on the page, with Try again. With its page
+// switched off on its sheet, it writes the same figures in the log.
 
 // The widgets page asked for this run.
 const quiet = !!event && event.name === "widget";
-// history [<card>]: the page of a card's readings, from gui webnumber or a card's menu. The card's
+// history [<card>]: the page of a card's readings, from gui webnumber or a tap on a card. The card's
 // number is its place among this plugin's widgets: 1 for the first.
 const paged = (args[0] || "").toLowerCase() === "history";
 const here = (event && event.instance) || "1";
@@ -47,11 +49,10 @@ const card = paged && /^\d+$/.test(args[1] || "") && !(event && event.instance) 
 const TITLE = "Web number";
 
 // A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
-// widget it is an error instead, so the run counts as failed and the card says so.
-// For the page it is the page's one card, so a page that opens loading says why.
+// widget it is an error instead, so the run counts as failed and the card says so. A page that
+// opens loading shows the line, with Try again.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
-  if (paged && page.show({ title: TITLE, cards: [{ kind: "text", size: "4x1", text: `${what}: ${why}` }] })) return;
   log(fmt.color("bad", what), why);
 };
 
@@ -171,45 +172,51 @@ if (number != null && Number.isFinite(number) && !(kept.length && nowSec - kept[
   store.set(`readings.${card}`, JSON.stringify({ sig, list: kept }));
 }
 
-// A tap opens the address, and History in its menu opens the page of this card. Its timer fills it
-// every hour, and it counts as old after two hours: after a run that was missed. A page's run for
+// A tap opens the page of this card, and Open the address in its menu the address. Its timer fills
+// it every hour, and it counts as old after two hours: after a run that was missed. A page's run for
 // another card leaves this one alone.
 if (card === here) {
   widget.show({
-    title: TITLE, icon: "bolt", value, label, tap: { url, label: "Open the address" },
-    menu: [{ label: "History", args: `history ${card}` }],
+    title: TITLE, icon: "bolt", value, label, tap: { args: `history ${card}`, page: "plugin", label: "Show its readings" },
+    menu: [{ label: "Open the address", url }],
     staleAfter: 2 * 3600,
   });
 }
 if (!paged) return;
 
-// The page: the number now with the lowest, highest and average kept, and a line of them all.
+// The page: the number now with its change on the reading before, the lowest, highest and average
+// kept, and a line of them all, each reading named by its time.
 const numbers = kept.map(([, n]) => n);
 const low = numbers.length ? shown(Math.min(...numbers)) : "–";
 const high = numbers.length ? shown(Math.max(...numbers)) : "–";
 const average = numbers.length ? shown(numbers.reduce((a, b) => a + b, 0) / numbers.length) : "–";
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const when = (sec) => {
-  const d = new Date(sec * 1000);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
+// The change on the reading kept before this one: "+1.25", "−0.5". This run's reading is the last
+// kept, unless one was kept less than 10 minutes ago.
+const before = kept.length && kept[kept.length - 1][0] === nowSec ? kept[kept.length - 2] : kept[kept.length - 1];
+const step = number != null && Number.isFinite(number) && before ? number - before[1] : null;
+const delta = step == null ? undefined : `${step >= 0 ? "+" : "−"}${shown(Math.abs(step))}`;
+// A reading's time as Kolahal writes it: "14:05" today, else "Yesterday 14:05" or "Thu 10 Dec 14:05".
+const when = (sec) => (fmt.day(sec) === "Today" ? fmt.clock(sec) : `${fmt.day(sec)} ${fmt.clock(sec)}`);
+// Refresh and a drag down ask the address again; after two hours the page says its age, as the card does.
 const shownPage = page.show({
   title: TITLE,
   subtitle: `${label || "The number"}, ${kept.length} reading${kept.length === 1 ? "" : "s"} kept`,
   cards: [
     {
-      kind: "stat", size: "4x1", icon: "bolt", value, label: label || "Now",
+      kind: "stat", icon: "bolt", value, label: "Now", delta,
+      trend: step == null ? undefined : step > 0 ? "up" : step < 0 ? "down" : "flat",
       more: [{ value: low, label: "lowest" }, { value: high, label: "highest" }, { value: average, label: "average" }],
     },
-    kept.length >= 2
-      ? {
-        kind: "chart", size: "4x4", style: "line", points: numbers,
-        labels: [when(kept[0][0]), "Now"],
-        summary: `${kept.length} readings from ${when(kept[0][0])}: lowest ${low}, highest ${high}, now ${value}.`,
-      }
-      : { kind: "text", size: "4x1", text: number == null ? "Only numbers are kept: this is text." : "It keeps a reading each run: the line starts with the next one." },
+    {
+      kind: "chart", size: "4x4", style: "line", points: numbers,
+      labels: kept.map(([t]) => when(t)),
+      texts: numbers.map(shown),
+      empty: number == null ? "Only numbers are kept: this is text" : "One reading so far: the line starts with the next one",
+    },
   ],
-  buttons: [{ label: "Refresh", icon: "refresh", args: `history ${card}` }],
+  buttons: [{ label: "Open the address", url }],
+  refresh: { args: `history ${card}` },
+  staleAfter: 2 * 3600,
 });
 if (!shownPage) {
   log(label || TITLE, fmt.stats([[value, "now"], [low, "lowest"], [high, "highest"], [average, "average"]]), { url });

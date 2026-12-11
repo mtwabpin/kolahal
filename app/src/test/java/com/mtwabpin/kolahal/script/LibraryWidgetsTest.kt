@@ -648,7 +648,10 @@ class LibraryWidgetsTest {
         assertEquals(4, Regex("image = ownerPicture\\(repo\\)").findAll(code).count())
     }
 
-    /** The script writes the number as text itself ("67,123.46"), so the card shows it as it is. */
+    /**
+     * The script writes the number as text itself ("67,123.46"), so the card shows it as it is. A tap
+     * opens the page of its readings, and its menu the address.
+     */
     @Test
     fun webnumber() {
         val spec = parse(
@@ -657,10 +660,8 @@ class LibraryWidgetsTest {
                 "title" to "Web number",
                 "value" to "67,123.46",
                 "label" to "BTC",
-                "tap" to mapOf(
-                    "url" to "https://api.example/price.json",
-                    "label" to "Open the address"
-                ),
+                "tap" to mapOf("args" to "history 1", "page" to "plugin", "label" to "Show its readings"),
+                "menu" to listOf(mapOf("label" to "Open the address", "url" to "https://api.example/price.json")),
                 "staleAfter" to 7200L
             ),
         )
@@ -668,11 +669,9 @@ class LibraryWidgetsTest {
             WidgetSpec.Stat(
                 WidgetBase(
                     title = "Web number",
-                    tap = WidgetTap(
-                        url = "https://api.example/price.json",
-                        label = "Open the address"
-                    ),
-                    staleAfter = 7200
+                    tap = WidgetTap(args = "history 1", label = "Show its readings", toPage = true),
+                    staleAfter = 7200,
+                    menu = listOf(WidgetTap(url = "https://api.example/price.json", label = "Open the address")),
                 ),
                 value = "67,123.46", label = "BTC",
             ),
@@ -685,7 +684,7 @@ class LibraryWidgetsTest {
                 "title" to "Web number",
                 "value" to "2026",
                 "label" to "",
-                "tap" to mapOf("url" to "https://api.example/year", "label" to "Open the address")
+                "tap" to mapOf("args" to "history 1", "page" to "plugin", "label" to "Show its readings"),
             )
         ) as WidgetSpec.Stat
         assertEquals(null, bare.label)

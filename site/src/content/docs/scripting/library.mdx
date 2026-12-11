@@ -230,7 +230,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [counter](#counter) | today's count, toward a target if you set one, and **Undo** | on the count: adds one; on **Undo**: takes one back |
 | [world-clocks](#world-clocks) | the time in up to 4 places you list | refreshes the card |
 | [quick-toggles](#quick-toggles) | switches for Do Not Disturb and the work profile | on a switch: turns it on or off |
-| [webnumber](#webnumber) | one number from a JSON address you choose | opens the address |
+| [webnumber](#webnumber) | one number from a JSON address you choose | opens its [page](#pages) |
 
 With a plugin's **Page** switch off, a tap that opens its page runs the plugin instead, and home
 turns to the log.
@@ -293,7 +293,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [aqi](#aqi) | the gauge, the index hour by hour over 24 hours, and a row for each pollutant | a tap |
 | [sun](#sun) | the sun's path, the day's length and its change since yesterday, and the day length through the year | a tap |
 | [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins, or **Charts** in its menu |
-| [webnumber](#webnumber) | the number now with the lowest, highest and average of its last 60 readings, and a line of them | **History** in its menu |
+| [webnumber](#webnumber) | the number now with its change, the lowest, highest and average of its last 60 readings, and a line of them | a tap |
 | [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
 | [countdown](#countdown) | the nearest countdown, and every saved one with its date; **Add** saves one | a tap |
 | [cricket](#cricket) | the followed match large, and every match ESPN's score panel has | a tap |
@@ -462,7 +462,8 @@ notifies you only when the IP changes. This helps you notice when a VPN drops.
 ## webnumber
 
 **Web number**: a [widget](#widgets) that shows one number from any JSON address: a price, a count,
-a sensor at home. The number is large, with its label under it. A tap opens the address.
+a sensor at home. The number is large, with its label under it. A tap opens its [page](#pages), and
+**Open the address** in its menu (a long-press) opens the address.
 
 ```sh
 plugin set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
