@@ -74,7 +74,7 @@ class PageParserTest {
         )
         assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
         assertEquals(
-            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter",
+            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next",
             refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
         )
     }
@@ -160,6 +160,45 @@ class PageParserTest {
         )
     }
 
+    /** `previous` and `next` are `{ label, args }`, read as a button's; without them a page has neither. */
+    @Test
+    fun aPageTakesItsPreviousAndNext() {
+        val page = parse(
+            mapOf(
+                "title" to "Mood", "cards" to listOf(stat),
+                "previous" to mapOf("label" to "november", "args" to "month 2026-11"),
+                "buttons" to listOf(mapOf("label" to "Set a day", "args" to "set")),
+            )
+        )
+        assertEquals(PageTurn("November", "month 2026-11"), page.previous)
+        assertEquals(WidgetTap(args = "month 2026-11", label = "November"), page.previous?.tap)
+        assertNull("at the newest month there is no next", page.next)
+        val bare = parse(mapOf("title" to "Mood", "cards" to listOf(stat)))
+        assertNull(bare.previous)
+        assertNull(bare.next)
+    }
+
+    @Test
+    fun aWrongPreviousOrNextIsRefused() {
+        fun page(vararg fields: Pair<String, Any?>) = refused(mapOf("title" to "a", "cards" to listOf(stat), *fields))
+        assertEquals("page: next must be { label, args }, not 'month 2027-01'", page("next" to "month 2027-01"))
+        assertEquals("page: previous: label is needed: the button's words", page("previous" to mapOf("args" to "month 2026-11")))
+        assertEquals(
+            "page: next: args is needed: the words the plugin runs with, such as \"month 2026-11\"",
+            page("next" to mapOf("label" to "January")),
+        )
+        assertEquals(
+            "page: next: no field 'icon'; use label, args",
+            page("next" to mapOf("label" to "January", "icon" to "chevron_right", "args" to "month 2027-01")),
+        )
+        // The row holds previous, the page's own button and next.
+        val button = mapOf("label" to "Set a day", "args" to "set")
+        assertEquals(
+            "page: buttons has 2 buttons: with previous or next, give 1 at most",
+            page("next" to mapOf("label" to "January", "args" to "month 2027-01"), "buttons" to listOf(button, button)),
+        )
+    }
+
     @Test
     fun secretsAreMasked() {
         val page = parse(mapOf("title" to "key s3cret", "subtitle" to "s3cret", "cards" to listOf(mapOf("kind" to "text", "text" to "s3cret"))))
@@ -173,13 +212,16 @@ class PageParserTest {
         val page = parse(
             mapOf(
                 "title" to "Mood", "subtitle" to "December", "cards" to listOf(dots, stat),
-                "buttons" to listOf(mapOf("label" to "Next", "icon" to "calendar", "args" to "month 2027-01")),
+                "buttons" to listOf(mapOf("label" to "Set a day", "icon" to "calendar", "args" to "set")),
                 "refresh" to mapOf("args" to "month 2026-12"), "staleAfter" to 900,
+                "previous" to mapOf("label" to "November", "args" to "month 2026-11"),
+                "next" to mapOf("label" to "January", "args" to "month 2027-01"),
             )
         )
         assertEquals(page, PageJson.decode(PageJson.encode(page)))
         assertEquals("month 2026-12", page.refresh)
         assertEquals(900, page.staleAfter)
+        assertEquals(PageTurn("January", "month 2027-01"), page.next)
         val bare = parse(mapOf("title" to "Mood", "cards" to listOf(stat)))
         assertEquals(bare, PageJson.decode(PageJson.encode(bare)))
         assertNull(PageJson.decode("{}"))

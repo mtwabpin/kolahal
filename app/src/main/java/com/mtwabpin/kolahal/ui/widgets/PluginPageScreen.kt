@@ -50,15 +50,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -81,8 +86,10 @@ import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.tabSwipes
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
+import com.mtwabpin.kolahal.widgets.PageTurn
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -125,7 +132,8 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
  *   actions. An entry runs as a tap on the page does.
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
  *   one width; three take the smaller size, each icon over its label ([PageButtons]). One with a
- *   form opens its sheet over the page ([FormHost]).
+ *   form opens its sheet over the page ([FormHost]). A page's previous and next are at the row's
+ *   ends, disabled at an end ([PageRow]), and a sideways swipe over the page does the same ([tabSwipes]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
@@ -181,9 +189,21 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         val refresh = page?.refreshTap
         val shownRefresh = lastShown(refresh)
         val pull = rememberPullToRefreshState()
+        // A sideways swipe turns the page as its previous and next do: toward the start side to the next,
+        // as the tabs go. The newest is read when a swipe acts, so the gesture isn't started again.
+        val turn: ((Boolean) -> Unit)? = page?.takeIf { it.previous != null || it.next != null }?.let { p ->
+            fun(toNext: Boolean) {
+                val to = if (toNext) p.next else p.previous
+                if (to != null) onTap(to.tap)
+            }
+        }
+        val turns = rememberUpdatedState(turn)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
         Scaffold(
             // The pull is the bar's parent: a drag down opens the bar first, then pulls; a drag up takes
-            // the pull back before the bar folds.
+            // the pull back before the bar folds. The swipe sees a drag after the page's parts: a card
+            // that takes a sideways drag first (one that reads a value under the finger) keeps it.
             modifier = Modifier
                 .pullToRefresh(
                     isRefreshing = false,
@@ -191,7 +211,8 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
                     enabled = refresh != null && state?.busy != true,
                     onRefresh = { refresh?.let(onTap) },
                 )
-                .nestedScroll(bar.nestedScrollConnection),
+                .nestedScroll(bar.nestedScrollConnection)
+                .then(swipes),
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 MediumFlexibleTopAppBar(
@@ -217,7 +238,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
             },
             bottomBar = {
                 when {
-                    page != null -> page.buttons.takeIf { it.isNotEmpty() }?.let { PageButtons(it, onTap) }
+                    page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
+                        PageButtons(page.buttons, page.previous, page.next, onTap)
+                    }
                     // Try again sits where the page's buttons go, within reach of a thumb.
                     failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
                     else -> Unit
@@ -453,22 +476,63 @@ private fun PageFailure(lines: List<String>, padding: PaddingValues) {
 }
 
 /**
- * The page's [buttons] in one row at the bottom: one tonal button each, of one width and one height,
- * with its icon when it has one. A label takes two lines when one is too short, and ends in "…" past
- * them.
- * - One or two: Material's medium buttons, the icon before the label. At 360 dp each label has 248
- *   dp beside its icon alone, 80 dp in two.
+ * One place in a page's row of buttons ([PageButtons]): a button of the page's, or its previous or
+ * next ([turn]). [tap] is null for a previous or next the page doesn't have (it is at an end): the
+ * place stays, dimmed, with its arrow and no [label].
+ */
+internal data class PageSlot(
+    val label: String?,
+    val icon: String?,
+    val tap: WidgetTap?,
+    val turn: Turn? = null,
+) {
+    /** Previous or next: its arrow, and what a screen reader says for the arrow. */
+    enum class Turn(val icon: String, val words: String) {
+        PREVIOUS("chevron_left", "Previous"),
+        NEXT("chevron_right", "Next"),
+    }
+}
+
+/** The places of a page's row of buttons ([PageSlot]). Pure. */
+internal object PageRow {
+    /**
+     * The page's [buttons] in order. With a [previous] or a [next], previous is first and next last,
+     * each in its place also where the page has none, so the page's own button never moves under the
+     * thumb as the pages turn.
+     */
+    fun slots(buttons: List<WidgetSpec.Button>, previous: PageTurn?, next: PageTurn?): List<PageSlot> {
+        val own = buttons.map { PageSlot(it.label, it.icon, it.tap) }
+        if (previous == null && next == null) return own
+        return listOf(turn(previous, PageSlot.Turn.PREVIOUS)) + own + turn(next, PageSlot.Turn.NEXT)
+    }
+
+    private fun turn(turn: PageTurn?, which: PageSlot.Turn) = PageSlot(turn?.label, which.icon, turn?.tap, which)
+}
+
+/**
+ * The page's [buttons] in one row at the bottom, with its [previous] at the start and its [next] at the
+ * end when it has either ([PageRow.slots]): one tonal button each, of one width and one height, with
+ * its icon when it has one. A label takes two lines when one is too short, and ends in "…" past them.
+ * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
  * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
  *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
  *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
+ * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
+ *   "Next" for the arrow, before the label.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> Unit) {
+internal fun PageButtons(
+    buttons: List<WidgetSpec.Button>,
+    previous: PageTurn? = null,
+    next: PageTurn? = null,
+    onTap: (WidgetTap) -> Unit,
+) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val slots = PageRow.slots(buttons, previous, next)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         // New buttons from a run cross-fade with the ones before.
-        AnimatedContent(buttons, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
+        AnimatedContent(slots, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
             val stacked = shown.size >= STACKED_FROM
             val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
             val style = ButtonDefaults.textStyleFor(size)
@@ -490,10 +554,19 @@ internal fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) ->
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     shown.forEachIndexed { i, b ->
+                        val tap = b.tap
+                        // Next's arrow follows its label, as a way onward does.
+                        val iconAfter = b.turn == PageSlot.Turn.NEXT
+                        val beside = b.icon != null && !stacked
                         FilledTonalButton(
-                            onClick = { onTap(b.tap) },
+                            onClick = { if (tap != null) onTap(tap) },
+                            enabled = tap != null,
                             shapes = ButtonDefaults.shapesFor(size),
-                            contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null && !stacked),
+                            contentPadding = ButtonDefaults.contentPaddingFor(
+                                size,
+                                hasStartIcon = beside && !iconAfter,
+                                hasEndIcon = beside && iconAfter,
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -501,19 +574,31 @@ internal fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) ->
                                 .testTag(pageButtonTag(i)),
                         ) {
                             val label = @Composable {
-                                Text(b.label, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                val words = b.label
+                                if (words != null) Text(words, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
+                            val icon = @Composable {
+                                val name = b.icon
+                                val turn = b.turn
+                                if (name != null) WidgetIconText(
+                                    name,
+                                    style,
+                                    size = ButtonDefaults.iconSizeFor(size),
+                                    modifier = if (turn != null) Modifier.semantics { contentDescription = turn.words } else Modifier,
+                                )
+                            }
+                            val both = b.icon != null && b.label != null
                             if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                b.icon?.let { icon ->
-                                    WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
-                                    Spacer(Modifier.height(4.dp))
-                                }
+                                icon()
+                                if (both) Spacer(Modifier.height(4.dp))
                                 label()
+                            } else if (iconAfter) {
+                                label()
+                                if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                                icon()
                             } else {
-                                b.icon?.let { icon ->
-                                    WidgetIconText(icon, style, size = ButtonDefaults.iconSizeFor(size))
-                                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-                                }
+                                icon()
+                                if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
                                 label()
                             }
                         }

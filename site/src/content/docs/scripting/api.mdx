@@ -3877,6 +3877,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 | `buttons` | a list of up to 3 `{ label, icon, args, form, danger }` | One row at the bottom, each the same size. Three are smaller, each icon over its label. A label takes two lines where one is too short: with two or three buttons, about 9 letters a line on a phone 360 dp wide. `label` and `args` are needed. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row and a drag down at the top run the plugin with these `args` (they may be empty), with `event.label` `"Refresh"`. So a page needs no Refresh button of its own. A number is an error: a page has no timer. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`; an hour without it. Older, the line under the title ends with its age: "Updated 2 h ago". |
+| `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom, with an arrow before its label, and a swipe to the right. Both fields are needed; `event.label` is the label. |
+| `next` | `{ label, args }` | The page after this one: the last place of the row, its arrow after the label, and a swipe to the left. |
 
 - A page opens only from `gui <plugin>`, a tap on its widget (its `tap`, `menu` or a button), or
   the page's own buttons. A typed command writes to the log, in either home style: `page.show`
@@ -3904,6 +3906,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap
   on the page does (`event.name` is `"page"`). So a plugin whose fetch fails can `log` why, or end
   in an error, and the page says it.
+- A page with `previous` or `next` has both places in its row, with its own button (one at most)
+  between them. At an end, leave one out: its place stays, dimmed, so the button between doesn't
+  move under the thumb. A sideways swipe over the page does the same, toward the start side for
+  next; a card that takes a sideways drag first keeps it.
 - A page left with Home shows as it was when you come back to it. Once it is older than its
   `staleAfter`, it says its age, and a page with a `refresh` runs it once by itself as it comes back,
   as an old widget does when the widgets page shows it. It shows as it was until the run ends.
@@ -3954,10 +3960,8 @@ if args[1] == "month" then
         } },
       { kind = "stat", value = "4 days", label = "Current streak" },
     },
-    buttons = {
-      { label = "November", icon = "chevron_left", args = "month 2026-11" },
-      { label = "January", icon = "chevron_right", args = "month 2027-01" },
-    },
+    previous = { label = "November", args = "month 2026-11" },
+    next = { label = "January", args = "month 2027-01" },
   }
   if not shown then log("Mood in December", "3, 4, 5, 2") end
 end
@@ -3982,10 +3986,8 @@ if (args[0] === "month") {
         ] },
       { kind: "stat", value: "4 days", label: "Current streak" },
     ],
-    buttons: [
-      { label: "November", icon: "chevron_left", args: "month 2026-11" },
-      { label: "January", icon: "chevron_right", args: "month 2027-01" },
-    ],
+    previous: { label: "November", args: "month 2026-11" },
+    next: { label: "January", args: "month 2027-01" },
   });
   if (!shown) log("Mood in December", "3, 4, 5, 2");
 }

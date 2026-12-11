@@ -12,6 +12,8 @@ import com.mtwabpin.kolahal.script.Json
  *   down at its top, and one run by itself when an old page comes back); null for a page without.
  * - [staleAfter]: how many seconds the page counts as current; null for an hour. Older, it says its
  *   age under its title.
+ * - [previous] and [next]: the pages before and after this one (last month, next round), at the
+ *   ends of the row of buttons and on a sideways swipe; null at an end.
  */
 data class PluginPage(
     val title: String,
@@ -20,6 +22,8 @@ data class PluginPage(
     val buttons: List<WidgetSpec.Button> = emptyList(),
     val refresh: String? = null,
     val staleAfter: Int? = null,
+    val previous: PageTurn? = null,
+    val next: PageTurn? = null,
 ) {
     /** What Refresh runs: [refresh], with the label "Refresh" (`event.label`). Null without one. */
     val refreshTap: WidgetTap? get() = refresh?.let { WidgetTap(args = it, label = REFRESH) }
@@ -28,6 +32,14 @@ data class PluginPage(
         /** The words of a page's Refresh, and the `event.label` of the run it starts. */
         const val REFRESH = "Refresh"
     }
+}
+
+/**
+ * A page's [PluginPage.previous] or [PluginPage.next]: the words beside its arrow ([label]: "November")
+ * and the [args] of the run that shows that page. Its [tap] has the label as `event.label`.
+ */
+data class PageTurn(val label: String, val args: String) {
+    val tap: WidgetTap get() = WidgetTap(args = args, label = label)
 }
 
 /** One card of a [PluginPage]: what `widget.show` takes ([spec]), drawn at full width at [size]. */
@@ -46,6 +58,9 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `refresh`: `{ args }`, the words that show the page again ([WidgetParser.pageArgs]); they may be
  *   empty. A number is an error: a card's `refresh` is seconds, but a page has no timer.
  * - `staleAfter`: seconds, as a card's: from [WidgetParser.MIN_STALE] to [WidgetParser.MAX_STALE].
+ * - `previous` and `next`: `{ label, args }` each, read as a button's ([TURN_FIELDS]). With either,
+ *   `buttons` holds [MAX_BUTTONS_WITH_TURNS] at most: the row has previous, the page's own button and
+ *   next.
  * More cards or buttons is an error, not a cut: a part that went missing is one the plugin meant.
  * An error starts with "page: ".
  */
@@ -60,8 +75,12 @@ object PageParser {
     /** The sizes of a page's cards: every one is as wide as the page. */
     val SIZES: List<WidgetSize> = listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
 
-    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter")
+    /** How many buttons a page with a previous or a next may have: the row holds those two as well. */
+    const val MAX_BUTTONS_WITH_TURNS = 1
+
+    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next")
     val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "form", "danger")
+    val TURN_FIELDS: List<String> = listOf("label", "args")
 
     /** The size a card of [kind] takes without one of its own: the kind's own when it is 4 wide, else its first 4-wide one, else 4x2. */
     fun sizeOf(kind: WidgetKind): WidgetSize =
@@ -97,6 +116,11 @@ object PageParser {
             val map = v as? Map<*, *> ?: fail("refresh must be { args }, not ${shown(v)}")
             WidgetParser.pageArgs(map, "refresh: ", text)
         }
+        val previous = turn(raw, "previous", text)
+        val next = turn(raw, "next", text)
+        if ((previous != null || next != null) && buttons.size > MAX_BUTTONS_WITH_TURNS) {
+            fail("buttons has ${buttons.size} buttons: with previous or next, give $MAX_BUTTONS_WITH_TURNS at most")
+        }
         return PluginPage(
             title = title,
             subtitle = subtitle,
@@ -107,7 +131,17 @@ object PageParser {
             },
             refresh = refresh,
             staleAfter = staleAfter(raw["staleAfter"]),
+            previous = previous,
+            next = next,
         )
+    }
+
+    /** `previous` or `next` ([key]): `{ label, args }`, each needed, read as a button's are. */
+    private fun turn(raw: Map<*, *>, key: String, text: (String) -> String): PageTurn? {
+        val v = raw[key] ?: return null
+        val map = v as? Map<*, *> ?: fail("$key must be { ${TURN_FIELDS.joinToString()} }, not ${shown(v)}")
+        val button = WidgetParser.pageButton(map, "$key: ", TURN_FIELDS, text)
+        return PageTurn(button.label, button.tap.args.orEmpty())
     }
 
     /** `staleAfter` ([v]), as a card's: a number of seconds, kept between the least and the most; none for 0 or less. */
@@ -169,8 +203,9 @@ object PageParser {
 
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
- * buttons, refresh, staleAfter }`, each card `{ size, spec }` with its spec as [WidgetJson] stores
- * it, and the buttons as a buttons widget's stored form. [decode] reads it back, and never throws.
+ * buttons, refresh, staleAfter, previous, next }`, each card `{ size, spec }` with its spec as
+ * [WidgetJson] stores it, the buttons as a buttons widget's stored form, and previous and next each
+ * `{ label, args }`. [decode] reads it back, and never throws.
  */
 object PageJson {
     fun encode(page: PluginPage): String = Json.stringify(
@@ -181,8 +216,18 @@ object PageJson {
             "buttons" to page.buttons.takeIf { it.isNotEmpty() }?.let { WidgetJson.encode(WidgetSpec.Buttons(WidgetBase(), it)) },
             "refresh" to page.refresh,
             "staleAfter" to page.staleAfter,
+            "previous" to page.previous?.let { turnMap(it) },
+            "next" to page.next?.let { turnMap(it) },
         ).filterValues { it != null }
     )
+
+    private fun turnMap(turn: PageTurn): Map<String, Any?> = linkedMapOf("label" to turn.label, "args" to turn.args)
+
+    /** A previous or next [turnMap] wrote, or null for anything else. */
+    private fun turnOf(v: Any?): PageTurn? {
+        val map = v as? Map<*, *> ?: return null
+        return PageTurn(map["label"] as? String ?: return null, map["args"] as? String ?: return null)
+    }
 
     /** The page stored as [text], or null for anything that isn't one. */
     fun decode(text: String?): PluginPage? {
@@ -197,9 +242,11 @@ object PageJson {
             val buttons = (map["buttons"] as? String)?.let { (WidgetJson.decode(it) as? WidgetSpec.Buttons)?.items ?: return null }
             val refresh = map["refresh"]?.let { it as? String ?: return null }
             val staleAfter = map["staleAfter"]?.let { (it as? Number)?.toInt() ?: return null }
+            val previous = map["previous"]?.let { turnOf(it) ?: return null }
+            val next = map["next"]?.let { turnOf(it) ?: return null }
             PluginPage(
                 map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty(),
-                refresh = refresh, staleAfter = staleAfter,
+                refresh = refresh, staleAfter = staleAfter, previous = previous, next = next,
             )
         } catch (_: Throwable) {
             null

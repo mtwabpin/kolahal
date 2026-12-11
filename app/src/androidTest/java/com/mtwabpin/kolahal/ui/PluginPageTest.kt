@@ -6,7 +6,9 @@ import android.app.Activity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -325,6 +328,47 @@ class PluginPageTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back returns to the page") { vm.screen.value == Screen.PLUGIN_PAGE }
             waitUntil("the old page runs its refresh", 30_000) { subtitle(vm) == "Refresh" }
+        }
+    }
+
+    /**
+     * A page's previous and next take the ends of its row, its own button between them. A tap on next
+     * turns the page; at the end next stays in its place, disabled, and the button between doesn't
+     * move; a swipe to the right shows the previous page.
+     */
+    @Test
+    fun previousAndNextTurnThePage() {
+        script(
+            "ppturn",
+            """
+            -- @command
+            -- @page 2
+            local n = tonumber(args[1]) or 2
+            page.show{
+              title = "Turns",
+              subtitle = "Page " .. n,
+              cards = { { kind = "stat", value = n, label = "Page" } },
+              previous = n > 1 and { label = "Page " .. (n - 1), args = tostring(n - 1) } or nil,
+              next = n < 3 and { label = "Page " .. (n + 1), args = tostring(n + 1) } or nil,
+              buttons = { { label = "Same", args = "same " .. n } },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppturn")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Page 2" }
+            compose.onNodeWithTag(pageButtonTag(0)).assert(hasText("Page 1"))
+            compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Same"))
+            compose.onNodeWithTag(pageButtonTag(2)).assert(hasText("Page 3")).performClick()
+            waitUntil("next turns the page", 30_000) { subtitle(vm) == "Page 3" }
+
+            waitUntil("at the end next stays, disabled") {
+                runCatching { compose.onNodeWithTag(pageButtonTag(2)).assertIsNotEnabled() }.isSuccess
+            }
+            compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Same"))
+            compose.onNodeWithTag(pageCardTag(0)).performTouchInput { swipeRight() }
+            waitUntil("a swipe to the right shows the previous page", 30_000) { subtitle(vm) == "Page 2" }
         }
     }
 
