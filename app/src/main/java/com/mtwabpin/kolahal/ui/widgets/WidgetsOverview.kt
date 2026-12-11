@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:18]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.WidgetFeed
@@ -265,13 +267,17 @@ internal fun PagePeek(
  *   hear "Add page" at the side too.
  */
 @Composable
-internal fun AddPageCard(centered: Float, peek: Dp, onAdd: () -> Unit, side: Int = 1) {
+internal fun AddPageCard(centered: () -> Float, peek: Dp, onAdd: () -> Unit, side: Int = 1) {
     val corner = ArrangeFrame.CORNER_DP.dp
-    val c = centered.coerceIn(0f, 1f)
+    // Read while laying out and drawing, so a swipe moves and redraws the card without composing it.
+    fun c() = centered().coerceIn(0f, 1f)
     // The words come in over the second half of the way, as the card nears the frame's place.
-    val words = ((c - 0.5f) / 0.5f).coerceIn(0f, 1f)
+    fun words() = ((c() - 0.5f) / 0.5f).coerceIn(0f, 1f)
     // At the side the + sits in the edge that peeks: the end before the frame, the start after it.
     val edge = if (side < 0) 1f else -1f
+    val alignment = remember(edge, centered) {
+        Alignment { size, space, direction -> BiasAlignment(edge * (1f - c()), 0f).align(size, space, direction) }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -279,12 +285,17 @@ internal fun AddPageCard(centered: Float, peek: Dp, onAdd: () -> Unit, side: Int
             .dashedBorder(MaterialTheme.colorScheme.outline, 2.dp, corner)
             .clickable(role = Role.Button, onClick = onAdd)
             .testTag("page-add"),
-        contentAlignment = BiasAlignment(edge * (1f - c), 0f),
+        contentAlignment = alignment,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             // As wide as the peek at the side, so the + is in its middle; its own width in the frame's place.
-            modifier = Modifier.widthIn(min = peek * (1f - c)),
+            // At least that wide, within what the card allows, as widthIn(min) would make it.
+            modifier = Modifier.layout { measurable, constraints ->
+                val least = (peek * (1f - c())).roundToPx().coerceAtLeast(0)
+                val placeable = measurable.measure(constraints.constrain(Constraints(minWidth = least)))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
         ) {
             Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary)
             Text(
@@ -294,12 +305,12 @@ internal fun AddPageCard(centered: Float, peek: Dp, onAdd: () -> Unit, side: Int
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .graphicsLayer { alpha = words }
+                    .graphicsLayer { alpha = words() }
                     // Takes no width, so the column stays the +'s, and the words stay centered under it on
                     // one line; its height grows with [words], so the + rises from the middle as they come.
                     .layout { measurable, constraints ->
                         val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                        layout(0, (p.height * words).roundToInt()) { p.place(-p.width / 2, 0) }
+                        layout(0, (p.height * words()).roundToInt()) { p.place(-p.width / 2, 0) }
                     },
             )
         }

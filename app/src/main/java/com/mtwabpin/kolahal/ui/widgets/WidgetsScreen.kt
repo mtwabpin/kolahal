@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:45]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -788,9 +788,9 @@ fun WidgetsScreen(
                 val i = slots.getOrNull(slot) ?: ArrangeFrame.ADD
                 val p = pages.getOrNull(i)
                 if (p == null) {
-                    // How far the card is in the frame's place, read from the pager's scroll: its words move
-                    // with a swipe or a held widget's turn of the page instead of jumping when it passes halfway.
-                    val centered = 1f - kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - slot)
+                    // How far the card is in the frame's place, read from the pager's scroll while laying out and drawing:
+                    // its words move with a swipe or a held widget's turn of the page instead of jumping when it passes halfway.
+                    val centered = { 1f - kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - slot) }
                     AddPageCard(centered = centered, peek = peek, onAdd = ::addPage, side = if (slot < frameSlot) -1 else 1)
                     return@HorizontalPager
                 }
