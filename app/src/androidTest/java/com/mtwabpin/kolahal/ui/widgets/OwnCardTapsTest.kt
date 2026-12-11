@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.productivity.Todo
@@ -41,8 +45,8 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A tap that misses on the Todos and Shortcuts cards: it stays on the widgets page. Only "+3 more"
- * opens the todo list; the space between shortcut buttons does nothing.
+ * Taps on the Todos and Shortcuts cards: a tap on the Todos card beside its rows opens the todo
+ * list, and the space between shortcut buttons does nothing.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnCardTapsTest {
@@ -99,29 +103,33 @@ class OwnCardTapsTest {
         )
 
     /**
-     * The Todos card has no tap of its own: a tap between rows or on its edge does nothing. "+5 more"
-     * opens the list, and the long-press still arranges the widgets.
+     * A tap on the Todos card, beside its rows, opens the todo list (`todos open`), and so does
+     * "+5 more". A tap on a row still ticks its todo, and the long-press still arranges the widgets.
      */
     @Test
-    fun onlyMoreOpensTheTodoList() {
+    fun aTapOnTheTodosCardOpensTheTodoList() {
         val asked = Asked()
         todos.value = (1L..8L).map { Todo(it, "Todo $it", done = false) }
         show(WidgetSource.TODOS, asked)
         compose.waitForNode(inCard(WidgetSource.TODOS) and hasText("Todo 1"))
-        compose.onAllNodes(inCard(WidgetSource.TODOS) and hasClickLabel("open todos"))
-            .assertCountEquals(0)
+        val theCard = compose.onNode(inCard(WidgetSource.TODOS) and hasClickLabel("open todos"))
 
-        compose.onAllNodes(inCard(WidgetSource.TODOS) and longPressOnly).onFirst()
-            .performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.runOnIdle { assertEquals(listOf("arrange"), asked.all.toList()) }
+        compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 1") and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.done(1)}"), asked.all.toList()) }
+        asked.all.clear()
 
+        // The card's foot, under its last row: no row is there.
+        theCard.performTouchInput { click(Offset(centerX, height - 2f)) }
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.OPEN}"), asked.all.toList()) }
+
+        theCard.performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNode(
             hasTestTag("list-open") and hasText("more", substring = true),
             useUnmergedTree = true
         ).performClick()
         compose.runOnIdle {
             assertEquals(
-                listOf("arrange", "${WidgetSource.TODOS} ${OwnTaps.OPEN}"),
+                listOf("${WidgetSource.TODOS} ${OwnTaps.OPEN}", "arrange", "${WidgetSource.TODOS} ${OwnTaps.OPEN}"),
                 asked.all.toList()
             )
         }

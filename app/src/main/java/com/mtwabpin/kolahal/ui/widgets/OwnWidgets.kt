@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -672,8 +672,8 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
  * The built-in Todos card: the open todos, each with a checkbox.
  * - A tap on a row marks its todo done. The row stays, ticked, until the page is turned away, and
  *   a tap on it opens the todo again.
- * - A tap on "+3 more", or on the name over a large card's rows, runs `todo` and turns home to
- *   the log. The rest of the card takes no tap: a near miss between rows leaves the page as it is.
+ * - A tap anywhere else on the card, "+3 more" and the name over a large card's rows among it,
+ *   opens the Todo window ([com.mtwabpin.kolahal.terminal.GuiWindow.TODO]), as `gui todo` does.
  * - In the Next look the next todo is large, with a check, and a ring counts the ticked ones
  *   ([OwnDesigns.nextTodos]). Undo opens the todo ticked last again, until the page is turned away.
  */
@@ -718,7 +718,6 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
         cardTap = OwnTaps.OPEN,
         cardTapLabel = "open todos",
         onRowTap = onRowTap,
-        cardTaps = false,
         listOpens = true,
         body = body,
     )
@@ -766,9 +765,9 @@ private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFee
 }
 
 /**
- * The built-in Notes card: the newest note, or the newest three in a large card. A tap runs `notes`
- * and turns home to the log. In the Stack look the newest note is on a stack of sheets, with + for
- * a new note ([OwnDesigns.stack]).
+ * The built-in Notes card: the newest note, or the newest three in a large card. A tap opens the
+ * Notes window ([com.mtwabpin.kolahal.terminal.GuiWindow.NOTES]), as `gui notes` does. In the Stack
+ * look the newest note is on a stack of sheets, with + for a new note ([OwnDesigns.stack]).
  */
 @Composable
 private fun NotesWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {

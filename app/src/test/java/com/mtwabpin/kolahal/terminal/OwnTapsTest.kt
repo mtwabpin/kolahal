@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,14 +35,11 @@ class OwnTapsTest {
         assertNull(OwnTaps.parse("todos", "torch"))
         assertNull(OwnTaps.parse("notes", "open ; torch"))
         assertNull(OwnTaps.parse("agenda", "event 5 6 torch"))
-        // What `open` runs is fixed for each widget.
-        val typed = listOf("todos", "reminders", "notes", "agenda").map {
-            (OwnTaps.parse(
-                it,
-                "open"
-            ) as OwnTap.Typed).command
-        }
-        assertEquals(listOf("todo", "reminders", "notes", "agenda"), typed)
+        // What `open` does is fixed for each widget: Todos and Notes open their window, the others run a command.
+        assertEquals(OwnTap.OpenWindow(GuiWindow.TODO), OwnTaps.parse("todos", "open"))
+        assertEquals(OwnTap.OpenWindow(GuiWindow.NOTES), OwnTaps.parse("notes", "open"))
+        val typed = listOf("reminders", "agenda").map { (OwnTaps.parse(it, "open") as OwnTap.Typed).command }
+        assertEquals(listOf("reminders", "agenda"), typed)
     }
 
     @Test
@@ -51,7 +48,7 @@ class OwnTapsTest {
         assertEquals(OwnTap.SetTodo(12, done = false), OwnTaps.parse("todos", "undo #12"))
         assertEquals(OwnTap.SetTodo(3, done = true), OwnTaps.parse("todos", OwnTaps.done(3)))
         assertEquals(OwnTap.SetTodo(3, done = false), OwnTaps.parse("todos", OwnTaps.undo(3)))
-        assertEquals(OwnTap.Typed("todo"), OwnTaps.parse("todos", "open"))
+        assertEquals(OwnTap.OpenWindow(GuiWindow.TODO), OwnTaps.parse("todos", "open"))
         // An id, not a place in the list: the list may have changed since the card was drawn.
         assertNull(OwnTaps.parse("todos", "done 12"))
         assertNull(OwnTaps.parse("todos", "done #x"))

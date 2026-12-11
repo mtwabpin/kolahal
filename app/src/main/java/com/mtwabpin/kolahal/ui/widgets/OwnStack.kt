@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 02:22]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -70,8 +70,8 @@ private const val TURN_MIDDLE = 5f
 /**
  * The Notes card in the Stack look ([com.mtwabpin.kolahal.widgets.WidgetLook.STACK]): the newest
  * note readable on a sheet, on top of a sheet for each other note, two at most, turned a little
- * and tinted. A tap on the card runs `notes`, as in the other looks. + puts `note ` in the prompt
- * and opens the keyboard: a new note in one tap.
+ * and tinted. A tap on the card opens the Notes window, as in the other looks. + puts `note ` in
+ * the prompt and opens the keyboard: a new note in one tap.
  * - 2×2 and larger: the stack, with "3 notes" and + under it.
  * - 4×1 and 2×1: the note with "Tue 24 Nov 18:48 · 3 notes" under it, and + at the end.
  * - 1×1: the stack alone, with the start of the note.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -203,6 +203,9 @@ class WidgetActions internal constructor(
         fun openUrl(url: String)
         fun openScreen(screen: Screen)
 
+        /** Opens [window] beside home, as `gui todo` does: the Todos and Notes cards' tap. */
+        fun openWindow(window: GuiWindow)
+
         /** Turns home to the log page. */
         fun showLog()
 
@@ -313,6 +316,7 @@ class WidgetActions internal constructor(
             OwnTap.Resume -> ownData.resume(::openPlayer)
             // A command prints in the log, so quick taps on one item run it once, as for a header item.
             is OwnTap.Typed -> if (taps.allow("own:$id:$what")) host.runTyped(tap.command)
+            is OwnTap.OpenWindow -> if (taps.allow("own:$id:$what")) host.openWindow(tap.window)
             is OwnTap.Fill -> host.fillPrompt(tap.line)
             is OwnTap.RunShortcut -> {
                 // The command is looked up now, in your list: the card's description never holds it.

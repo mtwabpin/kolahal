@@ -204,10 +204,10 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 | **Battery and network** | the battery's level in a ring, and the network | opens Android's battery screen |
 | **Shortcuts** | up to 8 buttons, for commands you pick | on a button: runs its command |
 | **Now playing** | the track, the artist and the app, with previous, play or pause, and next | on a button: does that. On the bar: moves in the track. On the card: opens the player |
-| **Todos** | your open todos, each with a checkbox | on a row: marks the todo done. On "+2 more": runs `todo` |
+| **Todos** | your open todos, each with a checkbox | on a row: marks the todo done. Elsewhere: opens the [Todo screen](/guides/productivity/#todo-screen) |
 | **Agenda** | your calendar's events for today and the next days | on an event: opens it in your calendar app. On the card: runs `agenda` |
 | **Reminders** | the time to the next reminder, with its text, and the reminders after it | runs `reminders` |
-| **Notes** | your newest note, or the newest three in a taller card | runs `notes`. In the **Stack** look, on +: starts a new note |
+| **Notes** | your newest note, or the newest three in a taller card | opens the [Notes screen](/guides/productivity/#notes-screen). In the **Stack** look, on +: starts a new note |
 
 <Cards items={[
   { src: battery, alt: "The Battery and network card: 68% in a shape filled to that level, Charging, and Wi-Fi", size: "2x1", caption: "Battery and network" },
@@ -220,7 +220,8 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 ]} />
 
 When a tap runs a command, it runs as if you had typed it. Home turns to the log, where the
-answer is.
+answer is. The Todo and Notes screens open in a window of their own, as `gui todo` and `gui notes`
+open them: home stays on the widgets page.
 
 ### Todos
 
@@ -229,8 +230,9 @@ The card lists your open [todos](/guides/productivity/#todos), the oldest first.
 - Tap a row to mark its todo done. The row stays where it is, ticked, until you leave the widgets
   page. So a tap by mistake is easy to undo: tap the row again.
 - A todo that you add with `todo buy milk` shows on the card at once.
-- A card with more todos than fit says how many more there are ("+2 more"). Tap that line, or the
-  name over a large card's rows, for the whole list. A tap between rows does nothing.
+- A card with more todos than fit says how many more there are ("+2 more"). Tap that line, or
+  anywhere on the card but a row, for the whole list in the
+  [Todo screen](/guides/productivity/#todo-screen).
 - In the **Next** look the card puts the next todo first, large, with a check to tap. A ring
   fills as todos are ticked ("3/7"). Tap the check and the todo after it comes up. **Undo** brings
   back the one you ticked last, until you leave the widgets page. A 4×1 card shows one todo at a
@@ -242,7 +244,8 @@ The card lists your open [todos](/guides/productivity/#todos), the oldest first.
   type ("42 min"), with its text, when it is due and how it repeats. The reminders after it are
   rows, each with its text and when it is due. The time counts down by the minute.
 - **Notes** shows your newest [note](/guides/productivity/#notes). A taller card shows the newest
-  three, each on one line.
+  three, each on one line. A tap on the card opens the
+  [Notes screen](/guides/productivity/#notes-screen).
 - In the **Next** look, **Reminders** shows the time to the next reminder in a pill ("in 42 min")
   that empties in the last hour before it, and the reminders after it as points on a line. The
   pill moves by the minute.

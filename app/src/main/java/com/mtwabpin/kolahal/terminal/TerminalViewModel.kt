@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 14:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1459,13 +1459,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /**
      * Taps and refresh requests of the script widgets on the widgets page ([WidgetActions]). A tap
      * shares the 2-second gate of the header and the log's buttons ([itemTaps]). A tap inside a built-in
-     * card changes Kolahal's own data ([ownData]), or runs a command as if it was typed ([runTyped]).
+     * card changes Kolahal's own data ([ownData]), opens a window ([openWindow]), or runs a command as if it was typed ([runTyped]).
      */
     val widgetActions: WidgetCardActions =
         WidgetActions(context, itemTaps, ownData, object : WidgetActions.Host {
             override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
             override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
             override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
+            override fun openWindow(window: GuiWindow) = this@TerminalViewModel.openWindow(window)
             override fun showLog() {
                 askTurn { _logTurns.tryEmit(Unit) }
             }
