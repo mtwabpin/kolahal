@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-11 Fri 23:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.widgets.KolahalWidgetView
@@ -418,9 +419,8 @@ class WidgetPanelTest {
         widgets.setPageShader(index, OWN_SHADER)
         show(location)
         compose.waitForIdle()
-        // Read in the background: give it time to have drawn it.
-        Thread.sleep(700)
-        assertFalse(shaderDrawn())
+        // Read and compiled in the background, which Compose's idle doesn't wait for: it must not show at any moment.
+        holdsFor(3_000) { assertFalse("the page drew a shader marked at a crash", shaderDrawn()) }
     }
 
     /** A shader that isn't there (its file was removed) is drawn as none: the empty page shows. */
