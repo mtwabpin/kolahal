@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-12 Sat 00:32]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package com.mtwabpin.kolahal.ui.home
 
+import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +26,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +43,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +61,7 @@ class HomePagesTest {
 
     @After
     fun tearDown() =
-        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.WIDGETS_PAGE_NAME, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_RIGHT)
+        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.WIDGETS_PAGE_NAME, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_RIGHT, Keys.HOME_STYLE)
             .forEach(config::reset)
 
     @get:Rule
@@ -316,6 +321,106 @@ class HomePagesTest {
             }
         } finally {
             t.close()
+        }
+    }
+
+    /** Whether the on-screen keyboard is up over [view]'s window, as its insets say. */
+    private fun imeUp(view: View): Boolean {
+        var up = false
+        instrumentation.runOnMainSync {
+            up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return up
+    }
+
+    /**
+     * Done in Arrange widgets, opened by a long-press on a widgets page, builds home again on that page,
+     * and the keyboard stays down: not even for a frame does it come up. It came up for a moment, as the
+     * prompt took the focus when home was built.
+     */
+    @Test
+    fun doneInArrangeWidgetsLeavesTheKeyboardDown() = doneLeavesTheKeyboardDown("gui")
+
+    /** The same on the grid (`home.style tty`), whose prompt is a field of its own. */
+    @Test
+    fun doneInArrangeWidgetsLeavesTheKeyboardDownOnTheGrid() = doneLeavesTheKeyboardDown("tty")
+
+    private fun doneLeavesTheKeyboardDown(style: String) {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        config.set(Keys.HOME_STYLE, style)
+        val t = TestWidgets()
+        try {
+            // One small widget at the top: the rest of the page is free for the long-press.
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X1)
+            t.host.chosen()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var vm: TerminalViewModel
+                lateinit var decor: View
+                scenario.onActivity {
+                    vm = SharedTerminal.of(it)
+                    vm.onHomePressed()
+                    decor = it.window.decorView
+                }
+                waitFor(shown = false)
+                instrumentation.runOnMainSync { vm.runCommand("widgets page") }
+                waitFor(shown = true)
+                // The widgets page puts the keyboard away.
+                compose.waitUntil(5_000) { !imeUp(decor) }
+                widgetsPage().performTouchInput { longClick(Offset(centerX, height * 0.75f)) }
+                waitForTag("arrange-frame")
+                // Frame by frame from Done, with time between them for the keyboard to say it is up.
+                compose.mainClock.autoAdvance = false
+                try {
+                    compose.onNodeWithTag("arrange-done").performClick()
+                    repeat(12) { frame ->
+                        compose.mainClock.advanceTimeByFrame()
+                        Thread.sleep(60)
+                        assertFalse("$style: the keyboard is up in frame $frame", imeUp(decor))
+                    }
+                } finally {
+                    compose.mainClock.autoAdvance = true
+                }
+                waitFor(shown = true)
+                repeat(20) {
+                    Thread.sleep(50)
+                    assertFalse("$style: the keyboard is up after Done", imeUp(decor))
+                }
+            }
+        } finally {
+            t.close()
+        }
+    }
+
+    /**
+     * Arrange widgets opened straight from the log with the keyboard up (as with Android's animations
+     * off, or no widgets page to turn to): its Back returns to the log with the keyboard up again.
+     */
+    @Test
+    fun arrangeWidgetsFromTheLogWithTheKeyboardUpReturnsWithIt() {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            lateinit var decor: View
+            scenario.onActivity {
+                vm = SharedTerminal.of(it)
+                vm.onHomePressed()
+                decor = it.window.decorView
+            }
+            waitFor(shown = false)
+            compose.onNodeWithTag("prompt").performClick()
+            compose.waitUntil(5_000) { imeUp(decor) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { vm.openArrangeNow() }
+            compose.waitUntil(5_000) { vm.screen.value == Screen.WIDGETS }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { vm.closeScreen() }
+            waitFor(shown = false)
+            compose.waitUntil(5_000) { imeUp(decor) }
+            compose.onNode(hasTestTag("prompt") and isFocused()).assertExists()
         }
     }
 

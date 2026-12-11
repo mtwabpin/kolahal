@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -224,9 +224,11 @@ class MainActivity : ComponentActivity(), HidesBars {
                 // A launcher never "goes back" from the home screen.
                 BackHandler { }
                 val screen by vm.homeScreen.collectAsStateWithLifecycle()
+                // Kept here, above home: home is built again when Arrange widgets closes, and comes back as it was left.
+                val homeReturn = androidx.compose.runtime.remember { com.mtwabpin.kolahal.ui.home.HomeReturn() }
                 if (screen == Screen.TERMINAL) HomePager(vm) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                        TerminalScreen(vm)
+                        TerminalScreen(vm, back = homeReturn)
                         // `matrix`, `top`, the screensaver and the other screens run over the log page until a key or a tap.
                         HomeScreenOverlay(vm)
                     }
