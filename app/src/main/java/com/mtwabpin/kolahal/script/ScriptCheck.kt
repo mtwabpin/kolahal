@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -32,13 +32,17 @@ object ScriptCheck {
     /** The `@` lines of which only the first counts ([ScriptMeta.service]). */
     private val ONLY_ONE = setOf("service", "terms", "content")
 
-    /** What is wrong with a `@widget <kind> [<size>]` line, whose text after `@widget` is [rest]. Null when it reads well. */
+    /**
+     * What is wrong with a `@widget <kind> [<size>]` line, whose text after `@widget` is [rest]. Null
+     * when it reads well. A kind only a page has (a table) says where it goes.
+     */
     private fun widgetIssue(rest: String): String? {
         val words = rest.trim().split(Regex("\\s+"))
         val kind = words[0]
         val size = words.getOrNull(1)
         return when {
             kind.isEmpty() -> "@widget needs a kind: ${WidgetKind.forScripts.joinToString(", ") { it.id }}"
+            WidgetKind.named(kind, page = true)?.pageOnly == true -> "@widget $kind is for a plugin's page: show it with page.show"
             WidgetKind.named(kind) == null -> "@widget $kind isn't a kind: ${
                 WidgetKind.forScripts.joinToString(
                     ", "

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:44]
+// LAST_UPDATED: [2026-12-12 Sat 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -142,6 +142,8 @@ class ScriptCheckTest {
                 )
             ), lua("-- @widget stat 3x3")
         )
+        // A table is a card of a page alone: the line says where it goes.
+        assertEquals("@widget table is for a plugin's page: show it with page.show", lua("-- @widget table 4x2").single().text)
         assertEquals(
             "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
             ScriptCheck.check("// @widget", ScriptLang.JS).single().text
@@ -165,6 +167,7 @@ class ScriptCheckTest {
             "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
             ScriptCheck.widgetKindIssue("// @widget\nwidget.show({ value: 1 });")
         )
+        assertEquals("@widget Table is for a plugin's page: show it with page.show", ScriptCheck.widgetKindIssue("-- @widget Table"))
         // A kind that is one, even with a size that isn't, gives a widget: nothing to say at run time.
         assertNull(ScriptCheck.widgetKindIssue("-- @widget stat"))
         assertNull(ScriptCheck.widgetKindIssue("-- @widget stat 3x3"))
