@@ -67,6 +67,12 @@ can share the screen with home or another app in split screen.
 - Web addresses in a note are underlined, and the note keeps them as typed. Put the cursor in one
   (`https://`, `http://` or `www.`) and **Open** with the address shows at the bottom; tap it to open
   the page in your browser.
+- Lists: a line that starts with `- ` is a bullet, and one that starts with `1. ` a numbered item.
+  While you type in a note, **Bullets** and **Numbers** are at the bottom: each turns the line the
+  cursor is on, or every line you select, into that kind of list, or back into plain text. Enter
+  starts the next item, the next number too; Enter on an empty item ends the list. Backspace at the
+  start of an item removes its bullet or number.
+- The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.

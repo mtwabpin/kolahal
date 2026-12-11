@@ -1,9 +1,12 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:34]
+// LAST_UPDATED: [2026-12-11 Fri 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -41,7 +44,8 @@ import org.junit.runner.RunWith
 /**
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
  * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
- * the test hold [MARK]. A link the cursor is in opens from a button at the bottom.
+ * the test hold [MARK]. A link the cursor is in opens from a button at the bottom. Lists: the bar's
+ * list buttons and Enter in a list.
  */
 @RunWith(AndroidJUnit4::class)
 class NotesScreenTest {
@@ -286,6 +290,83 @@ class NotesScreenTest {
         compose.waitFor("the button stays") { button().isEmpty() }
 
         assertEquals("$MARK links\n$body", store.byId(id)?.text)
+    }
+
+    /** Opens the note [text] from the list, in the editor. Its title must hold [MARK]. */
+    private fun openNote(text: String): Long {
+        val id = store.add(text)
+        show()
+        val title = text.substringBefore('\n')
+        compose.waitForText(title)
+        compose.onNodeWithText(title).performClick()
+        compose.waitForNode(hasContentDescription("Note"))
+        return id
+    }
+
+    private fun body() = compose.onNodeWithTag("note-body")
+
+    /** The body typed in, its cursor at [at] (an offset in the note's text after the title). */
+    private fun cursorAt(at: Int) {
+        body().performClick()
+        body().performTextInputSelection(TextRange(at))
+        compose.waitForNode(hasTestTag("note-bullets"))
+    }
+
+    /** Enter typed in the body, as the keyboard's Enter key types it. */
+    private fun enter() = body().performTextInput("\n")
+
+    private fun text(id: Long) = store.byId(id)?.text
+
+    /**
+     * The bar's list buttons turn the cursor's line into a bullet or a number, and back. Enter after
+     * an item starts the next one, numbers counting on, and Enter on an empty item ends the list.
+     */
+    @Test
+    fun theListButtonsMakeListsThatEnterContinues() {
+        val id = openNote("$MARK plan\nmarket")
+        cursorAt(3)
+        compose.onNodeWithTag("note-bullets").assertIsOff().performClick()
+        waitUntil("a bullet") { text(id) == "$MARK plan\n- market" }
+        compose.onNodeWithTag("note-bullets").assertIsOn()
+        body().performTextInputSelection(TextRange("- market".length))
+        enter()
+        body().performTextInput("laundry")
+        waitUntil("the next bullet") { text(id) == "$MARK plan\n- market\n- laundry" }
+
+        // Both lines selected: they become numbers.
+        body().performTextInputSelection(TextRange(0, "- market\n- laundry".length))
+        compose.onNodeWithTag("note-numbers").performClick()
+        waitUntil("numbered") { text(id) == "$MARK plan\n1. market\n2. laundry" }
+        body().performTextInputSelection(TextRange("1. market\n2. laundry".length))
+        enter()
+        waitUntil("the next number") { text(id) == "$MARK plan\n1. market\n2. laundry\n3. " }
+        enter()
+        waitUntil("the list ends") { text(id) == "$MARK plan\n1. market\n2. laundry\n" }
+
+        // The same button again: back to plain text.
+        body().performTextInputSelection(TextRange(4))
+        compose.onNodeWithTag("note-numbers").assertIsOn().performClick()
+        waitUntil("plain") { text(id) == "$MARK plan\nmarket\n2. laundry\n" }
+    }
+
+    /** With the cursor in a link of a list item, the list buttons and the link's button share the bar. */
+    @Test
+    fun theListButtonsShareTheBarWithTheLinkButton() {
+        val body = "- read https://example.com/a-rather-long-page-name"
+        openNote("$MARK links\n$body")
+        cursorAt(body.indexOf("example"))
+        compose.waitForNode(hasTestTag("note-open-link"))
+        compose.onNodeWithTag("note-bullets").assertIsOn()
+        val bar = compose.onNodeWithTag("page-bar").fetchSemanticsNode().boundsInRoot
+        fun at(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val bullets = at("note-bullets")
+        val numbers = at("note-numbers")
+        val link = at("note-open-link")
+        for (b in listOf(bullets, numbers, link)) {
+            assertTrue("$b isn't in the bar $bar", b.top >= bar.top && b.bottom <= bar.bottom)
+        }
+        assertTrue("the buttons overlap", bullets.right <= numbers.left && numbers.right <= link.left)
+        assertTrue("the link button ends at ${link.right}, the bar at ${bar.right}", link.right <= bar.right)
     }
 
     /** Back on the list closes the window. */

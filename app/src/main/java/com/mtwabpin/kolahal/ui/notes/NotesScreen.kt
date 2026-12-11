@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:34]
+// LAST_UPDATED: [2026-12-11 Fri 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -35,7 +35,6 @@ import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +68,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.NoteLinks
+import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.NoteText
 import com.mtwabpin.kolahal.terminal.NoteActions
@@ -218,7 +218,8 @@ private fun NoteRow(
  * The editor: the note's first line as a large title, and the rest in the body font under it. The
  * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
  * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
- * in one a button at the bottom opens it ([NoteLinks]).
+ * in one a button at the bottom opens it ([NoteLinks]). The body has lists ([NoteBody]): while it
+ * is typed in, the bar at the bottom has Bullets and Numbers.
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -242,7 +243,16 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
         }
     }
     val links = rememberLinkUnderline(MaterialTheme.colorScheme.primary)
+    val bodyLook = rememberBodyLook(
+        link = MaterialTheme.colorScheme.primary,
+        muted = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     val scope = rememberCoroutineScope()
+    val body = draft.body
+    // The kind of list the cursor's lines are, while the body is typed in: its button shows on.
+    val kind by remember(draft) {
+        derivedStateOf { if (inBody) NoteLists.kindAt(body.text, body.selection.min, body.selection.max) else null }
+    }
 
     CommandScreen(
         title = {
@@ -283,20 +293,25 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 }
             }
         },
-        actions = link?.let { open ->
+        // While the body is typed in, the list buttons; after them the link the cursor is in, which
+        // takes the room that is left and shortens its address to fit.
+        actions = if (!inBody && link == null) null else {
             {
-                Button(
-                    onClick = {
-                        if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .testTag("note-open-link"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (inBody) ListButtons(kind) { convertLines(body, it) }
+                link?.let { open ->
+                    Button(
+                        onClick = {
+                            if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("note-open-link"),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         },
@@ -326,34 +341,17 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                     .semantics { contentDescription = "Title" }
                     .testTag("note-title"),
             )
-            TextField(
+            NoteBody(
                 state = draft.body,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                outputTransformation = links,
-                placeholder = { Text("Note") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors().bare(),
+                look = bodyLook,
+                onFocus = { inBody = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .onFocusChanged { inBody = it.isFocused }
-                    .semantics { contentDescription = "Note" }
-                    .testTag("note-body"),
+                    .weight(1f),
             )
         }
     }
 }
-
-/** The text fields' colors with no box and no line under the field: the editor's fields are the page. */
-private fun TextFieldColors.bare() = copy(
-    focusedContainerColor = Color.Transparent,
-    unfocusedContainerColor = Color.Transparent,
-    disabledContainerColor = Color.Transparent,
-    focusedIndicatorColor = Color.Transparent,
-    unfocusedIndicatorColor = Color.Transparent,
-    disabledIndicatorColor = Color.Transparent,
-)
 
 /** Offers [text] to another app through Android's share sheet. Without one that takes it, nothing happens. */
 private fun share(context: Context, text: String) {
