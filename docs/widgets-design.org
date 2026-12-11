@@ -352,7 +352,8 @@ Rules for every description:
   indents no title ([[src:ui/widgets/WidgetList.kt::internal fun rowLeadDp][rowLeadDp]]).
 - *Capitals.* A label (a card's, a lead's, a bar's, a button's, a switch's, a caption, a row's
   =detail=, =empty=, =reached=, a chart's =labels=) starts with a capital, whatever the script
-  wrote. Titles, values, units and =text= stay as written.
+  wrote. Titles, values, units and =text= stay as written, and so does a label that starts with a
+  tag's chip ([[src:data/StyledText.kt::fun capitalized][StyledText.capitalized]]).
 - *Colors by role only.* A script never gives a color value. The theme picks the color, in its
   dark and its light version, so every widget reads on every theme.
 - *Safe names.* No field is a Lua keyword (so not =end=, =until= or =in=), and none is =status= or

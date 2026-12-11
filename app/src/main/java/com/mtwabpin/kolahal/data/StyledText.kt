@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 02:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -318,17 +318,23 @@ object StyledText {
      * today" is "Unlocks today". Styles and a link's address are skipped. A text whose first visible
      * character is no small letter stays as it is ("3 days ago", "(beta)"), and so does a first word
      * with a capital or a digit inside ("iOS", "macOS", "eSIM", "v1.2"), or a unit symbol ("km/h", "kg").
+     * A text that starts with a tag's chip (`fmt.tag`) stays as it is too: the chip's words are a
+     * name as written ("nightly", "rust"), and the words after it don't start the label.
      */
     fun capitalized(text: String): String {
         var i = 0
         var address = false
+        var tag = false
         while (i < text.length) {
             val cp = text.codePointAt(i)
             val n = Character.charCount(cp)
             when {
                 cp == LINK -> address = true
                 cp == LINK_TEXT -> address = false
+                cp == TAG_OPEN -> tag = true
+                cp == TAG_CLOSE -> tag = false
                 address || cp in BASE..LAST || Character.isWhitespace(cp) -> {}
+                tag -> return text
                 !Character.isLowerCase(cp) -> return text
                 hasCapitalInside(text, i) -> return text
                 hasDigit(text, i) -> return text
@@ -342,6 +348,10 @@ object StyledText {
         }
         return text
     }
+
+    /** The markers that open and close a tag's chip ([tag]), which [capitalized] leaves as written. */
+    private val TAG_OPEN = BASE + Style.TAG.ordinal * 2
+    private val TAG_CLOSE = TAG_OPEN + 1
 
     /** Whether the word that starts at [from] in [text] has a capital after its first letter: a name written so ("iOS", "macOS", "eBay"). */
     private fun hasCapitalInside(text: String, from: Int): Boolean =

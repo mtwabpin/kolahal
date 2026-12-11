@@ -3231,6 +3231,8 @@ A label also stays as written when:
 - it is a unit: a common unit symbol on its own ("km", "kg", "mph", "kcal"), or a first word with
   a "/" in it ("km/h", "m/s per day"). "kWh", "°C" and "%" stay by the rules above. A label that
   only starts with a unit is a label: "in 3 days" shows "In 3 days".
+- it starts with a [tag](#tags)'s chip: `fmt.tag("muted", "nightly") .. " build"` shows the chip
+  "nightly", and "build" after it stays as written too.
 
 The label of a smaller value in `more` gets its capital only where a look puts it under its value.
 Where a look writes it after the value on one line, it stays as written, so write it as part of a

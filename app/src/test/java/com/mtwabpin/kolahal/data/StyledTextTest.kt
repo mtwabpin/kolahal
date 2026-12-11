@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 02:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -738,6 +738,25 @@ class StyledTextBlocksTest {
                     )
                 )
             ), listOf("Read more" to "https://x.org")
+        )
+    }
+
+    /**
+     * A label that starts with a tag's chip keeps the chip's words as written, and nothing after the
+     * chip is capitalized in its place. A tag later in the label leaves the first word to capitalize.
+     */
+    @Test
+    fun aTagAtTheStartKeepsItsLetters() {
+        val nightly = StyledText.tag(StyledText.ColorRole.MUTED, "nightly")
+        assertEquals("$nightly build 41", StyledText.capitalized("$nightly build 41"))
+        assertEquals(" $nightly build", StyledText.capitalized(" $nightly build"))
+        val empty = StyledText.tag(StyledText.ColorRole.MUTED, "")
+        assertEquals("An empty chip shows nothing to keep", "$empty Build", StyledText.capitalized("$empty build"))
+        assertEquals("Build $nightly", StyledText.capitalized("build $nightly"))
+        assertEquals(
+            "A bold word is no chip",
+            StyledText.wrap(Style.BOLD, "Rust") + " crate",
+            StyledText.capitalized(StyledText.wrap(Style.BOLD, "rust") + " crate"),
         )
     }
 }

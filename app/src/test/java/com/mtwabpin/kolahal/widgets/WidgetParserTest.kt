@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-12 Sat 02:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -2037,8 +2037,8 @@ class WidgetParserTest {
             )
         ).items.single()
         assertEquals("Arsenal v Chelsea " + tag(StyledText.ColorRole.ACCENT, "67'"), row.title)
-        // A detail starts with a capital, also inside its first tag.
-        assertEquals(tag(StyledText.ColorRole.MUTED, "Rust") + " " + tag(StyledText.ColorRole.MUTED, "web") + " 12 points", row.detail)
+        // A detail that starts with a tag keeps the tag's words as written, and nothing after it is capitalized.
+        assertEquals(tag(StyledText.ColorRole.MUTED, "rust") + " " + tag(StyledText.ColorRole.MUTED, "web") + " 12 points", row.detail)
         assertEquals(tag(StyledText.ColorRole.GOOD, "FT"), row.trailing)
         // The tag's words count: a trailing text of 24 is cut inside its tag, which stays closed.
         val long = list(mapOf("title" to "a", "trailing" to tag(StyledText.ColorRole.WARN, "x".repeat(30)))).items.single()
