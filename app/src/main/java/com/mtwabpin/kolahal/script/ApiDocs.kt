@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -91,6 +91,7 @@ object ApiDocs {
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
+                "Quick taps count, as on a card: a second within 2 s waits and runs, and the button tapped shows its run. " +
                 "With page = \"plugin\" the run's page opens over this one, loading, and Back returns to the page under it as it was, " +
                 "with no run; four pages at most lie one over another. " +
                 "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are; a card's own title names it, and one without has no name; a row's title takes up to two lines. " +

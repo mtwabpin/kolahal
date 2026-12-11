@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -117,6 +117,21 @@ class PluginPageRunsTest {
         assertEquals(0, waits.count("mood"))
         assertTrue("another plugin's run is not dropped", waits.ended("weather"))
         assertTrue("a run nobody counted (a widget menu's) may open its page", waits.ended("mood"))
+    }
+
+    /**
+     * A quick tap that waited and starts after its page was left counts as the runs on, in its turn,
+     * but its page doesn't open; the run after it may.
+     */
+    @Test
+    fun aTapThatWaitedPastItsPageOpensNothing() {
+        waits.started("counter")
+        waits.started("counter", left = true)
+        waits.started("counter")
+        assertEquals(3, waits.count("counter"))
+        assertTrue(waits.ended("counter"))
+        assertFalse(waits.ended("counter"))
+        assertTrue(waits.ended("counter"))
     }
 
     /** A run whose end never comes is waited for until the longest a run may take, and no longer. */

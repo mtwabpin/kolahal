@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.widgets.PAGE_BUTTON_RUN_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LINK_MARK_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
@@ -848,6 +849,50 @@ class PluginPageTest {
                 logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("Counter is ready") }
             }
             stays("Settings stays") { vm.screen.value == Screen.SETTINGS && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * Two quick taps on a page's button run it twice, as on a card: the second waits, then runs (a
+     * counter's Add one adds two). The button shows its run in its icon's place while it is on.
+     */
+    @Test
+    fun quickTapsOnAButtonCountAndTheButtonShowsItsRun() {
+        script(
+            "ppquick",
+            """
+            -- @command
+            -- @page
+            local n = tonumber(store.get("n") or "0") or 0
+            if args[1] == "add" then
+              local t = os.time()
+              while os.time() < t + 2 do end
+              n = n + 1
+            else
+              n = 0
+            end
+            store.set("n", tostring(n))
+            page.show{
+              title = "Quick",
+              subtitle = "Count " .. n,
+              cards = { { kind = "stat", value = n } },
+              buttons = { { label = "Add one", icon = "add", args = "add" } },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppquick")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 0" }
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("the button shows its run") {
+                compose.onAllNodesWithTag(PAGE_BUTTON_RUN_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitUntil("both taps run", 30_000) { subtitle(vm) == "Count 2" }
+            waitUntil("the button's icon comes back") {
+                compose.onAllNodesWithTag(PAGE_BUTTON_RUN_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 

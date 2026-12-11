@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -53,6 +54,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +95,7 @@ import com.mtwabpin.kolahal.ui.PopIn
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.crossFade
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.openIn
@@ -128,6 +131,9 @@ internal const val PAGE_VIEW_TAG = "plugin-page-view-"
 /** The test tag of the mark for a link out on a plugin page's button that opens a link ([PageSlot.link]). */
 internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
 
+/** The test tag of the loading indicator in a plugin page's button whose run is on ([PageRow.answering]). */
+internal const val PAGE_BUTTON_RUN_TAG = "plugin-page-button-run"
+
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
@@ -156,8 +162,10 @@ internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
  *   form opens its sheet over the page ([FormHost]); one with a link opens it, with the mark for a
  *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageButtonRow]), and
  *   a sideways swipe over the page does the same ([tabSwipes]).
- * - While the first run loads, a loading indicator in the middle; while a run the page started is
- *   on, a wavy line under the top bar.
+ * - While the first run loads, a loading indicator in the middle. While a run the page started is
+ *   on, the button that started it shows it in its icon's place, where the thumb is ([PageRow.answering]);
+ *   a run any other tap started shows as a wavy line under the top bar. Quick taps count, as on a
+ *   card: a second waits and runs ([TerminalViewModel.pluginPageTap]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
  *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
  *   page with its cards, a snackbar says its first line (the pages' window's notices).
@@ -221,7 +229,21 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     val page = state?.page
     val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
     val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
-    val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
+    val busy = state?.busy == true
+    // The tap of the button whose run is on: that button shows the run in its icon's place
+    // ([PageRow.answering]), where the thumb is. Any other tap (a card, a row, Refresh, a view, a
+    // swipe) leaves it to the wavy line under the top bar. It is forgotten once no run is on.
+    var pressed by remember { mutableStateOf<WidgetTap?>(null) }
+    LaunchedEffect(busy) { if (!busy) pressed = null }
+    val onTap: (WidgetTap) -> Unit = { t ->
+        pressed = null
+        if (state != null) vm.pluginPageTap(state, t)
+    }
+    val onButton: (WidgetTap) -> Unit = { t ->
+        pressed = PageRow.pressed(t)
+        if (state != null) vm.pluginPageTap(state, t)
+    }
+    val answering = page?.takeIf { busy }?.let { p -> PageRow.answering(PageRow.slots(p.buttons, p.previous, p.next), pressed) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
     val shownFailure = lastShown(failure)
@@ -304,7 +326,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
         bottomBar = {
             when {
                 page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
-                    PageButtons(page.buttons, page.previous, page.next, onTap)
+                    PageButtons(page.buttons, page.previous, page.next, running = pressed.takeIf { answering != null }, onTap = onButton)
                 }
                 // Try again sits where the page's buttons go, within reach of a thumb.
                 failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
@@ -340,8 +362,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                     }
                 }
             }
+            // The wavy line shows a run that no button answers for.
             AnimatedVisibility(
-                page != null && state?.busy == true,
+                page != null && busy && answering == null,
                 enter = fadeIn(fade),
                 exit = fadeOut(fade),
             ) {
@@ -618,6 +641,22 @@ internal object PageButtonRow {
     }
 
     private fun turn(turn: PageTurn?, which: PageSlot.Turn) = PageSlot(turn?.label, which.icon, turn?.tap, which)
+
+    /**
+     * What a button's [tap] leaves for its button to answer: a run that starts with the tap and fills
+     * this page. Null for a link, a form (its run waits for Save) and a page opened over this one.
+     */
+    fun pressed(tap: WidgetTap): WidgetTap? = tap.takeIf { it.args != null && it.form == null && !it.toPage }
+
+    /**
+     * The place in [slots] that shows the run of [pressed] ([PageRow.pressed]) in its icon's place: the
+     * button with that tap and an icon to give way. Null when there is none, and the page's wavy
+     * line shows the run instead.
+     */
+    fun answering(slots: List<PageSlot>, pressed: WidgetTap?): Int? {
+        if (pressed == null) return null
+        return slots.indexOfFirst { it.tap == pressed && (it.icon != null || it.link) }.takeIf { it >= 0 }
+    }
 }
 
 /**
@@ -631,6 +670,8 @@ internal object PageButtonRow {
  * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
  *   "Next" for the arrow, before the label.
  * - A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]).
+ * - The button whose tap is [running], a run that is on, shows a loading indicator in its icon's
+ *   place until the run ends ([PageRow.answering]); it can still be tapped again.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -638,6 +679,7 @@ internal fun PageButtons(
     buttons: List<WidgetSpec.Button>,
     previous: PageTurn? = null,
     next: PageTurn? = null,
+    running: WidgetTap? = null,
     onTap: (WidgetTap) -> Unit,
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -646,6 +688,7 @@ internal fun PageButtons(
         // New buttons from a run cross-fade with the ones before.
         AnimatedContent(slots, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
             val stacked = shown.size >= STACKED_FROM
+            val answer = PageRow.answering(shown, running)
             val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
             val style = ButtonDefaults.textStyleFor(size)
             // As wide as the column of cards at most, under it.
@@ -693,18 +736,28 @@ internal fun PageButtons(
                             val icon = @Composable {
                                 val name = b.icon
                                 val turn = b.turn
-                                if (b.link) Icon(
-                                    painterResource(R.drawable.ic_open_in_new),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(ButtonDefaults.iconSizeFor(size))
-                                        .testTag(PAGE_LINK_MARK_TAG),
-                                ) else if (name != null) WidgetIconText(
-                                    name,
-                                    style,
-                                    size = ButtonDefaults.iconSizeFor(size),
-                                    modifier = if (turn != null) Modifier.semantics { contentDescription = turn.words } else Modifier,
-                                )
+                                val words = if (turn != null) Modifier.semantics { contentDescription = turn.words } else Modifier
+                                // The run this button started shows in its icon's place, the same size.
+                                AnimatedContent(i == answer, transitionSpec = fadeSwap(), label = "run") { runs ->
+                                    if (runs) LoadingIndicator(
+                                        modifier = Modifier
+                                            .size(ButtonDefaults.iconSizeFor(size))
+                                            .testTag(PAGE_BUTTON_RUN_TAG)
+                                            .then(words),
+                                        color = LocalContentColor.current,
+                                    ) else if (b.link) Icon(
+                                        painterResource(R.drawable.ic_open_in_new),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(ButtonDefaults.iconSizeFor(size))
+                                            .testTag(PAGE_LINK_MARK_TAG),
+                                    ) else if (name != null) WidgetIconText(
+                                        name,
+                                        style,
+                                        size = ButtonDefaults.iconSizeFor(size),
+                                        modifier = words,
+                                    )
+                                }
                             }
                             val both = hasIcon && b.label != null
                             if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {

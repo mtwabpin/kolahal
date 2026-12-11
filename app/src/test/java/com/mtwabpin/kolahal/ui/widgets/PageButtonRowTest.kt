@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:35]
+// LAST_UPDATED: [2026-12-12 Sat 02:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.widgets.PageTurn
+import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
@@ -56,5 +57,32 @@ class PageButtonRowTest {
         val first = PageButtonRow.slots(emptyList(), null, january)
         assertEquals(listOf(PageSlot(null, "chevron_left", null, PageSlot.Turn.PREVIOUS)), first.dropLast(1))
         assertEquals("January", first.last().label)
+    }
+
+    /**
+     * A button answers for a run that starts with its tap and fills this page: not for a link, a
+     * form, whose run waits for Save, or a page opened over this one.
+     */
+    @Test
+    fun aButtonAnswersForTheRunItStarts() {
+        assertEquals(set.tap, PageRow.pressed(set.tap))
+        assertNull(PageRow.pressed(WidgetTap(url = "https://github.com", label = "Open")))
+        assertNull(PageRow.pressed(WidgetTap(args = "set", form = WidgetForm())))
+        assertNull(PageRow.pressed(WidgetTap(args = "repo neovim", toPage = true)))
+    }
+
+    /**
+     * The run shows in the place of the icon of the button whose tap started it, previous and next
+     * too; a button without an icon, or a tap no button has, leaves it to the page's wavy line.
+     */
+    @Test
+    fun theRunShowsInTheTappedButtonsIconsPlace() {
+        val slots = PageRow.slots(listOf(set), november, january)
+        assertEquals(1, PageRow.answering(slots, set.tap))
+        assertEquals(2, PageRow.answering(slots, january.tap))
+        assertNull(PageRow.answering(slots, WidgetTap(args = "row 3")))
+        assertNull(PageRow.answering(slots, null))
+        val bare = WidgetSpec.Button("Add one", WidgetTap(args = "add", label = "Add one"))
+        assertNull(PageRow.answering(PageRow.slots(listOf(bare), null, null), bare.tap))
     }
 }

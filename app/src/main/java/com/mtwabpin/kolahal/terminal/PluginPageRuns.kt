@@ -57,7 +57,8 @@ data class PluginPageState(
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
  *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it. The
  *   page's Refresh is such a tap ([PluginPage.refreshTap]); an old page runs it by itself ([PageAge.due]).
- *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]).
+ *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]). A
+ *   quick second tap waits and then runs, as a card's does ([TapGate.runOrWait]).
  * - [again]: Try again on a page whose run ended without one runs that again.
  * - [left]: Back on the page: the page under it shows again as it was, or the page closes. The runs
  *   it waits for go on, and their page doesn't open. A page still loading when the longest a run
@@ -231,10 +232,16 @@ class PluginPageRuns(
             return
         }
         if (tap.toPage) return opened(state, args, tap.label)
-        if (!taps.allow("page:${state.script}:$args")) return
-        ready -= state.script
-        started(state.script)
-        run(state.script, args, PluginPages.event(tap.label, state.widget))
+        // Quick taps count, as a card's do: a second one within the gate's 2 seconds waits and runs when
+        // they are over (two quick taps on a counter's Add one add two), and a third is dropped. A tap
+        // that waited still runs if its page went meanwhile (Back, a page opened over it): it does what
+        // it does, but its page doesn't show where you are now.
+        taps.runOrWait("page:${state.script}:$args") {
+            val here = navigation.onPluginPage() && PluginPageStack.onTop(navigation.pluginPage.value, state)
+            ready -= state.script
+            started(state.script, shows = here)
+            run(state.script, args, PluginPages.event(tap.label, state.widget))
+        }
     }
 
     /**
@@ -282,9 +289,10 @@ class PluginPageRuns(
     /**
      * A run of [script] that may show its page starts: its page waits for it. After the longest a run
      * may take, a run whose end never came (its process died, say) is waited for no more ([expired]).
+     * Without [shows], its page was left before it started: it is counted, but its page doesn't open.
      */
-    private fun started(script: String) {
-        waits.started(script)
+    private fun started(script: String, shows: Boolean = true) {
+        waits.started(script, left = !shows)
         mark(script)
         host.later(RUN_LIMIT_MS) { expired(script) }
     }
@@ -534,9 +542,12 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
         return runs.getOrPut(script) { ArrayDeque() }.apply { removeAll { t - it.at >= limitMs } }
     }
 
-    /** A run of [script] that may show its page started. */
-    fun started(script: String) {
-        of(script).addLast(Run(now()))
+    /**
+     * A run of [script] that may show its page started. With [left], its page was left before it
+     * started (a quick tap that waited): it counts as the others do, but its page doesn't open.
+     */
+    fun started(script: String, left: Boolean = false) {
+        of(script).addLast(Run(now()).also { it.left = left })
     }
 
     /** How many of [script]'s runs are on. */

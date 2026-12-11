@@ -3916,6 +3916,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   run wrote to the log. Back leaves the page, and a run still going on doesn't open it again. A
   run whose plugin or **Page** switch was turned off while it ran opens no page. A `form` opens its
   sheet over the page first, as on a card.
+- Quick taps count, as on a card: a second tap on the same button, card or row within 2 seconds
+  waits and runs when they are over, so two taps on a counter's **Add one** add two; a third is
+  ignored. The button you tapped shows its run in its icon's place until the run ends; a run that a
+  card, a row or **Refresh** started shows as a line under the top bar.
 - A tap with `page = "plugin"` on a page's button, or on a card or a row of the page, opens its run's
   page over the one that shows, loading at once: a repository's releases over the list of
   repositories. Back returns to the page under it as it was, scrolled where it was, without a run;
