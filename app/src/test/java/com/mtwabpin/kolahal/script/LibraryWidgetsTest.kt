@@ -265,14 +265,14 @@ class LibraryWidgetsTest {
 
     /**
      * With a daily limit, both screen-time charts draw it as their goal, in minutes as their bars
-     * are; without one, no goal. `goal` needs Kolahal 0.5.28; screen-time's page needs 0.5.38, so it
-     * asks for that.
+     * are; without one, no goal. `goal` needs Kolahal 0.5.28 and their pages 0.5.38, so both scripts
+     * ask for 0.5.38.
      */
     @Test
     fun screenTimeLimitIsTheGoal() {
         for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
             val code = sourceFile("src/main/assets/library/$file").readText()
-            assertEquals(file, if (file == "screen-time.lua") "0.5.38" else "0.5.28", ScriptMeta.requires(code))
+            assertEquals(file, "0.5.38", ScriptMeta.requires(code))
             assertTrue(file, code.contains("goal = ") && code.contains("{ value = ") && code.contains("label = \"Limit\" } or nil,"))
         }
         // 3h limit, today 3h 22m: a bar over the line.
