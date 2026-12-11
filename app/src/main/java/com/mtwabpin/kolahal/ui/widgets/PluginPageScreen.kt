@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 01:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -141,9 +141,10 @@ internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
  *   drag down at its top, as Feeds does; the indicator follows the drag and goes as the finger lifts,
  *   and the wavy line shows the run. An old page says its age after its subtitle ([PageSubtitleLine]),
  *   and one with a refresh runs it once as it comes back to the front ([PageAge.due]).
- * - The cards, top to bottom at the page's width, each as tall as its size makes it on the widgets
- *   page, in the Plain look. A list with more rows than its size holds is as tall as they need, and
- *   shows every one ([pageListDp]): the page scrolls. A tap on one with an action, or on a row or a
+ * - The cards, top to bottom at the page's width, in the Plain look. A card's size gives its height,
+ *   the same at any width ([WidgetSizes.pageHeightDp]). A list and a table are as tall as their rows
+ *   ([pageListDp], [pageTableDp]), and a text, a stat and an agenda as tall as what they hold, with
+ *   their size as the least: the page scrolls. A tap on a card with an action, or on a row or a
  *   button inside it, runs the plugin again ([TerminalViewModel.pluginPageTap]).
  * - A long-press on a card, a row or an event with a menu opens it in the long-press sheet, as on the
  *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
@@ -394,7 +395,7 @@ private fun PageCards(
                         // A list and a table are as tall as their rows, whatever their size. A text, a stat and an
                         // agenda show every word, value and event, and their size is their least height. Any other
                         // card is as tall as its size.
-                        val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
+                        val sizeDp = WidgetSizes.pageHeightDp(card.size)
                         val heightDp = when (spec) {
                             is WidgetSpec.Rows -> pageListDp(spec, pageDp)
                             is WidgetSpec.Table -> pageTableDp(spec, named = !spec.base.title.isNullOrEmpty())
