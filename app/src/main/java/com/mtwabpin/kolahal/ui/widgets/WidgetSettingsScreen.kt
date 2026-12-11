@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -56,10 +57,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -205,6 +209,21 @@ internal object WidgetSettingsWords {
 /** A card taller than this share of the page's room scrolls with the page; a lower one stays at the top. */
 private const val PINNED_SHARE = 0.4f
 
+/** How the card shows on its settings page ([CardPreview]). */
+internal object PreviewFit {
+    /** The space around the card and the line under it, in dp. */
+    const val AROUND_DP = 56
+
+    /**
+     * How much the card, [width] by [height] dp, is drawn scaled down so all of it shows in a room [roomWidth]
+     * by [roomHeight] dp: 1 when it fits at its real size, less when it doesn't. It keeps the card's shape.
+     */
+    fun scale(width: Float, height: Float, roomWidth: Float, roomHeight: Float): Float {
+        if (width <= 0f || height <= 0f) return 1f
+        return minOf(1f, roomWidth / width, roomHeight / height).coerceAtLeast(0f)
+    }
+}
+
 /**
  * The settings page of one of Kolahal's own cards ([TerminalViewModel.widgetSettingsKey]), opened
  * from its Settings button in Arrange widgets, or as the picker places a further widget of a
@@ -212,9 +231,10 @@ private const val PINNED_SHARE = 0.4f
  * - At the foot, in a bar that doesn't scroll, Size: the six preset sizes ([WidgetSize]), one tap each, with
  *   Undo ([SizeGroup]). A finger on it never covers the card, and a card made tall never pushes it away. The
  *   handles in Arrange widgets resize it to any other.
- * - At the top, the card itself, live and at its real size, as on the widgets page. It changes as choices are
- *   made, and grows or shrinks to a new size with the page's motion. It stays there while the rest
- *   scrolls; a card too tall for that (a 4×4) scrolls away with the page.
+ * - At the top, the card itself, live and at its real size, as on the widgets page; a card larger than the
+ *   page's room is drawn scaled down to fit it ([PreviewFit]). It changes as choices are made, and grows or
+ *   shrinks to a new size with the page's motion. It stays there while the rest scrolls; a card too tall
+ *   for that (a 4×4) scrolls away with the page, and the page goes back to its top when the size changes.
  * - This card: a script's options (a value saved runs the card again at once), or the Shortcuts
  *   card's commands.
  * - Days: on the Agenda card, how many days it shows ([DaysGroup]).
@@ -305,12 +325,18 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                 val room = maxHeight
                 val pageDp = maxWidth.value.toInt() - 2 * WidgetLayout.GAP_DP
                 // The card and the space around it and its line.
-                val pinned = (w.heightDp + 56).dp <= room * PINNED_SHARE
+                val pinned = (w.heightDp + PreviewFit.AROUND_DP).dp <= room * PINNED_SHARE
+                // The room the card has: a card taller is drawn smaller, so all of it shows.
+                val fitDp = room.value - PreviewFit.AROUND_DP
                 // Movable, so a card that grows past the share and leaves the pinned place keeps its motion.
-                val movable = remember(vm) { movableContentOf { card: PlacedWidget, dp: Int -> CardPreview(card, dp, vm) } }
-                val preview = @Composable { movable(w, pageDp) }
+                val movable = remember(vm) {
+                    movableContentOf { card: PlacedWidget, dp: Int, fit: Float -> CardPreview(card, dp, fit, vm) }
+                }
+                val preview = @Composable { movable(w, pageDp, fitDp) }
                 // Not kept from one opening to the next, as a saved scroll position would be: each card's page opens at its top.
                 val scroll = remember { ScrollState(0) }
+                // A new size shows the card: a card that goes into the scroll is at its top, and the page goes there.
+                LaunchedEffect(w.span, w.heightDp) { if (!pinned) scroll.scrollTo(0) }
                 Column(Modifier.fillMaxSize()) {
                     if (pinned) preview()
                     Column(
@@ -355,11 +381,12 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
 
 /**
  * The card [w] at its real size on a page [pageDp] wide, live, on the page's ground, with a line
- * under it. It takes no taps; a screen reader hears it as the card says itself.
+ * under it. A card taller than [fitDp] is drawn scaled down to that height ([PreviewFit]), laid out at its
+ * real size, so it looks as on the page. It takes no taps; a screen reader hears it as the card says itself.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // motionScheme
 @Composable
-private fun CardPreview(w: PlacedWidget, pageDp: Int, vm: TerminalViewModel) {
+private fun CardPreview(w: PlacedWidget, pageDp: Int, fitDp: Float, vm: TerminalViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -379,10 +406,22 @@ private fun CardPreview(w: PlacedWidget, pageDp: Int, vm: TerminalViewModel) {
             val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
             val width by animateDpAsState(WidgetLayout.widthDp(pageDp, w.span).dp, spatial, label = "card width")
             val height by animateDpAsState(w.heightDp.dp, spatial, label = "card height")
-            Box(Modifier.width(width)) {
-                // A shape or a color chosen below settles here as on the widgets page.
-                CompositionLocalProvider(LocalArranging provides true) {
-                    SourceWidget(w, height, actions = null, feed = vm.widgetFeed)
+            val fit = PreviewFit.scale(width.value, height.value, pageDp.toFloat(), fitDp)
+            Box(Modifier.size(width * fit, height * fit).testTag("widget-preview-card")) {
+                Box(
+                    Modifier
+                        .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
+                        .requiredSize(width, height)
+                        .graphicsLayer {
+                            scaleX = fit
+                            scaleY = fit
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                ) {
+                    // A shape or a color chosen below settles here as on the widgets page.
+                    CompositionLocalProvider(LocalArranging provides true) {
+                        SourceWidget(w, height, actions = null, feed = vm.widgetFeed)
+                    }
                 }
             }
         }

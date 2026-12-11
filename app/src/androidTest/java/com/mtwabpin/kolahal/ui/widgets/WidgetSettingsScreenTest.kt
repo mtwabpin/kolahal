@@ -1,11 +1,14 @@
-// LAST_UPDATED: [2026-12-10 Thu 16:58]
+// LAST_UPDATED: [2026-12-11 Fri 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -30,11 +33,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Script
@@ -106,9 +113,10 @@ class WidgetSettingsScreenTest {
 
     /**
      * A view model on the Widgets screen that has read [scripts], and the screens as home draws them:
-     * Arrange widgets, and a card's settings page once it opens.
+     * Arrange widgets, and a card's settings page once it opens. [height], when given, is the screens'
+     * height, as on a short wide screen.
      */
-    private fun show(vararg scripts: Script): TerminalViewModel {
+    private fun show(vararg scripts: Script, height: Dp? = null): TerminalViewModel {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread {
             vm = vms.terminal(app)
@@ -122,9 +130,11 @@ class WidgetSettingsScreenTest {
             // Each screen keeps what it saved while another is open, as home's screens do.
             val saved = rememberSaveableStateHolder()
             val screen = vm.screen.collectAsState().value
-            saved.SaveableStateProvider(screen.name) {
-                if (screen == Screen.WIDGET_SETTINGS) WidgetSettingsScreen(vm)
-                else WidgetsScreen(vm) { _, _ -> }
+            Box(if (height != null) Modifier.height(height) else Modifier) {
+                saved.SaveableStateProvider(screen.name) {
+                    if (screen == Screen.WIDGET_SETTINGS) WidgetSettingsScreen(vm)
+                    else WidgetsScreen(vm) { _, _ -> }
+                }
             }
         }
         return vm
@@ -652,6 +662,47 @@ class WidgetSettingsScreenTest {
         assertTrue("the sizes $at are under the card $card", at.top >= card.top)
         compose.onNodeWithTag("size 2×1").assertIsDisplayed().performClick()
         compose.waitFor("the card isn't 2×1 again") { t.host.sizeOf(card()) == WidgetSize.S2X1 }
+    }
+
+    /**
+     * The largest size shows all of the card, also with the page scrolled down before: in the card's
+     * place, between the top bar and the sizes, on the screen.
+     */
+    @Test
+    fun theLargestSizeShowsAllOfTheCard() = largestFits(null)
+
+    /** On a short screen the card at the largest size is drawn smaller, and all of it shows. */
+    @Test
+    fun theLargestSizeFitsAShortScreen() = largestFits(420.dp)
+
+    private fun largestFits(height: Dp?) {
+        assumeTrue(
+            "the Battery card was on the widgets page before the test",
+            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S1X1)
+        )
+        val battery = WidgetSource.builtin(WidgetSource.BATTERY)
+        fun card() = t.host.widgets.value.first { it.source == battery }
+        val vm = show(height = height)
+        open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
+        compose.onNodeWithText(WidgetSettingsWords.RESET).performScrollTo()
+        compose.waitForIdle()
+        val largest = WidgetSize.entries.maxBy { it.cells * it.rows }
+        compose.onNodeWithTag("size ${largest.label}").performClick()
+        compose.waitFor("the card isn't ${largest.label}") { t.host.sizeOf(card()) == largest }
+        compose.waitForIdle()
+        val drawn = compose.onNodeWithTag("widget-preview-card").getUnclippedBoundsInRoot()
+        val place = compose.onNodeWithTag("widget-preview").getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag("widget-settings-list").getUnclippedBoundsInRoot()
+        val sizes = compose.onNodeWithTag("size-bar").getUnclippedBoundsInRoot()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        fun inside(outer: DpRect) = 1.dp.let { e ->
+            drawn.left >= outer.left - e && drawn.right <= outer.right + e && drawn.top >= outer.top - e && drawn.bottom <= outer.bottom + e
+        }
+        assertTrue("the card $drawn is out of its place $place", inside(place))
+        assertTrue("the card $drawn is out of the page's view $list", inside(list))
+        assertTrue("the card $drawn is out of the screen $screen", inside(screen))
+        assertTrue("the card $drawn is under the sizes $sizes", drawn.bottom <= sizes.top + 1.dp)
+        assertTrue("the card has no size", drawn.right > drawn.left && drawn.bottom > drawn.top)
     }
 
     /**
