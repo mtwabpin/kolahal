@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:17]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -225,8 +225,8 @@ class WidgetPanelTest {
         assumeTrue("widgets were placed before the test", widgets.widgets.value.isEmpty())
         val vm = show()
         compose.onNodeWithText("No widgets yet").assertExists()
-        // Page 1 always stays.
-        compose.onNodeWithText(REMOVE_PAGE).assertDoesNotExist()
+        // The only page stays.
+        if (widgets.pages.value.size == 1) compose.onNodeWithText(REMOVE_PAGE).assertDoesNotExist()
         compose.onNodeWithContentDescription(ARRANGE_WIDGETS).assertDoesNotExist()
         compose.onNodeWithText(ADD_WIDGET).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }

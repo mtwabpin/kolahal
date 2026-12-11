@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:15]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -83,8 +83,8 @@ internal const val BACKGROUND = "Background"
  * - Home opens here: a switch, on when home opens on this page ([startsHere], widgets.start).
  *   [onStartHere] sets it to this page, or to the log. It needs the app selector ([canStart]): without
  *   it the switch is off and says so.
- * - Remove page, for any page but page 1 ([onRemove]). A page with widgets ([count] of them) asks
- *   first: they move to page 1.
+ * - Remove page, while there is another page ([onRemove]). A page with widgets ([count] of them) asks
+ *   first: they move to page 1, or to page 2 when page 1 goes, as page 2 then becomes page 1.
  */
 @Composable
 internal fun PageOptionsSheet(
@@ -111,7 +111,8 @@ internal fun PageOptionsSheet(
         onDismiss()
     }
     if (confirm) {
-        val first = WidgetPages.title(pages, 0)
+        // Where its widgets go: page 1, or page 2 for page 1's, which then is page 1.
+        val first = WidgetPages.title(pages, if (index == 0) 1 else 0)
         ConfirmDialog(
             "Remove $title?",
             if (count == 1) "Its widget moves to $first." else "Its $count widgets move to $first.",
@@ -179,7 +180,7 @@ internal fun PageOptionsSheet(
         )
         BackgroundStrip(rememberPageBackground(pages.getOrNull(index)), onBackground)
         StartSwitch(startsHere && canStart, canStart, onStartHere)
-        if (index > 0) {
+        if (pages.size > 1) {
             Box(Modifier.padding(top = 8.dp)) {
                 ErrorTextButton(onClick = { if (count > 0) confirm = true else onRemove() }) {
                     IconLabel(R.drawable.ic_delete, "Remove page")

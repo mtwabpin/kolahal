@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -15,7 +15,8 @@ data class WidgetPage(val location: String, val name: String? = null, val shader
  * - Page 1 is always there, at [WidgetLocation.PANEL]: every widget placed before there were pages is
  *   on it, and so is every widget of an old backup.
  * - A later page has a location of its own, `panel:<id>` ([locationOf]). The id stays with the page
- *   when the pages before it are removed, so a widget never has to be rewritten for that.
+ *   when the pages before it are removed, so a widget never has to be rewritten for that. Only when
+ *   page 1 is removed does page 2 move: it takes page 1's location ([withoutPage]).
  * - There are at most [MAX] pages.
  * - A page has a name a person gives it ([nameError] says which names may be given); until then it is
  *   "Page 2" ([title]). Numbers always address a page by its place ([find]).
@@ -131,14 +132,15 @@ object WidgetPages {
         return pages + WidgetPage(locationOf(id))
     }
 
-    /** [pages] without the page at [index]. Page 1 stays: it is where the others' widgets go. */
+    /** [pages] without the page at [index]. Not page 1: removing it is [withoutPage]'s, which gives page 2 its location. */
     fun removed(pages: List<WidgetPage>, index: Int): List<WidgetPage> =
         if (index <= 0 || index >= pages.size) pages else pages.filterIndexed { i, _ -> i != index }
 
     /**
      * The pages and the widgets after the page at [location] is removed from [pages]. Its widgets in
      * [widgets] go to page 1, under what is there ([WidgetPlacement.mergeInto]); the pages after it
-     * move up one place. Null for page 1, which stays, and for a page that isn't there.
+     * move up one place. Page 1 itself can go while there is another page: page 2 then becomes page 1
+     * ([firstRemoved]). Null for the only page, which stays, and for a page that isn't there.
      */
     fun withoutPage(
         pages: List<WidgetPage>,
@@ -146,8 +148,44 @@ object WidgetPages {
         location: String,
     ): Pair<List<WidgetPage>, List<PlacedWidget>>? {
         val index = indexOf(pages, location)
-        if (index <= 0) return null
+        if (index < 0 || pages.size < 2) return null
+        if (index == 0) return firstRemoved(pages, widgets)
         return removed(pages, index) to WidgetPlacement.mergeInto(widgets, location)
+    }
+
+    /**
+     * The pages and the widgets after page 1 is removed from [pages], which have two or more. Page 2
+     * becomes page 1: it takes page 1's location ([WidgetLocation.PANEL]) and keeps its name, its
+     * shader and its widgets where they are. Page 1's widgets in [widgets] go under them
+     * ([WidgetPlacement.mergeInto]).
+     */
+    private fun firstRemoved(
+        pages: List<WidgetPage>,
+        widgets: List<PlacedWidget>,
+    ): Pair<List<WidgetPage>, List<PlacedWidget>> {
+        val next = pages[1].location
+        // The two pages trade locations, then the old page 1's widgets join the new one.
+        val traded = widgets.map {
+            when (it.location) {
+                WidgetLocation.PANEL -> it.copy(location = next)
+                next -> it.copy(location = WidgetLocation.PANEL)
+                else -> it
+            }
+        }
+        return listOf(pages[1].copy(location = WidgetLocation.PANEL)) + pages.drop(2) to
+                WidgetPlacement.mergeInto(traded, next)
+    }
+
+    /**
+     * Where each page of [pages] is, by location, once the page at [location] is removed
+     * ([withoutPage]): a page that stays keeps its own; page 2 has page 1's when page 1 is removed.
+     * The removed page has none. For the settings that name a page by its id (`home.pages`, `widgets.start`).
+     */
+    fun movedOnRemoving(pages: List<WidgetPage>, location: String): Map<String, String> {
+        val first = location == WidgetLocation.PANEL && pages.size > 1
+        return pages.withIndex().filter { it.value.location != location }.associate { (i, p) ->
+            p.location to if (first && i == 1) WidgetLocation.PANEL else p.location
+        }
     }
 
     /**

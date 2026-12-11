@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.control.MediaRepository
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
@@ -774,17 +775,29 @@ class WidgetHost private constructor(context: Context) {
     }
 
     /**
-     * Removes the page at [location], but never page 1. Its widgets move to page 1, under what is
-     * there ([WidgetPlacement.mergeInto]); the pages after it move up one place.
-     * When home opened on it, home then opens on page 1 ([WidgetsStart.afterRemoving]).
+     * Removes the page at [location], but never the only page. Its widgets move to page 1, under what
+     * is there ([WidgetPlacement.mergeInto]); the pages after it move up one place. When home opened
+     * on it, home then opens on page 1 ([WidgetsStart.afterRemoving]).
+     * Page 1 removed, page 2 becomes page 1 ([WidgetPages.withoutPage]) and takes its id:
+     * `home.pages` and `widgets.start` follow it ([WidgetPages.movedOnRemoving]).
      */
     fun removePage(location: String) {
         synchronized(this) {
-            val (pages, widgets) = WidgetPages.withoutPage(_pages.value, _widgets.value, location) ?: return
+            val before = _pages.value
+            val (pages, widgets) = WidgetPages.withoutPage(before, _widgets.value, location) ?: return
             save(widgets)
             savePages(pages)
             val config = Config.get(app)
             val start = config[Keys.WIDGETS_START]
+            if (location == WidgetLocation.PANEL) {
+                val into = WidgetPages.movedOnRemoving(before, location)
+                val order = config[Keys.HOME_PAGES]
+                val listed = HomeOrder.imported(order, into)
+                if (listed != order) config.set(Keys.HOME_PAGES, listed)
+                val after = WidgetsStart.imported(start, into)
+                if (after != start) config.set(Keys.WIDGETS_START, after)
+                return
+            }
             val after = WidgetsStart.afterRemoving(start, location)
             if (after != start) config.set(Keys.WIDGETS_START, after)
         }

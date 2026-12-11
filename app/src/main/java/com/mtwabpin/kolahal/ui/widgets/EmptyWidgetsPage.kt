@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -73,7 +73,7 @@ internal object EmptyPageArt {
  * A widgets page with no widgets: the app icon's dusk scene in the theme's colors, with outlines
  * where widgets would go, the title "No widgets yet", one line, and Add a widget ([onAdd]: the
  * picker, for this page), centered. A
- * page other than page 1 has Remove page under it too ([onRemove]), a quieter text button: the page is
+ * page that isn't the only one has Remove page under it too ([onRemove]), a quieter text button: the page is
  * empty, so it goes at once, with nothing to undo. The picture is left out on a short page
  * ([EmptyPageArt.showsPicture]). The same on every widgets page; the strip above names the page.
  */

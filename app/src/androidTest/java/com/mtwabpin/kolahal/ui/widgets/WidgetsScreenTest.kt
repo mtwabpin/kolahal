@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -224,6 +224,30 @@ class WidgetsScreenTest {
         val title = WidgetPages.title(widgets.pages.value, 0)
         compose.onNodeWithText("Nothing on $title yet").assertExists()
         compose.onNodeWithText("No widgets yet").assertDoesNotExist()
+    }
+
+    /**
+     * Page 1 empty while page 2 holds a widget: page 1's options have Remove page, which removes it at once.
+     * Page 2 becomes page 1, with its name and its widget, and the screen shows it.
+     */
+    @Test
+    fun anEmptyPageOneWithWidgetsElsewhereCanBeRemoved() {
+        assumeTrue("widgets were placed before the test", widgets.widgets.value.isEmpty())
+        assumeTrue("pages were added before the test", widgets.pages.value.size == 1)
+        widgets.addTo = WidgetLocation.PANEL
+        val (w, _) = placeBuiltin(WidgetSource.BATTERY)
+        val second = widgets.addPage()!!
+        widgets.renamePage(1, "Travel")
+        widgets.moveToPage(w.key, second)
+        show()
+        arrangingPage("Page 1")
+        compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
+        compose.onNodeWithText("Remove page").performScrollTo().performClick()
+        compose.waitFor("page 1 is still there") { widgets.pages.value.size == 1 }
+        assertEquals(listOf(WidgetLocation.PANEL), widgets.pages.value.map { it.location })
+        assertEquals("Travel", widgets.pages.value[0].name)
+        assertEquals(WidgetLocation.PANEL, t.get(w.key)!!.location)
+        arrangingPage("Travel")
     }
 
     /** Add widget, in the bar at the bottom, opens the picker. */
@@ -1082,7 +1106,7 @@ class WidgetsScreenTest {
     /**
      * The page's name under the frame opens its options in a sheet: a name that can't be one says why and
      * Done waits; a good one is kept, and the button shows it. From page 2 on, Remove page removes an
-     * empty page at once; page 1 has none.
+     * empty page at once; the only page has none.
      */
     @Test
     fun thePageOptionsNameAndRemoveAPage() {
@@ -1106,7 +1130,7 @@ class WidgetsScreenTest {
         arrangingPage("Page 1")
         compose.onNodeWithTag(PAGE_OPTIONS_TAG).performClick()
         compose.onNodeWithTag("page-name").assertExists()
-        compose.onNodeWithText("Remove page").assertDoesNotExist()
+        if (widgets.pages.value.size == 1) compose.onNodeWithText("Remove page").assertDoesNotExist()
     }
 
     /**

@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
+import com.mtwabpin.kolahal.data.HomeOrder
+import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -216,7 +218,7 @@ class WidgetPagesTest {
 
     /**
      * Removing a page that has cards: its cards land under page 1's, the pages after it move up a
-     * place, and page 1 or a page that isn't there can't be removed.
+     * place, and the only page or a page that isn't there can't be removed.
      */
     @Test
     fun aPageWithCardsIsRemoved() {
@@ -231,8 +233,36 @@ class WidgetPagesTest {
         assertEquals("Page 2", WidgetPages.title(left, 1))
         assertEquals(WidgetLocation.PANEL to 120 + WidgetLayout.GAP_DP, named(widgets, "b").let { it.location to it.topDp })
         assertEquals(three, named(widgets, "c").location)
-        assertNull(WidgetPages.withoutPage(pages, all, WidgetLocation.PANEL))
         assertNull(WidgetPages.withoutPage(pages, all, WidgetPages.locationOf(4)))
+        assertNull(WidgetPages.withoutPage(WidgetPages.ONE, all, WidgetLocation.PANEL))
+    }
+
+    /**
+     * Removing page 1 while other pages hold widgets: page 2 becomes page 1, with its name, shader and
+     * widgets where they were; page 1's widgets go under them; page 3 stays as it is. The settings that
+     * name a page by its id follow: page 2's `widgets:2` becomes `widgets`, page 1's id is gone.
+     */
+    @Test
+    fun pageOneIsRemovedAndPageTwoTakesItsPlace() {
+        val pages = listOf(WidgetPage(WidgetLocation.PANEL), WidgetPage(two, "Work", "paper"), WidgetPage(three))
+        val all = listOf(
+            script("b", two, span = 12, column = 0, top = 0, height = 120),
+            script("c", three, column = 0, top = 0),
+        )
+        val (left, widgets) = WidgetPages.withoutPage(pages, all, WidgetLocation.PANEL)!!
+        assertEquals(listOf(WidgetPage(WidgetLocation.PANEL, "Work", "paper"), WidgetPage(three)), left)
+        assertEquals(WidgetLocation.PANEL to (0 to 0), named(widgets, "b").let { it.location to (it.column to it.topDp) })
+        assertEquals(three, named(widgets, "c").location)
+        // Page 1's own widgets go under page 2's.
+        val (_, merged) = WidgetPages.withoutPage(pages, all + script("a", column = 0, top = 0), WidgetLocation.PANEL)!!
+        assertEquals(WidgetLocation.PANEL to 120 + WidgetLayout.GAP_DP, named(merged, "a").let { it.location to it.topDp })
+        assertEquals(0, named(merged, "b").topDp)
+        val into = WidgetPages.movedOnRemoving(pages, WidgetLocation.PANEL)
+        assertEquals(mapOf(two to WidgetLocation.PANEL, three to three), into)
+        assertEquals("log,widgets,widgets:3", HomeOrder.imported("log,widgets,widgets:2,widgets:3", into))
+        assertEquals("widgets", WidgetsStart.imported("widgets:2", into))
+        assertEquals("widgets:3", WidgetsStart.imported("widgets:3", into))
+        assertEquals("widgets", WidgetsStart.imported("widgets", into))
     }
 
     /**

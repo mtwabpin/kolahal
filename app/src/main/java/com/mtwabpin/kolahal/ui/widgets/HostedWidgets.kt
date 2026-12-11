@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 12:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -397,7 +397,7 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
 
 /**
  * A widgets page's content, under the strip ([belowWidgetsStrip]): the widgets; or, when there are none, the empty page ([EmptyWidgetsPage]) with its
- * Add a widget, and Remove page on a page other than page 1. They work on this page ([location]): a new widget
+ * Add a widget, and Remove page while there is another page. They work on this page ([location]): a new widget
  * goes on it, Arrange widgets opens on it, and Remove page removes it. With a shader behind the cards ([backdrop]),
  * a page with none shows nothing over the shader: its long-press still opens Arrange widgets.
  */
@@ -416,9 +416,11 @@ private fun WidgetPanelContent(
     val scroll = rememberScrollState(vm.widgetsScroll[location] ?: 0)
     LaunchedEffect(scroll, location) { snapshotFlow { scroll.value }.collect { vm.widgetsScroll[location] = it } }
     val onAdd = remember(location) { { widgets.addTo = location; vm.openScreen(Screen.WIDGET_PICKER) } }
-    // An empty page other than page 1 can be removed from here. Home then opens on the widgets page before it.
-    val onRemove: (() -> Unit)? = remember(location) {
-        if (location == WidgetLocation.PANEL) null else {
+    // An empty page can be removed from here while there is another. Home then opens on the widgets page
+    // before it; page 1 removed, on page 2, which takes page 1's place and id.
+    val pages by widgets.pages.collectAsStateWithLifecycle()
+    val onRemove: (() -> Unit)? = remember(location, pages.size > 1) {
+        if (pages.size < 2) null else {
             {
                 val pages = widgets.pages.value
                 pages.getOrNull(WidgetPages.indexOf(pages, location) - 1)
