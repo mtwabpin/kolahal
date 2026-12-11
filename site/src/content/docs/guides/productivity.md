@@ -68,11 +68,15 @@ can share the screen with home or another app in split screen.
   (`https://`, `http://` or `www.`) and **Open** with the address shows at the bottom; tap it to open
   the page in your browser.
 - Lists: a line that starts with `- ` is a bullet, and one that starts with `1. ` a numbered item.
-  While you type in a note, **Bullets** and **Numbers** are at the bottom: each turns the line the
-  cursor is on, or every line you select, into that kind of list, or back into plain text. Enter
-  starts the next item, the next number too; Enter on an empty item ends the list. Backspace at the
-  start of an item removes its bullet or number.
-- The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed.
+  While you type in a note, **Bullets**, **Numbers** and **Checklist** are at the bottom: each turns
+  the line the cursor is on, or every line you select, into that kind of list, or back into plain
+  text. Enter starts the next item, the next number too; Enter on an empty item ends the list.
+  Backspace at the start of an item removes its bullet, number or box.
+- Checklists: a line that starts with `- [ ] ` is a checklist item, shown with a checkbox. Tap the
+  box to check the item; it is struck through, and the note keeps it as `- [x] `. Enter after an
+  item starts an unchecked one.
+- The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
+  list of notes, checklist items show as ☐ and ☑.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.

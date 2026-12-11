@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:48]
+// LAST_UPDATED: [2026-12-11 Fri 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
@@ -16,10 +18,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogKind
@@ -45,7 +50,7 @@ import org.junit.runner.RunWith
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
  * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
  * the test hold [MARK]. A link the cursor is in opens from a button at the bottom. Lists: the bar's
- * list buttons and Enter in a list.
+ * list buttons, Enter in a list and checklist boxes.
  */
 @RunWith(AndroidJUnit4::class)
 class NotesScreenTest {
@@ -349,6 +354,67 @@ class NotesScreenTest {
         waitUntil("plain") { text(id) == "$MARK plan\nmarket\n2. laundry\n" }
     }
 
+    /** Whether the body shows [words] struck through. */
+    private fun struck(words: String): Boolean {
+        val layouts = ArrayList<TextLayoutResult>()
+        body().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val shown = layouts.firstOrNull()?.layoutInput?.text ?: return false
+        val at = shown.text.indexOf(words)
+        return at >= 0 && shown.spanStyles.any {
+            it.item.textDecoration?.contains(TextDecoration.LineThrough) == true && it.start <= at && it.end >= at + words.length
+        }
+    }
+
+    private fun box(words: String) = compose.onNode(hasTestTag("note-check") and hasContentDescription(words))
+
+    /**
+     * A checklist item shows a checkbox. A tap on it checks the item in the note's text, and its
+     * words are struck through; another unchecks it. The tap doesn't put the cursor in the note.
+     */
+    @Test
+    fun aTapOnABoxChecksTheItem() {
+        val id = openNote("$MARK groceries\n- [ ] oat milk\n- [x] eggs")
+        compose.waitForNode(hasTestTag("note-check") and hasContentDescription("oat milk"))
+        box("oat milk").assertIsOff()
+        box("eggs").assertIsOn()
+        assertTrue("eggs isn't struck through", struck("eggs"))
+        assertFalse("oat milk is struck through", struck("oat milk"))
+
+        box("oat milk").performClick()
+        waitUntil("checked") { text(id) == "$MARK groceries\n- [x] oat milk\n- [x] eggs" }
+        compose.waitFor("oat milk struck through") { struck("oat milk") }
+        box("oat milk").assertIsOn()
+        box("eggs").performClick()
+        waitUntil("unchecked") { text(id) == "$MARK groceries\n- [x] oat milk\n- [ ] eggs" }
+        compose.waitFor("eggs not struck through") { !struck("eggs") }
+        body().assertIsNotFocused()
+    }
+
+    /** Enter after a checklist item starts an unchecked one, after a checked one too. */
+    @Test
+    fun enterAfterAChecklistItemStartsAnUncheckedOne() {
+        val id = openNote("$MARK shop\n- [x] eggs")
+        cursorAt("- [x] eggs".length)
+        enter()
+        body().performTextInput("bread")
+        waitUntil("an unchecked item") { text(id) == "$MARK shop\n- [x] eggs\n- [ ] bread" }
+        compose.waitForNode(hasTestTag("note-check") and hasContentDescription("bread"))
+        box("bread").assertIsOff()
+    }
+
+    /** The Checklist button turns the cursor's line into a checklist item, and back. */
+    @Test
+    fun theChecklistButtonTurnsALineIntoAnItem() {
+        val id = openNote("$MARK todo\nbuy milk")
+        cursorAt(3)
+        compose.onNodeWithTag("note-checklist").assertIsOff().performClick()
+        waitUntil("an item") { text(id) == "$MARK todo\n- [ ] buy milk" }
+        compose.waitForNode(hasTestTag("note-check") and hasContentDescription("buy milk"))
+        compose.onNodeWithTag("note-checklist").assertIsOn().performClick()
+        waitUntil("plain again") { text(id) == "$MARK todo\nbuy milk" }
+        compose.waitFor("no box") { compose.onAllNodesWithTag("note-check").fetchSemanticsNodes().isEmpty() }
+    }
+
     /** With the cursor in a link of a list item, the list buttons and the link's button share the bar. */
     @Test
     fun theListButtonsShareTheBarWithTheLinkButton() {
@@ -361,11 +427,12 @@ class NotesScreenTest {
         fun at(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val bullets = at("note-bullets")
         val numbers = at("note-numbers")
+        val checklist = at("note-checklist")
         val link = at("note-open-link")
-        for (b in listOf(bullets, numbers, link)) {
+        for (b in listOf(bullets, numbers, checklist, link)) {
             assertTrue("$b isn't in the bar $bar", b.top >= bar.top && b.bottom <= bar.bottom)
         }
-        assertTrue("the buttons overlap", bullets.right <= numbers.left && numbers.right <= link.left)
+        assertTrue("the buttons overlap", bullets.right <= numbers.left && numbers.right <= checklist.left && checklist.right <= link.left)
         assertTrue("the link button ends at ${link.right}, the bar at ${bar.right}", link.right <= bar.right)
     }
 

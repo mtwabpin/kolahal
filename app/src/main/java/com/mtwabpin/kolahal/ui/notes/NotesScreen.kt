@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:48]
+// LAST_UPDATED: [2026-12-11 Fri 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -195,8 +195,10 @@ private fun NoteRow(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val title = NoteText.rowTitle(note.text)
-    val preview = NoteText.preview(note.text)
+    // Checklist items as ☐ and ☑.
+    val text = NoteLists.withBoxes(note.text)
+    val title = NoteText.rowTitle(text)
+    val preview = NoteText.preview(text)
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
@@ -219,7 +221,7 @@ private fun NoteRow(
  * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
  * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
  * in one a button at the bottom opens it ([NoteLinks]). The body has lists ([NoteBody]): while it
- * is typed in, the bar at the bottom has Bullets and Numbers.
+ * is typed in, the bar at the bottom has Bullets, Numbers and Checklist.
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -246,6 +248,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
     val bodyLook = rememberBodyLook(
         link = MaterialTheme.colorScheme.primary,
         muted = MaterialTheme.colorScheme.onSurfaceVariant,
+        lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
     )
     val scope = rememberCoroutineScope()
     val body = draft.body

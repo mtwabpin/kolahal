@@ -1,17 +1,24 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:48]
+// LAST_UPDATED: [2026-12-11 Fri 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
@@ -21,34 +28,62 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.NoteLinks
 import com.mtwabpin.kolahal.productivity.NoteLists
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.fieldColors
+import kotlin.math.roundToInt
 
 /*
  * A note's body with its lists ([NoteLists]). The text stays plain; the editor shows it as lists:
  * - The field's text goes through a look ([rememberBodyLook]): a bullet's `-` shows as `•`, numbers
- *   as typed.
+ *   as typed, and a checklist marker as a zero-width space at the start of a paragraph of its own,
+ *   48 dp tall and set in, so a checkbox fits before its words.
+ * - The checkboxes are Material checkboxes laid over the field ([ChecklistBoxes]), each where the text
+ *   layout puts its item's line. A tap on one writes `[x]` or `[ ]` in the text: the field doesn't get
+ *   the tap, so the cursor stays and a closed keyboard stays closed.
  * - Typing ([ListTyping]): Enter continues a list or ends it, Backspace just after a marker removes
  *   it, and the cursor is kept out of markers.
  */
+
+/** Where a checklist item's words start, from the field's text edge. */
+private val CHECK_INDENT = 36.dp
+
+/** Where a checkbox's middle is, from the field's text edge. */
+private val CHECK_CENTER = 12.dp
+
+/** A checklist item's line: tall enough for its checkbox's 48 dp touch target. */
+private val CHECK_ROW = 48.dp
 
 /**
  * The editor's body field: [state], with lists shown and typed as lists. [look] is what
@@ -61,40 +96,132 @@ internal fun NoteBody(
     onFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TextField(
-        state = state,
-        textStyle = MaterialTheme.typography.bodyLarge,
-        inputTransformation = ListTyping,
-        outputTransformation = look,
-        placeholder = { Text("Note") },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        shape = TextFieldDefaults.roundedShape,
-        colors = fieldColors().bare(),
-        modifier = modifier
-            .onFocusChanged { onFocus(it.isFocused) }
-            .semantics { contentDescription = "Note" }
-            .testTag("note-body"),
-    )
+    val scroll = rememberScrollState()
+    val layout = remember { LayoutHolder() }
+    val padding = TextFieldDefaults.contentPaddingWithoutLabel()
+    val boxes by remember(state) { derivedStateOf { NoteLists.look(state.text.toString()).boxes } }
+    Box(modifier) {
+        TextField(
+            state = state,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            inputTransformation = ListTyping,
+            outputTransformation = look,
+            placeholder = { Text("Note") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            onTextLayout = { layout.get = it },
+            scrollState = scroll,
+            shape = TextFieldDefaults.roundedShape,
+            colors = fieldColors().bare(),
+            contentPadding = padding,
+            modifier = Modifier
+                .fillMaxSize()
+                .onFocusChanged { onFocus(it.isFocused) }
+                .semantics { contentDescription = "Note" }
+                .testTag("note-body"),
+        )
+        if (boxes.isNotEmpty()) ChecklistBoxes(
+            boxes = boxes,
+            layout = layout,
+            scroll = scroll,
+            padding = padding,
+            onToggle = { line ->
+                NoteLists.toggle(state.text.toString(), line)?.let { text ->
+                    val keep = state.selection
+                    state.edit { become(text, keep.start, keep.end) }
+                }
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
+/** The body field's latest text layout, as the field hands it over. Reading it follows its changes. */
+private class LayoutHolder {
+    var get: (() -> TextLayoutResult?)? = null
 }
 
 /**
- * How the body shows its text ([NoteLists.look]): bullets and numbers in [muted], and web addresses
- * underlined in [link] ([NoteLinks]). Only how the text looks: the note keeps it as typed.
+ * A checkbox for each checklist item ([boxes]), each before its item's line in the field under it:
+ * the field's text starts at [padding] and is scrolled by [scroll]. Ones scrolled out of the field
+ * aren't shown. A tap calls [onToggle] with the item's line start.
  */
 @Composable
-internal fun rememberBodyLook(link: Color, muted: Color): OutputTransformation =
-    remember(link, muted) {
+private fun ChecklistBoxes(
+    boxes: List<NoteLists.Box>,
+    layout: LayoutHolder,
+    scroll: ScrollState,
+    padding: PaddingValues,
+    onToggle: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    val density = LocalDensity.current
+    val top = with(density) { padding.calculateTopPadding().toPx() }
+    val bottom = with(density) { padding.calculateBottomPadding().toPx() }
+    Layout(
+        content = {
+            for (box in boxes) key(box.line) {
+                Checkbox(
+                    checked = box.checked,
+                    onCheckedChange = { onToggle(box.line) },
+                    modifier = Modifier
+                        .semantics { contentDescription = box.words.ifBlank { "Checklist item" } }
+                        .testTag("note-check"),
+                )
+            }
+        },
+        // Drawn only over the field's text, as its text is.
+        modifier = modifier.drawWithContent { clipRect(top = top, bottom = size.height - bottom) { this@drawWithContent.drawContent() } },
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(Constraints()) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val text = layout.get?.invoke() ?: return@layout
+            val start = padding.calculateStartPadding(layoutDirection).toPx() + CHECK_CENTER.toPx()
+            val x = if (layoutDirection == LayoutDirection.Ltr) start else constraints.maxWidth - start
+            placeables.forEachIndexed { i, box ->
+                val at = boxes.getOrNull(i)?.shown ?: return@forEachIndexed
+                if (at > text.layoutInput.text.length) return@forEachIndexed
+                val line = text.getLineForOffset(at)
+                val y = top + (text.getLineTop(line) + text.getLineBottom(line)) / 2 - scroll.value
+                if (y < top || y > constraints.maxHeight - bottom) return@forEachIndexed
+                box.place((x - box.width / 2f).roundToInt(), (y - box.height / 2f).roundToInt())
+            }
+        }
+    }
+}
+
+/**
+ * How the body shows its text ([NoteLists.look]): bullets and numbers in [muted], checklist items as
+ * paragraphs set in for their checkboxes, checked items' words struck through in [muted], and web
+ * addresses underlined in [link] ([NoteLinks]). Only how the text looks: the note keeps it as typed.
+ * [lineHeight] is the body's own; a checklist line is at least that tall.
+ */
+@Composable
+internal fun rememberBodyLook(link: Color, muted: Color, lineHeight: TextUnit): OutputTransformation {
+    val density = LocalDensity.current
+    return remember(link, muted, lineHeight, density) {
         val linkStyle = SpanStyle(color = link, textDecoration = TextDecoration.Underline)
         val markerStyle = SpanStyle(color = muted)
+        val doneStyle = SpanStyle(color = muted, textDecoration = TextDecoration.LineThrough)
+        val itemStyle = with(density) {
+            val row = CHECK_ROW.toSp()
+            ParagraphStyle(
+                lineHeight = if (lineHeight.isSp && lineHeight.value > row.value) lineHeight else row,
+                textIndent = TextIndent(CHECK_INDENT.toSp(), CHECK_INDENT.toSp()),
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            )
+        }
         OutputTransformation {
             val text = asCharSequence().toString()
             val look = NoteLists.look(text)
             val links = NoteLinks.find(text)
             for (swap in look.swaps.asReversed()) replace(swap.start, swap.end, swap.text)
+            look.paragraphs.forEach { addStyle(itemStyle, it.first, it.last + 1) }
             look.muted.forEach { addStyle(markerStyle, it.first, it.last + 1) }
-            links.forEach { addStyle(linkStyle, it.start, it.end) }
+            links.forEach { addStyle(linkStyle, look.shown(it.start), look.shown(it.end)) }
+            look.done.forEach { addStyle(doneStyle, it.first, it.last + 1) }
         }
     }
+}
 
 /**
  * Typing in a list ([NoteLists]): Enter after an item starts the next one, or on an empty item ends
@@ -141,13 +268,14 @@ internal fun convertLines(state: TextFieldState, kind: NoteLists.Kind) {
 }
 
 /**
- * The bar's list buttons: Bullets and Numbers, the one of the line the cursor is on
+ * The bar's list buttons: Bullets, Numbers and Checklist, the one of the line the cursor is on
  * ([current]) shown on. A tap calls [onKind] with its kind.
  */
 @Composable
 internal fun RowScope.ListButtons(current: NoteLists.Kind?, onKind: (NoteLists.Kind) -> Unit) {
     ListButton(R.drawable.ic_format_list_bulleted, "Bullets", "note-bullets", current == NoteLists.Kind.BULLET) { onKind(NoteLists.Kind.BULLET) }
     ListButton(R.drawable.ic_format_list_numbered, "Numbers", "note-numbers", current == NoteLists.Kind.NUMBER) { onKind(NoteLists.Kind.NUMBER) }
+    ListButton(R.drawable.ic_checklist, "Checklist", "note-checklist", current == NoteLists.Kind.CHECKLIST) { onKind(NoteLists.Kind.CHECKLIST) }
 }
 
 /** A toggle button with [label] under it. */

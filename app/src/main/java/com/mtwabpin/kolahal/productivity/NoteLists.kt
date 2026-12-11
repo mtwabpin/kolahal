@@ -1,20 +1,21 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:48]
+// LAST_UPDATED: [2026-12-11 Fri 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
 /**
  * Lists in a note's body. They stay plain text, so the `note` command, backups, plugins, the log and
  * widgets read them as typed; the Notes editor shows and edits them as lists.
- * - A line that starts `- ` is a bullet and `1. ` (any number) a numbered item. The marker is the
- *   start of the line, no space before it.
+ * - A line that starts `- ` is a bullet, `1. ` (any number) a numbered item, `- [ ] ` a checklist
+ *   item and `- [x] ` (or `- [X] `) a checked one. The marker is the start of the line, no space
+ *   before it.
  * - Offsets are into the body's text. A line runs from its first character to its `\n` (or the end).
  */
 object NoteLists {
-    enum class Kind { BULLET, NUMBER }
+    enum class Kind { BULLET, NUMBER, CHECKLIST }
 
     /**
      * A list item: its line from [start] to [end], its marker from [start] to [markerEnd]. [number]
-     * is a numbered item's.
+     * is a numbered item's, [checked] says whether a checklist item is checked.
      */
     data class Item(
         val start: Int,
@@ -22,22 +23,27 @@ object NoteLists {
         val end: Int,
         val kind: Kind,
         val number: Int = 0,
+        val checked: Boolean = false,
     )
 
     /** A body's text after a change, and its selection from [start] to [end]. */
     data class Edit(val text: String, val start: Int, val end: Int = start)
 
+    private const val UNCHECKED = "- [ ] "
     private const val BULLET = "- "
 
     /** The marker a line of [kind] starts with; [number] for a numbered one. */
     private fun marker(kind: Kind, number: Int): String = when (kind) {
         Kind.BULLET -> BULLET
         Kind.NUMBER -> "$number. "
+        Kind.CHECKLIST -> UNCHECKED
     }
 
     /** The item on the line of [text] from [start] to [end], or null for a plain line. */
     fun item(text: CharSequence, start: Int, end: Int): Item? {
         fun has(marker: String) = end - start >= marker.length && text.regionMatches(start, marker, 0, marker.length)
+        if (has(UNCHECKED)) return Item(start, start + UNCHECKED.length, end, Kind.CHECKLIST)
+        if (has("- [x] ") || has("- [X] ")) return Item(start, start + UNCHECKED.length, end, Kind.CHECKLIST, checked = true)
         if (has(BULLET)) return Item(start, start + BULLET.length, end, Kind.BULLET)
         var i = start
         while (i < end && i - start < 9 && text[i] in '0'..'9') i++
@@ -101,7 +107,8 @@ object NoteLists {
     /**
      * Turns the lines of a selection from [start] to [end] into items of [kind], or back into plain
      * lines when every one of them is of that kind already. A blank line among several stays as it
-     * is. Numbers count on from a numbered item just above, or from 1. The selection keeps to the same words.
+     * is. Numbers count on from a numbered item just above, or from 1; a checklist item keeps its
+     * check. The selection keeps to the same words.
      */
     fun convert(text: String, start: Int, end: Int, kind: Kind): Edit {
         val chosen = chosen(text, start, end)
@@ -114,7 +121,11 @@ object NoteLists {
         val changes = chosen.map { line ->
             val old = item(text, line.first, line.last + 1)
             val oldEnd = old?.markerEnd ?: line.first
-            val marker = if (off) "" else marker(kind, number++)
+            val marker = when {
+                off -> ""
+                kind == Kind.CHECKLIST && old?.kind == Kind.CHECKLIST -> text.substring(line.first, oldEnd)
+                else -> marker(kind, number++)
+            }
             Change(line.first, oldEnd, marker)
         }
         val out = StringBuilder()
@@ -139,7 +150,8 @@ object NoteLists {
 
     /**
      * Enter: [text] with a line break just typed at [newline]. After a list item the next line gets
-     * the next marker of its kind: `- `, or the next number (and the numbers under it count on). On an empty item it ends the list instead: the marker and the line break
+     * the next marker of its kind: `- `, the next number (and the numbers under it count on), or an
+     * unchecked `- [ ] `. On an empty item it ends the list instead: the marker and the line break
      * go. Null after a plain line.
      */
     fun enter(text: String, newline: Int): Edit? {
@@ -189,32 +201,93 @@ object NoteLists {
         return if (from == item.markerEnd && item.start > 0) item.start - 1 else item.markerEnd
     }
 
+    /** [text] with the checklist item on the line starting at [line] checked, or unchecked when it was. Null for another line. */
+    fun toggle(text: String, line: Int): String? {
+        val item = item(text, line, lineEnd(text, line))?.takeIf { it.kind == Kind.CHECKLIST } ?: return null
+        return text.replaceRange(line + 3, line + 4, if (item.checked) " " else "x")
+    }
+
+    /** [text] with its checklist markers as ☐ and ☑, for a short look at a note in a list. */
+    fun withBoxes(text: String): String = text.lines().joinToString("\n") { line ->
+        when (item(line, 0, line.length)?.takeIf { it.kind == Kind.CHECKLIST }?.checked) {
+            false -> "☐ " + line.substring(UNCHECKED.length)
+            true -> "☑ " + line.substring(UNCHECKED.length)
+            null -> line
+        }
+    }
+
     /**
      * How the editor shows [text]'s lists. The text it shows is [text] with each [Swap] made, and
-     * [muted] (the bullets and numbers) is in that text: a bullet's `-` shows as `•`, and a bullet's
-     * or number's space after it as a wider one. The lengths stay, so offsets don't move.
+     * the ranges are in that text:
+     * - A bullet's `-` shows as `•`, and a bullet's or number's space after it as a wider one: same
+     *   lengths, so offsets don't move there.
+     * - A checklist item's marker shows as one zero-width space, where the editor draws a checkbox
+     *   ([boxes]). Its line is a paragraph of its own ([paragraphs]), so it can be taller and start
+     *   further in; the line breaks next to it show as zero-width spaces too, as the paragraphs break
+     *   the lines there already.
+     * - [muted]: the bullets and numbers. [done]: the words of checked items.
      */
-    class Look(val swaps: List<Swap>, val muted: List<IntRange>)
+    class Look(
+        val swaps: List<Swap>,
+        val muted: List<IntRange>,
+        val paragraphs: List<IntRange>,
+        val done: List<IntRange>,
+        val boxes: List<Box>,
+        private val checklistEnds: IntArray,
+    ) {
+        /** Where offset [offset] of the text is in the text shown. */
+        fun shown(offset: Int): Int {
+            var before = 0
+            while (before < checklistEnds.size && checklistEnds[before] <= offset) before++
+            return offset - before * (UNCHECKED.length - 1)
+        }
+    }
 
     /** One change from the text to the text shown: from [start] to [end] (in the text) shows as [text]. */
     data class Swap(val start: Int, val end: Int, val text: String)
 
+    /** A checklist item's box: its line's start in the text, its marker's offset in the text shown, its state and words. */
+    data class Box(val line: Int, val shown: Int, val checked: Boolean, val words: String)
+
+    /** Zero-width space: what a checklist marker and the line breaks around its item show as. */
+    const val HIDDEN = '\u200B'
+
     /** [Look] of [text]. */
     fun look(text: String): Look {
+        val all = items(text)
         val swaps = ArrayList<Swap>()
         val muted = ArrayList<IntRange>()
-        for (item in items(text)) {
+        val paragraphs = ArrayList<IntRange>()
+        val done = ArrayList<IntRange>()
+        val boxes = ArrayList<Box>()
+        val ends = all.filter { it.kind == Kind.CHECKLIST }.map { it.markerEnd }.toIntArray()
+        val look = Look(swaps, muted, paragraphs, done, boxes, ends)
+        var lastBreak = -1
+        for (item in all) {
+            val s = look.shown(item.start)
             when (item.kind) {
                 Kind.BULLET -> {
                     swaps += Swap(item.start, item.markerEnd, "•\u2003")
-                    muted += item.start until item.start + 1
+                    muted += s until s + 1
                 }
                 Kind.NUMBER -> {
                     swaps += Swap(item.markerEnd - 1, item.markerEnd, "\u2002")
-                    muted += item.start until item.markerEnd - 1
+                    muted += s until s + (item.markerEnd - item.start - 1)
+                }
+                Kind.CHECKLIST -> {
+                    if (item.start > 0 && lastBreak != item.start - 1) swaps += Swap(item.start - 1, item.start, HIDDEN.toString())
+                    swaps += Swap(item.start, item.markerEnd, HIDDEN.toString())
+                    val end = look.shown(item.end)
+                    if (item.end < text.length) {
+                        swaps += Swap(item.end, item.end + 1, HIDDEN.toString())
+                        lastBreak = item.end
+                    }
+                    paragraphs += s until end + if (item.end < text.length) 1 else 0
+                    if (item.checked && end > s + 1) done += s + 1 until end
+                    boxes += Box(item.start, s, item.checked, text.substring(item.markerEnd, item.end))
                 }
             }
         }
-        return Look(swaps, muted)
+        return look
     }
 }
