@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -110,8 +110,18 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
     val draft by actions.draft.collectAsStateWithLifecycle()
     // One for both pages: "Deleted note … Undo" shows on the list the editor closed to.
     val snackbar = rememberNoticeSnackbar(vm.notices.current)
-    // Kept here, so the list is where it was when a note closes.
+    // Kept here, so the list is where it was when a note closes, its search too.
     val listState = rememberLazyListState()
+    var query by rememberSaveable { mutableStateOf("") }
+    // Other words typed scroll to the first note found, the latest nearest the field; the list that
+    // comes back from a note, or with the window made again, stays where it was.
+    val searchedFor = remember { arrayOf(query) }
+    LaunchedEffect(query) {
+        if (query != searchedFor[0]) {
+            searchedFor[0] = query
+            if (query.isNotBlank()) listState.scrollToItem(0)
+        }
+    }
     val motion = rememberPageMotion()
     AnimatedContent(
         targetState = draft,
@@ -120,7 +130,7 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
         label = "notes page",
     ) { open ->
         if (open != null) NoteEditor(open, actions, snackbar)
-        else NotesList(actions, snackbar, listState, onBack = onClose)
+        else NotesList(actions, snackbar, listState, query, onQuery = { query = it }, onBack = onClose)
     }
 }
 
@@ -131,15 +141,22 @@ private val FAB_ROOM = 80.dp
  * The list: plain rows of the note's title, a few lines of the rest ([NotePreview]), and when it was edited
  * ([NoteText.date]). A tap opens one. The search, docked at the bottom, keeps the notes that have
  * every word typed, listed upward from it: the latest nearest the field. New note floats above the
- * search at its end, within reach of a thumb.
+ * search at its end, within reach of a thumb. [query] is the search's words; [onQuery] hears them
+ * typed.
  */
 @Composable
-private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, listState: LazyListState, onBack: () -> Unit) {
+private fun NotesList(
+    actions: NoteActions,
+    snackbar: SnackbarHostState,
+    listState: LazyListState,
+    query: String,
+    onQuery: (String) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val store = remember { NoteStore.get(context) }
     val changes by store.changes.collectAsStateWithLifecycle()
     val notes by produceIo<List<Note>?>(null, changes, what = "Notes") { store.all() }
-    var query by rememberSaveable { mutableStateOf("") }
     val words = SearchWords.of(query)
     val shown = notes?.filter { SearchWords.allIn(words, listOf(it.text)) }
     val clock24 = rememberClock24()
@@ -147,7 +164,6 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, listSta
 
     // While searching, the notes found go up from the field at the bottom, the latest nearest it.
     val searching = query.isNotBlank()
-    LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
 
     CommandScreen(
         title = { Text("Notes") },
@@ -158,7 +174,7 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, listSta
         field = {
             SearchField(
                 query = query,
-                onQuery = { query = it },
+                onQuery = onQuery,
                 placeholder = "Search notes",
                 clear = "Clear the search",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -7,6 +7,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -192,6 +193,28 @@ class NotesScreenTest {
         val older = compose.onNodeWithText("$MARK groceries").fetchSemanticsNode().boundsInRoot
         assertTrue("the latest ends at ${latest.bottom}, New note starts at ${add().top}", latest.bottom <= add().top)
         assertTrue("the older one is at ${older.top}, the latest at ${latest.top}", older.bottom <= latest.top)
+    }
+
+    /** A note opened from a search and closed with Back: the search still has its words and its notes. */
+    @Test
+    fun aSearchStaysWhileANoteFoundIsOpen() {
+        store.add("$MARK groceries\noat milk")
+        store.add("$MARK books\nThe Dispossessed")
+        store.add("$MARK buy milk")
+        show()
+        compose.waitForText("$MARK books")
+        compose.onNodeWithTag("notes-search").performTextInput("milk $MARK")
+        compose.waitFor("only the notes with milk") { compose.onAllNodesWithTextCount("$MARK books") == 0 }
+
+        compose.onNodeWithText("$MARK buy milk").performClick()
+        compose.waitForNode(hasContentDescription("Note"))
+        compose.waitForIdle()
+        back()
+        waitForList()
+        compose.waitForText("$MARK groceries")
+        compose.onNodeWithTag("notes-search").assert(hasText("milk $MARK"))
+        compose.onNodeWithText("$MARK buy milk").assertExists()
+        assertEquals(0, compose.onAllNodesWithTextCount("$MARK books"))
     }
 
     @Test
