@@ -1,14 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:31]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -131,8 +127,8 @@ internal fun CommandScreen(
             floatingActionButton = {
                 AnimatedVisibility(
                     visible = floating != null,
-                    enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    enter = growIn(),
+                    exit = shrinkAway(),
                     label = "floating button",
                 ) { (floating ?: kept.floating)?.invoke() }
             },

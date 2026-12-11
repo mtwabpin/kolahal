@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -7,10 +7,6 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,8 +60,10 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
+import com.mtwabpin.kolahal.ui.growIn
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.markMatches
+import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlin.math.abs
@@ -426,8 +424,8 @@ internal fun ItemDetails(
         // The star grows in as the item is saved, and shrinks away as it is taken out.
         AnimatedVisibility(
             visible = saved,
-            enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-            exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            enter = growIn(),
+            exit = shrinkAway(),
             label = "saved star",
         ) {
             Row {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -8,10 +8,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,6 +87,8 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.QuickMenu
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.growIn
+import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlin.math.PI
@@ -499,15 +497,14 @@ internal fun QuickMenuButton(vm: TerminalViewModel, state: QuickMenuState, cover
                 )
             }
             val currentRing by rememberUpdatedState(ring)
-            val motion = MaterialTheme.motionScheme
             val corner = TransformOrigin(if (left) 0f else 1f, 1f)
             AnimatedVisibility(
                 visibleState = fab,
                 modifier = Modifier
                     .align(if (left) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
                     .absolutePadding(left = if (left) inset else 0.dp, right = if (left) 0.dp else inset, bottom = bottom),
-                enter = scaleIn(motion.fastSpatialSpec(), transformOrigin = corner) + fadeIn(motion.fastEffectsSpec()),
-                exit = scaleOut(motion.fastSpatialSpec(), transformOrigin = corner) + fadeOut(motion.fastEffectsSpec()),
+                enter = growIn(corner),
+                exit = shrinkAway(corner),
             ) {
                 Box(
                     Modifier

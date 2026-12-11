@@ -10,6 +10,8 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 
 /*
@@ -42,6 +45,23 @@ internal fun closeOut(towards: Alignment.Vertical = Alignment.Top, quick: Boolea
     val motion = MaterialTheme.motionScheme
     return if (quick) shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = towards) + fadeOut(motion.fastEffectsSpec())
     else shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = towards) + fadeOut(motion.defaultEffectsSpec())
+}
+
+/**
+ * A button or icon that comes in where it stands, as Material's floating buttons show: it grows from
+ * nothing at [origin] (its middle unless given) as it fades in, in the theme's fast motion.
+ */
+@Composable
+internal fun growIn(origin: TransformOrigin = TransformOrigin.Center): EnterTransition {
+    val motion = MaterialTheme.motionScheme
+    return scaleIn(motion.fastSpatialSpec(), transformOrigin = origin) + fadeIn(motion.fastEffectsSpec())
+}
+
+/** A button or icon that goes where it stands, the reverse of [growIn]: it shrinks to nothing at [origin] as it fades out. */
+@Composable
+internal fun shrinkAway(origin: TransformOrigin = TransformOrigin.Center): ExitTransition {
+    val motion = MaterialTheme.motionScheme
+    return scaleOut(motion.fastSpatialSpec(), transformOrigin = origin) + fadeOut(motion.fastEffectsSpec())
 }
 
 /**

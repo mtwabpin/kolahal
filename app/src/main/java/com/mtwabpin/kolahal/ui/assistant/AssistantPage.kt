@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -13,10 +13,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -125,6 +121,7 @@ import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.growIn
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
@@ -132,6 +129,7 @@ import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
 import com.mtwabpin.kolahal.ui.settings.emailDeveloper
 import com.mtwabpin.kolahal.ui.settings.openLink
+import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -329,8 +327,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     // Grows in and shrinks away, as Material's floating buttons show and hide.
                     androidx.compose.animation.AnimatedVisibility(
                         visible = more,
-                        enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                        exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        enter = growIn(),
+                        exit = shrinkAway(),
                         label = "scroll to the end",
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     ) {
