@@ -3,7 +3,7 @@
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.14
+// @version 1.15
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -23,12 +23,13 @@
 // by the scale's bands. A tap on it opens the page of its city.
 //
 // `gui aqi` (or `gui aqi today Delhi`) opens a page: the gauge; on the US and Indian
-// scales the index hour by hour over the last 24 hours as bars in the bands' colors, worked out
-// from the same hourly readings; and a row per pollutant with its reading now and its own index as
-// a bar in its band's color (on the European scale the readings alone). With the nearest WAQI
-// station, the gauge and the station, its time and WAQI's credit. Its buttons pick another city
-// and fetch it again. It asks nothing more than `aqi` does. A typed command writes to the log:
-// `aqi today` writes what `aqi` does.
+// scales the index hour by hour over the last 24 hours as bars in the bands' colors, each named by
+// its hour, worked out from the same hourly readings; and a row per pollutant with its reading now
+// and its own index as a bar in its band's color (on the European scale the readings alone). With
+// the nearest WAQI station, the gauge and the station, its time and WAQI's credit, and a button to
+// the station's page. City picks another city, and Refresh (or a drag down) fetches it again. It
+// asks nothing more than `aqi` does. A typed command writes to the log: `aqi today` writes what
+// `aqi` does.
 //
 // Where the numbers come from:
 // - Without a token, or with scale in or eu: Open-Meteo's model (CAMS, on a grid tens of km wide),
@@ -214,17 +215,24 @@ if (!station) {
   }
 }
 
+// A time the services give in the place's own time ("2026-12-12T09:00", "2026-12-12 09:00:00"), as
+// seconds that fmt.clock writes as that same time of day; null for anything else.
+function wall(text) {
+  const m = String(text || "").match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime() / 1000 : null;
+}
+
 // The index rows ([name, figure]), the readings under them ([name, value, unit]) and lines of notes.
 const POLLUTANTS = { pm25: "PM2.5", pm10: "PM10", o3: "O₃", no2: "NO₂", so2: "SO₂", co: "CO" };
 let figures, readings, notes, url;
 if (station) {
   const credit = (station.attributions || []).map((a) => a.name);
   if (!credit.some((n) => /World Air Quality Index/.test(n))) credit.push("World Air Quality Index Project");
-  const at = (station.time.s || "").slice(11, 16);
+  const t = wall(station.time.s);
   figures = [["Latest", Math.round(station.aqi)]];
   readings = [];
   notes = [
-    `${(station.city.name || "Station").split(",")[0]}, ${Math.round(away)} km away, at ${at}`,
+    `${(station.city.name || "Station").split(",")[0]}, ${Math.round(away)} km away` + (t == null ? "" : `, at ${fmt.clock(t)}`),
     ...(POLLUTANTS[station.dominentpol] ? [`Main pollutant: ${POLLUTANTS[station.dominentpol]}`] : []),
     `Data: ${credit.join(", ")}`,
   ];
@@ -255,40 +263,41 @@ BANDS[scale].forEach(([, , color], i) => {
 const where = [place.name, place.country_code].filter(Boolean).join(", ");
 const name = `${scale.toUpperCase()} AQI`;
 
-// The page: the gauge; the index hour by hour (the US and Indian scales); a row per pollutant; or
-// with a station, its name, time and credit. Returns false where no page can open.
+// The page: the gauge; the index hour by hour (the US and Indian scales), each hour named by its
+// time; a row per pollutant; or with a station, its name, time and credit, and its page on
+// aqicn.org. Returns false where no page can open.
 function showPage() {
   const aqi = figures[0][1];
   const cards = [{
-    kind: "progress", size: "4x2", title: place.name, icon: "wind", style: "gauge", value: aqi, max: worst,
+    kind: "progress", size: "4x2", icon: "wind", style: "gauge", value: aqi, max: worst,
     unit: name, text: String(aqi), label: `${band(aqi)[0]}, ${figures[0][0].toLowerCase()}`, color: band(aqi)[1], zones,
   }];
   if (station) {
-    cards.push({ kind: "text", size: "4x2", text: notes.join("\n"), caption: "Nearest station" });
+    cards.push({ kind: "text", title: "Nearest station", text: notes.join("\n") });
   } else {
     const NAMES = { pm2_5: "PM2.5", pm10: "PM10", ozone: "O₃", carbon_monoxide: "CO", nitrogen_dioxide: "NO₂", sulphur_dioxide: "SO₂" };
     const table = TABLES[scale];
     if (table) {
       // Each hour's index as "last hour" works it out, from the readings up to that hour.
       const hours = (hourly.time || []).length || Math.max(0, ...Object.keys(NAMES).map((n) => (hourly[n] || []).length));
+      // Each bar is named by its hour, in the phone's clock form; without the hours' times, "Now"
+      // names the last one and the others go unnamed.
       const points = [];
-      let firstHour = null;
+      const labels = [];
       for (let i = 0; i < hours; i++) {
         const upTo = {};
         for (const n of Object.keys(NAMES)) upTo[n] = (hourly[n] || []).slice(0, i + 1);
         const v = figure(upTo, true);
         if (v == null) continue;
-        if (firstHour == null) firstHour = (hourly.time || [])[i];
+        const t = wall((hourly.time || [])[i]);
         points.push(v);
+        labels.push(t == null ? "" : fmt.clock(t));
       }
-      if (points.length >= 2) {
-        cards.push({
-          kind: "chart", size: "4x2", style: "bars", points, min: 0, zones,
-          value: String(Math.max(...points)), label: "Highest in 24 hours",
-          labels: [typeof firstHour === "string" ? firstHour.slice(11, 16) : "24 h ago", "Now"],
-          summary: `${name} each hour for the last ${points.length} hours: ${points.join(", ")}.`,
-        });
-      }
+      const chart = { kind: "chart", style: "bars", points, min: 0, zones, label: "Highest in 24 hours", empty: "Fewer than 2 hours of readings" };
+      if (points.length) chart.value = String(Math.max(...points));
+      if (labels.every(Boolean)) chart.labels = labels;
+      else if (points.length >= 2) chart.labels = ["24 h ago", "Now"];
+      cards.push(chart);
     }
     // A row per pollutant: its reading now and, on the US and Indian scales, its own index as a bar,
     // in its band's color, the highest first.
@@ -306,20 +315,20 @@ function showPage() {
     }
     rows.sort((a, b) => (b.sub ?? -1) - (a.sub ?? -1));
     rows.forEach((r) => delete r.sub);
-    if (rows.length) cards.push({ kind: "list", size: rows.length > 4 ? "4x4" : "4x2", items: rows });
-    cards.push({ kind: "text", size: "4x1", text: notes.join("\n") });
+    if (rows.length) cards.push({ kind: "list", title: "Pollutants", items: rows });
+    cards.push({ kind: "text", text: notes.join("\n") });
   }
+  const buttons = [{
+    label: "City", icon: "location_on", args: "today",
+    form: { title: "City", fields: [{ name: "city", kind: "text", label: "City", value: asked || undefined, hint: "Delhi", max: 80, optional: true }] },
+  }];
+  if (station) buttons.push({ label: "aqicn.org", url });
   return page.show({
     title: "Air quality",
     subtitle: `${where}, ${name}`,
     cards,
-    buttons: [
-      {
-        label: "City", icon: "location_on", args: "today",
-        form: { title: "City", fields: [{ name: "city", kind: "text", label: "City", value: asked || undefined, hint: "Delhi", max: 80, optional: true }] },
-      },
-      { label: "Refresh", icon: "refresh", args: `today ${asked}`.trim() },
-    ],
+    buttons,
+    refresh: { args: `today ${asked}`.trim() },
   });
 }
 if (paged && showPage()) return;
