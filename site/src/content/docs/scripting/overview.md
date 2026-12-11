@@ -839,7 +839,7 @@ with an `@secret` line, and you set the value on the phone:
 ```lua
 -- @secret OWM_KEY api.openweathermap.org Your OpenWeather API key
 local key = secrets.get("OWM_KEY")
-if not key then return "set OWM_KEY in the script's sheet" end
+if not key then return "set OWM_KEY in the plugin's sheet" end
 local r = http.get("https://api.openweathermap.org/data/2.5/weather?q=Tokyo&appid=" .. key)
 ```
 

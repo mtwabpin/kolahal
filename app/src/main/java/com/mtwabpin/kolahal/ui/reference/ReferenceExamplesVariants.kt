@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1704,7 +1704,7 @@ internal object ReferenceExamplesVariants {
             "toggles-2", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
             -- Each switch is a setting in the
-            -- script's store: a tap flips it.
+            -- plugin's store: a tap flips it.
             if event and event.name == "action" then
               store.set(
                 args[1],
@@ -1732,7 +1732,7 @@ internal object ReferenceExamplesVariants {
             """,
             js = """
             // Each switch is a setting in the
-            // script's store: a tap flips it.
+            // plugin's store: a tap flips it.
             if (event && event.name === "action") {
               store.set(
                 args[0],
@@ -1774,7 +1774,7 @@ internal object ReferenceExamplesVariants {
             "toggles-4", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
             -- Each switch is a setting in the
-            -- script's store: a tap flips it.
+            -- plugin's store: a tap flips it.
             if event and event.name == "action" then
               store.set(
                 args[1],
@@ -1804,7 +1804,7 @@ internal object ReferenceExamplesVariants {
             """,
             js = """
             // Each switch is a setting in the
-            // script's store: a tap flips it.
+            // plugin's store: a tap flips it.
             if (event && event.name === "action") {
               store.set(
                 args[0],
@@ -1849,7 +1849,7 @@ internal object ReferenceExamplesVariants {
             "toggles-icons", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
             -- Each switch is a setting in the
-            -- script's store: a tap flips it.
+            -- plugin's store: a tap flips it.
             if event and event.name == "action" then
               store.set(
                 args[1],
@@ -1879,7 +1879,7 @@ internal object ReferenceExamplesVariants {
             """,
             js = """
             // Each switch is a setting in the
-            // script's store: a tap flips it.
+            // plugin's store: a tap flips it.
             if (event && event.name === "action") {
               store.set(
                 args[0],
@@ -1923,7 +1923,7 @@ internal object ReferenceExamplesVariants {
             "toggles-values", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
             -- Each switch is a setting in the
-            -- script's store: a tap flips it.
+            -- plugin's store: a tap flips it.
             if event and event.name == "action" then
               store.set(
                 args[1],
@@ -1954,7 +1954,7 @@ internal object ReferenceExamplesVariants {
             """,
             js = """
             // Each switch is a setting in the
-            // script's store: a tap flips it.
+            // plugin's store: a tap flips it.
             if (event && event.name === "action") {
               store.set(
                 args[0],

@@ -2268,7 +2268,7 @@ needed.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- buttons: each one runs this script again with its own arguments
+-- buttons: each one runs this plugin again with its own arguments
 widget.show{
   kind = "buttons",
   items = {
@@ -2316,8 +2316,8 @@ widget.show{
   },
 }
 
--- toggles: the script changes the thing, then reports the new state
--- The script needs @uses dnd.
+-- toggles: the plugin changes the thing, then reports the new state
+-- The plugin needs @uses dnd.
 if event and event.name == "action"
     and args[1] == "dnd" then
   device.setDnd(
@@ -2337,9 +2337,9 @@ widget.show{
   },
 }
 
--- toggles: each switch with an icon, its state kept in the script's store
+-- toggles: each switch with an icon, its state kept in the plugin's store
 -- Each switch is a setting in the
--- script's store: a tap flips it.
+-- plugin's store: a tap flips it.
 if event and event.name == "action" then
   store.set(
     args[1],
@@ -2369,7 +2369,7 @@ widget.show{
 
 -- toggles: a value in place of On, here the heating's temperature
 -- Each switch is a setting in the
--- script's store: a tap flips it.
+-- plugin's store: a tap flips it.
 if event and event.name == "action" then
   store.set(
     args[1],
@@ -2462,7 +2462,7 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// buttons: each one runs this script again with its own arguments
+// buttons: each one runs this plugin again with its own arguments
 widget.show({
   kind: "buttons",
   items: [
@@ -2510,8 +2510,8 @@ widget.show({
   ],
 });
 
-// toggles: the script changes the thing, then reports the new state
-// The script needs @uses dnd.
+// toggles: the plugin changes the thing, then reports the new state
+// The plugin needs @uses dnd.
 if (event && event.name === "action"
     && args[0] === "dnd") {
   device.setDnd(
@@ -2532,9 +2532,9 @@ widget.show({
   ],
 });
 
-// toggles: each switch with an icon, its state kept in the script's store
+// toggles: each switch with an icon, its state kept in the plugin's store
 // Each switch is a setting in the
-// script's store: a tap flips it.
+// plugin's store: a tap flips it.
 if (event && event.name === "action") {
   store.set(
     args[0],
@@ -2565,7 +2565,7 @@ widget.show({
 
 // toggles: a value in place of On, here the heating's temperature
 // Each switch is a setting in the
-// script's store: a tap flips it.
+// plugin's store: a tap flips it.
 if (event && event.name === "action") {
   store.set(
     args[0],
@@ -3451,7 +3451,7 @@ A widget's options:
 -- @option day 2026-12-25 The day, as year-month-day
 -- @option what Christmas What it is
 
--- Each widget of this script has its own `day` and `what`.
+-- Each widget of this plugin has its own `day` and `what`.
 local y, m, d = options.day:match("(%d+)-(%d+)-(%d+)")
 widget.show{
   kind = "countdown",
@@ -3471,7 +3471,7 @@ store.set(key, tostring((tonumber(store.get(key)) or 0) + 1))
 // @option day 2026-12-25 The day, as year-month-day
 // @option what Christmas What it is
 
-// Each widget of this script has its own `day` and `what`.
+// Each widget of this plugin has its own `day` and `what`.
 const [y, m, d] = options.day.split("-").map(Number);
 widget.show({
   kind: "countdown",
@@ -4152,7 +4152,7 @@ returns the value itself. Until you set the value, it returns `nil` / `null`.
 ```lua
 -- @secret GH_TOKEN api.github.com A GitHub token with read access
 local token = secrets.get("GH_TOKEN")
-if not token then return "set GH_TOKEN in the script's sheet" end
+if not token then return "set GH_TOKEN in the plugin's sheet" end
 local r = http.get("https://api.github.com/notifications", { Authorization = "Bearer " .. token })
 ```
 </TabItem>
@@ -4160,7 +4160,7 @@ local r = http.get("https://api.github.com/notifications", { Authorization = "Be
 ```js
 // @secret GH_TOKEN api.github.com A GitHub token with read access
 const token = secrets.get("GH_TOKEN");
-if (!token) return "set GH_TOKEN in the script's sheet";
+if (!token) return "set GH_TOKEN in the plugin's sheet";
 const r = await http.get("https://api.github.com/notifications", { Authorization: "Bearer " + token });
 ```
 </TabItem>
@@ -4192,7 +4192,7 @@ Needs `@uses clipboard` ([what a plugin may use](/scripting/overview/#what-a-plu
 
 ```lua
 -- @uses clipboard
-clipboard.set("copied by a script")
+clipboard.set("copied by a plugin")
 ```
 
 ### device.battery()
@@ -4412,7 +4412,7 @@ This widget lists your open todos. A tap on a row ticks its todo.
 -- @uses todos
 -- @widget list
 
--- A tap on a row runs the script again, with the row's args.
+-- A tap on a row runs the plugin again, with the row's args.
 if event and event.name == "action" and args[1] == "tick" then
   todos.setDone(args[2], true)
 end
@@ -4432,7 +4432,7 @@ widget.show{ kind = "list", items = rows, empty = "Nothing open" }
 // @uses todos
 // @widget list
 
-// A tap on a row runs the script again, with the row's args.
+// A tap on a row runs the plugin again, with the row's args.
 if (event && event.name === "action" && args[0] === "tick") {
   todos.setDone(args[1], true);
 }

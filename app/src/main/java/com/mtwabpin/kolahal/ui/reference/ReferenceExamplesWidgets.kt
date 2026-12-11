@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-11 Fri 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -298,7 +298,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "toggles", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
-            -- The script needs @uses dnd.
+            -- The plugin needs @uses dnd.
             if event and event.name == "action"
                 and args[1] == "dnd" then
               device.setDnd(
@@ -319,7 +319,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
-            // The script needs @uses dnd.
+            // The plugin needs @uses dnd.
             if (event && event.name === "action"
                 && args[0] === "dnd") {
               device.setDnd(
