@@ -85,7 +85,7 @@ object ApiDocs {
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
-                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are; a card's own title names it, and one without has no name. " +
+                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are; a card's own title names it, and one without has no name; a row's title takes up to two lines. " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
                 "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
 

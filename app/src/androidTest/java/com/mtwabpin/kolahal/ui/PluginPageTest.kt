@@ -3,6 +3,7 @@
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -17,7 +18,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -384,6 +387,38 @@ class PluginPageTest {
             }
             inCard(1, "Weeks").onFirst().assertIsDisplayed()
             inCard(1, "4").onFirst().assertIsDisplayed()
+        }
+    }
+
+    /**
+     * On a page a row's title too long for one line takes two, beside its trailing text, and shows
+     * whole: no "…", where a widget's row keeps one line.
+     */
+    @Test
+    fun aLongRowTitleShowsWhole() {
+        val title = "Show HN: A terminal launcher for Android that runs Lua plugins"
+        script(
+            "pplong",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Stories", cards = { { kind = "list", items = {
+              { title = "$title", detail = "312 points", trailing = "4 h", tap = { args = "open" } },
+            } } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui pplong")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            val layouts = ArrayList<TextLayoutResult>()
+            compose.onNodeWithText(title, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("the title takes two lines", 2, layout.lineCount)
+            assertFalse("the title ends in …", layout.isLineEllipsized(1))
+            assertFalse("the title is cut", layout.hasVisualOverflow)
         }
     }
 

@@ -233,9 +233,9 @@ private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean): Int {
 
 /**
  * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]); on a plugin's page
- * ([LocalOnPage]), every row, each at its own height. With [fill], rows that all fit share the box's
- * height, but not on a page. [role] is the card's color, for the
- * bars of rows with a range. The card's [badge] is on the first row ([ListRow]). With [pictures]
+ * ([LocalOnPage]), every row, each as tall as its title's one or two lines ([pageRows]). With
+ * [fill], rows that all fit share the box's height, but not on a page. [role] is the card's color,
+ * for the bars of rows with a range. The card's [badge] is on the first row ([ListRow]). With [pictures]
  * (a large box's), rows with an `image` have it at their start in that shape, as big as the rows'
  * height lets it be ([RowPictures.plainDp]).
  */
@@ -268,6 +268,8 @@ private fun RowList(
         val picture = pictures?.takeIf { rows.any { it.image != null } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
+        // On a page a title may take two lines, and its row grows with them ([pageRows]).
+        val paged = if (all) pageRows(rows, maxWidth.value.toInt(), details, rowDp, picture?.side?.value?.toInt()) else null
         // Each row by its words, so rows that come, go or move slide to their places.
         val keys = rowKeys(rows.map { it.title })
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
@@ -276,7 +278,7 @@ private fun RowList(
                     MovingRow() {
                         ListRow(
                             row,
-                            rowHeight,
+                            paged?.get(i)?.heightDp?.dp ?: rowHeight,
                             details,
                             segmentShape(i, shown),
                             onTap,
@@ -284,7 +286,8 @@ private fun RowList(
                             ends,
                             role,
                             badge.takeIf { i == 0 },
-                            picture
+                            picture,
+                            titleLines = paged?.get(i)?.lines ?: 1,
                         )
                     }
                 }
@@ -346,8 +349,11 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val named = base.title != null || base.badge != null || base.button != null
     val nameDp = if (named) maxOf(label + 2, if (base.button != null) 40 else 0) else 0
     val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
-    val rowDp = listRowDp(items, listDetails(items, innerDp.toFloat()))
-    val rows = rowsDp(List(items.size) { rowDp })
+    val details = listDetails(items, innerDp.toFloat())
+    val rowDp = listRowDp(items, details)
+    // The rows' pictures, as [RowList] sizes them at the rows' height.
+    val pictureDp = if (items.any { it.image != null }) RowPictures.plainDp(rowDp.toFloat(), innerDp.toFloat()) else null
+    val rows = rowsDp(pageRows(items, innerDp, details, rowDp, pictureDp).map { it.heightDp })
     val content = when {
         lead == null && items.isEmpty() -> nameDp + emptyDp
         lead == null -> (if (named) nameDp + 8 else 0) + rows
@@ -360,6 +366,73 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
 
 /** How tall rows of the heights [rowDps] are in a list, in dp, with [ROW_GAP_DP] between two. Pure. */
 internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
+
+/** A row of a list on a plugin's page ([pageRows]): its title's [lines], one or two, and its height. */
+@Immutable
+internal data class PageRow(val lines: Int, val heightDp: Int)
+
+/** The most lines a row's title takes on a plugin's page ([pageRows]). On the widgets page it takes one. */
+internal const val PAGE_TITLE_LINES = 2
+
+/** The room over and under a row's lines where its title takes two, in dp: what a 44 dp row with a second line has. */
+private const val ROW_LINES_PAD_DP = 4
+
+/** What a row's checkbox takes at its start, with its sides, in dp ([RowCheck]). */
+private const val CHECK_DP = 34f
+
+/**
+ * The height of a row on a plugin's page, in dp: [rowDp], the list's own row height, where its title
+ * takes one line; with [lines] more, as tall as the title ([titleDp]) and its second line ([detailDp],
+ * 0 for none) with [ROW_LINES_PAD_DP] over and under them, when that is taller. Pure.
+ */
+internal fun pageRowDp(rowDp: Int, lines: Int, titleDp: Int, detailDp: Int): Int =
+    if (lines <= 1) rowDp else maxOf(rowDp, titleDp + detailDp + 2 * ROW_LINES_PAD_DP)
+
+/**
+ * The lines and the height of each of [rows] on a plugin's page, in a list [widthDp] wide whose rows
+ * are [rowDp] tall ([listRowDp]): [RowList] draws them so, and [pageListDp] counts them so.
+ * - A title takes a second line where one is too short, and a third is cut with "…"
+ *   ([PAGE_TITLE_LINES]). Its row is as tall as its lines ([pageRowDp]).
+ * - A title has the room [ListRow] leaves it: the row less its ends, its checkbox, its picture
+ *   ([pictureDp], where the list has pictures), icon or dot, and its trailing text, which gives the
+ *   title up to half the row where both don't fit ([trailingShare]).
+ * - A list with a range keeps its titles on one line: its bars share one column.
+ * Measured at the phone's font size, with the styles the rows draw ([widgetText]).
+ */
+@Composable
+private fun pageRows(rows: List<WidgetSpec.Row>, widthDp: Int, details: Boolean, rowDp: Int, pictureDp: Int?): List<PageRow> {
+    val type = MaterialTheme.typography
+    val titleStyle = type.bodyMedium
+    val trailingStyle = type.labelLarge
+    val detailDp = linesDp(type.bodySmall)
+    val iconDp = iconWidth(rows, type.titleMedium).value
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(rows, widthDp, details, rowDp, pictureDp, titleStyle, trailingStyle, detailDp, iconDp, measurer, density) {
+        if (rows.any { it.range != null }) return@remember rows.map { PageRow(1, rowDp) }
+        fun dpOf(px: Int): Float = with(density) { px.toDp().value }
+        fun oneLine(text: AnnotatedString, style: TextStyle): Float =
+            dpOf(measurer.measure(text, style, softWrap = false, maxLines = 1).size.width)
+        rows.map { row ->
+            val title = widgetText(row.title)
+            val mark = when {
+                pictureDp != null && row.image != null -> (pictureDp + RowPictures.GAP_DP).toFloat()
+                row.icon != null -> iconDp + 10f
+                row.done == null && row.color != null -> 18f
+                else -> 0f
+            }
+            val room = widthDp - (if (row.done != null) CHECK_DP else ROW_PAD.value) - ROW_PAD.value - mark
+            // The trailing text with the 8 dp before it, as wide as it is where it fits ([trailingShare]).
+            val trailing = row.trailing?.let { oneLine(widgetText(it), trailingStyle) + 8f } ?: 0f
+            val taken = if (trailing <= room) trailing else room - minOf(oneLine(title, titleStyle), room / 2f)
+            val width = with(density) { (room - taken).dp.toPx() }.toInt().coerceAtLeast(0)
+            val fit = measurer.measure(title, titleStyle, maxLines = PAGE_TITLE_LINES, constraints = Constraints(maxWidth = width))
+            val lines = fit.lineCount.coerceIn(1, PAGE_TITLE_LINES)
+            val titleDp = ceil(dpOf(fit.size.height)).toInt()
+            PageRow(lines, pageRowDp(rowDp, lines, titleDp, if (details && row.detail != null) detailDp else 0))
+        }
+    }
+}
 
 /**
  * How tall [text] is in [style] in a column [widthDp] wide, on [maxLines] at most, in whole dp
@@ -423,6 +496,9 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  *
  * With [picture], a row with an `image` has it in its icon's place, after its checkbox: its icon or
  * its color's dot is left out. It gives way to the bar as an icon does.
+ *
+ * Its title takes up to [titleLines] lines, the last cut with "…": two on a plugin's page where one
+ * is too short ([pageRows]), else one.
  */
 @Composable
 private fun ListRow(
@@ -435,7 +511,8 @@ private fun ListRow(
     ends: Dp,
     role: Color,
     badge: String? = null,
-    picture: RowPictureAt? = null
+    picture: RowPictureAt? = null,
+    titleLines: Int = 1,
 ) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
@@ -497,7 +574,7 @@ private fun ListRow(
                     cardText(row.title),
                     style = type.bodyMedium,
                     color = scheme.onSurface,
-                    maxLines = 1,
+                    maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (details) row.detail?.let {

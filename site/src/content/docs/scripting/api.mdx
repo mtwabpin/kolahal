@@ -1478,7 +1478,7 @@ Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, me
 
 | Field | Value | What it is |
 | --- | --- | --- |
-| `title` | text, up to 80 | The row's text. |
+| `title` | text, up to 80 | The row's text, on one line. On a [page](#pages) it takes two where one is too short, except in a list with a `range`. |
 | `detail` | text, up to 120 | A second line. |
 | `trailing` | text, up to 24 | A short text at the row's end: a price, a count. |
 | `icon` | an icon name, or text up to 4 | An [icon](#icons), an emoji or a letter in front, in the row's color. |
@@ -3910,7 +3910,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   60 rows, not 12, and shows every one: its card is as tall as its rows, whatever its `size`, and the
   page scrolls. An empty list is as tall as its `empty` words. A card's own `title` names it, such as
   "Weeks" over a list, with its `badge` beside it, such as how many rows it has. A card without a
-  title has no name there: the page's title is in its top bar already.
+  title has no name there: the page's title is in its top bar already. A row's `title` takes a second
+  line where one is too short, except in a list with a `range`, whose bars share a column.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

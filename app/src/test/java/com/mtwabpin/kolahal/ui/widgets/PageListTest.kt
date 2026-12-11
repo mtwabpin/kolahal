@@ -24,6 +24,18 @@ class PageListTest {
     }
 
     @Test
+    fun aRowWhoseTitleTakesTwoLinesIsAsTallAsThem() {
+        // One line: the list's own row height.
+        assertEquals(44, pageRowDp(44, 1, 20, 16))
+        // Two lines of 20 dp and a second line of 16, with 4 dp over and under them.
+        assertEquals(64, pageRowDp(44, 2, 40, 16))
+        // Two lines and no second line, in a list of plain rows.
+        assertEquals(48, pageRowDp(32, 2, 40, 0))
+        // Never less than the list's own row height, as with a large font.
+        assertEquals(60, pageRowDp(60, 2, 40, 0))
+    }
+
+    @Test
     fun aListOnAPageIsLaidOutLargeAtAnyHeight() {
         // WidgetCard lays a page's list out at this height or more: the large layout, at a page's widths.
         assertEquals(WidgetSizes.Box.LARGE, WidgetSizes.box(296, LARGE_LAYOUT_DP))
