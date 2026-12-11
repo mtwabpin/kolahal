@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 01:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,8 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The places of a plugin page's row of buttons ([PageRow]): the page's own, with previous and next at the ends. */
-class PageRowTest {
+/** The places of a plugin page's row of buttons ([PageButtonRow]): the page's own, with previous and next at the ends. */
+class PageButtonRowTest {
     private val set = WidgetSpec.Button("Set a day", WidgetTap(args = "set", label = "Set a day"), icon = "edit_calendar")
     private val november = PageTurn("November", "month 2026-11")
     private val january = PageTurn("January", "month 2027-01")
@@ -18,14 +18,14 @@ class PageRowTest {
     /** Without previous or next the row is the page's buttons, as they were given. */
     @Test
     fun withoutTurnsTheRowIsThePagesButtons() {
-        assertEquals(listOf(PageSlot("Set a day", "edit_calendar", set.tap)), PageRow.slots(listOf(set), null, null))
-        assertEquals(emptyList<PageSlot>(), PageRow.slots(emptyList(), null, null))
+        assertEquals(listOf(PageSlot("Set a day", "edit_calendar", set.tap)), PageButtonRow.slots(listOf(set), null, null))
+        assertEquals(emptyList<PageSlot>(), PageButtonRow.slots(emptyList(), null, null))
     }
 
     /** Previous is first and next last, each with its arrow; the page's own button stays between them. */
     @Test
     fun previousAndNextAreAtTheEnds() {
-        val slots = PageRow.slots(listOf(set), november, january)
+        val slots = PageButtonRow.slots(listOf(set), november, january)
         assertEquals(listOf("November", "Set a day", "January"), slots.map { it.label })
         assertEquals(listOf("chevron_left", "edit_calendar", "chevron_right"), slots.map { it.icon })
         assertEquals(WidgetTap(args = "month 2026-11", label = "November"), slots.first().tap)
@@ -40,7 +40,7 @@ class PageRowTest {
         val github = WidgetSpec.Button("Open on GitHub", WidgetTap(url = "https://github.com", label = "Open on GitHub"), icon = "star")
         assertEquals(
             listOf(PageSlot("Open on GitHub", null, github.tap, link = true), PageSlot("Set a day", "edit_calendar", set.tap)),
-            PageRow.slots(listOf(github, set), null, null),
+            PageButtonRow.slots(listOf(github, set), null, null),
         )
     }
 
@@ -50,10 +50,10 @@ class PageRowTest {
      */
     @Test
     fun atAnEndTheSideKeepsItsPlaceDisabled() {
-        val last = PageRow.slots(listOf(set), november, null)
+        val last = PageButtonRow.slots(listOf(set), november, null)
         assertEquals(3, last.size)
         assertEquals(PageSlot(null, "chevron_right", null, PageSlot.Turn.NEXT), last.last())
-        val first = PageRow.slots(emptyList(), null, january)
+        val first = PageButtonRow.slots(emptyList(), null, january)
         assertEquals(listOf(PageSlot(null, "chevron_left", null, PageSlot.Turn.PREVIOUS)), first.dropLast(1))
         assertEquals("January", first.last().label)
     }

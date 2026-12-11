@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:32]
+// LAST_UPDATED: [2026-12-12 Sat 01:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -152,7 +152,7 @@ internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
  *   one width; three take the smaller size, each icon over its label ([PageButtons]). One with a
  *   form opens its sheet over the page ([FormHost]); one with a link opens it, with the mark for a
- *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageRow]), and
+ *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageButtonRow]), and
  *   a sideways swipe over the page does the same ([tabSwipes]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
@@ -570,7 +570,7 @@ internal data class PageSlot(
 }
 
 /** The places of a page's row of buttons ([PageSlot]). Pure. */
-internal object PageRow {
+internal object PageButtonRow {
     /**
      * The page's [buttons] in order. With a [previous] or a [next], previous is first and next last,
      * each in its place also where the page has none, so the page's own button never moves under the
@@ -590,7 +590,7 @@ internal object PageRow {
 
 /**
  * The page's [buttons] in one row at the bottom, with its [previous] at the start and its [next] at the
- * end when it has either ([PageRow.slots]): one tonal button each, of one width and one height, with
+ * end when it has either ([PageButtonRow.slots]): one tonal button each, of one width and one height, with
  * its icon when it has one. A label takes two lines when one is too short, and ends in "…" past them.
  * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
  * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
@@ -609,7 +609,7 @@ internal fun PageButtons(
     onTap: (WidgetTap) -> Unit,
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val slots = PageRow.slots(buttons, previous, next)
+    val slots = PageButtonRow.slots(buttons, previous, next)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         // New buttons from a run cross-fade with the ones before.
         AnimatedContent(slots, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
