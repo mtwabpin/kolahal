@@ -3,13 +3,14 @@
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.10
+// @version 1.11
 // @command
-// @usage [<city>]
+// @usage [<city>|today [<city>]]
 // @widget progress 2x1
+// @page today
 // @at 08:00
 // @tags weather, air, health
-// @requires 0.5.17
+// @requires 0.5.38
 // @option city "" The city when you type none
 // @option scale us|in|eu The index: us (US EPA), in (India's CPCB) or eu (European)
 // @secret WAQI_TOKEN api.waqi.info Optional: your free token from aqicn.org/data-platform/token, for the nearest station's reading
@@ -19,7 +20,15 @@
 // aqi city Tokyo`); `script set aqi scale in` for India's index. On a timer (no arguments) it keeps
 // the latest figure as its status line: pin it (`script pin aqi`) to see it at the top of home.
 // Its widget, once you placed it on the widgets page, shows that figure on a gauge, its arc colored
-// by the scale's bands.
+// by the scale's bands. A tap on it opens the page of its city.
+//
+// `aqi today` (or `aqi today Delhi`, or `gui aqi`) opens a page: the gauge; on the US and Indian
+// scales the index hour by hour over the last 24 hours as bars in the bands' colors, worked out
+// from the same hourly readings; and a row per pollutant with its reading now and its own index as
+// a bar in its band's color (on the European scale the readings alone). With the nearest WAQI
+// station, the gauge and the station, its time and WAQI's credit. Its buttons pick another city
+// and fetch it again. It asks nothing more than `aqi` does. Pages are in Lab (Plugin pages on
+// Settings' Lab page); without them, and typed in the TTY style, `aqi today` writes what `aqi` does.
 //
 // Where the numbers come from:
 // - Without a token, or with scale in or eu: Open-Meteo's model (CAMS, on a grid tens of km wide),
@@ -44,8 +53,10 @@ const further = !!event && !!event.instance;
 
 // A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
+// In the page's City form it is said under the field, so the sheet stays.
 const fail = (what, why) => {
   if (quiet) throw new Error(`${what}: ${why}`);
+  if (event && event.values) return form.error(why, "city");
   return show(fmt.color("bad", what), why);
 };
 
@@ -57,14 +68,21 @@ if (setDefault) {
   return log(fmt.color("muted", `The default city is an option now: plugin set aqi city ${setDefault[1].trim()}`));
 }
 
+// aqi today [<city>]: the page. Its City form gives the city in event.values.
+const words = line.match(/^(\S+)\s*(.*)$/);
+const paged = !!words && words[1].toLowerCase() === "today";
+const values = event && event.values;
+const asked = paged ? String((values && values.city) || words[2] || "").trim() : line;
+
 // A city saved with --default still counts until the option is set.
-const city = line || (options.city || "").trim() || store.get("city");
+const city = asked || (options.city || "").trim() || store.get("city");
 if (!city && quiet) throw new Error("No city yet: plugin set aqi city <city>");
 if (!city) return log(fmt.color("muted", "No city yet: aqi <city>, or plugin set aqi city <city> to keep one"));
 
 // From Kolahal 0.4.16: "Fetching…" at once, which turns into the answer in place (log returns the
 // line). An older Kolahal has no fmt.bar, and logs the answer when it comes, as before.
-const pending = !quiet && typeof fmt.bar === "function" ? log(fmt.color("muted", `Fetching the air quality for ${city}…`)) : null;
+// The page's run has no such line: the page shows the answer, or the log gets it whole.
+const pending = !quiet && !paged && typeof fmt.bar === "function" ? log(fmt.color("muted", `Fetching the air quality for ${city}…`)) : null;
 function show(...a) {
   if (quiet) return undefined;
   return pending ? pending.set(...a) : log(...a);
@@ -229,17 +247,92 @@ if (station) {
   url = `https://open-meteo.com/en/docs/air-quality-api#latitude=${place.latitude}&longitude=${place.longitude}`;
 }
 
+// The gauge's zones: one for each colour of the scale's bands, from 0 good, then warn, then bad.
+const worst = BANDS[scale][BANDS[scale].length - 2][0];
+const zones = [];
+BANDS[scale].forEach(([, , colour], i) => {
+  if (!zones.length || zones[zones.length - 1].color !== colour) zones.push({ from: i ? BANDS[scale][i - 1][0] + 1 : 0, color: colour });
+});
+const where = [place.name, place.country_code].filter(Boolean).join(", ");
+const name = `${scale.toUpperCase()} AQI`;
+
+// The page: the gauge; the index hour by hour (the US and Indian scales); a row per pollutant; or
+// with a station, its name, time and credit. Returns false where no page can open.
+function showPage() {
+  const aqi = figures[0][1];
+  const cards = [{
+    kind: "progress", size: "4x2", title: place.name, icon: "wind", style: "gauge", value: aqi, max: worst,
+    unit: name, text: String(aqi), label: `${band(aqi)[0]}, ${figures[0][0].toLowerCase()}`, color: band(aqi)[1], zones,
+  }];
+  if (station) {
+    cards.push({ kind: "text", size: "4x2", text: notes.join("\n"), caption: "Nearest station" });
+  } else {
+    const NAMES = { pm2_5: "PM2.5", pm10: "PM10", ozone: "O₃", carbon_monoxide: "CO", nitrogen_dioxide: "NO₂", sulphur_dioxide: "SO₂" };
+    const table = TABLES[scale];
+    if (table) {
+      // Each hour's index as "last hour" works it out, from the readings up to that hour.
+      const hours = (hourly.time || []).length || Math.max(0, ...Object.keys(NAMES).map((n) => (hourly[n] || []).length));
+      const points = [];
+      let firstHour = null;
+      for (let i = 0; i < hours; i++) {
+        const upTo = {};
+        for (const n of Object.keys(NAMES)) upTo[n] = (hourly[n] || []).slice(0, i + 1);
+        const v = figure(upTo, true);
+        if (v == null) continue;
+        if (firstHour == null) firstHour = (hourly.time || [])[i];
+        points.push(v);
+      }
+      if (points.length >= 2) {
+        cards.push({
+          kind: "chart", size: "4x2", style: "bars", points, min: 0, zones,
+          value: String(Math.max(...points)), label: "Highest in 24 hours",
+          labels: [typeof firstHour === "string" ? firstHour.slice(11, 16) : "24 h ago", "Now"],
+          summary: `${name} each hour for the last ${points.length} hours: ${points.join(", ")}.`,
+        });
+      }
+    }
+    // A row per pollutant: its reading now and, on the US and Indian scales, its own index as a bar,
+    // in its band's colour, the highest first.
+    const rows = [];
+    for (const [key, label] of Object.entries(NAMES)) {
+      const c = (hourly[key] || []).slice(-1)[0];
+      if (c == null) continue;
+      const row = { title: label, trailing: `${Math.round(c)} µg/m³` };
+      const t = table && table.rows.find(([n]) => n === key);
+      if (t) {
+        const sub = Math.round(subIndex(c / t[2], t[3], t[4], table.tops));
+        Object.assign(row, { detail: `${sub}, ${band(sub)[0].toLowerCase()}`, color: band(sub)[1], range: { low: 0, high: sub }, sub });
+      }
+      rows.push(row);
+    }
+    rows.sort((a, b) => (b.sub ?? -1) - (a.sub ?? -1));
+    rows.forEach((r) => delete r.sub);
+    if (rows.length) cards.push({ kind: "list", size: rows.length > 4 ? "4x4" : "4x2", items: rows });
+    cards.push({ kind: "text", size: "4x1", text: notes.join("\n") });
+  }
+  return page.show({
+    title: "Air quality",
+    subtitle: `${where}, ${name}`,
+    cards,
+    buttons: [
+      {
+        label: "City", icon: "location_on", args: "today",
+        form: { title: "City", fields: [{ name: "city", kind: "text", label: "City", value: asked || undefined, hint: "Delhi", max: 80, optional: true }] },
+      },
+      { label: "Refresh", icon: "refresh", args: `today ${asked}`.trim() },
+    ],
+  });
+}
+if (paged && showPage()) return;
+
 // The place and scale are the title; the figures and readings under it, each figure in the colour
 // of its band. From Kolahal 0.4.16 a table (fmt.table); before, a column padded so the numbers line
 // up (mono keeps the terminal font for that).
 const newer = typeof fmt.table === "function";
-const name = `${scale.toUpperCase()} AQI`;
 const rows = [...figures.map(([n, v]) => [n, String(v), band(v)[0]]), ...readings];
 const tint = (i, text) => (i < figures.length ? fmt.color(band(figures[i][1])[1], text) : text);
-const where = [place.name, place.country_code].filter(Boolean).join(", ");
 // From Kolahal 0.4.16 a bar too: the first figure on the scale, up to the top of its second-worst
 // band (300 US, 400 India, 100 Europe), in its band's colour.
-const worst = BANDS[scale][BANDS[scale].length - 2][0];
 const bar = typeof fmt.bar === "function" ? fmt.bar(figures[0][1], { max: worst, color: band(figures[0][1])[1] }) : "";
 if (typeof fmt.stats === "function") {
   // From Kolahal 0.5.0, big numbers: the first figure large, in its band's colour, with the band and
@@ -267,7 +360,7 @@ if (typeof fmt.stats === "function") {
 }
 
 // Once, without a token: how to get the nearest station's reading instead of the model's.
-if (!quiet && !token && scale === "us" && !store.get("tokenHint")) {
+if (!quiet && !paged && !token && scale === "us" && !store.get("tokenHint")) {
   store.set("tokenHint", "1");
   log(fmt.color("muted", "For the nearest station's reading: a free token from aqicn.org, then plugin secret aqi WAQI_TOKEN"),
     { url: "https://aqicn.org/data-platform/token/" });
@@ -284,13 +377,8 @@ if (!line && !further) status(text, newer ? { progress: Math.min(1, aqi / GOOD_T
 
 // Its widget, in the same runs: the figure on a gauge, with the band's name in its colour and the
 // scale as its unit. The arc runs to the top of the scale's second-worst band, as the bar in the log
-// does, in a zone for each colour of the scale's bands: from 0 good, then warn, then bad. A tap runs
-// aqi again and turns home to the log, for the readings.
+// does, in the zones above. A tap opens the page of the card's city.
 if (typeof widget !== "undefined" && !line) {
-  const zones = [];
-  BANDS[scale].forEach(([, , colour], i) => {
-    if (!zones.length || zones[zones.length - 1].color !== colour) zones.push({ from: i ? BANDS[scale][i - 1][0] + 1 : 0, color: colour });
-  });
   widget.show({
     title: place.name,
     icon: "wind",
@@ -302,6 +390,6 @@ if (typeof widget !== "undefined" && !line) {
     label: band(aqi)[0],
     color: band(aqi)[1],
     zones,
-    tap: { args: "", page: "log" },
+    tap: { args: `today ${(options.city || "").trim()}`.trim(), page: "plugin", label: "Open the last 24 hours" },
   });
 }
