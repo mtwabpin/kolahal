@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -271,7 +270,8 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
-                        itemsIndexed(session.items, key = { i, _ -> "item$i" }) { i, item ->
+                        // A new question, answer or note fades in at the end.
+                        animatedItemsIndexed(session.items, key = { i, _ -> "item$i" }) { i, item ->
                             val retry = if (session.canRetry(i)) { { session.retry(askWith(), i) } } else null
                             // An answer's text or surface says, to a screen reader, whose answer it is.
                             val from = if (item is Item.Written || item is Item.Drawn) session.answerFrom(i)?.name else null
@@ -288,17 +288,20 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                             }
                         }
                         item(key = "end") {
-                            if (session.busy) Column(
-                                Modifier.fillMaxWidth().testTag("assistant-busy"),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                LoadingIndicator()
-                                Text(
-                                    "Waiting for ${session.waitingFor}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            // The wait opens and fades in under the question, and closes as the answer comes.
+                            androidx.compose.animation.AnimatedVisibility(visible = session.busy, enter = openIn(), exit = closeOut(), label = "waiting") {
+                                Column(
+                                    Modifier.fillMaxWidth().testTag("assistant-busy"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    LoadingIndicator()
+                                    Text(
+                                        "Waiting for ${session.waitingFor}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -310,12 +313,20 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         },
                     )
                     val more by remember(list) { derivedStateOf { list.canScrollForward } }
-                    if (more) SmallExtendedFloatingActionButton(
-                        onClick = { scope.launch { toEnd() } },
-                        text = { Text("Scroll to the end") },
-                        icon = { Icon(painterResource(R.drawable.ic_arrow_down), "Scroll to the end") },
+                    // Grows in and shrinks away, as Material's floating buttons show and hide.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = more,
+                        enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        label = "scroll to the end",
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                    )
+                    ) {
+                        SmallExtendedFloatingActionButton(
+                            onClick = { scope.launch { toEnd() } },
+                            text = { Text("Scroll to the end") },
+                            icon = { Icon(painterResource(R.drawable.ic_arrow_down), "Scroll to the end") },
+                        )
+                    }
                 }
                 // Without a key, the key card is the next step: Ask waits for it.
                 AskBar(busy = session.busy, keyed = hasKey != false, onStop = session::stop, onFocus = { typing = it }) { session.ask(askWith(), it) }
@@ -658,8 +669,11 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
             maxLines = 4,
             modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
         )
-        if (busy) Button(shapes = ButtonDefaults.shapes(), onClick = onStop, modifier = Modifier.testTag("assistant-stop")) { Text("Stop") }
-        else Button(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = { ask() }, modifier = Modifier.testTag("assistant-send")) { Text("Ask") }
+        // Ask and Stop cross-fade in one place.
+        AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->
+            if (waiting) Button(shapes = ButtonDefaults.shapes(), onClick = onStop, modifier = Modifier.testTag("assistant-stop")) { Text("Stop") }
+            else Button(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = { ask() }, modifier = Modifier.testTag("assistant-send")) { Text("Ask") }
+        }
     }
 }
 
