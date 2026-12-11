@@ -1,9 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -444,12 +449,20 @@ private fun TapRow(
                     }
                 }
                 ChoiceLine(HeaderModuleWords.tapLine(module, command), key)
-                if (command) {
-                    Spacer(Modifier.height(10.dp))
-                    OptionField(vm, key, version, HeaderModuleWords.COMMAND_HINT, Modifier.focusRequester(focus))
-                    if (focusField) LaunchedEffect(Unit) {
-                        focusField = false
-                        runCatching { focus.requestFocus() }
+                // The command's field opens under the choice, and closes when the default is chosen again.
+                val motion = MaterialTheme.motionScheme
+                AnimatedVisibility(
+                    command,
+                    enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                    exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+                ) {
+                    Column {
+                        Spacer(Modifier.height(10.dp))
+                        OptionField(vm, key, version, HeaderModuleWords.COMMAND_HINT, Modifier.focusRequester(focus))
+                        if (focusField) LaunchedEffect(Unit) {
+                            focusField = false
+                            runCatching { focus.requestFocus() }
+                        }
                     }
                 }
             }
