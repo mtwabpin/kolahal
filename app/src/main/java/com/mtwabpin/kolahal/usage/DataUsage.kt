@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 01:59]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
@@ -26,8 +26,11 @@ class DataUsage(context: Context) {
     /** The phone's totals, in bytes, and each app's. [mobile] is null when Android doesn't tell. */
     data class Summary(val mobile: Long?, val wifi: Long, val apps: List<App>)
 
-    /** The data used in [from, until), biggest app first. */
-    fun between(from: Long, until: Long): Summary {
+    /**
+     * The phone's totals in [from, until), without each app's: two of Android's queries, where
+     * [between] makes four. [Summary.apps] is empty.
+     */
+    fun totals(from: Long, until: Long): Summary {
         @Suppress("DEPRECATION") // the network types are what this API takes
         val mobileType = ConnectivityManager.TYPE_MOBILE
 
@@ -36,7 +39,19 @@ class DataUsage(context: Context) {
         // Android 9 tells the mobile data only with the SIM's subscriber id: unknown, not 0.
         val mobile =
             if (android.os.Build.VERSION.SDK_INT < 29) null else device(mobileType, from, until)
-        val wifi = device(wifiType, from, until) ?: 0L
+        return Summary(mobile, device(wifiType, from, until) ?: 0L, emptyList())
+    }
+
+    /** The data used in [from, until), biggest app first. */
+    fun between(from: Long, until: Long): Summary {
+        @Suppress("DEPRECATION") // the network types are what this API takes
+        val mobileType = ConnectivityManager.TYPE_MOBILE
+
+        @Suppress("DEPRECATION")
+        val wifiType = ConnectivityManager.TYPE_WIFI
+        val phone = totals(from, until)
+        val mobile = phone.mobile
+        val wifi = phone.wifi
         val byUid = HashMap<Int, LongArray>()
         if (mobile != null) perApp(
             mobileType,

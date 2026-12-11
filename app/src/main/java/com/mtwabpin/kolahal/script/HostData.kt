@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -244,7 +244,7 @@ internal class HostData(
         }
         if (!usageReady("usage.data")) return null
         if (!month) {
-            val s = com.mtwabpin.kolahal.usage.DataUsage(context).between(from!!, now)
+            val s = com.mtwabpin.kolahal.usage.DataUsage(context).totals(from!!, now)
             return mapOf("mobile" to s.mobile, "wifi" to s.wifi)
         }
         val today = java.time.LocalDate.now(zone)
@@ -255,7 +255,7 @@ internal class HostData(
                 com.mtwabpin.kolahal.data.Keys.DATA_START_DAY
             )
         )
-        val s = com.mtwabpin.kolahal.usage.DataUsage(context).between(cycle.startMs(zone), now)
+        val s = com.mtwabpin.kolahal.usage.DataUsage(context).totals(cycle.startMs(zone), now)
         val plan = com.mtwabpin.kolahal.usage.DataCycle.planBytes(
             com.mtwabpin.kolahal.data.SharedSettings.get(
                 context,
