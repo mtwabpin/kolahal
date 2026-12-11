@@ -2,7 +2,6 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -60,10 +59,10 @@ import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.FadeText
+import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
-import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.forms.FormHost
-import com.mtwabpin.kolahal.ui.home.lastShown
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.PageCard
@@ -120,7 +119,7 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
     val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
     // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
-    BackHandler(enabled = !LocalFirstPage.current || state?.busy == true) { vm.leavePluginPage(state) }
+    PageBack(own = state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
