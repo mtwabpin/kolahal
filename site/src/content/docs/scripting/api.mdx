@@ -3942,7 +3942,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   title may take two lines.
 - A large `chart` on a page names its points along the bottom where it has a name for each, and
   calls out its highest and its lowest point where they have names or `texts`
-  ([chart](#widgetshowdesc)).
+  ([chart](#widgetshowdesc)). With names or `texts`, a finger on its plot picks the point under it:
+  its words take the value's place and its name the label's until the finger lifts, and a drag
+  sideways moves along. A pick runs nothing, also on a card with a `tap`. A screen reader steps
+  through the points with a swipe up or down.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

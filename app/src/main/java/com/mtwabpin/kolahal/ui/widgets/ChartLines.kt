@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-11-30 Mon 23:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * A chart's series ([WidgetSpec.Chart.series]) on its plot ([Plot]): which a size and a look draw,
@@ -104,6 +106,23 @@ internal object ChartLines {
 
     /** The slot of point [index] of a series of [count] points, on a plot of [slots]: the newest is at the last slot. */
     fun slotOf(index: Int, count: Int, slots: Int): Int = slots - count + index
+
+    /**
+     * The slot under [x] on a plot [width] wide of [slots] slots, as [Plot] draws them (px): for bars,
+     * the slot it is in; for a line, the nearest point, the first at [start] and the last at [end].
+     * Held to the plot's slots.
+     */
+    fun slotAt(x: Float, width: Float, slots: Int, bars: Boolean, start: Float, end: Float): Int {
+        if (slots <= 1) return 0
+        val at = if (bars) {
+            if (width <= 0f) return slots - 1
+            floor(x / (width / slots)).toInt()
+        } else {
+            if (end <= start) return slots - 1
+            ((x - start) / (end - start) * (slots - 1)).roundToInt()
+        }
+        return at.coerceIn(0, slots - 1)
+    }
 
     /**
      * The one scale of [lines], each series' points: every point of each counts, with the [goal]

@@ -3,6 +3,7 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import kotlin.math.roundToInt
 
 /**
  * What a chart ([WidgetSpec.Chart]) says of its points, apart from how a look draws them. Pure, so
@@ -109,5 +110,45 @@ internal object ChartPoints {
             if (placed.size == shown.size) return placed
         }
         return emptyList()
+    }
+
+    /** What the head of a chart says while a point is picked: [value] in the value's place, [name] in the label's. */
+    data class Picked(val value: String, val name: String?)
+
+    /**
+     * What [spec]'s head says while [slot] is picked ([Picked]): the point's words ([wordOf]), and its
+     * name ([nameOf]). With series, each series' words at that slot after its label ("High 14°, Low
+     * 6°"); a series that has no point there is left out.
+     */
+    fun picked(spec: WidgetSpec.Chart, slot: Int): Picked {
+        val name = nameOf(spec, slot)
+        if (spec.series.isEmpty()) {
+            val i = slot.coerceIn(0, (spec.points.size - 1).coerceAtLeast(0))
+            return Picked(if (spec.points.isEmpty()) "" else wordOf(spec.points, spec.texts, i), name)
+        }
+        val slots = slots(spec)
+        val each = spec.series.mapNotNull { s ->
+            val i = slot - (slots - s.points.size)
+            if (i in s.points.indices) "${s.label} ${wordOf(s.points, s.texts, i)}" else null
+        }
+        return Picked(each.joinToString(", "), name)
+    }
+
+    /** What a screen reader says of [slot]: its name, then its words ("Sat 5 Dec, 3h 41m"). */
+    fun said(spec: WidgetSpec.Chart, slot: Int): String =
+        picked(spec, slot).let { p -> listOfNotNull(p.name, p.value.ifEmpty { null }).joinToString(", ") }
+
+    /**
+     * The slot a screen reader's step from [at] goes to, of [slots], for its [target]: at least one
+     * slot toward it, as a step of an adjustable item may be smaller than one slot.
+     */
+    fun step(at: Int, target: Float, slots: Int): Int {
+        val to = if (target.isNaN()) at else target.roundToInt()
+        val next = when {
+            target > at -> maxOf(at + 1, to)
+            target < at -> minOf(at - 1, to)
+            else -> at
+        }
+        return next.coerceIn(0, (slots - 1).coerceAtLeast(0))
     }
 }

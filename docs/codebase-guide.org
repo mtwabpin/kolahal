@@ -1002,7 +1002,9 @@ The page's buttons that run the plugin become the line's buttons. It never opens
 
 A page has the room a widget lacks, and no pager under a finger: =PageCards= gives its cards
 [[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], and a large chart there names its points along the bottom and calls out
-its highest and lowest point (=ChartPoints=, =ChartMarks.shown=). The widgets page never sets it.
+its highest and lowest point (=ChartPoints=, =ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only
+the head shows: it runs nothing, and the card's tap gives way, as does a sideways swipe of the page.
+For a screen reader the plot is an adjustable item. The widgets page never sets it.
 
 ** Lab
 

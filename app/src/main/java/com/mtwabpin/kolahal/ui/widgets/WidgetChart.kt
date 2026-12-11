@@ -3,6 +3,8 @@
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,7 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -36,6 +42,16 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -49,6 +65,13 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
+import kotlin.math.abs
+
+/** The test tag of the plot of a chart that a finger can pick on a plugin's page ([ChartBody]). */
+internal const val CHART_PLOT_TAG = "chart-plot"
+
+/** What a screen reader calls such a plot when the chart has no label and the card no name. */
+private const val POINTS = "Points"
 
 /**
  * `chart`: numbers over time as a line or as bars, with a headline.
@@ -70,7 +93,11 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - On a plugin's page ([LocalOnPage]), a large card of a chart with a name for each point writes
  *   as many of them along the bottom as fit ([ChartPoints.bottomNames]), and one whose points have
  *   names or words calls out its highest and its lowest point with their words, as marks, where the
- *   plugin gave none of its own ([ChartMarks.shown]). The widgets page draws neither.
+ *   plugin gave none of its own ([ChartMarks.shown]). There too a finger on the plot of a chart with
+ *   names or words picks the point under it ([Plot]): while the finger is on the plot, the head says
+ *   the point's words in the value's place and its name in the label's ([ChartPoints.picked]), and
+ *   the head keeps both lines so a pick moves nothing. It runs nothing. For a screen reader the plot
+ *   is an adjustable item that steps through the points. The widgets page has none of this.
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -106,13 +133,23 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     // On a plugin's page a large chart with a name for each point writes them along the bottom.
     val page = LocalOnPage.current
     val names = spec.labels.takeIf { page && box == WidgetSizes.Box.LARGE && ChartPoints.named(spec) }
+    // There a finger picks a point of a chart with names or words, and the head says it in the
+    // value's and the label's place; a screen reader steps through the points. Nothing runs.
+    val slots = ChartPoints.slots(spec)
+    val pickable = page && box == WidgetSizes.Box.LARGE && empty == null && slots >= 2 && ChartPoints.hasWords(spec)
+    var picked by remember(spec) { mutableStateOf<Int?>(null) }
+    val pick = picked?.takeIf { pickable }?.let { ChartPoints.picked(spec, it.coerceIn(0, slots - 1)) }
+    val choose: (Int?) -> Unit = { picked = it }
     when (box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             val legend = ChartLines.legend(spec, box, width.value, CHART_SIDE_FROM.value)
+            // A chart that can be picked keeps both lines of its head, so a pick moves nothing.
+            val headValue = pick?.value ?: value ?: "".takeIf { pickable }
+            val headLabel = pick?.name ?: label ?: "".takeIf { pickable }
             val labelText: @Composable () -> Unit = {
                 Text(
-                    label.orEmpty(),
+                    headLabel.orEmpty(),
                     style = type.bodyMedium,
                     color = muted,
                     maxLines = 1,
@@ -121,13 +158,13 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
             }
             Column(Modifier.fillMaxSize()) {
                 // The value on its own line with its label under it, as a stat has them.
-                if (value != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(value, valueStyle(box)) }
+                if (headValue != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(headValue, valueStyle(box)) }
                 when (legend) {
-                    ChartLines.Legend.NONE -> if (label != null) BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth(), content = labelText)
+                    ChartLines.Legend.NONE -> if (headLabel != null) BadgedLine(badge.takeIf { headValue == null }, color, Modifier.fillMaxWidth(), content = labelText)
                     // The legend at the end of the label's line.
                     ChartLines.Legend.END -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            if (label != null) BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth(), content = labelText)
+                            if (headLabel != null) BadgedLine(badge.takeIf { headValue == null }, color, Modifier.fillMaxWidth(), content = labelText)
                         }
                         ChartLegend(
                             lines,
@@ -139,10 +176,22 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                         )
                     }
                     // The legend in the label's place: a screen reader still hears the label.
-                    ChartLines.Legend.INSTEAD -> BadgedLine(badge.takeIf { value == null }, color, Modifier.fillMaxWidth()) {
+                    ChartLines.Legend.INSTEAD -> BadgedLine(badge.takeIf { headValue == null }, color, Modifier.fillMaxWidth()) {
                         ChartLegend(lines, bars, muted, gap = 8.dp)
                     }
                 }
+                // For a screen reader the plot is an adjustable item: a step up or down picks the next or the
+                // previous point, and it says the point picked, the latest at first ([ChartPoints.said]).
+                val steps = if (!pickable) Modifier else Modifier.semantics(mergeDescendants = true) {
+                    val at = (picked ?: (slots - 1)).coerceIn(0, slots - 1)
+                    contentDescription = label ?: POINTS
+                    stateDescription = ChartPoints.said(spec, at)
+                    progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..(slots - 1).toFloat(), steps = (slots - 2).coerceAtLeast(0))
+                    setProgress { target ->
+                        picked = ChartPoints.step(at, target, slots)
+                        true
+                    }
+                }.testTag(CHART_PLOT_TAG)
                 Plot(
                     spec.points,
                     bars,
@@ -152,13 +201,16 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 8.dp)
+                        .then(steps),
                     surface,
                     shown = ChartMarks.shown(spec, box, page),
                     others = others,
                     zones = zones,
                     empty = empty,
                     names = names,
+                    picked = picked.takeIf { pickable },
+                    onPick = choose.takeIf { pickable },
                 )
                 // The first and the last name, or the two labels, under the plot.
                 if (spec.labels.isNotEmpty() && empty == null && names == null) Row(
@@ -350,6 +402,9 @@ internal fun List<ZoneInk>.inkOf(value: Float, card: Color): Color = lastOrNull 
  * - [names], one for each slot, go along the bottom under their points, in the quiet color: as many
  *   as fit, evenly, the newest always ([ChartPoints.bottomNames]). The plot stands on the line they
  *   take.
+ * - With [onPick], a finger on the plot picks the slot under it ([detectPicks]), and [picked] is the
+ *   slot picked: a hairline in the quiet color stands through it, behind the plot; its bars are in
+ *   full color, and on a line each series has a ring on its point there.
  */
 @Composable
 internal fun Plot(
@@ -366,6 +421,8 @@ internal fun Plot(
     zones: List<ZoneInk> = emptyList(),
     empty: String? = null,
     names: List<String>? = null,
+    picked: Int? = null,
+    onPick: ((Int?) -> Unit)? = null,
 ) {
     if (empty != null) {
         EmptyPlot(empty, modifier)
@@ -395,7 +452,22 @@ internal fun Plot(
     val nameTexts = remember(names, small, quiet) {
         names?.map { measurer.measure(it, small.copy(color = quiet), maxLines = 1, softWrap = false) }
     }
-    Canvas(modifier) {
+    // A finger picks the slot under it, by the drawing's own room: short of the goal's label beside it.
+    val currentPick by rememberUpdatedState(onPick)
+    val slotCount = ChartLines.slots(listOf(points) + others.map { it.points })
+    val touch = if (onPick == null) Modifier else Modifier.pointerInput(slotCount, bars, goalText) {
+        val beside = 6.dp.toPx()
+        detectPicks(
+            slotAt = { x ->
+                val full = size.width.toFloat()
+                val width = goalText?.takeIf { full - it.size.width - beside >= full * GOAL_ROOM }?.let { full - it.size.width - beside } ?: full
+                // A line's first point is half its stroke in, and its last short of the end dot's room.
+                ChartLines.slotAt(x, width, slotCount, bars, start = 1.dp.toPx(), end = width - 6.dp.toPx())
+            },
+            pick = { slot -> currentPick?.invoke(slot) },
+        )
+    }
+    Canvas(modifier.then(touch)) {
         // A slot a point of the longest series: each one ends at the last slot.
         val all = listOf(SeriesInk(points, color, ChartLines.Dash.SOLID)) + others
         val n = ChartLines.slots(all.map { it.points })
@@ -436,7 +508,9 @@ internal fun Plot(
             val tall = floor - top
             val marked = marks.map { (_, m) -> first + m.at - 1 }.toSet()
             fun barLeft(s: Int, j: Int) = s * slot + (slot - group) / 2 + j * (thick + inner)
-            // The latest group is in full color, the others lighter: the latest value is the news. A marked bar of the first series is in full color too.
+            // The picked slot's hairline, behind its bars.
+            picked?.takeIf { it in 0 until n }?.let { drawPick(it * slot + slot / 2, floor, quiet) }
+            // The latest group is in full color, the others lighter: the latest value is the news. A marked bar of the first series is in full color too, and so is the picked group.
             all.forEachIndexed { j, ink ->
                 val before = Path()
                 val latest = Path()
@@ -447,7 +521,7 @@ internal fun Plot(
                     val x = barLeft(s, j)
                     // A value at the bottom of the scale still shows as a sliver.
                     val barTop = (top + tall * (1f - level(v))).coerceAtMost(floor - line)
-                    val full = s == n - 1 || (j == 0 && s in marked)
+                    val full = s == n - 1 || (j == 0 && s in marked) || s == picked
                     val bar = RoundRect(
                         Rect(
                             x,
@@ -492,6 +566,8 @@ internal fun Plot(
                 }
                 return path
             }
+            // The picked slot's hairline, behind the line.
+            picked?.takeIf { it in 0 until n }?.let { drawPick(x(it), floor, quiet) }
             if (points.size > 1) {
                 val wash = Path()
                 wash.moveTo(x(first), floor)
@@ -537,6 +613,16 @@ internal fun Plot(
                 drawCircle(surface, radius = ring, center = at)
                 drawCircle(color, radius = ring, center = at, style = Stroke(width = line))
                 ringTops += at.y - ring - 1.dp.toPx()
+            }
+            // A ring on each series' point at the picked slot, in its color.
+            picked?.takeIf { it in 0 until n }?.let { s ->
+                all.forEach { ink ->
+                    val i = s - ChartLines.slotOf(0, ink.points.size, n)
+                    if (i !in ink.points.indices) return@forEach
+                    val at = Offset(x(s), y(ink.points[i]))
+                    drawCircle(surface, radius = ring, center = at)
+                    drawCircle(ink.color, radius = ring, center = at, style = Stroke(width = line))
+                }
             }
             if (points.isNotEmpty()) {
                 val end = Offset(x(n - 1), y(points.last()))
@@ -606,6 +692,46 @@ private const val NAME_TOP_DP = 2
 
 /** The least room between two names under a plot ([ChartPoints.bottomNames]), in dp. */
 private const val NAME_GAP_DP = 8
+
+/** The hairline through a picked slot at [x], from the plot's top to its [floor], 1 dp, in the [quiet] color. */
+private fun DrawScope.drawPick(x: Float, floor: Float, quiet: Color) =
+    drawLine(quiet, Offset(x, 0f), Offset(x, floor), strokeWidth = 1.dp.toPx())
+
+/**
+ * A finger on a plot picks the slot under it: [pick] gets [slotAt] of where it is, and null when it
+ * lets go. It runs nothing, and the card's own tap and long-press give way: the plot takes the press,
+ * and the lift.
+ * - A drag sideways moves along the slots, and is the plot's from the touch slop on: a page's sideways
+ *   swipe, which sees each move after the cards, gives way to it.
+ * - A drag up or down past the touch slop first is the page's scroll: the plot lets go and takes
+ *   nothing more of it. So does a drag something under the plot took first.
+ */
+private suspend fun PointerInputScope.detectPicks(slotAt: (Float) -> Int, pick: (Int?) -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    down.consume()
+    pick(slotAt(down.position.x))
+    try {
+        var taken = false
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                change.consume()
+                break
+            }
+            if (!taken) {
+                val moved = change.position - down.position
+                if (abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) > abs(moved.x)) break
+                taken = abs(moved.x) > viewConfiguration.touchSlop
+            }
+            if (taken) {
+                change.consume()
+                pick(slotAt(change.position.x))
+            } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.id == down.id && it.isConsumed }) break
+        }
+    } finally {
+        pick(null)
+    }
+}
 
 /** The goal's line at [y], from the plot's start to [width], above its [floor]: dashed, 1.5 dp, in the [quiet] color. */
 private fun DrawScope.drawGoal(y: Float?, width: Float, floor: Float, quiet: Color) {

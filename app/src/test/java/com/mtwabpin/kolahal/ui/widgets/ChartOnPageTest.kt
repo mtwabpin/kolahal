@@ -8,7 +8,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** What a large chart on a plugin's page adds: its highest and lowest called out, names along the bottom. */
+/** What a large chart on a plugin's page adds: its highest and lowest called out, names along the bottom, a pick. */
 class ChartOnPageTest {
     private val week = listOf(192f, 245f, 131f, 312f, 208f, 96f, 221f)
     private val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -72,5 +72,47 @@ class ChartOnPageTest {
     fun theNamesStayInsideThePlot() {
         val shown = ChartPoints.bottomNames(listOf(5f, 140f, 275f), listOf(30f, 30f, 30f), 280f, 8f)
         assertEquals(listOf(0 to 0f, 1 to 125f, 2 to 250f), shown)
+    }
+
+    /** A picked point's words go in the value's place and its name in the label's; a screen reader hears both. */
+    @Test
+    fun aPickedPointSaysItsWordsAndItsName() {
+        assertEquals(ChartPoints.Picked("5h 12m", "Thu"), ChartPoints.picked(bars, 3))
+        assertEquals("Thu, 5h 12m", ChartPoints.said(bars, 3))
+        // Without words, its number; without names, no name.
+        assertEquals(ChartPoints.Picked("312", "Thu"), ChartPoints.picked(bars.copy(texts = emptyList()), 3))
+        assertEquals("5h 12m", ChartPoints.said(bars.copy(labels = emptyList()), 3))
+        // Series: each by its label, where it has a point.
+        val high = WidgetSpec.ChartSeries(listOf(12f, 14f, 13f), "High", texts = listOf("12°", "14°", "13°"))
+        val low = WidgetSpec.ChartSeries(listOf(6f, 5f), "Low")
+        val spec = WidgetSpec.Chart(WidgetBase(), high.points, labels = listOf("Fri", "Sat", "Sun"), series = listOf(high, low))
+        assertEquals(ChartPoints.Picked("High 12°", "Fri"), ChartPoints.picked(spec, 0))
+        assertEquals(ChartPoints.Picked("High 14°, Low 6", "Sat"), ChartPoints.picked(spec, 1))
+    }
+
+    /** A screen reader's step goes one point at least toward its target, and stays on the plot. */
+    @Test
+    fun aScreenReadersStepMovesOnePointAtLeast() {
+        assertEquals(4, ChartPoints.step(3, 3.05f, 7))
+        assertEquals(2, ChartPoints.step(3, 2.95f, 7))
+        assertEquals(5, ChartPoints.step(3, 5f, 7))
+        assertEquals(3, ChartPoints.step(3, 3f, 7))
+        assertEquals(6, ChartPoints.step(6, 7f, 7))
+        assertEquals(0, ChartPoints.step(0, -1f, 7))
+    }
+
+    /** Bars: the slot a finger is in. A line: the nearest point, the first at its start, the last at its end. */
+    @Test
+    fun aFingerPicksTheSlotUnderIt() {
+        // Seven bars in 280 px: 40 px each.
+        assertEquals(0, ChartLines.slotAt(10f, 280f, 7, bars = true, start = 0f, end = 280f))
+        assertEquals(3, ChartLines.slotAt(140f, 280f, 7, bars = true, start = 0f, end = 280f))
+        assertEquals(6, ChartLines.slotAt(300f, 280f, 7, bars = true, start = 0f, end = 280f))
+        assertEquals(0, ChartLines.slotAt(-20f, 280f, 7, bars = true, start = 0f, end = 280f))
+        // Seven points from 4 to 244 px: 40 px apart.
+        assertEquals(0, ChartLines.slotAt(10f, 280f, 7, bars = false, start = 4f, end = 244f))
+        assertEquals(1, ChartLines.slotAt(30f, 280f, 7, bars = false, start = 4f, end = 244f))
+        assertEquals(6, ChartLines.slotAt(270f, 280f, 7, bars = false, start = 4f, end = 244f))
+        assertEquals(0, ChartLines.slotAt(100f, 280f, 1, bars = false, start = 4f, end = 244f))
     }
 }

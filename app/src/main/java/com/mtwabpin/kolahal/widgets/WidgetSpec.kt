@@ -333,9 +333,10 @@ sealed interface WidgetSpec {
      * last point today, laid out as a calendar (DotCalendar). [labels] name the first and the last
      * point, or each point: one for each slot (ChartPoints.named); dots have the days of the week
      * instead. [texts] are the points' values in words, one for each point, such as "3h 41m": what a
-     * screen reader says of a point. With [series] each has its own ([ChartSeries.texts]), and these
-     * are empty. [marks] call out up to 3 points, and [goal] draws a level the scale takes in. Dots
-     * have neither: they have no height scale.
+     * screen reader says of a point, and what a plugin's page shows of the point a finger picks. With
+     * [series] each has its own ([ChartSeries.texts]), and these are empty. [marks] call out up to 3
+     * points, and [goal] draws a level the scale takes in. Dots have neither: they have no height
+     * scale.
      * - [series]: 2 or 3 lines or bar groups on one scale, given in place of the points. Then
      *   [points] are the first series' points, so what draws one series (Bold, Shape, a 1×1 card)
      *   draws the first, and [marks] count its points. Dots have none. Empty: one series, [points].
