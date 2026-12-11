@@ -980,6 +980,12 @@ them as the log's table is said (=spokenTable=). [[src:ui/widgets/PageTable.kt::
 as its widest cell, the widest cut with "…" before the table grows wider than the card
 ([[src:ui/widgets/PageTable.kt::internal fun tableColumns][tableColumns]]), and sideways scrolling past that; =pageTableDp= makes the card as tall as its rows.
 
+Where =page.show= returns false, the plugin writes the same page to the log with =page.log=:
+[[src:script/HostApi.kt::fun pageLog][HostApi.pageLog]] reads it with =pageShow='s own reader (=readPage=), so the two take the
+same pages, and [[src:widgets/PageText.kt::object PageText][PageText]] makes one line of it: the title and subtitle, then each card
+in the log's forms (big numbers, a table, a chart's summary, times as =TimeFormats= writes them).
+The page's buttons that run the plugin become the line's buttons. It never opens a page.
+
 ** Lab
 
 Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -197,6 +197,7 @@ class JsEngine : ScriptEngine {
         }
         js.define("page") {
             function("show") { args -> host.pageShow(args.getOrNull(0) as? Map<*, *>) }
+            function("log") { args -> host.pageLog(args.getOrNull(0) as? Map<*, *>) }
         }
         // tty.screen's functions stay in JavaScript: screen.js passes what is data, and calls them.
         js.define("tty") {

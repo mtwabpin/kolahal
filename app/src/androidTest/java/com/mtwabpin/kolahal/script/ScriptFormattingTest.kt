@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.SharedSettings
@@ -17,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,17 +39,8 @@ class ScriptFormattingTest {
     private fun lua(code: String, host: HostApi = host()) =
         runBlocking { LuaEngine().run(code, name, host, 5_000, true) }.also { host.flush() }
 
-    private fun js(code: String) = host().let { h ->
-        runBlocking {
-            JsEngine().run(
-                code,
-                name,
-                h,
-                5_000,
-                true
-            )
-        }.also { h.flush() }
-    }
+    private fun js(code: String, host: HostApi = host()) =
+        runBlocking { JsEngine().run(code, name, host, 5_000, true) }.also { host.flush() }
 
     private fun lines(): List<LogEntry> = logs.recent(limit = 200).filter { it.source == name }
 
@@ -195,5 +188,39 @@ class ScriptFormattingTest {
         // A time in milliseconds is an error for the plugin, in either language.
         assertTrue(runCatching { lua("log(fmt.ago(${t * 1000}))") }.isFailure)
         assertTrue(runCatching { js("log(fmt.ago(Date.now()))") }.isFailure)
+    }
+
+    /**
+     * page.log in Lua and JavaScript: the page page.show takes, as one line, with the buttons that
+     * run the plugin under it. It opens no page, and a page that page.show refuses is an error.
+     */
+    @Test
+    fun pageLogWritesThePageAsOneLine() {
+        val fromLua = host(scriptId = 1L)
+        lua(
+            """page.log{ title = "Weight", subtitle = "8 weeks", cards = { { kind = "list", title = "Entries", items = { { title = "12 Dec", trailing = "78.4 kg" } } } }, buttons = { { label = "A year", args = "year" } } }""",
+            fromLua,
+        )
+        val fromJs = host(scriptId = 1L)
+        js(
+            """page.log({ title: "Weight", subtitle: "8 weeks", cards: [{ kind: "list", title: "Entries", items: [{ title: "12 Dec", trailing: "78.4 kg" }] }], buttons: [{ label: "A year", args: "year" }] })""",
+            fromJs,
+        )
+        assertNull(fromLua.pageJson)
+        assertNull(fromJs.pageJson)
+        assertEquals(2, lines().size)
+        for (line in lines()) {
+            assertEquals("Weight · 8 weeks", line.text)
+            assertEquals(
+                StyledText.wrap(StyledText.Style.BOLD, "Entries") + "\n" +
+                        StyledText.table(listOf(listOf("12 Dec", "78.4 kg")), header = false, align = "lr"),
+                line.ctx.body,
+            )
+            assertEquals(listOf("A year" to "year"), LogContext.actionsOf(line.ctx))
+        }
+        // What page.show refuses, page.log refuses too: no cards, a kind there is none of.
+        assertTrue(runCatching { lua("page.log{ title = 'Weight' }") }.isFailure)
+        assertTrue(runCatching { js("page.log({ title: 'Weight', cards: [{ kind: 'nope' }] })") }.isFailure)
+        assertEquals(2, lines().size)
     }
 }

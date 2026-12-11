@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -40,10 +40,10 @@ class SkillTextTest {
     private val labOnlyUniforms = setOf(ShaderMeta.SEED)
 
     /**
-     * Plugin pages: `page.show` and the header's `@page`. The API and header tables leave them out, for room; the
+     * Plugin pages: `page.show`, `page.log` and the header's `@page`. The API and header tables leave them out, for room; the
      * widgets guide describes them in a section of their own.
      */
-    private val pagesApi = setOf("page.show")
+    private val pagesApi = setOf("page.show", "page.log")
     private val pagesDirectives = setOf("page")
 
     /** Each guide's text, as the command copies it. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -86,6 +86,13 @@ object ApiDocs {
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
                 "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
+
+    /** What `page.log` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
+    private val PAGE_LOG =
+        "Write the page page.show takes to the log as one line, for where page.show returns false; it never opens a page. " +
+                "The title and subtitle are the line's title; each card follows in the log's form: its title in bold, " +
+                "a stat as big numbers, a list as a table of title, detail and trailing, a chart as its summary, " +
+                "times as Kolahal writes them; buttons with args are the line's buttons. A page page.show refuses is an error here too"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(
@@ -241,9 +248,11 @@ object ApiDocs {
             "widget.clear()",
             "Remove the widget's content; its card then has nothing to show"
         ),
-        ApiDoc("page", "page", "This plugin's page of cards and buttons, opened when you run it: show", kind = NS),
+        ApiDoc("page", "page", "This plugin's page of cards and buttons, opened when you run it: show, log", kind = NS),
         ApiDoc("page.show", "page.show{ title, subtitle, cards, buttons } -> bool", PAGE_SHOW, LUA),
         ApiDoc("page.show", "page.show({ title, subtitle, cards, buttons }) -> bool", PAGE_SHOW, JS),
+        ApiDoc("page.log", "page.log{ title, subtitle, cards, buttons }", PAGE_LOG, LUA),
+        ApiDoc("page.log", "page.log({ title, subtitle, cards, buttons })", PAGE_LOG, JS),
         ApiDoc("form", "form", "The run of a form that a widget's action or a line's button opened: error", kind = NS),
         ApiDoc(
             "form.error",

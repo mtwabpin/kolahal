@@ -79,4 +79,5 @@ Where its Page switch is off, `page.show` returns false and opens nothing, so lo
 - A tap on a button, or on a card, row or button with `args`, runs the plugin with those `args` and `event.name` `"page"` (`event.label`); a `page.show` in that run changes the page in place, and none leaves it. Back leaves it. Keep state in `args` and `store`.
 - A widget tap with `page = "plugin"` (with `args`) opens the page at once, loading; its run fills it.
 - `-- @page <args>`: `gui <name>` runs it with those args to open the page; `gui <name> <args>` with others.
+- `page.log(page)` writes the same page to the log as one line, for where `page.show` returns false: `if not page.show(p) then page.log(p) end`. The title and subtitle are the line; each card follows in the log's form (its title bold, a stat as big numbers, a list as a table, a chart as its `summary`); buttons with `args` are the line's buttons. It never opens a page.
 - A run that ends after the user left Kolahal leaves a line to tap instead of a page.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,7 +21,10 @@ import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PageParser
+import com.mtwabpin.kolahal.widgets.PageText
 import com.mtwabpin.kolahal.widgets.PlacedIds
+import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -426,15 +429,23 @@ class HostApi(
             val danger = named?.get("danger")?.let {
                 it as? Boolean ?: throw IllegalArgumentException("ctx.actions: ${at}danger must be true or false")
             } ?: false
-            // A plain button stays a pair, as it always was. A form or danger adds two.
-            listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
-                    if (form != null || danger) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()
+            storedAction(label, args, form, danger)
         }
+        return storedActions(buttons, "ctx.actions")
+    }
+
+    /** One button under a line as [LogContext.ACTIONS] keeps it. A plain button is a pair, label and args; a form or danger adds two. */
+    private fun storedAction(label: String, args: String, form: WidgetForm?, danger: Boolean): List<Any?> =
+        listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
+                if (form != null || danger) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()
+
+    /** [buttons], each a [storedAction], as [LogContext.ACTIONS] keeps them; null for none. Too long is an error that names [call]. */
+    private fun storedActions(buttons: List<List<Any?>>, call: String): String? {
         if (buttons.isEmpty()) return null
         val json = Json.stringify(buttons)
         // A line's context keeps a quarter of a field ([lineOf]): past that, a form would be cut and lost.
         if (json.length > LogRepository.MAX_FIELD / 4) throw IllegalArgumentException(
-            "ctx.actions: the buttons and their forms are over ${LogRepository.MAX_FIELD / 4} characters\nKeep notIn lists short"
+            "$call: the buttons and their forms are over ${LogRepository.MAX_FIELD / 4} characters\nKeep notIn lists short"
         )
         return json
     }
@@ -1042,13 +1053,42 @@ class HostApi(
         effects++
         flush()
         check(interactive) { "page.show only opens when you start the plugin\nNot on a timer or an event" }
-        val raw = desc ?: throw IllegalArgumentException("page.show expects a page\nA table or object such as { title, cards }")
-        val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
-        val json = PageJson.encode(page)
-        require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
+        val json = readPage("page.show", desc).second
         if (!pages || byScript || scriptId == null) return false
         pageJson = json
         return true
+    }
+
+    /**
+     * `page.log(page)`: the page [pageShow] takes, written to the log as one line ([PageText]), for a
+     * run where no page opens: `if not page.show(p) then page.log(p) end`. It reads and checks the
+     * page as [pageShow] does ([readPage]), so the two take the same pages. It never opens a page,
+     * and works in any run. Its times are written as at [now]. The page's buttons that run the
+     * plugin are the line's buttons, on a saved plugin's line, as `ctx.actions` are ([storedActions]).
+     */
+    fun pageLog(desc: Map<*, *>?) {
+        live()
+        val line = PageText.of(readPage("page.log", desc).first, now())
+        effects++
+        val (text, ctx) = lineOf(line.title, line.body, null)
+        val actions = if (scriptId == null) null else storedActions(
+            line.buttons.map { storedAction(it.label, it.tap.args.orEmpty(), it.tap.form, it.tap.danger) },
+            "page.log",
+        )
+        runLog.add(LogKind.SCRIPT, text, actions?.let { LogContext(ctx.values + (LogContext.ACTIONS to redact(it))) } ?: ctx)
+    }
+
+    /**
+     * [desc] as a page for [call] (`page.show`, `page.log`), read by [PageParser] with secrets masked
+     * and links and pictures checked as a widget's are, and its stored form ([PageJson]). A page over
+     * [PageParser.MAX_BYTES] is an error.
+     */
+    private fun readPage(call: String, desc: Map<*, *>?): Pair<PluginPage, String> {
+        val raw = desc ?: throw IllegalArgumentException("$call expects a page\nA table or object such as { title, cards }")
+        val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
+        val json = PageJson.encode(page)
+        require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
+        return page to json
     }
 
     /** A drawing call of the screen's grid (`g.put`…), for the engines ([ScreenDrawing]). */
