@@ -3,7 +3,7 @@
 -- @icon unlock
 -- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, with the average and the busiest day
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @widget chart 2x2
 -- @page days
 -- @on unlock
@@ -19,9 +19,9 @@
 -- shows as a dashed line across the bars, so the days over it stand above it.
 -- A tap on it opens its page: today's count with the average day, the most and the least, over a
 -- bar for each of the last 30 days that Kolahal has a count for, those over the limit in the
--- warning color. Pages are in Lab (Plugin pages on Settings' Lab page); without them, a tap logs the
--- seven days and turns home to the log, as a run by hand (plugin run unlock-chart) does. A run by
--- hand writes to the log; gui unlock-chart opens the page.
+-- warning color. With its page switched off on its sheet, a tap logs the seven days and turns home
+-- to the log, as a run by hand (plugin run unlock-chart) does. A run by hand writes to the log; gui
+-- unlock-chart opens the page.
 --
 -- The counts are the ones the unlocks command shows. It needs no access.
 
@@ -75,7 +75,7 @@ if widget then
     summary = (limit and "Limit " .. limit .. " a day. " or "") .. table.concat(said, ", "),
     -- Your daily limit as a dashed line; none without a limit.
     goal = limit and { value = limit, label = "Limit" } or nil,
-    -- The page opens at once; without pages, the tap logs the week.
+    -- The page opens at once; where no page opens, the tap logs the week.
     tap = { args = "days", page = "plugin", label = "Show 30 days" },
   }
 end
