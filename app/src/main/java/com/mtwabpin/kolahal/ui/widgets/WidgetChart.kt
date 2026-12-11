@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,10 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  *   4×2), in the label's place under it (a 2×2); a wide one has no room for it.
  * - While the plot has nothing to draw, the chart's `empty` words take its place ([EmptyPlot]), and
  *   a large card leaves out the labels under it. Every look does so ([ChartPoints.emptyWords]).
+ * - On a plugin's page ([LocalOnPage]), a large card of a chart with a name for each point writes
+ *   as many of them along the bottom as fit ([ChartPoints.bottomNames]), and one whose points have
+ *   names or words calls out its highest and its lowest point with their words, as marks, where the
+ *   plugin gave none of its own ([ChartMarks.shown]). The widgets page draws neither.
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -98,6 +103,9 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     val zones = zoneInks(spec.zones)
     // The chart's own words in the plot's place while it has nothing to draw.
     val empty = ChartPoints.emptyWords(spec)
+    // On a plugin's page a large chart with a name for each point writes them along the bottom.
+    val page = LocalOnPage.current
+    val names = spec.labels.takeIf { page && box == WidgetSizes.Box.LARGE && ChartPoints.named(spec) }
     when (box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
@@ -146,12 +154,14 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     surface,
-                    shown = ChartMarks.shown(spec, box),
+                    shown = ChartMarks.shown(spec, box, page),
                     others = others,
                     zones = zones,
                     empty = empty,
+                    names = names,
                 )
-                if (spec.labels.isNotEmpty() && empty == null) Row(
+                // The first and the last name, or the two labels, under the plot.
+                if (spec.labels.isNotEmpty() && empty == null && names == null) Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 2.dp)
@@ -337,6 +347,9 @@ internal fun List<ZoneInk>.inkOf(value: Float, card: Color): Color = lastOrNull 
  *   most [ChartLines.GROUP_BAR_DP] thick, the latest group in full color.
  * - With [empty], a chart's words for a plot with nothing to draw ([ChartPoints.emptyWords]), those
  *   words take the plot's place ([EmptyPlot]).
+ * - [names], one for each slot, go along the bottom under their points, in the quiet color: as many
+ *   as fit, evenly, the newest always ([ChartPoints.bottomNames]). The plot stands on the line they
+ *   take.
  */
 @Composable
 internal fun Plot(
@@ -352,6 +365,7 @@ internal fun Plot(
     others: List<SeriesInk> = emptyList(),
     zones: List<ZoneInk> = emptyList(),
     empty: String? = null,
+    names: List<String>? = null,
 ) {
     if (empty != null) {
         EmptyPlot(empty, modifier)
@@ -378,11 +392,17 @@ internal fun Plot(
             }
         }
     }
+    val nameTexts = remember(names, small, quiet) {
+        names?.map { measurer.measure(it, small.copy(color = quiet), maxLines = 1, softWrap = false) }
+    }
     Canvas(modifier) {
         // A slot a point of the longest series: each one ends at the last slot.
         val all = listOf(SeriesInk(points, color, ChartLines.Dash.SOLID)) + others
         val n = ChartLines.slots(all.map { it.points })
         if (n == 0 || size.width <= 0f || size.height <= 0f) return@Canvas
+        // The names take a line under the plot, which stands on its floor.
+        val nameRoom = nameTexts?.let { texts -> (texts.maxOfOrNull { it.size.height } ?: 0) + NAME_TOP_DP.dp.toPx() } ?: 0f
+        val floor = (size.height - nameRoom).coerceAtLeast(0f)
         val (low, high) = scale
         val line = 2.dp.toPx()
         // The first series' first slot: the marks count its points.
@@ -398,6 +418,8 @@ internal fun Plot(
         // How high a value sits, from 0 at the bottom of the scale to 1 at its top.
         fun level(v: Float) = WidgetWords.fraction(v - low, high - low)
         val centers: List<Float>
+        // The middle of each slot, where its name goes.
+        val slotCenters: List<Float>
         val goalY: Float?
         val ringTops = mutableListOf<Float>()
         if (bars) {
@@ -411,7 +433,7 @@ internal fun Plot(
             else (slot - gap).coerceIn(1f, 24.dp.toPx())
             val group = thick * count + inner * (count - 1)
             val round = CornerRadius(minOf(5.dp.toPx(), thick / 2))
-            val tall = size.height - top
+            val tall = floor - top
             val marked = marks.map { (_, m) -> first + m.at - 1 }.toSet()
             fun barLeft(s: Int, j: Int) = s * slot + (slot - group) / 2 + j * (thick + inner)
             // The latest group is in full color, the others lighter: the latest value is the news. A marked bar of the first series is in full color too.
@@ -424,14 +446,14 @@ internal fun Plot(
                     val s = ChartLines.slotOf(i, ink.points.size, n)
                     val x = barLeft(s, j)
                     // A value at the bottom of the scale still shows as a sliver.
-                    val barTop = (top + tall * (1f - level(v))).coerceAtMost(size.height - line)
+                    val barTop = (top + tall * (1f - level(v))).coerceAtMost(floor - line)
                     val full = s == n - 1 || (j == 0 && s in marked)
                     val bar = RoundRect(
                         Rect(
                             x,
                             barTop,
                             x + thick,
-                            size.height
+                            floor
                         ), topLeft = round, topRight = round
                     )
                     if (zoned) {
@@ -444,11 +466,12 @@ internal fun Plot(
             }
             drawLine(
                 hairline,
-                Offset(0f, size.height),
-                Offset(width, size.height),
+                Offset(0f, floor),
+                Offset(width, floor),
                 strokeWidth = 1.dp.toPx()
             )
             centers = marks.map { (_, m) -> barLeft(first + m.at - 1, 0) + thick / 2 }
+            slotCenters = List(n) { s -> s * slot + slot / 2 }
             goalY = goal?.let { top + tall * (1f - level(it.value)) }
         } else {
             val dot = 4.dp.toPx()
@@ -456,7 +479,7 @@ internal fun Plot(
             val pad = dot + line
             val left = line / 2
             val right = (width - pad).coerceAtLeast(left)
-            val tall = (size.height - top - 2 * pad).coerceAtLeast(0f)
+            val tall = (floor - top - 2 * pad).coerceAtLeast(0f)
             fun x(s: Int) =
                 if (n == 1) right else left + (right - left) * s / (n - 1)
 
@@ -471,16 +494,16 @@ internal fun Plot(
             }
             if (points.size > 1) {
                 val wash = Path()
-                wash.moveTo(x(first), size.height)
+                wash.moveTo(x(first), floor)
                 points.forEachIndexed { i, v -> wash.lineTo(x(first + i), y(v)) }
-                wash.lineTo(right, size.height)
+                wash.lineTo(right, floor)
                 wash.close()
                 if (soft) drawPath(
                     wash,
                     Brush.verticalGradient(
                         listOf(color.copy(alpha = 0.3f), color.copy(alpha = 0f)),
                         startY = pad,
-                        endY = size.height
+                        endY = floor
                     )
                 )
                 else drawPath(wash, color.copy(alpha = 0.2f))
@@ -506,7 +529,7 @@ internal fun Plot(
                 style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             goalY = goal?.let { y(it.value) }
-            drawGoal(goalY, width, quiet)
+            drawGoal(goalY, width, floor, quiet)
             // A ring on each marked point, in the line's color, clear of the line.
             val ring = 4.5.dp.toPx()
             marks.forEach { (_, m) ->
@@ -521,11 +544,19 @@ internal fun Plot(
                 drawCircle(color, radius = dot, center = end)
             }
             centers = marks.map { (_, m) -> x(first + m.at - 1) }
+            slotCenters = List(n) { s -> x(s) }
         }
-        if (bars) drawGoal(goalY, width, quiet)
+        if (bars) drawGoal(goalY, width, floor, quiet)
         label?.let {
             val gy = goalY ?: return@let
-            drawText(it, topLeft = Offset(width + beside, (gy - it.size.height / 2f).coerceIn(0f, (size.height - it.size.height).coerceAtLeast(0f))))
+            drawText(it, topLeft = Offset(width + beside, (gy - it.size.height / 2f).coerceIn(0f, (floor - it.size.height).coerceAtLeast(0f))))
+        }
+        // The names under their points, as many as fit, the newest always.
+        nameTexts?.let { texts ->
+            val widths = texts.map { it.size.width.toFloat() }
+            ChartPoints.bottomNames(slotCenters, widths, size.width, NAME_GAP_DP.dp.toPx()).forEach { (i, left) ->
+                drawText(texts[i], topLeft = Offset(left, size.height - texts[i].size.height))
+            }
         }
         if (top > 0f) {
             val texts = marks.map { (k) -> markTexts[k] }
@@ -570,11 +601,17 @@ internal fun EmptyPlot(words: String, modifier: Modifier = Modifier, small: Bool
 /** A plot keeps at least this share of its room when the goal's label is beside it. Less, and the label is left out. */
 internal const val GOAL_ROOM = 0.6f
 
-/** The goal's line at [y], from the plot's start to [width]: dashed, 1.5 dp, in the [quiet] color. */
-private fun DrawScope.drawGoal(y: Float?, width: Float, quiet: Color) {
+/** The room between the plot and the names under it ([Plot]), in dp, as the two labels under a chart have it. */
+private const val NAME_TOP_DP = 2
+
+/** The least room between two names under a plot ([ChartPoints.bottomNames]), in dp. */
+private const val NAME_GAP_DP = 8
+
+/** The goal's line at [y], from the plot's start to [width], above its [floor]: dashed, 1.5 dp, in the [quiet] color. */
+private fun DrawScope.drawGoal(y: Float?, width: Float, floor: Float, quiet: Color) {
     if (y == null) return
     val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
     val half = 0.75.dp.toPx()
-    val at = y.coerceIn(half, (size.height - half).coerceAtLeast(half))
+    val at = y.coerceIn(half, (floor - half).coerceAtLeast(half))
     drawLine(quiet, Offset(0f, at), Offset(width, at), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
 }

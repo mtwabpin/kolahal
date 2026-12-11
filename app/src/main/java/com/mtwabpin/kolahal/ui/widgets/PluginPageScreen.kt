@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:35]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -358,7 +358,8 @@ private fun PageCards(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
         // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. The cards
-        // draw as a page's ([LocalOnPage]): a list draws every row.
+        // draw as a page's ([LocalOnPage]): a list draws every row, and a chart draws for the room a
+        // page has.
         CompositionLocalProvider(
             LocalWidgetsShown provides true,
             LocalPictureScript provides state.script,

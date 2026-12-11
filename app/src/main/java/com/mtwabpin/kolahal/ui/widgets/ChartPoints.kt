@@ -69,4 +69,45 @@ internal object ChartPoints {
             else -> "${points.size} values, from ${said(lowest(points) ?: 0)} to ${said(highest(points) ?: 0)}, the latest ${said(points.lastIndex)}"
         }
     }
+
+    /**
+     * The points a page calls out on [spec]'s plot, as marks ([ChartMarks.shown]): its highest and its
+     * lowest, each labeled with its words ([wordOf]), in the order of the points. They count the first
+     * series' points, as marks do. None for dots, for points without names or words ([hasWords]), and
+     * where all are equal.
+     */
+    fun called(spec: WidgetSpec.Chart): List<WidgetSpec.ChartMark> {
+        if (spec.style == "dots" || !hasWords(spec)) return emptyList()
+        val points = spec.points
+        val texts = spec.series.firstOrNull()?.texts ?: spec.texts
+        val high = highest(points) ?: return emptyList()
+        val low = lowest(points) ?: return emptyList()
+        if (points[high] == points[low]) return emptyList()
+        return listOf(low, high).sorted().map { WidgetSpec.ChartMark(it + 1, wordOf(points, texts, it)) }
+    }
+
+    /**
+     * Which names go along the bottom of a plot, and where: every one, or every second, third and so
+     * on, counted back from the last, so the newest is always named. The smallest step at which no two
+     * come closer than [gap] wins. [centers] are where each name would have its middle (under its
+     * point), [widths] its width, both in px; a name is held inside [room], the plot's width. Gives
+     * each name shown as its place and its left edge, the oldest first.
+     */
+    fun bottomNames(centers: List<Float>, widths: List<Float>, room: Float, gap: Float): List<Pair<Int, Float>> {
+        val count = minOf(centers.size, widths.size)
+        if (count == 0) return emptyList()
+        for (step in 1..count) {
+            val shown = (count - 1 downTo 0 step step).toList().asReversed()
+            var right = Float.NEGATIVE_INFINITY
+            val placed = ArrayList<Pair<Int, Float>>()
+            for (i in shown) {
+                val left = (centers[i] - widths[i] / 2).coerceIn(0f, (room - widths[i]).coerceAtLeast(0f))
+                if (left < right + gap) break
+                placed += i to left
+                right = left + widths[i]
+            }
+            if (placed.size == shown.size) return placed
+        }
+        return emptyList()
+    }
 }

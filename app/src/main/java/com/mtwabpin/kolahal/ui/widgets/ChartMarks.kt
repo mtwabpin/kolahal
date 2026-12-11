@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 21:42]
+// LAST_UPDATED: [2026-12-12 Sat 01:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -32,11 +32,14 @@ internal object ChartMarks {
      * What a plot of [spec] in [box] draws: in a large card both with their labels, in a wide one
      * the rings and the goal's line, in a small (1×1) one neither. Dots draw neither: they have no
      * height scale. Plain, Tonal and Split.
+     * - On a plugin's [page], a large card whose chart has no marks of its own calls out its highest
+     *   and its lowest point as marks, with their words ([ChartPoints.called]).
      */
-    fun shown(spec: WidgetSpec.Chart, box: WidgetSizes.Box): Shown {
+    fun shown(spec: WidgetSpec.Chart, box: WidgetSizes.Box, page: Boolean = false): Shown {
         if (spec.style == "dots" || box == WidgetSizes.Box.SMALL) return Shown.NONE
+        val own = spec.marks.sortedBy { it.at }
         return Shown(
-            marks = spec.marks.sortedBy { it.at },
+            marks = if (page && box == WidgetSizes.Box.LARGE && own.isEmpty()) ChartPoints.called(spec) else own,
             goal = spec.goal,
             words = box == WidgetSizes.Box.LARGE,
         )

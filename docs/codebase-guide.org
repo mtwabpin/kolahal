@@ -1000,6 +1000,10 @@ same pages, and [[src:widgets/PageText.kt::object PageText][PageText]] makes one
 in the log's forms (big numbers, a table, a chart's summary, times as =TimeFormats= writes them).
 The page's buttons that run the plugin become the line's buttons. It never opens a page.
 
+A page has the room a widget lacks, and no pager under a finger: =PageCards= gives its cards
+[[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], and a large chart there names its points along the bottom and calls out
+its highest and lowest point (=ChartPoints=, =ChartMarks.shown=). The widgets page never sets it.
+
 ** Lab
 
 Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more
