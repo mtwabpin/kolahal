@@ -20,10 +20,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.platform.PlatformTextInputSession
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -61,8 +66,12 @@ import com.mtwabpin.kolahal.ui.tty.TtySuggestionList
 import com.mtwabpin.kolahal.ui.tty.TtySuggestionStrip
 import com.mtwabpin.kolahal.ui.tty.WithTtyFrame
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The text the prompt shows when Settings previews home while typing. One letter matches many items. */
@@ -149,10 +158,30 @@ class HomeReturn {
 }
 
 /**
- * Whether home's prompt may take the focus now ([TerminalScreen]). A plain field, not state: the
- * focus system reads it when the focus is asked for, and nothing is drawn from it.
+ * How the prompt starts its input ([InterceptPlatformTextInput]). A text field that takes the focus
+ * starts its input and brings up the on-screen keyboard (with a hardware keyboard, its bar), and
+ * putting the keyboard away later only hides it again once it showed. With [quiet], the next start
+ * puts it away in the same moment, so it never comes up; the field gets its input as always.
  */
-private class PromptGate(var open: Boolean)
+private class PromptInput(private val keyboard: () -> SoftwareKeyboardController?) : PlatformTextInputInterceptor {
+    /** The next start of the prompt's input keeps the on-screen keyboard down. Used once. */
+    var quiet = false
+
+    override suspend fun interceptStartInputMethod(
+        request: PlatformTextInputMethodRequest,
+        nextHandler: PlatformTextInputSession,
+    ): Nothing {
+        if (!quiet) nextHandler.startInputMethod(request)
+        quiet = false
+        coroutineScope {
+            // Up to where it asks for the keyboard, at once: the ask to put it away comes after it,
+            // before either is carried out, and wins.
+            launch(start = CoroutineStart.UNDISPATCHED) { nextHandler.startInputMethod(request) }
+            keyboard()?.hide()
+            awaitCancellation()
+        }
+    }
+}
 
 /**
  * Home. With [preview], it is drawn under Settings while the user changes a look setting
@@ -241,18 +270,13 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     // Home built again after Arrange widgets: whether the keyboard was up on the log when home went,
     // read once. Null for a home built for the first time.
     val returning = remember { back?.keyboard }
-    // As home is built again, Android hands the window's focus to the prompt without home asking, and
-    // a text field that takes the focus brings up the keyboard: it came up for a moment, over a
-    // widgets page too. So in home's first frames then, the prompt takes the focus only where home
-    // asks for it (focusPrompt).
-    val promptGate = remember { PromptGate(open = returning == null) }
-    val promptTakesFocus = remember(promptGate) { { promptGate.open } }
+    // How the prompt starts its input: as always, or once without bringing up the keyboard.
+    val promptInput = remember { PromptInput { currentKeyboard } }
 
     // Puts the focus in the prompt and brings up the on-screen keyboard. It reads the keyboard
     // through the updated state above: the effect below starts once and must call the current one.
-    // With [show] false, only the focus moves. The effect passes that when a hardware keyboard is attached.
+    // With [show] false, only the focus moves. Home passes that when a hardware keyboard is attached.
     fun focusPrompt(show: Boolean = true) {
-        promptGate.open = true
         runCatching { state.focus.requestFocus() }
         if (show) currentKeyboard?.show()
     }
@@ -297,9 +321,16 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             null
         )
     }
-    // Keyboard-first: take focus at once when a physical keyboard is attached.
+    // Keyboard-first: take focus at once when a physical keyboard is attached. Home built again
+    // after Arrange widgets keeps the on-screen keyboard as it was left: the prompt taking the focus
+    // brought it up (its bar), for a moment over the widgets page. So the prompt's input then
+    // starts quiet ([PromptInput]).
     if (preview == null) LaunchedEffect(hasHardwareKeyboard) {
-        if (hasHardwareKeyboard) focusPrompt(show = false)
+        if (!hasHardwareKeyboard) return@LaunchedEffect
+        promptInput.quiet = returning == false && !state.promptFocused
+        runCatching { state.focus.requestFocus() }
+        // Not focused: no input starts, and the next one, a tap's, brings the keyboard up as always.
+        if (!state.promptFocused) promptInput.quiet = false
     }
     // The widgets page has no prompt, so the on-screen keyboard is hidden over it. The prompt keeps
     // the focus, so a hardware keyboard still types into it. A page with fields of its own
@@ -318,13 +349,11 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         onDispose { back.keyboard = keyboardUpOnLog }
     }
     // Built again: the keyboard comes back up only if it was up on the log and home is on the log
-    // again. After that the prompt takes the focus as it always does (a tap, a screen reader).
+    // again.
     val currentTerminalShown by rememberUpdatedState(terminalShown)
     if (preview == null && returning != null) LaunchedEffect(Unit) {
         androidx.compose.runtime.withFrameNanos { } // the prompt's focus target is attached after the first frame
         if (returning == true && currentTerminalShown) focusPrompt(show = !currentHasHardwareKeyboard)
-        androidx.compose.runtime.withFrameNanos { }
-        promptGate.open = true
     }
 
     // The prompt's text is read only where it shows ([PromptSuggestions], [Prompt]). If it were read
@@ -499,29 +528,45 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             if (config[Keys.GESTURE_PROMPT_DOUBLE_TAP].trim().lowercase() in setOf("", "none")) null
             else { { vm.onGesture(Keys.GESTURE_PROMPT_DOUBLE_TAP) } }
         }
-        if (tty) {
-            val keys = remember(vm) {
-                PromptKeys(
-                    onSubmit = vm::submit,
-                    onHistoryUp = vm::historyUp,
-                    onHistoryDown = vm::historyDown,
-                    onComplete = vm::complete,
-                    onEscape = vm::escape,
-                    onClearScreen = vm::clearScreen,
-                    onKeyBar = vm::onKeyBar,
+        // The prompt starts its input through [promptInput], which can keep the on-screen keyboard down.
+        InterceptPlatformTextInput(promptInput) {
+            if (tty) {
+                val keys = remember(vm) {
+                    PromptKeys(
+                        onSubmit = vm::submit,
+                        onHistoryUp = vm::historyUp,
+                        onHistoryDown = vm::historyDown,
+                        onComplete = vm::complete,
+                        onEscape = vm::escape,
+                        onClearScreen = vm::clearScreen,
+                        onKeyBar = vm::onKeyBar,
+                    )
+                }
+                TtyPrompt(
+                    value = if (preview?.typing == true) TextFieldValue(PREVIEW_INPUT, TextRange(PREVIEW_INPUT.length)) else vm.input,
+                    onValueChange = if (preview?.typing == true) { _ -> } else vm::onInputChange,
+                    readOnly = preview?.typing == true,
+                    focus = state.focus,
+                    imeSuggestions = imeSuggestions,
+                    onFocus = { state.promptFocused = it },
+                    height = height,
+                    keyBarOn = keyBarOn,
+                    keys = keys,
+                    onQuick = { vm.openQuick() },
+                    onToggleKeyBar = onToggleKeyBar,
+                    onTapPrompt = { focusPrompt() },
+                    onSwipeUp = swipeUp,
+                    onSwipeDown = swipeDown,
+                    onDoubleTap = promptDoubleTap,
                 )
-            }
-            TtyPrompt(
-                value = if (preview?.typing == true) TextFieldValue(PREVIEW_INPUT, TextRange(PREVIEW_INPUT.length)) else vm.input,
-                onValueChange = if (preview?.typing == true) { _ -> } else vm::onInputChange,
-                readOnly = preview?.typing == true,
+            } else Prompt(
+                vm = vm,
                 focus = state.focus,
-                takesFocus = promptTakesFocus,
+                previewText = if (preview?.typing == true) PREVIEW_INPUT else null,
                 imeSuggestions = imeSuggestions,
                 onFocus = { state.promptFocused = it },
                 height = height,
                 keyBarOn = keyBarOn,
-                keys = keys,
                 onQuick = { vm.openQuick() },
                 onToggleKeyBar = onToggleKeyBar,
                 onTapPrompt = { focusPrompt() },
@@ -529,22 +574,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 onSwipeDown = swipeDown,
                 onDoubleTap = promptDoubleTap,
             )
-        } else Prompt(
-            vm = vm,
-            focus = state.focus,
-            takesFocus = promptTakesFocus,
-            previewText = if (preview?.typing == true) PREVIEW_INPUT else null,
-            imeSuggestions = imeSuggestions,
-            onFocus = { state.promptFocused = it },
-            height = height,
-            keyBarOn = keyBarOn,
-            onQuick = { vm.openQuick() },
-            onToggleKeyBar = onToggleKeyBar,
-            onTapPrompt = { focusPrompt() },
-            onSwipeUp = swipeUp,
-            onSwipeDown = swipeDown,
-            onDoubleTap = promptDoubleTap,
-        )
+        }
     }
     val suggestions: @Composable (Boolean) -> Unit = { always ->
         // [selector] suggestions.style: list (default, bottom-anchored above the prompt) or chips.

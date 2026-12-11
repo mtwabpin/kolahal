@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -412,6 +413,12 @@ class HomePagesTest {
             }
             waitFor(shown = false)
             compose.onNodeWithTag("prompt").performClick()
+            // The emulator has a hardware keyboard, and a tap may leave its keyboard bar down: ask for it as well.
+            lateinit var activity: android.app.Activity
+            scenario.onActivity { activity = it }
+            instrumentation.runOnMainSync {
+                WindowCompat.getInsetsController(activity.window, decor).show(WindowInsetsCompat.Type.ime())
+            }
             compose.waitUntil(5_000) { imeUp(decor) }
             compose.waitForIdle()
             instrumentation.runOnMainSync { vm.openArrangeNow() }

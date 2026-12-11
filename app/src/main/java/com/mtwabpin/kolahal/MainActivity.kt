@@ -638,8 +638,8 @@ private fun HomePages(
     // The pager's own scrolling takes touches before its children do, so the app selector got none.
     // Our detector runs after the children instead. A swipe that the selector or a log line already
     // consumed never turns the page.
-    // The page turns only when Kolahal turns it. When home is laid out again, Android gives the prompt
-    // the focus, and the pager would bring it into view: Back from Arrange widgets ended on the log.
+    // The page turns only when Kolahal turns it. When home is laid out again with a hardware keyboard, the prompt
+    // takes the focus at once, and the pager would bring it into view: Back from Arrange widgets ended on the log.
     // The pages get the usual behavior back, so the log's own list still scrolls to what has the focus.
     val pageFocusSpec = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {

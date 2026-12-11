@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
@@ -253,8 +252,6 @@ private fun Modifier.room(atStart: Boolean, extra: () -> Int) = layout { measura
 internal fun Prompt(
     vm: TerminalViewModel,
     focus: FocusRequester,
-    /** Whether the text field may take the focus now: a tap, Android or [focus] asking for it. */
-    takesFocus: () -> Boolean = { true },
     /** Text shown read-only instead of the typed input. Used when Settings previews home as if typing. */
     previewText: String? = null,
     imeSuggestions: Boolean,
@@ -373,7 +370,6 @@ internal fun Prompt(
                     fieldSides[1] = fieldSides[0] + it.size.width
                 }
                 .testTag("prompt")
-                .focusProperties { if (!takesFocus()) canFocus = false }
                 .focusRequester(focus)
                 .onFocusChanged { onFocus(it.isFocused) }
                 .onPreviewKeyEvent { e ->
