@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-11 Fri 13:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,8 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -229,6 +231,37 @@ class WidgetPickerScreenTest {
         compose.onNode(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == b.source } }
         compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
+    }
+
+    /**
+     * A built-in widget on the page already: its row says "Added" and is off, so a screen reader
+     * calls it unavailable, and a tap places nothing and leaves the picker up. A built-in widget
+     * that is not on the page keeps a row that works.
+     */
+    @Test
+    fun anAddedBuiltinWidgetsRowIsOff() {
+        val battery = pickerBuiltinRows.first { it.id == WidgetSource.BATTERY }
+        t.host.placeBuiltin(battery.id, battery.size)
+        compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == battery.source } }
+        val other = pickerBuiltinRows.firstOrNull { b -> t.host.widgets.value.none { it.source == b.source } }
+        val vm = show()
+        compose.waitUntil(10_000) {
+            runCatching {
+                compose.onNode(hasScrollToKeyAction()).performScrollToKey("s:${battery.source}")
+            }.isSuccess
+        }
+        val row = hasText(battery.title) and hasText("Added") and hasClickAction()
+        compose.onNode(row).assertIsNotEnabled()
+        compose.onNode(row).performClick()
+        compose.waitForIdle()
+        assertEquals(1, t.host.widgets.value.count { it.source == battery.source })
+        compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
+        compose.onAllNodesWithText("already on", substring = true).assertCountEquals(0)
+        if (other != null) {
+            compose.onNode(hasScrollToKeyAction()).performScrollToKey("s:${other.source}")
+            compose.onNode(hasText(other.title) and hasClickAction()).assertIsEnabled()
+            compose.onAllNodes(hasText(other.title) and hasText("Added")).assertCountEquals(0)
+        }
     }
 
     /** With the widgets page off, the picker says where the widget goes is off. */

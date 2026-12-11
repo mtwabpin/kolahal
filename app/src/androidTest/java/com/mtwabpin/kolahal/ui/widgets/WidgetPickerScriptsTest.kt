@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 13:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -213,6 +215,8 @@ class WidgetPickerScriptsTest {
         val row = hasText("Wpick City") and hasText("Stat") and hasClickAction()
         scrollTo(row)
         compose.waitForNode(row and hasText("Added · tap to add another"))
+        // Below its most, a script's row stays on.
+        compose.onNode(row).assertIsEnabled()
         compose.onNode(row).performClick()
 
         val second = WidgetRef(s.name, "2")
@@ -262,7 +266,7 @@ class WidgetPickerScriptsTest {
         compose.waitForText("Added $title")
     }
 
-    /** At six widgets of one script the row counts them, and a tap places no more. */
+    /** At six widgets of one script the row counts them and is off: a tap places no more, and says nothing. */
     @Test
     fun aScriptWithSixWidgetsGetsNoMore() {
         val s = t.place(t.create("-weather", code))
@@ -280,8 +284,10 @@ class WidgetPickerScriptsTest {
         val row = hasText(title) and hasText("Stat") and hasClickAction()
         scrollTo(row)
         compose.waitForNode(row and hasText("Added · 6 of 6"))
+        compose.onNode(row).assertIsNotEnabled()
         compose.onNode(row).performClick()
-        compose.waitForText("$title has 6 widgets already, the most a plugin may have")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("$title has 6 widgets already", substring = true).assertCountEquals(0)
         assertEquals(6, t.host.placedOf(s.name).size)
         compose.runOnIdle { assertEquals(Screen.WIDGET_PICKER, vm.screen.value) }
     }

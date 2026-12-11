@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 20:24]
+// LAST_UPDATED: [2026-12-11 Fri 13:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,7 +6,9 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.terminal.WidgetScriptReader
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The Widgets screen names a widget Kolahal draws itself by its script ([sourceTitle]). */
@@ -106,6 +108,17 @@ class WidgetTitlesTest {
         assertEquals("Added · tap to add another", pickerAdded(1, most))
         assertEquals("Added · tap to add another", pickerAdded(5, most))
         assertEquals("Added · 6 of 6", pickerAdded(6, most))
+    }
+
+    /** A row that can add no more is off: a built-in widget once placed, a script's at six. */
+    @Test
+    fun aPickerRowIsFullAtItsMost() {
+        assertFalse(pickerFull(0))
+        assertTrue(pickerFull(1))
+        val most = com.mtwabpin.kolahal.widgets.WidgetRef.MAX_PER_SCRIPT
+        assertFalse(pickerFull(1, most))
+        assertFalse(pickerFull(5, most))
+        assertTrue(pickerFull(6, most))
     }
 
     @Test

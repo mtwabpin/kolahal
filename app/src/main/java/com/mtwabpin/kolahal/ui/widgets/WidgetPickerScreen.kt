@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 13:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -203,6 +205,9 @@ internal fun pickerAdded(placed: Int, most: Int = 1): String? = when {
     else -> "Added"
 }
 
+/** Whether a row of the picker's Kolahal section can add no more: [placed] is at [most] ([pickerAdded]). */
+internal fun pickerFull(placed: Int, most: Int = 1): Boolean = placed >= most
+
 /**
  * A built-in widget, for the picker's Kolahal section. Kolahal fills it from its own data, so it has no script.
  * - [id] is its id in its source: `battery` in `builtin:battery`.
@@ -255,7 +260,8 @@ private val kolahalGroup =
  *   ([BuiltinNeeds]) is a plain row, as a script's widget is: that one would have to run to be drawn.
  *   Picking one places it at once ([WidgetHost.placeBuiltin], [WidgetHost.placeScript]) and goes
  *   to the Widgets screen, as an app's widget does once it is bound.
- * - A built-in widget is placed once. A script's widget can be placed
+ * - A built-in widget is placed once: then its row is off and dimmed, and says "Added". A script's
+ *   widget can be placed up to [WidgetRef.MAX_PER_SCRIPT] times, and is off at the most. Below it, it can be placed
  *   again: a tap on a row that says "Added" places a further widget of the script
  *   ([WidgetHost.placeAnother]), and the Widgets screen then shows that widget's options, so you
  *   can set what differs from the first one. When the script's first widget was removed and a
@@ -408,6 +414,7 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                         b.what,
                         b.size,
                         added = pickerAdded(if (b.source in added) 1 else 0),
+                        full = pickerFull(if (b.source in added) 1 else 0),
                         preview = if (BuiltinNeeds.previewed(b.id, granted)) {
                             { BuiltinPreview(b.id, b.size) }
                         } else null,
@@ -421,7 +428,8 @@ fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
                         w.title,
                         w.what,
                         w.size,
-                        added = pickerAdded(scriptWidgets[w.script] ?: 0, WidgetRef.MAX_PER_SCRIPT)
+                        added = pickerAdded(scriptWidgets[w.script] ?: 0, WidgetRef.MAX_PER_SCRIPT),
+                        full = pickerFull(scriptWidgets[w.script] ?: 0, WidgetRef.MAX_PER_SCRIPT),
                     ) {
                         // The script as it is now. One that was deleted a moment ago places nothing.
                         val script = vm.scriptList.value.firstOrNull { it.name == w.script }
@@ -521,7 +529,10 @@ private fun AppHeader(g: ProviderGroup) {
  * One of Kolahal's own widgets: its [title], [what] it is (its kind, or "Built-in"),
  * and the [size] it starts with. [added] is what it says when one is on the page already
  * ([pickerAdded]): "Added", or for a script's own widget that a tap adds another. Null says
- * nothing.
+ * nothing. A check mark comes before it.
+ * - When it is [full], it can add no more: the card is off (no ripple, a tap does nothing, a
+ *   screen reader says it is unavailable and reads "Added"), and its preview and title are drawn
+ *   at 38%, as Material draws a disabled list item. Its "Added" stays legible, to say why.
  * - With a [preview], the card shows it above that line, as an app's widget shows its preview
  *   image: a built-in widget drawn with sample data ([BuiltinPreview]).
  * - Without one it is a plain row: a script's widget, which would have to run to be drawn, and a
@@ -533,34 +544,47 @@ private fun KolahalWidgetCard(
     what: String,
     size: WidgetSize,
     added: String?,
+    full: Boolean,
     preview: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
     Card(
         onClick = onClick,
+        enabled = !full,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        // Off, the card keeps its own container: only what is on it is dimmed.
+        colors = CardDefaults.cardColors(
+            containerColor = container,
+            contentColor = contentColorFor(container),
+            disabledContainerColor = container,
+            disabledContentColor = contentColorFor(container),
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (preview != null) {
             Column(Modifier.padding(12.dp)) {
-                preview()
+                Box(Modifier.alpha(if (full) DIMMED else 1f)) { preview() }
                 Spacer(Modifier.height(10.dp))
-                KolahalWidgetLine(title, what, size, added)
+                KolahalWidgetLine(title, what, size, added, full)
             }
         } else {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                KolahalWidgetLine(title, what, size, added)
+                KolahalWidgetLine(title, what, size, added, full)
             }
         }
     }
 }
 
-/** The line of [KolahalWidgetCard]: the title and what it is, then [added] and the size. */
+/** What a row that can add no more is drawn at: Material's emphasis for disabled content. */
+private const val DIMMED = 0.38f
+
+/** The line of [KolahalWidgetCard]: the title and what it is, then [added] and the size. [full] dims all but [added]. */
 @Composable
-private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, added: String?) {
+private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, added: String?, full: Boolean) {
+    val dim = Modifier.alpha(if (full) DIMMED else 1f)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(dim)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -577,11 +601,15 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
         }
         if (added != null) {
             Spacer(Modifier.width(8.dp))
+            // A row that can add another says so in the accent; one that can't, in the quieter text color.
+            val color = if (full) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = color)
+            Spacer(Modifier.width(4.dp))
             // The longer words wrap in their own corner, so the title keeps its room.
             Text(
                 added,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = color,
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(max = 132.dp),
             )
@@ -590,7 +618,8 @@ private fun KolahalWidgetLine(title: String, what: String, size: WidgetSize, add
         Text(
             "${size.cells}×${size.rows}",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.outline,
+            modifier = dim,
         )
     }
 }
