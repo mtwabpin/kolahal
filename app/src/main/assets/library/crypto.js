@@ -1,14 +1,16 @@
-// crypto.js — cryptocurrency prices from CoinGecko (free public API, no key).
+// crypto.js — cryptocurrency prices from CoinGecko (free public API, no key), and a page of how
+// they moved.
 // @command
-// @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options)
+// @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options). crypto coins opens a page of how they moved
 // @connects api.coingecko.com
-// @usage [<ids…>] [--vs <currency>]
+// @usage [<ids…>] [--vs <currency>] | coins [<ids…>] [--vs <currency>] [7d]
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.3
-// @requires 0.5.9
+// @version 1.4
+// @requires 0.5.38
 // @widget list 2x2
+// @page coins
 // @every 30m
 // @option coins "bitcoin ethereum" Default CoinGecko ids
 // @option currency usd Price currency, unless set with --vs
@@ -17,13 +19,23 @@
 //   crypto                       its coins in its currency: bitcoin and ethereum in USD to start with
 //   crypto solana dogecoin       other coins (CoinGecko ids)
 //   crypto bitcoin --vs eur      in another currency
+//   crypto coins                 a page of its coins: prices and how each moved; gui crypto opens it too
+//   crypto coins solana 7d       the page for other coins, over 7 days
 //
 // On its timer it logs nothing, as prices move all the time: it sets its status line, a compact price
 // line such as "BTC 67.1k ▲ 1.2% · ETH 3.1k ▼ 0.4%", and fills its widget. A failure waits for the
 // next run. Typed with no arguments, it logs its coins and sets the same line.
 // Its widget, once you placed it on the widgets page, lists the same coins with their prices. A
 // second or later widget can have coins of its own: its runs fill that widget only, and leave the
-// status line to the script's own coins.
+// status line to the script's own coins. A tap on a coin opens its page on CoinGecko; a tap elsewhere
+// on the card, or Charts in its menu (a long-press), opens the page of the card's coins.
+//
+// The page lists the coins with their prices and the day's change, and draws a line for each of the
+// first 3: the last 24 hours from the readings the plugin keeps (one in each run for its own coins,
+// at most one in 25 minutes, the last 48 of each coin), or 7 days. Refresh fetches the prices again,
+// and 7 days asks CoinGecko for each coin's week (coins/<id>/market_chart, one request per coin each
+// tap, 3 coins at most); 24 hours goes back to the kept readings. Pages are in Lab (Plugin pages on Settings' Lab
+// page); without them, and typed in the TTY style, crypto coins writes the prices in the log.
 
 const list = (s) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map((w) => w.toLowerCase());
 const DEFAULT_IDS = list(options.coins).length > 0 ? list(options.coins) : ["bitcoin", "ethereum"];
@@ -44,10 +56,14 @@ const fail = (what, why) => {
 };
 
 const words = (argline || "").trim().split(/[\s,]+/).filter(Boolean);
+// crypto coins [ids…] [--vs <currency>] [7d]: the page.
+const paged = words.length > 0 && words[0].toLowerCase() === "coins";
+let week = false;
 let vs = list(options.currency)[0] || "usd";
 const ids = [];
-for (let i = 0; i < words.length; i++) {
+for (let i = paged ? 1 : 0; i < words.length; i++) {
   if (words[i] === "--vs" && words[i + 1]) vs = words[++i].toLowerCase();
+  else if (paged && words[i].toLowerCase() === "7d") week = true;
   else ids.push(words[i].toLowerCase());
 }
 if (ids.length === 0) ids.push(...DEFAULT_IDS);
@@ -98,17 +114,116 @@ for (const id of ids) {
   rows.push({ id, sym, price: num(p[vs]), change });
   parts.push(`${sym} ${compact(p[vs])}` + (change != null ? ` ${arrow(change)}` : ""));
 }
+// The readings it keeps: for each coin and currency, the last 48 prices with their times
+// ([[seconds, price], …]), one a run at most every 25 minutes: 24 hours at the timer's 30 minutes.
+// Runs for its own coins (timer, widget, typed alone) add to them; the page's runs only read them.
+const KEEP = 48;
+const readingsKey = (id) => `readings.${vs}.${id}`;
+function readings(id) {
+  try {
+    const kept = JSON.parse(store.get(readingsKey(id)) || "[]");
+    return Array.isArray(kept) ? kept.filter((k) => Array.isArray(k) && Number.isFinite(k[0]) && Number.isFinite(k[1])) : [];
+  } catch (e) {
+    return [];
+  }
+}
+if (words.length === 0) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  for (const id of ids) {
+    const p = prices[id];
+    if (!p || !Number.isFinite(p[vs])) continue;
+    const kept = readings(id).filter(([t]) => t > nowSec - 26 * 3600);
+    if (kept.length && nowSec - kept[kept.length - 1][0] < 25 * 60) continue;
+    kept.push([nowSec, p[vs]]);
+    store.set(readingsKey(id), JSON.stringify(kept.slice(-KEEP)));
+  }
+}
+
+// The page: the coins with their prices and the day's change, and a line for each of the first 3
+// over 24 hours (kept readings) or 7 days (CoinGecko's market_chart). Returns false where no page
+// can open.
+async function showPage() {
+  const ofCoins = `coins ${ids.join(" ")} --vs ${vs}`;
+  const cards = [{
+    kind: "list", size: rows.length > 4 ? "4x4" : "4x2",
+    items: rows.map((r) => ({
+      title: r.sym, trailing: r.price,
+      ...(r.change != null ? { detail: arrow(r.change), color: r.change >= 0 ? "good" : "bad" } : {}),
+      tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` },
+    })),
+    empty: "No prices",
+  }];
+  const clock = (sec) => {
+    const d = new Date(sec * 1000);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  const missing = [];
+  for (const r of rows.slice(0, 3)) {
+    let series = [];
+    if (week) {
+      try {
+        const m = await http.get(
+          `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(r.id)}/market_chart?vs_currency=${encodeURIComponent(vs)}&days=7`,
+          { Accept: "application/json" }
+        );
+        if (!m.ok) throw new Error(m.status === 429 ? "CoinGecko says wait" : `HTTP ${m.status}`);
+        series = (JSON.parse(m.body).prices || []).filter((k) => Array.isArray(k) && Number.isFinite(k[1])).map(([t, v]) => [t / 1000, Number(v.toPrecision(6))]);
+      } catch (e) {
+        missing.push(`${r.sym}: ${e.message || e}`);
+        continue;
+      }
+    } else {
+      series = readings(r.id);
+    }
+    if (series.length < 2) {
+      if (!week) missing.push(`${r.sym}: fewer than 2 readings yet`);
+      continue;
+    }
+    // At most 60 points: every nth, and always the last.
+    const step = Math.ceil(series.length / 59);
+    const picked = series.filter((_, i) => i % step === 0 || i === series.length - 1);
+    const firstPrice = picked[0][1];
+    const lastPrice = picked[picked.length - 1][1];
+    const moved = firstPrice ? ((lastPrice - firstPrice) / firstPrice) * 100 : 0;
+    cards.push({
+      kind: "chart", size: "4x2", style: "line", title: r.sym, color: moved >= 0 ? "good" : "bad",
+      points: picked.map(([, v]) => v),
+      value: num(lastPrice), label: `${moved >= 0 ? "+" : "−"}${Math.abs(moved).toFixed(1)}% in ${week ? "7 days" : "24 hours"}`,
+      labels: [week ? "7 days ago" : clock(picked[0][0]), "Now"],
+      summary: `${r.sym} in ${vs.toUpperCase()}: from ${num(firstPrice)} to ${num(lastPrice)}, ${picked.length} readings.`,
+    });
+  }
+  if (missing.length) {
+    cards.push({
+      kind: "text", size: "4x1",
+      text: week ? `No 7 days for ${missing.join("; ")}` : `The lines fill in as it runs, a reading each 30 minutes. ${missing.join("; ")}`,
+    });
+  }
+  return page.show({
+    title: "Crypto prices",
+    subtitle: `In ${vs.toUpperCase()}, ${week ? "the last 7 days" : "the last 24 hours"}`,
+    cards,
+    buttons: [
+      { label: "Refresh", icon: "refresh", args: `${ofCoins}${week ? " 7d" : ""}` },
+      week ? { label: "24 hours", icon: "schedule", args: ofCoins } : { label: "7 days", icon: "date_range", args: `${ofCoins} 7d` },
+    ],
+  });
+}
+if (paged && typeof page !== "undefined" && (await showPage())) return;
+
 // Several coins: one table, the price and the day's change on the right, the change in the theme's
 // good or bad colour (the arrow says it too). One coin: one line, and a tap opens its page.
 const moves = (r) => (r.change != null ? fmt.color(r.change >= 0 ? "good" : "bad", arrow(r.change)) : "");
 // Its widget, for its own coins (no arguments): each coin with its price, and the day's change in
-// the theme's good or bad colour. A tap runs crypto again and turns home to the log.
+// the theme's good or bad colour. A tap on a coin opens its page on CoinGecko; a tap elsewhere, or
+// Charts in the menu, opens the page of these coins.
 if (typeof widget !== "undefined" && words.length === 0) {
+  const ofCoins = `coins ${ids.join(" ")} --vs ${vs}`;
   widget.show({
     title: `Prices in ${vs.toUpperCase()}`,
     icon: "chart",
     items: rows.map((r) => {
-      const item = { title: r.sym, trailing: r.price };
+      const item = { title: r.sym, trailing: r.price, tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` } };
       if (r.change != null) {
         item.detail = arrow(r.change);
         item.color = r.change >= 0 ? "good" : "bad";
@@ -116,7 +231,8 @@ if (typeof widget !== "undefined" && words.length === 0) {
       return item;
     }),
     empty: "No prices",
-    tap: { args: "", page: "log" },
+    tap: { args: ofCoins, page: "plugin", label: "Open charts" },
+    menu: [{ label: "Charts", args: ofCoins }],
   });
 }
 if (quiet || onTimer) {
