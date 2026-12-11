@@ -299,7 +299,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [cricket](#cricket) | the followed match large, and every match ESPN's score panel has | a tap |
 | [football](#football) | the followed match large, and every match of the league's day; the day before and after | a tap |
 | [unlock-chart](#unlock-chart) | today's unlocks with the average day, over a bar for each of the last 30 days | a tap |
-| [screen-time](#screen-time) | today's screen time, a bar for each day Android keeps, and today's apps; **Weeks** | a tap |
+| [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
 | [screen-time-months](#screen-time-months) | the average day of each month Android keeps, as a bar and a row, and the apps used most; **Years** | a tap |
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
 | [habit](#habit) | a month: a dot a day, the current and the longest streak; **Set a day** marks any day | **Month** in its menu |
@@ -622,8 +622,10 @@ and usage access for Kolahal (`allow usage`). It works in Kolahal 0.5.28 and lat
   it stand above it.
 - A 2x2 card in the Plain or Tonal look names the app you used most today on its last line
   ("Maps 48m").
-- A tap on the card opens its [page](#pages). `plugin run screen-time` logs the apps you used most
-  today, each with its bar.
+- A tap on the card opens its [page](#pages), with two views: **Today** (the apps you used most
+  today, each with its icon, and a bar for each day Android keeps, each named) and **Weeks**
+  (Android's weeks as bars and as a table). `plugin run screen-time` logs the apps you used most
+  today, each with its bar, and `plugin run screen-time weeks` the weeks.
 - The times are the ones the built-in [`usage`](/guides/apps/#screen-time-and-unlocks) command shows.
 
 ## screen-time-months

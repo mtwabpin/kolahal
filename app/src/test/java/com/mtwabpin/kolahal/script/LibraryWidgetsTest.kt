@@ -184,21 +184,21 @@ class LibraryWidgetsTest {
         // 3h limit, 1h 48m used.
         val under = screenTimeCard(
             "1h 12m left", "Maps 48m",
-            "1h 12m left of your 3h 0m limit. Most used: Maps 48m. Tue 3h 20m, Wed 2h 30m, Today 1h 48m"
+            "1h 12m left of your 3h limit. Most used: Maps 48m. Tue 3h 20m, Wed 2h 30m, Today 1h 48m"
         )
         assertEquals("1h 12m left", under.label)
         assertEquals(null, under.base.color)
         // 3h limit, 3h 22m used: the warning color too.
         val over = screenTimeCard(
             "22m over", "Maps 1h 15m",
-            "22m over your 3h 0m limit. Most used: Maps 1h 15m. Tue 3h 20m, Wed 2h 30m, Today 3h 22m",
+            "22m over your 3h limit. Most used: Maps 1h 15m. Tue 3h 20m, Wed 2h 30m, Today 3h 22m",
             color = "warn"
         )
         assertEquals("22m over", over.label)
         assertEquals(StyledText.ColorRole.WARN, over.base.color)
         assertTrue(
             WidgetWords.description("Screen time", over, 0, java.time.ZoneOffset.UTC)
-                .contains("22m over your 3h 0m limit")
+                .contains("22m over your 3h limit")
         )
         // No limit: the label it always had, and the days alone after the top app.
         val none = screenTimeCard(
@@ -231,7 +231,7 @@ class LibraryWidgetsTest {
         assertEquals("A very… 10h 15m", long.base.note)
         assertTrue(long.base.note!!.length <= 16)
         // No app has a minute yet: no note.
-        val first = screenTimeCard("2h 0m left", null, "2h 0m left of your 2h 0m limit. Today 0m")
+        val first = screenTimeCard("2h left", null, "2h left of your 2h limit. Today 0m")
         assertEquals(null, first.base.note)
     }
 

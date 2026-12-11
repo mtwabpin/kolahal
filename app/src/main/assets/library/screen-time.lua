@@ -1,9 +1,9 @@
 -- screen-time.lua — your screen time today, over a bar for each of the last 7 days, and a page of 30 days. No network.
 -- @title Screen time
 -- @icon hourglass_bottom
--- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows 30 days, today's apps and Android's weeks
+-- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows today's apps, 30 days and Android's weeks
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -11,7 +11,7 @@
 -- @requires 0.5.38
 --
 -- Usage:
---   gui screen-time             its page: the last 30 days and today's apps
+--   gui screen-time             its page: today's apps and the last 30 days
 --   gui screen-time weeks       its page of Android's weeks
 --
 -- Its widget, once you placed it on the widgets page, shows today's screen time large, over a bar
@@ -24,33 +24,31 @@
 -- On a 2x2 card in the Plain or Tonal look, its last line names the app you used most today
 -- ("Maps 48m").
 --
--- The page shows today's total with the average day and the days over the limit, a bar for each
--- day Android keeps (up to 30), and the apps you used most today, each with a bar on one scale.
--- Its Weeks button shows Android's weeks instead: a bar for each week's average day, the five apps
--- used most over them, and a row for each week. With its page switched off on its sheet, a tap logs
--- the apps you used most today, as a run by hand (plugin run screen-time) does.
+-- The page has two views. Today: today's total with the average day and the days over the limit,
+-- the apps you used most today (up to 30), each with its icon and a bar on one scale, and a bar for
+-- each day Android keeps (up to 30), each named, with the highest and the lowest called out. Weeks:
+-- a bar for each of Android's weeks (its average day), the five apps used most over them, and a
+-- table of the weeks with their totals and unlocks. A drag down at the top shows it again. With its
+-- page switched off on its sheet, a tap logs the apps you used most today, as a run by hand (plugin
+-- run screen-time) does; plugin run screen-time weeks logs the weeks.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
--- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
+-- What started this run: the widgets page ("widget"), a tap ("action"), a tap on its page ("page"),
 -- or you (nil).
 local started = event and event.name
 local word = (args or {})[1]
--- A run that may open the page: one you started, a tap, or the page's own buttons.
+-- A run that may open the page: one you started, a tap, or a tap on the page.
 local asked = started == nil or started == "action" or started == "page"
 local wantsToday = asked and (word == nil or word == "today")
 local wantsWeeks = asked and word == "weeks"
 
--- Minutes as people say them: "4h 12m", or "38m".
-local function duration(minutes)
-  minutes = math.floor(minutes or 0)
-  if minutes >= 60 then return string.format("%dh %dm", minutes // 60, minutes % 60) end
-  return minutes .. "m"
-end
+-- Minutes in Kolahal's words: "4h 12m", "3h" or "38m".
+local function duration(minutes) return fmt.duration(math.floor(minutes or 0) * 60) end
 
--- A run that may show today's page asks Android once for the page's 30 days and 12 apps; the card
+-- A run that may show today's page asks Android once for the page's 30 days and 30 apps; the card
 -- and the log take the last 7 days and the first 8 apps of them.
 local forPage = wantsToday and not (word == nil and started == nil)
-local today = usage.today(forPage and 12 or 8)
+local today = usage.today(forPage and 30 or 8)
 local month = usage.days(forPage and 30 or 7)
 local days = month
 if month and #month > 7 then days = { table.unpack(month, #month - 6) } end
@@ -67,8 +65,8 @@ if today == nil or days == nil then
   return
 end
 
--- The weekday of the day that was `ago` days before today ("Mon"), and a day as "14 Nov". Noon
--- keeps clear of the hour that a clock change adds or removes.
+-- The day that was `ago` days before today, at noon; its weekday ("Mon"); and a day as "14 Nov".
+-- Noon keeps clear of the hour that a clock change adds or removes.
 local now = os.date("*t")
 local function noon(ago) return os.time({ year = now.year, month = now.month, day = now.day - ago, hour = 12 }) end
 local function weekday(ago) return os.date("%a", noon(ago)) end
@@ -136,9 +134,26 @@ if widget then
   }
 end
 
--- Today's page: the total with the average day and the days over the limit, a bar for each day
--- Android keeps (up to 30), and the apps used most today, each with a bar on one scale. Returns
--- false where no page can open.
+-- The page's two views, the one that shows marked.
+local function views(on)
+  return {
+    { label = "Today", args = "today", on = on == "today" },
+    { label = "Weeks", args = "weeks", on = on == "weeks" },
+  }
+end
+
+-- Apps as rows: each with its icon, its time at the end, and a bar from zero on one scale.
+local function appRows(apps)
+  local rows = {}
+  for i, a in ipairs(apps or {}) do
+    rows[i] = { title = a.app, app = a.pkg, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
+  end
+  return rows
+end
+
+-- Today's page: the total with the average day and the days over the limit, the apps used most
+-- today, and a bar for each day Android keeps (up to 30), each named. The days are the last ones
+-- Android has data for, today the last of them. Returns false where no page can open.
 local function showToday()
   local limit = today.limit
   local sum, over = 0, 0
@@ -153,64 +168,77 @@ local function showToday()
     more[#more + 1] = { value = duration(limit), label = "Limit" }
     more[#more + 1] = { value = tostring(over), label = over == 1 and "Day over it" or "Days over it" }
   end
-  local rows = {}
-  for i, a in ipairs(today.apps) do
-    rows[i] = { title = a.app, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
+  local rows = appRows(today.apps)
+  local names, words = {}, {}
+  for i, m in ipairs(month) do
+    names[i] = fmt.day(noon(#month - i))
+    words[i] = duration(m)
   end
-  local said = {}
-  for i, m in ipairs(month) do said[i] = duration(m) end
   return page.show{
     title = "Screen time",
     subtitle = "Today, " .. os.date("%a ", noon(0)) .. dayMonth(noon(0)),
+    views = views("today"),
+    refresh = { args = "today" },
+    -- Usage moves all the time: the page is old after 15 minutes, as the card is.
+    staleAfter = 15 * 60,
     cards = {
-      { kind = "stat", size = "4x1", value = duration(today.total), label = "Today", color = today.color, more = more },
+      { kind = "stat", size = "4x1", value = duration(today.total), label = "So far today", color = today.color, more = more },
+      { kind = "list", title = "Most used", badge = #rows > 0 and tostring(#rows) or nil, items = rows,
+        empty = "No app used for a minute or more yet" },
       {
         kind = "chart", size = "4x2", style = "bars", points = month, min = 0,
         label = "The last " .. #month .. (#month == 1 and " day" or " days"),
-        labels = { #month > 1 and dayMonth(noon(#month - 1)) or "Today", "Today" },
+        labels = names, texts = words,
         goal = limit and { value = limit, label = "Limit" } or nil,
         zones = zones(limit),
-        summary = "Screen time on the last " .. #month .. " days: " .. table.concat(said, ", "),
+        empty = "The bars start tomorrow",
       },
-      { kind = "list", size = "4x4", items = rows, empty = "No app used for a minute or more yet" },
     },
-    buttons = { { label = "Weeks", icon = "calendar_view_week", args = "weeks" } },
   }
 end
 
--- Android's weeks: a bar for each week's average day, the five apps used most over them, and a row
--- for each week, the newest first. Returns false where no page can open.
-local function showWeeks(s)
+-- Android's weeks: a bar for each week's average day, the five apps used most over them, and a
+-- table of the weeks, the newest first, with their totals and unlocks a day. One description for
+-- the page and, where no page opens, the log.
+local function weeksPage(s)
   local limit = today.limit
-  local points, weeks = {}, {}
+  local n = #s.rows
+  local points, names, words = {}, {}, {}
+  local rows = { { "Week", "Total", "A day", "Unlocks a day" } }
   for i, r in ipairs(s.rows) do
     points[i] = r.perDay
-    weeks[#s.rows - i + 1] = {
-      title = dayMonth(r.from) .. " – " .. (r.current and "now" or dayMonth(r.to)),
-      detail = r.unlocks and (math.floor(r.unlocks) .. " unlocks a day") or nil,
-      trailing = duration(r.perDay) .. " a day",
-      color = r.current and "accent" or nil,
+    names[i] = r.current and "Now" or dayMonth(r.from)
+    words[i] = duration(r.perDay)
+    rows[n - i + 2] = {
+      dayMonth(r.from) .. " – " .. (r.current and "now" or dayMonth(r.to)),
+      duration(r.minutes), duration(r.perDay),
+      r.unlocks and tostring(math.floor(r.unlocks)) or "",
     }
   end
-  local top = {}
-  for i, a in ipairs(s.top or {}) do
-    top[i] = { title = a.app, trailing = duration(a.minutes), range = { low = 0, high = math.floor(a.minutes) } }
-  end
-  return page.show{
-    title = "Screen time",
-    subtitle = "Android's weeks",
-    cards = {
-      {
-        kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
-        value = "≈" .. duration(s.perDay), label = "A day over " .. #s.rows .. (#s.rows == 1 and " week" or " weeks"),
-        labels = #s.rows > 1 and { dayMonth(s.rows[1].from), s.rows[#s.rows].current and "Now" or dayMonth(s.rows[#s.rows].from) } or nil,
-        goal = limit and { value = limit, label = "Limit" } or nil,
-        zones = zones(limit),
-      },
-      { kind = "list", size = "4x2", items = top, empty = "No apps recorded yet" },
-      { kind = "list", size = "4x4", items = weeks, empty = "No weeks recorded yet" },
+  local cards = {
+    {
+      kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
+      -- ≈: Android's own totals, about right, as usage week says.
+      value = s.perDay and ("≈" .. duration(s.perDay)) or nil,
+      label = "A day over " .. n .. (n == 1 and " week" or " weeks"),
+      labels = names, texts = words,
+      goal = limit and { value = limit, label = "Limit" } or nil,
+      zones = zones(limit),
+      empty = n == 0 and "No usage recorded yet" or "The bars start next week",
     },
-    buttons = { { label = "Today", icon = "today", args = "today" } },
+    { kind = "list", title = "Most used", items = appRows(s.top), empty = "No apps recorded yet" },
+  }
+  if n > 0 then
+    cards[#cards + 1] = { kind = "table", title = "Weeks", rows = rows, header = true, align = "lrrr" }
+  end
+  return {
+    title = "Screen time",
+    subtitle = n > 0 and ("By week, " .. dayMonth(s.rows[1].from) .. " – now") or "By week",
+    views = views("weeks"),
+    refresh = { args = "weeks" },
+    -- Android's weeks move slowly: the page is old after an hour.
+    staleAfter = 60 * 60,
+    cards = cards,
   }
 end
 
@@ -228,24 +256,15 @@ local function logToday()
   log("Screen time today: " .. duration(today.total), fmt.bars(rows))
 end
 
--- Android's weeks in the log, where no page opens.
-local function logWeeks(s)
-  if #s.rows == 0 then return log("Screen time by week", "No usage recorded yet") end
-  local t = { { "Week", "Total", "A day" } }
-  for _, r in ipairs(s.rows) do
-    t[#t + 1] = { dayMonth(r.from) .. " – " .. (r.current and "now" or dayMonth(r.to)), duration(r.minutes), duration(r.perDay) }
-  end
-  log("Screen time by week", fmt.table(t, { header = true, align = "lrr" }))
-end
-
--- A tap on the widget, gui screen-time or the page's buttons: the page, or today's apps (or the
+-- A tap on the widget, gui screen-time or the page's views: the page, or today's apps (or the
 -- weeks) in the log. A run by hand (plugin run screen-time) writes to the log: it gets no page.
 if wantsWeeks then
   local s = usage.summary("week")
   if not s then
     return log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
   end
-  if not showWeeks(s) then logWeeks(s) end
+  local p = weeksPage(s)
+  if not page.show(p) then page.log(p) end
 elseif wantsToday then
   if word == nil and started == nil then return logToday() end
   if not showToday() then logToday() end
