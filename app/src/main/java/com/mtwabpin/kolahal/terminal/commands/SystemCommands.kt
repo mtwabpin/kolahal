@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -285,7 +285,8 @@ class SystemCommands(
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
      * - With Lab's plugin pages on, a plugin's name that is no screen's opens its page
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
-     *   A built-in screen's name wins.
+     *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
+     *   ([com.mtwabpin.kolahal.terminal.PluginPageRuns.open]). A built-in screen's name wins.
      */
     fun gui(args: List<String>, off: Set<String>, run: (String) -> Unit) {
         val offered = GuiScreens.offered(off)
@@ -298,8 +299,8 @@ class SystemCommands(
         if (other == null && asked != null && offered.none { it.name == asked }) {
             pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->
                 if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
-                val words = args.drop(1).joinToString(" ").ifEmpty { com.mtwabpin.kolahal.script.ScriptMeta.page(script.code).orEmpty() }
-                ui.openPluginPage(script.name, words)
+                // With no words, the page that is ready shows, or the run takes the `@page` line's words.
+                ui.openPluginPage(script.name, args.drop(1).joinToString(" "))
                 return
             }
         }

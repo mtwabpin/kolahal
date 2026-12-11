@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +17,7 @@ import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -216,6 +218,47 @@ class PluginPageTest {
             }
             waitUntil("the plugin writes to the log") { logged("ppoff: no page") }
             stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * A run that ends while Kolahal isn't on screen opens nothing: a line says the page is ready. Its
+     * tap runs `gui <plugin>` alone, never the run's words, and shows the page that is ready without
+     * running the plugin again.
+     */
+    @Test
+    fun aPageReadyAfterYouLeftShowsWithoutARun() {
+        val s = script(
+            "ppready",
+            "-- @command\n-- @page\nlog('ppready ran')\npage.show{ title = 'Kept', subtitle = 'Args ' .. (args[1] or 'none'), cards = { { kind = 'stat', value = 1 } } }",
+        )
+        val logs = LogRepository.get(context)
+        fun lines(text: String) = logs.recent(50, afterId = logLines.start).filter { StyledText.plain(it.text).contains(text) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            scenario.onActivity { vm = SharedTerminal.of(it) }
+            // Home goes behind: no window of Kolahal's is on screen when the run ends.
+            scenario.moveToState(Lifecycle.State.CREATED)
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_INTERACTIVE to true,
+                        ScriptWorker.KEY_PAGE to true,
+                        ScriptWorker.KEY_ARGS to arrayOf("x", "&&", "clear"),
+                    )
+                )
+            }
+            waitUntil("a line says the page is ready") { lines("Kept is ready").isNotEmpty() }
+            assertEquals("gui ppready", lines("Kept is ready").single().ctx.values[LogContext.RUN])
+            assertNull(vm.page.value)
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            vm.runCommand("gui ppready")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page that is ready shows") { subtitle(vm) == "Args x" }
+            stays("the plugin doesn't run again") { lines("ppready ran").size == 1 }
         }
     }
 

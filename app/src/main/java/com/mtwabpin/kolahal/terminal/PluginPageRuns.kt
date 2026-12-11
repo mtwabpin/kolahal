@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.PluginPages
+import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PluginPage
@@ -34,9 +35,9 @@ data class PluginPageState(
  * - [open]: `gui <plugin>` and a widget's tap with `page = "plugin"` open the page at once, loading,
  *   and run the plugin; the run fills it.
  * - [ended]: a run that could open a page ended ([PluginPages.ended]). A page it showed takes the
- *   place of the plugin page that shows; else it opens while Kolahal is in front; else a line in the
- *   log opens it with a tap, as nothing comes up unasked. A run that showed none leaves the page as
- *   it was, and closes one that was still loading.
+ *   place of the plugin page that shows; else it opens while Kolahal is in front; else it is kept,
+ *   and a line in the log shows it with a tap (`gui <plugin>`), as nothing comes up unasked. A run
+ *   that showed none leaves the page as it was, and closes one that was still loading.
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
  *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it.
  */
@@ -66,24 +67,36 @@ class PluginPageRuns(
     /** The plugins whose page you left while a run of it was on: that run's page doesn't open ([left]). */
     private val dropped = HashSet<String>()
 
+    /** The pages whose run ended while Kolahal wasn't in front, by plugin: the "is ready" line shows one ([open]). */
+    private val ready = HashMap<String, PluginPageState>()
+
     /** Whether plugin pages are on now. */
     private fun on(): Boolean = Lab.pluginPages(config)
 
     /**
-     * Opens [script]'s page, loading, and runs it with [args] so that it may fill the page. A plugin
-     * that isn't there or is off gets the line a widget's tap gives, and no page.
+     * Opens [script]'s page, loading, and runs it with [args] so that it may fill the page; with no
+     * [args], with its `@page` line's words. A plugin that isn't there or is off gets the line a
+     * widget's tap gives, and no page.
+     * - With no [args], a page that is ready ([ready]) shows as it is, with no run: this is what a tap
+     *   on its "is ready" line runs.
      */
     fun open(script: String, args: String) {
         if (!on()) return
         dropped -= script
+        val kept = ready.remove(script)
+        if (kept != null && args.isEmpty()) {
+            navigation.openPluginPage(kept)
+            return
+        }
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
-        run(script, args, event = null)
+        run(script, args, event = null, pageLine = true)
     }
 
     /** The plugin page shows a page loading for [script]: a tap with `page = "plugin"` opened it ([open]); its run starts elsewhere. */
     fun loading(script: String, args: String) {
         if (!on()) return
         dropped -= script
+        ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
     }
 
@@ -111,15 +124,27 @@ class PluginPageRuns(
         }
         val state = PluginPageState(script, args, page)
         when {
-            shown != null -> navigation.pluginPage.value = state
-            host.inFront() -> navigation.openPluginPage(state)
-            else -> host.io {
-                logs.add(
-                    LogKind.INFO,
-                    readyLine(page.title),
-                    script,
-                    LogContext.of(LogContext.RUN to command(script, args)),
-                )
+            shown != null -> {
+                ready -= script
+                navigation.pluginPage.value = state
+            }
+
+            host.inFront() -> {
+                ready -= script
+                navigation.openPluginPage(state)
+            }
+
+            else -> {
+                // Kept, so that the line's tap shows this page and runs nothing again.
+                ready[script] = state
+                host.io {
+                    logs.add(
+                        LogKind.INFO,
+                        readyLine(page.title),
+                        script,
+                        LogContext.of(LogContext.RUN to command(state)),
+                    )
+                }
             }
         }
     }
@@ -135,12 +160,16 @@ class PluginPageRuns(
         }
         if (!taps.allow("page:${state.script}:$args")) return
         dropped -= state.script
+        ready -= state.script
         navigation.pluginPage.value?.takeIf { it.script == state.script }?.let { navigation.pluginPage.value = it.copy(busy = true) }
         run(state.script, args, PluginPages.event(tap.label))
     }
 
-    /** Runs [script] with [args], as a run that may open its page. */
-    private fun run(script: String, args: String, event: Map<String, Any?>?) = host.io {
+    /**
+     * Runs [script] with [args], as a run that may open its page. With [pageLine] and no [args], it
+     * runs with its `@page` line's words, as `gui <plugin>` does.
+     */
+    private fun run(script: String, args: String, event: Map<String, Any?>?, pageLine: Boolean = false) = host.io {
         val s = scripts.byName(script)
         when {
             s == null -> {
@@ -157,7 +186,10 @@ class PluginPageRuns(
                 notRun(script)
             }
 
-            else -> ScriptScheduler.runNow(context, s, FormRuns.words(args), event, page = true)
+            else -> {
+                val words = if (pageLine && args.isEmpty()) ScriptMeta.page(s.code).orEmpty() else args
+                ScriptScheduler.runNow(context, s, FormRuns.words(words), event, page = true)
+            }
         }
     }
 
@@ -168,7 +200,11 @@ class PluginPageRuns(
         /** The line of a page whose run ended after you left Kolahal: a tap opens it ([command]). */
         fun readyLine(title: String): String = "$title is ready\nTap to open it"
 
-        /** The command that opens [script]'s page with [args]: `gui mood month`. */
-        fun command(script: String, args: String): String = listOf("gui", script, args).filter { it.isNotEmpty() }.joinToString(" ")
+        /**
+         * What a tap on the "is ready" line of [ready] runs: `gui mood`, the plugin's name alone, which
+         * shows the kept page ([open]). The page's args are the plugin's own text, so they never go
+         * into the command: `&&` or `|` in them would run commands of their own.
+         */
+        fun command(ready: PluginPageState): String = "gui ${ready.script}"
     }
 }

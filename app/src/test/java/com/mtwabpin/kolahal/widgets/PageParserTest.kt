@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -154,7 +154,5 @@ class PageParserTest {
     @Test
     fun theReadyLineAndItsCommand() {
         assertEquals("Mood is ready\nTap to open it", PluginPageRuns.readyLine("Mood"))
-        assertEquals("gui mood month 2026-11", PluginPageRuns.command("mood", "month 2026-11"))
-        assertEquals("gui mood", PluginPageRuns.command("mood", ""))
     }
 }
