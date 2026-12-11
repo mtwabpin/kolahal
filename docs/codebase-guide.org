@@ -966,7 +966,7 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    long-press opened (=CardMenus=, without Arrange widgets), goes to =PluginPageRuns.tap=,
    which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again. A
    quick second tap waits and runs, as a card's does (=TapGate.runOrWait=), and the button tapped
-   shows its run in its icon's place ([[src:ui/widgets/PluginPageScreen.kt::fun answering(][PageRow.answering]]); other taps' runs show
+   shows its run in its icon's place ([[src:ui/widgets/PluginPageScreen.kt::fun answering(][PageButtonRow.answering]]); other taps' runs show
    as the wavy line. A button's =url= opens its link instead, checked in =:script= as a card's tap's is.
    The top bar writes the plugin's title before the page's subtitle, and a form that a page or a
    widget opened names it under its title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]]): words the plugin can't set.

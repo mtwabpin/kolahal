@@ -135,7 +135,7 @@ internal const val PAGE_VIEW_TAG = "plugin-page-view-"
 /** The test tag of the mark for a link out on a plugin page's button that opens a link ([PageSlot.link]). */
 internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
 
-/** The test tag of the loading indicator in a plugin page's button whose run is on ([PageRow.answering]). */
+/** The test tag of the loading indicator in a plugin page's button whose run is on ([PageButtonRow.answering]). */
 internal const val PAGE_BUTTON_RUN_TAG = "plugin-page-button-run"
 
 /** The test tag of what a screen reader is told when a tap's run changes a plugin page ([PageSaid.changed]). */
@@ -182,7 +182,7 @@ internal object PageSaid {
  *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageButtonRow]), and
  *   a sideways swipe over the page does the same ([tabSwipes]).
  * - While the first run loads, a loading indicator in the middle. While a run the page started is
- *   on, the button that started it shows it in its icon's place, where the thumb is ([PageRow.answering]);
+ *   on, the button that started it shows it in its icon's place, where the thumb is ([PageButtonRow.answering]);
  *   a run any other tap started shows as a wavy line under the top bar. Quick taps count, as on a
  *   card: a second waits and runs ([TerminalViewModel.pluginPageTap]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
@@ -243,7 +243,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
     val busy = state?.busy == true
     // The tap of the button whose run is on: that button shows the run in its icon's place
-    // ([PageRow.answering]), where the thumb is. Any other tap (a card, a row, Refresh, a view, a
+    // ([PageButtonRow.answering]), where the thumb is. Any other tap (a card, a row, Refresh, a view, a
     // swipe) leaves it to the wavy line under the top bar. It is forgotten once no run is on.
     var pressed by remember { mutableStateOf<WidgetTap?>(null) }
     LaunchedEffect(busy) { if (!busy) pressed = null }
@@ -265,14 +265,14 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
         if (state != null) vm.pluginPageTap(state, t)
     }
     val onButton: (WidgetTap) -> Unit = { t ->
-        pressed = PageRow.pressed(t)
+        pressed = PageButtonRow.pressed(t)
         asked = t.args != null && !t.toPage
         if (state != null) vm.pluginPageTap(state, t)
     }
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
     val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
-    val answering = page?.takeIf { busy }?.let { p -> PageRow.answering(PageRow.slots(p.buttons, p.previous, p.next), pressed) }
+    val answering = page?.takeIf { busy }?.let { p -> PageButtonRow.answering(PageButtonRow.slots(p.buttons, p.previous, p.next), pressed) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
     val shownFailure = lastShown(failure)
@@ -703,7 +703,7 @@ internal object PageButtonRow {
     fun pressed(tap: WidgetTap): WidgetTap? = tap.takeIf { it.args != null && it.form == null && !it.toPage }
 
     /**
-     * The place in [slots] that shows the run of [pressed] ([PageRow.pressed]) in its icon's place: the
+     * The place in [slots] that shows the run of [pressed] ([PageButtonRow.pressed]) in its icon's place: the
      * button with that tap and an icon to give way. Null when there is none, and the page's wavy
      * line shows the run instead.
      */
@@ -725,7 +725,7 @@ internal object PageButtonRow {
  *   "Next" for the arrow, before the label.
  * - A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]).
  * - The button whose tap is [running], a run that is on, shows a loading indicator in its icon's
- *   place until the run ends ([PageRow.answering]); it can still be tapped again.
+ *   place until the run ends ([PageButtonRow.answering]); it can still be tapped again.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -742,7 +742,7 @@ internal fun PageButtons(
         // New buttons from a run cross-fade with the ones before.
         AnimatedContent(slots, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
             val stacked = shown.size >= STACKED_FROM
-            val answer = PageRow.answering(shown, running)
+            val answer = PageButtonRow.answering(shown, running)
             val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
             val style = ButtonDefaults.textStyleFor(size)
             // As wide as the column of cards at most, under it.

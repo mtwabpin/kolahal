@@ -65,10 +65,10 @@ class PageButtonRowTest {
      */
     @Test
     fun aButtonAnswersForTheRunItStarts() {
-        assertEquals(set.tap, PageRow.pressed(set.tap))
-        assertNull(PageRow.pressed(WidgetTap(url = "https://github.com", label = "Open")))
-        assertNull(PageRow.pressed(WidgetTap(args = "set", form = WidgetForm())))
-        assertNull(PageRow.pressed(WidgetTap(args = "repo neovim", toPage = true)))
+        assertEquals(set.tap, PageButtonRow.pressed(set.tap))
+        assertNull(PageButtonRow.pressed(WidgetTap(url = "https://github.com", label = "Open")))
+        assertNull(PageButtonRow.pressed(WidgetTap(args = "set", form = WidgetForm())))
+        assertNull(PageButtonRow.pressed(WidgetTap(args = "repo neovim", toPage = true)))
     }
 
     /**
@@ -77,12 +77,12 @@ class PageButtonRowTest {
      */
     @Test
     fun theRunShowsInTheTappedButtonsIconsPlace() {
-        val slots = PageRow.slots(listOf(set), november, january)
-        assertEquals(1, PageRow.answering(slots, set.tap))
-        assertEquals(2, PageRow.answering(slots, january.tap))
-        assertNull(PageRow.answering(slots, WidgetTap(args = "row 3")))
-        assertNull(PageRow.answering(slots, null))
+        val slots = PageButtonRow.slots(listOf(set), november, january)
+        assertEquals(1, PageButtonRow.answering(slots, set.tap))
+        assertEquals(2, PageButtonRow.answering(slots, january.tap))
+        assertNull(PageButtonRow.answering(slots, WidgetTap(args = "row 3")))
+        assertNull(PageButtonRow.answering(slots, null))
         val bare = WidgetSpec.Button("Add one", WidgetTap(args = "add", label = "Add one"))
-        assertNull(PageRow.answering(PageRow.slots(listOf(bare), null, null), bare.tap))
+        assertNull(PageButtonRow.answering(PageButtonRow.slots(listOf(bare), null, null), bare.tap))
     }
 }
