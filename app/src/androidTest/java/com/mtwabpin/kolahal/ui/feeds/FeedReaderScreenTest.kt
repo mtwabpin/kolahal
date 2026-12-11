@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-11 Fri 15:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -199,6 +199,26 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Alpha 3")
         chip("All").assertIsSelected()
         compose.onAllNodes(hasText("All caught up", substring = true)).assertCountEquals(0)
+    }
+
+    /** Unread, All and Saved keep the list on the page until the other one is read: it never goes blank. */
+    @Test
+    fun switchingKeepsTheListUntilTheOtherIsRead() {
+        val f = feed("KR Alpha", unread = 2)
+        show(FeedPick(f.id))
+        compose.waitForText("KR Alpha 2")
+        compose.mainClock.autoAdvance = false
+        chip("Saved").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        // The tap's own frame: Saved is still being read, so Unread's rows are on the page.
+        chip("Saved").assertIsSelected()
+        row("KR Alpha 1").assertExists()
+        row("KR Alpha 2").assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForText("Nothing saved. Swipe an item to the left to save it.")
+        compose.waitFor("Unread's rows are gone") {
+            compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     /** With nothing unread, Unread says so, and how many read items it hides. */

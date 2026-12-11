@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-11 Fri 15:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +64,8 @@ import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.feedSearchWords
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -133,7 +134,9 @@ private const val SEARCH_WAIT_MS = 150L
  * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
  *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
  *   of either; tapped again, every feed shows again. Saved ("Saved · 3"), after All, shows the items
- *   saved for later, also those of feeds turned off or removed ([FeedRepository.remove]).
+ *   saved for later, also those of feeds turned off or removed ([FeedRepository.remove]). After a
+ *   tap on Unread, All or Saved, the list on the page stays until the other is read, then the rows
+ *   that differ fade out and in; rows that come, go or move (a fetch, a filter) do so with motion.
  * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
  *   pick or the filter changes or the window closes, so nothing moves under the thumb. The
  *   list ends with "All caught up" and how many read items it hides.
@@ -257,8 +260,13 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         )
     }
     // While another pick is read, a feed's own items are already in what every feed's read. While
-    // other words are searched for, the last results stay until the new ones are read.
-    val current = loaded?.takeIf { it.show == show }
+    // other words are searched for, the last results stay until the new ones are read. While another
+    // of Unread, All and Saved is read, the list before it stays too, so the list never goes blank:
+    // the rows the two share stay, and the others fade out as the new ones fade in.
+    val current = loaded
+    val switching = current != null && current.show != show
+    // Unread, All or Saved, as the list on the page is.
+    val listShow = current?.show ?: show
     val items = current?.let { l ->
         when {
             l.pick == pick -> l.items
@@ -266,13 +274,17 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             else -> null
         }
     }
-    val fresh = current?.words == words
+    val fresh = current?.words == words && !switching
+    // The lead last drawn: it keeps its larger card while the list it leads stays for a switch.
+    val drawnLead = remember { arrayOf<Long?>(null) }
     // Search results have no larger card; the lead held comes back as the search closes.
     val lead = when {
         items == null || words.isNotEmpty() -> null
+        switching -> items.firstOrNull { it.id == drawnLead[0] }
         fresh -> leadOf(items, heldLead)
         else -> items.firstOrNull { it.id == heldLead }
     }
+    SideEffect { drawnLead[0] = lead?.id }
     if (fresh && words.isEmpty() && items != null && lead?.id != heldLead) heldLead = lead?.id
     // How many items the search finds, in what the chips show: on a line over the results.
     val matches = current?.matches?.takeIf { words.isNotEmpty() && !items.isNullOrEmpty() }
@@ -280,7 +292,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val firstRow = if (matches != null) 1 else 0
     // The list comes down only over items: a note (no feeds, all off, nothing unread or saved) stays
     // where it is, and items that come after one start at the top.
-    val showsItems = feeds != null && (show == Show.SAVED || !on.isNullOrEmpty()) && !items.isNullOrEmpty()
+    val showsItems = feeds != null && (listShow == Show.SAVED || !on.isNullOrEmpty()) && !items.isNullOrEmpty()
     SideEffect { reach.enabled = showsItems }
     // The list's rows, in its order: the lead first.
     val listRows = items?.let { all -> if (lead == null) all else listOf(lead) + all.filter { it.id != lead.id } }
@@ -525,21 +537,21 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 when {
                     feeds == null -> Unit // the first read; the list appears within a frame or two
                     // Saved still lists what was saved from feeds since turned off or removed.
-                    show != Show.SAVED && feeds.isEmpty() -> item(key = "no-feeds") {
+                    listShow != Show.SAVED && feeds.isEmpty() -> animatedItem(key = "no-feeds") {
                         NoFeeds("No feeds yet", "Add a feed", onSettings)
                     }
 
-                    show != Show.SAVED && on.isNullOrEmpty() -> item(key = "all-off") {
+                    listShow != Show.SAVED && on.isNullOrEmpty() -> animatedItem(key = "all-off") {
                         NoFeeds("Your feeds are all turned off", "Manage feeds", onSettings)
                     }
 
                     items == null -> Unit
-                    items.isEmpty() -> item(key = "empty") {
+                    items.isEmpty() -> animatedItem(key = "empty") {
                         EmptyNote(
                             when {
                                 words.isNotEmpty() -> "No item matches “${query.trim()}”"
-                                show == Show.SAVED -> "Nothing saved. Swipe an item to the left to save it."
-                                show == Show.UNREAD && total > 0 -> caughtUp(total)
+                                listShow == Show.SAVED -> "Nothing saved. Swipe an item to the left to save it."
+                                listShow == Show.UNREAD && total > 0 -> caughtUp(total)
                                 feed == null -> "No items yet. Pull down to refresh."
                                 feed.lastFetch == null -> "Not fetched yet. Pull down to refresh."
                                 else -> "No items in this feed"
@@ -549,11 +561,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
 
                     else -> {
                         // Over the results: how many the search finds in all, also those not read yet.
-                        if (matches != null) item(key = "matches") {
+                        if (matches != null) animatedItem(key = "matches") {
                             PageHint(matchCount(matches), Modifier.padding(bottom = 8.dp).testTag(MATCH_COUNT_TAG), top = 0.dp)
                         }
                         val rows = listRows.orEmpty()
-                        itemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
+                        animatedItemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
                             ItemRow(
                                 item,
                                 i,
@@ -573,10 +585,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                         }
                         // At the end of the unread items: how many read ones the filter hides. Not under
                         // search results: the count is of every item.
-                        if (show == Show.UNREAD && !more && words.isEmpty()) item(key = "caught-up") {
+                        if (show == Show.UNREAD && !switching && !more && words.isEmpty()) animatedItem(key = "caught-up") {
                             PageHint(caughtUp(total - items.size), Modifier.testTag("feed-caught-up"))
                         }
-                        item(key = "hint") {
+                        animatedItem(key = "hint") {
                             PageHint(HINT)
                         }
                     }
