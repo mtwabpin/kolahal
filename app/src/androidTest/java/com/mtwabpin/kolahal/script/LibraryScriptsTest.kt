@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:21]
+// LAST_UPDATED: [2026-12-12 Sat 02:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1126,9 +1126,12 @@ class LibraryScriptsTest {
         assertEquals(true, store.get("match.2")?.contains("\"10\""))
     }
 
-    /** A day of 30 matches on Football's page: two lists of 12, and the second says how many more there are. */
+    /**
+     * A day of 30 matches on Football's page: one list of them all, with its count, each row the
+     * teams with the kick-off at its end, and a tap that opens the match's own page.
+     */
     @Test
-    fun footballDayListsTwentyFourMatchesAndHowManyMore() {
+    fun footballDayListsEveryMatch() {
         val matches = (1..30).joinToString(",") {
             """{"id":"$it","name":"B$it at A$it","date":"2026-11-08T15:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[{"homeAway":"home","team":{"abbreviation":"A$it"}},{"homeAway":"away","team":{"abbreviation":"B$it"}}]}]}"""
         }
@@ -1138,9 +1141,13 @@ class LibraryScriptsTest {
             event = mapOf("name" to "action"),
             before = standIns("""{"events":[$matches]}""") + jsKeepsPage,
         )
-        val lists = pageCards().filter { it["kind"] == "list" }
-        assertEquals(listOf(12, 12), lists.map { (it["items"] as List<*>).size })
-        assertEquals(listOf(null, "+6 more"), lists.map { it["footer"] })
+        val list = pageCards().single { it["kind"] == "list" }
+        assertEquals(listOf("Matches", "30", null), listOf(list["title"], list["badge"], list["footer"]))
+        val rows = list["items"] as List<*>
+        assertEquals(30, rows.size)
+        val first = rows[0] as Map<*, *>
+        assertEquals("A1 v B1", first["title"])
+        assertEquals(mapOf("args" to "game 1 20261108", "page" to "plugin", "label" to "Show this match"), first["tap"])
     }
 
     /** 30 matches on Cricket's page: two lists of 12, and the second says how many more there are. */
