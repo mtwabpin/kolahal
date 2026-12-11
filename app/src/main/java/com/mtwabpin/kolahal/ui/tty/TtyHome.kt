@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-11 Fri 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -220,6 +220,7 @@ internal fun TtyHome(
                     onPinLongPress = calls.onPinLongPress,
                     onRefresh = calls.onRefreshPinned,
                     onMediaLongPress = calls.onMediaLongPress,
+                    keepLast = true,
                 )
             }
             // What a swipe each way does on a line, as in the gui style: while both are the defaults, with the log

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-11 Fri 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -279,6 +279,7 @@ internal fun GuiHome(
                 onRefresh = calls.onRefreshPinned,
                 // As on a script's turn, a long press opens a sheet: Next track, Previous track, Open the player.
                 onMediaLongPress = calls.onMediaLongPress,
+                keepLast = true,
             )
         }
         // What a swipe each way does on a line (log.swipe-left, log.swipe-right). While both are the defaults, they

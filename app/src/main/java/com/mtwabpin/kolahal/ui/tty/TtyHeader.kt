@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-11 Fri 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -265,6 +265,8 @@ internal fun TtyPinned(
     onRefresh: () -> Unit,
     onMediaLongPress: (NowPlaying) -> Unit,
     screenReader: Boolean = rememberScreenReader(),
+    /** Home's rows, which shrink away when the last item goes: they keep showing that item while they do. */
+    keepLast: Boolean = false,
 ) {
     val frame = LocalTtyFrame.current ?: return
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
@@ -284,8 +286,9 @@ internal fun TtyPinned(
             }
         }
     }
-    // While the rows shrink away after the last item went, they keep showing that item.
-    val items = lastPinned(pinnedItems(nowPlaying, lines))
+    // While home shrinks the rows away after the last item went, they keep showing that item ([keepLast]).
+    val now = pinnedItems(nowPlaying, lines)
+    val items = if (keepLast) lastPinned(now) else now
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }

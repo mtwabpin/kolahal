@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-11 Fri 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -156,6 +156,8 @@ internal fun PinnedHeader(
     onMediaLongPress: ((NowPlaying) -> Unit)? = null,
     /** Whether a screen reader (touch exploration) is on. Then the items stay until the dots are tapped. */
     screenReader: Boolean = rememberScreenReader(),
+    /** Home's line, which shrinks away when its last item goes: it keeps showing that item while it does. */
+    keepLast: Boolean = false,
 ) {
     val seconds = remember(version) { config[Keys.HEADER_PINNED_SECONDS] }
     val dotsUpTo = remember(version) { config[Keys.HEADER_PINNED_DOTS] }
@@ -175,8 +177,9 @@ internal fun PinnedHeader(
         }
     }
 
-    // While the line shrinks away after its last item went, it keeps showing that item.
-    val items = lastPinned(pinnedItems(nowPlaying, lines))
+    // While home shrinks the line away after its last item went, it keeps showing that item ([keepLast]).
+    val now = pinnedItems(nowPlaying, lines)
+    val items = if (keepLast) lastPinned(now) else now
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }
