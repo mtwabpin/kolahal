@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:09]
+// LAST_UPDATED: [2026-12-12 Sat 02:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1499,8 +1499,11 @@ class LibraryScriptsTest {
                 "points" to points(4, 4, 2, 1),
                 "style" to "dots",
                 "tap" to mapOf("args" to "done", "label" to "Done today"),
-                // Its menu: Done (or Undo), and Month, which opens the month's page.
-                "menu" to listOf(mapOf("label" to "Done", "args" to "done"), mapOf("label" to "Month", "args" to "month")),
+                // Its menu: Done (or Undo), and Month, which opens the month's page at once.
+                "menu" to listOf(
+                    mapOf("label" to "Done", "args" to "done"),
+                    mapOf("label" to "Month", "args" to "month", "page" to "plugin"),
+                ),
             ),
             shownCard - "staleAfter",
         )
@@ -1542,7 +1545,7 @@ class LibraryScriptsTest {
         assertEquals(
             Triple(
                 "Usage: habit [done|undo|month|set]",
-                "habit month [YYYY-MM] [<card>]\nhabit set <YYYY-MM-DD> <done|clear> [<card>]",
+                "habit month [YYYY-MM]\nhabit set <YYYY-MM-DD> <done|clear>",
                 StyledText.ColorRole.MUTED,
             ), only()
         )
