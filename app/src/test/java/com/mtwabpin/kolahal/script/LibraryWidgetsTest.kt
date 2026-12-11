@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:10]
+// LAST_UPDATED: [2026-12-11 Fri 19:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -595,14 +595,14 @@ class LibraryWidgetsTest {
 
     /**
      * A feed item's own picture (here an RSS `media:thumbnail`) is its row's `image`; an item with
-     * none has no picture. rss.parse gives it as `image`, an https address, from Kolahal 0.5.31, so
-     * the script asks for that version.
+     * none has no picture. rss.parse gives it as `image`, an https address, from Kolahal 0.5.31; its
+     * page (page.show) needs 0.5.38, so the script asks for that version.
      */
     @Test
     fun headlinesPictures() {
         val code = sourceFile("src/main/assets/library/headlines.js").readText()
-        assertEquals("0.5.31", ScriptMeta.requires(code))
-        assertTrue(code.contains("if (it.image && it.image.length <= 2000) row.image = it.image;"))
+        assertEquals("0.5.38", ScriptMeta.requires(code))
+        assertTrue(code.contains("if (it.image && it.image.length <= 2000) r.image = it.image;"))
         // It reads no XML of its own.
         assertFalse(code.contains("matchAll"))
         // <item><title>A story</title><media:thumbnail url="https://img.example/a.jpg"/></item>
@@ -623,14 +623,17 @@ class LibraryWidgetsTest {
         assertEquals(false, spec.avatars)
     }
 
-    /** Each row has its repository owner's picture, round: `avatars` and `image` need Kolahal 0.5.28. */
+    /**
+     * Each row has its repository owner's picture, round: `avatars` and `image` need Kolahal 0.5.28;
+     * its page (page.show), which has the same rows, needs 0.5.38.
+     */
     @Test
     fun releasesPictures() {
         val code = sourceFile("src/main/assets/library/releases.lua").readText()
-        assertEquals("0.5.28", ScriptMeta.requires(code))
+        assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("return owner and (\"https://github.com/\" .. owner .. \".png?size=96\") or nil"))
         assertTrue(code.contains("items = rows, avatars = true,"))
-        assertEquals(3, Regex("image = ownerPicture\\(repo\\)").findAll(code).count())
+        assertEquals(4, Regex("image = ownerPicture\\(repo\\)").findAll(code).count())
     }
 
     /** The script writes the number as text itself ("67,123.46"), so the card shows it as it is. */
