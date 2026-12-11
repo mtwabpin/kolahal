@@ -48,7 +48,6 @@ local d = json.decode(r.body)
 log(d.full_name, fmt.stats({
   { tostring(d.stargazers_count), "stars" },
   { tostring(d.forks_count), "forks" },
-  { tostring(d.open_issues_count), "open issues" },
 }), { url = d.html_url })
 ```
 
@@ -66,7 +65,7 @@ Saved as `releases.js`; then `plugin notify releases on`, and `plugin pin releas
 
 const repo = options.repo;
 if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return log(fmt.color("bad", "Set the repo option to owner/name"));
-const r = await http.get(`https://api.github.com/repos/${repo}/releases/latest`, { Accept: "application/vnd.github+json" });
+const r = await http.get(`https://api.github.com/repos/${repo}/releases/latest`);
 if (r.status === 404) return log(`${repo} has no releases yet`);
 if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}`);
 const release = JSON.parse(r.body);

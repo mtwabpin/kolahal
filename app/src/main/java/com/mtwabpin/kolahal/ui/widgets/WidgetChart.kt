@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -92,6 +92,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     val lines = ChartLines.shown(spec, box, spec.base.color ?: StyledText.ColorRole.ACCENT)
     val ink = ChartLines.lines(spec, spec.base.color ?: StyledText.ColorRole.ACCENT).firstOrNull()?.let { colorOf(it.role) } ?: color
     val others = otherInks(lines)
+    val zones = zoneInks(spec.zones)
     when (box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
@@ -142,6 +143,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     surface,
                     shown = ChartMarks.shown(spec, box),
                     others = others,
+                    zones = zones,
                 )
                 if (spec.labels.isNotEmpty()) Row(
                     Modifier
@@ -193,6 +195,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 surface,
                 shown = ChartMarks.shown(spec, box),
                 others = others,
+                zones = zones,
             )
         }
 
@@ -210,7 +213,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                surface
+                surface,
+                zones = zones,
             )
         }
     }
@@ -283,6 +287,16 @@ internal data class SeriesInk(val points: List<Float>, val color: Color, val das
 internal fun otherInks(lines: List<ChartLines.Line>): List<SeriesInk> =
     lines.drop(1).map { SeriesInk(it.points, colorOf(it.role), it.dash) }
 
+/** One of a chart's zones as a drawing reads it: where it starts, and its role's color in this theme ([colorOf]). */
+internal data class ZoneInk(val from: Float, val color: Color)
+
+/** A chart's [zones] in the current theme's colors: read when the card is drawn, so a theme change recolors them. */
+@Composable
+internal fun zoneInks(zones: List<WidgetSpec.GaugeZone>): List<ZoneInk> = zones.map { ZoneInk(it.from, colorOf(it.color)) }
+
+/** The color of a point of [value]: its zone's, the last that starts at or below it, or [card] below the first zone or with none. */
+internal fun List<ZoneInk>.inkOf(value: Float, card: Color): Color = lastOrNull { it.from <= value }?.color ?: card
+
 /**
  * The plot of a chart, on a Canvas, in [color]. There is no chart library.
  * - A line is 2 dp, with a wash under it. A dot marks the latest point. The dot has a ring in
@@ -301,6 +315,8 @@ internal fun otherInks(lines: List<ChartLines.Line>): List<SeriesInk> =
  *   on a line is a ring on its point; on bars, its bar is in full color. With the labels, the plot
  *   keeps [ChartMarks.TOP_DP] at its top for them, a line's mark has a hairline up to its label,
  *   and of two labels that would touch the later one shows ([ChartMarks.place]).
+ * - [zones]: each bar of the first series is in its value's zone's color ([inkOf]), lighter when
+ *   it is not the latest. A line has none.
  * - [others] are a chart's second and third series ([ChartLines]); [points] and [color] are the
  *   first's. All share one scale, and a slot a point of the longest: each series ends at the last
  *   slot, so they line up at their newest point. The first keeps the wash, the dot and the marks;
@@ -319,6 +335,7 @@ internal fun Plot(
     soft: Boolean = false,
     shown: ChartMarks.Shown = ChartMarks.Shown.NONE,
     others: List<SeriesInk> = emptyList(),
+    zones: List<ZoneInk> = emptyList(),
 ) {
     val hairline = MaterialTheme.colorScheme.outlineVariant
     val goal = shown.goal
@@ -381,21 +398,26 @@ internal fun Plot(
             all.forEachIndexed { j, ink ->
                 val before = Path()
                 val latest = Path()
+                // With zones, the first series' bars are drawn one by one, each in its zone's color.
+                val zoned = j == 0 && zones.isNotEmpty()
                 ink.points.forEachIndexed { i, v ->
                     val s = ChartLines.slotOf(i, ink.points.size, n)
                     val x = barLeft(s, j)
                     // A value at the bottom of the scale still shows as a sliver.
                     val barTop = (top + tall * (1f - level(v))).coerceAtMost(size.height - line)
-                    (if (s == n - 1 || (j == 0 && s in marked)) latest else before).addRoundRect(
-                        RoundRect(
-                            Rect(
-                                x,
-                                barTop,
-                                x + thick,
-                                size.height
-                            ), topLeft = round, topRight = round
-                        )
+                    val full = s == n - 1 || (j == 0 && s in marked)
+                    val bar = RoundRect(
+                        Rect(
+                            x,
+                            barTop,
+                            x + thick,
+                            size.height
+                        ), topLeft = round, topRight = round
                     )
+                    if (zoned) {
+                        val own = zones.inkOf(v, ink.color)
+                        drawPath(Path().apply { addRoundRect(bar) }, if (full) own else olderBars(own))
+                    } else (if (full) latest else before).addRoundRect(bar)
                 }
                 drawPath(before, olderBars(ink.color))
                 drawPath(latest, ink.color)

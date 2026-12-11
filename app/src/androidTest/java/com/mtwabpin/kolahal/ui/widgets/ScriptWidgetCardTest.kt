@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -588,6 +588,59 @@ class ScriptWidgetCardTest {
         says(habit, "Exercise: 5, Days in a row, Done on 28 of the last 35 days")
         val after = inAccent(habit)
         assertTrue("today's dot didn't fill: $before pixels, then $after", after > before)
+    }
+
+    /** How many pixels of [name]'s dots are near [color]. */
+    private fun dotsIn(name: String, color: androidx.compose.ui.graphics.Color): Int {
+        val pixels = compose.onNode(inCard(name) and hasTestTag("widget-dots"), useUnmergedTree = true)
+            .captureToImage().toPixelMap()
+        var count = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val p = pixels[x, y]
+            if (abs(p.red - color.red) < 0.05f && abs(p.green - color.green) < 0.05f && abs(p.blue - color.blue) < 0.05f) count++
+        }
+        return count
+    }
+
+    /**
+     * A chart's `zones`: each dot is in its value's zone's role, as the theme in use colors it. In
+     * Rosé Pine and in its light version the dots take that theme's bad and good, and no dot is in
+     * the card's own color.
+     */
+    @Test
+    fun zonesColorEachDotInTheThemesRoles() {
+        val name = kept(
+            "dots-zones",
+            WidgetSpec.Chart(
+                WidgetBase(title = "Mood"),
+                List(14) { if (it % 2 == 0) 1f else 5f },
+                style = "dots",
+                min = 1f,
+                max = 5f,
+                zones = listOf(
+                    WidgetSpec.GaugeZone(1f, StyledText.ColorRole.BAD),
+                    WidgetSpec.GaugeZone(5f, StyledText.ColorRole.GOOD),
+                ),
+            ),
+        )
+        val term = com.mtwabpin.kolahal.ui.theme.Term
+        val palettes = com.mtwabpin.kolahal.ui.theme.Palettes
+        val main = InstrumentationRegistry.getInstrumentation()
+        val before = term.palette
+        try {
+            main.runOnMainSync { term.palette = palettes.rosePine }
+            show(name)
+            // The same card drawn again in the other theme: the colors are read when it is drawn.
+            for (palette in listOf(palettes.rosePine, palettes.rosePineLight)) {
+                main.runOnMainSync { term.palette = palette }
+                compose.waitForIdle()
+                assertTrue("no dot in bad, ${palette.error}", dotsIn(name, palette.error) > 0)
+                assertTrue("no dot in good, ${palette.good}", dotsIn(name, palette.good) > 0)
+                assertEquals("a dot in the card's own color", 0, dotsIn(name, palette.prompt))
+            }
+        } finally {
+            main.runOnMainSync { term.palette = before }
+        }
     }
 
     /** Right to left, the dots are the same drawing turned round: the week starts at the right. */

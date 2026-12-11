@@ -92,3 +92,5 @@ sky/least	{"v":1,"kind":"sky","rises":1800000000,"sets":1800036000}
 sky/full	{"v":1,"kind":"sky","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","rises":1800000000,"sets":1800089000,"phase":1,"waxing":true,"phases":[{"phase":1,"waxing":true,"at":1800300000},{"phase":0,"at":1800900000},{"phase":0.25,"at":1},{"phase":0.5,"at":2}]}
 sky/hand	{"v":1,"kind":"sky","rises":10,"sets":5,"waxing":true,"phases":[{"phase":0,"at":-1}]}
 media/never	
+chart/zones-and-last	{"v":1,"kind":"chart","points":[0,1,3,5,4],"style":"dots","zones":[{"from":1,"color":"bad"},{"from":3,"color":"muted"},{"from":5,"color":"good"}],"last":"2026-11-30"}
+chart/zones-bars	{"v":1,"kind":"chart","points":[2,9],"style":"bars","zones":[{"from":8,"color":"warn"}]}

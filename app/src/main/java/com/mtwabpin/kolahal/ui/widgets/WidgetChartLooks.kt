@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -89,6 +89,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
     }
     val bars = spec.style == "bars"
     val rest = olderBars(color)
+    val zones = zoneInks(spec.zones)
     val labelStyle = type.labelLargeEmphasized
     val plot: @Composable (List<String>, Dp, Dp, Modifier) -> Unit =
         { labels, thick, gap, modifier ->
@@ -110,6 +111,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                 gap,
                 modifier,
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
+                zones = zones,
             )
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -244,6 +246,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
     val lines = ChartLines.shown(spec, box, cardRole)
     val ink = ChartLines.lines(spec, cardRole).firstOrNull()?.let { colorOf(it.role) } ?: color
     val others = otherInks(lines)
+    val zones = zoneInks(spec.zones)
     val valueTile: @Composable (Modifier, Shape, TextStyle, Boolean) -> Unit = { modifier, shape, style, legend ->
         Tile(shape, c.tile, modifier) {
             Column(
@@ -323,6 +326,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     surface = c.tile,
                     shown = ChartMarks.shown(spec, box),
                     others = others,
+                    zones = zones,
                 )
                 // Dots have the days of the week instead.
                 if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty()) Row(
@@ -473,7 +477,8 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                surface = c.shapeFill
+                surface = c.shapeFill,
+                zones = zoneInks(spec.zones),
             )
         }
     }
@@ -537,6 +542,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                     .weight(1f)
                     .fillMaxWidth(),
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
+                zones = zoneInks(spec.zones),
             )
         } else if (spec.style == "dots") {
             Dots(
@@ -581,6 +587,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
  * others in [rest]. The first and the last of [labels] are under the group's ends, the last in
  * bold. A line's points get a scale with room under the lowest, so each pill shows its height.
  * A [goal] is a dashed line across the pills in the quiet color, on their scale, which takes it in.
+ * With [zones], a bar's pill is in its value's zone's color ([inkOf]), lighter when it is not the latest.
  */
 @Composable
 private fun PillChart(
@@ -595,6 +602,7 @@ private fun PillChart(
     gap: Dp,
     modifier: Modifier = Modifier,
     goal: Float? = null,
+    zones: List<ZoneInk> = emptyList(),
 ) {
     val type = MaterialTheme.typography
     val quiet = lookColors().muted
@@ -623,8 +631,14 @@ private fun PillChart(
                 points.forEachIndexed { i, v ->
                     // A value at the bottom of the scale is still a round dot.
                     val h = PillPlot.pillHeight(size.height, WidgetWords.fraction(v - low, high - low), p)
+                    val latest = i == points.lastIndex
+                    val own = if (bars && zones.isNotEmpty()) zones.inkOf(v, accent) else null
                     drawRoundRect(
-                        if (i == points.lastIndex) accent else rest,
+                        when {
+                            own != null -> if (latest) own else olderBars(own)
+                            latest -> accent
+                            else -> rest
+                        },
                         Offset(i * (p + s), size.height - h),
                         Size(p, h),
                         round

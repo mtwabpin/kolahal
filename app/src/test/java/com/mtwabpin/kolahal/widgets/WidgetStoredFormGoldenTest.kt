@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -187,6 +187,13 @@ class WidgetStoredFormGoldenTest {
         )
         p("chart/dots", WidgetKind.CHART, mapOf("points" to List(35) { if (it % 6 == 2) 0 else 1 }, "style" to "dots", "value" to 5))
         p("chart/empty", WidgetKind.CHART, mapOf("points" to emptyList<Any>(), "style" to "line"))
+        p(
+            "chart/zones-and-last", WidgetKind.CHART, mapOf(
+                "points" to listOf(0, 1, 3, 5, 4), "style" to "dots", "last" to "2026-11-30",
+                "zones" to listOf(mapOf("from" to 1, "color" to "bad"), mapOf("from" to 3, "color" to "muted"), mapOf("from" to 5, "color" to "good")),
+            )
+        )
+        p("chart/zones-bars", WidgetKind.CHART, mapOf("points" to listOf(2, 9), "style" to "bars", "zones" to listOf(mapOf("from" to 8, "color" to "warn"))))
         h(
             "chart/hand", WidgetSpec.Chart(
                 bare, points = listOf(1f, Float.NaN), style = "dots", min = Float.NEGATIVE_INFINITY, max = 0f,
@@ -572,6 +579,11 @@ class WidgetStoredFormGoldenTest {
         r("chart/goal", s("chart", "'points':[1],'goal':{'value':50,'label':'budget'}"))
         r("chart/goal-no-value", s("chart", "'points':[1],'goal':{'label':'x'}"))
         r("chart/goal-list", s("chart", "'points':[1],'goal':[50]"))
+        r("chart/zones-line", s("chart", "'points':[1],'zones':[{'from':1,'color':'bad'}]"))
+        r("chart/zones-hex", s("chart", "'points':[1],'style':'bars','zones':[{'from':1,'color':'#ff0000'}]"))
+        r("chart/zones-falling", s("chart", "'points':[1],'style':'dots','zones':[{'from':3,'color':'bad'},{'from':1,'color':'good'}]"))
+        r("chart/last-line", s("chart", "'points':[1],'last':'2026-11-30'"))
+        r("chart/last-odd", s("chart", "'points':[1],'style':'dots','last':'30 Nov'"))
         r("chart/series-and-points", s("chart", "'points':[1],'series':[{'points':[1],'label':'a'},{'points':[2],'label':'b'}]"))
         r("chart/series-one", s("chart", "'series':[{'points':[1],'label':'a'}]"))
         r("chart/series-four", s("chart", "'series':[${(1..4).joinToString(",") { "{'points':[$it],'label':'s$it'}" }}]"))
@@ -728,6 +740,7 @@ class WidgetStoredFormGoldenTest {
             .replace(", form=null, danger=false)", ")")
             .replace(", button=null, menu=[])", ")")
             .replace(", menu=[])", ")")
+            .replace(", zones=[], last=null)", ")")
     )
 
     /** The lines of the fixture [name], split at tabs; none when it isn't there. */

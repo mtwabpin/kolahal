@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1287,6 +1287,81 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.ChartSeries(thisWeek, "This week"),
                     WidgetSpec.ChartSeries(listOf(5800f, 6900f, 7000f, 6400f, 9600f, 5100f, 7700f), "Last week", ColorRole.INFO),
                 ),
+            )
+        },
+        Widget(
+            "chart-zones", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
+            lua = """
+            -- A mood a day in November, from 1
+            -- (awful) to 5 (great); 0 is a day
+            -- with none. Each dot takes the color
+            -- of its zone, a role of the theme.
+            local days = "345503442105543345534250443354"
+            local points = {}
+            for i = 1, #days do
+              points[i] = tonumber(days:sub(i, i))
+            end
+
+            widget.show{
+              kind = "chart",
+              title = "Mood",
+              style = "dots",
+              points = points,
+              last = "2026-11-30",
+              min = 1,
+              max = 5,
+              zones = {
+                { from = 1, color = "bad" },
+                { from = 2, color = "warn" },
+                { from = 3, color = "muted" },
+                { from = 4, color = "text" },
+                { from = 5, color = "good" },
+              },
+              label = "November",
+            }
+            """,
+            js = """
+            // A mood a day in November, from 1
+            // (awful) to 5 (great); 0 is a day
+            // with none. Each dot takes the color
+            // of its zone, a role of the theme.
+            const days = "345503442105543345534250443354";
+
+            widget.show({
+              kind: "chart",
+              title: "Mood",
+              style: "dots",
+              points: [...days].map(Number),
+              last: "2026-11-30",
+              min: 1,
+              max: 5,
+              zones: [
+                { from: 1, color: "bad" },
+                { from: 2, color: "warn" },
+                { from: 3, color: "muted" },
+                { from: 4, color: "text" },
+                { from: 5, color: "good" },
+              ],
+              label: "November",
+            });
+            """,
+            of = "chart", variant = "Zones",
+        ) { _, _ ->
+            WidgetSpec.Chart(
+                WidgetBase(title = "Mood"),
+                "345503442105543345534250443354".map { it.digitToInt().toFloat() },
+                style = "dots",
+                min = 1f,
+                max = 5f,
+                label = "November",
+                zones = listOf(
+                    WidgetSpec.GaugeZone(1f, ColorRole.BAD),
+                    WidgetSpec.GaugeZone(2f, ColorRole.WARN),
+                    WidgetSpec.GaugeZone(3f, ColorRole.MUTED),
+                    WidgetSpec.GaugeZone(4f, ColorRole.TEXT),
+                    WidgetSpec.GaugeZone(5f, ColorRole.GOOD),
+                ),
+                last = "2026-11-30",
             )
         },
         Widget(

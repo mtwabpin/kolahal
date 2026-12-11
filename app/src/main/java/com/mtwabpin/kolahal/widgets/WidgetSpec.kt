@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -253,7 +253,10 @@ sealed interface WidgetSpec {
         val moving: Boolean = false,
     )
 
-    /** One zone of a gauge: it starts at [from] and runs to the next zone, or to the gauge's max, in [color]. */
+    /**
+     * One zone of a gauge or a chart: it starts at [from] and runs to the next zone, or to the
+     * scale's top, in [color], a role the current theme colors when the card is drawn.
+     */
     data class GaugeZone(val from: Float, val color: StyledText.ColorRole)
 
     /**
@@ -316,6 +319,11 @@ sealed interface WidgetSpec {
      * - [series]: 2 or 3 lines or bar groups on one scale, given in place of the points. Then
      *   [points] are the first series' points, so what draws one series (Bold, Shape, a 1×1 card)
      *   draws the first, and [marks] count its points. Dots have none. Empty: one series, [points].
+     * - [zones]: up to 5 bands of values, each with a color role, as a gauge's. A dot or a bar is in
+     *   the role of its value's zone; one below the first zone keeps the card's color. Only dots and
+     *   bars of one series have them.
+     * - [last]: the day of the last dot, as "YYYY-MM-DD", so a past month can be drawn. Null: the
+     *   day the content was set, which is today for a card that ran today. Only dots have it.
      */
     data class Chart(
         override val base: WidgetBase,
@@ -330,6 +338,8 @@ sealed interface WidgetSpec {
         val marks: List<ChartMark> = emptyList(),
         val goal: ChartGoal? = null,
         val series: List<ChartSeries> = emptyList(),
+        val zones: List<GaugeZone> = emptyList(),
+        val last: String? = null,
     ) : WidgetSpec
 
     /**

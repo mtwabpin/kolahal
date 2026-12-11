@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -748,6 +748,14 @@ object WidgetParser {
     private fun zones(t: Table, gauge: Boolean, low: Double, top: Double): List<WidgetSpec.GaugeZone> {
         if (!t.has("zones")) return emptyList()
         if (!gauge) t.failOnShow("zones go with style 'gauge'")
+        return zoneList(t) { from -> if (t.stored) from else from.coerceIn(low, top) }
+    }
+
+    /**
+     * The `zones` of [t], each `{ from, color }`, both needed, the color a role. Each starts above
+     * the one before. [place] is where a start is kept: a gauge holds it on its scale.
+     */
+    private fun zoneList(t: Table, place: (Double) -> Double): List<WidgetSpec.GaugeZone> {
         var before: Double? = null
         return t.items("zones", MAX_GAUGE_ZONES, "{ ${GAUGE_ZONE.joinToString()} }", GAUGE_ZONE).map { z ->
             val from = z.number("from", "a number")
@@ -756,9 +764,36 @@ object WidgetParser {
             before = from
             val color = z.color()
                 ?: z.fail("color is needed: the zone's role, such as good, warn or bad")
-            WidgetSpec.GaugeZone(float(if (t.stored) from else from.coerceIn(low, top)), color)
+            WidgetSpec.GaugeZone(float(place(from)), color)
         }
     }
+
+    /**
+     * A chart's `zones`, as a gauge's but on no fixed scale: a start is kept as given. Dots and bars
+     * of one series take them; with a line or series they are an error.
+     */
+    private fun chartZones(t: Table, style: String, series: Boolean): List<WidgetSpec.GaugeZone> {
+        if (!t.has("zones")) return emptyList()
+        if (style == "line") t.failOnShow("zones go with style 'bars' or 'dots'")
+        if (series) t.failOnShow("zones go with points, not with series")
+        return zoneList(t) { it }
+    }
+
+    /** A chart's `last`: the day of the last dot, "YYYY-MM-DD", a real day. Only dots take it. */
+    private fun lastDay(t: Table, style: String): String? {
+        val given = t.text("last", MAX_DAY_TEXT) ?: return null
+        if (style != "dots") t.failOnShow("last goes with style 'dots'")
+        if (!ISO_DAY.matches(given) || runCatching { LocalDate.parse(given) }.isFailure) {
+            t.fail("last must be a day as YYYY-MM-DD, such as 2026-11-30, not ${shown(given)}")
+        }
+        return given
+    }
+
+    /** A day as `last` gives it. */
+    private val ISO_DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+    /** The longest `last` read: a day is 10 characters, so a longer text is cut and then refused. */
+    private const val MAX_DAY_TEXT = 40
 
     /**
      * The stage it is at, from 1 to [count]: needed with stages, and refused without them. The stored
@@ -788,6 +823,9 @@ object WidgetParser {
      *   cut to its last [MAX_POINTS]. The label is needed: the legend names each. The chart's points
      *   are then the first series' points, and a mark's `at` counts them. Dots take no series: a dot
      *   a day holds one number.
+     * - `zones`: up to [MAX_GAUGE_ZONES] `{ from, color }`, as a gauge's, for dots and bars of one
+     *   series: each point in its zone's role ([chartZones]).
+     * - `last`: dots only, the day of the last dot ([lastDay]).
      */
     private fun chart(t: Table, base: WidgetBase): WidgetSpec.Chart {
         val style = t.choice("style", CHART_STYLES) ?: "line"
@@ -828,6 +866,8 @@ object WidgetParser {
             marks = marks,
             goal = goal,
             series = series?.map { it.second }.orEmpty(),
+            zones = chartZones(t, style, series != null),
+            last = lastDay(t, style),
         )
     }
 

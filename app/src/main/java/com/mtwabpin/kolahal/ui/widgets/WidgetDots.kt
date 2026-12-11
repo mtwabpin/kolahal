@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -265,6 +265,9 @@ private data class DotPaint(
  *   cookie on a short spring; otherwise it is simply there. With the phone's animations off,
  *   Compose ends the spring at once. For other points it has a ring around it, in the text color.
  * - The days after today in this week are small dots in the outline color.
+ * - With zones, a filled dot, and today's mark, is in its value's zone's color ([inkOf]); one below
+ *   the first zone keeps [color]. A missed day's ring stays in the quiet color.
+ * - The last dot is the chart's `last` day when it has one, so a past month keeps its weekdays.
  * - Right to left, the days go from the right.
  * - It says nothing to a screen reader: the card's description has the days in words.
  */
@@ -284,11 +287,12 @@ internal fun Dots(
     // The last point is the day the content was set: a card that hasn't run since midnight keeps its
     // days under their own weekdays, and has no today's mark until the run brings today. Today when not known.
     val setAt = LocalContentSetAt.current
-    val last = remember(setAt, today) {
-        if (setAt > 0) minOf(
-            java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
-                .toLocalDate(), today
-        ) else today
+    val last = remember(setAt, today, spec.last) {
+        spec.last?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+            ?: if (setAt > 0) minOf(
+                java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate(), today
+            ) else today
     }
     val lastIsToday = last == today
     val locale = LocalLocale.current.platformLocale
@@ -308,6 +312,7 @@ internal fun Dots(
         MaterialTheme.colorScheme.outlineVariant,
         looks.content
     )
+    val zones = zoneInks(spec.zones)
     BoxWithConstraints(modifier) {
         if (!weeks) {
             val cells = remember(points.size) { DotCalendar.strip(points.size) }
@@ -320,6 +325,7 @@ internal fun Dots(
                 lastIsToday,
                 grown,
                 paint,
+                zones,
                 Modifier.fillMaxSize()
             )
             return@BoxWithConstraints
@@ -344,6 +350,7 @@ internal fun Dots(
                 lastIsToday,
                 grown,
                 paint,
+                zones,
                 Modifier.fillMaxSize()
             )
             return@BoxWithConstraints
@@ -370,6 +377,7 @@ internal fun Dots(
                 lastIsToday,
                 grown,
                 paint,
+                zones,
                 Modifier
                     .fillMaxWidth()
                     .height(row * rows)
@@ -425,6 +433,7 @@ private fun DotsCanvas(
     lastIsToday: Boolean,
     grown: State<Float>,
     paint: DotPaint,
+    zones: List<ZoneInk>,
     modifier: Modifier
 ) {
     val points = spec.points
@@ -457,9 +466,10 @@ private fun DotsCanvas(
             val v = points[cell.index]
             val at = center(cell.row, cell.column)
             val today = lastIsToday && cell.index == points.lastIndex
+            val on = zones.inkOf(v, paint.on)
             when {
-                yesNo && today -> todayMark(at, dot, grown.value, paint, path, matrix)
-                yesNo && v == 1f -> drawCircle(paint.on, dot / 2, at)
+                yesNo && today -> todayMark(at, dot, grown.value, if (on == paint.on) paint else paint.copy(on = on), path, matrix)
+                yesNo && v == 1f -> drawCircle(on, dot / 2, at)
                 yesNo -> {
                     val line = maxOf(1.5.dp.toPx(), dot * 0.12f)
                     drawCircle(paint.off, dot / 2 - line / 2, at, style = Stroke(line))
@@ -471,7 +481,7 @@ private fun DotsCanvas(
                     val least = most * 0.35f
                     val f = WidgetWords.fraction(v - low, high - low)
                     drawCircle(
-                        paint.on,
+                        on,
                         sqrt(least * least + f * (most * most - least * least)),
                         at
                     )

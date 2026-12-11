@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 01:01]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -126,6 +126,11 @@ class WidgetFieldsTest {
                     mapOf("points" to listOf(6, 7, 5), "label" to "This week", "color" to "info"),
                     mapOf("points" to listOf(5, 8), "label" to "Last week"),
                 ),
+            ),
+            // Zones color dots and bars; last is the day of the last dot.
+            mapOf(
+                "points" to listOf(0, 3, 5), "style" to "dots", "last" to "2026-11-30",
+                "zones" to listOf(mapOf("from" to 1, "color" to "bad"), mapOf("from" to 5, "color" to "good")),
             ),
         ),
         WidgetKind.COUNTDOWN to listOf(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -310,6 +310,8 @@ object WidgetFields {
                 "${WidgetParser.MIN_SERIES} or ${WidgetParser.MAX_SERIES} on one scale, in place of points; marks count the first one's; not with dots",
                 inner = SERIES,
             ) { it.series },
+            f("zones", "up to ${WidgetParser.MAX_GAUGE_ZONES}, as a gauge's; each dot or bar in its value's zone's color; not with line or series", inner = GAUGE_ZONE) { it.zones },
+            f("last", "the day of the last dot, as YYYY-MM-DD; only dots") { it.last },
         )
     }
 

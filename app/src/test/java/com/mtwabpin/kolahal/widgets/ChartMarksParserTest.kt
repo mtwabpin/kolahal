@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 23:19]
+// LAST_UPDATED: [2026-12-11 Fri 18:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -102,7 +102,7 @@ class ChartMarksParserTest {
     fun theFieldsAreAChartsOwn() {
         val message = refused(mapOf("goals" to 1))!!
         assertTrue(message, message.startsWith("widget: a chart widget has no field 'goals'; use "))
-        assertTrue(message, message.endsWith("summary, marks, goal, series"))
+        assertTrue(message, message.endsWith("summary, marks, goal, series, zones, last"))
         // Another kind has neither.
         assertTrue(
             assertThrows(IllegalArgumentException::class.java) {
