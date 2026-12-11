@@ -3,7 +3,7 @@
 -- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget. Its page shows the plan month day by day, with Wi-Fi, and the months before
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @widget progress 2x1
 -- @page month
 -- @uses usage
@@ -12,7 +12,7 @@
 --
 -- Usage:
 --   gui data-month              its page of this plan month
---   gui data-month month 1      the plan month before; 2 the one before that, and so on
+--   gui data-month month 1      the plan month before; 2 the one before that
 --
 -- Its widget, once you placed it on the widgets page, shows the mobile data used since your plan
 -- started again this month, with a bar toward your plan: the same month as the data month command.
@@ -22,9 +22,9 @@
 --
 -- The page shows the plan month: the mobile data toward your plan with the pace, a bar for each
 -- day's mobile data (in the warning color over the plan's share of a day), and the Wi-Fi data. Its
--- buttons go to the plan month before and after. Android keeps the data use, so the months before
--- are there too. Pages are in Lab (Plugin pages on Settings' Lab page); without them a tap logs the
--- month, as a run by hand (plugin run data-month) does: that one always writes to the log.
+-- buttons go to the plan month before and after, two plan months back: Android keeps about three
+-- months of data use. Pages are in Lab (Plugin pages on Settings' Lab page); without them a tap
+-- logs the month, as a run by hand (plugin run data-month) does: that one always writes to the log.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 -- On Android 9, which doesn't tell the mobile data, it shows the Wi-Fi data.
 
@@ -34,8 +34,9 @@ local started = event and event.name
 local word = (args or {})[1]
 local asked = (started == nil or started == "action" or started == "page") and (word == nil or word == "month")
 local GB, MB = 1e9, 1e6
--- How many plan months back the page goes.
-local BACK = 12
+-- How many plan months back the page goes. Android deletes its data use after about 90 days, so
+-- a month further back would show 0 as if nothing was used.
+local BACK = 2
 local tap = { args = "month", page = "plugin", label = "Show the month" }
 
 -- The plan's month, as Kolahal counts it: nil without usage access or the switch.
@@ -45,6 +46,11 @@ local month = usage.data("month")
 local function gb(bytes) return string.format("%.1f", (bytes or 0) / GB) end
 -- A day as "5 Nov".
 local function dayMonth(t) return (os.date("%d %b", t):gsub("^0", "")) end
+-- A day as "5 Nov", with the year when it isn't this one: "5 Nov 2026".
+local function dated(t)
+  if os.date("%Y", t) == os.date("%Y") then return dayMonth(t) end
+  return dayMonth(t) .. " " .. os.date("%Y", t)
+end
 
 if month == nil then
   if widget then
@@ -83,12 +89,11 @@ if widget then
 end
 
 -- The first day of the plan month `back` months before this one, at midnight; -1 is the next one.
--- The plan's day is held to the month's last day (the 31st in a month of 30 days is the 30th).
+-- Kolahal's plan day is 1 to 28, so every month has it.
 local first = os.date("*t", month.since)
 local function startOf(back)
   if back == 0 then return month.since end
-  local length = tonumber(os.date("%d", os.time({ year = first.year, month = first.month - back + 1, day = 0, hour = 12 })))
-  return os.time({ year = first.year, month = first.month - back, day = math.min(first.day, length), hour = 0 })
+  return os.time({ year = first.year, month = first.month - back, day = first.day, hour = 0 })
 end
 
 -- The data used from `from` to `to`, from Android's data since each: { mobile, wifi }, mobile nil
@@ -162,7 +167,7 @@ local function showPage(back)
   end
   return page.show{
     title = "Data",
-    subtitle = dayMonth(from) .. " – " .. (to and dayMonth(to - 43200) or "today"),
+    subtitle = dated(from) .. " – " .. (to and dated(to - 43200) or "today"),
     cards = cards,
     buttons = buttons,
   }
@@ -194,11 +199,11 @@ local function logBefore(back)
     lines[#lines + 1] = "Mobile: " .. gb(used.mobile) .. " GB" .. (plan and string.format(", %d%% of %d GB", math.floor(used.mobile / plan * 100), math.floor(plan / GB)) or "")
   end
   lines[#lines + 1] = "Wi-Fi: " .. gb(used.wifi) .. " GB"
-  log("Data " .. dayMonth(from) .. " – " .. dayMonth(to - 43200), table.concat(lines, "\n"))
+  log("Data " .. dated(from) .. " – " .. dated(to - 43200), table.concat(lines, "\n"))
 end
 
 -- A tap on the widget, gui data-month, the page's buttons, or a run by hand: the page, or the month
--- in the log. A run by hand with no words logs, as it did.
+-- in the log. A run by hand with no words writes this plan month to the log.
 if asked then
   local back = math.floor(tonumber((args or {})[2] or "0") or -1)
   if back < 0 or back > BACK then
