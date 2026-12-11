@@ -5,7 +5,7 @@
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @widget buttons 2x1
 -- @page month
 -- @option name Water What you count
@@ -27,10 +27,10 @@
 -- Its widget, once you placed it on the widgets page, has two buttons. The first shows today's
 -- count, "5 of 8" with a target or "5 glasses" without one, and a tap on it adds one. Undo takes
 -- one back, so a tap by mistake is easy to fix. Once the count reaches the target, the widget is
--- in the theme's good colour. Each day starts again at 0. A long-press shows Month, which opens
+-- in the theme's good color. Each day starts again at 0. A long-press shows Month, which opens
 -- the month's page.
 --
--- The page shows a month: a bar for each day's count, in the good colour from the target, with the
+-- The page shows a month: a bar for each day's count, in the good color from the target, with the
 -- target as a dashed line, and today's count with the average day, the days at the target and the
 -- best day. Its buttons go to the month before and after, and Add one adds one to today. Pages are
 -- in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log: counter month
@@ -133,12 +133,12 @@ end
 local shown = target and (count .. " of " .. target) or counted(count)
 local reached = target ~= nil and count >= target
 
--- Its widget: two buttons. The first shows today's count, and a tap on it runs this script again
--- with "add". Undo, in the muted colour, runs it with "undo": a tap by mistake is taken back. Once
--- the count reaches the target, the widget is in the theme's good colour. A long-press shows Month,
+-- Its widget: two buttons. The first shows today's count, and a tap on it runs this plugin again
+-- with "add". Undo, in the muted color, runs it with "undo": a tap by mistake is taken back. Once
+-- the count reaches the target, the widget is in the theme's good color. A long-press shows Month,
 -- which opens this card's page.
 -- The widget counts as old after 15 minutes (a count added on the page fills only the first card),
--- and at midnight at the latest: the widgets page then runs this script again when it shows it, so
+-- and at midnight at the latest: the widgets page then runs this plugin again when it shows it, so
 -- the new day starts at 0.
 if widget and own then
   local midnight = os.time({ year = now.year, month = now.month, day = now.day + 1, hour = 0 })
@@ -182,7 +182,7 @@ local function dayMonth(date)
   return tonumber(d) .. " " .. os.date("%b", os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }))
 end
 
--- The month's page: a bar for each day's count, in the good colour from the target, with the target
+-- The month's page: a bar for each day's count, in the good color from the target, with the target
 -- as a dashed line; today's count (a past month's total) with the average day, the days at the
 -- target and the best day. Buttons: the month before (from the first month with a count), Add one,
 -- and the month after (up to this month). Returns false where no page can open.
@@ -270,11 +270,10 @@ if word == "month" or (word == "add" and started == "page") then
   return
 end
 
--- A run by hand: counter alone asks for this month's page, which a typed command doesn't get. Then,
--- and for counter add and counter undo: today's count large, and the last 7 days, each with its
--- bar, on the target's scale when there is one. A run for the widgets page or for a tap logs nothing.
+-- A run by hand, counter, counter add and counter undo: today's count large, and the last 7 days,
+-- each with its bar, on the target's scale when there is one. A run for the widgets page or for a
+-- tap logs nothing.
 if started == nil then
-  if word == nil and showPage(monthOf(now.year, now.month)) then return end
   local week = {}
   for back = DAYS - 1, 0, -1 do
     week[#week + 1] = { back == 0 and "Today" or os.date("%a", noon(back)), counts[day(back)] or 0 }
