@@ -3,7 +3,7 @@
 -- @icon unlock
 -- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, with the average and the busiest day
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @widget chart 2x2
 -- @page days
 -- @on unlock
@@ -34,8 +34,6 @@ local word = (args or {})[1]
 
 -- The last 7 days, the oldest first: the last number is today's.
 local days = device.unlocks(7)
--- An older Kolahal knows only today's count, and gives it as a number.
-if type(days) ~= "table" then days = { days } end
 local today = math.floor(days[#days] or 0)
 -- Your daily limit for unlocks, nil without one: a line on the card.
 local limit = device.unlockLimit()
@@ -59,7 +57,7 @@ if limit and limit > most then most = limit end
 
 -- Its widget: today's count large, over the bars. The bars start at 0, so a quiet day is a short
 -- bar, not a missing one. The summary is what a screen reader says for the bars.
--- A tap runs this script again with "days" and opens its page. The card's name is the same words
+-- A tap runs this plugin again with "days" and opens its page. The card's name is the same words
 -- as its @title line.
 if widget then
   local said = {}
@@ -86,7 +84,6 @@ end
 -- last 30 days, those over your limit in the warning color. Returns false where no page can open.
 local function showPage()
   local month = device.unlocks(30)
-  if type(month) ~= "table" then month = days end
   local sum, high, low = 0, nil, nil
   for _, n in ipairs(month) do
     sum = sum + n
@@ -120,11 +117,11 @@ local function showPage()
 end
 
 -- A tap on the widget or gui unlock-chart: the page; a run by hand, or where no page opens: the days
--- in the log, each with its bar on one scale. A tap on a card drawn before 1.3 ("week") logs, as it
--- did. A run for an unlock or for the widgets page logs nothing.
+-- in the log, each with its bar on one scale. A run for an unlock or for the widgets page logs
+-- nothing.
 local asked = started == nil or started == "action" or started == "page"
 if asked and word == "days" then
   if not showPage() then log("Unlocks in the last " .. #days .. " days", fmt.bars(rows)) end
-elseif started == nil or (asked and word == "week") then
+elseif started == nil then
   log("Unlocks in the last " .. #days .. " days", fmt.bars(rows))
 end
