@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 19:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -490,40 +490,55 @@ internal fun TaskDialog(task: TotpTask, actions: TotpActions) {
                 dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::cancelTask) { Text("Cancel") } },
             )
         }
-        is TotpTask.Working -> AlertDialog(
-            onDismissRequest = actions::cancelTask,
-            properties = DialogProperties(dismissOnClickOutside = false),
-            modifier = Modifier.testTag("totp-working"),
-            text = {
-                DialogBars()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LoadingIndicator(Modifier.size(40.dp))
-                    Text(task.what)
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::cancelTask) { Text("Cancel") } },
-        )
-        is TotpTask.Done -> AlertDialog(
-            onDismissRequest = actions::dismissTask,
-            modifier = Modifier.testTag("totp-done"),
-            title = { DialogBars(); Text(task.title) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(task.text)
-                    if (task.skipped.isNotEmpty()) {
-                        Text("Skipped ${task.skipped.size}", style = MaterialTheme.typography.titleSmall)
-                        // One account a row: who on its own line, why under it, dimmer.
-                        task.skipped.forEach { (who, why) ->
-                            Column(Modifier.testTag("totp-skipped")) {
-                                Text(who, style = MaterialTheme.typography.bodyLarge)
-                                Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // One dialog from the work to its end, so it changes in place rather than closing and opening again.
+        is TotpTask.Working, is TotpTask.Done -> WorkDialog(task, actions)
+    }
+}
+
+/** A file's work ([TotpTask.Working]) and then how it ended ([TotpTask.Done]), in one dialog: its words cross-fade. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WorkDialog(task: TotpTask, actions: TotpActions) {
+    val done = task as? TotpTask.Done
+    AlertDialog(
+        onDismissRequest = if (done != null) actions::dismissTask else actions::cancelTask,
+        properties = DialogProperties(dismissOnClickOutside = done != null),
+        modifier = Modifier.testTag(if (done != null) "totp-done" else "totp-working"),
+        title = done?.let { { DialogBars(); Text(it.title) } },
+        text = {
+            AnimatedContent(targetState = task, contentKey = { it is TotpTask.Done }, transitionSpec = fadeSwap(), label = "totp work") { shown ->
+                when (shown) {
+                    is TotpTask.Done -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(shown.text)
+                        if (shown.skipped.isNotEmpty()) {
+                            Text("Skipped ${shown.skipped.size}", style = MaterialTheme.typography.titleSmall)
+                            // One account a row: who on its own line, why under it, dimmer.
+                            shown.skipped.forEach { (who, why) ->
+                                Column(Modifier.testTag("totp-skipped")) {
+                                    Text(who, style = MaterialTheme.typography.bodyLarge)
+                                    Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
+
+                    is TotpTask.Working -> Column {
+                        DialogBars()
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            LoadingIndicator(Modifier.size(40.dp))
+                            Text(shown.what)
+                        }
+                    }
+
+                    else -> Unit
                 }
-            },
-            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("OK") } },
-        )
-    }
+            }
+        },
+        confirmButton = {
+            if (done != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::dismissTask) { Text("OK") }
+        },
+        dismissButton = if (done != null) null else {
+            { TextButton(shapes = ButtonDefaults.shapes(), onClick = actions::cancelTask) { Text("Cancel") } }
+        },
+    )
 }
