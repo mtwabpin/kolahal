@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 23:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -114,9 +114,18 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
     /** The app's theme and font, as home applies them, on this window: its background and its bars. */
     protected fun applyTheme() {
         applyTermSettings(this, config, darkTheme(config, resources.configuration))
-        window.setBackgroundDrawable(windowBackground().toDrawable())
+        // Set the background only when its color changes: dragging a slider in Settings previews (and
+        // calls this) on almost every frame, as on home.
+        val color = windowBackground()
+        if (color != background) {
+            background = color
+            window.setBackgroundDrawable(color.toDrawable())
+        }
         applyBars()
     }
+
+    /** The background color last set on the window ([applyTheme]). */
+    private var background: Int? = null
 
     /** The window's background color: the theme's. The pages' window clears it while home shows through. */
     protected open fun windowBackground(): Int = Term.bg.toArgb()
