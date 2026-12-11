@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:50]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -161,8 +161,9 @@ internal object ScriptRun {
         // that you start, and its end is noted for the card too. Null: the run is for no widget.
         val forWidget = widgetOf(event)
         // The widget whose options the run reads and which `widget.show` fills. Every run that is
-        // not for a further widget fills the first one, with the script's own options.
-        val widgetId = forWidget.orEmpty()
+        // not for a further widget fills the first one, with the script's own options. A run that a
+        // plugin's page starts is for the widget whose tap opened the page ([pageWidget]).
+        val widgetId = (forWidget ?: pageWidget(event)).orEmpty()
         val refresh =
             script != null && (on == ScriptScheduler.REFRESH || widgetRun) && !inputData.getBoolean(
                 ScriptWorker.KEY_INTERACTIVE,
@@ -307,7 +308,7 @@ internal object ScriptRun {
                 failed,
                 switchOff
             )
-            if (pageRun) PluginPages.ended(ctx, name, args, host.pageJson)
+            if (pageRun) PluginPages.ended(ctx, name, args, host.pageJson, widgetId)
         }
         // The sheet's answer: an error that ended the run, else what form.error said last.
         if (formRun && answer != null) {
@@ -381,6 +382,17 @@ internal object ScriptRun {
         if (name != ScriptScheduler.WIDGET && !(name == "action" && event["widget"] == true)) return null
         return (event[ScriptScheduler.INSTANCE] as? String)?.takeIf(WidgetRef.ID::matches)
             .orEmpty()
+    }
+
+    /**
+     * The further widget a run that a plugin's page started is for ([PluginPages.event]): the one
+     * whose tap opened the page. Null for any other run, and for a page of the first widget or of
+     * `gui`. Such a run reads that widget's options and fills it, but is no widget's run: its end
+     * isn't noted on the card ([widgetOf]).
+     */
+    internal fun pageWidget(event: Map<*, *>?): String? {
+        if (event == null || event["name"] != PluginPages.EVENT) return null
+        return (event[ScriptScheduler.INSTANCE] as? String)?.takeIf(WidgetRef.ID::matches)
     }
 
     /**

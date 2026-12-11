@@ -80,6 +80,7 @@ object ApiDocs {
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
                 "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place. " +
+                "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
                 "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
 
     val all: List<ApiDoc> = listOf(

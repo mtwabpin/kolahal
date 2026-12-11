@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,6 +40,22 @@ class WidgetRunTest {
         assertEquals(mapOf("name" to "action", "widget" to true), WidgetActions.event(null, ""))
         assertEquals("2", ScriptRun.widgetOf(WidgetActions.event("Add", "2")))
         assertEquals("", ScriptRun.widgetOf(WidgetActions.event("Add")))
+    }
+
+    /**
+     * A tap on a plugin's page starts a run for the widget whose tap opened the page: it has that
+     * widget's options and fills it. Its end is not the card's, so it is no widget's run.
+     */
+    @Test
+    fun aTapOnAPageIsForTheWidgetThatOpenedIt() {
+        assertEquals(mapOf("name" to "page", "label" to "Refresh", "instance" to "2"), PluginPages.event("Refresh", "2"))
+        assertEquals(mapOf("name" to "page"), PluginPages.event(null))
+        assertEquals("2", ScriptRun.pageWidget(PluginPages.event("Refresh", "2")))
+        assertNull(ScriptRun.pageWidget(PluginPages.event("Refresh")))
+        assertNull(ScriptRun.pageWidget(mapOf("name" to "page", "instance" to "Two")))
+        assertNull(ScriptRun.pageWidget(WidgetActions.event("Add", "2")))
+        assertNull(ScriptRun.pageWidget(null))
+        assertNull(ScriptRun.widgetOf(PluginPages.event("Refresh", "2")))
     }
 
     /** A timer's run, a daily time's, an event's, a pinned line's refresh and a log line's button are for no widget. */

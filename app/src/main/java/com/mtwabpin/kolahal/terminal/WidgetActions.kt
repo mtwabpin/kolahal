@@ -237,11 +237,12 @@ class WidgetActions internal constructor(
         fun openForm(request: FormRequest)
 
         /**
-         * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"`; the run
-         * with [args] fills it. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
+         * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"` on the
+         * widget [widget] ([WidgetRef.id]); the run with [args] fills it, and the page's taps are for that
+         * widget too. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
          * switched off ([WidgetScript.pageOn]): the run then writes to the log. Returns whether the page opened.
          */
-        fun openPluginPage(script: String, args: String): Boolean = false
+        fun openPluginPage(script: String, args: String, widget: String): Boolean = false
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -275,7 +276,7 @@ class WidgetActions internal constructor(
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
                 // The plugin's page opens at once, loading; the run fills it. Where no page can open, the
                 // run writes to the log, so home turns to it, as for `page = "log"`.
-                if (turnsToLog(tap) { host.openPluginPage(script, args) }) host.showLog()
+                if (turnsToLog(tap) { host.openPluginPage(script, args, ref.id) }) host.showLog()
                 taps.runOrWait("widget:$widget:$args") {
                     host.io {
                         val s = scripts.byName(script)

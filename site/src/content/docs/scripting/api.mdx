@@ -3410,6 +3410,8 @@ Which widget a run fills:
   widgets page asks for, and a run that a [tap](#taps) on that card starts. In such a run,
   [`options`](#options) has that widget's values, and `widget.show` and `widget.clear` change
   that widget only.
+- A run that a tap on the plugin's [page](#pages) starts is for the widget whose tap or menu
+  opened the page, in the same way. A page that `gui <plugin>` opened is the first widget's.
 - Every other run fills the first widget, with the plugin's own options: a timer, a daily time,
   an event, a run you type, a pinned line's refresh.
 - So a further widget is not filled by the plugin's timer. It gets a quiet run of its own when
@@ -3425,7 +3427,8 @@ How a plugin tells its widgets apart:
   again: the next further widget you place gets a new one, so it never finds what the plugin
   stored for the removed one. If the first widget was removed, the picker brings it back before it
   adds a further one.
-- It is there only in a run for one widget: a `"widget"` run, or a tap on a card.
+- It is there only in a run for one widget: a `"widget"` run, a tap on a card, or a tap on a page
+  that the card opened.
 - `event.widget` is `true` in a tap's run, as for one widget.
 - Kolahal sets it. A plugin can't choose which widget it fills.
 - Most plugins don't need it, because `options` is that widget's already. Use it for a
@@ -3837,6 +3840,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   page. A `form` opens its sheet over the page first, as on a card.
 - The page keeps nothing of its own: keep what it needs in `args` (up to 200 characters) and in
   [`store`](#storegetkey--storesetkey-value).
+- A page that a widget's tap or menu opened belongs to that widget: the runs its taps start have
+  that widget's [`options`](#options) and `event.instance`, and `widget.show` fills that widget
+  ([several widgets](#several-widgets-from-one-plugin)). A page that `gui <plugin>` opened is the
+  first widget's.
 - A widget's tap with `page = "plugin"` opens the page at once, loading, so the tap answers before
   the run ends ([Taps](#taps)).
 - A page comes up by itself only over home, or in the place of its own page. A run that ends after
@@ -4767,8 +4774,9 @@ Other runs:
 - A run that a tap on the plugin's [page](#pages) starts gets `event.name` `"page"`, and
   `event.label`, the tapped thing's label, when it has one.
 - A run for a [further widget](#several-widgets-from-one-plugin) of the plugin also gets
-  `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run and in a
-  run that a tap on that card starts. For the plugin's first widget, `event.instance` is not there.
+  `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run, in a run
+  that a tap on that card starts, and in a run that a tap on a page that card opened starts. For
+  the plugin's first widget, `event.instance` is not there.
 - All other runs get nil (null in JavaScript).
 
 ## Work profile

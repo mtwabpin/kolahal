@@ -23,13 +23,17 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 /**
  * A plugin's page as the pages' window shows it ([Screen.PLUGIN_PAGE]): the plugin [script], the
  * [args] of the run that showed it, and the [page]: null while its first run loads. [busy]: a run
- * that the page waits for is on: its first, or one a tap on it or its form started.
+ * that the page waits for is on: its first, or one a tap on it or its form started. [widget]: the
+ * id of the plugin's widget whose tap opened the page ([com.mtwabpin.kolahal.widgets.WidgetRef.id]),
+ * "" for its first widget and for a page `gui` opened. The page's taps are for that widget: their
+ * runs have its options, as its card's taps do.
  */
 data class PluginPageState(
     val script: String,
     val args: String,
     val page: PluginPage?,
     val busy: Boolean = false,
+    val widget: String = "",
 )
 
 /**
@@ -105,13 +109,14 @@ class PluginPageRuns(
     }
 
     /**
-     * The plugin page shows a page loading for [script]: a tap with `page = "plugin"` opened it ([open]);
-     * its run starts elsewhere. Returns false, and opens nothing, while plugin pages are off.
+     * The plugin page shows a page loading for [script]: a tap with `page = "plugin"` on its widget
+     * [widget] opened it ([open]); its run starts elsewhere. Returns false, and opens nothing, while
+     * plugin pages are off.
      */
-    fun loading(script: String, args: String): Boolean {
+    fun loading(script: String, args: String, widget: String): Boolean {
         if (!on()) return false
         ready -= script
-        navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
+        navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true, widget = widget))
         started(script)
         return true
     }
@@ -127,10 +132,11 @@ class PluginPageRuns(
 
     /**
      * A run of [script] with [args] that could open its page ended, with the page it showed as [json], or none.
+     * [widget] is the id of the widget whose options the run had: the page's taps are for it too.
      * The page shows only while plugin pages are on, and the plugin and its page too: either may have
      * been switched off while it ran.
      */
-    fun ended(script: String, args: String, json: String?) {
+    fun ended(script: String, args: String, json: String?, widget: String) {
         val left = !waits.ended(script)
         val page = PageJson.decode(json)?.takeIf { on() && host.pageOn(script) }
         // The plugin's page is the pages' window's open page, with that window in front or behind home.
@@ -150,16 +156,16 @@ class PluginPageRuns(
             PageEnds.Action.CLOSE -> navigation.dropPluginPage()
             PageEnds.Action.CHANGE -> if (page != null) {
                 ready -= script
-                navigation.pluginPage.value = PluginPageState(script, args, page)
+                navigation.pluginPage.value = PluginPageState(script, args, page, widget = widget)
             }
 
             PageEnds.Action.OPEN -> if (page != null) {
                 ready -= script
-                navigation.openPluginPage(PluginPageState(script, args, page))
+                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget))
             }
 
             PageEnds.Action.LINE -> if (page != null) {
-                val state = PluginPageState(script, args, page)
+                val state = PluginPageState(script, args, page, widget = widget)
                 // Kept, so that the line's tap shows this page and runs nothing again. A page of the
                 // plugin's behind home takes it as well, so that it isn't left loading.
                 ready[script] = state
@@ -183,13 +189,15 @@ class PluginPageRuns(
         val args = tap.args ?: return run { if (url != null) host.openUrl(url) }
         val form = tap.form
         if (form != null) {
-            host.openForm(FormRequest(state.script, args, tap.label, form, tap.danger, event = PluginPages.event(tap.label), page = true))
+            host.openForm(
+                FormRequest(state.script, args, tap.label, form, tap.danger, event = PluginPages.event(tap.label, state.widget), page = true)
+            )
             return
         }
         if (!taps.allow("page:${state.script}:$args")) return
         ready -= state.script
         started(state.script)
-        run(state.script, args, PluginPages.event(tap.label))
+        run(state.script, args, PluginPages.event(tap.label, state.widget))
     }
 
     /**
@@ -262,7 +270,7 @@ class PluginPageRuns(
     }
 
     /** Nothing ran for [script]: its page stops loading, as after a run that showed none. */
-    private fun notRun(script: String) = host.onMain { ended(script, "", null) }
+    private fun notRun(script: String) = host.onMain { ended(script, "", null, widget = "") }
 
     companion object {
         /**

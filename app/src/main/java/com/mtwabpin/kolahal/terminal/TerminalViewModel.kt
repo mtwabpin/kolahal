@@ -44,6 +44,7 @@ import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -569,7 +570,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.action == HostApi.ACTION_PAGE) {
                 val script = intent.getStringExtra(HostApi.EXTRA_SCRIPT) ?: return
-                pluginPages.ended(script, intent.getStringExtra(HostApi.EXTRA_ARGS).orEmpty(), intent.getStringExtra(HostApi.EXTRA_PAGE))
+                pluginPages.ended(
+                    script,
+                    intent.getStringExtra(HostApi.EXTRA_ARGS).orEmpty(),
+                    intent.getStringExtra(HostApi.EXTRA_PAGE),
+                    intent.getStringExtra(PluginPages.EXTRA_INSTANCE).orEmpty(),
+                )
                 return
             }
             if (intent.action == HostApi.ACTION_OPEN_URL) {
@@ -1497,8 +1503,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
             // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
-            override fun openPluginPage(script: String, args: String): Boolean =
-                widgetScripts.value?.get(script)?.pageOn != false && pluginPages.loading(script, args)
+            override fun openPluginPage(script: String, args: String, widget: String): Boolean =
+                widgetScripts.value?.get(script)?.pageOn != false && pluginPages.loading(script, args, widget)
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)
