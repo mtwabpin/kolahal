@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -86,6 +85,8 @@ import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -290,8 +291,8 @@ fun ShadersScreen(
                 }
             }
             // About every shader, so over all the groups, and seen at once when Settings' search opens the tab.
-            if (!looking && Shaders.supported) item(key = "touch") { TouchSwitch(actions) }
-            if (looking && found.isEmpty()) item(key = "none-found") {
+            if (!looking && Shaders.supported) animatedItem(key = "touch") { TouchSwitch(actions) }
+            if (looking && found.isEmpty()) animatedItem(key = "none-found") {
                 Column {
                     NoMatchNote("No shader matches")
                     // The button's own padding puts its label where the line above starts. The order stays as it is.
@@ -306,7 +307,7 @@ fun ShadersScreen(
             // their own, None and Kolahal's are one group.
             val above = if (mine.isEmpty() && !looking) 1 else 0
             val noneIn = if (mine.isEmpty()) bundled.size + 1 else 1
-            if (!looking) item(key = "none") {
+            if (!looking) animatedItem(key = "none") {
                 SegmentedListItem(
                     selected = inUse == ShaderCatalog.OFF,
                     onClick = { actions.off() },
@@ -322,8 +323,8 @@ fun ShadersScreen(
                     modifier = Modifier.testTag("shader off"),
                 ) { Text("None") }
             }
-            if (mine.isNotEmpty()) item(key = "mine") { GroupHeader("Your shaders") }
-            itemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
+            if (mine.isNotEmpty()) animatedItem(key = "mine") { GroupHeader("Your shaders") }
+            animatedItemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
                     r, inUse, problems[r.name], i, mine.size,
                     wallpaper = r.name == wallpaper,
@@ -331,8 +332,8 @@ fun ShadersScreen(
                     onDetails = { details = r.name },
                 )
             }
-            if (mine.isNotEmpty() && bundled.isNotEmpty()) item(key = "bundled") { GroupHeader("Come with Kolahal") }
-            itemsIndexed(bundled, key = { _, r -> "shader:" + r.name }) { i, r ->
+            if (mine.isNotEmpty() && bundled.isNotEmpty()) animatedItem(key = "bundled") { GroupHeader("Come with Kolahal") }
+            animatedItemsIndexed(bundled, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
                     r, inUse, problems[r.name], i + above, bundled.size + above,
                     wallpaper = r.name == wallpaper,
@@ -340,8 +341,8 @@ fun ShadersScreen(
                     onDetails = { details = r.name },
                 )
             }
-            if (once.isNotEmpty()) item(key = "once") { GroupHeader("One-off: plays once") }
-            itemsIndexed(once, key = { _, r -> "shader:" + r.name }) { i, r ->
+            if (once.isNotEmpty()) animatedItem(key = "once") { GroupHeader("One-off: plays once") }
+            animatedItemsIndexed(once, key = { _, r -> "shader:" + r.name }) { i, r ->
                 val play = ShaderPage.play(r, problems[r.name], Shaders.supported, screenReader)
                 ShaderChoice(
                     r, inUse, problems[r.name], i, once.size,
@@ -356,8 +357,8 @@ fun ShadersScreen(
                     onDetails = { details = r.name },
                 )
             }
-            if (actions.overAppsOffered && once.isNotEmpty()) item(key = "over-apps") { OverAppsSwitch(actions, onAskNotifications) }
-            item(key = "hint") {
+            if (actions.overAppsOffered && once.isNotEmpty()) animatedItem(key = "over-apps") { OverAppsSwitch(actions, onAskNotifications) }
+            animatedItem(key = "hint") {
                 PageHint(
                     "If a shader makes home hard to read, hold two fingers still on it for a second. " +
                             "Terminal: shader · shader <name> · shader off",

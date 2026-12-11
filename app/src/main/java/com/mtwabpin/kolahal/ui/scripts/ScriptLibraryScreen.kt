@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -49,6 +48,8 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CountChip
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -157,14 +158,14 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                 )
             }
             if (counts.isNotEmpty()) {
-                item(key = "tags") {
+                animatedItem(key = "tags") {
                     TagChips(counts, chosen) { tag ->
                         chips = if (tag.id in chips) chips - tag.id else chips + tag.id
                     }
                 }
             }
             if (rows.isEmpty() && (words.isNotEmpty() || chosen.isNotEmpty())) {
-                item(key = "none") {
+                animatedItem(key = "none") {
                     // With chips on, the × of the search field is not enough to show everything again.
                     NoLibraryMatch(
                         libraryNoMatch(query, chosen),
@@ -175,10 +176,11 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                 }
             }
             for (group in groups) {
-                group.heading?.let { h -> item(key = group.part.key) { GroupHeader(h) } }
+                group.heading?.let { h -> animatedItem(key = group.part.key) { GroupHeader(h) } }
                 val rows = group.rows
+                // A row has the same key in either group, so a copy that is updated or reset slides down to its place below.
                 if (group.part == LibraryPart.DIFFERS) {
-                    itemsIndexed(rows, key = { _, r -> "differs:" + r.entry.name }) { i, r ->
+                    animatedItemsIndexed(rows, key = { _, r -> "lib:" + r.entry.name }) { i, r ->
                         DiffersRow(
                             r,
                             i,
@@ -189,7 +191,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                             }) { restore(r) }
                     }
                 } else {
-                    itemsIndexed(rows, key = { _, r -> "lib:" + r.entry.name }) { i, r ->
+                    animatedItemsIndexed(rows, key = { _, r -> "lib:" + r.entry.name }) { i, r ->
                         LibraryRow(
                             r,
                             i,
@@ -202,7 +204,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
                     }
                 }
             }
-            item(key = "more") {
+            animatedItem(key = "more") {
                 Column(Modifier.padding(top = 16.dp)) {
                     ActionGroup(
                         listOf(

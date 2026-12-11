@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:48]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +61,8 @@ import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -173,31 +174,31 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                     clear = "Clear the search"
                 )
             }
-            if (shared.entries.isNotEmpty()) item(key = "chips") {
+            if (shared.entries.isNotEmpty()) animatedItem(key = "chips") {
                 SharedChips(counts, on) { chosen = it }
             }
-            if (shared.loading) item(key = "loading") {
+            if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
             }
             if (!shared.loading && shared.failed.isNotEmpty()) {
-                item(key = "error") {
+                animatedItem(key = "error") {
                     SharedFailures(shared.failed) {
                         vm.scriptActions.loadSharedScripts(refresh = true)
                     }
                 }
             }
-            itemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
+            animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
                 SharedRow(e, states[e.key], i, shown.size) {
                     kept = shown.map { it.key }
                     open = e.key
                 }
             }
             if (!shared.loading && ready && shown.isEmpty() && shared.failed.isEmpty()) {
-                item(key = "none") {
+                animatedItem(key = "none") {
                     NoMatchNote(sharedNoMatch(query, on))
                 }
             }
-            item(key = "about") {
+            animatedItem(key = "about") {
                 PageHint(
                     (if (added == 0) "Every plugin here is reviewed before it is added. "
                     else "Every plugin in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check plugins from sources you added. ") +

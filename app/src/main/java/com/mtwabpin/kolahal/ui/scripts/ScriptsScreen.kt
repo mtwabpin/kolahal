@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +50,8 @@ import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItems
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
@@ -471,7 +472,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             if (!loaded) return@GuiListPage
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.
             if (chosen.isNotEmpty() || (scripts.isNotEmpty() && sort != ScriptSort.NAME)) {
-                item(key = "chosen") {
+                animatedItem(key = "chosen") {
                     ChosenFilters(
                         chosen,
                         selfUpdate?.version,
@@ -481,7 +482,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             if (selfUpdate != null && selfUpdated.isNotEmpty()) {
-                item(key = "self-updated") {
+                animatedItem(key = "self-updated") {
                     SelfUpdateNote(
                         selfUpdate.version,
                         selfUpdated.size,
@@ -494,7 +495,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             if (showBanner) {
-                item(key = "banner") {
+                animatedItem(key = "banner") {
                     CopiesBanner(
                         newer = differing.count { it.second.state == CopyState.NEW_VERSION },
                         edited = differing.count { it.second.state == CopyState.EDITED },
@@ -505,7 +506,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     )
                 }
             }
-            if (scripts.isNotEmpty()) item(key = "count") {
+            if (scripts.isNotEmpty()) animatedItem(key = "count") {
                 CountLine(
                     shown.size,
                     scripts.size,
@@ -513,7 +514,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 )
             }
             when {
-                scripts.isEmpty() -> item(key = "empty") {
+                scripts.isEmpty() -> animatedItem(key = "empty") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         EmptyNote(
                             "No plugins yet. Write one, add one from the library, get a shared one, or import a file.",
@@ -530,7 +531,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     }
                 }
 
-                shown.isEmpty() -> item(key = "nomatch") {
+                shown.isEmpty() -> animatedItem(key = "nomatch") {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -546,7 +547,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     }
                 }
 
-                else -> items(
+                else -> animatedItems(
                     shown.filter { it.script.id in secretsRead?.ids.orEmpty() },
                     key = { it.script.id }) { info ->
                     val s = info.script
@@ -574,7 +575,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             if (scripts.isNotEmpty()) {
-                item(key = "hint") {
+                animatedItem(key = "hint") {
                     PageHint(
                         "Tap a plugin for its timers, access, code and more. The arrow shows its details here.",
                         top = 4.dp

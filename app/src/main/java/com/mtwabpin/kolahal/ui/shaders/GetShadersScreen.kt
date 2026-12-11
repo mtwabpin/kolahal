@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,6 +40,8 @@ import com.mtwabpin.kolahal.shader.SharedShaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.Notice
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -145,23 +146,23 @@ fun GetShadersScreen(
                     clear = "Clear the search"
                 )
             }
-            if (shared.loading) item(key = "loading") {
+            if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
             }
             if (!shared.loading && shared.failed.isNotEmpty()) {
-                item(key = "error") {
+                animatedItem(key = "error") {
                     SharedFailures(shared.failed) { actions.refreshShared() }
                 }
             }
-            itemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
+            animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
                 SharedShaderRow(e, states[e.key]?.shared, i, shown.size) { details = e.key }
             }
             if (!shared.loading && shown.isEmpty() && shared.failed.isEmpty()) {
-                item(key = "none") {
+                animatedItem(key = "none") {
                     NoMatchNote(if (query.isBlank()) "No shaders shared yet" else "No shader matches “$query”")
                 }
             }
-            item(key = "about") {
+            animatedItem(key = "about") {
                 PageHint(
                     (if (added == 0) "Every shader here is reviewed before it is added. "
                     else "Every shader in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check shaders from sources you added. ") +
