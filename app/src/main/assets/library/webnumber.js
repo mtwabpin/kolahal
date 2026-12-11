@@ -2,10 +2,9 @@
 // It keeps the last readings, for a page.
 // @title Web number
 // @desc One number from a JSON address, set by its url and path options: a widget, and a page of its last readings
-// @usage [history [<card>]]
 // @connects *
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @widget stat 2x1
 // @page history
 // @every 1h
@@ -19,10 +18,10 @@
 //
 // Its widget, once you placed it on the widgets page, shows the number large, with its label
 // under it. A tap opens the address; History in its menu (a long-press) opens its page. Set it up
-// in the script's sheet (Options), or with:
-//   script set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
-//   script set webnumber path bitcoin.usd
-//   script set webnumber label BTC
+// in the plugin's sheet (Options), or with:
+//   plugin set webnumber url https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd
+//   plugin set webnumber path bitcoin.usd
+//   plugin set webnumber label BTC
 //
 // The path names the keys from the top of the document, with dots between them. A number picks
 // an item of a list, counted from 0. An empty path means the document itself is the number.
@@ -48,7 +47,7 @@ const card = paged && /^\d+$/.test(args[1] || "") && !(event && event.instance) 
 // The card's name and the page's title: the same words as its @title line.
 const TITLE = "Web number";
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed and the card says so.
 // For the page it is the page's one card, so a page that opens loading says why.
 const fail = (what, why) => {
@@ -58,7 +57,7 @@ const fail = (what, why) => {
 };
 
 // Only a placed widget is filled. Until then its timer has nothing to do, so it asks no site.
-const placed = typeof widget !== "undefined" && (quiet || allowed("widget"));
+const placed = quiet || allowed("widget");
 if (!placed && !paged) {
   // Say once where the widget is, for a run by hand. Later runs say nothing.
   if (!store.get("told")) {
@@ -69,14 +68,15 @@ if (!placed && !paged) {
 }
 
 // Each card's options, kept for the page: a page's button runs with the first card's options, so
-// the page of another card reads that card's from here.
+// the page of another card reads that card's from here. They are written only when they changed.
 let settings = { url: options.url, path: options.path, label: options.label };
-store.set(`card.${here}`, JSON.stringify(settings));
+const mine = JSON.stringify(settings);
+if (store.get(`card.${here}`) !== mine) store.set(`card.${here}`, mine);
 if (card !== here) {
   try {
     settings = JSON.parse(store.get(`card.${card}`) || "null") || settings;
   } catch (e) {
-    // The first card's, as before.
+    // Unreadable: the first card's stay.
   }
 }
 const url = (settings.url || "").trim();
