@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:52]
+// LAST_UPDATED: [2026-12-11 Fri 12:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -153,6 +154,21 @@ class ActionSheetTest {
         // A tap closes the sheet and runs the action.
         compose.sheetAction("Show only commands").performClick()
         compose.runOnIdle { assertEquals(1, dismissed); assertEquals(1, home.ran) }
+    }
+
+    /**
+     * A tap slides the sheet down and runs the action once it is out of sight, as the quick actions'
+     * Widgets does: the page it opens never takes the sheet away mid-way. The sheet is closed by then.
+     */
+    @Test
+    fun aTapRunsItsActionOnceTheSheetIsDown() {
+        var ran = ""
+        show("Quick actions", listOf(LogAction("Llslide one") { ran += "one, closed $dismissed" }))
+        compose.onNode(hasText("Llslide one") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { ran.isNotEmpty() }
+        assertEquals("one, closed 1", ran)
+        // Slid down, not taken away: it is still there, out of sight, until its owner drops it.
+        compose.onNode(hasText("Llslide one") and hasClickAction()).assertIsNotDisplayed()
     }
 
     /** A script's line that names an app has the app's group and the script's, each under its name. */
