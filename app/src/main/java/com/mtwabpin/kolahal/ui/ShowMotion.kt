@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:23]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -20,25 +20,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 
 /*
- * How a part of a page comes, goes or changes in place, in the theme's quick motion: a bar, a row, a
- * message line. With Android's animations off each change shows at once.
+ * How a part of a page comes, goes or changes in place, in the theme's motion, mostly its quick one: a
+ * bar, a row, a message line. With Android's animations off each change shows at once.
  */
 
 /**
  * A part that comes in: it opens to its height as it fades in. With [from] at the top (as for a bar at
- * the bottom of a page) its top shows first, so it seems to slide up into place.
+ * the bottom of a page) its top shows first, so it seems to slide up into place. [quick] takes the
+ * theme's fast specs (a bar, a row); otherwise its default ones (a line in a column, as [OpenIn]).
  */
 @Composable
-internal fun openIn(from: Alignment.Vertical = Alignment.Top): EnterTransition {
+internal fun openIn(from: Alignment.Vertical = Alignment.Top, quick: Boolean = true): EnterTransition {
     val motion = MaterialTheme.motionScheme
-    return expandVertically(motion.fastSpatialSpec(), expandFrom = from) + fadeIn(motion.fastEffectsSpec())
+    return if (quick) expandVertically(motion.fastSpatialSpec(), expandFrom = from) + fadeIn(motion.fastEffectsSpec())
+    else expandVertically(motion.defaultSpatialSpec(), expandFrom = from) + fadeIn(motion.defaultEffectsSpec())
 }
 
-/** A part that goes: it closes toward [towards] as it fades out, the reverse of [openIn]. */
+/** A part that goes: it closes toward [towards] as it fades out, the reverse of [openIn], [quick] as there. */
 @Composable
-internal fun closeOut(towards: Alignment.Vertical = Alignment.Top): ExitTransition {
+internal fun closeOut(towards: Alignment.Vertical = Alignment.Top, quick: Boolean = true): ExitTransition {
     val motion = MaterialTheme.motionScheme
-    return shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = towards) + fadeOut(motion.fastEffectsSpec())
+    return if (quick) shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = towards) + fadeOut(motion.fastEffectsSpec())
+    else shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = towards) + fadeOut(motion.defaultEffectsSpec())
 }
 
 /**

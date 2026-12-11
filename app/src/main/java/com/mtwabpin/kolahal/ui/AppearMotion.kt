@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:23]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -8,12 +8,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -62,13 +61,7 @@ internal fun popInSlot(visible: Boolean, content: @Composable () -> Unit): (@Com
 /** A slot's content that comes and goes as [OpenIn] does (a text field's error line), as [popInSlot] says. */
 @Composable
 internal fun openInSlot(visible: Boolean, content: @Composable () -> Unit): (@Composable () -> Unit)? {
-    val motion = MaterialTheme.motionScheme
-    return slot(
-        visible,
-        expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-        shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
-        content,
-    )
+    return slot(visible, openIn(Alignment.Bottom, quick = false), closeOut(Alignment.Bottom, quick = false), content)
 }
 
 @Composable
@@ -86,16 +79,16 @@ private fun slot(
 
 /**
  * A line that comes and goes in a column (an error under a field, a note): it fades while its room opens
- * or closes, so what is below moves along.
+ * or closes, so what is below moves along. It is [openIn] and [closeOut] from the bottom, at the theme's
+ * default speed.
  */
 @Composable
 internal fun OpenIn(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible,
         modifier,
-        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-        exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+        enter = openIn(Alignment.Bottom, quick = false),
+        exit = closeOut(Alignment.Bottom, quick = false),
     ) { content() }
 }
 

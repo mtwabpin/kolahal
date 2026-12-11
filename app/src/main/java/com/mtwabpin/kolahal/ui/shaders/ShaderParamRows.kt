@@ -1,14 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +78,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,8 +94,10 @@ import com.mtwabpin.kolahal.ui.OpenIn
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
+import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -154,8 +151,6 @@ internal fun ShaderParamRows(
             i = run.last + 1
         }
     }
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // The rows shown, for each row's place in the group of segments.
     val total = rows.size + rows.sumOf { (_, run) -> if (run != null && opened[opener(run)] == true) run.indices.count() else 0 }
     @Composable
@@ -181,8 +176,8 @@ internal fun ShaderParamRows(
                 key(i, "run") {
                     AnimatedVisibility(
                         open,
-                        enter = expandVertically(spatial) + fadeIn(effects),
-                        exit = shrinkVertically(spatial) + fadeOut(effects),
+                        enter = openIn(Alignment.Bottom, quick = false),
+                        exit = closeOut(Alignment.Bottom, quick = false),
                     ) {
                         // While they close, each keeps the place it had in the open group.
                         val of = if (open) total else total + run.indices.count()

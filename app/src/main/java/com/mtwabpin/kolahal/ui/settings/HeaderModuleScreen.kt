@@ -1,13 +1,9 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-12 Sat 00:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,9 +65,11 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -449,11 +447,10 @@ private fun TapRow(
                 }
                 ChoiceLine(HeaderModuleWords.tapLine(module, command), key)
                 // The command's field opens under the choice, and closes when the default is chosen again.
-                val motion = MaterialTheme.motionScheme
                 AnimatedVisibility(
                     command,
-                    enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-                    exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+                    enter = openIn(Alignment.Bottom, quick = false),
+                    exit = closeOut(Alignment.Bottom, quick = false),
                 ) {
                     Column {
                         Spacer(Modifier.height(10.dp))

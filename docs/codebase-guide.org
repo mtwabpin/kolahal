@@ -827,11 +827,11 @@ shows at once. Before writing a transition of your own, find the case here:
 | a page of the pages' window giving way to the next          | [[src:ui/PageMotion.kt::fun ScreenTransition][ScreenTransition]], which reads =Navigation.move=                                         |
 | pages of one screen opened from one another (Settings)      | [[src:ui/PageMotion.kt::internal fun PageStack(][PageStack]]                                                                               |
 | something else that moves as a page does                    | =rememberPageMotion()= and its =transform= (the reference over home)                    |
-| a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]])                                         |
+| a bar, a row or a message line that comes or goes           | =openIn= and =closeOut= ([[src:ui/ShowMotion.kt::internal fun openIn][ShowMotion.kt]]), the theme's fast specs                         |
 | one content giving way to another in the same place         | =fadeSwap()=, for an =AnimatedContent=                                                  |
 | a picture that comes after its place is drawn               | =Modifier.arrival(here)=                                                                |
 | an icon or button that comes and goes where it stands       | =PopIn=, or =popInSlot= in a text field's slot ([[src:ui/AppearMotion.kt::internal fun PopIn][AppearMotion.kt]])                    |
-| a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=                                                               |
+| a line that opens its room in a column (an error)           | =OpenIn=, or =openInSlot=: =openIn(Alignment.Bottom, quick = false)=, default specs     |
 | a list whose rows wait for a read                           | =rememberReveal(ready)=                                                                 |
 | one line of text that changes (a count, a button's words)   | =FadeText=                                                                              |
 | the rows of a lazy list that come, go and move              | =animatedItem=, =animatedItems=, =animatedItemsIndexed= ([[src:ui/ListMotion.kt::internal fun LazyListScope.animatedItem(][ListMotion.kt]])          |
