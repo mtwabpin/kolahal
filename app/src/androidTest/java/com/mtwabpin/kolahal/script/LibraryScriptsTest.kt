@@ -1150,9 +1150,12 @@ class LibraryScriptsTest {
         assertEquals(mapOf("args" to "game 1 20261108", "page" to "plugin", "label" to "Show this match"), first["tap"])
     }
 
-    /** 30 matches on Cricket's page: two lists of 12, and the second says how many more there are. */
+    /**
+     * 30 matches to come on Cricket's page: one list of them, named To come, with its count; each
+     * row the sides, with a tap that opens the match's own page.
+     */
     @Test
-    fun cricketPageListsTwentyFourMatchesAndHowManyMore() {
+    fun cricketPageListsEveryMatch() {
         val matches = (1..30).joinToString(",") {
             """{"id":"$it","name":"A$it v B$it","date":"2026-11-08T08:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[{"team":{"displayName":"A$it","abbreviation":"A$it"}},{"team":{"displayName":"B$it","abbreviation":"B$it"}}]}]}"""
         }
@@ -1162,9 +1165,13 @@ class LibraryScriptsTest {
             event = mapOf("name" to "action"),
             before = standIns("""{"scores":[{"leagues":[{"id":"8000"}],"events":[$matches]}]}""") + jsKeepsPage,
         )
-        val lists = pageCards().filter { it["kind"] == "list" }
-        assertEquals(listOf(12, 12), lists.map { (it["items"] as List<*>).size })
-        assertEquals(listOf(null, "+6 more"), lists.map { it["footer"] })
+        val list = pageCards().single { it["kind"] == "list" }
+        assertEquals(listOf("To come", "30", null), listOf(list["title"], list["badge"], list["footer"]))
+        val rows = list["items"] as List<*>
+        assertEquals(30, rows.size)
+        val first = rows[0] as Map<*, *>
+        assertEquals("A1 v B1", first["title"])
+        assertEquals(mapOf("args" to "game 1", "page" to "plugin", "label" to "Show this match"), first["tap"])
     }
 
     /** Typed, the quote is on screen; the notification is for its daily time. */

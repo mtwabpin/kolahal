@@ -3,7 +3,7 @@
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @connects site.web.api.espn.com
 // @author Kolahal
-// @version 2.5
+// @version 2.6
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -34,13 +34,15 @@
 // under the rows. While the page shows it, it is fetched again every refresh seconds. A tap opens
 // its page. A second widget can follow another team: its own options are for that widget only.
 //
-// Its page (a tap on the card, or gui cricket) shows a match large, as on the card,
-// with how it stands under it, and every match ESPN's score panel has: live ones first, then
-// results, then those to come, with their start in the phone's time, 24 at most and how many more
-// where there are. A tap on one puts it on top, and Refresh fetches them again. It makes the same request as cricket <team>, and nothing more.
-// `gui cricket match India` opens it at India's match. With its page switched off on its sheet, the
-// tap lists the live matches in the log. A typed command writes to the log: `cricket match India`
-// shows India's match there.
+// Its page (a tap on the card, or gui cricket) shows a match large, as on the card, with how it
+// stands as its last line, and every match ESPN's score panel has in three lists, Live, Results and
+// To come, each row the sides with their runs at its end (a match to come: its start, in the phone's
+// time and clock form). A tap on a match opens its own page: the match large and each side's score
+// in full, in a table; Back returns to the list. Refresh (or a drag down) fetches them again, and
+// while a match is on the page counts as old after a minute. Each makes the same request as cricket
+// <team>, and nothing more. `gui cricket match India` opens it at India's match. With its page
+// switched off on its sheet, the tap lists the live matches in the log. A typed command writes to
+// the log: `cricket match India` shows India's match there.
 
 const PANEL = "https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel";
 const BOARD = (league) => `https://site.web.api.espn.com/apis/site/v2/sports/cricket/${league}/scoreboard`;
@@ -180,10 +182,11 @@ function batting(event) {
 // - In a chase: the runs against the target as the bar under the sides. The chasing side's part is
 //   its runs, moving while it bats; the other side's is the runs still to get. A target cut by rain
 //   (DLS) is the one the score gives.
+// A side's runs, a Test's innings joined closely so they fit a side's score ("185&42/1").
+const runsOf = (c) => (c.score || "").split(" (")[0].trim().replace(/\s*&\s*/g, "&");
+
 function card(event, live, every) {
   const sides = teams(event).slice(0, 2);
-  // A side's runs, a Test's innings joined closely so they fit a side's score ("185&42/1").
-  const runs = (c) => (c.score || "").split(" (")[0].trim().replace(/\s*&\s*/g, "&");
   // A side's overs as the card shows them: "18.2 ov", or nothing before it bats.
   const oversOf = (c) => {
     const m = (c.score || "").match(/\((\d+(?:\.\d)?)(?:\/\d+)? ov/);
@@ -196,7 +199,7 @@ function card(event, live, every) {
   // The chase: who chases, the target, and the runs of its innings now (the last after "&" in a Test).
   const chasing = sides.findIndex((c) => /target \d+/.test(c.score || ""));
   const target = chasing >= 0 ? Number(sides[chasing].score.match(/target (\d+)/)[1]) : NaN;
-  const got = chasing >= 0 ? Number((runs(sides[chasing]).split("&").pop().trim().match(/^\d+/) || [])[0]) : NaN;
+  const got = chasing >= 0 ? Number((runsOf(sides[chasing]).split("&").pop().trim().match(/^\d+/) || [])[0]) : NaN;
   const bar = Number.isFinite(target) && Number.isFinite(got) && target > 0
     ? (i) => ({ value: i === chasing ? got : Math.max(0, target - got) })
     : null;
@@ -206,7 +209,7 @@ function card(event, live, every) {
     sides: sides.map((c, i) => {
       const t = c.team || {};
       const name = t.displayName && t.displayName.length <= 24 ? t.displayName : t.shortDisplayName || t.abbreviation || "?";
-      const side = { name, score: runs(c) || "–" };
+      const side = { name, score: runsOf(c) || "–" };
       if (mark[i]) side.mark = mark[i];
       if (oversOf(c)) side.text = oversOf(c);
       return bar ? { ...side, ...bar(i) } : side;
@@ -318,16 +321,18 @@ const started = event && event.name;
 
 const abbr = (c) => (c.team && c.team.abbreviation) || "?";
 const summary = (event) => (event.status && event.status.summary) || "";
-const pad = (n) => String(n).padStart(2, "0");
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-// A start in the phone's time: "Today 09:30", "Sat 13 Dec 09:30".
-function startOf(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return d.toDateString() === new Date().toDateString() ? `Today ${time}` : `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${time}`;
-}
+const about = (event) => (event.competitions && event.competitions[0] && event.competitions[0].description) || "";
+const teamName = (c) => (c.team && (c.team.shortDisplayName || c.team.displayName)) || abbr(c);
+// A match's start in seconds, or null.
+const startsAt = (event) => {
+  const t = Date.parse(event.date);
+  return Number.isFinite(t) ? t / 1000 : null;
+};
+// A start in the phone's time and clock form: "Today 09:30", "Sat 13 Dec 9:30 AM".
+const startText = (event) => {
+  const t = startsAt(event);
+  return t == null ? "" : `${fmt.day(t)} ${fmt.clock(t)}`;
+};
 
 // The matches in the page's order: live ones (internationals first), then results, then those to come.
 function ordered(list) {
@@ -357,63 +362,99 @@ function focus(list, want) {
   return list[0];
 }
 
-// The page: the match in focus as a versus card, as the widget draws it, with what it is (the
-// series' match, its start before it starts) as its caption; how it stands ("India require 64 runs
-// with 60 balls remaining") in a text card; and every match, 12 to a list and 24 at most, and how
-// many more where there are, each a tap that puts it on top, live ones in the accent color. Returns
-// false where no page opens.
-function showPanel(all, want) {
+// The page a tap on a match opens: `game <id>`.
+const gameTap = (e) => ({ args: `game ${e.id}`, page: "plugin", label: "Show this match" });
+
+// A match as a card on a page, as the widget draws it: how it stands as its last line, or before
+// it starts, the series' match and its start.
+function bigCard(e) {
+  const d = card(e, state(e) === "in", 0);
+  delete d.tap;
+  delete d.refresh;
+  delete d.staleAfter;
+  if (state(e) === "pre" && d.kind === "versus") {
+    d.badge = "UPCOMING";
+    const caption = [about(e), startText(e)].filter(Boolean).join(", ");
+    if (caption) d.caption = caption;
+    else delete d.caption;
+  }
+  return { ...d, size: "4x2" };
+}
+
+// A match's row: the sides as its title, their runs at its end ("187/4 · 180"), and how it stands
+// under them; before it starts, its time at the end and its day under it. A tap opens its own page.
+function matchRow(e) {
+  const sides = teams(e);
+  const row = { title: sides.map(teamName).join(" v ") || e.name || "?", tap: gameTap(e) };
+  if (state(e) === "pre") {
+    const t = startsAt(e);
+    if (t != null) row.trailing = fmt.clock(t);
+    const detail = [t != null && fmt.day(t), about(e)].filter(Boolean).join(", ");
+    if (detail) row.detail = detail;
+    return row;
+  }
+  const scores = sides.map(runsOf);
+  if (scores.some(Boolean)) row.trailing = scores.map((s) => s || "–").join(" · ");
+  const detail = summary(e) || about(e);
+  if (detail) row.detail = detail;
+  return row;
+}
+
+// The page of every match: the match in focus large, then the matches in three lists, Live (the
+// internationals first), Results and To come, each with its count. Refresh fetches them again, and
+// the page counts as old after a minute while a match is on.
+function panelPage(all, want) {
   const list = ordered(all);
   const top = list.length ? focus(list, want) : null;
   const cards = [];
   if (top) {
-    const e = top.event;
-    const live = state(e) === "in";
-    const d = card(e, live, 0);
-    delete d.tap;
-    delete d.refresh;
-    delete d.staleAfter;
-    const about = e.competitions && e.competitions[0] && e.competitions[0].description;
-    if (state(e) === "pre") d.badge = "UPCOMING";
-    if (d.kind === "versus") {
-      const caption = [about, state(e) === "pre" && startOf(e.date)].filter(Boolean).join(", ");
-      if (caption) d.caption = caption;
-      else delete d.caption;
-    }
-    cards.push({ ...d, size: "4x2" });
-    if (summary(e) && d.kind === "versus") cards.push({ kind: "text", size: "4x1", text: summary(e), caption: e.name || line(e) });
+    const d = bigCard(top.event);
+    if (d.kind === "versus") d.tap = gameTap(top.event);
+    cards.push(d);
   }
-  const rows = list.slice(0, 24).map((m) => {
-    const e = m.event;
-    const st = state(e);
-    const row = {
-      title: teams(e).map((c) => `${abbr(c)} ${shortScore(c.score)}`.trim()).join(" v "),
-      detail: (st === "pre" ? startOf(e.date) : summary(e)) || (e.competitions && e.competitions[0] && e.competitions[0].description) || "",
-      trailing: st === "in" ? "Live" : st === "post" ? "Result" : "",
-      tap: { args: `match ${e.id}`, label: "Show this match" },
-    };
-    if (!row.detail) delete row.detail;
-    if (!row.trailing) delete row.trailing;
-    if (st === "in") row.color = "accent";
-    return row;
-  });
-  cards.push({ kind: "list", size: "4x4", items: rows.slice(0, 12), empty: "No matches" });
-  if (rows.length > 12) cards.push({ kind: "list", size: "4x4", items: rows.slice(12) });
-  if (list.length > rows.length) cards[cards.length - 1].footer = `+${list.length - rows.length} more`;
-  const live = list.filter((m) => state(m.event) === "in").length;
-  return page.show({
+  const groups = [
+    ["Live", list.filter((m) => state(m.event) === "in")],
+    ["Results", list.filter((m) => state(m.event) !== "in" && state(m.event) !== "pre")],
+    ["To come", list.filter((m) => state(m.event) === "pre")],
+  ];
+  for (const [title, matches] of groups) {
+    if (!matches.length) continue;
+    const one = { kind: "list", title, badge: String(matches.length), items: matches.slice(0, 60).map((m) => matchRow(m.event)) };
+    if (matches.length > 60) one.footer = `+${matches.length - 60} more`;
+    cards.push(one);
+  }
+  if (!list.length) cards.push({ kind: "list", items: [], empty: "No matches" });
+  return {
     title: "Cricket",
-    subtitle: `${live} live, ${list.length} ${list.length === 1 ? "match" : "matches"}`,
     cards,
-    buttons: [{ label: "Refresh", icon: "refresh", args: `match ${want}`.trim() }],
-  });
+    refresh: { args: `match ${want}`.trim() },
+    staleAfter: groups[0][1].length ? 60 : 900,
+  };
 }
 
-// cricket match [<team>]: the page, from a tap, gui cricket, or the page's rows and button.
-// Typed, or where no page opens, a team shows as cricket <team> does, and otherwise the live
-// matches as cricket live lists them.
+// The page of one match: the match large, and each side's score in full, its overs and the target,
+// in a table. Null when the panel has no match [id].
+function gamePage(all, id) {
+  const found = all.find((m) => String(m.event.id) === id);
+  if (!found) return null;
+  const e = found.event;
+  const cards = [bigCard(e)];
+  if (state(e) !== "pre") {
+    const rows = [["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), c.score || "–"])];
+    cards.push({ kind: "table", title: "Scores", rows, header: true });
+  }
+  const p = { title: "Cricket", cards, refresh: { args: `game ${id}` }, staleAfter: state(e) === "in" ? 60 : 900 };
+  if (about(e)) p.subtitle = about(e);
+  return p;
+}
+
+// cricket match [<team>]: the page of every match, from a tap, gui cricket, or the page's refresh.
+// cricket game <id>: the page of one match, from a tap on it. Typed, or where no page opens, a team
+// shows as cricket <team> does, a match as its page in words, and otherwise the live matches as
+// cricket live lists them.
 let fetched = null;
-if (/^match\b/i.test(words)) {
+if (/^(match|game)\b/i.test(words)) {
+  const game = /^game\b/i.test(words);
   const want = words.split(/\s+/).slice(1).join(" ");
   if (started == null || started === "action" || started === "page") {
     try {
@@ -421,9 +462,12 @@ if (/^match\b/i.test(words)) {
     } catch (e) {
       return log(fmt.color("bad", "No cricket scores"), `${e.message || e}`);
     }
-    if (showPanel(fetched, want)) return;
+    const shown = game ? gamePage(fetched, want) : panelPage(fetched, want);
+    if (game && !shown) return log(fmt.color("muted", "Match not found"), "cricket live lists the live ones");
+    if (page.show(shown)) return;
+    if (game) return page.log(shown);
   }
-  words = want && !/^\d+$/.test(want) ? want : "live";
+  words = !game && want && !/^\d+$/.test(want) ? want : "live";
 }
 
 // "Fetching scores…" at once, which turns into the answer in place (log returns the line).
@@ -456,8 +500,8 @@ const theirs = matchesOf(matches, words);
 const found = theirs.find((m) => state(m.event) === "in") || theirs[0];
 if (!found) return show(fmt.color("muted", `No match for ${words}`), "cricket live lists the live ones");
 const e = found.event;
-const when = state(e) === "pre" ? `Starts ${new Date(e.date).toLocaleString()}` : (e.status && e.status.type && e.status.type.detail) || "";
-const about = [e.competitions && e.competitions[0] && e.competitions[0].description, when].filter(Boolean).join(" · ");
+const when = state(e) === "pre" ? startText(e) : (e.status && e.status.type && e.status.type.detail) || "";
+const series = [about(e), when].filter(Boolean).join(" · ");
 // The match as its title, after a tag for how it stands; then the summary, each side's score and,
 // while it's on, the batting side's overs as a bar.
 const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "RESULT"), pre: fmt.tag("info", "UPCOMING") }[state(e)];
@@ -468,5 +512,5 @@ const bar = o ? fmt.bars([["Overs", o.share, o.text]], { max: 1, color: "good" }
 // win), the summary goes.
 const big = state(e) === "in" ? scoreNumbers(e) : null;
 const said = big && big.chase ? "" : summary(e);
-show([tag, e.name || line(e)].filter(Boolean).join(" "), [said, big && big.text, scoreTable, bar, about].filter(Boolean).join("\n"));
+show([tag, e.name || line(e)].filter(Boolean).join(" "), [said, big && big.text, scoreTable, bar, series].filter(Boolean).join("\n"));
 if (state(e) === "in") follow(found.league, e);
