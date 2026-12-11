@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:15]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -294,13 +294,12 @@ object Shaders {
 
     /**
      * Turns the shader of [id] off for [why] until its file changes or the user turns it on again
-     * ([ShaderSafety.trip]); one line says so. After several in a row, `screen.shader` goes off.
+     * ([ShaderSafety.trip]); one line says so. After several in a row that [count][counts], `screen.shader` goes off.
      */
-    fun turnOff(context: Context, id: String, why: String) {
+    fun turnOff(context: Context, id: String, why: String, counts: Boolean = true) {
         val app = context.applicationContext
-        val count = ShaderSafety.get(app).trip(id, why)
-        if (count == 0) return
-        val off = count >= ShaderSafety.MAX_TRIPS
+        val count = ShaderSafety.get(app).trip(id, why, counts) ?: return
+        val off = counts && count >= ShaderSafety.MAX_TRIPS
         if (off) Config.get(app).set(Keys.SCREEN_SHADER, ShaderCatalog.OFF)
         val again =
             if (off) "screen.shader is off after $count times" else "'shader on' turns it on again"
@@ -353,10 +352,14 @@ object Shaders {
      * What [recover] does after Kolahal ended by [exit]: each shader marked behind a widgets page
      * ([ShaderSafety.pageRecover]) and the one marked on home ([ShaderSafety.recover]) is turned off, with a line.
      * Home's goes last, so it is the turned-off one that home reads; the pages' stay kept from the pages.
+     * Only home's counts toward `screen.shader`: one crash can find several shaders marked behind pages, and
+     * `screen.shader` going off would not keep them from the pages anyway.
      */
     internal fun recoverFrom(context: Context, exit: ShaderSafety.Exit) {
         val safety = ShaderSafety.get(context)
-        safety.pageRecover(exit).forEach { turnOff(context, it, "Kolahal stopped while it was behind a widgets page") }
+        safety.pageRecover(exit).forEach {
+            turnOff(context, it, "Kolahal stopped while it was behind a widgets page", counts = false)
+        }
         val id = safety.recover(exit) ?: return
         turnOff(context, id, "Kolahal stopped while it was on")
     }

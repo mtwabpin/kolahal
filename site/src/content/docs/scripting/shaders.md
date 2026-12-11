@@ -252,7 +252,7 @@ Shaders also stop on their own:
 A shader that was turned off stays off until its file changes or you turn it on again; a one-off, until
 you turn a shader on. One that was playing [over another app](#over-other-apps) stays away from other apps until then,
 too, and one that was behind a widgets page stays away from the pages. After three times in a row, `screen.shader`
-is set to `off`.
+is set to `off`; a shader turned off behind a widgets page doesn't count toward these.
 
 Shaders are off while TalkBack or another screen reader is on. Moving shaders stand still in battery
 saver, with **Remove animations** on, when the phone is hot or nearly out of battery, and after a

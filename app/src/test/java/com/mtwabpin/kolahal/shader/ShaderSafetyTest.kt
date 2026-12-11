@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:15]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -137,7 +137,7 @@ class ShaderSafetyTest {
         assertTrue(safety.version.value > seen)
         // Told once: the second slow verdict in a row changes nothing.
         seen = safety.version.value
-        assertEquals(0, safety.trip(id))
+        assertNull(safety.trip(id))
         assertEquals(seen, safety.version.value)
     }
 
@@ -180,6 +180,26 @@ class ShaderSafetyTest {
         safety.turnedOn()
         safety.proven(id)
         assertEquals(1, safety.trip(id))
+    }
+
+    /**
+     * The shaders found behind pages after one crash are turned off without counting toward `screen.shader`:
+     * several of them are one crash, not several in a row.
+     */
+    @Test
+    fun tripsThatDontCountLeaveTheCount() {
+        assertEquals(1, safety.trip(id))
+        val ids = (0..ShaderSafety.MAX_TRIPS).map { ShaderSafety.id("page$it", "half4 main() {}") }
+        ids.forEach { assertEquals(1, safety.trip(it, "behind a page", counts = false)) }
+        assertEquals(ids.last(), safety.tripped())
+        assertEquals("1", store.values["shader.trips"])
+        // Told once, as a counted one is.
+        assertNull(safety.trip(ids.last(), counts = false))
+        // With none before, there are none after.
+        safety.proven(id)
+        assertEquals(0, safety.trip(id, counts = false))
+        assertNull(store.values["shader.trips"])
+        assertEquals(1, safety.trip(other))
     }
 
     /**

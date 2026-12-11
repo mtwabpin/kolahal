@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -392,19 +392,26 @@ class WidgetPanelTest {
 
     /**
      * A page's shader that was marked when Kolahal crashed is turned off at the next start, as home's is: it isn't
-     * drawn behind the page, and it is off for home too.
+     * drawn behind the page, and it is off for home too. Several found after one crash are one crash: home's own
+     * `screen.shader` stays.
      */
     @Test
     fun aPageShaderMarkedAtACrashIsTurnedOffAtTheNextStart() = withOwnPageShader { id, location, index ->
         val safety = ShaderSafety.get(app)
-        // No other mark from earlier tests: only this one is found.
+        val config = Config.get(app)
+        config.set(Keys.SCREEN_SHADER, "crt")
+        // No other mark from earlier tests: only these are found.
         safety.recover(ShaderSafety.Exit.OTHER)
         safety.pageRecover(ShaderSafety.Exit.OTHER)
-        // As a process that crashed while the page drew it leaves the store.
+        // As a process that crashed while other pages and this page drew them leaves the store.
+        val others = (0..ShaderSafety.MAX_TRIPS).map { ShaderSafety.id("$OWN_SHADER-$it", "half4 main() {}") }
+        others.forEach { safety.begin(it, ShaderSafety.Mark.PAGE) }
         safety.begin(id, ShaderSafety.Mark.PAGE)
         Shaders.recoverFrom(app, ShaderSafety.Exit.CRASH)
         assertTrue(safety.isTripped(id))
         assertTrue(safety.pageBarred(id))
+        assertTrue(others.all(safety::pageBarred))
+        assertEquals("crt", config[Keys.SCREEN_SHADER])
         widgets.setPageShader(index, OWN_SHADER)
         show(location)
         compose.waitForIdle()

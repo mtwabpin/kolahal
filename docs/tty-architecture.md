@@ -700,6 +700,7 @@ Screens, is the reference).
   under marks of its own (`ShaderSafety.Mark.PAGE`: up to eight at once, one for each shader drawn
   behind a page, proven only while its page is in view), so home's mark and the pages' never take
   each other's place. One marked when Kolahal crashed or hung is tripped as home's is, with its line,
+  but without counting toward `MAX_TRIPS` (one crash can find several marked behind pages),
   and kept from the pages (`pageBarred`) until the user turns a shader on, also after another shader
   trips. The Background choices in a page's options draw unmarked, as the Shaders screen does.
 - *Off*: `shader off`, `config set screen.shader off`, Shaders → None, and two fingers held still

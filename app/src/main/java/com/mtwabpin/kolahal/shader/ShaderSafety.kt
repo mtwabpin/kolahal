@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:15]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -132,16 +132,18 @@ class ShaderSafety(private val store: Store) {
 
     /**
      * Turns [id] off: gone with a crash ([why], for the Shaders screen). Returns how many
-     * trips in a row this makes, or 0 when it was tripped already.
+     * trips in a row there are with this one, or null when it was tripped already. Without [counts],
+     * this trip doesn't add to them.
      */
     @Synchronized
-    fun trip(id: String, why: String? = null): Int {
-        if (isTripped(id)) return 0
-        val count = (store.get(TRIPS)?.toIntOrNull() ?: 0) + 1
+    fun trip(id: String, why: String? = null, counts: Boolean = true): Int? {
+        if (isTripped(id)) return null
+        val before = store.get(TRIPS)?.toIntOrNull() ?: 0
+        val count = if (counts) before + 1 else before
         Mark.entries.forEach { unmark(it, id) }
         store.set(TRIPPED, id)
         store.set(WHY, why)
-        store.set(TRIPS, count.toString())
+        if (counts) store.set(TRIPS, count.toString())
         _version.update { it + 1 }
         return count
     }
