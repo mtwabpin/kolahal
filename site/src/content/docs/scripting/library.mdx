@@ -214,7 +214,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [crypto](#crypto) | its coins, each with its price and the day's change | on a coin: opens it on CoinGecko; elsewhere: opens its [page](#pages) |
 | [exchange](#exchange) | one unit of your currency in each of the others you chose | runs `exchange`, and home turns to the log |
 | [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story; elsewhere: opens its [page](#pages) |
-| [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item |
+| [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item; elsewhere: opens its [page](#pages) |
 | [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release |
 | [quote](#quote) | the last quote, and who said it | fetches a new quote |
 | [xkcd](#xkcd) | the latest comic, with its number and title under it | opens the comic on xkcd.com |
@@ -287,7 +287,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [hn](#hn) | the whole front page, about 20 stories, each with its points, its comments and how old it is | a tap beside the stories |
 | [lobsters](#lobsters) | the whole front page, 25 stories, each with its score, its comments, how old it is and its tags | (no widget) |
 | [releases](#releases) | each watched repository with its newest release; a tap shows a repository's last 12 releases | **Repositories** in its menu |
-| [headlines](#headlines) | the feed's newest 24 items, each with its picture, its date and its author | **All items** in its menu |
+| [headlines](#headlines) | the feed's items, up to 60, each with its picture, its author and how old it is | a tap beside the items |
 | [weather](#weather) | the weather now, today every three hours, and three days with their sky, temperatures and chance of rain | a tap |
 | [forecast](#forecast) | 7 days: the highs and lows as two lines, the chance of rain as bars, and a row a day | a tap |
 | [aqi](#aqi) | the gauge, the index hour by hour over 24 hours, and a row for each pollutant | a tap |
@@ -362,8 +362,8 @@ plugin set headlines url https://example.com/feed.xml
 - An item with a picture of its own (a thumbnail, an image enclosure, a picture in its text) shows
   it in its row. It works in Kolahal 0.5.31 and later.
 - It reads the feed every hour, and only while its widget is on the widgets page.
-- After you change the feed, the card shows it at the plugin's next run. To run it at once, tap the
-  card outside its headlines.
+- After you change the feed, the card shows it at the plugin's next run. To show it at once, tap the
+  card outside its headlines: its [page](#pages) reads the feed, and the card shows it too.
 - It logs no headlines. To read feeds in the log, with unread counts, use
   [`feed`](/guides/feeds/).
 

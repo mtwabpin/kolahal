@@ -555,11 +555,17 @@ class LibraryWidgetsTest {
                     mapOf("title" to "(untitled)"),
                 ),
                 "empty" to "No items", "staleAfter" to 7200L,
+                // A tap on the card, beside its rows, opens its page.
+                "tap" to mapOf("args" to "items", "page" to "plugin", "label" to "Show all items"),
             ),
         )
         assertEquals(
             WidgetSpec.Rows(
-                WidgetBase(title = "Hacker News: Front Page", staleAfter = 7200),
+                WidgetBase(
+                    title = "Hacker News: Front Page",
+                    tap = WidgetTap(args = "items", label = "Show all items", toPage = true),
+                    staleAfter = 7200
+                ),
                 items = listOf(
                     WidgetSpec.Row(
                         "A story",
