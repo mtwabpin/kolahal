@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-11 Fri 23:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -97,8 +97,14 @@ class PluginPageTest {
         scripts.delete(it)
     }
 
-    private fun script(name: String, code: String): Script =
-        scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
+    /**
+     * A plugin of [name], deleted after the test. One a killed run left in the shared database goes
+     * first, as a name is unique there.
+     */
+    private fun script(name: String, code: String): Script {
+        scripts.byName(name)?.let { scripts.delete(it.id) }
+        return scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
+    }
 
     /** The resumed activity of class [type], once there is one. */
     private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
