@@ -89,13 +89,15 @@ class PluginPageRuns(
      * widget's tap gives, and no page.
      * - With no [args], a page that is ready ([ready]) shows as it is, with no run: this is what a tap
      *   on its "is ready" line runs.
+     * - `gui` calls it from the commands' thread: it moves to the main thread, where the pages' state
+     *   changes, as the taps and the runs' ends change it there.
      */
-    fun open(script: String, args: String) {
-        if (!on()) return
+    fun open(script: String, args: String) = host.onMain {
+        if (!on()) return@onMain
         val kept = ready.remove(script)
         if (kept != null && args.isEmpty()) {
             navigation.openPluginPage(kept)
-            return
+            return@onMain
         }
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
         started(script)
