@@ -815,7 +815,9 @@ When the phone's animations are off, values change without motion. To verify on 
 *** Accessibility
 
 - Each card is one item for a screen reader: "Weather, Tokyo: 24 degrees, Sunny. Updated 5 minutes
-  ago." Items with their own tap are separate items inside it.
+  ago." Items with their own tap are separate items inside it. On a plugin's page every row of a
+  list is an item of its own, and the card says its heading and how many rows follow ("Front page: 25
+  items"); a list with its own =title= is a heading there.
 - Every button and switch is at least 48 dp. A row of a list or an agenda that takes a tap is 44 dp,
   or as tall as its text at a larger font size:
   a list is read more than tapped, and a 4×2 card then shows three rows. A kind shows fewer buttons

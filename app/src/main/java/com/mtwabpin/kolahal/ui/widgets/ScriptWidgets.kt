@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -151,7 +152,8 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * card draws differently on a page asks here, so the widgets page stays as it is: a list draws every
  * row, and its card is as tall as they need ([pageListDp]); a text, a stat and an agenda show every
  * word, value and event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a card's name is its own title,
- * and a card without one has no name ([WidgetCard]).
+ * and a card without one has no name ([WidgetCard]); a list's rows are items of their own for a
+ * screen reader ([rowPress]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
 
@@ -315,7 +317,8 @@ internal fun rememberCardCorners(): CardCorners? {
  *   A small card has none. The script's footer ([WidgetBase.footer]) goes on the same line, before
  *   it ([UpdatedLine.footer]).
  * - [description] is the whole card for a screen reader, in one item. Rows with their own tap are
- *   items of their own inside it.
+ *   items of their own inside it. On a plugin's page every row of a list is ([rowPress]), and the
+ *   card of a list with its own title is a heading.
  * - [onClick] is a tap on the card and [onLongClick] a long-press. With a long-press and no tap, a
  *   tap that misses the card's own items does nothing. [onTap] gets the own action of a
  *   row, a button, a switch or an event. With all three null the card takes no touches (the Widgets screen).
@@ -476,7 +479,12 @@ internal fun WidgetCard(
                         // Not from the moment before the stored state is read, which would fade every
                         // card each time a page shows.
                         .fadesInOnChange(note) { it != CardNote.WAITING }
-                        .semantics { contentDescription = description }) {
+                        // On a plugin's page a list's rows are items of their own ([rowPress]), and the
+                        // card, named by its own title, is their heading.
+                        .semantics {
+                            contentDescription = description
+                            if (onPage && spec is WidgetSpec.Rows && spec.base.title != null) heading()
+                        }) {
                     // A scene is the card's ground, under its body ([CardScene]).
                     if (scene != null && shown != null && note == null && polygon == null && CardScenes.overArt(art)) {
                         CardScene(scene, look, WidgetJson.kindOf(shown), colors.card)

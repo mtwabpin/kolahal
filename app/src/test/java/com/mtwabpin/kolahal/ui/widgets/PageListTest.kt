@@ -47,4 +47,21 @@ class PageListTest {
         assertFalse(growsOnPage(WidgetSpec.Stat(WidgetBase(), value = "1")))
         assertFalse(growsOnPage(null))
     }
+
+    /** For a screen reader a page's list says its heading and how many rows follow it, each an item of its own. */
+    @Test
+    fun aListOnAPageSaysItsHeadingAndHowManyRows() {
+        val stories = List(25) { WidgetSpec.Row(title = "Story ${it + 1}", detail = "${it + 2} points") }
+        assertEquals("Front page: 25 items", pageListWords("Front page", WidgetSpec.Rows(WidgetBase(title = "Front page"), items = stories)))
+        assertEquals("News, 1: 1 item", pageListWords("News", WidgetSpec.Rows(WidgetBase(badge = "1"), items = stories.take(1))))
+        assertEquals(
+            "Reminders: 3 due, Next at 9:00, 2 items",
+            pageListWords(
+                "Reminders",
+                WidgetSpec.Rows(WidgetBase(), items = stories.take(2), lead = WidgetSpec.Lead(value = "3", unit = "due", label = "Next at 9:00")),
+            ),
+        )
+        // An empty list says its words.
+        assertEquals("News: No stories", pageListWords("News", WidgetSpec.Rows(WidgetBase(), items = emptyList(), empty = "No stories")))
+    }
 }

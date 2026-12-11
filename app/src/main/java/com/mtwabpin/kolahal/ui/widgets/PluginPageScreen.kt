@@ -199,8 +199,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
  * whatever its size ([pageListDp]); a text, a stat and an agenda show every word, value and event,
  * at least as tall as their size ([pageTextDp], [pageStatDp], [pageAgendaDp]); any other card as
  * tall as its size. A card's own `title` is its name, and a card without one has none: no line
- * repeats the page's title. A long-press on one with a menu, or on a row or an event with one, opens
- * it ([menus]).
+ * repeats the page's title. For a screen reader a list's card says its heading and how many rows it
+ * has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
+ * row or an event with one, opens it ([menus]).
  */
 @Composable
 private fun PageCards(
@@ -245,7 +246,10 @@ private fun PageCards(
                         // page's in its menu and at the start of what a screen reader says.
                         val title = spec.base.title ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
-                        val description = remember(spec, title, clock24) { WidgetWords.description(title, spec, now, zone, clock24) }
+                        // A list's rows are items of their own here: the card says its heading and how many.
+                        val description = remember(spec, title, clock24) {
+                            if (spec is WidgetSpec.Rows) pageListWords(title, spec) else WidgetWords.description(title, spec, now, zone, clock24)
+                        }
                         val tap = spec.base.tap
                         // A list and a table are as tall as their rows, whatever their size. A text, a stat and an
                         // agenda show every word, value and event, and their size is their least height. Any other

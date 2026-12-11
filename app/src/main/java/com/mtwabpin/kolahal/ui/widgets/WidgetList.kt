@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -63,6 +64,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import java.time.ZoneOffset
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -382,6 +384,22 @@ internal fun pageFootDp(base: WidgetBase): Int =
 
 /** How tall rows of the heights [rowDps] are in a list, in dp, with [ROW_GAP_DP] between two. Pure. */
 internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
+
+/**
+ * What a screen reader says for list card [spec] on a plugin's page, where each row is an item of
+ * its own after it ([rowPress]): what [WidgetWords.description] says around the rows ([title], the
+ * badge and the note, the lead, the footer), with how many rows there are in their place: "Front
+ * page: 25 items". An empty list says its words, as on the widgets page. Pure.
+ */
+internal fun pageListWords(title: String?, spec: WidgetSpec.Rows): String {
+    // A list has no time in its words: the moment and the zone are not read.
+    if (spec.items.isEmpty()) return WidgetWords.description(title, spec, 0L, ZoneOffset.UTC)
+    val count = if (spec.items.size == 1) "1 item" else "${spec.items.size} items"
+    val lead = spec.lead?.let { listOfNotNull(WidgetWords.joined(it.value, it.unit), it.label).joinToString(", ") }
+    // The count, after the lead, in the place of the words an empty list says.
+    val counted = spec.copy(items = emptyList(), lead = null, empty = listOfNotNull(lead, count).joinToString(", "))
+    return WidgetWords.description(title, counted, 0L, ZoneOffset.UTC)
+}
 
 /** A row of a list on a plugin's page ([pageRows]): its title's [lines], one or two, and its height. */
 @Immutable
@@ -870,7 +888,8 @@ internal fun RangeBar(
  * that opens its menu, or else is the card's, handed on ([LocalCardLongPress]). A row with `done`
  * is a checkbox for a screen reader, with its state. A row whose range has no trailing text beside
  * it says the range in words ([WidgetWords.rowRange]). No press for a row with neither, or where
- * nothing takes taps.
+ * nothing takes taps. On a plugin's page ([LocalOnPage]) such a row is still an item of its own for a
+ * screen reader, with its state, not part of the card's one item: a page shows every row.
  */
 @Composable
 internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modifier {
@@ -883,18 +902,18 @@ internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modif
         row.detail?.let { cardText(it).text },
         row.menu,
     )
+    val states: SemanticsPropertyReceiver.() -> Unit = {
+        if (done != null) toggleableState = ToggleableState(done)
+        // Said after the row's words. A checkbox then says its state in words too.
+        if (range != null) stateDescription =
+            listOfNotNull(range, WidgetWords.doneWord(done)).joinToString(", ")
+    }
     return if ((tap != null || menu != null) && onTap != null) {
         Modifier
             .partPress(tap, menu, onTap, role = if (done != null) Role.Checkbox else Role.Button)
-            .then(
-                if (done == null && range == null) Modifier
-                else Modifier.semantics {
-                    if (done != null) toggleableState = ToggleableState(done)
-                    // Said after the row's words. A checkbox then says its state in words too.
-                    if (range != null) stateDescription =
-                        listOfNotNull(range, WidgetWords.doneWord(done)).joinToString(", ")
-                },
-            )
+            .then(if (done == null && range == null) Modifier else Modifier.semantics(properties = states))
+    } else if (LocalOnPage.current) {
+        Modifier.semantics(mergeDescendants = true, properties = states)
     } else {
         Modifier
     }

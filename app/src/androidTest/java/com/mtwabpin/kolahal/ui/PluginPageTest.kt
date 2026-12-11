@@ -4,11 +4,15 @@ package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -456,6 +460,36 @@ class PluginPageTest {
             assertFalse("the text ends in …", layout.isLineEllipsized(layout.lineCount - 1))
             assertFalse("the text is cut", layout.hasVisualOverflow)
             compose.onNodeWithText("Least", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    /**
+     * For a screen reader a page's list with its own title is a heading that says how many rows it
+     * has, and each row is an item of its own, also one without a tap: not one long sentence.
+     */
+    @Test
+    fun aListsRowsAreItemsUnderItsHeading() {
+        script(
+            "ppitems",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "News", cards = { { kind = "list", title = "Front page", items = {
+              { title = "Story 1" }, { title = "Story 2", detail = "12 points" }, { title = "Story 3" },
+            } } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppitems")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNode(isHeading() and hasContentDescription("Front page: 3 items")).assertExists()
+            // Its own item: the card's says the heading alone.
+            val row = compose.onNode(hasText("Story 2")).fetchSemanticsNode()
+            assertNull("the row is no part of the card's item", row.config.getOrNull(SemanticsProperties.ContentDescription))
+            assertEquals(listOf("Story 2", "12 points"), row.config[SemanticsProperties.Text].map { it.text })
         }
     }
 
