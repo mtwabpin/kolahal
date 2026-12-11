@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -9,6 +9,13 @@ import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,7 +120,11 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.closeOut
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.settings.ChipChoices
 import com.mtwabpin.kolahal.ui.settings.VERSION_TEXT
@@ -210,15 +221,18 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
             ) {
                 // Actions, not settings, and rarely wanted mid-sentence: hidden while a question is typed, the
                 // picker too. "Waiting for" says who will answer.
-                if (!(typing && WindowInsets.isImeVisible)) TitleRow(service, model, icons = if (keep) 3 else 2, onPick = { s, m ->
-                    config.set(Keys.ASSISTANT_SERVICE, s.id)
-                    config.set(Keys.ASSISTANT_MODEL, m)
-                }) { picker ->
-                    // Not while a question waits: its answer belongs to the conversation shown.
-                    if (keep) LabeledIconButton(R.drawable.ic_schedule, "Earlier conversations", { history = true }, enabled = !session.busy)
-                    LabeledIconButton(R.drawable.ic_add, "New conversation", { session.newConversation() }, enabled = !session.busy)
-                    picker()
-                    LabeledIconButton(R.drawable.ic_settings, "Assistant settings", onSettings)
+                // It closes upward as the keyboard comes up, and opens again as it goes.
+                AnimatedVisibility(visible = !(typing && WindowInsets.isImeVisible), enter = openIn(Alignment.Bottom), exit = closeOut(Alignment.Bottom), label = "title row") {
+                    TitleRow(service, model, icons = if (keep) 3 else 2, onPick = { s, m ->
+                        config.set(Keys.ASSISTANT_SERVICE, s.id)
+                        config.set(Keys.ASSISTANT_MODEL, m)
+                    }) { picker ->
+                        // Not while a question waits: its answer belongs to the conversation shown.
+                        if (keep) LabeledIconButton(R.drawable.ic_schedule, "Earlier conversations", { history = true }, enabled = !session.busy)
+                        LabeledIconButton(R.drawable.ic_add, "New conversation", { session.newConversation() }, enabled = !session.busy)
+                        picker()
+                        LabeledIconButton(R.drawable.ic_settings, "Assistant settings", onSettings)
+                    }
                 }
 
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
