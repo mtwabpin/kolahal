@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -631,8 +631,9 @@ object WidgetJson {
     }
 
     /**
-     * The description stored as [text]. Null for anything that isn't one: it never throws. A kind
-     * only a page has is read only for a card of a [page] ([WidgetKind.forPages]).
+     * The description stored as [text]. Null for anything that isn't one: it never throws. With [page],
+     * a card of a plugin's page ([PageJson]): a list keeps [WidgetParser.MAX_PAGE_ITEMS] rows there, and
+     * a kind only a page has is read ([WidgetKind.forPages]).
      */
     fun decode(text: String?, page: Boolean = false): WidgetSpec? {
         if (text.isNullOrEmpty() || text.length > MAX_JSON) return null
@@ -750,6 +751,6 @@ object WidgetJson {
         if ((m["v"] as? Number)?.toDouble() != FORMAT.toDouble()) return null
         // Only a kind a script can fill is ever stored, and one only a page has only in a page.
         val kind = (if (page) WidgetKind.forPages else WidgetKind.forScripts).firstOrNull { it.id == m["kind"] } ?: return null
-        return WidgetParser.read(m, kind)
+        return WidgetParser.read(m, kind, page)
     }
 }

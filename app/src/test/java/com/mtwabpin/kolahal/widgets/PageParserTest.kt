@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -142,6 +142,20 @@ class PageParserTest {
         assertNull(PageJson.decode("{}"))
         assertNull(PageJson.decode("not json"))
         assertNull(PageJson.decode(null))
+    }
+
+    @Test
+    fun aListOnAPageKeepsSixtyRows() {
+        val rows = (1..61).map { mapOf("title" to "Row $it") }
+        val page = parse(mapOf("title" to "News", "cards" to listOf(mapOf("kind" to "list", "items" to rows))))
+        val list = page.cards[0].spec as WidgetSpec.Rows
+        assertEquals((1..60).map { "Row $it" }, list.items.map { it.title })
+        // The page's stored form keeps them all.
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        // A widget's list keeps 12, as it is shown and as it is stored.
+        val widget = WidgetParser.parse(mapOf("items" to rows), WidgetKind.LIST, { it }, { it }) as WidgetSpec.Rows
+        assertEquals(WidgetParser.MAX_ITEMS, widget.items.size)
+        assertEquals(WidgetParser.MAX_ITEMS, (WidgetJson.decode(WidgetJson.encode(list)) as WidgetSpec.Rows).items.size)
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
+import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSize
 
 /**
@@ -84,6 +85,7 @@ object ApiDocs {
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
+                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are. " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
                 "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
 

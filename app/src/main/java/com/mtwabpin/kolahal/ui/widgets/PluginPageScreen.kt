@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -195,8 +195,9 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 }
 
 /**
- * The page's [cards], top to bottom, between the bars' [padding]. A long-press on one with a menu,
- * or on a row or an event with one, opens it ([menus]).
+ * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
+ * whatever its size ([pageListDp]); any other card as tall as its size. A long-press on one with a
+ * menu, or on a row or an event with one, opens it ([menus]).
  */
 @Composable
 private fun PageCards(
@@ -211,12 +212,12 @@ private fun PageCards(
     val zone = remember { ZoneId.systemDefault() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
-        // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. A list
-        // draws every row ([LocalAllRows]).
+        // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. The cards
+        // draw as a page's ([LocalOnPage]): a list draws every row.
         CompositionLocalProvider(
             LocalWidgetsShown provides true,
             LocalPictureScript provides state.script,
-            LocalAllRows provides true,
+            LocalOnPage provides true,
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -241,13 +242,12 @@ private fun PageCards(
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         val description = remember(spec, title, clock24) { WidgetWords.description(title, spec, now, zone, clock24) }
                         val tap = spec.base.tap
-                        val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
+                        // A list and a table are as tall as their rows, whatever their size; any other card as its size.
                         val heightDp = if (spec is WidgetSpec.Rows) {
-                            pageListDp(spec, sizeDp, pageDp, WidgetSizes.heightDp(WidgetSize.S4X2, pageDp))
+                            pageListDp(spec, pageDp)
                         } else if (spec is WidgetSpec.Table) {
-                            // A table has no size: it is as tall as its rows.
                             pageTableDp(spec, named = !title.isNullOrEmpty())
-                        } else sizeDp
+                        } else WidgetSizes.heightDp(card.size, pageDp)
                         WidgetCard(
                             title = title,
                             height = heightDp.dp,

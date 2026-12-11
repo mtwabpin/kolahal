@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -70,7 +70,8 @@ private const val MORE_DP = 20
 
 /**
  * `list`: as many rows as fit, then "+3 more", with its [WidgetSpec.Lead] over them when it has one.
- * On a plugin's page, every row ([LocalAllRows]): the card is as tall as they need ([pageListDp]).
+ * On a plugin's page ([LocalOnPage]), every row in the large layout: the card is as tall as they
+ * need ([pageListDp]), and an empty list as tall as its words.
  * - Each row is in a lightly tinted container: large corners at the ends of the list, small ones
  *   between rows, and [ROW_GAP_DP] between two ([segmentShape]).
  * - A row is 44 dp tall when it can be tapped or has a second line, and 32 dp otherwise. A tap row
@@ -78,7 +79,7 @@ private const val MORE_DP = 20
  *   then shows three rows. With a larger font a row is as tall as its lines ([WidgetWords.textRowDp]).
  * - When every row fits, the rows grow to share the height evenly, up to 56 dp
  *   ([WidgetWords.rowHeight]). Three days of a forecast then fill a 2x2 card. Rows under a lead
- *   keep their height, as the mockup's Reminders card has them.
+ *   keep their height, as the mockup's Reminders card has them, and so do rows on a page.
  * - A narrow list (under 200 dp) leaves the second lines out.
  * - Rows with a range have a bar between their words and their trailing text ([RangeBars]).
  * - "+3 more" is the line under the rows.
@@ -212,12 +213,6 @@ private fun LeadLine(
     }
 }
 
-/**
- * True on a plugin's page: a list draws every row, as the page makes its card tall enough for them
- * ([pageListDp]) and scrolls. False on the widgets page, where a list draws the rows that fit.
- */
-internal val LocalAllRows = compositionLocalOf { false }
-
 /** Whether a list [widthDp] wide draws the second lines of [items] ([RowList]). */
 private fun listDetails(items: List<WidgetSpec.Row>, widthDp: Float): Boolean =
     widthDp >= 200f && items.any { it.detail != null }
@@ -237,8 +232,9 @@ private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean): Int {
 }
 
 /**
- * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]); with [LocalAllRows], every
- * row. With [fill], rows that all fit share the box's height. [role] is the card's color, for the
+ * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]); on a plugin's page
+ * ([LocalOnPage]), every row, each at its own height. With [fill], rows that all fit share the box's
+ * height, but not on a page. [role] is the card's color, for the
  * bars of rows with a range. The card's [badge] is on the first row ([ListRow]). With [pictures]
  * (a large box's), rows with an `image` have it at their start in that shape, as big as the rows'
  * height lets it be ([RowPictures.plainDp]).
@@ -252,15 +248,16 @@ private fun RowList(
     badge: String? = null,
     pictures: Shape? = null
 ) {
-    val all = LocalAllRows.current
+    val all = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val details = listDetails(items, maxWidth.value)
         val rowDp = listRowDp(items, details)
         val heightDp = maxHeight.value.toInt()
         val shown = if (all) items.size else WidgetWords.rowsShown(items.size, heightDp, rowDp, MORE_DP, ROW_GAP_DP)
         val more = items.size - shown
-        // All rows drawn: they share the height, so a short list fills the card.
-        val rowHeight = if (fill) WidgetWords.rowHeight(
+        // All rows drawn: they share the height, so a short list fills the card. On a page the card is
+        // as tall as its rows ([pageListDp]), so each keeps its own height.
+        val rowHeight = if (fill && !all) WidgetWords.rowHeight(
             items.size,
             shown,
             maxHeight.value,
@@ -325,51 +322,55 @@ internal const val TAP_ROW_DP = 44
 internal const val ROW_GAP_DP = 2
 
 /**
- * The height of list card [spec] on a plugin's page, [widthDp] wide, in dp ([listCardDp]): [sizeDp],
- * the height of its size, while every row fits in it; else as tall as all its rows need
- * ([LocalAllRows]), and at least [largeDp], a height that draws the large layout.
- * What the card has around its rows is counted at the phone's font size, as [CardLayout] and
- * [RowsBody] place it: the card's edges, the name line (as tall as a badge, or the card's 40 dp
- * button) or the lead, the foot line with the plugin's note or footer.
+ * The height of list card [spec] on a plugin's page, [widthDp] wide, in dp: as tall as what it draws
+ * in the large layout ([RowsBody]), which [WidgetCard] gives it there at any height ([growsOnPage]),
+ * whatever its size. Counted at the phone's font size, as [CardLayout] and [RowsBody] place it:
+ * - the card's edges, 14 dp over and under its content;
+ * - over the rows, the name line (as tall as a badge, or the card's 40 dp button) and 8 dp under it,
+ *   or the lead's value and label and 8 dp under them;
+ * - every row ([LocalOnPage]) at its own height ([rowsDp]); an empty list's words in their place, on
+ *   up to three lines, as [QuietLine] draws them;
+ * - the foot line with the plugin's note or footer.
  */
 @Composable
-internal fun pageListDp(spec: WidgetSpec.Rows, sizeDp: Int, widthDp: Int, largeDp: Int): Int {
+internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val items = spec.items
-    if (items.isEmpty()) return sizeDp
     val type = MaterialTheme.typography
     val label = linesDp(type.labelMedium)
-    // The rows are as wide as the card less its 16 dp sides.
-    val rowDp = listRowDp(items, listDetails(items, (widthDp - 32).toFloat()))
     val base = spec.base
     val lead = spec.lead
-    // What a large card has over its rows: the name line, or the lead's value and label, and 8 dp under it.
-    val head = 8 + if (lead == null) {
-        maxOf(label + 2, if (base.button != null) 40 else 0)
-    } else {
-        linesDp(type.headlineMedium) + (if (lead.label != null) linesDp(type.bodySmall) else 0)
+    // The rows are as wide as the card less its 16 dp sides.
+    val innerDp = widthDp - 32
+    val nameDp = maxOf(label + 2, if (base.button != null) 40 else 0)
+    val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
+    val rowDp = listRowDp(items, listDetails(items, innerDp.toFloat()))
+    val rows = rowsDp(List(items.size) { rowDp })
+    val content = when {
+        lead == null && items.isEmpty() -> nameDp + emptyDp
+        lead == null -> nameDp + 8 + rows
+        else -> linesDp(type.headlineMedium) + (if (lead.label != null) linesDp(type.bodySmall) else 0) +
+                (if (items.isEmpty()) 0 else 8 + rows)
     }
     val foot = if (base.note != null || base.footer != null) 4 + label else 0
-    // A large card has 14 dp over and under its content; a wide one 12, or 10 and 8 with a footer under it.
-    val large = 28 + head + foot + PAGE_SPARE_DP
-    val atSize = when {
-        WidgetSizes.box(widthDp, sizeDp) == WidgetSizes.Box.LARGE -> large
-        // A wide list with a lead draws the lead alone.
-        lead != null -> null
-        base.footer != null -> 18 + label + PAGE_SPARE_DP
-        else -> 24 + PAGE_SPARE_DP
-    }
-    return listCardDp(sizeDp, items.size, rowDp, atSize, large, largeDp)
+    return 28 + content + foot + PAGE_SPARE_DP
 }
 
+/** How tall rows of the heights [rowDps] are in a list, in dp, with [ROW_GAP_DP] between two. Pure. */
+internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
+
 /**
- * The height of a list card on a plugin's page, in dp ([pageListDp]). Pure.
- * - [count] rows of [rowDp], with [ROW_GAP_DP] between two, that fit in [sizeDp] with [aroundDp]
- *   around them: [sizeDp]. A null [aroundDp] is a card that draws no rows at its size.
- * - Else the rows and [largeAroundDp] around them, the large layout's, and at least [largeDp].
+ * How tall [text] is in [style] in a column [widthDp] wide, on [maxLines] at most, in whole dp
+ * rounded up: what a page counts for words that wrap ([pageListDp]).
  */
-internal fun listCardDp(sizeDp: Int, count: Int, rowDp: Int, aroundDp: Int?, largeAroundDp: Int, largeDp: Int): Int {
-    val rows = count * (rowDp + ROW_GAP_DP) - ROW_GAP_DP
-    return if (aroundDp != null && aroundDp + rows <= sizeDp) sizeDp else maxOf(largeAroundDp + rows, largeDp)
+@Composable
+internal fun textDp(text: AnnotatedString, style: TextStyle, widthDp: Int, maxLines: Int = Int.MAX_VALUE): Int {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, style, widthDp, maxLines, measurer, density) {
+        val width = with(density) { widthDp.dp.roundToPx() }.coerceAtLeast(0)
+        val px = measurer.measure(text, style, maxLines = maxLines, constraints = Constraints(maxWidth = width)).size.height
+        with(density) { ceil(px.toDp().value).toInt() }
+    }
 }
 
 /** A few dp to spare around a page's list ([pageListDp]), for lines that round up to whole pixels. */

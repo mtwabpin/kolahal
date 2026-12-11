@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -140,6 +140,12 @@ object WidgetParser {
     const val MAX_ITEMS = 12
     const val MAX_MORE = 3
 
+    /**
+     * A list on a plugin's page keeps its first [MAX_PAGE_ITEMS] items ([PageParser]): the page shows
+     * every row and scrolls. A chart keeps as many points.
+     */
+    const val MAX_PAGE_ITEMS = 60
+
     /** A progress widget keeps its first [MAX_BARS] bars. A chart keeps its last [MAX_POINTS] points: the newest. */
     const val MAX_BARS = 4
     const val MAX_POINTS = 60
@@ -279,8 +285,9 @@ object WidgetParser {
      *   or throws for a link that is refused.
      * - [picture] is called after [link] for a picture's link alone, which home fetches without a
      *   tap. It returns the link, or throws for one that is refused.
-     * - [page]: the description is a card of a plugin's page ([PageParser]), which may also be a kind
-     *   only a page has ([WidgetKind.forPages]). A widget's refuses such a kind, and says where it goes.
+     * - [page]: the description is a card of a plugin's page ([PageParser]), where a list keeps
+     *   [MAX_PAGE_ITEMS] rows and the kind may be one only a page has ([WidgetKind.forPages]). A
+     *   widget's refuses such a kind, and says where it goes.
      */
     fun parse(
         raw: Map<*, *>,
@@ -300,15 +307,16 @@ object WidgetParser {
         // "an image widget", "an agenda widget"; "a table card", which no widget is.
         val a = if (kind.id.first() in "aeiou") "an" else "a"
         val what = if (kind.pageOnly) "card" else "widget"
-        return spec(Table(raw, "", "$a ${kind.id} $what has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind)
+        return spec(Table(raw, "", "$a ${kind.id} $what has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind, page)
     }
 
     /**
      * A description of [kind] as the stored form holds it ([WidgetJson]), read with the lines that
-     * read a script's, in the stored form's way ([Table.stored]). Throws for one that isn't.
+     * read a script's, in the stored form's way ([Table.stored]). Throws for one that isn't. With
+     * [page], a card of a plugin's page ([PageJson]), which keeps what [parse] keeps there.
      */
-    internal fun read(stored: Map<*, *>, kind: WidgetKind): WidgetSpec =
-        spec(Table(stored, "", "", emptyList(), { it }, { it }, stored = true), kind)
+    internal fun read(stored: Map<*, *>, kind: WidgetKind, page: Boolean = false): WidgetSpec =
+        spec(Table(stored, "", "", emptyList(), { it }, { it }, stored = true), kind, page)
 
     /**
      * The `form` of a log line's button (`ctx.actions`), read with the lines that read a widget's
@@ -325,8 +333,8 @@ object WidgetParser {
         Table(mapOf("form" to stored), "", "", emptyList(), { it }, { it }, stored = true).form()
             ?: throw IllegalArgumentException("widget: no form")
 
-    /** The description [t] holds, of [kind]. */
-    private fun spec(t: Table, kind: WidgetKind): WidgetSpec {
+    /** The description [t] holds, of [kind]; with [page], as a card on a plugin's page keeps it ([parse]). */
+    private fun spec(t: Table, kind: WidgetKind, page: Boolean = false): WidgetSpec {
         val base = WidgetBase(
             title = t.text("title", MAX_TITLE),
             icon = t.icon(),
@@ -350,7 +358,7 @@ object WidgetParser {
                 caption = t.label("caption", MAX_CAPTION, styled = true),
             )
 
-            WidgetKind.LIST -> rows(t, base)
+            WidgetKind.LIST -> rows(t, base, if (page) MAX_PAGE_ITEMS else MAX_ITEMS)
             WidgetKind.PROGRESS -> progress(t, base)
             WidgetKind.CHART -> chart(t, base)
             WidgetKind.COUNTDOWN -> countdown(t, base)
@@ -550,14 +558,14 @@ object WidgetParser {
     }
 
     /**
-     * A list's rows. A row's `image` is a picture's link, as an `image` card's is ([Table.picture]),
-     * but it may be left out. The list's `avatars` makes the pictures round.
+     * A list's rows: its first [keep]. A row's `image` is a picture's link, as an `image` card's is
+     * ([Table.picture]), but it may be left out. The list's `avatars` makes the pictures round.
      */
-    private fun rows(t: Table, base: WidgetBase): WidgetSpec.Rows {
+    private fun rows(t: Table, base: WidgetBase, keep: Int): WidgetSpec.Rows {
         if (!t.has("items")) t.fail("items is needed: a list of rows, each { ${ROW.joinToString()} }")
         return WidgetSpec.Rows(
             base,
-            items = t.items("items", MAX_ITEMS, "{ ${ROW.joinToString()} }", ROW).map { r ->
+            items = t.items("items", keep, "{ ${ROW.joinToString()} }", ROW).map { r ->
                 WidgetSpec.Row(
                     title = r.need("title", MAX_ROW_TITLE, "the row's text", styled = true),
                     detail = r.label("detail", MAX_DETAIL, styled = true),

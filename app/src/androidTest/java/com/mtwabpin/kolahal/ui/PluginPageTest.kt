@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -310,6 +312,41 @@ class PluginPageTest {
                 compose.onAllNodesWithTag(pageCardTag(0)).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Row 12", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    /**
+     * A list on a page keeps 60 rows, where a widget's keeps 12: the 60th can be scrolled to, and a
+     * 61st is left out. An empty list is as tall as its one line, whatever its size.
+     */
+    @Test
+    fun aListOnAPageKeepsSixtyRowsAndAnEmptyOneIsOneLineTall() {
+        script(
+            "pp60",
+            """
+            -- @command
+            -- @page
+            local items = {}
+            for i = 1, 61 do items[i] = { title = "Story " .. i } end
+            page.show{ title = "Stories", cards = {
+              { kind = "list", size = "4x4", items = {}, empty = "No stories" },
+              { kind = "list", items = items },
+            } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui pp60")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) {
+                compose.onAllNodesWithTag(pageCardTag(1)).fetchSemanticsNodes().isNotEmpty()
+            }
+            val empty = compose.onNodeWithTag(pageCardTag(0)).getUnclippedBoundsInRoot().height
+            assertTrue("an empty 4x4 list is one line tall, not $empty", empty < 100.dp)
+            compose.onNodeWithText("Story 60", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            assertTrue(
+                "a 61st row is left out",
+                compose.onAllNodesWithText("Story 61", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
+            )
         }
     }
 

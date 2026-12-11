@@ -1469,7 +1469,7 @@ When every row fits, the rows grow to fill the card.
 
 | Field | Value | What it is |
 | --- | --- | --- |
-| `items` | a list of rows | Needed. The first 12 are kept. It can be empty. |
+| `items` | a list of rows | Needed. The first 12 are kept, 60 on a [page](#pages). It can be empty. |
 | `empty` | text, up to 60 | What the card says with no rows: `Nothing new`. |
 | `lead` | `{ value, unit, label }` | A big line over the rows: `value` (needed, up to 24) big, its `unit` (up to 12) small, and `label` (up to 60) under them: the next reminder, or the total of the rows. A small or a wide card shows the lead alone, and counts the rows as "+3 more". |
 | `avatars` | true or false | With `true`, the rows' pictures (`image`) are round, as people's are. Without it, they are squares with rounded corners. Needs Kolahal 0.5.28. |
@@ -3159,7 +3159,7 @@ What a description keeps, and what it refuses.
 | A whole description | 32 KB | an error |
 | `widget.show` and `widget.clear` in one run | 20 calls | later calls change nothing |
 | A text | the number in its field's table | cut, with "…" at its end |
-| `list`: `items` | 12 rows | the first 12 are kept |
+| `list`: `items` | 12 rows; 60 on a [page](#pages) | the first 12 are kept, or 60 |
 | `list`: a row's `range` | `value` from `low` to `high` | held at the nearer end; `low` above `high` is an error |
 | `list`: a row's `image` | 2000 characters | an error: a link is never cut |
 | `list`: pictures fetched | the rows the card shows | the rows under "+3 more" fetch none; a file over 10 MB shows the row's letter or icon |
@@ -3906,8 +3906,9 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
   line in the log says the page is ready. A tap on it runs `gui <plugin>`, which shows that page as
   it is, without running the plugin again.
-- A plugin's page is drawn as the widgets page is, in either home style. On the page a `list` shows
-  every row: its card is as tall as its rows need, and the page scrolls.
+- A plugin's page is drawn as the widgets page is, in either home style. On the page a `list` keeps
+  60 rows, not 12, and shows every one: its card is as tall as its rows, whatever its `size`, and the
+  page scrolls. An empty list is as tall as its `empty` words.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

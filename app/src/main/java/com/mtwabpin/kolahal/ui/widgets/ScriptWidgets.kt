@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -147,6 +147,22 @@ internal fun cardSeen(): Boolean = LocalWidgetsShown.current && LocalCardOnScree
 internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 
 /**
+ * True for a card on a plugin's page ([PluginPageScreen]), false on the widgets page. Everything a
+ * card draws differently on a page asks here, so the widgets page stays as it is: a list draws every
+ * row, and its card is as tall as they need ([pageListDp]).
+ */
+internal val LocalOnPage = compositionLocalOf { false }
+
+/**
+ * Whether a card of [spec] on a plugin's page is as tall as its content, whatever its size: a list.
+ * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted for.
+ */
+internal fun growsOnPage(spec: WidgetSpec?): Boolean = spec is WidgetSpec.Rows
+
+/** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
+internal const val LARGE_LAYOUT_DP = 150
+
+/**
  * The card's title, given to its content. No card has a title line, so the content shows the title
  * small where it doesn't say what it is itself ([CardName]): a list, a text, a countdown, a number
  * with no label. A ring card writes it beside the ring. Null in a small Plain or Tonal box.
@@ -286,7 +302,8 @@ internal fun rememberCardCorners(): CardCorners? {
  * The card of a script widget, [height] tall and as wide as it is given. Call it inside [GuiTheme].
  * - It has its own opaque surface, so its text reads over any wallpaper.
  * - It draws [spec] for the box it gets ([WidgetSizes.box]), with no title line ([CardLayout]):
- *   the content names the card small where it needs to.
+ *   the content names the card small where it needs to. On a plugin's page ([LocalOnPage]) a card
+ *   as tall as its content ([growsOnPage]) draws the large layout at any height.
  * - With a [note], it shows that and not the content. [failure] is the text of [CardNote.FAILED].
  * - [footer] is the content's age, or "Failed 10:42": a large card's last line. With Last updated on
  *   ([WidgetWords.Footer.asked]) a wide card has it too where there is room ([UpdatedLine]).
@@ -333,7 +350,10 @@ internal fun WidgetCard(
             .height(height)
     ) {
         val widthDp = maxWidth.value.toInt()
-        val heightDp = maxHeight.value.toInt()
+        // On a plugin's page a card as tall as its content ([growsOnPage]) is laid out as a large one,
+        // also where its content needs less than a large box's height.
+        val onPage = LocalOnPage.current
+        val heightDp = maxHeight.value.toInt().let { if (onPage && growsOnPage(spec)) maxOf(it, LARGE_LAYOUT_DP) else it }
         val box = WidgetSizes.box(widthDp, heightDp)
         // The card's menu ([WidgetBase.menu]): a long-press opens it, with Arrange widgets last, where
         // a card without one arranges the widgets at once. On a plugin's page, which has no long-press of
