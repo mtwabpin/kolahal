@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  * - It shares home's view model ([SharedTerminal]): the same settings, scripts, notices and navigation.
  *   Navigation decides which page shows and when the window comes up, goes behind home or closes
  *   ([Navigation.windowAsk]); this window carries out what is its to do.
- * - Its pages move as they did over home ([ScreenTransition]). Back on its first page is Android's:
+ * - Its pages move on Material's shared axis ([ScreenTransition]). Back on its first page is Android's:
  *   the window closes with Android's own animation ([LocalFirstPage]), and its card goes.
  * - Home's Home button leaves it as it is: its card in Recents returns to the page that was open.
  *   Built again in a new process (from Recents, after Android stopped Kolahal), it opens on that page.

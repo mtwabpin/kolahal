@@ -135,7 +135,7 @@
              - taskAffinity: a task of its own, with its own card in Recents, named by the label.
              - singleTask: one window each. Opening it again brings its task back as it was.
              - Resizable (the default), for split screen and freeform windows.
-             - configChanges and windowSoftInputMode as home's, where these screens were before. -->
+             - configChanges and windowSoftInputMode as home's. -->
         <activity
             android:name=".ui.notes.NotesActivity"
             android:exported="false"
@@ -185,7 +185,7 @@
              - taskAffinity: a task of its own, with one card in Recents, named Kolahal.
              - singleTask: one window. Opening a page from home brings it back on that page.
              - autoRemoveFromRecents: Back on its first page closes it, card and all.
-             - configChanges and windowSoftInputMode as home's, where these pages were before. -->
+             - configChanges and windowSoftInputMode as home's. -->
         <activity
             android:name=".ui.PagesActivity"
             android:exported="false"
@@ -203,7 +203,7 @@
              - documentLaunchMode="intoExisting": one task per address. A script's is kolahal://script/<id>
                (its id, so a rename keeps the window), a shader's kolahal://shader/<name>. Opening it again
                brings that task back as it was.
-             - configChanges and windowSoftInputMode as home's, where the editors were before. -->
+             - configChanges and windowSoftInputMode as home's. -->
         <activity
             android:name=".ui.editor.ScriptEditorActivity"
             android:exported="false"

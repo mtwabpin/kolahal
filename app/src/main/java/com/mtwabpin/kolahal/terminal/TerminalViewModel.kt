@@ -1088,6 +1088,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * again with that button's arguments and `event` `{ name = "action", label }`, never any other
      * command. The line then shows the button as done, so it isn't run twice; a second tap within
      * 2 seconds does nothing either.
+     * A line's button belongs to the log: its run writes there, and page.show gets false.
      */
     fun runLineAction(entry: LogEntry, index: Int) {
         val name = entry.ctx.script ?: return
@@ -1099,7 +1100,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         val form = button?.form
         if (form != null) {
             val event = mapOf("name" to "action", "label" to label)
-            // A line's button belongs to the log: its run writes there, and page.show gets false.
             openForm(FormRequest(name, args, label, form, danger = button.danger, event = event)) {
                 io { logs.update(entry.id, entry.text, entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())) }
             }
@@ -1117,7 +1117,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 context,
                 script,
                 args.split(Regex("\\s+")).filter { it.isNotEmpty() },
-                // A line's button belongs to the log: its run writes there, and page.show gets false.
                 mapOf("name" to "action", "label" to label),
             )
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -263,8 +263,7 @@ internal fun PagePeek(
  * - Peeking, it shows the + alone, in the middle of the [peek] that shows: its end edge when it is before
  *   the frame ([side] -1), its start edge when it is after it.
  * - As it comes in, the + moves with it to the middle and "Add page" fades in under it, on one line from
- *   the start: the words never wrap at the side and then reflow, which looked jumpy. Screen readers
- *   hear "Add page" at the side too.
+ *   the start, so it never wraps. Screen readers hear "Add page" at the side too.
  */
 @Composable
 internal fun AddPageCard(centered: () -> Float, peek: Dp, onAdd: () -> Unit, side: Int = 1) {

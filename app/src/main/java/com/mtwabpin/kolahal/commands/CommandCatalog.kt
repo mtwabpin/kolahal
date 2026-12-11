@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -969,7 +969,6 @@ object CommandCatalog {
 
     /**
      * Synonyms that are a command's name from before: typed in full they still run, but no list shows them.
-     * Scripts became plugins on 10 December 2026.
      */
     val FORMER_NAMES: Set<String> = setOf("script", "scripts")
 

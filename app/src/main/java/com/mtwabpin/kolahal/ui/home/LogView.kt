@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:25]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -375,7 +375,7 @@ fun LogLine(
     val bar = model.bar
     val buttons = model.buttons
     // The highlight comes on quickly and fades off more slowly, so a search result's flash fades
-    // rather than vanishes. The line counts as lit until the fade has finished.
+    // away. The line counts as lit until the fade has finished.
     val motion = MaterialTheme.motionScheme
     val light = animateFloatAsState(
         if (highlighted) 1f else 0f,
