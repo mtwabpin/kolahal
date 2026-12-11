@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:44]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -78,10 +82,15 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.closeOut
+import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -91,7 +100,8 @@ import kotlinx.coroutines.launch
 /**
  * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the most
  * recently edited first, with a search, and the editor of one note ([NoteActions]). Back goes from
- * the editor to the list, and from the list it closes the window ([onClose]).
+ * the editor to the list, and from the list it closes the window ([onClose]). The two move as
+ * Settings' pages do ([rememberPageMotion]): a note comes in from the side, and Back takes it out.
  */
 @Composable
 internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
@@ -99,9 +109,18 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
     val draft by actions.draft.collectAsStateWithLifecycle()
     // One for both pages: "Deleted note … Undo" shows on the list the editor closed to.
     val snackbar = rememberNoticeSnackbar(vm.notices.current)
-    val open = draft
-    if (open != null) NoteEditor(open, actions, snackbar)
-    else NotesList(actions, snackbar, onBack = onClose)
+    // Kept here, so the list is where it was when a note closes.
+    val listState = rememberLazyListState()
+    val motion = rememberPageMotion()
+    AnimatedContent(
+        targetState = draft,
+        contentKey = { it != null },
+        transitionSpec = { motion.transform(if (targetState != null) PageWay.FORWARD else PageWay.BACK) },
+        label = "notes page",
+    ) { open ->
+        if (open != null) NoteEditor(open, actions, snackbar)
+        else NotesList(actions, snackbar, listState, onBack = onClose)
+    }
 }
 
 /** Below the list: the floating New note (56 dp), its 16 dp from the bar, and 8 dp more. */
@@ -114,7 +133,7 @@ private val FAB_ROOM = 80.dp
  * search at its end, within reach of a thumb.
  */
 @Composable
-private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack: () -> Unit) {
+private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, listState: LazyListState, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { NoteStore.get(context) }
     val changes by store.changes.collectAsStateWithLifecycle()
@@ -127,7 +146,6 @@ private fun NotesList(actions: NoteActions, snackbar: SnackbarHostState, onBack:
 
     // While searching, the notes found go up from the field at the bottom, the latest nearest it.
     val searching = query.isNotBlank()
-    val listState = rememberLazyListState()
     LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
 
     CommandScreen(
