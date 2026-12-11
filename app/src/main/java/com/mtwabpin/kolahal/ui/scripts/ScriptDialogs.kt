@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -49,6 +49,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -342,6 +344,8 @@ internal fun AccessDialog(
  * - The box is masked; the eye button shows the text. The keyboard does not learn from it.
  * - The box is never filled with the stored value.
  * - Clear deletes the stored secret.
+ * - The dialog is secure, as the 2FA window: no screenshot, and the window's picture in Recents
+ *   doesn't show a value the eye made readable.
  */
 @Composable
 internal fun SecretDialog(
@@ -355,6 +359,7 @@ internal fun SecretDialog(
     var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { DialogBars(); Text("${secret.name} for $script") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -868,7 +868,8 @@ them.
   - Reading a name that has no `@secret` line stops the plugin with an error.
   - Code typed at the prompt can't read secrets.
 - **Display**: a value must be at least 4 characters. It is never shown: in log lines, the header,
-  notifications, results and errors it appears as `••••`.
+  notifications, results and errors it appears as `••••`. The box you set it in is kept out of
+  screenshots and of the window's picture in Recents.
 - **Where it can go**: a value goes only to the sites that its `@secret` line named when you set
   it.
   - A request that carries it anywhere else stops the plugin. This includes redirects.

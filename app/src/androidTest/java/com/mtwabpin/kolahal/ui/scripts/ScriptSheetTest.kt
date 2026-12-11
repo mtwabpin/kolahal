@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
+import android.os.Build
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -580,6 +583,33 @@ class ScriptSheetTest {
         compose.waitUntil(5_000) {
             compose.onAllNodes(row and hasText("Not set")).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /**
+     * The secret's dialog is a secure window (FLAG_SECURE): a value the eye made readable is in no
+     * screenshot, nor in the window's picture in Recents. The window list is read from Android 10 on.
+     */
+    @Test
+    fun aSecretsDialogIsSecure() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        create("-- @secret SST_KEY example.com Your key for the test\nlocal k = secrets.get(\"SST_KEY\")")
+        openSheet()
+        assertFalse("nothing secure before", secureWindowShows())
+        compose.onNode(hasText("SST_KEY") and hasText("Not set")).performScrollTo().performClick()
+        compose.onNodeWithText("SST_KEY for sstest").assertExists()
+        assertTrue("the dialog is secure", secureWindowShows())
+    }
+
+    /** Whether one of this process's windows is secure (FLAG_SECURE). Android 10 and later. */
+    private fun secureWindowShows(): Boolean {
+        var secure = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            secure = WindowInspector.getGlobalWindowViews().any { view ->
+                val flags = (view.layoutParams as? WindowManager.LayoutParams)?.flags ?: 0
+                (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+            }
+        }
+        return secure
     }
 
     /** An option shows its value; a new one is kept, Reset puts the default back, and a choice is picked from its chips. */
