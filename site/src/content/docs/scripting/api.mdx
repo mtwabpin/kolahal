@@ -3325,7 +3325,8 @@ An action can also have:
   something.
 - `page = "plugin"`, with `args`: the plugin's [page](#pages) opens at once, loading, and the run
   fills it with `page.show`. Only on a `tap`. With the plugin's **Page** switch off, the tap runs
-  the plugin and home turns to the log, as `page = "log"` does. Needs Kolahal 0.5.38.
+  the plugin and home turns to the log, as `page = "log"` does. On the plugin's page, the run's
+  page opens over the one that shows, and Back returns to it ([Pages](#pages)). Needs Kolahal 0.5.38.
 - `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
   the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
 - `danger = true`: the action removes something. Its menu entry and its form's button are in the
@@ -3897,7 +3898,7 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
 | `title` | text, up to 40 | Needed. The page's name, in its top bar. |
 | `subtitle` | text, up to 80 | A line under the title, after the plugin's title, which Kolahal writes there and the page can't change: Habit streak's page titled "Run" says "Habit streak · December 2026". Without a subtitle, the plugin's title alone; with the plugin's title as the page's `title`, the subtitle alone. While the page loads, its title is the plugin's. |
 | `cards` | a list of 1 to 8 cards | Needed. Top to bottom. Each is what [`widget.show`](#widgetshowdesc) takes, with its `kind`, and a `size`: `4x1`, `4x2` or `4x4`, all as wide as the page. Without a size, the kind's own 4-wide size, or `4x2`. |
-| `buttons` | a list of up to 3 `{ label, icon, args, url, form, danger }` | One row at the bottom, each the same size. Three are smaller, each icon over its label. A label takes two lines where one is too short: with two or three buttons, about 9 letters a line on a phone 360 dp wide. `label` is needed, and `args` or `url`. A button with `url` opens that link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows Kolahal's mark for a link out in its icon's place. |
+| `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger }` | One row at the bottom, each the same size. Three are smaller, each icon over its label. A label takes two lines where one is too short: with two or three buttons, about 9 letters a line on a phone 360 dp wide. `label` is needed, and `args` or `url`. A button with `url` opens that link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows Kolahal's mark for a link out in its icon's place. With `page = "plugin"`, its run's page opens over this one, as a row's tap with it does. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row and a drag down at the top run the plugin with these `args` (they may be empty), with `event.label` `"Refresh"`. So a page needs no Refresh button of its own. A number is an error: a page has no timer. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`; an hour without it. Older, the line under the title ends with its age: "Updated 2 h ago". |
 | `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom, with an arrow before its label, and a swipe to the right. Both fields are needed; `event.label` is the label. |
@@ -3914,6 +3915,13 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   run wrote to the log. Back leaves the page, and a run still going on doesn't open it again. A
   run whose plugin or **Page** switch was turned off while it ran opens no page. A `form` opens its
   sheet over the page first, as on a card.
+- A tap with `page = "plugin"` on a page's button, or on a card or a row of the page, opens its run's
+  page over the one that shows, loading at once: a repository's releases over the list of
+  repositories. Back returns to the page under it as it was, scrolled where it was, without a run;
+  one older than its `staleAfter` with a `refresh` runs it once. Up to four pages lie one over
+  another, and a page opened from the fourth takes its place. A page opened from a widget or with
+  `gui <plugin>` has none under it: Back leaves it. A run still going on for the page under doesn't
+  change it once a page is over it.
 - A long-press on a card, a row or an event with a `menu` opens it, as on the widgets page but
   without **Arrange widgets**, and TalkBack offers its entries as actions. An entry runs as a tap on
   the page does, with `event.name` `"page"` and `event.label` the entry's label.

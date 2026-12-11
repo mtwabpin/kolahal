@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -1376,14 +1376,18 @@ object WidgetParser {
         }
 
         /**
-         * A plugin page's button ([PageParser]): `{ label, icon, args, url, form, danger }`. `label`
-         * is needed, and exactly one of `args`, which runs the plugin again, and `url`, a link it opens
-         * ([action]). With no [links] (previous, next, a view), `args` is needed.
+         * A plugin page's button ([PageParser]): `{ label, icon, args, url, page, form, danger }`.
+         * `label` is needed, and exactly one of `args`, which runs the plugin again, and `url`, a link
+         * it opens ([action]). With `page = "plugin"` (only with args) the run's page opens over this
+         * one, as a row's tap with it does. With no [links] (previous, next, a view), `args` is needed.
          */
         fun pageButton(links: Boolean): WidgetSpec.Button {
             val label = label("label", MAX_TAP_LABEL) ?: fail("label is needed: the button's words")
             if (!links && !has("args")) fail("args is needed: the words the plugin runs with, such as \"month 2026-11\"")
-            return WidgetSpec.Button(label, action(label, toLog = false), icon())
+            val page = values["page"]?.let { page ->
+                page.takeIf { it == "plugin" } ?: fail("page must be 'plugin', not ${shown(page)}: the page the button opens")
+            }
+            return WidgetSpec.Button(label, action(label, toLog = false, toPage = page != null), icon())
         }
 
         /** A plugin page's `refresh` ([PageParser]): `{ args }`, which may be empty. */

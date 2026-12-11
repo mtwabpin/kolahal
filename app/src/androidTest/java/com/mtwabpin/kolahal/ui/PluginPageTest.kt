@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -159,6 +159,13 @@ class PluginPageTest {
     private fun subtitle(vm: TerminalViewModel): String? {
         var s: String? = null
         instrumentation.runOnMainSync { s = vm.pluginPage.value?.page?.subtitle }
+        return s
+    }
+
+    /** The title of the plugin page on top, and how many of the plugin's pages are under it. */
+    private fun shown(vm: TerminalViewModel): Pair<String?, Int> {
+        var s: Pair<String?, Int> = null to 0
+        instrumentation.runOnMainSync { s = vm.pluginPage.value?.let { it.page?.title to it.under.size } ?: (null to 0) }
         return s
     }
 
@@ -522,6 +529,56 @@ class PluginPageTest {
             )
             compose.sheetAction("Remove").performClick()
             waitUntil("the entry runs as a tap on the page", 30_000) { subtitle(vm) == "Remove remove" }
+        }
+    }
+
+    /**
+     * A row's tap with `page = "plugin"` opens its run's page over the list, loading at once. Back
+     * returns to the list as it was, scrolled where it was, without running the plugin again; Back on
+     * the list closes the page.
+     */
+    @Test
+    fun aRowOpensItsOwnPageAndBackReturnsToTheList() {
+        script(
+            "pprows",
+            """
+            -- @command
+            -- @page
+            if args[1] == "row" then
+              local t = os.time()
+              while os.time() < t + 2 do end
+              page.show{ title = "Item " .. args[2], cards = { { kind = "stat", value = tonumber(args[2]) } } }
+            else
+              log("pprows listed")
+              local items = {}
+              for i = 1, 40 do items[i] = { title = "Row " .. i, tap = { args = "row " .. i, page = "plugin" } } end
+              page.show{ title = "Rows", cards = { { kind = "list", items = items } } }
+            end
+            """.trimIndent(),
+        )
+        val logs = LogRepository.get(context)
+        fun listed() = logs.recent(50, afterId = logLines.start).count { StyledText.plain(it.text).contains("pprows listed") }
+        home { vm ->
+            vm.runCommand("gui pprows")
+            val pages = resumed(PagesActivity::class.java)
+            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 30").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Row 30").performScrollTo().performClick()
+            waitUntil("the row's page opens over the list, loading") {
+                compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(null to 1, shown(vm))
+            waitUntil("its run fills it", 30_000) { shown(vm) == ("Item 30" to 1) }
+
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back returns to the list") { shown(vm) == ("Rows" to 0) }
+            waitUntil("scrolled where it was") { runCatching { compose.onNodeWithText("Row 30").assertIsDisplayed() }.isSuccess }
+            stays("the list doesn't run again") { listed() == 1 }
+            assertEquals(Screen.PLUGIN_PAGE, vm.screen.value)
+
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back on the list closes the window") { pages.isDestroyed }
         }
     }
 

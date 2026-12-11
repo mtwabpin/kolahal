@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.widgets.PageJson
+import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetTap
 
@@ -28,7 +29,10 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
  * wrote to the log, when it ended without a page (empty when it wrote nothing): the page shows it in
  * place of the loading mark, with Try again ([PluginPageRuns.again]). Null otherwise. [shownAt]:
  * when the run that showed [page] ended, in milliseconds on the wall clock, so the page's age outlives
- * a restart ([PageAge]); 0 when it isn't known.
+ * a restart ([PageAge]); 0 when it isn't known. [under]: the plugin's pages under this one, the first
+ * page first, each with its cards and with nothing under it of its own: a tap with `page = "plugin"`
+ * on the last opened this one over them, and Back returns to it ([PluginPageStack]). Empty for a
+ * first page.
  */
 data class PluginPageState(
     val script: String,
@@ -38,6 +42,7 @@ data class PluginPageState(
     val widget: String = "",
     val failure: List<String>? = null,
     val shownAt: Long = 0,
+    val under: List<PluginPageState> = emptyList(),
 )
 
 /**
@@ -52,9 +57,11 @@ data class PluginPageState(
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
  *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it. The
  *   page's Refresh is such a tap ([PluginPage.refreshTap]); an old page runs it by itself ([PageAge.due]).
+ *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]).
  * - [again]: Try again on a page whose run ended without one runs that again.
- * - [left]: Back on the page. The runs it waits for go on, and their page doesn't open. A page
- *   still loading when the longest a run may take is over says so ([RUN_LIMIT_MS]).
+ * - [left]: Back on the page: the page under it shows again as it was, or the page closes. The runs
+ *   it waits for go on, and their page doesn't open. A page still loading when the longest a run
+ *   may take is over says so ([RUN_LIMIT_MS]).
  */
 class PluginPageRuns(
     private val context: Context,
@@ -129,11 +136,22 @@ class PluginPageRuns(
 
     /**
      * Back on the plugin page of [state]. The runs it waits for go on, but their page doesn't open
-     * afterwards: you left it.
+     * afterwards: you left it. With a page under it ([PluginPageState.under]), that page shows again
+     * as it was, with no run; an old one with a refresh runs it once, as a page whose window comes
+     * back does ([PageAge.due]). Else the page closes. Back on a page that is going out (one opened
+     * over it is coming in) does nothing: the page on top has its own Back.
      */
     fun left(state: PluginPageState) {
+        val top = navigation.pluginPage.value
+        if (top != null && top.script == state.script && !PluginPageStack.onTop(top, state)) return
         waits.left(state.script)
-        navigation.closeScreen()
+        val below = top?.takeIf { it.script == state.script }?.let(PluginPageStack::pop)
+        if (below == null) {
+            navigation.closeScreen()
+            return
+        }
+        navigation.pluginPage.value = below
+        if (PageAge.due(below, System.currentTimeMillis())) below.page?.refreshTap?.let { tap(below, it) }
     }
 
     /**
@@ -164,18 +182,21 @@ class PluginPageRuns(
             // A page still loading shows what the run wrote in place of the loading mark, and stays.
             PageEnds.Action.FAIL -> if (own != null) navigation.pluginPage.value = own.copy(failure = said)
             PageEnds.Action.SAY -> host.say(said.first().substringBefore('\n'))
+            // In its place among the plugin's pages: the pages under it stay.
             PageEnds.Action.CHANGE -> if (page != null) {
                 ready -= script
-                navigation.pluginPage.value = PluginPageState(script, args, page, widget = widget, shownAt = now)
+                navigation.pluginPage.value =
+                    PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty())
             }
 
             PageEnds.Action.OPEN -> if (page != null) {
                 ready -= script
-                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget, shownAt = now))
+                // Over home, with the plugin's pages that were under it.
+                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty()))
             }
 
             PageEnds.Action.LINE -> if (page != null) {
-                val state = PluginPageState(script, args, page, widget = widget, shownAt = now)
+                val state = PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty())
                 // Kept, so that the line's tap shows this page and runs nothing again. A page of the
                 // plugin's behind home takes it as well, so that it isn't left loading.
                 ready[script] = state
@@ -193,8 +214,13 @@ class PluginPageRuns(
         mark(script)
     }
 
-    /** A tap on the page of [state]: a button, a card, a row or a menu's entry. A tap with nothing to do does nothing. */
+    /**
+     * A tap on the page of [state]: a button, a card, a row or a menu's entry. A tap with nothing to do
+     * does nothing, and so does one on a page that is going out ([PluginPageStack.onTop]): a page
+     * opened over it is coming in, or Back took it.
+     */
     fun tap(state: PluginPageState, tap: WidgetTap) {
+        if (!PluginPageStack.onTop(navigation.pluginPage.value, state)) return
         val url = tap.url
         val args = tap.args ?: return run { if (url != null) host.openUrl(url) }
         val form = tap.form
@@ -204,10 +230,26 @@ class PluginPageRuns(
             )
             return
         }
+        if (tap.toPage) return opened(state, args, tap.label)
         if (!taps.allow("page:${state.script}:$args")) return
         ready -= state.script
         started(state.script)
         run(state.script, args, PluginPages.event(tap.label, state.widget))
+    }
+
+    /**
+     * A tap with `page = "plugin"` and [args], labeled [label], on the page of [state], the one on top:
+     * the run's page opens over it at once, loading ([PluginPageStack.push]), and the plugin runs with
+     * them. The runs the page under waited for are dropped, as Back drops them: their page would take
+     * the place of the one over it. A quick second tap lands on the page over it, so no gate holds it.
+     */
+    private fun opened(state: PluginPageState, args: String, label: String?) {
+        val top = navigation.pluginPage.value ?: return
+        waits.left(state.script)
+        ready -= state.script
+        navigation.pluginPage.value = PluginPageStack.push(top, args)
+        started(state.script)
+        run(state.script, args, PluginPages.event(label, state.widget))
     }
 
     /**
@@ -303,6 +345,84 @@ class PluginPageRuns(
          * into the command: `&&` or `|` in them would run commands of their own.
          */
         fun command(ready: PluginPageState): String = "gui ${ready.script}"
+    }
+}
+
+/**
+ * A plugin's pages over one another ([PluginPageState.under]). A tap with `page = "plugin"` on a page
+ * opens the run's page over it, and Back returns to the page under it as it was. Every page of one
+ * stack is the same plugin's, for the same widget. Pure.
+ * - [MAX_DEPTH] pages at most: a page opened from the last takes its place.
+ * - A page opened from home (a widget's tap, `gui <plugin>`, the "is ready" line) starts again, with
+ *   nothing under it: Back there leaves.
+ * - The pages' window keeps the stack across a restart ([kept], [saved], [restored]).
+ */
+internal object PluginPageStack {
+    /** How many of a plugin's pages may lie one over another: the first, and three opened from it. */
+    const val MAX_DEPTH = 4
+
+    /**
+     * The page that a tap with `page = "plugin"` and [args] on [top] opens over it: loading, for the
+     * same plugin and widget. [top] goes under it as it shows, waiting for no run. At [MAX_DEPTH] the
+     * new page takes [top]'s place instead.
+     */
+    fun push(top: PluginPageState, args: String): PluginPageState {
+        val kept = top.copy(busy = false, under = emptyList())
+        val under = if (top.under.size >= MAX_DEPTH - 1) top.under else top.under + kept
+        return PluginPageState(top.script, args, page = null, busy = true, widget = top.widget, under = under)
+    }
+
+    /** The page under [top], with the pages under it, as Back shows it; null when [top] is the first. */
+    fun pop(top: PluginPageState): PluginPageState? =
+        top.under.lastOrNull()?.copy(under = top.under.dropLast(1))
+
+    /**
+     * Whether the page of [state] is [top], the page that shows: the same plugin's, as deep. A page
+     * going out (one opened over it coming in, or one Back took) is not.
+     */
+    fun onTop(top: PluginPageState?, state: PluginPageState): Boolean =
+        top != null && top.script == state.script && top.under.size == state.under.size
+
+    /**
+     * What the pages' window keeps of [state] across a restart: [state] when it shows its cards; one
+     * still loading gives way to the page under it, and with none under it nothing is kept.
+     */
+    fun kept(state: PluginPageState?): PluginPageState? = when {
+        state == null -> null
+        state.page != null -> state
+        else -> pop(state)
+    }
+
+    /**
+     * The pages under [state] as words, for the pages' window to keep: three for each page, its args,
+     * its page ([PageJson]) and when it was shown, the first page first. The pages nearest [state]
+     * are kept while together they are [PageParser.MAX_BYTES] at most, as much as one page may be: a
+     * page farther down is left out, with those under it, and Back on the last one kept leaves.
+     */
+    fun saved(state: PluginPageState): ArrayList<String> {
+        var bytes = 0
+        val pages = ArrayList<List<String>>()
+        for (under in state.under.asReversed()) {
+            val page = under.page ?: break
+            val json = PageJson.encode(page)
+            bytes += json.toByteArray().size
+            if (bytes > PageParser.MAX_BYTES) break
+            pages.add(listOf(under.args, json, under.shownAt.toString()))
+        }
+        return pages.asReversed().flatMapTo(ArrayList()) { it }
+    }
+
+    /**
+     * [top] with the pages under it that [saved] wrote, for [top]'s plugin and widget. A page that
+     * can't be read is left out.
+     */
+    fun restored(top: PluginPageState, saved: List<String>?): PluginPageState {
+        val under = saved.orEmpty().chunked(3).mapNotNull { words ->
+            if (words.size < 3) return@mapNotNull null
+            val page = PageJson.decode(words[1]) ?: return@mapNotNull null
+            PluginPageState(top.script, words[0], page, widget = top.widget, shownAt = words[2].toLongOrNull() ?: 0)
+        }
+        return top.copy(under = under.takeLast(MAX_DEPTH - 1))
     }
 }
 

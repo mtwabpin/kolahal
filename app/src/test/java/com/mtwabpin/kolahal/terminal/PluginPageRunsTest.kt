@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.widgets.PageCard
+import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -12,6 +13,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -196,5 +198,95 @@ class PluginPageRunsTest {
         assertFalse("no refresh: it only says its age", PageAge.due(shown(at, refresh = null), later))
         assertFalse("a run is on", PageAge.due(shown(at, busy = true), later))
         assertTrue("args may be empty", PageAge.due(shown(at, refresh = ""), later))
+    }
+
+    /** A page of [script] showing a text card that says [words], with nothing under it. */
+    private fun page(words: String, script: String = "releases", shownAt: Long = 1_000L) =
+        PluginPageState(
+            script, "repo $words",
+            PluginPage(words, cards = listOf(PageCard(WidgetSpec.Text(WidgetBase(), words), WidgetSize.S4X1))),
+            widget = "2",
+            shownAt = shownAt,
+        )
+
+    /**
+     * A tap with `page = "plugin"` opens a page over the one that shows: loading, for the same plugin
+     * and widget, with that page under it as it was and waiting for no run. Back returns to it, and
+     * from the first page there is nothing under.
+     */
+    @Test
+    fun aPageOpensOverThePageAndBackReturnsToIt() {
+        val list = page("All", shownAt = 5_000L).copy(busy = true)
+        val over = PluginPageStack.push(list, "repo neovim")
+        assertEquals(PluginPageState("releases", "repo neovim", page = null, busy = true, widget = "2", under = listOf(list.copy(busy = false))), over)
+        assertEquals(list.copy(busy = false), PluginPageStack.pop(over))
+        assertNull(PluginPageStack.pop(list))
+        // Deeper: Back goes one page at a time, each with the pages under it.
+        val third = PluginPageStack.push(over.copy(page = list.page, busy = false), "release 1")
+        assertEquals(2, third.under.size)
+        assertEquals(over.copy(page = list.page, busy = false), PluginPageStack.pop(third))
+    }
+
+    /** Four pages lie one over another at most: a page opened from the fourth takes its place, and the three under it stay. */
+    @Test
+    fun fourPagesDeepAtMost() {
+        var top = page("1")
+        repeat(3) { i -> top = PluginPageStack.push(top, "page ${i + 2}").copy(page = page("${i + 2}").page, busy = false) }
+        assertEquals(PluginPageStack.MAX_DEPTH - 1, top.under.size)
+        val fifth = PluginPageStack.push(top, "page 5")
+        assertEquals(top.under, fifth.under)
+        assertEquals("page 5", fifth.args)
+        assertEquals(listOf("1", "2", "3"), fifth.under.map { it.page?.title })
+    }
+
+    /**
+     * A tap or a Back counts only on the page on top: the same plugin's, as deep. A page going out (the
+     * one under a page coming in, or one Back took away) is not on top; neither is another plugin's.
+     */
+    @Test
+    fun onlyThePageOnTopTakesTapsAndBack() {
+        val list = page("All")
+        val over = PluginPageStack.push(list, "repo neovim")
+        assertTrue(PluginPageStack.onTop(list, list))
+        assertTrue("a page whose run changed it is still that page", PluginPageStack.onTop(list.copy(busy = true, shownAt = 9), list))
+        assertFalse("the page under one coming in", PluginPageStack.onTop(over, list))
+        assertFalse("a page Back took away", PluginPageStack.onTop(list, over))
+        assertFalse(PluginPageStack.onTop(page("All", script = "feeds"), list))
+        assertFalse(PluginPageStack.onTop(null, list))
+    }
+
+    /**
+     * The pages' window keeps the page that shows with the pages under it, and gets them back after a
+     * restart; one still loading gives way to the page under it. A page that can't be read is left out.
+     */
+    @Test
+    fun thePagesComeBackAfterARestart() {
+        val list = page("All", shownAt = 7_000L)
+        val repo = PluginPageStack.push(list, "repo neovim").copy(page = page("neovim").page, busy = false, shownAt = 8_000L)
+        val loading = PluginPageStack.push(repo, "release 1")
+        assertEquals(repo, PluginPageStack.kept(repo))
+        assertEquals(repo, PluginPageStack.kept(loading))
+        assertNull(PluginPageStack.kept(PluginPageState("releases", "", page = null, busy = true)))
+        assertNull(PluginPageStack.kept(null))
+        val top = repo.copy(under = emptyList())
+        assertEquals(repo, PluginPageStack.restored(top, PluginPageStack.saved(repo)))
+        assertEquals(top, PluginPageStack.restored(top, null))
+        val saved = PluginPageStack.saved(PluginPageStack.push(repo, "x").copy(page = list.page))
+        val garbled = ArrayList(saved).apply { set(1, "not a page") }
+        assertEquals(listOf("repo neovim"), PluginPageStack.restored(top, garbled).under.map { it.args })
+    }
+
+    /**
+     * The pages under are kept while together they are as much as one page may be at most: the ones
+     * nearest the page that shows first. Then Back on the last one kept leaves.
+     */
+    @Test
+    fun thePagesKeptAreAsMuchAsOnePageAtMost() {
+        val big = "x".repeat(PageParser.MAX_BYTES / 2 - 1_000)
+        var top = page(big)
+        repeat(3) { i -> top = PluginPageStack.push(top, "page ${i + 2}").copy(page = page(big).page, busy = false) }
+        val saved = PluginPageStack.saved(top)
+        assertEquals("two of the three pages under", 6, saved.size)
+        assertEquals(listOf("page 2", "page 3"), listOf(saved[0], saved[3]))
     }
 }

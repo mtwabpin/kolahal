@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -435,12 +435,16 @@ class Navigation(private val host: Host) {
         openScreen(Screen.WIDGET_SETTINGS)
     }
 
-    /** The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]); null when there is none. */
+    /**
+     * The plugin page the pages' window shows ([Screen.PLUGIN_PAGE]); null when there is none. The
+     * plugin's pages under it ([PluginPageState.under]) are one page of the pages' stack with it: Back
+     * through them is the plugin page's own ([PluginPageRuns.left]).
+     */
     val pluginPage = mutableStateOf<PluginPageState?>(null)
 
     /**
-     * Shows [state], a plugin's page. On a plugin page already, it takes that page's place, so Back
-     * leaves it as one; otherwise it opens as a page does ([openScreen]).
+     * Shows [state], a plugin's page, with the pages under it. On a plugin page already, it takes that
+     * page's place and its pages', so Back leaves it as one; otherwise it opens as a page does ([openScreen]).
      */
     fun openPluginPage(state: PluginPageState) {
         pluginPage.value = state

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -115,8 +115,37 @@ class PageParserTest {
         assertEquals("page: button 1: label is needed: the button's words", button("args" to "next"))
         assertEquals("page: button 1: give args or url", button("label" to "Next"))
         assertEquals(
-            "page: button 1: no field 'link'; use label, icon, args, url, form, danger",
+            "page: button 1: no field 'link'; use label, icon, args, url, page, form, danger",
             button("label" to "Site", "link" to "https://example.com"),
+        )
+    }
+
+    /**
+     * A button with `page = "plugin"` opens its run's page over this one, as a row's tap with it does;
+     * it is kept in the stored form. Without it the button changes the page in place. It goes with
+     * args alone, and takes no other word.
+     */
+    @Test
+    fun aButtonMayOpenAPageOverThisOne() {
+        val page = parse(
+            mapOf(
+                "title" to "a", "cards" to listOf(stat),
+                "buttons" to listOf(mapOf("label" to "Releases", "args" to "repo neovim", "page" to "plugin"), mapOf("label" to "Check", "args" to "check")),
+            )
+        )
+        assertEquals(WidgetTap(args = "repo neovim", label = "Releases", toPage = true), page.buttons[0].tap)
+        assertEquals(WidgetTap(args = "check", label = "Check"), page.buttons[1].tap)
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        fun button(vararg fields: Pair<String, Any?>) = refused(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf(*fields))))
+        assertEquals(
+            "page: button 1: page must be 'plugin', not 'log': the page the button opens",
+            button("label" to "Log", "args" to "log", "page" to "log"),
+        )
+        assertEquals("page: button 1: page goes with args, not with url", button("label" to "Site", "url" to "https://example.com", "page" to "plugin"))
+        // Previous, next and views turn this page: they open none over it.
+        assertEquals(
+            "page: next: no field 'page'; use label, args",
+            refused(mapOf("title" to "a", "cards" to listOf(stat), "next" to mapOf("label" to "Next", "args" to "2", "page" to "plugin"))),
         )
     }
 

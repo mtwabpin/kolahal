@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -64,9 +64,10 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
  *   own 4-wide size ([sizeOf]). A card may also be of a kind only a page has ([WidgetKind.forPages]):
  *   a `table`, which takes no size, as it is as tall as its rows.
- * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, form, danger }`, in one row at the
- *   bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
- *   card's tap's is ([WidgetParser.pageButton]).
+ * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger }`, in one row at
+ *   the bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
+ *   card's tap's is ([WidgetParser.pageButton]). With `page = "plugin"` its run's page opens over
+ *   this one.
  * - `refresh`: `{ args }`, the words that show the page again ([WidgetParser.pageArgs]); they may be
  *   empty. A number is an error: a card's `refresh` is seconds, but a page has no timer.
  * - `staleAfter`: seconds, as a card's: from [WidgetParser.MIN_STALE] to [WidgetParser.MAX_STALE].
@@ -100,7 +101,7 @@ object PageParser {
     const val MAX_VIEW_LABEL = 16
 
     val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next", "views")
-    val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "url", "form", "danger")
+    val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "url", "page", "form", "danger")
     val TURN_FIELDS: List<String> = listOf("label", "args")
     val VIEW_FIELDS: List<String> = listOf("label", "args", "on")
 

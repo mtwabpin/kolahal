@@ -981,6 +981,14 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Its =views= are =ConnectedChoices= under the title
    ([[src:ui/widgets/PluginPageScreen.kt::private fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
    with its =args=.
+8. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
+   that shows ([[src:terminal/PluginPageRuns.kt::internal object PluginPageStack][PluginPageStack]]): the pages under it are =PluginPageState.under=, so
+   navigation keeps one entry for all of them and Back through them is the page's own
+   (=PluginPageRuns.left=). Opening one drops the runs the page under waited for, as Back does, so
+   a late run never fills the wrong page; a tap on a page going out does nothing (=onTop=).
+   =PluginPageScreen= draws each page on its own in a =PageStack=, keyed by how deep it is, so the
+   page under keeps its scroll place, as Settings' pages do. The pages' window keeps the pages
+   under across a restart, at most as much as one page may be.
 
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.

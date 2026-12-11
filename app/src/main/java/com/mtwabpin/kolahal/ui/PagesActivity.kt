@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -23,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.Navigation
+import com.mtwabpin.kolahal.terminal.PluginPageStack
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -219,11 +220,13 @@ class PagesActivity : WindowActivity() {
         outState.putString(KEY_WIDGET, vm.widgetSettingsKey.value)
         outState.putString(KEY_MODULE, vm.headerModule.value)
         // A plugin's page as it shows: its plugin, the run's words, the page and when it was shown, for
-        // its age. One still loading isn't kept.
-        vm.pluginPage.value?.let { p ->
+        // its age, and the plugin's pages under it. One still loading gives way to the page under it, or
+        // isn't kept.
+        PluginPageStack.kept(vm.pluginPage.value)?.let { p ->
             p.page?.let { page ->
                 outState.putStringArray(KEY_PLUGIN_PAGE, arrayOf(p.script, p.args, com.mtwabpin.kolahal.widgets.PageJson.encode(page)))
                 outState.putLong(KEY_PLUGIN_PAGE_AT, p.shownAt)
+                outState.putStringArrayList(KEY_PLUGIN_PAGES_UNDER, PluginPageStack.saved(p))
             }
         }
         widgetBinder.save(outState)
@@ -232,12 +235,12 @@ class PagesActivity : WindowActivity() {
     /** The pages kept by [onSaveInstanceState], when this process didn't have them any more. */
     private fun restore(state: Bundle) {
         val pages = state.getStringArrayList(KEY_PAGES) ?: return
-        // Without its page, a plugin page is left off the stack.
+        // Without its page, a plugin page is left off the stack. Its plugin's pages under it come back with it.
         val pluginPage = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
             com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let {
                 com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it, shownAt = state.getLong(KEY_PLUGIN_PAGE_AT, 0))
             }
-        }
+        }?.let { PluginPageStack.restored(it, state.getStringArrayList(KEY_PLUGIN_PAGES_UNDER)) }
         if (!vm.restorePages(pages, pluginPage)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
         vm.themeBuilderName.value = state.getString(KEY_THEME)
@@ -274,6 +277,7 @@ class PagesActivity : WindowActivity() {
         private const val KEY_WIDGET = "pages.widget"
         private const val KEY_PLUGIN_PAGE = "pages.plugin-page"
         private const val KEY_PLUGIN_PAGE_AT = "pages.plugin-page-at"
+        private const val KEY_PLUGIN_PAGES_UNDER = "pages.plugin-pages-under"
         private const val KEY_MODULE = "pages.module"
 
         /** How many of these windows exist now (0 or 1). Main thread. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -80,7 +80,7 @@ object ApiDocs {
                 "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
-                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, url, form, danger }: url in place of args opens a link, with the mark for a link out), " +
+                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, url, page, form, danger }: url in place of args opens a link, with the mark for a link out), " +
                 "refresh ({ args }: Refresh in the title row and a drag down at the top run the plugin with them, event.label \"${PluginPage.REFRESH}\"; " +
                 "an old page runs it once by itself as it comes back), staleAfter (seconds, as a card's, an hour without it: an older page says its age under its title), " +
                 "previous and next ({ label, args } each: at the start and the end of the row of buttons, and a sideways swipe; one left out is dimmed in its place; " +
@@ -91,6 +91,8 @@ object ApiDocs {
                 "A tap on a button, a card, a row or a menu's entry (a long-press) " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
+                "With page = \"plugin\" the run's page opens over this one, loading, and Back returns to the page under it as it was, " +
+                "with no run; four pages at most lie one over another. " +
                 "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are; a card's own title names it, and one without has no name; a row's title takes up to two lines. " +
                 "There a text keeps ${WidgetParser.MAX_PAGE_TEXT} characters and shows every line, a stat every value and an agenda every event; size is their least height. " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +

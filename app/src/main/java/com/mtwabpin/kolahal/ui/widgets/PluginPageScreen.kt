@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -87,6 +88,7 @@ import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.FadeText
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.PopIn
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
@@ -162,20 +164,21 @@ internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
  * - The loading indicator cross-fades into the cards, or into what the run wrote. A run that
  *   changes the page in place cross-fades each card, the title and the buttons that changed; a card
  *   that comes or goes fades, and the others slide to their places. What didn't change stays still.
- * - Back leaves the page, and a run it waits for doesn't open it again ([TerminalViewModel.leavePluginPage]).
+ * - A tap with `page = "plugin"` opens the run's page over this one, loading at once, and it comes in
+ *   from the side as Settings' pages do ([PageStack]). Back returns to the page under it as it was,
+ *   scrolled where it was ([TerminalViewModel.leavePluginPage]). Each page of the plugin's is drawn on
+ *   its own ([PluginPageBody]), so the one going out draws itself until it is gone.
+ * - Back on the first page leaves it, and a run it waits for doesn't open it again.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PluginPageScreen(vm: TerminalViewModel) {
     val state = vm.pluginPage.value
-    val page = state?.page
-    val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
-    val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
-    // Busy on the first page: Back is the page's, so the run it waits for doesn't open it again.
-    PageBack(own = state?.busy == true) { vm.leavePluginPage(state) }
+    // With a page under this one, or busy on the first page, Back is the page's: the page under comes
+    // back, or the run the page waits for doesn't open it again.
+    PageBack(own = state?.busy == true || !state?.under.isNullOrEmpty()) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
     // An old page with a refresh runs it once as it comes back to the front: its window returns from
-    // Recents, or a page over it closes. It shows as it was meanwhile.
+    // Recents. (A page over it that closes runs it as Back takes that page away.) It shows as it was meanwhile.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         val shown = vm.pluginPage.value ?: return@LifecycleEventEffect
         if (PageAge.due(shown, System.currentTimeMillis())) shown.page?.refreshTap?.let { vm.pluginPageTap(shown, it) }
@@ -183,147 +186,19 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
     val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
-    // What a run that ended without a page wrote, kept while it fades out after Try again.
-    val failure = state?.failure
-    val shownFailure = lastShown(failure)
-    val stage = when {
-        page != null -> PageStage.SHOWN
-        failure != null -> PageStage.FAILED
-        else -> PageStage.LOADING
-    }
     GuiTheme {
-        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         // A run that ends without a page says its first line here, as the pages' window says its notices.
         val snackbar = rememberNoticeSnackbar(vm)
-        // The bar folds as the cards scroll, as a CommandScreen's large bar does. In a short window it
-        // starts folded: open, it would take a third of a phone on its side.
-        val density = LocalDensity.current
-        val short = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_WINDOW
-        val fold = with(density) {
-            (TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight - TopAppBarDefaults.MediumAppBarCollapsedHeight).toPx()
-        }
-        val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-            rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f)
-        )
-        // The page's own refresh, as Feeds has it: Refresh in the title row, and a drag down at the top.
-        val refresh = page?.refreshTap
-        val shownRefresh = lastShown(refresh)
-        val pull = rememberPullToRefreshState()
-        // A sideways swipe turns the page as its previous and next do: toward the start side to the next,
-        // as the tabs go. The newest is read when a swipe acts, so the gesture isn't started again.
-        val turn: ((Boolean) -> Unit)? = page?.takeIf { it.previous != null || it.next != null }?.let { p ->
-            fun(toNext: Boolean) {
-                val to = if (toNext) p.next else p.previous
-                if (to != null) onTap(to.tap)
-            }
-        }
-        val turns = rememberUpdatedState(turn)
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
-        // The page's views, null for none; what they showed last while they go.
-        val views = page?.views?.takeIf { it.isNotEmpty() }
-        val shownViews = lastShown(views)
-        Scaffold(
-            // The pull is the bar's parent: a drag down opens the bar first, then pulls; a drag up takes
-            // the pull back before the bar folds. The swipe sees a drag after the page's parts: a card
-            // that takes a sideways drag first (one that reads a value under the finger) keeps it.
-            modifier = Modifier
-                .pullToRefresh(
-                    isRefreshing = false,
-                    state = pull,
-                    enabled = refresh != null && state?.busy != true,
-                    onRefresh = { refresh?.let(onTap) },
-                )
-                .nestedScroll(bar.nestedScrollConnection)
-                .then(swipes),
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                Column {
-                    MediumFlexibleTopAppBar(
-                        title = { FadeText(page?.title ?: plugin) },
-                        subtitle = if (state != null && page != null) {
-                            { PageSubtitleLine(state, page, plugin) }
-                        } else null,
-                        navigationIcon = { BackButton { vm.leavePluginPage(state) } },
-                        actions = {
-                            PopIn(refresh != null) {
-                                LabeledIconButton(
-                                    R.drawable.ic_refresh,
-                                    PluginPage.REFRESH,
-                                    onClick = { shownRefresh?.let(onTap) },
-                                    enabled = state?.busy != true,
-                                )
-                            }
-                        },
-                        scrollBehavior = bar,
-                        // One color, folded or open, as a CommandScreen's medium bar has, and as the views under it.
-                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                    )
-                    // The page's views, under its title: they stay as the bar folds. They come and go as a row does.
-                    AnimatedVisibility(views != null, enter = openIn(), exit = closeOut(), label = "views") {
-                        shownViews?.let { PageViews(it, onTap) }
-                    }
-                }
-            },
-            bottomBar = {
-                when {
-                    page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
-                        PageButtons(page.buttons, page.previous, page.next, onTap)
-                    }
-                    // Try again sits where the page's buttons go, within reach of a thumb.
-                    failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
-                    else -> Unit
-                }
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            Box(Modifier.fillMaxSize()) {
-                Crossfade(stage, animationSpec = fade, label = "loaded") { shown ->
-                    Box(Modifier.fillMaxSize()) {
-                        when (shown) {
-                            // The indicator stays while it fades out over the cards, or the run's lines, coming in.
-                            PageStage.LOADING -> if (state?.busy == true || page != null || failure != null) LoadingIndicator(
-                                Modifier
-                                    .align(Alignment.Center)
-                                    .testTag(PAGE_LOADING_TAG)
-                            )
-
-                            PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
-                            PageStage.SHOWN -> if (state != null && page != null) PageColumn {
-                                // Another view starts at its top: the cards fade through to its own, in
-                                // a list of their own. A run that keeps the view changes the cards in place.
-                                AnimatedContent(
-                                    state,
-                                    contentKey = { s -> s.page?.views?.firstOrNull { it.on }?.label },
-                                    transitionSpec = crossFade(resize = false),
-                                    label = "view",
-                                ) { s ->
-                                    s.page?.let { p -> PageCards(s, p.cards, padding, onTap, menus) }
-                                }
-                            }
-                        }
-                    }
-                }
-                AnimatedVisibility(
-                    page != null && state?.busy == true,
-                    enter = fadeIn(fade),
-                    exit = fadeOut(fade),
-                ) {
-                    LinearWavyProgressIndicator(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = padding.calculateTopPadding())
-                    )
-                }
-                // It follows a drag down, and goes back as the finger lifts: then the wavy line shows the run.
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = pull,
-                    isRefreshing = false,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = padding.calculateTopPadding()),
-                )
-            }
+        // The plugin's pages by how deep each is, the one on top as it is now, the others as they were
+        // last: the one Back took away draws itself from here while it goes.
+        val depth = state?.under?.size ?: 0
+        val drawn = remember { HashMap<Int, PluginPageState>() }
+        state?.under?.forEachIndexed { i, under -> drawn[i] = under }
+        if (state != null) drawn[depth] = state
+        val surface = MaterialTheme.colorScheme.surface
+        PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }) { key ->
+            val at = key.toInt()
+            PluginPageBody(vm, if (at == depth) state else drawn[at], snackbar, menus)
         }
         menu?.let { m ->
             ActionSheet(
@@ -332,6 +207,159 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
             )
         }
         FormHost(vm)
+    }
+}
+
+/**
+ * One of a plugin's pages, [state], as [PluginPageScreen] draws it: its bars, its cards and its
+ * buttons. Its taps are its own ([TerminalViewModel.pluginPageTap]): those on a page going out do
+ * nothing. [snackbar] is the pages' window's notices; [menus] opens a long-press's menu.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snackbar: SnackbarHostState, menus: CardMenus) {
+    val page = state?.page
+    val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
+    val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
+    val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
+    // What a run that ended without a page wrote, kept while it fades out after Try again.
+    val failure = state?.failure
+    val shownFailure = lastShown(failure)
+    val stage = when {
+        page != null -> PageStage.SHOWN
+        failure != null -> PageStage.FAILED
+        else -> PageStage.LOADING
+    }
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // The bar folds as the cards scroll, as a CommandScreen's large bar does. In a short window it
+    // starts folded: open, it would take a third of a phone on its side.
+    val density = LocalDensity.current
+    val short = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_WINDOW
+    val fold = with(density) {
+        (TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight - TopAppBarDefaults.MediumAppBarCollapsedHeight).toPx()
+    }
+    val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+        rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f)
+    )
+    // The page's own refresh, as Feeds has it: Refresh in the title row, and a drag down at the top.
+    val refresh = page?.refreshTap
+    val shownRefresh = lastShown(refresh)
+    val pull = rememberPullToRefreshState()
+    // A sideways swipe turns the page as its previous and next do: toward the start side to the next,
+    // as the tabs go. The newest is read when a swipe acts, so the gesture isn't started again.
+    val turn: ((Boolean) -> Unit)? = page?.takeIf { it.previous != null || it.next != null }?.let { p ->
+        fun(toNext: Boolean) {
+            val to = if (toNext) p.next else p.previous
+            if (to != null) onTap(to.tap)
+        }
+    }
+    val turns = rememberUpdatedState(turn)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
+    // The page's views, null for none; what they showed last while they go.
+    val views = page?.views?.takeIf { it.isNotEmpty() }
+    val shownViews = lastShown(views)
+    Scaffold(
+        // The pull is the bar's parent: a drag down opens the bar first, then pulls; a drag up takes
+        // the pull back before the bar folds. The swipe sees a drag after the page's parts: a card
+        // that takes a sideways drag first (one that reads a value under the finger) keeps it.
+        modifier = Modifier
+            .pullToRefresh(
+                isRefreshing = false,
+                state = pull,
+                enabled = refresh != null && state?.busy != true,
+                onRefresh = { refresh?.let(onTap) },
+            )
+            .nestedScroll(bar.nestedScrollConnection)
+            .then(swipes),
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            Column {
+                MediumFlexibleTopAppBar(
+                    title = { FadeText(page?.title ?: plugin) },
+                    subtitle = if (state != null && page != null) {
+                        { PageSubtitleLine(state, page, plugin) }
+                    } else null,
+                    navigationIcon = { BackButton { vm.leavePluginPage(state) } },
+                    actions = {
+                        PopIn(refresh != null) {
+                            LabeledIconButton(
+                                R.drawable.ic_refresh,
+                                PluginPage.REFRESH,
+                                onClick = { shownRefresh?.let(onTap) },
+                                enabled = state?.busy != true,
+                            )
+                        }
+                    },
+                    scrollBehavior = bar,
+                    // One color, folded or open, as a CommandScreen's medium bar has, and as the views under it.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                )
+                // The page's views, under its title: they stay as the bar folds. They come and go as a row does.
+                AnimatedVisibility(views != null, enter = openIn(), exit = closeOut(), label = "views") {
+                    shownViews?.let { PageViews(it, onTap) }
+                }
+            }
+        },
+        bottomBar = {
+            when {
+                page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
+                    PageButtons(page.buttons, page.previous, page.next, onTap)
+                }
+                // Try again sits where the page's buttons go, within reach of a thumb.
+                failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
+                else -> Unit
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            Crossfade(stage, animationSpec = fade, label = "loaded") { shown ->
+                Box(Modifier.fillMaxSize()) {
+                    when (shown) {
+                        // The indicator stays while it fades out over the cards, or the run's lines, coming in.
+                        PageStage.LOADING -> if (state?.busy == true || page != null || failure != null) LoadingIndicator(
+                            Modifier
+                                .align(Alignment.Center)
+                                .testTag(PAGE_LOADING_TAG)
+                        )
+
+                        PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
+                        PageStage.SHOWN -> if (state != null && page != null) PageColumn {
+                            // Another view starts at its top: the cards fade through to its own, in
+                            // a list of their own. A run that keeps the view changes the cards in place.
+                            AnimatedContent(
+                                state,
+                                contentKey = { s -> s.page?.views?.firstOrNull { it.on }?.label },
+                                transitionSpec = crossFade(resize = false),
+                                label = "view",
+                            ) { s ->
+                                s.page?.let { p -> PageCards(s, p.cards, padding, onTap, menus) }
+                            }
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(
+                page != null && state?.busy == true,
+                enter = fadeIn(fade),
+                exit = fadeOut(fade),
+            ) {
+                LinearWavyProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = padding.calculateTopPadding())
+                )
+            }
+            // It follows a drag down, and goes back as the finger lifts: then the wavy line shows the run.
+            PullToRefreshDefaults.LoadingIndicator(
+                state = pull,
+                isRefreshing = false,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = padding.calculateTopPadding()),
+            )
+        }
     }
 }
 

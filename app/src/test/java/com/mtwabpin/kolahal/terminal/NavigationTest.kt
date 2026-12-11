@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 02:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -197,6 +197,30 @@ class NavigationTest {
         assertTrue(shown.restorePages(saved, kept))
         assertEquals(Screen.PLUGIN_PAGE, shown.page.value?.screen)
         assertEquals(kept, shown.pluginPage.value)
+    }
+
+    /**
+     * A plugin's pages over one another are one page of the pages' stack: Back through them is the
+     * plugin page's own. They come back together after a restart, and a page opened from home takes
+     * the place of them all.
+     */
+    @Test
+    fun aPluginsPagesOverOneAnotherAreOnePage() {
+        val list = PluginPageState("releases", "", PluginPage("Releases", cards = emptyList()))
+        val stacked = PluginPageStack.push(list, "repo neovim")
+        navigation.openPluginPage(list)
+        navigation.pluginPage.value = stacked
+        assertEquals(listOf("PLUGIN_PAGE"), navigation.savedPages())
+        assertTrue("the window's first page: Back there is Android's unless the page takes it", navigation.onFirstPage())
+        val restarted = Navigation(host)
+        assertTrue(restarted.restorePages(listOf("PLUGIN_PAGE"), stacked))
+        assertEquals(stacked, restarted.pluginPage.value)
+        assertEquals(listOf("PLUGIN_PAGE"), restarted.savedPages())
+        navigation.openScreen(Screen.TERMINAL)
+        val fresh = PluginPageState("releases", "", page = null, busy = true)
+        navigation.openPluginPage(fresh)
+        assertEquals(fresh, navigation.pluginPage.value)
+        assertEquals(listOf("PLUGIN_PAGE"), navigation.savedPages())
     }
 
     /**
