@@ -7,7 +7,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -30,13 +30,15 @@
 -- widget can have a city of its own: its runs fill that widget only, and leave the status line and
 -- the values for shaders to the plugin's own city. A tap on the widget opens the page of its city.
 --
--- The page shows the weather now with humidity, wind and the UV index, today's temperature every
--- three hours, and today and the next two days with their sky, highest and lowest temperature and
--- chance of rain, then sunrise and sunset. Its buttons pick another city and fetch it again. It
--- asks wttr.in once for its full answer (format j1), only when the page opens or you tap Refresh;
--- the timer and the widget keep the short answer. Temperatures are in °F for a place in the United
--- States, in °C elsewhere. With its page switched off on its sheet, a tap writes the weather now
--- and the next days in the log. A typed command writes to the log; gui weather opens the page.
+-- The page shows the weather now with humidity, wind and the UV index; today's temperature every
+-- three hours, each point named by its time and the hour now marked; today and the next two days in
+-- a table with their sky, lowest and highest temperature and chance of rain; then sunrise and
+-- sunset, in the phone's clock form. City picks another city, and Refresh (or a drag down) fetches
+-- it again. It asks wttr.in once for its full answer (format j1), only when the page opens or
+-- refreshes; the timer and the widget keep the short answer. Temperatures are in °F for a place in
+-- the United States, in °C elsewhere. With its page switched off on its sheet, a tap writes the
+-- weather now and the next days in the log. A typed command writes to the log; gui weather opens
+-- the page.
 
 local function urlencode(s)
   return (s:gsub("[^%w%-_%.~]", function(c)
@@ -87,12 +89,25 @@ local SCENE = { storm = "rain", rain = "rain", snow = "snowfall" }
 
 -- The first value of one of j1's lists ({ { value = "London" } }), or nil.
 local function first(t) return type(t) == "table" and t[1] and t[1].value or nil end
--- "07:56 AM" as "07:56", "03:51 PM" as "15:51": the times the other plugins write.
-local function clock(t)
-  local h, m, half = tostring(t or ""):match("^(%d+):(%d+)%s*([AP]M)$")
-  if not h then return t end
-  h = tonumber(h) % 12 + (half == "PM" and 12 or 0)
-  return string.format("%02d:%s", h, m)
+-- A time of the place's own on the day `date` ("2026-12-12"), wttr.in's "07:56 AM", "03:51 PM" or
+-- "1500", as seconds that fmt.clock writes as that same time of day; nil for anything else.
+local function at(date, t)
+  local y, mo, d = tostring(date or ""):match("^(%d+)-(%d+)-(%d+)$")
+  t = tostring(t or "")
+  local h, m, half = t:match("^(%d+):(%d+)%s*([AP]M)$")
+  if h then
+    h = tonumber(h) % 12 + (half == "PM" and 12 or 0)
+  else
+    local n = tonumber(t:match("^(%d+)$"))
+    if n then h, m = n // 100, n % 100 end
+  end
+  if not (y and h) then return nil end
+  return os.time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = h, min = tonumber(m) })
+end
+-- The time of day, as fmt.clock writes it ("15:51", or "3:51 PM" with the 24-hour setting off).
+local function clock(date, t)
+  local s = at(date, t)
+  return s and fmt.clock(s) or tostring(t or "–")
 end
 
 -- Fetches wttr.in's full answer for `where` and opens the page, or writes the weather now and the
@@ -129,9 +144,9 @@ local function today(where)
     .. (us and (tostring(now.windspeedMiles) .. " mph") or (tostring(now.windspeedKmph) .. " km/h"))
   local temp = deg(now["temp_" .. T]) .. T
 
-  -- A day: its name, the sky at noon, the highest and lowest temperature, and its highest chance
-  -- of rain or of snow, whichever is higher.
-  local rows, lines = {}, {}
+  -- A day: its name, the sky at noon, the lowest and highest temperature, and its highest chance
+  -- of rain or of snow, whichever is higher. One table for the page and the log.
+  local lines = { { "Day", "Sky", "Low", "High", "Rain" } }
   for i = 1, math.min(3, #days) do
     local day = days[i]
     local hours = type(day.hourly) == "table" and day.hourly or {}
@@ -142,31 +157,38 @@ local function today(where)
       rain = math.max(rain, tonumber(h.chanceofrain) or 0)
       snow = math.max(snow, tonumber(h.chanceofsnow) or 0)
     end
-    local chance = snow > rain and (snow .. "% chance of snow") or (rain .. "% chance of rain")
+    local chance = snow > rain and (snow .. "% snow") or (rain .. "%")
     local y, m, dd = tostring(day.date or ""):match("^(%d+)-(%d+)-(%d+)$")
     local name = (i == 1 and "Today") or (i == 2 and "Tomorrow")
       or (y and os.date("%A", os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 })))
       or tostring(day.date)
     local words = trim(first(noon.weatherDesc) or "")
-    local range = deg(day["maxtemp" .. T]) .. " / " .. deg(day["mintemp" .. T])
-    rows[#rows + 1] = { title = name, detail = words .. ", " .. chance, trailing = range, icon = wordsIcon(words) }
-    lines[#lines + 1] = { name, (SYMBOL[wordsIcon(words)] or "") .. " " .. words, range, chance }
+    local sky = trim((SYMBOL[wordsIcon(words)] or "") .. " " .. words)
+    lines[#lines + 1] = { name, sky, deg(day["mintemp" .. T]), deg(day["maxtemp" .. T]), chance }
   end
   local sun = type(days[1].astronomy) == "table" and days[1].astronomy[1]
-  if sun and sun.sunrise and sun.sunset then
-    rows[#rows + 1] = { title = "Sunrise " .. clock(sun.sunrise) .. ", sunset " .. clock(sun.sunset), icon = "sun", color = "warn" }
-  end
 
-  -- Today's temperature every three hours, from midnight.
-  local points, said = {}, {}
+  -- Today's temperature every three hours, from midnight, each point named by its time. The hour
+  -- now at the place (wttr.in's local time) is marked.
+  local points, names, said = {}, {}, {}
+  local nowAt = tostring(now.localObsDateTime or ""):match("^%d+%-%d+%-%d+ (%d+:%d+ [AP]M)$")
+  local nowHour = at(days[1].date, nowAt)
+  nowHour = nowHour and tonumber(os.date("%H", nowHour))
+  local mark
   for _, h in ipairs(type(days[1].hourly) == "table" and days[1].hourly or {}) do
     local n = tonumber(h["temp" .. T])
-    if n then points[#points + 1] = n; said[#said + 1] = deg(n) end
+    if n then
+      points[#points + 1] = n
+      names[#names + 1] = clock(days[1].date, h.time)
+      said[#said + 1] = deg(n)
+      local hour = (tonumber(h.time) or -1) // 100
+      if nowHour and hour <= nowHour and nowHour < hour + 3 then mark = #points end
+    end
   end
 
   local cards = {
     {
-      kind = "stat", size = "4x2", title = place, icon = icon, scene = SCENE[icon] or "pond",
+      kind = "stat", size = "4x2", icon = icon, scene = SCENE[icon] or "pond",
       value = temp, label = sky .. (now["FeelsLike" .. T] and (", feels like " .. deg(now["FeelsLike" .. T])) or ""),
       more = {
         { value = tostring(now.humidity or "–") .. "%", label = "humidity" },
@@ -177,13 +199,22 @@ local function today(where)
   }
   if #points >= 2 then
     cards[#cards + 1] = {
-      kind = "chart", size = "4x2", style = "line", points = points,
-      value = deg(days[1]["maxtemp" .. T]) .. " / " .. deg(days[1]["mintemp" .. T]), label = "Today, every 3 hours",
-      labels = { "00:00", string.format("%02d:00", 3 * (#points - 1)) },
-      summary = "Today's temperature every 3 hours from midnight: " .. table.concat(said, ", ") .. ".",
+      kind = "chart", style = "line", points = points,
+      value = tostring(days[1]["mintemp" .. T] or "–") .. "–" .. deg(days[1]["maxtemp" .. T]), label = "Today, every 3 hours",
+      labels = names, texts = said,
+      marks = mark and { { at = mark, label = "Now" } } or nil,
     }
   end
-  cards[#cards + 1] = { kind = "list", size = "4x2", items = rows }
+  cards[#cards + 1] = { kind = "table", title = "Next days", rows = lines, header = true, align = "llrrr" }
+  if sun and sun.sunrise and sun.sunset then
+    cards[#cards + 1] = {
+      kind = "list", title = "Sun",
+      items = {
+        { title = "Sunrise", trailing = clock(days[1].date, sun.sunrise), icon = "sun", color = "warn" },
+        { title = "Sunset", trailing = clock(days[1].date, sun.sunset), icon = "moon", color = "link" },
+      },
+    }
+  end
 
   local shown = page.show{
     title = "Weather",
@@ -197,8 +228,8 @@ local function today(where)
           fields = { { name = "city", kind = "text", label = "City", value = where ~= "" and where or nil, hint = "Paris", max = 80, optional = true } },
         },
       },
-      { label = "Refresh", icon = "refresh", args = ("today " .. where):gsub("%s+$", "") },
     },
+    refresh = { args = (("today " .. where):gsub("%s+$", "")) },
   }
   if shown then return end
   -- No page: the weather now, as weather alone writes it, and the next days.
@@ -208,7 +239,7 @@ local function today(where)
     { wind, "wind" },
     { tostring(now.uvIndex or "–"), "UV" },
   }))
-  return log("Next days", fmt.table(lines, { align = "llrl" }))
+  return log("Next days", fmt.table(lines, { header = true, align = "llrrr" }))
 end
 
 do
