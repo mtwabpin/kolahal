@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -350,5 +350,25 @@ class PinnedHeaderTest {
         compose.mainClock.advanceTimeByFrame()
         advance(3_500)
         assertTrue("$refreshes asks", refreshes in 3..5)
+    }
+
+    /** Home knows whether the line has anything: a pinned line, or a track while the header shows it. */
+    @Test
+    fun homeKnowsWhetherTheLineHasAnything() {
+        var has: Boolean? = null
+        compose.setContent { has = rememberHasPinned(np, pins).value }
+        compose.waitForIdle()
+        assertEquals(false, has)
+        np = track()
+        compose.waitForIdle()
+        assertEquals(true, has)
+        // Paused for longer than the header shows a track.
+        val before = System.currentTimeMillis() - NowPlaying.HIDE_AFTER_MS - 60_000
+        np = track().copy(state = PlaybackState.STATE_PAUSED, idleSince = before)
+        compose.waitForIdle()
+        assertEquals(false, has)
+        pins = listOf(pin("cricket"))
+        compose.waitForIdle()
+        assertEquals(true, has)
     }
 }

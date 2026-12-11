@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:10]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -261,7 +262,7 @@ internal fun GuiHome(
         ) else Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars.union(WindowInsets.displayCutout)))
         // What's playing and the pinned status lines, shown in turns. The line expands when the first item comes
         // and shrinks away when the last goes, as it does for a search.
-        val pinned = pinnedItems(nowPlaying, pinnedLines).isNotEmpty()
+        val pinned by rememberHasPinned(nowPlaying, pinnedLines)
         androidx.compose.animation.AnimatedVisibility(
             visible = !searching && pinned,
             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(),
@@ -636,6 +637,20 @@ private class DecodeArea {
             if (at == null) drawContent()
             else clipRect(at.left, at.top, at.right, at.bottom) { this@drawWithContent.drawContent() }
         }
+}
+
+/**
+ * Whether the pinned line has anything to show ([pinnedItems] isn't empty): what is playing, while
+ * it shows in the header, or a pinned status line. The minute's clock is read in a derived state, so
+ * its tick composes the caller again only when the answer changes. Home's top level asks it in both
+ * styles; the pinned line builds its own items.
+ */
+@Composable
+internal fun rememberHasPinned(nowPlaying: NowPlaying?, lines: List<StatusLine>): State<Boolean> {
+    HomeClock.Hold()
+    return remember(nowPlaying, lines) {
+        derivedStateOf { lines.isNotEmpty() || nowPlaying?.showInHeader(HomeClock.now.time) == true }
+    }
 }
 
 /** Shows a pinch's new font size in a toast. A new pinch replaces the toast instead of queueing another. */
