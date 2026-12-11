@@ -964,7 +964,8 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]],
    with =WidgetCard= for its cards. A tap on a button, card or row, or on an entry of a menu that a
    long-press opened (=CardMenus=, without Arrange widgets), goes to =PluginPageRuns.tap=,
-   which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again.
+   which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again. A
+   button's =url= opens its link instead, checked in =:script= as a card's tap's is.
    The top bar writes the plugin's title before the page's subtitle, and a form that a page or a
    widget opened names it under its title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]]): words the plugin can't set.
    The cards draw as a page's ([[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets

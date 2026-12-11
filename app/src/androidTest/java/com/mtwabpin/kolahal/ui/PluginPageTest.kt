@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
+import com.mtwabpin.kolahal.ui.widgets.PAGE_LINK_MARK_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
@@ -69,6 +70,7 @@ import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -407,6 +409,32 @@ class PluginPageTest {
             waitUntil("the other view runs, with its label", 30_000) { subtitle(vm) == "weeks Weeks" }
             waitUntil("it is the one on") { runCatching { compose.onNodeWithTag(PAGE_VIEW_TAG + 1).assertIsOn() }.isSuccess }
             compose.onNodeWithTag(PAGE_VIEW_TAG + 0).assertIsOff()
+        }
+    }
+
+    /**
+     * A page's button that opens a link shows the mark for a link out, in its icon's place; a button
+     * that runs the plugin doesn't. The page here is set as a run that showed it would set it.
+     */
+    @Test
+    fun aButtonThatOpensALinkHasTheLinkMark() {
+        script("pplink", counter)
+        home { vm ->
+            vm.runCommand("gui pplink")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 1" }
+            assertTrue(
+                "a button that runs the plugin has no link mark",
+                compose.onAllNodesWithTag(PAGE_LINK_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
+            )
+            val site = WidgetSpec.Button("Open site", WidgetTap(url = "https://example.com", label = "Open site"), icon = "star")
+            instrumentation.runOnMainSync {
+                vm.pluginPage.value = vm.pluginPage.value?.let { s -> s.copy(page = s.page?.copy(buttons = listOf(site))) }
+            }
+            waitUntil("the link's button shows its mark") {
+                compose.onAllNodesWithTag(PAGE_LINK_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithTag(pageButtonTag(0)).assert(hasText("Open site"))
         }
     }
 

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -34,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -120,6 +123,9 @@ internal const val PAGE_FAILURE_TAG = "plugin-page-failure"
 /** The start of the test tag of each of a plugin page's views ([PageViews]): then the view's place, from 0. */
 internal const val PAGE_VIEW_TAG = "plugin-page-view-"
 
+/** The test tag of the mark for a link out on a plugin page's button that opens a link ([PageSlot.link]). */
+internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
+
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
@@ -144,8 +150,9 @@ internal const val PAGE_VIEW_TAG = "plugin-page-view-"
  *   actions. An entry runs as a tap on the page does.
  * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
  *   one width; three take the smaller size, each icon over its label ([PageButtons]). One with a
- *   form opens its sheet over the page ([FormHost]). A page's previous and next are at the row's
- *   ends, disabled at an end ([PageRow]), and a sideways swipe over the page does the same ([tabSwipes]).
+ *   form opens its sheet over the page ([FormHost]); one with a link opens it, with the mark for a
+ *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageRow]), and
+ *   a sideways swipe over the page does the same ([tabSwipes]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
@@ -544,13 +551,15 @@ private fun PageFailure(lines: List<String>, padding: PaddingValues) {
 /**
  * One place in a page's row of buttons ([PageButtons]): a button of the page's, or its previous or
  * next ([turn]). [tap] is null for a previous or next the page doesn't have (it is at an end): the
- * place stays, dimmed, with its arrow and no [label].
+ * place stays, dimmed, with its arrow and no [label]. A button whose tap is a link ([link]) shows the
+ * app's mark for a link out in its icon's place, as the app's own Open buttons do.
  */
 internal data class PageSlot(
     val label: String?,
     val icon: String?,
     val tap: WidgetTap?,
     val turn: Turn? = null,
+    val link: Boolean = false,
 ) {
     /** Previous or next: its arrow, and what a screen reader says for the arrow. */
     enum class Turn(val icon: String, val words: String) {
@@ -567,7 +576,10 @@ internal object PageRow {
      * thumb as the pages turn.
      */
     fun slots(buttons: List<WidgetSpec.Button>, previous: PageTurn?, next: PageTurn?): List<PageSlot> {
-        val own = buttons.map { PageSlot(it.label, it.icon, it.tap) }
+        val own = buttons.map { b ->
+            val link = b.tap.url != null
+            PageSlot(b.label, b.icon.takeUnless { link }, b.tap, link = link)
+        }
         if (previous == null && next == null) return own
         return listOf(turn(previous, PageSlot.Turn.PREVIOUS)) + own + turn(next, PageSlot.Turn.NEXT)
     }
@@ -585,6 +597,7 @@ internal object PageRow {
  *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
  * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
  *   "Next" for the arrow, before the label.
+ * - A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -623,7 +636,8 @@ internal fun PageButtons(
                         val tap = b.tap
                         // Next's arrow follows its label, as a way onward does.
                         val iconAfter = b.turn == PageSlot.Turn.NEXT
-                        val beside = b.icon != null && !stacked
+                        val hasIcon = b.icon != null || b.link
+                        val beside = hasIcon && !stacked
                         FilledTonalButton(
                             onClick = { if (tap != null) onTap(tap) },
                             enabled = tap != null,
@@ -646,14 +660,20 @@ internal fun PageButtons(
                             val icon = @Composable {
                                 val name = b.icon
                                 val turn = b.turn
-                                if (name != null) WidgetIconText(
+                                if (b.link) Icon(
+                                    painterResource(R.drawable.ic_open_in_new),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(ButtonDefaults.iconSizeFor(size))
+                                        .testTag(PAGE_LINK_MARK_TAG),
+                                ) else if (name != null) WidgetIconText(
                                     name,
                                     style,
                                     size = ButtonDefaults.iconSizeFor(size),
                                     modifier = if (turn != null) Modifier.semantics { contentDescription = turn.words } else Modifier,
                                 )
                             }
-                            val both = b.icon != null && b.label != null
+                            val both = hasIcon && b.label != null
                             if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 icon()
                                 if (both) Spacer(Modifier.height(4.dp))

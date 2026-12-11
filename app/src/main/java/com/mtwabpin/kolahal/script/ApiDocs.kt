@@ -80,7 +80,7 @@ object ApiDocs {
                 "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
-                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, form, danger }), " +
+                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, url, form, danger }: url in place of args opens a link, with the mark for a link out), " +
                 "refresh ({ args }: Refresh in the title row and a drag down at the top run the plugin with them, event.label \"${PluginPage.REFRESH}\"; " +
                 "an old page runs it once by itself as it comes back), staleAfter (seconds, as a card's, an hour without it: an older page says its age under its title), " +
                 "previous and next ({ label, args } each: at the start and the end of the row of buttons, and a sideways swipe; one left out is dimmed in its place; " +

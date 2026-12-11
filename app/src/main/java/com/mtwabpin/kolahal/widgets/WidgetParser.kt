@@ -840,11 +840,18 @@ object WidgetParser {
     private val TAP_PAGES = WidgetFields.TAP.first { it.name == "page" }.choices
 
     /**
-     * A plugin page's button ([PageParser]), [raw] as the plugin gave it. An error starts with
-     * "page: " and then [at] ("button 2: "). [text] masks secrets, as `widget.show`'s does.
+     * A plugin page's button ([PageParser]), [raw] as the plugin gave it, or its previous, next or a
+     * view, whose fields ([known]) have no `url`. An error starts with "page: " and then [at]
+     * ("button 2: "). [text] masks secrets and [link] checks a link, as `widget.show`'s do.
      */
-    internal fun pageButton(raw: Map<*, *>, at: String, known: List<String>, text: (String) -> String): WidgetSpec.Button =
-        Table(raw, at, "no field", known, text, { it }, prefix = "page: ").pageButton()
+    internal fun pageButton(
+        raw: Map<*, *>,
+        at: String,
+        known: List<String>,
+        text: (String) -> String,
+        link: (String) -> String = { it },
+    ): WidgetSpec.Button =
+        Table(raw, at, "no field", known, text, link, prefix = "page: ").pageButton(links = "url" in known)
 
     /**
      * A plugin page's `refresh` ([PageParser]): `{ args }`, read as a button's args are; they may be
@@ -1312,12 +1319,13 @@ object WidgetParser {
         }
 
         /**
-         * A plugin page's button ([PageParser]): `{ label, icon, args, form, danger }`. `label` and
-         * `args` are needed: a button runs the plugin again, so it takes no link.
+         * A plugin page's button ([PageParser]): `{ label, icon, args, url, form, danger }`. `label`
+         * is needed, and exactly one of `args`, which runs the plugin again, and `url`, a link it opens
+         * ([action]). With no [links] (previous, next, a view), `args` is needed.
          */
-        fun pageButton(): WidgetSpec.Button {
+        fun pageButton(links: Boolean): WidgetSpec.Button {
             val label = label("label", MAX_TAP_LABEL) ?: fail("label is needed: the button's words")
-            if (!has("args")) fail("args is needed: the words the plugin runs with, such as \"month 2026-11\"")
+            if (!links && !has("args")) fail("args is needed: the words the plugin runs with, such as \"month 2026-11\"")
             return WidgetSpec.Button(label, action(label, toLog = false), icon())
         }
 

@@ -113,10 +113,45 @@ class PageParserTest {
     fun aButtonRunsThePluginAgain() {
         fun button(vararg fields: Pair<String, Any?>) = refused(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf(*fields))))
         assertEquals("page: button 1: label is needed: the button's words", button("args" to "next"))
-        assertEquals("page: button 1: args is needed: the words the plugin runs with, such as \"month 2026-11\"", button("label" to "Next"))
+        assertEquals("page: button 1: give args or url", button("label" to "Next"))
         assertEquals(
-            "page: button 1: no field 'url'; use label, icon, args, form, danger",
-            button("label" to "Site", "url" to "https://example.com"),
+            "page: button 1: no field 'link'; use label, icon, args, url, form, danger",
+            button("label" to "Site", "link" to "https://example.com"),
+        )
+    }
+
+    /** A button with `url` in place of `args` opens that link, checked as a card's tap's link is. */
+    @Test
+    fun aButtonMayBeALink() {
+        val page = parse(
+            mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf("label" to "Open on GitHub", "url" to " https://github.com/neovim/neovim ")))
+        )
+        assertEquals(WidgetTap(url = "https://github.com/neovim/neovim", label = "Open on GitHub"), page.buttons.single().tap)
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        // The link goes through the same check as a card's: a plugin without internet access is refused.
+        val checked = assertThrows(IllegalArgumentException::class.java) {
+            PageParser.parse(
+                mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf("label" to "Site", "url" to "https://example.com"))),
+                { it },
+                { throw IllegalArgumentException("widget: example.com isn't allowed") },
+            )
+        }.message
+        assertEquals("widget: example.com isn't allowed", checked)
+    }
+
+    @Test
+    fun aWrongLinkIsRefused() {
+        fun button(vararg fields: Pair<String, Any?>) = refused(mapOf("title" to "a", "cards" to listOf(stat), "buttons" to listOf(mapOf(*fields))))
+        assertEquals("page: button 1: give args or url, not both", button("label" to "Site", "args" to "site", "url" to "https://example.com"))
+        assertEquals("page: button 1: url must be a web link, not 5", button("label" to "Site", "url" to 5))
+        assertEquals(
+            "page: button 1: form goes with args, not with url: a link opens no form",
+            button("label" to "Site", "url" to "https://example.com", "form" to mapOf("fields" to listOf(mapOf("name" to "day", "kind" to "date")))),
+        )
+        // Previous, next and views run the plugin: they take no link.
+        assertEquals(
+            "page: next: no field 'url'; use label, args",
+            refused(mapOf("title" to "a", "cards" to listOf(stat), "next" to mapOf("label" to "Site", "url" to "https://example.com"))),
         )
     }
 

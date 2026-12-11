@@ -34,6 +34,16 @@ class PageRowTest {
         assertNull(slots[1].turn)
     }
 
+    /** A button that opens a link has the mark for a link out in its icon's place, whatever icon it was given. */
+    @Test
+    fun aLinkButtonHasTheLinkMark() {
+        val github = WidgetSpec.Button("Open on GitHub", WidgetTap(url = "https://github.com", label = "Open on GitHub"), icon = "star")
+        assertEquals(
+            listOf(PageSlot("Open on GitHub", null, github.tap, link = true), PageSlot("Set a day", "edit_calendar", set.tap)),
+            PageRow.slots(listOf(github, set), null, null),
+        )
+    }
+
     /**
      * At an end the side the page left out keeps its place, with its arrow, no words and no tap: the
      * button between doesn't move under the thumb as the pages turn.
