@@ -3,7 +3,7 @@
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @connects site.api.espn.com
 // @author Kolahal
-// @version 2.5
+// @version 2.6
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -40,9 +40,9 @@
 // before and after, and Refresh fetches the day again. Its lists hold the first 24 matches, and say
 // how many more there are. The page asks for the scores once, as a typed command does, and each day
 // button asks for that day's once, a tap at a time (scoreboard?dates=). `gui football match Arsenal
-// 20261213` opens it at a team and a day. Pages are in Lab (Plugin pages on Settings' Lab page);
-// without them the tap lists the live matches in the log. A typed command writes to the log:
-// `football match` with a day writes it as a table.
+// 20261213` opens it at a team and a day. With its page switched off on its sheet, the tap lists
+// the live matches in the log. A typed command writes to the log: `football match` with a day
+// writes it as a table.
 
 const league = (options.league || "eng.1").trim();
 const BOARD = `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league)}/scoreboard`;
@@ -107,8 +107,8 @@ function progress(event) {
   return m ? Math.min(1, Number(m[1]) / 90) : null;
 }
 
-// A tap on its widget opens its page of the day's matches. Without pages, it lists the league's live
-// matches in the log.
+// A tap on its widget opens its page of the day's matches. Where no page opens, it lists the
+// league's live matches in the log.
 const TAP = { args: "match", page: "plugin", label: "The day's matches" };
 
 // A team's mark on the card: its initials, a letter or two ("Manchester City" is MC, "Arsenal" A),
