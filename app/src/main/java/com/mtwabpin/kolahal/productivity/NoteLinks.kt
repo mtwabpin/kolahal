@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:34]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -9,6 +9,8 @@ package com.mtwabpin.kolahal.productivity
  * - Punctuation after it, as at the end of a sentence, is not part of it; a `)` is, when the link
  *   opened one (a Wikipedia link).
  * - A `www.` address opens over https. Bare names such as `example.com` are not links.
+ * - The address opened has its `http` or `https` in lower case, as a keyboard that starts a line
+ *   with a capital writes `Https://`: Android finds no app for a scheme in capitals.
  */
 object NoteLinks {
     /** A link in some text: where it starts and ends (exclusive), and the address to open. */
@@ -23,7 +25,8 @@ object NoteLinks {
     fun find(text: CharSequence): List<Link> = link.findAll(text).mapNotNull { match ->
         val address = trim(match.value)
         if (address.length <= 4 || '.' !in address) return@mapNotNull null
-        val url = if (address.startsWith("www.", ignoreCase = true)) "https://$address" else address
+        val url = if (address.startsWith("www.", ignoreCase = true)) "https://$address"
+        else address.substringBefore("://").lowercase() + address.substring(address.indexOf("://"))
         Link(match.range.first, match.range.first + address.length, url)
     }.toList()
 

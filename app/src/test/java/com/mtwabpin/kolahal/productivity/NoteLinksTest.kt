@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:34]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -58,9 +58,18 @@ class NoteLinksTest {
     @Test
     fun wwwOpensOverHttpsAndBareNamesAreNotLinks() {
         assertEquals(listOf("https://www.example.com"), urls("at www.example.com"))
-        assertEquals(listOf("HTTPS://Example.com"), urls("HTTPS://Example.com"))
         assertEquals(emptyList<String>(), urls("example.com and https:// and www. and http://localhost"))
         assertEquals(emptyList<String>(), urls(""))
+    }
+
+    /** A keyboard's capital at the start of a line: the link is where it is, and opens in lower case. */
+    @Test
+    fun aSchemeInCapitalsOpensInLowerCase() {
+        val text = "Https://example.com/page"
+        assertEquals(listOf(Link(0, text.length, "https://example.com/page")), NoteLinks.find(text))
+        assertEquals(listOf("https://Example.com"), urls("HTTPS://Example.com"))
+        assertEquals(listOf("http://a.org/B"), urls("see Http://a.org/B."))
+        assertEquals("example.com/page", NoteLinks.label(NoteLinks.find(text).single().url))
     }
 
     @Test
