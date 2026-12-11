@@ -1,11 +1,11 @@
 -- counter.lua — a count for each day, such as glasses of water, on a widget with Undo, and a page of a month. No network.
 -- @command
 -- @desc A count for each day, such as glasses of water, toward a target if you set one: a widget. gui counter opens a page of the month
--- @usage [add|undo|month [YYYY-MM]] [<card>]
+-- @usage [add|undo|month [YYYY-MM]]
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @widget buttons 2x1
 -- @page month
 -- @option name Water What you count
@@ -21,24 +21,24 @@
 --   counter undo                take one back
 --   counter month               this month's days
 --   counter month 2026-11       another month
---   counter month 2026-11 2     another month of the second card's count
 --   gui counter                 this month's page
 --
 -- Its widget, once you placed it on the widgets page, has two buttons. The first shows today's
 -- count, "5 of 8" with a target or "5 glasses" without one, and a tap on it adds one. Undo takes
 -- one back, so a tap by mistake is easy to fix. Once the count reaches the target, the widget is
 -- in the theme's good color. Each day starts again at 0. A long-press shows Month, which opens
--- the month's page.
+-- the month's page at once.
 --
 -- The page shows a month: a bar for each day's count, in the good color from the target, with the
 -- target as a dashed line, and today's count with the average day, the days at the target and the
--- best day. Its buttons go to the month before and after, and Add one adds one to today. A typed
--- command writes to the log: counter month writes the month's days there.
+-- best day (a past month leads with its average day). A swipe or the arrows at the bottom go to the
+-- month before and after. This month's page has Add one, and Undo on a long-press on today's
+-- count. A typed command writes to the log: counter month writes the month's days there.
 --
 -- Its options say what it counts: name (Water), unit (glasses), target (8 a day; 0 for none) and
 -- icon (drop, another icon name such as coffee, or an emoji). To count two things, place the
 -- widget twice and set the second one's options: each widget keeps its own count, and its menu
--- opens its own page.
+-- opens its own page. A typed command is the first widget's count.
 --
 -- Every day's count is kept in its own store (about 4 KB a year). It needs no access.
 
@@ -48,14 +48,11 @@ local started = event and event.name
 
 local word = (args or {})[1]
 if word ~= nil and word ~= "add" and word ~= "undo" and word ~= "month" then
-  return log(fmt.color("muted", "Usage: counter [add|undo|month [YYYY-MM]] [<card>]"))
+  return log(fmt.color("muted", "Usage: counter [add|undo|month [YYYY-MM]]"))
 end
--- The words after the first: a month ("2026-11") and the card's number ("2"), in either order.
-local askedMonth, askedCard
-for i = 2, #(args or {}) do
-  local w = tostring(args[i])
-  if w:match("^%d%d%d%d%-%d%d?$") then askedMonth = w elseif w:match("^%d+$") then askedCard = w end
-end
+-- The word after the first: a month ("2026-11").
+local askedMonth = (args or {})[2]
+if askedMonth and not tostring(askedMonth):match("^%d%d%d%d%-%d%d?$") then askedMonth = nil end
 
 -- The days the log shows: today and the 6 before it.
 local DAYS = 7
@@ -68,14 +65,10 @@ local function noon(back)
 end
 local function day(back) return os.date("%Y-%m-%d", noon(back)) end
 
--- Which card's count: the card's number in the words, or the card that was tapped (event.instance
--- is "2", "3"… for a second or later widget), or the first. The run fills a widget only when it is
--- that card's: a page's button runs with no card, so it fills none but the first.
-local card = askedCard or (event and event.instance) or "1"
-local own = card == ((event and event.instance) or "1")
-local slot = card == "1" and "" or card
-local cardWord = card == "1" and "" or (" " .. card)
-local key = "days" .. slot
+-- Which card's count: the card that was tapped, or whose menu opened the page (event.instance is
+-- "2", "3"… for a second or later widget), or the first. Its options are that card's too.
+local card = (event and event.instance) or "1"
+local key = "days" .. (card == "1" and "" or card)
 
 -- The counts, kept as one text, the oldest first: "2026-11-20=8 2026-11-21=5". A day that isn't
 -- there counted 0.
@@ -97,18 +90,9 @@ if word == "add" or (word == "undo" and count > 0) then
 end
 
 -- What it counts, from its options: "Water", in "glasses", 8 a day, with the drop icon. A target
--- of 0, nothing or a word is no target. A page's run has the first card's options, so each card's
--- are kept for its page: "Water<tab>glasses<tab>8<tab>drop".
+-- of 0, nothing or a word is no target.
 local function trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
-local name, unit, targetText, icon
-if own then
-  name, unit, targetText, icon = trim(options.name), trim(options.unit), trim(options.target), trim(options.icon)
-  local kept = table.concat({ name, unit, targetText, icon }, "\t"):gsub("\n", " ")
-  if store.get("card" .. slot) ~= kept then store.set("card" .. slot, kept) end
-else
-  name, unit, targetText, icon = (store.get("card" .. slot) or ""):match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
-  name, unit, targetText, icon = name or "", unit or "", targetText or "", icon or ""
-end
+local name, unit, targetText, icon = trim(options.name), trim(options.unit), trim(options.target), trim(options.icon)
 if name == "" then name = "Counter" end
 local target = math.floor(tonumber(targetText) or 0)
 if target <= 0 then target = nil end
@@ -135,11 +119,10 @@ local reached = target ~= nil and count >= target
 -- Its widget: two buttons. The first shows today's count, and a tap on it runs this plugin again
 -- with "add". Undo, in the muted color, runs it with "undo": a tap by mistake is taken back. Once
 -- the count reaches the target, the widget is in the theme's good color. A long-press shows Month,
--- which opens this card's page.
--- The widget counts as old after 15 minutes (a count added on the page fills only the first card),
--- and at midnight at the latest: the widgets page then runs this plugin again when it shows it, so
--- the new day starts at 0.
-if widget and own then
+-- which opens this card's page at once.
+-- The widget counts as old after 15 minutes, and at midnight at the latest: the widgets page then
+-- runs this plugin again when it shows it, so the new day starts at 0.
+if widget then
   local midnight = os.time({ year = now.year, month = now.month, day = now.day + 1, hour = 0 })
   widget.show{
     title = name,
@@ -150,7 +133,7 @@ if widget and own then
       { label = shown, icon = icon, tap = { args = "add", label = "Add " .. counted(1) } },
       { label = "Undo", color = "muted", tap = { args = "undo", label = "Undo" } },
     },
-    menu = { { label = "Month", args = "month" .. cardWord } },
+    menu = { { label = "Month", args = "month", page = "plugin" } },
   }
 end
 
@@ -181,59 +164,65 @@ local function dayMonth(date)
   return tonumber(d) .. " " .. os.date("%b", os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }))
 end
 
+-- The seconds to the next midnight, when today's count starts again: at least a minute.
+local function untilMidnight()
+  return math.max(60, os.time({ year = now.year, month = now.month, day = now.day + 1, hour = 0 }) - os.time())
+end
+
 -- The month's page: a bar for each day's count, in the good color from the target, with the target
--- as a dashed line; today's count (a past month's total) with the average day, the days at the
--- target and the best day. Buttons: the month before (from the first month with a count), Add one,
--- and the month after (up to this month). Returns false where no page can open.
+-- as a dashed line; today's count (a past month's average day) with the average day, the days at
+-- the target and the best day. The month before (from the first month with a count) and after (up
+-- to this month) are the page's previous and next. This month has Add one, and Undo in the menu of
+-- today's count. Returns false where no page can open.
 local function showPage(mo)
-  local points, total, best, atTarget = {}, 0, 0, 0
+  local points, labels, texts, total, best, atTarget = {}, {}, {}, 0, 0, 0
+  local this = string.format("%04d-%02d", mo.y, mo.m) == os.date("%Y-%m")
   for i, date in ipairs(mo.days) do
     local n = counts[date] or 0
-    points[i] = n
+    points[i], texts[i] = n, counted(n)
+    labels[i] = (this and date == day(0)) and "Today" or dayMonth(date)
     total = total + n
     if n > best then best = n end
     if target and n >= target then atTarget = atTarget + 1 end
   end
-  local this = string.format("%04d-%02d", mo.y, mo.m) == os.date("%Y-%m")
   local monthName = os.date("%B", mo.first)
-  local more = { { value = (string.format("%.1f", #points > 0 and total / #points or 0):gsub("%.0$", "")), label = "A day" } }
+  local average = (string.format("%.1f", #points > 0 and total / #points or 0):gsub("%.0$", ""))
+  local more = {}
+  if this then more[1] = { value = average, label = "A day" } end
   if target then more[#more + 1] = { value = atTarget .. " of " .. #points, label = "Days at target" } end
   more[#more + 1] = { value = counted(best), label = "Best day" }
   local prevMonth, prevName = shift(mo, -1)
   local nextMonth, nextName = shift(mo, 1)
-  local buttons = {}
-  if prevMonth >= firstMonth() then
-    buttons[#buttons + 1] = { label = prevName, icon = "chevron_left", args = "month " .. prevMonth .. cardWord }
-  end
-  buttons[#buttons + 1] = { label = "Add one", icon = "add", args = "add" .. cardWord }
-  if nextMonth <= os.date("%Y-%m") then
-    buttons[#buttons + 1] = { label = nextName, icon = "chevron_right", args = "month " .. nextMonth .. cardWord }
-  end
-  local said = {}
-  for i, n in ipairs(points) do said[i] = tostring(n) end
+  local stat = {
+    kind = "stat", size = "4x1",
+    value = this and shown or average, label = this and "Today" or "A day",
+    color = this and reached and "good" or nil,
+    more = more,
+  }
+  if this and count > 0 then stat.menu = { { label = "Undo", args = "undo" } } end
   return page.show{
     title = name,
-    subtitle = os.date("%B %Y", mo.first) .. " · " .. counted(total),
+    subtitle = os.date("%B %Y", mo.first) .. ", " .. counted(total),
     cards = {
       {
         kind = "chart", size = "4x4", style = "bars", points = points, min = 0,
-        labels = #points > 1 and { dayMonth(mo.days[1]), this and "Today" or dayMonth(mo.days[#mo.days]) } or nil,
+        labels = labels, texts = texts,
         goal = target and { value = target, label = "Target" } or nil,
         zones = target and { { from = target, color = "good" } } or nil,
-        summary = name .. " in " .. monthName .. (target and (", target " .. target) or "") .. ": " .. table.concat(said, ", "),
       },
-      {
-        kind = "stat", size = "4x1",
-        value = this and shown or counted(total), label = this and "Today" or ("In " .. monthName),
-        color = this and reached and "good" or nil,
-        more = more,
-      },
+      stat,
     },
-    buttons = buttons,
+    previous = prevMonth >= firstMonth() and { label = prevName, args = "month " .. prevMonth } or nil,
+    ["next"] = nextMonth <= os.date("%Y-%m") and { label = nextName, args = "month " .. nextMonth } or nil,
+    refresh = { args = "month " .. string.format("%04d-%02d", mo.y, mo.m) },
+    staleAfter = untilMidnight(),
+    buttons = this and { { label = "Add one", icon = "add", args = "add" } } or nil,
   }
 end
 
 -- The month's days in the log, where no page opens, each with its bar, on the target's scale.
+-- Buttons go to the month before and after; a further card's month has none, as a button under a
+-- line runs for the first card.
 local function logMonth(mo)
   local rows, total = {}, 0
   for i, date in ipairs(mo.days) do
@@ -243,21 +232,23 @@ local function logMonth(mo)
   local prevMonth, prevName = shift(mo, -1)
   local nextMonth, nextName = shift(mo, 1)
   local actions = {}
-  if prevMonth >= firstMonth() then actions[#actions + 1] = { label = "‹ " .. prevName, args = "month " .. prevMonth .. cardWord } end
-  if nextMonth <= os.date("%Y-%m") then actions[#actions + 1] = { label = nextName .. " ›", args = "month " .. nextMonth .. cardWord } end
+  if card == "1" then
+    if prevMonth >= firstMonth() then actions[#actions + 1] = { label = "‹ " .. prevName, args = "month " .. prevMonth } end
+    if nextMonth <= os.date("%Y-%m") then actions[#actions + 1] = { label = nextName .. " ›", args = "month " .. nextMonth } end
+  end
   if #rows == 0 then return log(name .. " in " .. os.date("%B %Y", mo.first), "No days of it yet") end
   log(name .. " in " .. os.date("%B %Y", mo.first) .. ": " .. counted(total), fmt.bars(rows, { max = target }),
     #actions > 0 and { actions = actions } or nil)
 end
 
--- counter month [YYYY-MM] [<card>]: typed, from gui counter, a page's or a log line's buttons, or
--- the widget's menu. A page's Add one shows this month again.
-if word == "month" or (word == "add" and started == "page") then
+-- counter month [YYYY-MM]: typed, from gui counter, the page's months or a log line's buttons, or
+-- the widget's menu. The page's Add one and Undo show this month again.
+if word == "month" or ((word == "add" or word == "undo") and started == "page") then
   local y, m = now.year, now.month
   if askedMonth and word == "month" then
     local yy, mm = askedMonth:match("^(%d%d%d%d)%-(%d%d?)$")
     if tonumber(mm) < 1 or tonumber(mm) > 12 then
-      return log(fmt.color("muted", "Usage: counter month [YYYY-MM] [<card>]"), "Such as 'counter month " .. os.date("%Y-%m") .. "'")
+      return log(fmt.color("muted", "Usage: counter month [YYYY-MM]"), "Such as 'counter month " .. os.date("%Y-%m") .. "'")
     end
     y, m = tonumber(yy), tonumber(mm)
   end

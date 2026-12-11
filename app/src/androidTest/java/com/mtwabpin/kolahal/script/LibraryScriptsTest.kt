@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:11]
+// LAST_UPDATED: [2026-12-12 Sat 02:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1693,7 +1693,7 @@ class LibraryScriptsTest {
                 "title" to "Water",
                 "icon" to "drop",
                 "staleAfter" to placed["staleAfter"],
-                "menu" to listOf(mapOf("label" to "Month", "args" to "month")),
+                "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin")),
                 "items" to listOf(counterAdd("0 of 8"), counterUndo)
             ),
             placed,
@@ -1748,7 +1748,7 @@ class LibraryScriptsTest {
 
         // A word it doesn't know.
         run("counter.lua", "drink")
-        assertEquals(Triple("Usage: counter [add|undo|month [YYYY-MM]] [<card>]", null, StyledText.ColorRole.MUTED), only())
+        assertEquals(Triple("Usage: counter [add|undo|month [YYYY-MM]]", null, StyledText.ColorRole.MUTED), only())
     }
 
     /**
@@ -1769,7 +1769,7 @@ class LibraryScriptsTest {
             mapOf(
                 "title" to "Coffee",
                 "icon" to "coffee",
-                "menu" to listOf(mapOf("label" to "Month", "args" to "month")),
+                "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin")),
                 "items" to listOf(counterAdd("1 cup", "Add 1 cup", "coffee"), counterUndo)
             ),
             card() - "staleAfter",
