@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 23:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -43,9 +43,6 @@ object SharedTerminal {
         holders -= activity
         if (holders.isEmpty() && !activity.isChangingConfigurations) store.clear()
     }
-
-    /** The view model a window holds, or null while none does. For tests. */
-    fun current(app: Application): TerminalViewModel? = if (holders.isEmpty()) null else model(app)
 
     private fun model(app: Application): TerminalViewModel {
         val factory = object : ViewModelProvider.Factory {

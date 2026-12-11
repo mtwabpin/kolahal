@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-11 Fri 23:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1783,10 +1783,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Puts back the pages' stack in a new process, with the plugin page kept ([Navigation.restorePages]). */
     fun restorePages(saved: List<String>, pluginPage: PluginPageState?): Boolean = navigation.restorePages(saved, pluginPage)
 
+    /** True while the pages' window is started (on screen). */
     private val _pagesShown = MutableStateFlow(false)
-
-    /** True while the pages' window is started (on screen). Its questions show there then. */
-    val pagesShown: StateFlow<Boolean> = _pagesShown.asStateFlow()
 
     /** The pages' window started (true) or stopped. */
     fun onPagesStarted(on: Boolean) {
