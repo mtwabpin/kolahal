@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -442,7 +442,14 @@ fun ScriptEditor(
                 },
             )
         }
-        if (referenceOpen) {
+        // The reference comes in over the code from the side, as a page opened from it, and goes back out that way.
+        val motion = rememberPageMotion()
+        AnimatedVisibility(
+            visible = referenceOpen,
+            enter = motion.transform(PageWay.FORWARD).targetContentEnter,
+            exit = motion.transform(PageWay.BACK).initialContentExit,
+            label = "reference",
+        ) {
             ReferencePage(
                 script.lang,
                 onBack = { closeReference(inserted = false) },
