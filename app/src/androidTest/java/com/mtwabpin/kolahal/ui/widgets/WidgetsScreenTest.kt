@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.withAnimations
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.TestWidgets
@@ -1293,5 +1294,23 @@ class WidgetsScreenTest {
         assertNull(t.get(pending.key))
         compose.onNodeWithText("App not installed").assertDoesNotExist()
         compose.onNodeWithText("Restored from backup").assertDoesNotExist()
+    }
+
+    /** A chosen widget's toolbar comes up from the foot, with Android's animations on: a frame in, it is lower than at rest. */
+    @Test
+    fun theToolbarComesUpFromTheFoot() = withAnimations {
+        val (_, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        card(label).performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        val during = compose.onNodeWithTag(TOOLBAR_DONE_TAG).getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val after = compose.onNodeWithTag(TOOLBAR_DONE_TAG).getUnclippedBoundsInRoot().top
+        assertTrue("on its way up: $during, at rest $after", during > after + 4.dp)
+        compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
     }
 }

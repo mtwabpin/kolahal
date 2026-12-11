@@ -1,16 +1,21 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -880,133 +885,156 @@ fun WidgetsScreen(
                         translationY = (1f - move.value) * size.height
                     },
             ) {
-                if (chosen != null && dragged == null) {
-                    val chosenRef = WidgetSource.scriptRef(chosen.source)
-                    // A built-in widget's kind is fixed; a script's is the one its @widget line names.
-                    val chosenKind = WidgetSource.builtinId(chosen.source)?.let(WidgetSource::builtinKind)
-                        ?: chosenRef?.let { scripts?.get(it.script)?.widget?.kind }
-                    // A script's card is judged by what it shows, as the card on the page last read it.
-                    val chosenSpec = chosenRef?.let { WidgetStates.lastRead(it.key)?.spec }
-                    // At the bottom; a toolbar taller than the room scrolls.
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        WidgetToolbar(
-                            w = chosen,
-                            label = labelOf(chosen) ?: chosen.provider,
-                            kind = chosenKind,
-                            onLook = { widgets.setLook(chosen.key, it) },
-                            // The dot on Settings: the card's color.
-                            settingsColor = chosen.color ?: chosenSpec?.base?.color,
-                            edit = editOf(chosen),
-                            onRemove = { confirmRemove = chosen },
-                            onDone = { selected = null },
-                            moveTo = movesOf(chosen),
-                        )
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        if (!onAddCard) FilledTonalButton(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = { pageOptions = true },
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(top = 8.dp)
-                                .heightIn(min = 48.dp)
-                                .widthIn(max = 280.dp)
-                                .testTag(PAGE_OPTIONS_TAG),
-                        ) {
-                            // Home opens on this page: a small house before its name.
-                            if (startIndex == pageIndex && canStart && !pageOff) {
-                                Icon(painterResource(R.drawable.ic_home), "Home opens here", Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            }
-                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Icon(painterResource(R.drawable.ic_expand_more), "Page options", Modifier.size(ButtonDefaults.IconSize))
+                // The chosen widget's toolbar comes up from the foot like a sheet, over the page's name and the
+                // bar, which fade; put away, it goes back down as they come back. Choosing another widget keeps
+                // the toolbar in place with that widget's name and rows.
+                AnimatedContent(
+                    if (chosen != null && dragged == null) chosen else null,
+                    Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        if (targetState != null) {
+                            (slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()))
+                                .togetherWith(fadeOut(motion.fastEffectsSpec()))
+                        } else {
+                            fadeIn(motion.defaultEffectsSpec())
+                                .togetherWith(slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()))
                         }
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            if (pageOff) {
-                                Box(Modifier.padding(top = 8.dp)) {
-                                    ActionGroup(
-                                        listOf(
-                                            Action(
-                                                R.drawable.ic_visibility,
-                                                "Turn on the widgets page",
-                                                "Beside the terminal: swipe sideways on the home screen to reach it"
-                                            ) {
-                                                vm.config.set(Keys.WIDGETS_SHOW, "on")
-                                            },
-                                        )
-                                    )
-                                }
-                            }
-                            if (!onAddCard && panel.isEmpty() && backdrop != null) {
-                                // A page with a shader behind its cards and none on it shows the shader alone.
-                                PageHint("No widgets here: the page shows its background. Add widget puts one on it.", top = 8.dp)
-                            }
-                            if (pending.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                GroupHeader("Restored from backup")
-                                Text(
-                                    "Widgets can't be copied between installs — add each one again with one tap.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                    },
+                    contentKey = { it != null },
+                    label = "toolbar",
+                ) { shownFor ->
+                    if (shownFor != null) {
+                        val chosenRef = WidgetSource.scriptRef(shownFor.source)
+                        // A built-in widget's kind is fixed; a script's is the one its @widget line names.
+                        val chosenKind = WidgetSource.builtinId(shownFor.source)?.let(WidgetSource::builtinKind)
+                            ?: chosenRef?.let { scripts?.get(it.script)?.widget?.kind }
+                        // A script's card is judged by what it shows, as the card on the page last read it.
+                        val chosenSpec = chosenRef?.let { WidgetStates.lastRead(it.key)?.spec }
+                        // At the bottom; a toolbar taller than the room scrolls. Another widget chosen, the toolbar
+                        // takes its height in the theme's motion (an app's widget has no Look row).
+                        Box(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .animateContentSize(motion.defaultSpatialSpec())
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                WidgetToolbar(
+                                    w = shownFor,
+                                    label = labelOf(shownFor) ?: shownFor.provider,
+                                    kind = chosenKind,
+                                    onLook = { widgets.setLook(shownFor.key, it) },
+                                    // The dot on Settings: the card's color.
+                                    settingsColor = shownFor.color ?: chosenSpec?.base?.color,
+                                    edit = editOf(shownFor),
+                                    onRemove = { confirmRemove = shownFor },
+                                    onDone = { selected = null },
+                                    moveTo = movesOf(shownFor),
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                                    pending.forEachIndexed { i, w ->
-                                        PendingRow(
-                                            w,
-                                            i,
-                                            pending.size,
-                                            providersVersion,
-                                            kind = kinds[w.key],
-                                            onReAdd = onReAdd,
-                                            onDismiss = { widgets.remove(w.key) })
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            if (!onAddCard) FilledTonalButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { pageOptions = true },
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(top = 8.dp)
+                                    .heightIn(min = 48.dp)
+                                    .widthIn(max = 280.dp)
+                                    .testTag(PAGE_OPTIONS_TAG),
+                            ) {
+                                // Home opens on this page: a small house before its name.
+                                if (startIndex == pageIndex && canStart && !pageOff) {
+                                    Icon(painterResource(R.drawable.ic_home), "Home opens here", Modifier.size(ButtonDefaults.IconSize))
+                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                }
+                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Icon(painterResource(R.drawable.ic_expand_more), "Page options", Modifier.size(ButtonDefaults.IconSize))
+                            }
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                    .padding(horizontal = 16.dp),
+                            ) {
+                                if (pageOff) {
+                                    Box(Modifier.padding(top = 8.dp)) {
+                                        ActionGroup(
+                                            listOf(
+                                                Action(
+                                                    R.drawable.ic_visibility,
+                                                    "Turn on the widgets page",
+                                                    "Beside the terminal: swipe sideways on the home screen to reach it"
+                                                ) {
+                                                    vm.config.set(Keys.WIDGETS_SHOW, "on")
+                                                },
+                                            )
+                                        )
                                     }
                                 }
-                            }
-                            if (!onAddCard && panel.isNotEmpty()) PageHint(
-                                if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Hold it over the page at the side to turn to that page, or drop it there."
-                                else "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
-                                top = 8.dp,
-                            )
-                        }
-                        if (dragged != null) {
-                            // While a widget is held, the Remove target takes the bar's place.
-                            RemoveTarget(overRemove) { removeAt = it }
-                        } else {
-                            // Add widget, Close gaps and Done, within reach of a thumb, drawn as the chosen
-                            // widget's actions are ([ArrangeAction]): each its icon over its name.
-                            FlexibleBottomAppBar(
-                                horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
-                                modifier = Modifier.testTag("arrange-bar"),
-                            ) {
-                                if (!onAddCard) ArrangeAction(R.drawable.ic_add, "Add widget") {
-                                    vm.openScreen(Screen.WIDGET_PICKER)
+                                if (!onAddCard && panel.isEmpty() && backdrop != null) {
+                                    // A page with a shader behind its cards and none on it shows the shader alone.
+                                    PageHint("No widgets here: the page shows its background. Add widget puts one on it.", top = 8.dp)
                                 }
-                                if (!onAddCard && panel.isNotEmpty()) ArrangeAction(R.drawable.ic_vertical_align_top, "Close gaps") {
-                                    val before = widgets.widgets.value
-                                    widgets.closeGaps(location)
-                                    arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
+                                if (pending.isNotEmpty()) {
+                                    Spacer(Modifier.height(12.dp))
+                                    GroupHeader("Restored from backup")
+                                    Text(
+                                        "Widgets can't be copied between installs — add each one again with one tap.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                                        pending.forEachIndexed { i, w ->
+                                            PendingRow(
+                                                w,
+                                                i,
+                                                pending.size,
+                                                providersVersion,
+                                                kind = kinds[w.key],
+                                                onReAdd = onReAdd,
+                                                onDismiss = { widgets.remove(w.key) })
+                                        }
+                                    }
                                 }
-                                ArrangeAction(
-                                    R.drawable.ic_check,
-                                    "Done",
-                                    modifier = Modifier.testTag(ARRANGE_DONE_TAG),
-                                    tone = ActionTone.DONE,
-                                    onClick = ::close,
+                                if (!onAddCard && panel.isNotEmpty()) PageHint(
+                                    if (pages.size > 1) "Tap a widget to change it; long-press it to move it. Hold it over the page at the side to turn to that page, or drop it there."
+                                    else "Tap a widget to change it; long-press it to move it. Terminal: widget ls · widget add",
+                                    top = 8.dp,
                                 )
+                            }
+                            if (dragged != null) {
+                                // While a widget is held, the Remove target takes the bar's place.
+                                RemoveTarget(overRemove) { removeAt = it }
+                            } else {
+                                // Add widget, Close gaps and Done, within reach of a thumb, drawn as the chosen
+                                // widget's actions are ([ArrangeAction]): each its icon over its name.
+                                FlexibleBottomAppBar(
+                                    horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
+                                    modifier = Modifier.testTag("arrange-bar"),
+                                ) {
+                                    if (!onAddCard) ArrangeAction(R.drawable.ic_add, "Add widget") {
+                                        vm.openScreen(Screen.WIDGET_PICKER)
+                                    }
+                                    if (!onAddCard && panel.isNotEmpty()) ArrangeAction(R.drawable.ic_vertical_align_top, "Close gaps") {
+                                        val before = widgets.widgets.value
+                                        widgets.closeGaps(location)
+                                        arranged(ArrangeUndo.Change.CLOSE_GAPS, null, before)
+                                    }
+                                    ArrangeAction(
+                                        R.drawable.ic_check,
+                                        "Done",
+                                        modifier = Modifier.testTag(ARRANGE_DONE_TAG),
+                                        tone = ActionTone.DONE,
+                                        onClick = ::close,
+                                    )
+                                }
                             }
                         }
                     }
