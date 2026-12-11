@@ -570,8 +570,12 @@ fun WidgetsScreen(
         }
     }
 
+    // The page just added from the card that adds one: it fades in where the card was.
+    var addedPage by remember { mutableStateOf<String?>(null) }
+
     fun addPage() {
         widgets.addPage()?.let { added ->
+            if (ValueAnimator.areAnimatorsEnabled()) addedPage = added
             arranging = added
             selected = null
             scope.launch { page.scrollTo(0) }
@@ -819,7 +823,9 @@ fun WidgetsScreen(
                         .onGloballyPositioned {
                             if (pager.currentPage == slot && pager.currentPageOffsetFraction == 0f) frameAt = it.boundsInWindow()
                         }
-                        .testTag(ARRANGE_FRAME_TAG),
+                        .testTag(ARRANGE_FRAME_TAG)
+                        // A page just added comes in where the card that added it was.
+                        .then(if (p.location == addedPage) Modifier.appearing { addedPage = null } else Modifier),
                     round = { move.value },
                     ground = { PageGround(p, wallpaper, moves = true, shaderTag = FRAME_SHADER_TAG) },
                     under = {
@@ -1205,6 +1211,19 @@ private fun BoxScope.EmptyPageMessage(empty: Pair<String, String?>?, held: Boole
             }
         }
     }
+}
+
+/** Fades in from nothing as it first shows, in the theme's effects motion; then [onShown]. */
+@Composable
+private fun Modifier.appearing(onShown: () -> Unit): Modifier {
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val shown = remember { Animatable(0f) }
+    val done by rememberUpdatedState(onShown)
+    LaunchedEffect(Unit) {
+        shown.animateTo(1f, spec)
+        done()
+    }
+    return graphicsLayer { alpha = shown.value }
 }
 
 /** The tag of the button with the page's name, under the frame, which opens the page's options. */
