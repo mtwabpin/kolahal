@@ -1,10 +1,13 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +49,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,6 +136,9 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
     }
     // Which version (dark or light) the colors below change. The preview shows this version.
     var light by remember { mutableStateOf(false) }
+    // Each tap on Start from or on Dark / Light changes every color at once: the preview cross-fades and the
+    // swatches change over the theme's motion. A color moved in its sheet shows at once.
+    var jumps by remember { mutableIntStateOf(0) }
     fun keyOf(role: String) = if (light) CustomThemes.LIGHT + role else role
     // Use remember, not saved state, like the draft. Saved state outlives a visit, and a name left
     // from the last visit would rename the theme being edited.
@@ -219,6 +226,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                 DraftPreview(
                     draft,
                     light,
+                    jumps,
                     Modifier
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .fillMaxWidth()
@@ -229,7 +237,10 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                         listOf("Dark", "Light"),
                         if (light) "Light" else "Dark",
                         tagPrefix = "version "
-                    ) { light = it == "Light" }
+                    ) {
+                        if (light != (it == "Light")) jumps++
+                        light = it == "Light"
+                    }
                 }
                 LazyColumn(
                     Modifier.weight(1f),
@@ -268,7 +279,10 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                                 // Copies both versions, because a theme's dark and light colors belong together.
                                 FilledTonalButton(
                                     shapes = ButtonDefaults.shapes(),
-                                    onClick = { draft.putAll(Palettes.themeColors(other)) },
+                                    onClick = {
+                                        jumps++
+                                        draft.putAll(Palettes.themeColors(other))
+                                    },
                                 ) {
                                     Box(
                                         Modifier
@@ -292,7 +306,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                                 onClick = { picking = role },
                                 colors = segColors(),
                                 shapes = segShapes(index, CustomThemes.ROLES.size),
-                                leadingContent = { Swatch(Color(color), 36.dp) },
+                                leadingContent = { Swatch(Color(color), 36.dp, follow = picking == null) },
                                 supportingContent = { Text(help) },
                                 trailingContent = {
                                     Text(
@@ -371,11 +385,15 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
  * so each step of a color slider redraws only the preview, not the whole page.
  */
 @Composable
-private fun DraftPreview(draft: Map<String, Int>, light: Boolean, modifier: Modifier) {
-    ThemePreview(
-        Palettes.fromColors(if (light) CustomThemes.light(draft) ?: draft else draft),
-        modifier
-    )
+private fun DraftPreview(draft: Map<String, Int>, light: Boolean, jumps: Int, modifier: Modifier) {
+    // A new [jumps] cross-fades from the colors before to the new ones. In between, each change shows at once.
+    Crossfade(jumps, modifier, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "preview") { shown ->
+        val now = Palettes.fromColors(if (light) CustomThemes.light(draft) ?: draft else draft)
+        // The preview going out keeps the colors it had.
+        val kept = remember { arrayOf(now) }
+        if (shown == jumps) kept[0] = now
+        ThemePreview(kept[0], Modifier.fillMaxWidth())
+    }
 }
 
 /** Returns "my-theme", or "my-theme-2", "my-theme-3" and so on if the name is taken. */
@@ -383,13 +401,19 @@ private fun newName(): String =
     generateSequence(1) { it + 1 }.map { if (it == 1) "my-theme" else "my-theme-$it" }
         .first { CustomThemes.colors(it) == null }
 
+/** A round swatch of [color]. With [follow], a new color comes over the theme's effects motion. */
 @Composable
-private fun Swatch(color: Color, size: androidx.compose.ui.unit.Dp) {
+private fun Swatch(color: Color, size: androidx.compose.ui.unit.Dp, follow: Boolean = false) {
+    val shown by animateColorAsState(
+        color,
+        if (follow) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
+        label = "swatch",
+    )
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(color)
+            .background(shown)
             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape),
     )
 }
