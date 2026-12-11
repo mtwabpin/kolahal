@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -101,6 +101,7 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -480,6 +481,7 @@ private fun FeedListPage(
     }
 
     val rows = arranged(feeds, order)
+    val reveal = rememberReveal(feeds != null && rows != null)
     GuiListPage(
         title = { Text("Feeds") },
         subtitle = null,
@@ -492,7 +494,8 @@ private fun FeedListPage(
         // once the finger has gone a touch slop, more up or down than sideways. Anywhere else, the list
         // scrolls and the switch works. Tracked on the list, as in Page order: the list stays while the
         // row moves.
-        listModifier = Modifier.pointerInput(rtl) {
+        // The rows fade in once read, the first time the page opens.
+        listModifier = Modifier.graphicsLayer { alpha = reveal.value }.pointerInput(rtl) {
             val handleWidth = HANDLE_WIDTH.toPx()
             awaitEachGesture {
                 val down = awaitFirstDown(pass = PointerEventPass.Initial)

@@ -81,6 +81,7 @@ import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
@@ -210,6 +211,7 @@ fun ShadersScreen(
     // While home shows through (an eye is held), the page and an open sheet clear.
     val peeking by peek.collectAsStateWithLifecycle()
     val shown = animateFloatAsState(if (peeking == null) 1f else 0f, tween(PEEK_FADE_MS), label = "peek")
+    val reveal = rememberReveal(all != null)
     val scope = rememberCoroutineScope()
 
     // A one-off that plays is drawn here, over everything on the page, as home draws one.
@@ -247,7 +249,8 @@ fun ShadersScreen(
                 )
             },
             fade = { shown.value },
-            listModifier = Modifier.graphicsLayer { alpha = shown.value },
+            // The rows also fade in once read, the first time the page opens.
+            listModifier = Modifier.graphicsLayer { alpha = shown.value * reveal.value },
             floatingActionButton = {
                 SmallExtendedFloatingActionButton(
                     modifier = Modifier.graphicsLayer { alpha = shown.value },

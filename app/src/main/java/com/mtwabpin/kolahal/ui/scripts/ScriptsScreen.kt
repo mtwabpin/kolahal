@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -443,6 +445,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
+        val reveal = rememberReveal(loaded)
 
         GuiListPage(
             title = { Text("Plugins") },
@@ -477,6 +480,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
             top = 0.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            // The cards fade in once read, the first time the page opens.
+            listModifier = Modifier.graphicsLayer { alpha = reveal.value },
         ) {
             if (!loaded) return@GuiListPage
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.

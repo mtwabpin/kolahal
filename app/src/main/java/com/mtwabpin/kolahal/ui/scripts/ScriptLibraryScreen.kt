@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +47,7 @@ import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -131,11 +133,14 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
+        val reveal = rememberReveal(shown != null)
         GuiListPage(
             title = { Text("Library") },
             subtitle = { Text("Ready-made plugins that come with Kolahal") },
             onBack = vm::closeScreen,
             snackbar = snackbar,
+            // The rows fade in once read, the first time the page opens.
+            listModifier = Modifier.graphicsLayer { alpha = reveal.value },
         ) {
             // A first item that never moves. The list keeps its first visible item in place, so
             // without it, "Your copy differs" coming above once the scripts are read would be scrolled away.
