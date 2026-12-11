@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:34]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -135,7 +135,7 @@ internal class Dragged(
  * Where a held widget lands: on the page [location], at [column] and [topDp]. [at] is that place's top
  * left in the window, as the page is drawn now (it may scroll); null once the page is gone.
  */
-internal class Landing(val location: String, val column: Int, val topDp: Int, val at: () -> Offset? = { null })
+internal class Landing(val location: String, val column: Int, val topDp: Int, val at: () -> Offset?)
 
 /** Where a dragged widget [w] lands if it is dropped now. */
 private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
@@ -194,8 +194,8 @@ internal fun ArrangedPage(
     editOf: (PlacedWidget) -> ToolbarEdit?,
     movesOf: (PlacedWidget) -> List<PageMove> = { emptyList() },
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
-    settling: String? = null,
-    leaving: LeavingWidgets = LeavingWidgets(),
+    settling: String?,
+    leaving: LeavingWidgets,
 ) {
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -540,7 +540,7 @@ internal fun HeldCard(
     feed: WidgetFeed,
     screen: () -> LayoutCoordinates?,
     modifier: Modifier = Modifier,
-    onSettled: () -> Unit = {},
+    onSettled: () -> Unit,
 ) {
     val density = LocalDensity.current
     val motion = MaterialTheme.motionScheme

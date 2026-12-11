@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -66,8 +66,8 @@ internal fun Modifier.moving(): Modifier {
 
 /** A row drawn by [content] that moves as [moving] says; [content] takes the row's size. */
 @Composable
-internal fun MovingRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.moving(), propagateMinConstraints = true) { content() }
+internal fun MovingRow(content: @Composable () -> Unit) {
+    Box(Modifier.moving(), propagateMinConstraints = true) { content() }
 }
 
 /** Where a row is drawn in its parent ([moving]), as it goes from one place to the next. */
