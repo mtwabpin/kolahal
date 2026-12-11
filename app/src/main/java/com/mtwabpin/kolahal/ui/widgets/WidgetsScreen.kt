@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:34]
+// LAST_UPDATED: [2026-12-11 Fri 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -834,9 +834,8 @@ fun WidgetsScreen(
                         // An empty page says so, over its ground and under the cards, at the screen's size.
                         val empty = when {
                             panel.isNotEmpty() || backdrop != null -> null
-                            pageIndex > 0 -> "Nothing on $title yet" to "Add a widget, or move one here from another page."
-                            // Other pages hold widgets: page 1 says it is empty, as the others do.
-                            pending.isEmpty() && all.any(WidgetPlacement::onPage) ->
+                            // A later page, or page 1 while other pages hold widgets: it says it is empty.
+                            pageIndex > 0 || (pending.isEmpty() && all.any(WidgetPlacement::onPage)) ->
                                 "Nothing on $title yet" to "Add a widget, or move one here from another page."
                             pending.isEmpty() -> "No widgets yet" to
                                     if (pageOff) null else "They appear on the widgets page beside the terminal: swipe sideways on the home screen to reach it."
