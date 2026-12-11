@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
@@ -170,9 +169,7 @@ class PagesActivity : WindowActivity() {
     private fun Pages() {
         val shown by vm.page.collectAsStateWithLifecycle()
         // The last page stays drawn while the window closes.
-        val last = remember { arrayOfNulls<Navigation.Shown>(1) }
-        shown?.let { last[0] = it }
-        val page = last[0]
+        val page = lastShown(shown)
         // Each page keeps its state (filters, search, scroll) while another is in front of it, and
         // loses it once it is off the stack.
         val saved = rememberSaveableStateHolder()

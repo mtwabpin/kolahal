@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.terminal.LivePreview
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.Term
 
 /**
@@ -36,9 +36,8 @@ import com.mtwabpin.kolahal.ui.theme.Term
 @Composable
 internal fun LivePreviewBand(live: LivePreview?) {
     // Keep the last text while the band slides away.
-    val shown = remember { arrayOfNulls<LivePreview>(1) }
-    if (live != null) shown[0] = live
-    PromptBand(live != null, "Preview: ${shown[0]?.label}  ·  Enter to apply", "live-preview")
+    val shown = lastShown(live)
+    PromptBand(live != null, "Preview: ${shown?.label}  ·  Enter to apply", "live-preview")
 }
 
 /**

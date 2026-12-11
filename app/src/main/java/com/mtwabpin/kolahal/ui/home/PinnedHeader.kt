@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:10]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.PinnedTurns
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
@@ -89,22 +90,6 @@ internal fun pinnedItems(nowPlaying: NowPlaying?, lines: List<StatusLine>): List
         nowPlaying?.takeIf { it.showInHeader(now.time) }?.let { add(PinnedItem.Media(it)) }
         lines.forEach { add(PinnedItem.Script(it)) }
     }
-}
-
-/**
- * [items], or while there are none, the last items there were. Home shrinks the line away when its
- * last item goes, and the line shows that item until it is gone.
- */
-@Composable
-internal fun lastPinned(items: List<PinnedItem>): List<PinnedItem> {
-    val last = remember { LastPinned() }
-    if (items.isNotEmpty()) last.items = items
-    return items.ifEmpty { last.items }
-}
-
-/** Holds [lastPinned]'s items between compositions. It is not state: a change to it redraws nothing. */
-private class LastPinned {
-    var items: List<PinnedItem> = emptyList()
 }
 
 /**
@@ -179,7 +164,7 @@ internal fun PinnedHeader(
 
     // While home shrinks the line away after its last item went, it keeps showing that item ([keepLast]).
     val now = pinnedItems(nowPlaying, lines)
-    val items = if (keepLast) lastPinned(now) else now
+    val items = if (keepLast) lastShown(now.takeIf { it.isNotEmpty() }).orEmpty() else now
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }

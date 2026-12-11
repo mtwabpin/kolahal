@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -107,14 +108,13 @@ internal fun HomeUnder(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
         val peek by vm.peek.collectAsStateWithLifecycle()
         // Keep the last peek after it ends, so home fades out instead of disappearing at once.
-        val lastPeek = remember { arrayOfNulls<TerminalViewModel.Peek>(1) }
-        if (peek != null) lastPeek[0] = peek
+        val lastPeek = lastShown(peek)
         AnimatedVisibility(
             visible = peek != null,
             enter = fadeIn(tween(PEEK_FADE_MS)),
             exit = fadeOut(tween(PEEK_FADE_MS)),
         ) {
-            lastPeek[0]?.let { p ->
+            lastPeek?.let { p ->
                 Box(Modifier.fillMaxSize().testTag("home-under")) {
                     // widgets.wallpaper affects the widgets page, so show that page instead of the terminal.
                     if (p.key == Keys.WIDGETS_WALLPAPER.key) {

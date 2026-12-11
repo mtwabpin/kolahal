@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:10]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -66,9 +66,9 @@ import com.mtwabpin.kolahal.terminal.tty.HeaderCells
 import com.mtwabpin.kolahal.terminal.tty.PinnedCells
 import com.mtwabpin.kolahal.terminal.tty.filledCells
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.PinnedItem
-import com.mtwabpin.kolahal.ui.home.lastPinned
 import com.mtwabpin.kolahal.ui.home.pinnedItems
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberNowEachSecond
@@ -288,7 +288,7 @@ internal fun TtyPinned(
     }
     // While home shrinks the rows away after the last item went, they keep showing that item ([keepLast]).
     val now = pinnedItems(nowPlaying, lines)
-    val items = if (keepLast) lastPinned(now) else now
+    val items = if (keepLast) lastShown(now.takeIf { it.isNotEmpty() }).orEmpty() else now
     if (items.isEmpty()) return
     val keys = items.map { it.key }
     var current by remember { mutableStateOf<String?>(null) }

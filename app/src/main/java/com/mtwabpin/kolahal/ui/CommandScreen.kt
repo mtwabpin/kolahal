@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -18,7 +18,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -70,10 +69,9 @@ internal fun CommandScreen(
     } else null
     val floating = if (fabInBar) null else floatingActionButton
     // What the bottom bars, the floating button and the search showed last, drawn while they go.
-    val kept = remember { Kept() }
-    if (bottom != null) kept.bottom = bottom
-    if (floating != null) kept.floating = floating
-    if (searchBar != null) kept.search = searchBar
+    val shownBottom = lastShown(bottom)
+    val shownFloating = lastShown<@Composable () -> Unit>(floating)
+    val shownSearch = lastShown<@Composable () -> Unit>(searchBar)
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {
             // A medium bar kept collapsed, at a small bar's height, as the reference page's.
@@ -97,7 +95,7 @@ internal fun CommandScreen(
                     transitionSpec = fadeSwap(),
                     label = "top bar",
                 ) { searching ->
-                    if (searching) (searchBar ?: kept.search)?.invoke()
+                    if (searching) shownSearch?.invoke()
                     else if (large) LargeFlexibleTopAppBar(
                         title = title,
                         navigationIcon = { BackButton(onBack) },
@@ -117,7 +115,7 @@ internal fun CommandScreen(
             // the content's end on the window's edge, under the navigation bar, instead of above it.
             bottomBar = {
                 AnimatedVisibility(visible = bottom != null, enter = openIn(), exit = closeOut(), label = "bottom bars") {
-                    val shown = bottom ?: kept.bottom ?: return@AnimatedVisibility
+                    val shown = shownBottom ?: return@AnimatedVisibility
                     Column {
                         if (shown.bar) PageBar(field = shown.field, actions = shown.actions, end = shown.end)
                         shown.other?.invoke()
@@ -130,7 +128,7 @@ internal fun CommandScreen(
                     enter = growIn(),
                     exit = shrinkAway(),
                     label = "floating button",
-                ) { (floating ?: kept.floating)?.invoke() }
+                ) { shownFloating?.invoke() }
             },
             content = content,
         )
@@ -145,10 +143,3 @@ private class BottomParts(
     val end: (@Composable () -> Unit)?,
     val other: (@Composable () -> Unit)?,
 )
-
-/** The bottom bars, the floating button and the search a [CommandScreen] showed last. Read only while they go. */
-private class Kept {
-    var bottom: BottomParts? = null
-    var floating: (@Composable () -> Unit)? = null
-    var search: (@Composable () -> Unit)? = null
-}

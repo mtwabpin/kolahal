@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -90,4 +90,20 @@ internal fun Modifier.arrival(here: Boolean): Modifier {
     val reveal = rememberReveal(here)
     // Read while drawing: the fade redraws the picture and nothing else.
     return graphicsLayer { alpha = reveal.value }
+}
+
+/**
+ * [value], or while it is null, the last value it had: what a part shows while it goes (a bar, a band,
+ * a page, an Undo), once what it showed is gone. For a list, pass null for an empty one.
+ */
+@Composable
+internal fun <T : Any> lastShown(value: T?): T? {
+    val last = remember { LastShown<T>() }
+    if (value != null) last.value = value
+    return value ?: last.value
+}
+
+/** Holds [lastShown]'s value between compositions. It is not state: a change to it redraws nothing. */
+private class LastShown<T : Any> {
+    var value: T? = null
 }

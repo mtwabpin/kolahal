@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,11 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.widenIn
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -404,8 +402,7 @@ private fun NextChange(next: Todo?, modifier: Modifier = Modifier, content: @Com
 @Composable
 private fun RowScope.FadingUndo(undo: Todo?, role: Color, onTap: ((WidgetTap) -> Unit)?) {
     // The todo Undo was for, kept while it fades out.
-    var last by remember { mutableStateOf(undo) }
-    if (undo != null && undo != last) last = undo
+    val last = lastShown(undo)
     AnimatedVisibility(
         undo != null,
         enter = widenIn(),

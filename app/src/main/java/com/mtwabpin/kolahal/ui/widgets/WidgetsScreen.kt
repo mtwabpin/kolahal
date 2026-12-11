@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -132,6 +132,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.keptStatusBars
+import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -1170,8 +1171,7 @@ private fun BoxScope.EmptyPageMessage(empty: Pair<String, String?>?, held: Boole
     // It fades in as it first shows, and the last message stays while it fades out.
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = empty != null
-    var last by remember { mutableStateOf(empty) }
-    if (empty != null && empty != last) last = empty
+    val last = lastShown(empty)
     AnimatedVisibility(
         visible,
         Modifier.matchParentSize(),

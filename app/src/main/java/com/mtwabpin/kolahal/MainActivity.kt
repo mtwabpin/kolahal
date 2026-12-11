@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:32]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity(), HidesBars {
                 }
                 // It comes in and goes as the pages opened from home do (shared axis), showing its last language
                 // while it goes.
-                val shownLang = com.mtwabpin.kolahal.ui.home.lastShown(referenceLang)
+                val shownLang = com.mtwabpin.kolahal.ui.lastShown(referenceLang)
                 val pageMotion = com.mtwabpin.kolahal.ui.rememberPageMotion()
                 androidx.compose.animation.AnimatedVisibility(
                     visible = referenceLang != null,

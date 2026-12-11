@@ -841,7 +841,7 @@ shows at once. Before writing a transition of your own, find the case here:
 | an arrow that turns as its part opens or closes             | =rememberTurn(open)=, read as a rotation                                                |
 | the rows of a lazy list that come, go and move              | =animatedItem=, =animatedItems=, =animatedItemsIndexed= ([[src:ui/ListMotion.kt::internal fun LazyListScope.animatedItem(][ListMotion.kt]])          |
 | a few rows in a plain column (a card's list)                | =rowKeys= for their keys, then =MovingRow= or =Modifier.moving()= ([[src:ui/widgets/RowMotion.kt::internal fun <T> rowKeys][RowMotion.kt]]) |
-| what a bar shows while it goes, once its value is null      | =lastShown(value)= ([[src:ui/home/LogSearch.kt::internal fun <T : Any> lastShown][LogSearch.kt]])                                          |
+| what a part shows while it goes, once its value is null     | =lastShown(value)= ([[src:ui/ShowMotion.kt::internal fun <T : Any> lastShown][ShowMotion.kt]]); a list passes null when empty                       |
 | a widget that was removed                                   | =Modifier.leaving(onGone)= (=ui/widgets/HostedWidgets.kt=)                              |
 | a card whose content changes                                | =Modifier.fadesInOnChange(key)= (=ui/widgets/ScriptWidgets.kt=)                         |
 | Settings fading while home shows through it                 | =PeekFade= (=ui/settings/SettingsPeek.kt=)                                              |

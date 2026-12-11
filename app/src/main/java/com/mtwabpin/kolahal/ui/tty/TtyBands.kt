@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-12 Sat 00:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.terminal.tty.BandCells
 import com.mtwabpin.kolahal.ui.home.LocalScramble
 import com.mtwabpin.kolahal.ui.home.scrambledFilter
 import com.mtwabpin.kolahal.ui.home.searchSummary
+import com.mtwabpin.kolahal.ui.lastShown
 
 /** The notice's and the filter's height, as the GUI's bands have it. */
 private val BAND_HEIGHT = 44.dp
@@ -122,9 +123,8 @@ internal fun TtyDefaultHomeBand(visible: Boolean, onClick: () -> Unit) =
 @Composable
 internal fun TtyLivePreviewBand(live: LivePreview?) {
     // The last words stay while the band slides away.
-    val shown = remember { arrayOfNulls<LivePreview>(1) }
-    if (live != null) shown[0] = live
-    AccentBand(live != null, "Preview: ${shown[0]?.label}  ·  Enter to apply", "live-preview")
+    val shown = lastShown(live)
+    AccentBand(live != null, "Preview: ${shown?.label}  ·  Enter to apply", "live-preview")
 }
 
 /** A band of [BandCells.accent] that slides in from the prompt and back. TalkBack reads it when it appears. */
