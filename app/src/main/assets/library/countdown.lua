@@ -1,13 +1,14 @@
 -- countdown.lua — days until (or since) dates, and to the next birthday or anniversary. No network.
 -- @command
--- @desc Days until a date, or the next birthday or anniversary: countdown YYYY-MM-DD | add [yearly] YYYY-MM-DD label | rm N
--- @usage [<YYYY-MM-DD>|add [yearly] <YYYY-MM-DD> <label>|rm <n>]
+-- @desc Days until a date, or the next birthday or anniversary: countdown YYYY-MM-DD | add [yearly] YYYY-MM-DD label | rm N | list
+-- @usage [<YYYY-MM-DD>|add [yearly] <YYYY-MM-DD> <label>|rm <n>|list]
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.1
--- @requires 0.5.9
+-- @version 1.2
+-- @requires 0.5.38
 -- @widget countdown 2x1
+-- @page list
 -- @at 00:05
 --
 -- Usage:
@@ -17,13 +18,24 @@
 --                                                 one every year: to the next 15 June, and which one
 --                                                 it is (25th)
 --   countdown add 06-15 Mum's birthday            a date without a year comes every year too
---   countdown                                     list saved countdowns (nearest first)
+--   countdown                                     a page of the saved countdowns; gui countdown opens
+--                                                 it too (in the log: the list, soonest first)
+--   countdown list                                the same
 --   countdown rm 2                                delete saved countdown #2
 --
 -- On a timer (e.g. daily) it sets the nearest upcoming countdown as its status line. Its widget,
--- once you placed it on the widgets page, counts the days to that one.
+-- once you placed it on the widgets page, counts the days to that one; a tap opens the page.
+--
+-- The page counts to the nearest one, and lists every saved countdown, the ones to come first:
+-- its date, and the days to it or since it. A long-press on a row removes it, and Add saves one (a
+-- name, a date and Every year). Pages are in Lab (Plugin pages on Settings' Lab page); without
+-- them, and typed in the TTY style, countdown writes the list in the log.
 
 local DAY = 86400
+-- What started this run: the page's rows and buttons ("page"), a tap on the card ("action"), the
+-- widgets page ("widget"), the timer ("at"), or you (nil). A change on the page shows on the page.
+local started = event and event.name
+local values = event and event.values
 
 local function isLeap(y) return (y % 4 == 0 and y % 100 ~= 0) or y % 400 == 0 end
 
@@ -194,8 +206,7 @@ end
 
 -- Its widget counts to the nearest saved date that is still to come. Kolahal counts the days
 -- itself, to the start of that day, so this script only runs again to move on to the next date.
--- With no date to come, the widget is emptied. A tap runs countdown and turns home to the log,
--- for the whole list.
+-- With no date to come, the widget is emptied. A tap opens the page of the whole list.
 local function fillWidget(list)
   if not widget then return end
   local nearestTime, nearestName, nearestItem, nearestDate, nearestYearly
@@ -215,7 +226,79 @@ local function fillWidget(list)
   widget.show{
     title = nearestName, icon = "calendar", label = toDay(nearestTime), style = "days", reached = "Today",
     to = to, from = waitStart(nearestItem, nearestDate, nearestYearly, nearestTime, to),
-    tap = { args = "", page = "log" },
+    tap = { args = "list", page = "plugin", label = "Open the list" },
+  }
+end
+
+-- [s] cut to [n] characters with "…", never in the middle of a letter.
+local function short(s, n)
+  if (utf8.len(s) or #s) <= n then return s end
+  local at = utf8.len(s) and utf8.offset(s, n) or n
+  return s:sub(1, at - 1) .. "…"
+end
+
+-- One countdown's place on the page: its next time, its days, its name and its date in words.
+local function standing(item)
+  local date = parseDate(item.date)
+  if not date then return nil end
+  local yearly = item.yearly or not date.year
+  local t = nextTime(date, yearly)
+  return { t = t, days = daysUntil(t), name = title(item.label, date, yearly, t), date = date, yearly = yearly }
+end
+
+-- The page: a countdown to the nearest one to come, then every saved one, those to come first and
+-- the past ones after them (the latest first). A long-press on a row removes it; Add saves one.
+-- Returns false where no page can open.
+local function showPage(list)
+  local coming, past = {}, {}
+  for i, item in ipairs(list) do
+    local s = standing(item)
+    if s then
+      s.n, s.item = i, item
+      if s.days >= 0 then coming[#coming + 1] = s else table.insert(past, 1, s) end
+    end
+  end
+  local rows = {}
+  for _, group in ipairs({ coming, past }) do
+    for _, s in ipairs(group) do
+      local count = s.days == 0 and "Today" or (s.days > 0 and (s.days .. (s.days == 1 and " day" or " days")))
+        or ((-s.days) .. (s.days == -1 and " day ago" or " days ago"))
+      local color = (s.days < 0 and "muted") or (s.days == 0 and "good") or (s.days <= 7 and "warn") or nil
+      local where = os.date("%a", s.t) .. " " .. dayMonth(s.t) .. (s.yearly and ", every year" or "")
+      if #rows < 12 then
+        rows[#rows + 1] = {
+          title = s.name, detail = where, trailing = count, color = color, icon = s.yearly and "cake" or "calendar",
+          menu = { {
+            label = "Remove", args = "rm " .. s.n, danger = true,
+            form = { title = "Remove " .. short(s.item.label, 31) .. "?", button = "Remove" },
+          } },
+        }
+      end
+    end
+  end
+  local first = coming[1]
+  local top
+  if first then
+    local to = dayStart(first.t)
+    top = {
+      kind = "countdown", size = "4x1", title = first.name, icon = "calendar", label = toDay(first.t),
+      style = "days", reached = "Today", to = to, from = waitStart(first.item, first.date, first.yearly, first.t, to),
+    }
+  else
+    top = { kind = "stat", size = "4x1", icon = "calendar", value = "None to come", label = "Tap Add to save one" }
+  end
+  return page.show{
+    title = "Countdowns",
+    subtitle = #list == 1 and "1 countdown" or (#list .. " countdowns"),
+    cards = { top, { kind = "list", size = "4x4", items = rows, empty = "No countdowns yet. Tap Add to save one" } },
+    buttons = { {
+      label = "Add", icon = "add", args = "add",
+      form = { title = "Add a countdown", button = "Add", fields = {
+        { name = "label", kind = "text", label = "Name", hint = "Christmas", max = 60 },
+        { name = "date", kind = "date", label = "Date" },
+        { name = "yearly", kind = "switch", label = "Every year" },
+      } },
+    } },
   }
 end
 
@@ -223,11 +306,20 @@ local cmd, rest = (argline or ""):match("^%s*(%S*)%s*(.-)%s*$")
 
 if cmd == "add" then
   local yearly = false
-  local first, after = rest:match("^(%S+)%s*(.*)$")
-  if first == "yearly" then yearly, rest = true, after end
-  local date, label = rest:match("^(%S+)%s*(.*)$")
+  local date, label
+  if values then
+    -- The page's Add: its form's name, date and Every year.
+    date, label, yearly = values.date, values.label, values.yearly == true
+  else
+    local first, after = rest:match("^(%S+)%s*(.*)$")
+    if first == "yearly" then yearly, rest = true, after end
+    date, label = rest:match("^(%S+)%s*(.*)$")
+  end
   local parsed = parseDate(date)
-  if not parsed then return usage() end
+  if not parsed then
+    if values then return form.error("Not a date", "date") end
+    return usage()
+  end
   -- A date without a year can only come every year.
   if not parsed.year then yearly = true end
   if label == nil or label == "" then label = date end
@@ -235,6 +327,7 @@ if cmd == "add" then
   list[#list + 1] = { date = date, label = label, yearly = yearly or nil, added = os.time() }
   save(sorted(list))
   fillWidget(list)
+  if started == "page" then return showPage(list) end
   local t = nextTime(parsed, yearly)
   local note = yearly and "Saved · every year · countdown lists them" or "Saved · countdown lists them"
   -- A date over a year ago is most likely a birthday or an anniversary: say how to have it every year.
@@ -249,24 +342,28 @@ if cmd == "rm" then
   local removed = table.remove(list, n)
   save(list)
   fillWidget(list)
+  if started == "page" then return showPage(list) end
   return log("Removed " .. removed.label, removed.date .. (removed.yearly and " · every year" or ""))
 end
 
-if cmd ~= "" then
+if cmd ~= "" and cmd ~= "list" then
   -- A date without a year counts to its next day.
   local date = parseDate(cmd)
   if not date then return usage() end
   return show(rest ~= "" and rest or cmd, nextTime(date, false))
 end
 
--- No arguments: list saved countdowns and set the nearest upcoming one as the status line.
--- A run the widgets page asked for fills the widget and logs nothing.
+-- No arguments, or list: the page where you asked for it, else the saved countdowns in the log;
+-- and the nearest upcoming one as the status line. A run the widgets page asked for fills the
+-- widget and logs nothing, and so does the timer's.
 local forWidget = event and event.name == "widget"
 local list = sorted(load())
 fillWidget(list)
+local asked = started == nil or started == "page" or (started == "action" and cmd == "list")
+local shown = asked and showPage(list)
 if #list == 0 then
   status(nil)
-  if forWidget then return end
+  if forWidget or shown then return end
   return log(fmt.color("muted", "No countdowns yet: countdown add 2026-12-25 Christmas"))
 end
 
@@ -290,7 +387,7 @@ for i, item in ipairs(list) do
   end
 end
 -- The next one first, in big numbers, then the table.
-if not forWidget then
+if not forWidget and not shown then
   log("Countdowns", (nearestBig and (nearestBig .. "\n") or "") .. fmt.table(rows, { header = true, align = "rllr" }))
 end
 status(nearest)
