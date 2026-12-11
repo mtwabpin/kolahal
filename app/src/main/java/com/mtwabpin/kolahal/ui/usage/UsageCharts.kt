@@ -164,6 +164,10 @@ internal fun BarChart(
         ) {
             bars.forEach { bar ->
                 val selected = bar.start == picked
+                // The picked bar and its label take their color on, and the one before gives it back.
+                val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+                val color by animateColorAsState(if (selected) primary else muted, spec, label = "bar")
+                val labelColor by animateColorAsState(if (selected) primary else quiet, spec, label = "bar label")
                 val pick = onPick?.let { Modifier.selectable(selected, role = Role.Tab, onClick = { it(bar.start) }) }
                     ?: Modifier
                 Column(
@@ -193,7 +197,6 @@ internal fun BarChart(
                                     )
                                 )
                             }
-                            val color = if (selected) primary else muted
                             if (bar.open) {
                                 drawPath(path, color.copy(alpha = color.alpha * 0.4f))
                                 drawPath(
@@ -210,7 +213,7 @@ internal fun BarChart(
                     Text(
                         label(bar),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) primary else quiet,
+                        color = labelColor,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Clip,

@@ -319,10 +319,22 @@ internal fun Line(text: String, modifier: Modifier = Modifier) {
 
 /**
  * The picked bucket under the chart: its range (a heading), its screen-on time large, and beside it
- * the phone's numbers Android gives for it.
+ * the phone's numbers Android gives for it. Picking another bucket cross-fades the two.
  */
 @Composable
-private fun Picked(b: Bucket, words: AndroidBuckets.Words) {
+private fun Picked(picked: Bucket, words: AndroidBuckets.Words) {
+    // Another bucket's numbers cross-fade with these.
+    AnimatedContent(
+        targetState = picked,
+        contentKey = { it.start },
+        transitionSpec = fadeSwap(),
+        label = "picked bucket",
+    ) { b -> PickedNumbers(b, words) }
+}
+
+/** The numbers of [Picked]'s bucket [b]. */
+@Composable
+private fun PickedNumbers(b: Bucket, words: AndroidBuckets.Words) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
         Text(
             words.header(b),
