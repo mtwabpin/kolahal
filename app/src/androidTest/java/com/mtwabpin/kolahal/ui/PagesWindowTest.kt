@@ -207,8 +207,9 @@ class PagesWindowTest {
     }
 
     /**
-     * Arrange widgets' Add widget, with the window behind on Settings: the window comes up drawn on the
-     * picker, a stack the window hadn't drawn, so Android isn't let show its last picture of Settings first.
+     * Arrange widgets' Add widget, with the window behind on Settings: the picker is a stack the window
+     * hadn't drawn, and the window comes up and draws it. That Android doesn't show its last picture of
+     * Settings first (the mark [PagesActivity.open] adds) can't be seen from a test: it was checked by hand.
      */
     @Test
     fun aPageFromHomeComesUpOnThatPage() {
