@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-12 Sat 02:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -697,10 +697,13 @@ class LibraryWidgetsTest {
 
     @Test
     fun hn() {
+        val toPage = WidgetTap(args = "front", label = "Open the front page", toPage = true)
         val spec = fromLua(
             "hn.lua",
             luaTable(
                 "title" to "Hacker News", "empty" to "No stories",
+                // A tap on the card, beside its rows, opens the page of the front page.
+                "tap" to luaTable("args" to "front", "page" to "plugin", "label" to "Open the front page"),
                 "items" to luaList(
                     luaTable(
                         "title" to "A story",
@@ -715,7 +718,7 @@ class LibraryWidgetsTest {
         )
         assertEquals(
             WidgetSpec.Rows(
-                WidgetBase(title = "Hacker News"),
+                WidgetBase(title = "Hacker News", tap = toPage),
                 items = listOf(
                     WidgetSpec.Row(
                         "A story",

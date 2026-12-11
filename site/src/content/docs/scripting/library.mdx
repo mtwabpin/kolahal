@@ -213,7 +213,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [sun](#sun) | the sun on its path from sunrise to sunset, which Kolahal moves through the day | opens its [page](#pages) |
 | [crypto](#crypto) | its coins, each with its price and the day's change | on a coin: opens it on CoinGecko; elsewhere: opens its [page](#pages) |
 | [exchange](#exchange) | one unit of your currency in each of the others you chose | runs `exchange`, and home turns to the log |
-| [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story |
+| [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story; elsewhere: opens its [page](#pages) |
 | [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item |
 | [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release |
 | [quote](#quote) | the last quote, and who said it | fetches a new quote |
@@ -284,7 +284,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 
 | Plugin | Its page shows | On its card |
 | --- | --- | --- |
-| [hn](#hn) | the whole front page, about 20 stories, each with its points and comments | **Front page** in its menu |
+| [hn](#hn) | the whole front page, about 20 stories, each with its points, its comments and how old it is | a tap beside the stories |
 | [lobsters](#lobsters) | the whole front page, 25 stories, each with its tags, score and comments | (no widget) |
 | [releases](#releases) | each watched repository with its newest release; a tap shows a repository's last 12 releases | **Repositories** in its menu |
 | [headlines](#headlines) | the feed's newest 24 items, each with its picture, its date and its author | **All items** in its menu |

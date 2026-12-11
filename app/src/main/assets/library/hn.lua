@@ -4,7 +4,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -16,15 +16,15 @@
 -- Runs well on a timer (every 30-60 min). Each run logs the new front-page stories, each followed
 -- by its points and a link to its comments (tap the line to open the story). It notifies about the
 -- top new one. It pins no line at the top of home: a list of stories has nothing to pin there.
--- Its widget, once you placed it on the widgets page, lists the front page as it is now; Front
--- page in its menu opens its page.
+-- Its widget, once you placed it on the widgets page, lists the front page as it is now: a tap on a
+-- story opens it, and a tap elsewhere on the card opens its page.
 --
--- Its page (gui hn, or Front page in the card's menu) shows the whole front page, about 20 stories,
--- each with its points and comments: a tap opens the story, and Comments in its menu (a
--- long-press) the discussion. Refresh reads the front page again. It reads the same feed as the
--- card, once, and doesn't count the stories as seen: the log's new stories stay as they are. Run by
--- hand (plugin run hn front), or where no page opens, the front page goes in the log as the stories
--- go on a run.
+-- Its page (gui hn, or a tap on the card) shows the whole front page, about 20 stories, each with
+-- its points, its comments and how old it is: a tap opens the story, and Comments in its menu (a
+-- long-press) the discussion. Refresh, or a drag down, reads the front page again. It reads the
+-- same feed as the card, once, and doesn't count the stories as seen: the log's new stories stay as
+-- they are. Run by hand (plugin run hn front), or where no page opens, the front page goes in the
+-- log as the stories go on a run.
 
 local POINTS = math.floor(tonumber(options.points) or 50)
 local FEED = "https://hnrss.org/frontpage" .. (POINTS > 0 and ("?points=" .. POINTS) or "")
@@ -59,37 +59,37 @@ local function logStory(item)
   log(title, { url = item.link, gap = true })
 end
 
--- front (gui hn): the page of the whole front page, about 20 stories, 12 to a list. Each row has the
--- story's points and comments; a tap opens the story, and its menu the discussion. It reads the
--- feed once, with rss.fetch, so no story counts as seen. Run by hand (plugin run hn front), or where
--- no page opens, the stories go in the log as a run logs new ones.
+-- front (gui hn): the page of the whole front page, about 20 stories, in one list. Each row has the
+-- story's points at its end, as on the card, and its comments and age under its title; a tap opens
+-- the story, and its menu the discussion. It reads the feed once, with rss.fetch, so no story counts
+-- as seen. Run by hand (plugin run hn front), or where no page opens, the stories go in the log as a
+-- run logs new ones.
 if ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "action" or started == "page") then
   local read, front = pcall(rss.fetch, FEED)
   if not read then return log(fmt.color("bad", "Couldn't fetch Hacker News"), tostring(front)) end
   local items = front.items or {}
-  local lists = {}
+  local rows = {}
   for i, item in ipairs(items) do
-    if i > 24 then break end
     local points, comments, discussion = about(item)
     local link = (item.link or ""):match("^https?://%S+$")
     local detail = {}
-    if points then detail[#detail + 1] = plural(points, "point") end
     if comments then detail[#detail + 1] = plural(comments, "comment") end
-    local n = (i - 1) // 12 + 1
-    lists[n] = lists[n] or { kind = "list", size = "4x4", items = {} }
-    table.insert(lists[n].items, {
+    if item.time then detail[#detail + 1] = fmt.ago(item.time) end
+    rows[i] = {
       title = item.title or "(untitled)",
-      detail = #detail > 0 and table.concat(detail, ", ") or nil,
+      detail = #detail > 0 and table.concat(detail, " · ") or nil,
+      trailing = points and tostring(points) or nil,
       tap = link and { url = link } or (discussion and { url = discussion }) or nil,
       menu = discussion and discussion ~= link and { { label = "Comments", url = discussion } } or nil,
-    })
+    }
   end
-  if #lists == 0 then lists[1] = { kind = "list", size = "4x4", items = {}, empty = "No stories" } end
+  -- Refresh and a drag down read the front page again; after an hour the page says its age.
   local shown = page.show{
     title = "Hacker News",
     subtitle = (#items == 1 and "1 story" or (#items .. " stories")) .. (POINTS > 0 and (", " .. POINTS .. " points or more") or ""),
-    cards = lists,
-    buttons = { { label = "Refresh", icon = "refresh", args = "front" } },
+    cards = { { kind = "list", items = rows, empty = "No stories" } },
+    refresh = { args = "front" },
+    staleAfter = 3600,
   }
   if shown then return end
   if #items == 0 then return log(fmt.color("muted", "No stories on the front page")) end
@@ -104,8 +104,8 @@ if ((args or {})[1] or ""):lower() == "front" and (started == nil or started == 
 end
 
 -- Its widget: the first 8 stories of the front page, new or not, each with its points. A tap on a
--- row opens the story; a long-press on the card shows Front page, which opens the page. Only a
--- placed widget is filled, because this reads the feed once more.
+-- row opens the story, and a tap elsewhere on the card opens the page. Only a placed widget is
+-- filled, because this reads the feed once more.
 if widget and (quiet or allowed("widget")) then
   local read, front = pcall(rss.fetch, FEED)
   if read then
@@ -122,7 +122,7 @@ if widget and (quiet or allowed("widget")) then
     -- It runs every hour: content counts as old only after two, so the card shows no age between runs.
     widget.show{
       title = "Hacker News", icon = "news", items = rows, empty = "No stories",
-      menu = { { label = "Front page", args = "front" } },
+      tap = { args = "front", page = "plugin", label = "Open the front page" },
       staleAfter = 2 * 3600,
     }
   elseif quiet then
