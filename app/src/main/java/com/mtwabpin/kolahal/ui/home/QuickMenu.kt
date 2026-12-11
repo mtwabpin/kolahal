@@ -1,10 +1,17 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -452,7 +459,15 @@ internal fun QuickMenuButton(vm: TerminalViewModel, state: QuickMenuState, cover
     val hidden = covered || ime || selectorOpen || screen != null || vm.logDecode.active
     LaunchedEffect(hidden) { if (hidden) state.close() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.close() }
-    if (hidden && !state.open) return
+    // The button grows out of its corner as it shows and shrinks back into it as it hides. The ring fades and
+    // grows from the button as it opens, and plays that back, quicker, as it closes.
+    val fab = remember { MutableTransitionState(!hidden) }
+    fab.targetState = !hidden || state.open
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(state.open) { appear.animateTo(if (state.open) 1f else 0f, tween(if (state.open) 160 else 100)) }
+    val ringShown by remember { derivedStateOf { appear.value > 0f } }
+    // Gone and still: only what is above is composed.
+    if (!fab.targetState && fab.isIdle && !fab.currentState && !state.open && !ringShown) return
 
     val config = vm.config
     val rail = remember(configVersion) { config[Keys.SELECTOR_RAIL] }
@@ -471,54 +486,71 @@ internal fun QuickMenuButton(vm: TerminalViewModel, state: QuickMenuState, cover
 
     GuiTheme {
         Box(Modifier.fillMaxSize().onSizeChanged { state.size = it }) {
-            if (state.open) {
+            if (state.open || ringShown) {
                 val shownRing = ring()
-                RingOverlay(state, shownRing, onTap = { actions.tap(it, shownRing) }, onSection = actions::choose, onSlot = actions::pick)
+                // While it closes, its touches do nothing more.
+                RingOverlay(
+                    state,
+                    shownRing,
+                    appear,
+                    onTap = { if (state.open) actions.tap(it, shownRing) },
+                    onSection = { if (state.open) actions.choose(it) },
+                    onSlot = { if (state.open) actions.pick(it) },
+                )
             }
             val currentRing by rememberUpdatedState(ring)
-            Box(
-                Modifier
+            val motion = MaterialTheme.motionScheme
+            val corner = TransformOrigin(if (left) 0f else 1f, 1f)
+            AnimatedVisibility(
+                visibleState = fab,
+                modifier = Modifier
                     .align(if (left) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
-                    .absolutePadding(left = if (left) inset else 0.dp, right = if (left) 0.dp else inset, bottom = bottom)
-                    .pointerInput(actions) {
-                        // Press and slide: past the touch slop the ring opens and follows the finger, and the button's
-                        // own tap is called off. The touches are taken before the button sees them.
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            val c = Offset(size.width / 2f, size.height / 2f)
-                            var sliding = false
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
+                    .absolutePadding(left = if (left) inset else 0.dp, right = if (left) 0.dp else inset, bottom = bottom),
+                enter = scaleIn(motion.fastSpatialSpec(), transformOrigin = corner) + fadeIn(motion.fastEffectsSpec()),
+                exit = scaleOut(motion.fastSpatialSpec(), transformOrigin = corner) + fadeOut(motion.fastEffectsSpec()),
+            ) {
+                Box(
+                    Modifier
+                        .pointerInput(actions) {
+                            // Press and slide: past the touch slop the ring opens and follows the finger, and the button's
+                            // own tap is called off. The touches are taken before the button sees them.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                var sliding = false
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        if (sliding) {
+                                            change.consume()
+                                            actions.slideEnd(change.position - c, currentRing())
+                                        }
+                                        break
+                                    }
+                                    if (!sliding && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        sliding = true
+                                        actions.slideStart()
+                                    }
                                     if (sliding) {
                                         change.consume()
-                                        actions.slideEnd(change.position - c, currentRing())
+                                        actions.slide(change.position - c, currentRing())
                                     }
-                                    break
-                                }
-                                if (!sliding && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                    sliding = true
-                                    actions.slideStart()
-                                }
-                                if (sliding) {
-                                    change.consume()
-                                    actions.slide(change.position - c, currentRing())
                                 }
                             }
-                        }
-                    },
-            ) {
-                ToggleFloatingActionButton(
-                    checked = state.open,
-                    onCheckedChange = { if (it) actions.openMenu() else state.close() },
+                        },
                 ) {
-                    val progress = checkedProgress
-                    Icon(
-                        painterResource(if (progress > 0.5f) R.drawable.ic_close else R.drawable.ic_apps),
-                        contentDescription = "Quick menu",
-                        modifier = with(ToggleFloatingActionButtonDefaults) { Modifier.animateIcon({ checkedProgress }) },
-                    )
+                    ToggleFloatingActionButton(
+                        checked = state.open,
+                        onCheckedChange = { if (it) actions.openMenu() else state.close() },
+                    ) {
+                        val progress = checkedProgress
+                        Icon(
+                            painterResource(if (progress > 0.5f) R.drawable.ic_close else R.drawable.ic_apps),
+                            contentDescription = "Quick menu",
+                            modifier = with(ToggleFloatingActionButtonDefaults) { Modifier.animateIcon({ checkedProgress }) },
+                        )
+                    }
                 }
             }
         }
@@ -530,6 +562,8 @@ internal fun QuickMenuButton(vm: TerminalViewModel, state: QuickMenuState, cover
 private fun RingOverlay(
     state: QuickMenuState,
     ring: Ring,
+    /** How far the ring has come in: 0 closed, 1 open. */
+    appear: Animatable<Float, AnimationVector1D>,
     onTap: (Offset) -> Unit,
     onSection: (Int) -> Unit,
     onSlot: (Int) -> Unit,
@@ -537,8 +571,6 @@ private fun RingOverlay(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val density = LocalDensity.current
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(160)) }
     val onTapNow by rememberUpdatedState(onTap)
     val ringNow by rememberUpdatedState(ring)
     val gap = with(density) { GAP.toPx() }
