@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.manifestActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,18 +14,8 @@ import org.junit.Test
  * and all.
  */
 class PagesManifestTest {
-    private val manifest = sourceFile("src/main/AndroidManifest.xml").readText()
-
-    /** The attributes of the `<activity>` element named [name], as GuiWindowsManifestTest reads them. */
-    private fun activity(name: String): String {
-        val start = manifest.indexOf("android:name=\"$name\"")
-            .also { assertTrue("no activity $name", it >= 0) }
-        val end = listOf("/>", "</activity>").map { manifest.indexOf(it, start) }.filter { it >= 0 }.min()
-        return manifest.substring(manifest.lastIndexOf("<activity", start), end)
-    }
-
-    private val home = activity(".MainActivity")
-    private val pages = activity(".ui.PagesActivity")
+    private val home = manifestActivity(".MainActivity")
+    private val pages = manifestActivity(".ui.PagesActivity")
 
     @Test
     fun aTaskOfItsOwnInRecents() {

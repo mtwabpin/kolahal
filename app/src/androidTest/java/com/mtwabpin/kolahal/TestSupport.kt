@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -15,6 +16,8 @@ import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -32,6 +35,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
@@ -51,8 +56,8 @@ import java.security.MessageDigest
 
 /*
  * What many device tests need, written once: waiting for something to happen or not, the shell,
- * usage access, the keyboard, pictures that need no fetch, a terminal with no screen, and command
- * lines run as typed. The rules are in TestRules.kt.
+ * usage access, the keyboard, pictures that need no fetch, a terminal with no screen, command lines
+ * run as typed, the window in front and the app's tasks. The rules are in TestRules.kt.
  */
 
 /**
@@ -115,6 +120,12 @@ fun ComposeTestRule.waitFor(what: String, ms: Long = 5_000, check: () -> Boolean
         if (!check()) throw AssertionError(what, e)
     }
 }
+
+/** A node whose tap says [label] to a screen reader: its click action's label. */
+fun hasClickLabel(label: String?): SemanticsMatcher =
+    SemanticsMatcher("click label \"$label\"") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.let { click -> click.label == label } == true
+    }
 
 /** Waits up to [ms] for a node [matcher] matches ([waitFor]). */
 fun ComposeTestRule.waitForNode(matcher: SemanticsMatcher, ms: Long = 5_000) =
@@ -409,3 +420,25 @@ fun homeOrder(vararg ids: String) {
     com.mtwabpin.kolahal.data.Config.get(InstrumentationRegistry.getInstrumentation().targetContext)
         .set(com.mtwabpin.kolahal.data.Keys.HOME_PAGES, ids.joinToString(","))
 }
+
+/** The resumed activity of class [type] that [where] picks now, or null when there is none. */
+fun <T : Activity> resumedNow(type: Class<T>, where: (T) -> Boolean = { true }): T? {
+    var found: T? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+            .filterIsInstance(type).firstOrNull(where)
+    }
+    return found
+}
+
+/** The resumed activity of class [type] that [where] picks, once there is one ([resumedNow]). */
+fun <T : Activity> resumed(type: Class<T>, where: (T) -> Boolean = { true }): T =
+    waitForValue("${type.simpleName} in front") { resumedNow(type, where) }
+
+/** The app's tasks whose first activity is [activity]. */
+fun tasksOf(activity: Class<*>): List<ActivityManager.AppTask> =
+    InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ActivityManager::class.java).appTasks
+        .filter { runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false) }
+
+/** Closes the app's tasks whose first activity is [activity], with their cards in Recents. */
+fun closeTasksOf(activity: Class<*>) = tasksOf(activity).forEach { runCatching { it.finishAndRemoveTask() } }

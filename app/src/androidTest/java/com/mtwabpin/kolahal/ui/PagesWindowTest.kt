@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:49]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.app.Application
 import android.appwidget.AppWidgetHostView
 import android.content.Intent
@@ -17,14 +16,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.resumed
+import com.mtwabpin.kolahal.resumedNow
+import com.mtwabpin.kolahal.tasksOf
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
@@ -66,24 +66,6 @@ class PagesWindowTest {
 
     @Before
     fun setUp() = notFirstStart(context)
-
-    /** The tasks whose first activity is [activity]. */
-    private fun tasksOf(activity: Class<*>) = context.getSystemService(ActivityManager::class.java).appTasks.filter {
-        runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
-    }
-
-    /** The resumed activity of class [type] now, if there is one. */
-    private fun <T : Activity> resumedNow(type: Class<T>): T? {
-        var found: T? = null
-        instrumentation.runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance(type).firstOrNull()
-        }
-        return found
-    }
-
-    /** The resumed activity of class [type], once there is one. */
-    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") { resumedNow(type) }
 
     /** Home, as Android shows it, with its view model, for [block]. */
     private fun home(block: (ActivityScenario<MainActivity>, TerminalViewModel, homeTask: Int) -> Unit) =

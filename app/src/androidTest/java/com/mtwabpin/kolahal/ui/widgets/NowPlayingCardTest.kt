@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 17:06]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.control.LastPlayer
 import com.mtwabpin.kolahal.control.NowPlaying
+import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.terminal.AgendaRead
 import com.mtwabpin.kolahal.terminal.OwnFeed
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
@@ -160,12 +161,6 @@ class NowPlayingCardTest {
     private val inCard =
         hasAnyAncestor(hasTestTag("widget:${WidgetSource.builtin(WidgetSource.MEDIA)}"))
     private val seekBar = inCard and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
-
-    private fun hasClickLabel(label: String) =
-        SemanticsMatcher("click label \"$label\"") {
-            it.config.getOrNull(SemanticsActions.OnClick)
-                ?.let { click -> click.label == label } == true
-        }
 
     private fun says(state: String) =
         SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)

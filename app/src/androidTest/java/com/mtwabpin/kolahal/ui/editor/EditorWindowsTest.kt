@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
@@ -21,8 +20,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
@@ -32,8 +29,10 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.tasksOf
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.ScriptEditorViewModel
@@ -102,14 +101,6 @@ class EditorWindowsTest {
         Shaders.userNames.filter { it.startsWith(PREFIX) }.forEach { Shaders.remove(context, it) }
     }
 
-    private val tasks: List<ActivityManager.AppTask>
-        get() = context.getSystemService(ActivityManager::class.java).appTasks
-
-    /** The tasks whose first activity is [activity]. */
-    private fun tasksOf(activity: Class<*>) = tasks.filter {
-        runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
-    }
-
     /** What the card of [task] in Recents says. */
     private fun label(task: ActivityManager.AppTask): String? =
         runCatching { task.taskInfo?.taskDescription?.label?.toString() }.getOrNull()
@@ -118,17 +109,6 @@ class EditorWindowsTest {
     private fun closeWindows() = listOf(ScriptEditorActivity::class.java, ShaderEditorActivity::class.java).forEach { a ->
         tasksOf(a).forEach { runCatching { it.finishAndRemoveTask() } }
     }
-
-    /** The resumed activity of class [type] that [where] picks, once there is one. */
-    private fun <T : Activity> resumed(type: Class<T>, where: (T) -> Boolean = { true }): T =
-        waitForValue("${type.simpleName} in front") {
-            var found: T? = null
-            instrumentation.runOnMainSync {
-                found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                    .filterIsInstance(type).firstOrNull(where)
-            }
-            found
-        }
 
     /** The editor window of script [id], in front. */
     private fun scriptWindow(id: Long) = resumed(ScriptEditorActivity::class.java) { it.intent?.data == ScriptEditorActivity.address(id) }

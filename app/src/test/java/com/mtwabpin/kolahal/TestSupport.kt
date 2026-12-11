@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository.Pending
+import org.junit.Assert.assertTrue
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
@@ -18,6 +19,18 @@ import kotlin.reflect.KMutableProperty0
 fun sourceFile(path: String): File =
     listOf(File(path), File("app", path)).firstOrNull { it.exists() }
         ?: error("$path isn't here or under app/")
+
+/**
+ * The attributes of the manifest's `<activity>` element named [name] (".MainActivity"): up to the
+ * first `/>` or `</activity>` after its name, which is the end of the element or of its first child.
+ */
+fun manifestActivity(name: String): String {
+    val manifest = sourceFile("src/main/AndroidManifest.xml").readText()
+    val start = manifest.indexOf("android:name=\"$name\"")
+        .also { assertTrue("no activity $name", it >= 0) }
+    val end = listOf("/>", "</activity>").map { manifest.indexOf(it, start) }.filter { it >= 0 }.min()
+    return manifest.substring(manifest.lastIndexOf("<activity", start), end)
+}
 
 /** A line in the log, what a test doesn't set left plain. */
 fun logEntry(

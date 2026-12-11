@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -234,10 +234,6 @@ class PagesWindowClosed : ExternalResource() {
 
 /** Finishes the pages' window's task, if there is one, and waits until the window is gone. */
 fun closePagesWindow() {
-    val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val pages = com.mtwabpin.kolahal.ui.PagesActivity::class.java.name
-    context.getSystemService(android.app.ActivityManager::class.java).appTasks
-        .filter { runCatching { it.taskInfo?.baseIntent?.component?.className == pages }.getOrDefault(false) }
-        .forEach { runCatching { it.finishAndRemoveTask() } }
+    closeTasksOf(com.mtwabpin.kolahal.ui.PagesActivity::class.java)
     waitUntil("the pages' window is closed") { com.mtwabpin.kolahal.ui.PagesActivity.alive == 0 }
 }

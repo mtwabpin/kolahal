@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:34]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -57,6 +57,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.WidgetsStart
+import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -127,9 +128,6 @@ class WidgetsScreenTest {
         compose.setContent { WidgetsScreen(vm, onSettings = onSettings, onReAdd = onReAdd) }
         return vm
     }
-
-    private fun hasClickLabel(label: String) =
-        SemanticsMatcher("click label \"$label\"") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private fun card(label: String) = compose.onNode(hasClickLabel("change $label"))
 

@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:58]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.manifestActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,18 +15,8 @@ import org.junit.Test
  * resizable, for split screen; and the same changes handled as home, where the editors were before.
  */
 class EditorWindowsManifestTest {
-    private val manifest = sourceFile("src/main/AndroidManifest.xml").readText()
-
-    /** The attributes of the `<activity>` element named [name], up to its end. */
-    private fun activity(name: String): String {
-        val start = manifest.indexOf("android:name=\"$name\"")
-            .also { assertTrue("no activity $name", it >= 0) }
-        val end = listOf("/>", "</activity>").map { manifest.indexOf(it, start) }.filter { it >= 0 }.min()
-        return manifest.substring(manifest.lastIndexOf("<activity", start), end)
-    }
-
-    private val home = activity(".MainActivity")
-    private val editors = listOf(".ui.editor.ScriptEditorActivity", ".ui.editor.ShaderEditorActivity").map(::activity)
+    private val home = manifestActivity(".MainActivity")
+    private val editors = listOf(".ui.editor.ScriptEditorActivity", ".ui.editor.ShaderEditorActivity").map(::manifestActivity)
 
     /** One task per address, each with a card in Recents, in an affinity of their own. */
     @Test
@@ -36,7 +26,7 @@ class EditorWindowsManifestTest {
             assertFalse(it, "excludeFromRecents" in it || "clearTaskOnLaunch" in it || "noHistory" in it || "launchMode=" in it)
             Regex("""android:taskAffinity="([^"]+)"""").find(it)!!.groupValues[1]
         }
-        val others = listOf(home, activity(".ui.TextEditorActivity")).map { Regex("""android:taskAffinity="([^"]+)"""").find(it)?.groupValues?.get(1) }
+        val others = listOf(home, manifestActivity(".ui.TextEditorActivity")).map { Regex("""android:taskAffinity="([^"]+)"""").find(it)?.groupValues?.get(1) }
         assertEquals(affinities, affinities.distinct())
         assertTrue(affinities.none { it in others })
     }

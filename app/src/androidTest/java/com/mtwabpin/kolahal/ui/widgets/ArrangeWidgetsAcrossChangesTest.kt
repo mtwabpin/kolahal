@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -21,11 +21,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.PagesActivity
-import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -195,16 +195,6 @@ class ArrangeWidgetsAcrossChangesTest {
             assertEquals(Screen.SETTINGS, model.screen.value)
             assertEquals(null, model.settingsCategory.value)
         }
-    }
-
-    /** The resumed activity of class [type], once there is one. */
-    private fun <T : android.app.Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
-        var found: T? = null
-        instrumentation.runOnMainSync {
-            found = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance(type).firstOrNull()
-        }
-        found
     }
 
     /**

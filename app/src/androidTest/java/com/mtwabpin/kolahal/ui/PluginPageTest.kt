@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import android.app.Activity
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,8 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
@@ -25,6 +22,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -34,7 +32,6 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
-import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -106,15 +103,9 @@ class PluginPageTest {
         return scripts.create(name, ScriptLang.LUA, code).also { made += it.id }
     }
 
-    /** The resumed activity of class [type], once there is one. */
-    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
-        var found: T? = null
-        instrumentation.runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance(type).firstOrNull()
-        }
-        found
-    }
+    /** Whether a line in the log since the test began holds [text]. */
+    private fun logged(text: String) =
+        LogRepository.get(context).recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
 
     /** Home, as Android shows it, with its view model, for [block]. */
     private fun home(block: (TerminalViewModel) -> Unit) =
@@ -163,8 +154,6 @@ class PluginPageTest {
             "pptyped",
             "-- @command\n-- @page\nif not page.show{ title = 'Typed', cards = { { kind = 'stat', value = 1 } } } then log('pptyped: ' .. (args[1] or 'bare')) end",
         )
-        val logs = LogRepository.get(context)
-        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
         home { vm ->
             vm.runCommand("pptyped")
             waitUntil("the plugin writes to the log", 30_000) { logged("pptyped: bare") }
@@ -210,8 +199,6 @@ class PluginPageTest {
             "-- @command\n-- @page\nif not page.show{ title = 'Off', cards = { { kind = 'stat', value = 1 } } } then log('ppoff: no page') end",
         )
         scripts.setPart(s.id, PluginParts.PAGE, false)
-        val logs = LogRepository.get(context)
-        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
         home { vm ->
             vm.runCommand("gui ppoff")
             waitUntil("gui says there is no such screen") { logged("No GUI screen called ppoff") }
@@ -243,8 +230,6 @@ class PluginPageTest {
             "ppsent",
             "-- @command\n-- @page\nif not page.show{ title = 'Sent', cards = { { kind = 'stat', value = 1 } } } then log('ppsent: no page') end",
         )
-        val logs = LogRepository.get(context)
-        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
         home { vm ->
             // As launcher.run queues it: a run started from the prompt, marked as sent by a plugin.
             runBlocking {

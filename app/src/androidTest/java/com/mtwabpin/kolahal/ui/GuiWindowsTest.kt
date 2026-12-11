@@ -1,17 +1,13 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import android.app.Activity
-import android.app.ActivityManager
 import android.content.Intent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
@@ -21,6 +17,8 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.resumed
+import com.mtwabpin.kolahal.tasksOf
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.terminal.Screen
@@ -79,30 +77,12 @@ class GuiWindowsTest {
         notes.all().filter { MARK in it.text }.forEach { notes.remove(it.id) }
     }
 
-    private val tasks: List<ActivityManager.AppTask>
-        get() = context.getSystemService(ActivityManager::class.java).appTasks
-
-    /** The tasks whose first activity is [activity]. */
-    private fun tasksOf(activity: Class<*>) = tasks.filter {
-        runCatching { it.taskInfo?.baseIntent?.component?.className == activity.name }.getOrDefault(false)
-    }
-
     /** Closes every window of its own a test left open, with its card in Recents, the pages' window too. */
     private fun closeWindows() {
         GuiWindow.entries.forEach { w ->
             tasksOf(GuiWindows.activity(w)).forEach { runCatching { it.finishAndRemoveTask() } }
         }
         com.mtwabpin.kolahal.closePagesWindow()
-    }
-
-    /** The resumed activity of class [type], once there is one. */
-    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
-        var found: T? = null
-        instrumentation.runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance(type).firstOrNull()
-        }
-        found
     }
 
     /** Home, as Android shows it, with its view model, for [block]. */

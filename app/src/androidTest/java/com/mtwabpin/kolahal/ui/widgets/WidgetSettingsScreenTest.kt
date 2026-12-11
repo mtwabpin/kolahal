@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:47]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,8 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -46,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
+import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.terminal.Screen
@@ -139,9 +138,6 @@ class WidgetSettingsScreenTest {
         }
         return vm
     }
-
-    private fun hasClickLabel(label: String) =
-        SemanticsMatcher("click label \"$label\"") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     /** Chooses the widget the screen calls [name], as a tap on its card does, and opens its settings page. */
     private fun open(vm: TerminalViewModel, name: String) {

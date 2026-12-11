@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.autofill.ContentDataType
@@ -14,16 +13,15 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
+import com.mtwabpin.kolahal.closeTasksOf
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
-import com.mtwabpin.kolahal.waitForValue
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,19 +59,7 @@ class NoAutofillWindowsTest {
     @After
     fun tearDown() = closeNotes()
 
-    private fun closeNotes() = context.getSystemService(ActivityManager::class.java).appTasks
-        .filter { runCatching { it.taskInfo?.baseIntent?.component?.className == NotesActivity::class.java.name }.getOrDefault(false) }
-        .forEach { runCatching { it.finishAndRemoveTask() } }
-
-    /** The resumed activity of class [type], once there is one. */
-    private fun <T : Activity> resumed(type: Class<T>): T = waitForValue("${type.simpleName} in front") {
-        var found: T? = null
-        instrumentation.runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance(type).firstOrNull()
-        }
-        found
-    }
+    private fun closeNotes() = closeTasksOf(NotesActivity::class.java)
 
     /** [activity]'s window and what it holds: the window says none of it is for autofill. */
     private fun assertExcluded(activity: Activity) {

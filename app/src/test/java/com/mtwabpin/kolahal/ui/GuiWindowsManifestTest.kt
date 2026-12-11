@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import com.mtwabpin.kolahal.manifestActivity
 import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import org.junit.Assert.assertEquals
@@ -17,22 +18,11 @@ import org.junit.Test
 class GuiWindowsManifestTest {
     private val manifest = sourceFile("src/main/AndroidManifest.xml").readText()
 
-    /**
-     * The attributes of the `<activity>` element named [name]: up to the first `/>` or `</activity>`
-     * after its name, which is the end of the element or of its first child.
-     */
-    private fun activity(name: String): String {
-        val start = manifest.indexOf("android:name=\"$name\"")
-            .also { assertTrue("no activity $name", it >= 0) }
-        val end = listOf("/>", "</activity>").map { manifest.indexOf(it, start) }.filter { it >= 0 }.min()
-        return manifest.substring(manifest.lastIndexOf("<activity", start), end)
-    }
-
-    private val home = activity(".MainActivity")
+    private val home = manifestActivity(".MainActivity")
 
     /** Each window's activity, as the manifest names it, from the class [GuiWindows] opens. */
     private val windows = GuiWindow.entries.associateWith {
-        activity(GuiWindows.activity(it).name.removePrefix("com.mtwabpin.kolahal"))
+        manifestActivity(GuiWindows.activity(it).name.removePrefix("com.mtwabpin.kolahal"))
     }
 
     @Test

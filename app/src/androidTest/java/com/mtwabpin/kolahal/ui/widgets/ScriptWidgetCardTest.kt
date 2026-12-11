@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-11 Fri 23:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
@@ -222,12 +223,6 @@ class ScriptWidgetCardTest {
     private val hasWords = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
     private val hasDescription =
         SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
-
-    private fun hasClickLabel(label: String?) =
-        SemanticsMatcher("click label \"$label\"") {
-            it.config.getOrNull(SemanticsActions.OnClick)
-                ?.let { click -> click.label == label } == true
-        }
 
     /** Every text [name]'s card draws, each as its own. */
     private fun texts(name: String): List<String> =
