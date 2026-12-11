@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.animation.ValueAnimator
 import android.view.View
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -14,11 +16,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -239,6 +243,64 @@ internal fun Modifier.gridPlace(column: Int, span: Int, topDp: Int): Modifier =
 internal fun Modifier.gridPlace(w: PlacedWidget): Modifier = gridPlace(w.column, w.span, w.topDp)
 
 /**
+ * The widgets that just left a page's [shown] widgets because they are gone ([all] has them no more:
+ * removed, not moved to another page), kept for a moment so the grid draws them fading out where they
+ * were ([leaving]). A widget that comes back is no longer leaving. [rememberLeaving] keeps them.
+ */
+internal class LeavingWidgets {
+    /** The page's widgets as last seen. */
+    var last: List<PlacedWidget>? = null
+
+    /** The widgets fading out, each drawn where it was until [gone] says it has faded. */
+    val fading = mutableStateListOf<PlacedWidget>()
+
+    /** [w] has faded out: the grid draws it no more. */
+    fun gone(w: PlacedWidget) {
+        fading.remove(w)
+    }
+}
+
+/**
+ * The widgets leaving the page at [location] ([LeavingWidgets]), from its widgets [shown] now and every
+ * widget placed now ([all]). Another page starts with none leaving. With Android's animations off,
+ * a widget removed is gone at once.
+ */
+@Composable
+internal fun rememberLeaving(location: String, shown: List<PlacedWidget>, all: List<PlacedWidget>): LeavingWidgets {
+    val leaving = remember(location) { LeavingWidgets() }
+    remember(leaving, shown) {
+        val before = leaving.last
+        leaving.last = shown
+        leaving.fading.removeAll { f -> shown.any { it.key == f.key } }
+        if (before != null && ValueAnimator.areAnimatorsEnabled()) before
+            .filter { b -> shown.none { it.key == b.key } && all.none { it.key == b.key } && leaving.fading.none { it.key == b.key } }
+            .forEach { leaving.fading.add(it) }
+    }
+    return leaving
+}
+
+/**
+ * A widget that was removed, fading out where it was and shrinking a little, in the theme's fast
+ * effects motion; then [onGone].
+ */
+@Composable
+internal fun Modifier.leaving(onGone: () -> Unit): Modifier {
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val shown = remember { Animatable(1f) }
+    val gone by rememberUpdatedState(onGone)
+    LaunchedEffect(Unit) {
+        shown.animateTo(0f, spec)
+        gone()
+    }
+    return graphicsLayer {
+        alpha = shown.value
+        val scale = 0.9f + 0.1f * shown.value
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
  * Lays out widgets where they are placed ([gridPlace]): each child at its column and top, as wide as
  * its columns, as tall as it is. Widgets keep [gap] between them, so a column is a twelfth of the
  * width and the gap ([WidgetDrag]).
@@ -451,6 +513,7 @@ private fun WidgetPanelContent(
                 widgets.measuredPageHeightDp = with(density) { it.height.toDp().value.toInt() } - 2 * 4
             },
     ) {
+        val leaving = rememberLeaving(location, panel, widgets.widgets.value)
         if (panel.size == 0) {
             if (!backdrop) EmptyWidgetsPage(onAdd, onRemove = onRemove)
             return@Column
@@ -470,8 +533,10 @@ private fun WidgetPanelContent(
                         widgets.measuredPageDp = with(density) { it.width.toDp().value.toInt() }
                     },
             ) {
-                panel.forEach { w ->
+                // A widget removed while the page is in view (`widget rm`) fades out where it was.
+                (panel + leaving.fading).forEach { w ->
                     key(w.key) {
+                        val going = w !in panel
                         // A long-press opens the Widgets screen with this widget chosen, or its menu where it has one.
                         val arrange =
                             remember(w.key) { { widgets.choose(w.key); widgets.openingFromHome(); vm.openScreen(Screen.WIDGETS) } }
@@ -483,7 +548,7 @@ private fun WidgetPanelContent(
                             )
                         }
                         // Give the grid exactly one child per widget, whatever HostedWidget shows.
-                        Box(Modifier.gridPlace(w)) {
+                        Box(Modifier.gridPlace(w).then(if (going) Modifier.leaving { leaving.gone(w) } else Modifier)) {
                             OnScreenCard {
                                 // A script's widget is a card that Kolahal draws. Its taps go to the view model.
                                 if (w.source != null) SourceWidget(

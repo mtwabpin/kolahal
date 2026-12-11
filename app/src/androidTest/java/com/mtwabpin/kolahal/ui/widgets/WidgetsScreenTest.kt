@@ -1333,4 +1333,23 @@ class WidgetsScreenTest {
         assertTrue("it ends higher: $up, from $down", up < down - 8.dp)
         assertTrue("on its way: $during, between $down and $up", during > up + 4.dp && during <= down)
     }
+
+    /** A widget removed, with Android's animations on, fades out where it was for a moment, then it is gone. */
+    @Test
+    fun aRemovedWidgetFadesOut() = withAnimations {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        choose(label)
+        compose.onNodeWithTag(TOOLBAR_REMOVE_TAG).performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        assertNull(t.get(w.key))
+        card(label).assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        card(label).assertDoesNotExist()
+    }
 }

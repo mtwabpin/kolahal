@@ -145,7 +145,7 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  * - After a handle drag, [onArranged] gets the widgets as they were before, for Undo ([ArrangeUndo]).
  * - A widget that moves (Close gaps, Undo, Move up, one pushed by another's handle or by a held one)
  *   slides from where it was to its new place, across columns too ([moving]). The one whose handle is
- *   held keeps its place under the finger.
+ *   held keeps its place under the finger. One removed fades out where it was ([leaving]).
  * - It is laid out at home's size and may be drawn smaller ([scale], [ArrangeFrame]): a touch is read
  *   where it shows, and a handle keeps a touch target 48 dp wide on the screen. Before home has laid
  *   the page out, a widget lands down to [footDp]. While one is held, the column guides go [guideBelow]
@@ -290,6 +290,8 @@ internal fun ArrangedPage(
     val corners = rememberCardCorners()
     // The cards that are one shape (Shape in a square box), by key, as each card tells: their outline keeps 28 dp.
     val oneShape = remember { mutableStateMapOf<String, Boolean>() }
+    // A widget removed here fades out where it was.
+    val leaving = rememberLeaving(location, panel, all)
     Box(
         Modifier
             .fillMaxWidth()
@@ -405,10 +407,12 @@ internal fun ArrangedPage(
         ) {
             // Room above and below it, for its outline and handles.
             val room = with(density) { 8.dp.toPx() }
-            panel.forEach { w ->
+            (panel + leaving.fading).forEach { w ->
                 // The held widget is drawn by the screen, above the pager, while it is held.
                 if (dragged?.key == w.key) return@forEach
                 key(w.key) {
+                    // Removed: it fades out where it was.
+                    val going = w !in panel
                     // The others show where they would go if the held widget were let go now.
                     val at = preview?.get(w.key) ?: w
                     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -420,7 +424,7 @@ internal fun ArrangedPage(
                     // under the finger. The page alone scrolls, not by asking to bring the card into
                     // view: that request reaches the pager too, which then turns a page (Compose's pager
                     // lines a page up with its start, and the frame has pages beside it).
-                    if (selected == w.key && dragged == null && resizing == null) LaunchedEffect(
+                    if (!going && selected == w.key && dragged == null && resizing == null) LaunchedEffect(
                         w.column,
                         w.topDp,
                         w.span,
@@ -447,7 +451,8 @@ internal fun ArrangedPage(
                             .onPlaced { placed = it }
                             // The one whose handle is held stays put under the finger, also in a right-to-left
                             // layout, where a wider widget's left side moves.
-                            .then(if (resizing == w.key) Modifier else Modifier.moving()),
+                            .then(if (resizing == w.key) Modifier else Modifier.moving())
+                            .then(if (going) Modifier.leaving { leaving.gone(w) } else Modifier),
                         w = w,
                         label = labelOf(w),
                         selected = selected == w.key,
@@ -466,7 +471,7 @@ internal fun ArrangedPage(
                             movesOf(w),
                             editOf(w)
                         ) { onRemove(w) },
-                        onSelect = { onSelect(w.key) },
+                        onSelect = { if (!going) onSelect(w.key) },
                     )
                 }
             }
