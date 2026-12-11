@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -212,7 +212,8 @@ sealed interface WidgetSpec {
      * One row of [Rows]. With [done] (true or false) the row has a checkbox, ticked or not, for a todo
      * or a habit. With null it has none. With a [range], the row has a bar from its low to its high,
      * on one scale with the other rows' bars. [image] is a picture's https link, drawn small at the
-     * row's start on a large card (RowPicture); home fetches it.
+     * row's start on a large card (RowPicture); home fetches it. [app] is an app's package name, whose
+     * icon is drawn in the picture's place where the row has no [image].
      */
     data class Row(
         val title: String,
@@ -226,7 +227,12 @@ sealed interface WidgetSpec {
         val image: String? = null,
         /** The row's menu ([WidgetBase.menu]): a long-press on the row shows it. */
         val menu: List<WidgetTap> = emptyList(),
-    )
+        /** An app's package name: its icon at the row's start, in a picture's place ([image]). */
+        val app: String? = null,
+    ) {
+        /** Whether the row has a picture at its start on a large card: its [image], or its [app]'s icon. */
+        val hasPicture: Boolean get() = image != null || app != null
+    }
 
     /**
      * A row's range: from [low] to [high], such as a day's lowest and highest temperature. [value]

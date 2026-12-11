@@ -112,7 +112,8 @@ Built, and not in the design:
   agenda's event (taken and not kept). In 0.5.22: =badge= and =footer= on every kind (=badge= not on
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
   stages and a versus side's =detail=. In 0.5.28: a chart's =marks=, =goal= and =series=, a list row's =image= and the list's =avatars=. In 0.5.38: a chart's =empty= words, in its plot's place while it has nothing to draw, and a name
-  and words for each point (=labels= one for each, =texts=). =icon= takes a name from 63 line icons
+  and words for each point (=labels= one for each, =texts=);
+  a list row's =app=, a package name whose icon takes a picture's place, loaded as Usage loads an app's ([[src:ui/usage/UsageCharts.kt::internal fun installedIcon][installedIcon]]); an app that isn't there has a picture's stand-in. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
 - *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -12,12 +13,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,12 +32,16 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
+import com.mtwabpin.kolahal.ui.usage.installedIcon
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.text.BreakIterator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * The pictures of a list's rows ([WidgetSpec.Row.image]): which rows draw one, at what size, and
- * what stands in while it loads. Pure, so JVM tests cover it; [RowPicture] draws one.
+ * The pictures of a list's rows ([WidgetSpec.Row.image], or the icon of a row's
+ * [WidgetSpec.Row.app]): which rows draw one, at what size, and what stands in while it loads. Pure,
+ * so JVM tests cover it; [RowPicture] draws one.
  * - Only a large card has them. A small (1×1) or a wide card shows its lead, or rows too low for one.
  * - Plain and Tonal: at the row's start, in the icon's place ([plainDp]). Split: in the rank chip's
  *   place, [SPLIT_DP]. Shape: in the rank's small shape, at its size. Bold: its large first row
@@ -93,9 +102,10 @@ internal object RowPictures {
     /** The shape of a picture in Plain, Tonal, Split and Bold: round with [avatars], else a rounded square. */
     fun shape(avatars: Boolean): Shape = if (avatars) CircleShape else RoundedCornerShape(CORNER_DP.dp)
 
-    /** The test tags of a row's picture, and of what stands in for it. */
+    /** The test tags of a row's picture, of what stands in for it, and of an app's icon. */
     const val TAG = "row-picture"
     const val STAND_IN_TAG = "row-picture-stand-in"
+    const val APP_TAG = "row-app-icon"
 }
 
 /**
@@ -112,6 +122,8 @@ internal object RowPictures {
  * While it loads, or when it can't: the row's icon, else the title's first letter
  * ([RowPictures.letter]), in [role] on its container, in the same shape. Never a spinner or a hole.
  *
+ * A row with an `app` and no `image` has that app's icon there instead ([RowAppIcon]).
+ *
  * It is no item for a screen reader: the row's words say what the row is.
  */
 @Composable
@@ -122,7 +134,11 @@ internal fun RowPicture(
     role: Color,
     modifier: Modifier = Modifier
 ) {
-    val url = row.image ?: return
+    val url = row.image
+    if (url == null) {
+        row.app?.let { RowAppIcon(row, it, side, shape, role, modifier) }
+        return
+    }
     val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
     val size = WidgetWords.pictureSize(px, px)
     val state = rememberWebImage(
@@ -134,6 +150,23 @@ internal fun RowPicture(
         script = LocalPictureScript.current
     )
     val picture = state?.getOrNull()
+    RowPictureBox(row, side, shape, role, picture, modifier)
+}
+
+/**
+ * A row's picture [picture] in its container, [side] across and cut to [shape]; without one, what
+ * stands in: the row's icon, else the title's first letter ([RowPictures.letter]), in the row's
+ * color or [role] on that color's container.
+ */
+@Composable
+private fun RowPictureBox(
+    row: WidgetSpec.Row,
+    side: Dp,
+    shape: Shape,
+    role: Color,
+    picture: ImageBitmap?,
+    modifier: Modifier = Modifier
+) {
     val color = row.color?.let { colorOf(it) } ?: role
     Box(
         modifier
@@ -161,5 +194,45 @@ internal fun RowPicture(
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** What loading a row's app icon gave: its [icon], or null for an app that isn't there ([RowAppIcon]). */
+private class AppIconLoad(val icon: ImageBitmap?)
+
+/** The app icons rows drew last, by package and size: a card drawn again shows them at once. */
+private val rowAppIcons = LruCache<String, ImageBitmap>(64)
+
+/**
+ * The icon of the app [pkg], a row's `app`, [side] across, as Usage draws an app's
+ * ([installedIcon]): the app list's icon, with the badge of a work or private space app, the
+ * personal one's where several profiles have it. It is the app's own shape, uncut and on no
+ * container. An empty space of its size while it loads, off the main thread. An app that isn't
+ * installed, or that Kolahal can't see (one of a locked private space), has no icon: the row's
+ * picture stands in for it ([RowPictureBox]), as for a picture that can't load.
+ */
+@Composable
+private fun RowAppIcon(row: WidgetSpec.Row, pkg: String, side: Dp, shape: Shape, role: Color, modifier: Modifier) {
+    val context = LocalContext.current
+    val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
+    val key = "$pkg@$px"
+    val load by produceState(rowAppIcons.get(key)?.let { AppIconLoad(it) }, key) {
+        if (value == null) value = withContext(Dispatchers.IO) {
+            AppIconLoad(installedIcon(context.applicationContext, pkg, px)?.also { rowAppIcons.put(key, it) })
+        }
+    }
+    val icon = load?.icon
+    when {
+        icon != null -> Image(
+            icon,
+            contentDescription = null,
+            modifier = modifier
+                .size(side)
+                .testTag(RowPictures.APP_TAG)
+                .clearAndSetSemantics {},
+        )
+
+        load != null -> RowPictureBox(row, side, shape, role, null, modifier)
+        else -> Box(modifier.size(side).clearAndSetSemantics {})
     }
 }

@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeSeen
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.ScriptMeta
 import java.time.LocalDate
 
 /**
@@ -49,6 +50,9 @@ object WidgetParser {
     private const val MAX_ICON_NAME = 24
     const val MAX_TEXT = 500
     const val MAX_CAPTION = 60
+
+    /** A row's `app`: the longest package name Android installs. */
+    const val MAX_PACKAGE = 255
     const val MAX_TAP_LABEL = 24
     const val MAX_ARGS = 200
 
@@ -563,7 +567,9 @@ object WidgetParser {
 
     /**
      * A list's rows: its first [keep]. A row's `image` is a picture's link, as an `image` card's is
-     * ([Table.picture]), but it may be left out. The list's `avatars` makes the pictures round.
+     * ([Table.picture]), but it may be left out. The list's `avatars` makes the pictures round. A
+     * row's `app` is a package name as Android writes it ([ScriptMeta.PACKAGE]), [MAX_PACKAGE] at
+     * most: anything else is an error, never a cut.
      */
     private fun rows(t: Table, base: WidgetBase, keep: Int): WidgetSpec.Rows {
         if (!t.has("items")) t.fail("items is needed: a list of rows, each { ${ROW.joinToString()} }")
@@ -582,6 +588,9 @@ object WidgetParser {
                     range = r.table("range", "{ ${RANGE.joinToString()} }", RANGE)?.let(::range),
                     image = r.pictureOrNull("image"),
                     menu = r.menu(),
+                    app = r.text("app", MAX_PACKAGE)?.also {
+                        if (!ScriptMeta.PACKAGE.matches(it)) r.fail("app \"$it\" is no package name: words of letters, digits and _ joined by dots, such as com.example.chat")
+                    },
                 )
             },
             empty = t.label("empty", MAX_LABEL),

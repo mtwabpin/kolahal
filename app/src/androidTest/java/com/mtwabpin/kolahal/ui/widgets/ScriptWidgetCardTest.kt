@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -998,6 +998,30 @@ class ScriptWidgetCardTest {
         drawsPictures(round, 3)
         compose.waitForIdle()
         drawsMore(round, square)
+    }
+
+    /**
+     * A row's app has that app's icon in the picture's place, as Usage draws an app; an app that
+     * isn't installed has a picture's stand-in. The icon is no item: the card says the rows' words.
+     */
+    @Test
+    fun aRowsAppDrawsItsIcon() {
+        val apps = kept(
+            "apps", WidgetSpec.Rows(
+                WidgetBase(title = "Apps"),
+                listOf(
+                    WidgetSpec.Row("Kolahal", trailing = "1h 12m", app = context.packageName),
+                    WidgetSpec.Row("Gone", trailing = "48m", app = "org.example.notinstalled"),
+                    WidgetSpec.Row("Plain", trailing = "14m"),
+                ),
+            )
+        )
+        showCards(Triple(apps, WidgetLook.PLAIN, tall), inView = true)
+        compose.waitFor(
+            "apps' card doesn't draw one app icon and one stand-in: " +
+                    "${counted(apps, RowPictures.APP_TAG)} and ${counted(apps, RowPictures.STAND_IN_TAG)}"
+        ) { counted(apps, RowPictures.APP_TAG) == 1 && counted(apps, RowPictures.STAND_IN_TAG) == 1 }
+        says(apps, "Apps: Kolahal, 1h 12m, Gone, 48m, Plain, 14m")
     }
 
     /** Out of view, nothing is fetched: a picture not yet in memory has its stand-in. */

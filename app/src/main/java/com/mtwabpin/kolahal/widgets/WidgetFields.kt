@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -236,6 +236,7 @@ object WidgetFields {
             f("done", always = true) { it.done },
             f("range", "drawn as a bar", inner = RANGE, many = false) { it.range },
             f("image", "an https link to a small picture at the row's start, on a large card") { it.image },
+            f("app", "an app's package name: its icon in the picture's place, where there is no image") { it.app },
             f("menu", "the row's actions, as the card's menu") { it.menu },
         )
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -686,6 +686,42 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.Row("Lee", detail = "3 min · mobile", trailing = "Mon", image = "https://example.com/people/lee.jpg"),
                 ),
                 avatars = true,
+            )
+        },
+        Widget(
+            "list-apps", WidgetKind.LIST, WidgetSize.S4X2, "List",
+            lua = """
+            widget.show{
+              kind = "list",
+              title = "Screen time",
+              items = {
+                { title = "Settings", trailing = "1h 12m", app = "com.android.settings" },
+                { title = "Files", trailing = "48m", app = "com.android.documentsui" },
+                { title = "Phone", trailing = "14m", app = "com.android.dialer" },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "list",
+              title: "Screen time",
+              items: [
+                { title: "Settings", trailing: "1h 12m", app: "com.android.settings" },
+                { title: "Files", trailing: "48m", app: "com.android.documentsui" },
+                { title: "Phone", trailing: "14m", app: "com.android.dialer" },
+              ],
+            });
+            """,
+            of = "list", variant = "With apps",
+        ) { _, _ ->
+            // Each row has its app's icon where a picture goes; an app the phone lacks, its first letter.
+            WidgetSpec.Rows(
+                WidgetBase(title = "Screen time"),
+                listOf(
+                    WidgetSpec.Row("Settings", trailing = "1h 12m", app = "com.android.settings"),
+                    WidgetSpec.Row("Files", trailing = "48m", app = "com.android.documentsui"),
+                    WidgetSpec.Row("Phone", trailing = "14m", app = "com.android.dialer"),
+                ),
             )
         },
         Widget(

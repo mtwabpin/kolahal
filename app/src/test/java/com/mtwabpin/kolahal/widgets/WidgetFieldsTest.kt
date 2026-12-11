@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -91,6 +91,7 @@ class WidgetFieldsTest {
                     mapOf(
                         "title" to "Buy milk",
                         "menu" to listOf(mapOf("label" to "Remove", "args" to "remove 1", "danger" to true)),
+                        "app" to "com.example.shop",
                     ),
                 ),
             ),

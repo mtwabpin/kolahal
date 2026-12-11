@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -243,8 +243,8 @@ private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean): Int {
  * ([LocalOnPage]), every row, each as tall as its title's one or two lines ([pageRows]). With
  * [fill], rows that all fit share the box's height, but not on a page. [role] is the card's color,
  * for the bars of rows with a range. The card's [badge] is on the first row ([ListRow]). With [pictures]
- * (a large box's), rows with an `image` have it at their start in that shape, as big as the rows'
- * height lets it be ([RowPictures.plainDp]).
+ * (a large box's), rows with an `image` have it at their start in that shape, and rows with an `app`
+ * its icon, as big as the rows' height lets it be ([RowPictures.plainDp]).
  */
 @Composable
 private fun RowList(
@@ -272,7 +272,7 @@ private fun RowList(
             ROW_GAP_DP
         ).dp else rowDp.dp
         val rows = items.take(shown)
-        val picture = pictures?.takeIf { rows.any { it.image != null } }
+        val picture = pictures?.takeIf { rows.any { it.hasPicture } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
         // The room in front of the titles, so they line up ([rowLeadDp]).
@@ -359,7 +359,7 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val details = listDetails(items, innerDp.toFloat())
     val rowDp = listRowDp(items, details)
     // The rows' pictures, as [RowList] sizes them at the rows' height.
-    val pictureDp = if (items.any { it.image != null }) RowPictures.plainDp(rowDp.toFloat(), innerDp.toFloat()) else null
+    val pictureDp = if (items.any { it.hasPicture }) RowPictures.plainDp(rowDp.toFloat(), innerDp.toFloat()) else null
     val rows = rowsDp(pageRows(items, innerDp, details, rowDp, pictureDp).map { it.heightDp })
     val content = when {
         lead == null && items.isEmpty() -> nameDp + emptyDp
@@ -403,7 +403,7 @@ internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDp
 internal fun rowLeadDp(rows: List<WidgetSpec.Row>, pictureDp: Float?, iconDp: Float): Float =
     rows.filter { it.done == null }.maxOfOrNull { r ->
         when {
-            pictureDp != null && r.image != null -> pictureDp + RowPictures.GAP_DP
+            pictureDp != null && r.hasPicture -> pictureDp + RowPictures.GAP_DP
             r.icon != null -> iconDp + 10f
             r.color != null -> 18f
             else -> 0f
@@ -479,7 +479,7 @@ private fun pageRows(rows: List<WidgetSpec.Row>, widthDp: Int, details: Boolean,
             // A row without a checkbox has the list's room in front of its title; one with a checkbox, its own mark's.
             val mark = when {
                 row.done == null -> lead
-                pictureDp != null && row.image != null -> (pictureDp + RowPictures.GAP_DP).toFloat()
+                pictureDp != null && row.hasPicture -> (pictureDp + RowPictures.GAP_DP).toFloat()
                 row.icon != null -> iconDp + 10f
                 else -> 0f
             }
@@ -556,8 +556,9 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  * With [badge] (the card's, on the first row of a list with no name line over it), the badge is at
  * the end of the row's words, before its trailing text, where the words leave it room ([BadgedLine]).
  *
- * With [picture], a row with an `image` has it in its icon's place, after its checkbox: its icon or
- * its color's dot is left out. It gives way to the bar as an icon does.
+ * With [picture], a row with an `image` has it in its icon's place, after its checkbox, and a row
+ * with an `app` that app's icon ([RowPicture]): its icon or its color's dot is left out. It gives
+ * way to the bar as an icon does.
  *
  * Its title takes up to [titleLines] lines, the last cut with "…": two on a plugin's page where one
  * is too short ([pageRows]), else one.
@@ -604,7 +605,7 @@ private fun ListRow(
             .padding(start = if (done != null) 0.dp else ends, end = ends),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val pictured = picture?.takeIf { row.image != null && marks }
+        val pictured = picture?.takeIf { row.hasPicture && marks }
         val icon = row.icon.takeIf { marks }
         if (done != null) RowCheck(
             done,
@@ -761,7 +762,7 @@ private fun listBars(
     val words = maxOf(titles, seconds)
     val trailing = widestText(rows.mapNotNull { it.trailing }, type.labelLarge)
     fun mark(r: WidgetSpec.Row) = when {
-        picture != null && r.image != null -> picture + RowPictures.GAP_DP.dp
+        picture != null && r.hasPicture -> picture + RowPictures.GAP_DP.dp
         r.icon != null -> icon
         r.done == null && r.color != null -> 18.dp
         else -> 0.dp

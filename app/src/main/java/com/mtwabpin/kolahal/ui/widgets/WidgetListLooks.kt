@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -132,7 +132,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         val second =
             first?.let { listOfNotNull(it.detail, it.trailing).joinToString(" · ") }.orEmpty()
         val large = box == WidgetSizes.Box.LARGE
-        val pictureRoom = if (large && first?.image != null) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).dp else 0.dp
+        val pictureRoom = if (large && first?.hasPicture == true) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).dp else 0.dp
         val (bars, firstBar, pictured) =
             boldBars(first, second, shown, maxWidth, lineStyle, endStyle, pictureRoom)
         Column(Modifier.fillMaxSize()) {
@@ -510,7 +510,7 @@ private fun lookBars(
     val type = MaterialTheme.typography
     val icon = if (inShape) side else iconWidth(rows, type.titleMedium)
     fun marked(r: WidgetSpec.Row) = when {
-        picture > 0.dp && r.image != null -> (if (r.done != null) checked else start) + picture + gap
+        picture > 0.dp && r.hasPicture -> (if (r.done != null) checked else start) + picture + gap
         r.done != null -> checked
         r.icon != null -> start + icon + gap
         else -> start + side + gap
@@ -584,7 +584,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     ((maxHeight - 40.dp - leadRoom) / (44.dp + gap)).toInt().coerceIn(0, items.size)
                 val more = items.size - fit
                 val count = 1 + (if (lead != null) 1 else 0) + fit
-                val picture = if (items.take(fit).any { it.image != null }) RowPictures.SPLIT_DP.dp else 0.dp
+                val picture = if (items.take(fit).any { it.hasPicture }) RowPictures.SPLIT_DP.dp else 0.dp
                 // A row's words start 10 dp in, after its mark: a check at 6 dp, or a rank at 10 dp. Its end has 16 dp.
                 val bars = lookBars(
                     items.take(fit),
@@ -672,7 +672,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         ), verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val marked = bars?.marks != false || row.done != null
-                                    if (picture > 0.dp && row.image != null && bars?.marks != false) PicturedMark(
+                                    if (picture > 0.dp && row.hasPicture && bars?.marks != false) PicturedMark(
                                         row,
                                         role,
                                         RowPictures.shape(spec.avatars),
@@ -916,7 +916,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         val leadSide = minOf(leadHeight, 64.dp)
         val style =
             if (box == WidgetSizes.Box.SMALL) type.bodySmall.copy(fontWeight = FontWeight.SemiBold) else rowStyle
-        val picture = if (large && items.take(fit).any { it.image != null }) mark else 0.dp
+        val picture = if (large && items.take(fit).any { it.hasPicture }) mark else 0.dp
         // A row's words start 10 dp after its shape, or after its checkbox.
         val bars = lookBars(
             items.take(fit),
@@ -1016,7 +1016,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val marked = bars?.marks != false || row.done != null
-                            if (picture > 0.dp && row.image != null && bars?.marks != false) PicturedMark(
+                            if (picture > 0.dp && row.hasPicture && bars?.marks != false) PicturedMark(
                                 row,
                                 role,
                                 rankPolygon(i).toShape(),

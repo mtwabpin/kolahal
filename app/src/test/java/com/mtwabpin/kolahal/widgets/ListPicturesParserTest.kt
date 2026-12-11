@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -88,7 +88,7 @@ class ListPicturesParserTest {
     @Test
     fun eachIsAtItsOwnLevel() {
         val onRow = refused(mapOf("items" to listOf(row("avatars" to true))))!!
-        assertTrue(onRow, onRow.startsWith("widget: item 1 of items: no field 'avatars'; use title, detail, trailing, icon, color, tap, done, range, image, menu"))
+        assertTrue(onRow, onRow.startsWith("widget: item 1 of items: no field 'avatars'; use title, detail, trailing, icon, color, tap, done, range, image, app, menu"))
         val onList = refused(mapOf("image" to sam, "items" to listOf(row())))!!
         assertTrue(onList, onList.startsWith("widget: a list widget has no field 'image'; use "))
         assertTrue(onList, onList.endsWith("items, empty, lead, avatars"))

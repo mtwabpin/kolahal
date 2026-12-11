@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,6 +30,9 @@ class RowLeadTest {
         val pictured = WidgetSpec.Row("Story", image = "https://example.com/a.png")
         assertEquals(32f + 10f, rowLeadDp(listOf(pictured, over), pictureDp = 32f, iconDp = 0f))
         assertEquals(0f, rowLeadDp(listOf(pictured, over), pictureDp = null, iconDp = 0f))
+        // An app's icon is a picture.
+        val app = WidgetSpec.Row("YouTube", app = "com.google.android.youtube")
+        assertEquals(32f + 10f, rowLeadDp(listOf(app, live), pictureDp = 32f, iconDp = 0f))
     }
 
     @Test

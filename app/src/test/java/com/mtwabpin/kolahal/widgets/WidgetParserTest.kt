@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -158,11 +158,11 @@ class WidgetParserTest {
             )
         )
         assertEquals(
-            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range, image, menu }, not 'rows'",
+            "widget: items must be a list of { title, detail, trailing, icon, color, tap, done, range, image, app, menu }, not 'rows'",
             refused(mapOf("items" to "rows"), WidgetKind.LIST)
         )
         assertEquals(
-            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range, image, menu }, not 'a row'",
+            "widget: item 1 of items: must be { title, detail, trailing, icon, color, tap, done, range, image, app, menu }, not 'a row'",
             refused(mapOf("items" to listOf("a row")), WidgetKind.LIST)
         )
     }
@@ -650,7 +650,7 @@ class WidgetParserTest {
             refused(mapOf("id" to 1, "events" to rows), WidgetKind.AGENDA)
         )
         assertEquals(
-            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range, image, menu",
+            "widget: item 1 of items: no field 'id'; use title, detail, trailing, icon, color, tap, done, range, image, app, menu",
             refused(mapOf("items" to listOf(mapOf("id" to 1, "title" to "a"))), WidgetKind.LIST)
         )
     }
@@ -1336,7 +1336,7 @@ class WidgetParserTest {
             refused(mapOf("text" to "a", "value" to 1), WidgetKind.TEXT),
         )
         assertEquals(
-            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range, image, menu",
+            "widget: item 2 of items: no field 'subtitle'; use title, detail, trailing, icon, color, tap, done, range, image, app, menu",
             refused(
                 mapOf(
                     "items" to listOf(
@@ -1995,6 +1995,31 @@ class WidgetParserTest {
         assertFalse(StyledText.has(body.text))
         // A one-line field has them on one line.
         assertEquals("A\tb Overs\t40/50 • one", stat("label" to table).label)
+    }
+
+    /** A row's app is a package name as Android writes it, never cut; anything else is an error that says what to give. */
+    @Test
+    fun aRowsAppIsAPackageName() {
+        val rows = list(
+            mapOf("title" to "YouTube", "app" to "com.google.android.youtube"),
+            mapOf("title" to "Signal", "app" to "  org.thoughtcrime.securesms "),
+            mapOf("title" to "Nothing"),
+        ).items
+        assertEquals(listOf("com.google.android.youtube", "org.thoughtcrime.securesms", null), rows.map { it.app })
+        assertTrue(rows[0].hasPicture)
+        assertFalse(rows[2].hasPicture)
+        // An empty one is left out, as any empty text is.
+        assertNull(list(mapOf("title" to "a", "app" to "")).items.single().app)
+        val shape = "is no package name: words of letters, digits and _ joined by dots, such as com.example.chat"
+        for (wrong in listOf("youtube", "com.", "1com.example", "com.example/.Main", "com example")) {
+            assertEquals(
+                "widget: item 1 of items: app \"$wrong\" $shape",
+                refused(mapOf("items" to listOf(mapOf("title" to "a", "app" to wrong))), WidgetKind.LIST)
+            )
+        }
+        assertTrue(refused(mapOf("items" to listOf(mapOf("title" to "a", "app" to 5))), WidgetKind.LIST)!!.contains("app \"5\" is no package name"))
+        // Too long a name is refused, not cut to another app's.
+        assertTrue(refused(mapOf("items" to listOf(mapOf("title" to "a", "app" to "com." + "x".repeat(300)))), WidgetKind.LIST)!!.contains("is no package name"))
     }
 
     /**

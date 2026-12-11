@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -115,6 +115,15 @@ class WidgetStoredFormGoldenTest {
                     WidgetSpec.Row("A", color = StyledText.ColorRole.MUTED, tap = WidgetTap(args = "x"), done = null, range = WidgetSpec.Range(1f, 2f)),
                 ),
                 empty = "", lead = WidgetSpec.Lead("", "", ""), avatars = false,
+            )
+        )
+        // A row's app, a package name: its icon (0.5.38). A row with an image draws the image.
+        p(
+            "list/app", WidgetKind.LIST, mapOf(
+                "items" to listOf(
+                    mapOf("title" to "YouTube", "app" to "com.google.android.youtube", "trailing" to "1h 12m"),
+                    mapOf("title" to "Gone", "app" to "org.example.gone", "image" to "https://example.com/a.png"),
+                ),
             )
         )
         // A row's texts keep their tags (0.5.38).
@@ -537,6 +546,9 @@ class WidgetStoredFormGoldenTest {
         r("list/lead-empty", s("list", "'items':[],'lead':{'value':''}"))
         r("list/avatars-text", s("list", "'items':[],'avatars':'true'"))
         r("list/empty-empty", s("list", "'items':[],'empty':''"))
+        r("list/app-not-a-package", s("list", "'items':[{'title':'a','app':'youtube'}]"))
+        r("list/app-number", s("list", "'items':[{'title':'a','app':5}]"))
+        r("list/app-empty", s("list", "'items':[{'title':'a','app':''}]"))
 
         // Progress.
         r("progress/value-only", s("progress", "'value':3"))
@@ -754,10 +766,12 @@ class WidgetStoredFormGoldenTest {
 
     /**
      * What [text] reads back as. The fields that came after 0.5.30 (a tap's form and danger, a card's
-     * button, the menus, a chart's and a series' `texts`, a chart's `empty`) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
+     * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text)?.toString() ?: "null")
+            // A row's app comes after its menu: the menu is left out next.
+            .replace(", app=null)", ")")
             .replace(", toPage=false)", ")")
             .replace(", form=null, danger=false)", ")")
             .replace(", button=null, menu=[])", ")")

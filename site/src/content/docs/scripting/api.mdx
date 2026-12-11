@@ -1476,7 +1476,7 @@ When every row fits, the rows grow to fill the card.
 | `lead` | `{ value, unit, label }` | A big line over the rows: `value` (needed, up to 24) big, its `unit` (up to 12) small, and `label` (up to 60) under them: the next reminder, or the total of the rows. A small or a wide card shows the lead alone, and counts the rows as "+3 more". |
 | `avatars` | true or false | With `true`, the rows' pictures (`image`) are round, as people's are. Without it, they are squares with rounded corners. Needs Kolahal 0.5.28. |
 
-Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, menu }`. Only `title` is needed.
+Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, app, menu }`. Only `title` is needed.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -1490,16 +1490,19 @@ Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, me
 | `done` | true or false | The row has a checkbox in front: ticked with `true`, empty with `false`. Without it, the row has none. |
 | `range` | `{ low, high, value }` | A bar from `low` to `high`, between the row's text and its `trailing` text, in the row's color or the card's. `value` is a dot on the bar. Needs Kolahal 0.5.16. |
 | `image` | a link that starts with `https://` | A small picture at the row's start, in its icon's place: a story's thumbnail, a person. Home fetches it, as for an [`image`](#kinds-and-their-fields) card, only while the widgets page shows the card. Needs Kolahal 0.5.28. |
+| `app` | an app's package name, such as `com.google.android.youtube` | The app's icon at the row's start, in the place of a picture, as the Usage page shows an app: for a list of apps, with the `title` naming it. A work or private space app has its badge. A row with an `image` draws the image. A text that isn't a package name is an error. |
 
-A row's picture shows on a large card only (two rows or more); a `1x1` or a wide card leaves it
-out. In **Plain** and **Tonal** it is the row's height less 12 dp, from 24 to 40 dp (32 in a usual
+A row's picture, or its `app`'s icon, shows on a large card only (two rows or more); a `1x1` or a
+wide card leaves it out. In **Plain** and **Tonal** it is the row's height less 12 dp, from 24 to 40 dp (32 in a usual
 row), and 24 dp on a card under 200 dp wide; the row's icon or color dot is left out. **Split**
 draws it in the rank's place, 28 dp; **Shape** cuts it to the row's small shape; **Bold** draws
 one for its large first row only, 40 dp. A row with `done` has its checkbox first, then the
 picture. Where rows need the room for their `range` bars, the pictures give way first, as icons
 do. While the picture loads, or when it can't be fetched, the row's icon stands in, or else the
-first letter of its `title`, in the same shape. A screen reader doesn't hear the picture: the
-row's words say what it is.
+first letter of its `title`, in the same shape. An app's icon takes a picture's place and size,
+whole, in the app's own shape; while it loads its place is empty, and an app that isn't installed,
+or that is in a locked private space, has the picture's stand-in. A screen reader doesn't hear the
+picture or the icon: the row's words say what it is.
 
 A checkbox is for a todo or a habit. It only shows a state: Kolahal doesn't change it. Give the
 row a `tap` with `args`, and let that run change the thing and call `widget.show` again.
@@ -3175,6 +3178,7 @@ What a description keeps, and what it refuses.
 | `list`: `items` | 12 rows; 60 on a [page](#pages) | the first 12 are kept, or 60 |
 | `list`: a row's `range` | `value` from `low` to `high` | held at the nearer end; `low` above `high` is an error |
 | `list`: a row's `image` | 2000 characters | an error: a link is never cut |
+| `list`: a row's `app` | 255 characters | an error: a package name is never cut |
 | `list`: pictures fetched | the rows the card shows | the rows under "+3 more" fetch none; a file over 10 MB shows the row's letter or icon |
 | `stat`: `more` | 3 smaller values | the first 3 are kept |
 | `stat`: `points` | 60 numbers | the last 60 are kept: the newest |
