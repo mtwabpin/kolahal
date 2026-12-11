@@ -973,6 +973,8 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    The cards draw as a page's ([[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets
    page): a list keeps 60 rows (=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, and a text,
    a stat and an agenda show every word, value and event (=pageTextDp=, =pageStatDp=, =pageAgendaDp=).
+   For a screen reader the page's title is a heading that no card repeats, and the page a tap's run
+   showed is said once, through a live region ([[src:ui/widgets/PluginPageScreen.kt::internal object PageSaid][PageSaid]]).
 6. *Refresh and age.* A page's =refresh= is a tap like the others ([[src:widgets/PluginPage.kt::val refreshTap][PluginPage.refreshTap]]): the
    title row's Refresh and a drag down at the top. =PluginPageRuns= keeps when each page was shown
    (=PluginPageState.shownAt=, on the wall clock, kept by the pages' window across a restart). Older

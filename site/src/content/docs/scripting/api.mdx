@@ -3964,6 +3964,10 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   such as how many rows it has. A card without a title has no name there: the page's title is in its
   top bar already. For a screen reader a list there says its name and how many rows it has, "Front
   page: 25 items", and each row is an item of its own after it.
+- For a screen reader the page's title is a heading, and a card without a title of its own doesn't
+  repeat it. A page still loading says "Loading". Once a run that a tap on the page started shows
+  its page, its title and subtitle are said, "Mood, November 2026"; a page that refreshes by itself
+  stays quiet.
 - On the page a `text` is a paragraph in regular type, up to 2000 characters, as tall as its lines; a
   `stat` shows every smaller value, in the large layout where its size would leave one out; an
   `agenda` shows every event of its days. For those three a card's `size` is its least height.

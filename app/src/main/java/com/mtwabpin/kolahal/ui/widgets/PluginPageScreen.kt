@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,7 +69,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,6 +138,21 @@ internal const val PAGE_LINK_MARK_TAG = "plugin-page-link-mark"
 /** The test tag of the loading indicator in a plugin page's button whose run is on ([PageRow.answering]). */
 internal const val PAGE_BUTTON_RUN_TAG = "plugin-page-button-run"
 
+/** The test tag of what a screen reader is told when a tap's run changes a plugin page ([PageSaid.changed]). */
+internal const val PAGE_SAID_TAG = "plugin-page-said"
+
+/** What a screen reader hears of a plugin page by itself, beside its parts. Pure. */
+internal object PageSaid {
+    /** What the loading indicator of a page whose first run is on says. */
+    const val LOADING = "Loading"
+
+    /**
+     * What is said once a run that a tap started shows [page]: its title and its subtitle, "Mood,
+     * November 2026". The top bar has them; this says that they are new.
+     */
+    fun changed(page: PluginPage): String = listOfNotNull(page.title, page.subtitle?.takeIf { it.isNotBlank() }).joinToString(", ")
+}
+
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
@@ -177,6 +196,9 @@ internal const val PAGE_BUTTON_RUN_TAG = "plugin-page-button-run"
  *   scrolled where it was ([TerminalViewModel.leavePluginPage]). Each page of the plugin's is drawn on
  *   its own ([PluginPageBody]), so the one going out draws itself until it is gone.
  * - Back on the first page leaves it, and a run it waits for doesn't open it again.
+ * - For a screen reader the page's title is a heading, which no card repeats ([PageCards]); the
+ *   loading indicator says "Loading"; and once a run that a tap on the page started shows its page,
+ *   its title and subtitle are said ([PageSaid]). A page that changes by itself stays quiet.
  */
 @Composable
 internal fun PluginPageScreen(vm: TerminalViewModel) {
@@ -184,16 +206,12 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     // With a page under this one, or busy on the first page, Back is the page's: the page under comes
     // back, or the run the page waits for doesn't open it again.
     PageBack(own = state?.busy == true || !state?.under.isNullOrEmpty()) { vm.leavePluginPage(state) }
-    val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
     // An old page with a refresh runs it once as it comes back to the front: its window returns from
     // Recents. (A page over it that closes runs it as Back takes that page away.) It shows as it was meanwhile.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         val shown = vm.pluginPage.value ?: return@LifecycleEventEffect
         if (PageAge.due(shown, System.currentTimeMillis())) shown.page?.refreshTap?.let { vm.pluginPageTap(shown, it) }
     }
-    // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
-    var menu by remember { mutableStateOf<CardMenu?>(null) }
-    val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
     GuiTheme {
         // A run that ends without a page says its first line here, as the pages' window says its notices.
         val snackbar = rememberNoticeSnackbar(vm)
@@ -206,26 +224,20 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
         val surface = MaterialTheme.colorScheme.surface
         PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }) { key ->
             val at = key.toInt()
-            PluginPageBody(vm, if (at == depth) state else drawn[at], snackbar, menus)
-        }
-        menu?.let { m ->
-            ActionSheet(
-                ActionMenu(m.title, WidgetMenus.actions(m, onTap, arrange = null), null, detail = m.detail),
-                onDismiss = { menu = null },
-            )
+            PluginPageBody(vm, if (at == depth) state else drawn[at], snackbar)
         }
         FormHost(vm)
     }
 }
 
 /**
- * One of a plugin's pages, [state], as [PluginPageScreen] draws it: its bars, its cards and its
- * buttons. Its taps are its own ([TerminalViewModel.pluginPageTap]): those on a page going out do
- * nothing. [snackbar] is the pages' window's notices; [menus] opens a long-press's menu.
+ * One of a plugin's pages, [state], as [PluginPageScreen] draws it: its bars, its cards, its buttons
+ * and the menu a long-press opens. Its taps are its own ([TerminalViewModel.pluginPageTap]): those on
+ * a page going out do nothing. [snackbar] is the pages' window's notices.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snackbar: SnackbarHostState, menus: CardMenus) {
+private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snackbar: SnackbarHostState) {
     val page = state?.page
     val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
     val plugin = state?.let { PluginOwner.title(it.script, scripts) }.orEmpty()
@@ -235,14 +247,31 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     // swipe) leaves it to the wavy line under the top bar. It is forgotten once no run is on.
     var pressed by remember { mutableStateOf<WidgetTap?>(null) }
     LaunchedEffect(busy) { if (!busy) pressed = null }
+    // A screen reader says the page's title and subtitle once a run that a tap on it started shows
+    // its page ([PageSaid.changed]), the first page of one a tap opened too: [asked] is set by a tap,
+    // and its run's end clears it. A page that changes by itself (its refresh as it comes back) stays quiet.
+    var asked by remember { mutableStateOf(page == null) }
+    var said by remember { mutableStateOf("") }
+    val shownAt = state?.shownAt ?: 0L
+    var heard by remember { mutableLongStateOf(shownAt) }
+    LaunchedEffect(shownAt, busy) {
+        if (page != null && asked && shownAt != heard) said = PageSaid.changed(page)
+        heard = shownAt
+        if (!busy) asked = false
+    }
     val onTap: (WidgetTap) -> Unit = { t ->
         pressed = null
+        asked = t.args != null && !t.toPage
         if (state != null) vm.pluginPageTap(state, t)
     }
     val onButton: (WidgetTap) -> Unit = { t ->
         pressed = PageRow.pressed(t)
+        asked = t.args != null && !t.toPage
         if (state != null) vm.pluginPageTap(state, t)
     }
+    // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
+    var menu by remember { mutableStateOf<CardMenu?>(null) }
+    val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
     val answering = page?.takeIf { busy }?.let { p -> PageRow.answering(PageRow.slots(p.buttons, p.previous, p.next), pressed) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
@@ -298,7 +327,10 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
         topBar = {
             Column {
                 MediumFlexibleTopAppBar(
-                    title = { FadeText(page?.title ?: plugin) },
+                    // The page's title is its heading, for a screen reader: no card repeats it.
+                    title = {
+                        Box(Modifier.semantics(mergeDescendants = true) { heading() }) { FadeText(page?.title ?: plugin) }
+                    },
                     subtitle = if (state != null && page != null) {
                         { PageSubtitleLine(state, page, plugin) }
                     } else null,
@@ -329,7 +361,10 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                     PageButtons(page.buttons, page.previous, page.next, running = pressed.takeIf { answering != null }, onTap = onButton)
                 }
                 // Try again sits where the page's buttons go, within reach of a thumb.
-                failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) { vm.pluginPageAgain(state) }
+                failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) {
+                    asked = true
+                    vm.pluginPageAgain(state)
+                }
                 else -> Unit
             }
         },
@@ -344,6 +379,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                             Modifier
                                 .align(Alignment.Center)
                                 .testTag(PAGE_LOADING_TAG)
+                                .semantics { contentDescription = PageSaid.LOADING }
                         )
 
                         PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
@@ -382,7 +418,23 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                     .align(Alignment.TopCenter)
                     .padding(top = padding.calculateTopPadding()),
             )
+            // Said by a screen reader as it changes: the page a tap's run showed.
+            Box(
+                Modifier
+                    .size(1.dp)
+                    .testTag(PAGE_SAID_TAG)
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (said.isNotEmpty()) contentDescription = said
+                    },
+            )
         }
+    }
+    menu?.let { m ->
+        ActionSheet(
+            ActionMenu(m.title, WidgetMenus.actions(m, onTap, arrange = null), null, detail = m.detail),
+            onDismiss = { menu = null },
+        )
     }
 }
 
@@ -390,9 +442,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
  * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
  * whatever its size ([pageListDp]); a text, a stat and an agenda show every word, value and event,
  * at least as tall as their size ([pageTextDp], [pageStatDp], [pageAgendaDp]); any other card as
- * tall as its size. A card's own `title` is its name, and a card without one has none: no line
- * repeats the page's title. For a screen reader a list's card says its heading and how many rows it
- * has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
+ * tall as its size. A card's own `title` is its name, and a card without one has none: no line,
+ * and nothing a screen reader says, repeats the page's title. For a screen reader a list's card says
+ * its heading and how many rows it has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
  * row or an event with one, opens it ([menus]).
  */
 @Composable
@@ -439,12 +491,14 @@ private fun PageCards(
                     ) { card ->
                         val spec = card.spec
                         // The card draws its own title alone ([LocalOnPage]). One without a title has the
-                        // page's in its menu and at the start of what a screen reader says.
-                        val title = spec.base.title ?: state.page?.title.orEmpty()
+                        // page's in its menu, whose sheet needs a name. A screen reader hears only the card's
+                        // own: the top bar says the page's once, and no card repeats it.
+                        val own = spec.base.title
+                        val title = own ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         // A list's rows are items of their own here: the card says its heading and how many.
-                        val description = remember(spec, title, clock24) {
-                            if (spec is WidgetSpec.Rows) pageListWords(title, spec) else WidgetWords.description(title, spec, now, zone, clock24)
+                        val description = remember(spec, own, clock24) {
+                            if (spec is WidgetSpec.Rows) pageListWords(own, spec) else WidgetWords.description(own, spec, now, zone, clock24)
                         }
                         val tap = spec.base.tap
                         // A list and a table are as tall as their rows, whatever their size. A text, a stat and an

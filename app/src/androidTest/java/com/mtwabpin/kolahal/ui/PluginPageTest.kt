@@ -64,6 +64,8 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_BUTTON_RUN_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LINK_MARK_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
+import com.mtwabpin.kolahal.ui.widgets.PAGE_SAID_TAG
+import com.mtwabpin.kolahal.ui.widgets.PageSaid
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
@@ -776,6 +778,54 @@ class PluginPageTest {
             val row = compose.onNode(hasText("Story 2")).fetchSemanticsNode()
             assertNull("the row is no part of the card's item", row.config.getOrNull(SemanticsProperties.ContentDescription))
             assertEquals(listOf("Story 2", "12 points"), row.config[SemanticsProperties.Text].map { it.text })
+        }
+    }
+
+    /**
+     * For a screen reader the loading indicator says "Loading", the page's title is its heading, and a
+     * card without a title doesn't repeat it. Once a run that a tap started shows its page, the title
+     * and subtitle are said, the first page too.
+     */
+    @Test
+    fun aScreenReaderHearsThePageOnceAndWhatARunChanged() {
+        script(
+            "ppsaid",
+            """
+            -- @command
+            -- @page 1
+            local n = tonumber(args[1]) or 1
+            if n == 1 then
+              local t = os.time()
+              while os.time() < t + 2 do end
+            end
+            page.show{
+              title = "Said",
+              subtitle = "Page " .. n,
+              cards = { { kind = "text", text = "Plain words " .. n } },
+              buttons = { { label = "Next", icon = "chevron_right", args = tostring(n + 1) } },
+            }
+            """.trimIndent(),
+        )
+        fun said() = compose.onNodeWithTag(PAGE_SAID_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+        home { vm ->
+            vm.runCommand("gui ppsaid")
+            resumed(PagesActivity::class.java)
+            waitUntil("the loading page says so") {
+                compose.onAllNodes(hasTestTag(PAGE_LOADING_TAG) and hasContentDescription(PageSaid.LOADING)).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Page 1" }
+            assertTrue("the title is a heading", compose.onAllNodes(isHeading() and hasText("Said")).fetchSemanticsNodes().isNotEmpty())
+            compose.onNode(hasContentDescription("Plain words 1")).assertExists()
+            assertTrue(
+                "no card repeats the page's title",
+                compose.onAllNodes(hasContentDescription("Said:", substring = true)).fetchSemanticsNodes().isEmpty(),
+            )
+            waitUntil("the page a tap opened is said") { said() == listOf("Said, Page 1") }
+            assertNotNull("it is a live region", compose.onNodeWithTag(PAGE_SAID_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
+
+            compose.onNodeWithTag(pageButtonTag(0)).performClick()
+            waitUntil("the button's run changes the page", 30_000) { subtitle(vm) == "Page 2" }
+            waitUntil("and that is said") { said() == listOf("Said, Page 2") }
         }
     }
 
