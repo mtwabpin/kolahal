@@ -3,7 +3,7 @@
 -- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget. Its page shows the plan month day by day, with Wi-Fi, and the months before
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget progress 2x1
 -- @page month
 -- @uses usage
@@ -21,10 +21,11 @@
 -- Without a plan it shows the data alone. A tap on it opens its page.
 --
 -- The page shows the plan month: the mobile data toward your plan with the pace, a bar for each
--- day's mobile data (in the warning color over the plan's share of a day), and the Wi-Fi data. Its
--- buttons go to the plan month before and after, two plan months back: Android keeps about three
--- months of data use. With its page switched off on its sheet, a tap logs the month, as a run by
--- hand (plugin run data-month) does: that one always writes to the log.
+-- day's mobile data (in the warning color over the plan's share of a day), and the days left with
+-- the Wi-Fi data. A swipe or the arrows at the bottom go to the plan month before and after, two
+-- plan months back: Android keeps about three months of data use. With its page switched off on
+-- its sheet, a tap writes the same to the log, as a run by hand (plugin run data-month) does: that
+-- one always writes to the log.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 -- On Android 9, which doesn't tell the mobile data, it shows the Wi-Fi data.
 
@@ -106,9 +107,16 @@ local function between(a, b)
   }
 end
 
+-- A day's data in words, as a finger on its bar shows it: "312 MB", or "1.2 GB" from 1,000 MB.
+local function amount(mb)
+  if mb >= 1000 then return string.format("%.1f GB", mb / 1000) end
+  return mb .. " MB"
+end
+
 -- The page of the plan month `back` months before this one: the mobile data toward the plan, a bar
--- for each day's mobile data (Wi-Fi on Android 9), and the Wi-Fi data. Returns false where no page
--- can open.
+-- for each day's mobile data (Wi-Fi on Android 9), and this month's days left with the Wi-Fi data,
+-- or a month before's Wi-Fi data. The plan months before and after are the page's previous and next.
+-- Where no page opens, the same page goes to the log.
 local function showPage(back)
   local from = startOf(back)
   local to = back > 0 and startOf(back - 1) or nil
@@ -124,10 +132,13 @@ local function showPage(back)
   end
   local last = to and usage.data(to) or nil
   local wifiDays = mobile == nil
-  local points = {}
+  local points, labels, texts = {}, {}, {}
   for k, a in ipairs(totals) do
     local day = between(a, totals[k + 1] or last)
     points[k] = math.floor((wifiDays and day.wifi or day.mobile or 0) / MB + 0.5)
+    texts[k] = amount(points[k])
+    local t = os.time({ year = d.year, month = d.month, day = d.day + k - 1, hour = 12 })
+    labels[k] = (back == 0 and k == #totals) and "Today" or dayMonth(t)
   end
   local whole = between(totals[1] or usage.data(from), last)
   -- The month's length in days, to the next plan day: the plan's share of a day.
@@ -146,70 +157,36 @@ local function showPage(back)
   end
   cards[#cards + 1] = {
     kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
-    label = wifiDays and "Wi-Fi a day, in MB" or "Mobile data a day, in MB",
-    labels = #points > 1 and { dayMonth(from), back == 0 and "Today" or dayMonth(os.time({ year = d.year, month = d.month, day = d.day + #points - 1, hour = 12 })) } or nil,
+    label = wifiDays and "Wi-Fi a day" or "Mobile data a day",
+    labels = labels, texts = texts,
     goal = (share and not wifiDays) and { value = math.floor(share + 0.5), label = "Plan a day" } or nil,
     zones = (share and not wifiDays) and { { from = math.floor(share + 0.5), color = "warn" } } or nil,
   }
-  local more = {}
-  if used ~= nil then more[#more + 1] = { value = gb(used) .. " GB", label = "Mobile" } end
+  local wifi = { value = gb(whole.wifi) .. " GB", label = "Wi-Fi" }
   if back == 0 then
-    more[#more + 1] = { value = tostring(month.daysLeft), label = month.daysLeft == 1 and "Day left" or "Days left" }
-    if used ~= nil then more[#more + 1] = { value = gb(month.pace) .. " GB", label = "On pace for" } end
+    cards[#cards + 1] = { kind = "stat", size = "4x1", value = tostring(month.daysLeft),
+      label = month.daysLeft == 1 and "Day left" or "Days left", more = { wifi } }
+  else
+    cards[#cards + 1] = { kind = "stat", size = "4x1", value = gb(whole.wifi), unit = "GB", label = "Wi-Fi" }
   end
-  cards[#cards + 1] = { kind = "stat", size = "4x1", value = gb(whole.wifi), unit = "GB", label = "Wi-Fi", more = #more > 0 and more or nil }
-  local buttons = {}
-  if back < BACK then
-    buttons[#buttons + 1] = { label = os.date("%B", startOf(back + 1)), icon = "chevron_left", args = "month " .. (back + 1) }
-  end
-  if back > 0 then
-    buttons[#buttons + 1] = { label = os.date("%B", startOf(back - 1)), icon = "chevron_right", args = "month " .. (back - 1) }
-  end
-  return page.show{
+  local p = {
     title = "Data",
     subtitle = dated(from) .. " – " .. (to and dated(to - 43200) or "today"),
     cards = cards,
-    buttons = buttons,
+    previous = back < BACK and { label = os.date("%B", startOf(back + 1)), args = "month " .. (back + 1) } or nil,
+    ["next"] = back > 0 and { label = os.date("%B", startOf(back - 1)), args = "month " .. (back - 1) } or nil,
+    refresh = { args = "month " .. back },
+    staleAfter = back == 0 and 30 * 60 or 24 * 3600,
   }
+  if not page.show(p) then page.log(p) end
 end
 
--- This plan month in the log, where no page opens, and from a run by hand.
-local function logMonth()
-  local lines = {}
-  if mobile ~= nil then
-    lines[#lines + 1] = "Mobile: " .. gb(mobile) .. " GB"
-    if plan then
-      lines[#lines + 1] = fmt.bar(mobile / GB, { max = plan / GB })
-      lines[#lines + 1] = string.format("%d%% of %d GB · on pace for %s GB · %d %s left",
-        math.floor(mobile / plan * 100), math.floor(plan / GB), gb(month.pace), month.daysLeft, month.daysLeft == 1 and "day" or "days")
-    else
-      lines[#lines + 1] = "No plan · config set data.plan 75"
-    end
-  end
-  lines[#lines + 1] = "Wi-Fi: " .. gb(month.wifi) .. " GB"
-  log("Data since " .. sinceText, table.concat(lines, "\n"))
-end
-
--- A plan month before this one in the log, where no page opens.
-local function logBefore(back)
-  local from, to = startOf(back), startOf(back - 1)
-  local used = between(usage.data(from), usage.data(to))
-  local lines = {}
-  if used.mobile ~= nil then
-    lines[#lines + 1] = "Mobile: " .. gb(used.mobile) .. " GB" .. (plan and string.format(", %d%% of %d GB", math.floor(used.mobile / plan * 100), math.floor(plan / GB)) or "")
-  end
-  lines[#lines + 1] = "Wi-Fi: " .. gb(used.wifi) .. " GB"
-  log("Data " .. dated(from) .. " – " .. dated(to - 43200), table.concat(lines, "\n"))
-end
-
--- A tap on the widget, gui data-month, the page's buttons, or a run by hand: the page, or the month
--- in the log. A run by hand with no words writes this plan month to the log.
+-- A tap on the widget, gui data-month, the page's months, or a run by hand: the page, or the same
+-- in the log.
 if asked then
   local back = math.floor(tonumber((args or {})[2] or "0") or -1)
   if back < 0 or back > BACK then
     return log(fmt.color("muted", "Usage: gui data-month month [0-" .. BACK .. "]"), "0 is this plan month, 1 the one before")
   end
-  if word == nil and started == nil then return logMonth() end
-  if showPage(back) then return end
-  if back == 0 then logMonth() else logBefore(back) end
+  showPage(back)
 end
