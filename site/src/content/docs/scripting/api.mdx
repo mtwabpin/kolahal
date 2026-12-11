@@ -4181,3 +4181,70 @@ if (!page.show(p)) page.log(p);
 ```
 </TabItem>
 </Tabs>
+
+### How a page is laid out
+
+Kolahal draws every plugin's page the same way. These rules make what a plugin puts on it read the
+same way too, so a person who knows one page knows the next. The library's
+[template-page](/scripting/library/#templates) follows them.
+
+**The title and the subtitle.** The title is the thing, in one or two words, and stays the same on
+every view. The subtitle says which part shows, such as a period, a place or one object, and at
+most one figure, with a comma between. No card says the subtitle again, and no card's title is the
+page's title. Habit streak's page: `title = "Run"`, `subtitle = "December 2026, 21 of 31 days"`,
+and no stat card that says "21 of 31" under it.
+
+**The order of the cards, and their names.** The first card answers the question the widget
+raised; history comes after it, and detail last. On a page with more than one card, every list has
+a `title` of its own, and a `badge` with its count where the count helps. A group is a list of its
+own, not a word at the end of each row. A page with nothing to show yet is one card whose words
+name the button that fills it:
+`{ kind = "list", title = "To come", badge = "3", items = rows, empty = "No countdowns yet. Tap Add to save one" }`.
+
+**Buttons, and their places.** Moving about is the page's own work: `refresh` is its Refresh, with
+a `staleAfter` that suits the data (a minute for a live score, an hour for news), `previous` and
+`next` the way back and on, and `views` the other ways to show the same thing. The
+row at the bottom keeps what the plugin does: one word for an act ("Add": the form's title says
+what), or a link out (a button with `url`). Previous and next say where they go, such as
+"November", "Fri 11" or "Round 4", never "Previous", and at an end the one left out keeps its
+place: `previous = { label = "November", args = "month 2026-11" }`. Removing is an entry in a
+row's long-press `menu`, with a form that asks first, never a button at the bottom.
+
+**In, out, and when it fails.** The card's tap opens the page, with `page = "plugin"`, unless the
+tap is the plugin's main act, such as ticking off a habit: then the last entry of its menu opens
+the page, named for what it shows ("Month"). `gui <plugin>` works with nothing set up, and the page
+then says what to set. A row that leads to more opens its own page with `page = "plugin"`; Back
+returns to the list. In a run for the page, a failure is an error or a line in the log: the page
+shows it with **Try again**, so the plugin draws no card of its own for it. Where `page.show`
+returns `false`, the plugin writes the same page to the log with [`page.log`](#pagelogpage):
+`if not page.show(p) then page.log(p) end`.
+
+**A figure looks the same on the card and on the page**: the same unit, the same order and the same
+place in the row. Points at a row's end on both, "6–14°" on both, "12 days" on both and never
+"12 d" on one. Times are in the app's words, from [`fmt.clock`, `fmt.day`, `fmt.ago` and
+`fmt.duration`](#times), which follow the phone's language and Kolahal's 12- or 24-hour setting. A
+smaller value's label is a phrase in small letters ([Capitals in a widget](#capitals-in-a-widget)),
+and a range has an en dash. A story's row, on the card and on the page alike:
+`{ title = story.title, trailing = story.points .. " points", detail = fmt.ago(story.time) }`.
+
+#### What goes where in a row
+
+A row of a list has places for its facts, and each fact has one place, on a card and on a page.
+
+- **The title names the thing**: a story, a match's two sides, an app, a day.
+  `title = "Arsenal v Chelsea"`.
+- **A number has a field of its own.** A score, a price, a value or an age goes at the row's end,
+  in `trailing`, so the numbers make a column down the list. `trailing = "2–1"`, never
+  `title = "ARS 2–1 CHE"`.
+- **A change is colored words** in `detail`, with its sign, which a screen reader says:
+  `detail = fmt.color("good", "+2.4%")`, not a green dot and an arrow.
+- **A state or a tag is a chip**: `fmt.tag("bad", "LIVE")` in the row's title or `detail`
+  ([Tags](#tags)).
+- **An app's row carries `app`**, its package name, so it shows the app's icon:
+  `app = "com.google.android.youtube"`.
+- **A low and a high are a `range`**, such as a day's temperatures, so each row's bar sits on one
+  scale with the others.
+- **One fact to a row.** Sunrise and sunset are two rows, each with its time in `trailing`, not one
+  title that says both.
+
+One function that builds a row for the card and for the page keeps the two alike.
