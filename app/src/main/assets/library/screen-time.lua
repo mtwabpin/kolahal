@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows 30 days, today's apps and Android's weeks
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -27,9 +27,8 @@
 -- The page shows today's total with the average day and the days over the limit, a bar for each
 -- day Android keeps (up to 30), and the apps you used most today, each with a bar on one scale.
 -- Its Weeks button shows Android's weeks instead: a bar for each week's average day, the five apps
--- used most over them, and a row for each week. Pages are in Lab (Plugin pages on Settings' Lab
--- page); without them, a tap logs the apps you used most today, as a run by
--- hand (plugin run screen-time) does.
+-- used most over them, and a row for each week. With its page switched off on its sheet, a tap logs
+-- the apps you used most today, as a run by hand (plugin run screen-time) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
@@ -132,7 +131,7 @@ if widget then
     color = today.color,
     -- Usage moves all the time: a new look when the card shows after 15 minutes.
     staleAfter = 15 * 60,
-    -- The page opens at once; without pages, the tap logs today's apps.
+    -- The page opens at once; where no page opens, the tap logs today's apps.
     tap = { args = "today", page = "plugin", label = "Show today's apps" },
   }
 end
