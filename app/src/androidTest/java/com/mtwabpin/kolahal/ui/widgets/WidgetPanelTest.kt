@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:38]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -264,8 +264,8 @@ class WidgetPanelTest {
     }
 
     /**
-     * Removing the page home opens on from its empty page sends home to page 1, and a page added later,
-     * which gets the same id, doesn't become the page home opens on.
+     * Removing the page home opens on from its empty page sends home to page 1 and takes it out of Page order,
+     * and a page added later, which gets the same id, doesn't become the page home opens on or take its place.
      */
     @Test
     fun removingTheStartPageFromHomeOpensHomeOnPageOne() {
@@ -275,14 +275,17 @@ class WidgetPanelTest {
         var again: String? = null
         try {
             config.set(Keys.WIDGETS_START, HomeOrder.idOf(location!!))
+            config.set(Keys.HOME_PAGES, "${HomeOrder.idOf(location)},log,widgets")
             show(location)
             compose.onNodeWithText(REMOVE_PAGE).performScrollTo().performClick()
             compose.runOnIdle { assertEquals("widgets", config[Keys.WIDGETS_START]) }
+            assertEquals("log,widgets", config[Keys.HOME_PAGES])
             again = widgets.addPage()
             assertEquals("the new page has the removed page's id", location, again)
             assertEquals(0, WidgetsStart.index(config[Keys.WIDGETS_START], widgets.pages.value))
         } finally {
             config.reset(Keys.WIDGETS_START)
+            config.reset(Keys.HOME_PAGES)
             again?.let { widgets.removePage(it) }
         }
     }

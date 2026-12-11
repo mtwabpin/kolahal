@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -263,6 +263,24 @@ class WidgetPagesTest {
         assertEquals("widgets", WidgetsStart.imported("widgets:2", into))
         assertEquals("widgets:3", WidgetsStart.imported("widgets:3", into))
         assertEquals("widgets", WidgetsStart.imported("widgets", into))
+    }
+
+    /**
+     * Removing a later page: the others keep their ids, and the removed page's id leaves the settings that name
+     * it, so a page added later, which gets the same id ([WidgetPages.added]), takes neither its place in the
+     * order nor its place as the page home opens on.
+     */
+    @Test
+    fun aRemovedPagesIdLeavesTheSettings() {
+        val pages = listOf(WidgetPage(WidgetLocation.PANEL), WidgetPage(two), WidgetPage(three))
+        val into = WidgetPages.movedOnRemoving(pages, three)
+        assertEquals(mapOf(WidgetLocation.PANEL to WidgetLocation.PANEL, two to two), into)
+        assertEquals("log,widgets,widgets:2", HomeOrder.imported("widgets:3,log,widgets,widgets:2", into))
+        assertEquals("", HomeOrder.imported("", into))
+        assertEquals("widgets", WidgetsStart.imported("widgets:3", into))
+        assertEquals("widgets:2", WidgetsStart.imported("widgets:2", into))
+        assertEquals("off", WidgetsStart.imported("off", into))
+        assertEquals(three, WidgetPages.added(pages.take(2))!!.last().location)
     }
 
     /**

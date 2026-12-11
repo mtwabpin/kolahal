@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -67,15 +67,6 @@ class WidgetsStartTest {
         assertEquals("widgets", WidgetsStart.imported("widgets", into))
         assertEquals("off", WidgetsStart.imported("off", into))
         assertEquals("its page didn't come: page 1", "widgets", WidgetsStart.imported("widgets:7", into))
-    }
-
-    /** A removed page that home opened on gives page 1, so a page added later with its id doesn't take its place; another stays. */
-    @Test
-    fun removingTheStartPageGivesPageOne() {
-        assertEquals("widgets", WidgetsStart.afterRemoving("widgets:4", "panel:4"))
-        assertEquals("widgets:4", WidgetsStart.afterRemoving("widgets:4", "panel:2"))
-        assertEquals("off", WidgetsStart.afterRemoving("off", "panel:2"))
-        assertEquals("widgets", WidgetsStart.afterRemoving("widgets", "panel:2"))
     }
 
     /**

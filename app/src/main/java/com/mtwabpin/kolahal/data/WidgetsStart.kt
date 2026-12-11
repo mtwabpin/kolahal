@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -43,13 +43,6 @@ object WidgetsStart {
      */
     fun imported(value: String, into: Map<String, String>): String =
         if (value == OFF) OFF else HomeOrder.importedId(value, into) ?: HomeOrder.idOf(WidgetLocation.PANEL)
-
-    /**
-     * [value] once the page at [removed] is gone: page 1 when home opened on that page, so a page added
-     * later, which can get the same id ([WidgetPages.added]), doesn't take its place. Else [value].
-     */
-    fun afterRemoving(value: String, removed: String): String =
-        if (value == HomeOrder.idOf(removed)) HomeOrder.idOf(WidgetLocation.PANEL) else value
 
     /**
      * The index in [pages] of the page home opens on with [value]: null for off, or with no pages;
