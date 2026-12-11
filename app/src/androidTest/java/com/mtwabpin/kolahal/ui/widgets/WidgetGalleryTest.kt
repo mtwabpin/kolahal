@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 14:51]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1528,6 +1528,8 @@ class WidgetGalleryTest {
             WidgetKind.IMAGE -> WidgetLook.TONAL
             WidgetKind.VERSUS -> WidgetLook.BOLD
             WidgetKind.SKY -> WidgetLook.SHAPE
+            // Only a plugin's page has a table, and a page draws Plain.
+            WidgetKind.TABLE -> WidgetLook.PLAIN
         }
     }
 }

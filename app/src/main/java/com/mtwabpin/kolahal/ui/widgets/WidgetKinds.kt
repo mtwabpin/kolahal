@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -96,6 +96,8 @@ internal fun KindBody(
         is WidgetSpec.Image -> ImageBody(spec, box)
         is WidgetSpec.Versus -> VersusBody(spec, box)
         is WidgetSpec.Sky -> SkyBody(spec, box)
+        // Only a plugin's page has one: it is as tall as its rows there.
+        is WidgetSpec.Table -> TableBody(spec)
         is WidgetSpec.Media -> MediaBody(spec, box, onTap)
     }
 }

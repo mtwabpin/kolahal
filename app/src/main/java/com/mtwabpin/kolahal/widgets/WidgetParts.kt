@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 02:39]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -110,6 +110,7 @@ object WidgetSpecs {
         is WidgetSpec.Image -> spec.copy(base = base)
         is WidgetSpec.Versus -> spec.copy(base = base)
         is WidgetSpec.Sky -> spec.copy(base = base)
+        is WidgetSpec.Table -> spec.copy(base = base)
         is WidgetSpec.Media -> spec.copy(base = base)
     }
 }

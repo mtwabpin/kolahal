@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:45]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -25,7 +25,8 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `title` is needed: the page's name in its top bar. `subtitle` is a line under it.
  * - `cards`: 1 to [MAX_CARDS], top to bottom. Each is a widget's description with its `kind`
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
- *   own 4-wide size ([sizeOf]).
+ *   own 4-wide size ([sizeOf]). A card may also be of a kind only a page has ([WidgetKind.forPages]):
+ *   a `table`, which takes no size, as it is as tall as its rows.
  * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, form, danger }`, in one row at the
  *   bottom. Each runs the plugin again with its `args` ([WidgetParser.pageButton]).
  * More cards or buttons is an error, not a cut: a part that went missing is one the plugin meant.
@@ -85,7 +86,7 @@ object PageParser {
         )
     }
 
-    /** One card: a widget's description with its `kind`, and its `size`. */
+    /** One card: a widget's description with its `kind`, and its `size`; or a table, with no size. */
     private fun card(
         raw: Any?,
         at: String,
@@ -94,15 +95,17 @@ object PageParser {
         picture: (String) -> String,
     ): PageCard {
         val map = raw as? Map<*, *> ?: fail("${at}must be a widget's description, such as { kind = \"stat\", value = 5 }, not ${shown(raw)}")
-        val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forScripts.joinToString { it.id }}")
-        val kind = WidgetKind.named(kindName as? String)?.takeIf { it.script }
-            ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forScripts.joinToString { it.id }}")
+        val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forPages.joinToString { it.id }}")
+        val kind = WidgetKind.named(kindName as? String, page = true)
+            ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forPages.joinToString { it.id }}")
+        // A table is as tall as its rows: a size would say nothing.
+        if (kind == WidgetKind.TABLE && map["size"] != null) fail("${at}a table takes no size: it is as tall as its rows")
         val size = map["size"]?.let { s ->
             SIZES.firstOrNull { it.id == (s as? String)?.trim()?.lowercase() }
                 ?: fail("${at}size must be ${SIZES.dropLast(1).joinToString { it.id }} or ${SIZES.last().id}, not ${shown(s)}")
         } ?: sizeOf(kind)
         val spec = try {
-            WidgetParser.parse(map - "size", kind, text, link, picture)
+            WidgetParser.parse(map - "size", kind, text, link, picture, page = true)
         } catch (e: IllegalArgumentException) {
             fail(at + e.message.orEmpty().removePrefix("widget: "))
         }
@@ -152,7 +155,7 @@ object PageJson {
             val cards = (map["cards"] as? List<*>)?.map { c ->
                 val card = c as? Map<*, *> ?: return null
                 val size = PageParser.SIZES.firstOrNull { it.id == card["size"] } ?: return null
-                PageCard(WidgetJson.decode(card["spec"] as? String) ?: return null, size)
+                PageCard(WidgetJson.decode(card["spec"] as? String, page = true) ?: return null, size)
             } ?: return null
             val buttons = (map["buttons"] as? String)?.let { (WidgetJson.decode(it) as? WidgetSpec.Buttons)?.items ?: return null }
             PluginPage(map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty())

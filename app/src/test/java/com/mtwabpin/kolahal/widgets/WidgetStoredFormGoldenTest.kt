@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -330,6 +330,14 @@ class WidgetStoredFormGoldenTest {
             )
         )
         h("sky/hand", WidgetSpec.Sky(bare, rises = 10, sets = 5, phase = Float.NaN, waxing = true, phases = listOf(WidgetSpec.Phase(-0f, false, -1))))
+
+        // A table is stored only within a page: read as a widget's, it is refused.
+        h(
+            "table/hand", WidgetSpec.Table(
+                WidgetBase(title = "Habits"), rows = listOf(listOf("Habit", "Streak"), listOf("Floss", "4 days", "")),
+                header = true, align = "lr",
+            )
+        )
 
         // Media is never stored.
         h(

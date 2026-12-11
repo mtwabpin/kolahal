@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -70,6 +70,7 @@ class ShapeChoiceTest {
         WidgetSpec.Versus(base, listOf(WidgetSpec.Side("Lisbon"), WidgetSpec.Side("Paris")), "2–1"),
         WidgetSpec.Sky(base, rises = 1_000L, sets = 40_000L),
         WidgetSpec.Sky(base, rises = 1_000L, sets = 40_000L, phase = 0.5f),
+        WidgetSpec.Table(base, listOf(listOf("Habit", "Streak"), listOf("Floss", "4 days")), header = true),
         WidgetSpec.Media(base, "Song", "Band", "com.a", true, 0L, 0L, 1f, 1000L),
     )
 

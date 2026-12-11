@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -134,6 +134,7 @@ internal object ReferenceSearch {
         WidgetKind.IMAGE -> "A picture from the web, with a caption"
         WidgetKind.VERSUS -> "Two sides and the score between them"
         WidgetKind.SKY -> "The sun's path from its rise to its set, or the moon's"
+        WidgetKind.TABLE -> "Rows and columns, on a plugin's page"
         WidgetKind.MEDIA -> "What is playing"
     }
 }

@@ -1,0 +1,86 @@
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.widgets
+
+import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetSpec
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.ZoneId
+
+/**
+ * A table on a plugin's page ([TableBody]): how wide its columns are, how tall a row is, the rows it
+ * draws, and what a screen reader hears.
+ */
+class PageTableTest {
+    private val habits = WidgetSpec.Table(
+        WidgetBase(title = "Habits"),
+        rows = listOf(
+            listOf("Habit", "Streak", "Longest"),
+            listOf("Floss", "4 days", "12 days"),
+            listOf("Read", "1 day", "9 days"),
+        ),
+        header = true,
+        align = "lrr",
+    )
+
+    /** Columns that fit are as wide as their widest cell, and the first takes the room left: the last ends at the card's edge. */
+    @Test
+    fun columnsThatFitFillTheCard() {
+        assertEquals(listOf(200, 40, 40), tableColumns(listOf(100, 40, 40), room = 300, gap = 10, least = 56))
+        assertEquals(listOf(300), tableColumns(listOf(120), room = 300, gap = 10, least = 56))
+        assertEquals(emptyList<Int>(), tableColumns(emptyList(), room = 300, gap = 10, least = 56))
+    }
+
+    /** A table too wide cuts its widest columns to one width, so it fits, and the narrow ones (numbers) stay whole. */
+    @Test
+    fun theWidestColumnsAreCutBeforeTheTableGrows() {
+        assertEquals(listOf(200, 40, 40), tableColumns(listOf(400, 40, 40), room = 300, gap = 10, least = 56))
+        assertEquals(listOf(120, 120, 40), tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56))
+        val widths = tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56)
+        assertEquals(300, widths.sum() + 10 * 2)
+    }
+
+    /** No column is cut below the least width: a table still too wide is wider than the card, and scrolls. */
+    @Test
+    fun aTableStillTooWideScrolls() {
+        val widths = tableColumns(listOf(30) + List(7) { 200 }, room = 300, gap = 10, least = 56)
+        assertEquals(listOf(30) + List(7) { 56 }, widths)
+        assertEquals(true, widths.sum() + 10 * 7 > 300)
+    }
+
+    /** A row is as tall as its line and its room, at least its least height. */
+    @Test
+    fun aRowGrowsWithTheFont() {
+        assertEquals(32, tableRowDp(20, 32))
+        assertEquals(48, tableRowDp(40, 32))
+        assertEquals(28, tableRowDp(16, 28))
+    }
+
+    /** The rows are the log's table's: a cell for every column, each on its side, the header first. */
+    @Test
+    fun itsRowsAreTheLogsTable() {
+        val ragged = WidgetSpec.Table(WidgetBase(), listOf(listOf("Day", "Low"), listOf("Sat")), header = true, align = "lr")
+        val rows = tableRows(ragged)
+        assertEquals(listOf(true, false), rows.map { it.header })
+        assertEquals(listOf(2, 2), rows.map { it.cells.size })
+        assertEquals(listOf(false, true), rows[1].cells.map { it.right })
+        assertEquals(2, tableColumnCount(ragged))
+        assertEquals(8, tableColumnCount(WidgetSpec.Table(WidgetBase(), listOf(List(10) { "c" }))))
+        assertEquals(listOf(listOf("Sat")), tableBody(ragged))
+        assertEquals(ragged.rows, tableBody(ragged.copy(header = false)))
+    }
+
+    /** A screen reader hears each row with its columns' names, as the log's table is said. */
+    @Test
+    fun aScreenReaderHearsEachRowWithItsHeaders() {
+        assertEquals(
+            "Habits: Habit Floss, Streak 4 days, Longest 12 days. Habit Read, Streak 1 day, Longest 9 days",
+            WidgetWords.description("Habits", habits, 0L, ZoneId.of("UTC")),
+        )
+        assertEquals(
+            "Habits: Nothing to show",
+            WidgetWords.description("Habits", habits.copy(rows = habits.rows.take(1)), 0L, ZoneId.of("UTC")),
+        )
+    }
+}

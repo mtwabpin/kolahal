@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -244,6 +244,9 @@ private fun PageCards(
                         val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
                         val heightDp = if (spec is WidgetSpec.Rows) {
                             pageListDp(spec, sizeDp, pageDp, WidgetSizes.heightDp(WidgetSize.S4X2, pageDp))
+                        } else if (spec is WidgetSpec.Table) {
+                            // A table has no size: it is as tall as its rows.
+                            pageTableDp(spec, named = !title.isNullOrEmpty())
                         } else sizeDp
                         WidgetCard(
                             title = title,

@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:45]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
+
+import com.mtwabpin.kolahal.data.StyledText
 
 /**
  * One field of a widget's description, as a script writes it.
@@ -419,9 +421,32 @@ object WidgetFields {
         )
     }
 
-    /** The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every cell is a tap. */
-    fun commonOf(kind: WidgetKind): List<WidgetField> =
-        if (kind == WidgetKind.BUTTONS || kind == WidgetKind.TOGGLES) COMMON.filter { it.name != "badge" } else COMMON
+    /**
+     * A table on a plugin's page: what `fmt.table` takes, its rows and its options. A row is a list of
+     * cells, each a text or a number.
+     */
+    val TABLE: List<WidgetField> = of<WidgetSpec.Table> {
+        listOf(
+            f(
+                "rows",
+                "lists of cells, as fmt.table takes them: up to ${StyledText.TABLE_ROWS} rows besides the header, " +
+                        "${StyledText.TABLE_COLUMNS} cells a row",
+                always = true,
+            ) { it.rows },
+            f("header", "true: the first row names the columns") { it.header },
+            f("align", "a letter for each column, l or r; r lines numbers up at the right") { it.align },
+        )
+    }
+
+    /**
+     * The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every
+     * cell is a tap. A table, which only a page has, takes its `title` alone: no tap, menu or look.
+     */
+    fun commonOf(kind: WidgetKind): List<WidgetField> = when (kind) {
+        WidgetKind.BUTTONS, WidgetKind.TOGGLES -> COMMON.filter { it.name != "badge" }
+        WidgetKind.TABLE -> COMMON.filter { it.name == "kind" || it.name == "title" }
+        else -> COMMON
+    }
 
     /** The fields of a [kind] widget after the common ones. Only a kind a script can use has them. */
     fun ownOf(kind: WidgetKind): List<WidgetField> = when (kind) {
@@ -438,6 +463,7 @@ object WidgetFields {
         WidgetKind.IMAGE -> IMAGE
         WidgetKind.VERSUS -> VERSUS
         WidgetKind.SKY -> SKY
+        WidgetKind.TABLE -> TABLE
         WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 

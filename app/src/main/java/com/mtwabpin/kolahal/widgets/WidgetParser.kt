@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:45]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -20,9 +20,9 @@ import java.time.LocalDate
  * - A field with no value (`nil`, `null`, `undefined`) counts as left out.
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
- *   detail and trailing, a stat's label, and an image's and a versus card's caption. They keep
- *   bold, italic, underline, strike and the color roles. A link, a tag, a code chip, a table and a
- *   bar are for the log: there too they lose their marks and keep their words.
+ *   detail and trailing, a stat's label, an image's and a versus card's caption, and a table's
+ *   cells. They keep bold, italic, underline, strike and the color roles. A link, a tag, a code
+ *   chip, a table and a bar are for the log: there too they lose their marks and keep their words.
  *
  * Every error is an IllegalArgumentException that starts with "widget: ". The script gets it as
  * its own error, with the line number.
@@ -254,7 +254,8 @@ object WidgetParser {
      * Every field name a description can have, at any level. No name may be a Lua keyword (a script
      * writes `{ title = … }`), and none may be `status` or `notify`: those words in a script's code
      * switch on access items ([com.mtwabpin.kolahal.script.ScriptMeta.setsStatus]). A test checks this.
-     * A form's names are among them: its own, its fields' and a choice's.
+     * A form's names are among them: its own, its fields' and a choice's. A widget's, so not those of
+     * a kind only a page has ([WidgetKind.pageOnly]); TableCardTest holds those to the same rules.
      */
     val FIELDS: Set<String> =
         (COMMON_FIELDS + TAP + WidgetKind.forScripts.flatMap { fieldsOf(it) } + MENU + CARD_BUTTON + FORM + FORM_FIELD + CHOICE).toSet()
@@ -278,6 +279,8 @@ object WidgetParser {
      *   or throws for a link that is refused.
      * - [picture] is called after [link] for a picture's link alone, which home fetches without a
      *   tap. It returns the link, or throws for one that is refused.
+     * - [page]: the description is a card of a plugin's page ([PageParser]), which may also be a kind
+     *   only a page has ([WidgetKind.forPages]). A widget's refuses such a kind, and says where it goes.
      */
     fun parse(
         raw: Map<*, *>,
@@ -285,14 +288,19 @@ object WidgetParser {
         text: (String) -> String,
         link: (String) -> String,
         picture: (String) -> String = { it },
+        page: Boolean = false,
     ): WidgetSpec {
         val kind = raw["kind"]?.let {
-            WidgetKind.named(it as? String)
-                ?: throw IllegalArgumentException("widget: no kind ${shown(it)}; use ${WidgetKind.forScripts.joinToString { k -> k.id }}")
+            WidgetKind.named(it as? String, page = true)
+                ?: throw IllegalArgumentException(
+                    "widget: no kind ${shown(it)}; use ${(if (page) WidgetKind.forPages else WidgetKind.forScripts).joinToString { k -> k.id }}"
+                )
         } ?: default
-        // "an image widget", "an agenda widget".
+        if (kind.pageOnly && !page) throw IllegalArgumentException("widget: a ${kind.id} is for a plugin's page: show it with page.show")
+        // "an image widget", "an agenda widget"; "a table card", which no widget is.
         val a = if (kind.id.first() in "aeiou") "an" else "a"
-        return spec(Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind)
+        val what = if (kind.pageOnly) "card" else "widget"
+        return spec(Table(raw, "", "$a ${kind.id} $what has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind)
     }
 
     /**
@@ -354,8 +362,36 @@ object WidgetParser {
             // A versus card has had its badge since before every kind had one: it keeps it as its own.
             WidgetKind.VERSUS -> versus(t, base.copy(badge = null), base.badge)
             WidgetKind.SKY -> sky(t, base)
+            WidgetKind.TABLE -> table(t, base)
             WidgetKind.MEDIA -> notForScripts(kind)
         }
+    }
+
+    /** A table's cell ([WidgetSpec.Table]): as long as a row's title. */
+    const val MAX_CELL = MAX_ROW_TITLE
+
+    /**
+     * A table on a plugin's page, by the rules of `fmt.table` ([StyledText.table]), so the rows a
+     * plugin writes to the log serve its page too.
+     * - `rows` is needed: a list of rows, each a list of cells. The first [StyledText.TABLE_ROWS] rows
+     *   are kept, and the header besides; of each row, its first [StyledText.TABLE_COLUMNS] cells.
+     *   No rows is a table with nothing to show.
+     * - A cell is a text or a number, and nothing (`nil`, `null`) is an empty cell. It is one line:
+     *   a line break becomes a space. It keeps the styles a list row's texts keep, and is cut at [MAX_CELL].
+     * - `header`: the first row names the columns.
+     * - `align`: a letter for each column, `l` or `r`, up to [StyledText.TABLE_COLUMNS] kept. Any
+     *   other letter is an error, where `fmt.table` takes it as `l`: a typo shouldn't pass unseen.
+     */
+    private fun table(t: Table, base: WidgetBase): WidgetSpec.Table {
+        val header = t.flag("header")
+        val all = t.list("rows", "rows, each a list of cells")
+            ?: t.fail("rows is needed: a list of rows, each a list of cells, as fmt.table takes them")
+        val rows = all.take(StyledText.TABLE_ROWS + if (header) 1 else 0)
+            .mapIndexed { i, row -> t.cells(row, i + 1, StyledText.TABLE_COLUMNS, MAX_CELL) }
+        val align = t.text("align", MAX_SHORT)?.let { if (t.stored) it else it.lowercase() }?.also { a ->
+            if (a.any { it != 'l' && it != 'r' }) t.fail("align must be a letter for each column, l or r, such as \"lrr\", not ${shown(a)}")
+        }?.take(StyledText.TABLE_COLUMNS)?.takeIf { it.isNotEmpty() }
+        return WidgetSpec.Table(base, rows, header, align)
     }
 
     /**
@@ -1081,6 +1117,18 @@ object WidgetParser {
         /** A list of texts: its first [keep], each cut at [max]. An empty text stays, so the others keep their places. */
         fun texts(key: String, keep: Int, max: Int): List<String> =
             list(key, "texts").orEmpty().take(keep).map { textOf(key, it, max) }
+
+        /**
+         * A table's row [row], the [at]th of `rows`: its first [keep] cells, each a text or a number on
+         * one line, with the styles a card draws, cut at [max]. Nothing is an empty cell, which keeps
+         * its place, as an empty text does.
+         */
+        fun cells(row: Any?, at: Int, keep: Int, max: Int): List<String> {
+            val cells = row?.let { asList(it) } ?: fail("rows must be a list of rows, each a list of cells; row $at is ${shown(row)}")
+            return cells.take(keep).mapIndexed { i, cell ->
+                if (cell == null) "" else textOf("cell ${i + 1} of row $at", cell, max, styled = true)
+            }
+        }
 
         /** A finite number. One stored must be finite as the float a card holds, and is read as that float. */
         fun number(key: String, what: String): Double? {

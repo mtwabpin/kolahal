@@ -91,6 +91,7 @@ written/versus/hand-base-badge	{"v":1,"kind":"versus","badge":"base","sides":[],
 written/sky/least	{"v":1,"kind":"sky","rises":1800000000,"sets":1800036000}	Sky(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rises=1800000000, sets=1800036000, phase=null, waxing=false, phases=[])
 written/sky/full	{"v":1,"kind":"sky","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","rises":1800000000,"sets":1800089000,"phase":1,"waxing":true,"phases":[{"phase":1,"waxing":true,"at":1800300000},{"phase":0,"at":1800900000},{"phase":0.25,"at":1},{"phase":0.5,"at":2}]}	Sky(base=WidgetBase(title=Tokyo, icon=☀, color=WARN, shape=SUN, tap=WidgetTap(args=now, url=null, label=Refresh, toLog=true), staleAfter=7200, refresh=600, note=Done today, badge=live, footer=City sensors), rises=1800000000, sets=1800089000, phase=1.0, waxing=true, phases=[Phase(phase=1.0, waxing=true, at=1800300000), Phase(phase=0.0, waxing=false, at=1800900000), Phase(phase=0.25, waxing=false, at=1), Phase(phase=0.5, waxing=false, at=2)])
 written/sky/hand	{"v":1,"kind":"sky","rises":10,"sets":5,"waxing":true,"phases":[{"phase":0,"at":-1}]}	null
+written/table/hand	{"v":1,"kind":"table","title":"Habits","rows":[["Habit","Streak"],["Floss","4 days",""]],"header":true,"align":"lr"}	null
 written/media/never		null
 rubbish/0		null
 rubbish/1	 	null

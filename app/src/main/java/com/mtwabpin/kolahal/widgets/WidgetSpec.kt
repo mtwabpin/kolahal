@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -39,8 +39,10 @@ enum class WidgetSize(val id: String, val cells: Int, val rows: Int) {
  * The kinds of card Kolahal draws. [size] is the size a kind gets when its `@widget` line names none.
  * - A kind with [script] can be a script's widget: its `@widget` line names it and `widget.show` fills it.
  * - A kind without it is filled by Kolahal only. A script can't name it, and it is never stored.
+ * - A kind with [pageOnly] is a card of a plugin's page alone (`page.show`): no `@widget` line names
+ *   it, and `widget.show` refuses it. It is stored only within a page ([WidgetJson.decode]).
  */
-enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true) {
+enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true, val pageOnly: Boolean = false) {
     STAT("stat", WidgetSize.S2X1),
     TEXT("text", WidgetSize.S2X2),
     LIST("list", WidgetSize.S4X2),
@@ -60,6 +62,9 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
 
     /** The sun's path across the sky from its rise to its set, or the moon's. Kolahal moves it as time passes. */
     SKY("sky", WidgetSize.S2X2),
+
+    /** Rows and columns, as `fmt.table` writes them in the log. Only a plugin's page has it: it needs the page's width. */
+    TABLE("table", WidgetSize.S4X2, pageOnly = true),
 
     /** What is playing. A script can't see that and may not send media commands, so only Kolahal fills it. */
     MEDIA("media", WidgetSize.S4X1, script = false);
@@ -83,17 +88,25 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
             IMAGE -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X2, WidgetSize.S4X4)
             VERSUS -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
             SKY -> listOf(WidgetSize.S2X1, WidgetSize.S2X2)
+            // A page's width; it is as tall as its rows there.
+            TABLE -> listOf(WidgetSize.S4X2)
             MEDIA -> listOf(WidgetSize.S2X1, WidgetSize.S4X1, WidgetSize.S4X2)
         }
 
     companion object {
         /** The kinds a script's widget can have, in the order the docs list them. */
-        val forScripts: List<WidgetKind> = entries.filter { it.script }
+        val forScripts: List<WidgetKind> = entries.filter { it.script && !it.pageOnly }
 
-        /** The kind a script can use with this name, in any case. Null for anything else, and for a kind only Kolahal fills. */
-        fun named(id: String?): WidgetKind? {
+        /** The kinds a card of a plugin's page can have: a widget's, and those only a page has ([pageOnly]). */
+        val forPages: List<WidgetKind> = entries.filter { it.script }
+
+        /**
+         * The kind a script can use with this name, in any case: one of [forScripts], or on a [page]
+         * one of [forPages]. Null for anything else, and for a kind only Kolahal fills.
+         */
+        fun named(id: String?, page: Boolean = false): WidgetKind? {
             val wanted = id?.trim()?.lowercase() ?: return null
-            return forScripts.firstOrNull { it.id == wanted }
+            return (if (page) forPages else forScripts).firstOrNull { it.id == wanted }
         }
     }
 }
@@ -506,6 +519,23 @@ sealed interface WidgetSpec {
     ) : WidgetSpec
 
     /**
+     * Kind `table`, a card of a plugin's page alone: [rows] of cells, as `fmt.table` takes them
+     * ([StyledText.table]), and the parser has kept them by its rules: up to [StyledText.TABLE_ROWS]
+     * rows besides the header, up to [StyledText.TABLE_COLUMNS] cells in a row.
+     * - A cell is one line, with the styles a card draws ([StyledText.inline]). A row may have fewer
+     *   cells than the table's columns: the rest are empty.
+     * - With [header], the first row names the columns.
+     * - [align] has a letter for each column, `l` or `r` (numbers, which line up at the right). A
+     *   column after its last letter is on the left. Null for none.
+     */
+    data class Table(
+        override val base: WidgetBase,
+        val rows: List<List<String>>,
+        val header: Boolean = false,
+        val align: String? = null,
+    ) : WidgetSpec
+
+    /**
      * Kind `media`: what is playing, with its controls. Made by Kolahal only; never parsed, never stored.
      * Times are in milliseconds. [position] was right at the moment [positionAt] (on the phone's clock,
      * `System.currentTimeMillis`), and moves at [speed] while [playing]. A [duration] of 0 or less
@@ -565,6 +595,8 @@ sealed interface WidgetSpec {
  *   reads back as it did.
  * - A kind only Kolahal fills (`media`) is never written and never read: [encode] gives "" for it,
  *   and [decode] gives null. So the :script process can't hand one to the main process.
+ * - A kind only a page has (`table`, [WidgetKind.pageOnly]) is read back only as a card of a page
+ *   ([PageJson]), never as a widget's.
  * - Unknown keys are skipped.
  */
 object WidgetJson {
@@ -598,12 +630,15 @@ object WidgetJson {
         return runCatching { Json.stringify(toMap(spec)) }.getOrDefault("")
     }
 
-    /** The description stored as [text]. Null for anything that isn't one: it never throws. */
-    fun decode(text: String?): WidgetSpec? {
+    /**
+     * The description stored as [text]. Null for anything that isn't one: it never throws. A kind
+     * only a page has is read only for a card of a [page] ([WidgetKind.forPages]).
+     */
+    fun decode(text: String?, page: Boolean = false): WidgetSpec? {
         if (text.isNullOrEmpty() || text.length > MAX_JSON) return null
         // Throwable, not Exception: deeply nested rubbish ends the reader with a StackOverflowError.
         return try {
-            (Json.decode(text) as? Map<*, *>)?.let(::fromMap)
+            (Json.decode(text) as? Map<*, *>)?.let { fromMap(it, page) }
         } catch (_: Throwable) {
             null
         }
@@ -626,6 +661,7 @@ object WidgetJson {
         is WidgetSpec.Image -> WidgetKind.IMAGE
         is WidgetSpec.Versus -> WidgetKind.VERSUS
         is WidgetSpec.Sky -> WidgetKind.SKY
+        is WidgetSpec.Table -> WidgetKind.TABLE
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 
@@ -710,10 +746,10 @@ object WidgetJson {
      */
     fun isHttps(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
 
-    private fun fromMap(m: Map<*, *>): WidgetSpec? {
+    private fun fromMap(m: Map<*, *>, page: Boolean): WidgetSpec? {
         if ((m["v"] as? Number)?.toDouble() != FORMAT.toDouble()) return null
-        // Only a kind a script can fill is ever stored.
-        val kind = WidgetKind.forScripts.firstOrNull { it.id == m["kind"] } ?: return null
+        // Only a kind a script can fill is ever stored, and one only a page has only in a page.
+        val kind = (if (page) WidgetKind.forPages else WidgetKind.forScripts).firstOrNull { it.id == m["kind"] } ?: return null
         return WidgetParser.read(m, kind)
     }
 }

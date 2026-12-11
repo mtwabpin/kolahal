@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -561,6 +561,7 @@ class ScriptMetaTest {
                 "image",
                 "versus",
                 "sky",
+                "table",
                 "media"
             ), WidgetKind.entries.map { it.id })
         assertEquals(WidgetSize.S4X1, WidgetSize.named(" 4X1 "))
@@ -596,13 +597,18 @@ class ScriptMetaTest {
         assertEquals(listOf(WidgetKind.MEDIA), WidgetKind.entries.filterNot { it.script })
         assertNull(WidgetKind.named("media"))
         assertNull(WidgetKind.named("MEDIA"))
-        // Every kind for scripts is found by its name, and no other is.
+        // Every kind for scripts is found by its name, and no other is. A kind only a page has is
+        // found only for a page's card.
         WidgetKind.entries.forEach {
             assertEquals(
-                it.takeIf { k -> k.script },
+                it.takeIf { k -> k.script && !k.pageOnly },
                 WidgetKind.named(it.id)
             )
+            assertEquals(it.takeIf { k -> k.script }, WidgetKind.named(it.id, page = true))
         }
+        assertEquals(listOf(WidgetKind.TABLE), WidgetKind.entries.filter { it.pageOnly })
+        assertNull(WidgetKind.named("table"))
+        assertEquals(WidgetKind.forScripts + WidgetKind.TABLE, WidgetKind.forPages)
         // The reference lists what a script can write, and no more.
         val line = ApiDocs.directives.single { it.name == "widget" }.doc
         assertTrue(

@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.terminal.spokenTable
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.MEDIA_TEXT_DP
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.PLAY_EXTRA_DP
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -475,6 +476,8 @@ internal object WidgetWords {
                 is WidgetSpec.Versus -> addAll(VersusWords.said(spec))
                 // Where the sun or the moon is at this moment, and what comes next.
                 is WidgetSpec.Sky -> addAll(SkyWords.said(spec, now, zone, clock24, locale))
+                // Each row with its columns' names, as the log's table is said: "Habit Floss, Streak 4 days".
+                is WidgetSpec.Table -> add(spokenTable(tableRows(spec)).ifEmpty { NOTHING })
 
                 is WidgetSpec.Media -> {
                     add(spec.title)
