@@ -4,7 +4,7 @@
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @requires 0.5.38
 -- @every 1h
 -- @page front
@@ -23,9 +23,9 @@
 -- Its page (gui lobsters) shows the whole front page, 25 stories, each with its tags, score and
 -- comments: a tap opens the story (or the discussion for a text post), and Comments in its menu (a
 -- long-press) the discussion. Refresh reads the front page again. It makes the same one request,
--- and doesn't count the stories as seen: the log's new stories stay as they are. Pages are in Lab
--- (Plugin pages on Settings' Lab page). Run by hand (plugin run lobsters front), or where no page
--- opens, the front page goes in the log as the stories go on a run.
+-- and doesn't count the stories as seen: the log's new stories stay as they are. Run by hand
+-- (plugin run lobsters front), or where no page opens, the front page goes in the log as the
+-- stories go on a run.
 
 local MIN_SCORE = math.floor(tonumber(options.score) or 5)
 local MAX_LINES = math.max(1, math.floor(tonumber(options.lines) or 10))
