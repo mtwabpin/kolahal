@@ -1313,4 +1313,24 @@ class WidgetsScreenTest {
         assertTrue("on its way up: $during, at rest $after", during > after + 4.dp)
         compose.onNodeWithTag("arrange-bar").assertDoesNotExist()
     }
+
+    /** After Close gaps, with Android's animations on, a widget slides up to its new place rather than jumping there. */
+    @Test
+    fun closeGapsSlidesTheWidgetsUp() = withAnimations {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        show()
+        widgets.moveTo(w.key, t.get(w.key)!!.column, t.get(w.key)!!.topDp + 400)
+        compose.waitForIdle()
+        val down = card(label).getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Close gaps").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        val during = card(label).getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val up = card(label).getUnclippedBoundsInRoot().top
+        assertTrue("it ends higher: $up, from $down", up < down - 8.dp)
+        assertTrue("on its way: $during, between $down and $up", during > up + 4.dp && during <= down)
+    }
 }

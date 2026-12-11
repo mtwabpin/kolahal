@@ -1,11 +1,7 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-11 Fri 19:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -147,6 +143,9 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  * - The chosen widget is scrolled into view when it is chosen, when the screen comes back to it, and
  *   each time it moves or changes size.
  * - After a handle drag, [onArranged] gets the widgets as they were before, for Undo ([ArrangeUndo]).
+ * - A widget that moves (Close gaps, Undo, Move up, one pushed by another's handle or by a held one)
+ *   slides from where it was to its new place, across columns too ([moving]). The one whose handle is
+ *   held keeps its place under the finger.
  * - It is laid out at home's size and may be drawn smaller ([scale], [ArrangeFrame]): a touch is read
  *   where it shows, and a handle keeps a touch target 48 dp wide on the screen. Before home has laid
  *   the page out, a widget lands down to [footDp]. While one is held, the column guides go [guideBelow]
@@ -411,12 +410,7 @@ internal fun ArrangedPage(
                 if (dragged?.key == w.key) return@forEach
                 key(w.key) {
                     // The others show where they would go if the held widget were let go now.
-                    val target = preview?.get(w.key)?.topDp ?: w.topDp
-                    val top by animateIntAsState(
-                        target,
-                        if (dragged != null) spring(stiffness = Spring.StiffnessMediumLow) else snap(),
-                        label = "top"
-                    )
+                    val at = preview?.get(w.key) ?: w
                     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     // The chosen widget is scrolled into view when it is chosen, and again each time it
                     // moves or changes size: in a long page it
@@ -449,8 +443,11 @@ internal fun ArrangedPage(
                     val minSpan = remember(w.key, providersVersion) { widgets.minSpanOf(w) }
                     ArrangedCard(
                         modifier = Modifier
-                            .gridPlace(w.column, w.span, top)
-                            .onPlaced { placed = it },
+                            .gridPlace(at.column, at.span, at.topDp)
+                            .onPlaced { placed = it }
+                            // The one whose handle is held stays put under the finger, also in a right-to-left
+                            // layout, where a wider widget's left side moves.
+                            .then(if (resizing == w.key) Modifier else Modifier.moving()),
                         w = w,
                         label = labelOf(w),
                         selected = selected == w.key,
