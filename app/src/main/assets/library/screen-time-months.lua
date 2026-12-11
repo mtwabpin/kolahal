@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget. Its page shows each month's dates, unlocks and top apps, and Android's years
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @widget chart 2x2
 -- @page months
 -- @uses usage
@@ -24,9 +24,8 @@
 -- The page shows the average day over the months with this month's, the lowest and the highest, a
 -- bar for each month in the warning color over the limit (the error color from one and a half
 -- times it), a row for each month with its dates and unlocks a day, and the five apps used most
--- over them. Its Years button shows Android's years the same way. Pages are in Lab (Plugin pages on
--- Settings' Lab page); without them, a tap logs a row for each month, as a
--- run by hand (plugin run screen-time-months) does.
+-- over them. Its Years button shows Android's years the same way. With its page switched off on its
+-- sheet, a tap logs a row for each month, as a run by hand (plugin run screen-time-months) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
@@ -91,7 +90,7 @@ if widget then
       goal = limit and { value = limit, label = "Limit" } or nil,
       -- Months move slowly: a new look when the card shows after an hour.
       staleAfter = 60 * 60,
-      -- The page opens at once; without pages, the tap logs the months.
+      -- The page opens at once; where no page opens, the tap logs the months.
       tap = tap,
     }
   end
