@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -65,6 +65,10 @@ class LibraryScriptsTest {
             widget = ScriptMeta.widget(library.code(entry)),
             // Its @gives line, as a run has it: the names shader.give takes.
             gives = ScriptMeta.gives(library.code(entry)),
+            // A run you started, as Kolahal queues a typed command, a tap or a page's button: not one
+            // on a timer, an event or for the widgets page. Pages stay off, so page.show returns
+            // false and the plugin writes to the log.
+            interactive = event == null || event["name"] in setOf("action", PluginPages.EVENT),
         )
         val args = argline.split(' ').filter(String::isNotEmpty)
         runBlocking {
@@ -899,7 +903,8 @@ class LibraryScriptsTest {
                 day("Sat", "rain", "rain", 17, 28),
                 day("Sun", "storm", "thunderstorm", 16, 26)
             ),
-            "tap" to mapOf("args" to "", "page" to "log"),
+            // A tap opens the page of 7 days.
+            "tap" to mapOf("args" to "week", "page" to "plugin", "label" to "Open 7 days"),
         )
         run("forecast.js", event = forWidget, before = before)
         assertEquals(emptyList<LogEntry>(), lines())
@@ -1103,10 +1108,11 @@ class LibraryScriptsTest {
         assertEquals(
             listOf("mtwabpin/kolahal", "termux/termux-app", "sharkdp/fd"),
             lines().map { it.text })
-        run("releases.lua", "check")
+        // A word it doesn't know. (check is a word now: the page's Check now.)
+        run("releases.lua", "nope")
         assertEquals(
             Triple(
-                "Usage: releases [add|rm owner/repo | list]",
+                "Usage: releases [add|rm owner/repo | list | repo owner/repo]",
                 null,
                 StyledText.ColorRole.MUTED
             ), only()
@@ -1210,6 +1216,8 @@ class LibraryScriptsTest {
                     ),
                 ),
                 "empty" to empty, "icon" to "code", "staleAfter" to 21_600.0, "avatars" to true,
+                // Its menu opens the page of the repositories.
+                "menu" to listOf(mapOf("label" to "Repositories", "args" to "list")),
             ),
             shown(),
         )
@@ -1282,6 +1290,10 @@ class LibraryScriptsTest {
         val today = LocalDate.now()
         fun days(vararg back: Long) = back.joinToString(" ") { today.minusDays(it).toString() }
 
+        // The days done as the store keeps them: the first day done, then a digit a day to the last, 1 for a day done.
+        fun history(vararg back: Long) = today.minusDays(back.max()).toString() + ":" +
+            (back.max() downTo back.min()).joinToString("") { if (it in back) "1" else "0" }
+
         // The widget's days from the habit's first, [first] days back, the oldest first: 1 for a day done.
         fun points(first: Long, vararg done: Long) =
             (first downTo 0L).map { if (it in done) 1.0 else 0.0 }
@@ -1325,13 +1337,15 @@ class LibraryScriptsTest {
                 "points" to points(4, 4, 2, 1),
                 "style" to "dots",
                 "tap" to mapOf("args" to "done", "label" to "Done today"),
+                // Its menu: Done (or Undo), and Month, which opens the month's page.
+                "menu" to listOf(mapOf("label" to "Done", "args" to "done"), mapOf("label" to "Month", "args" to "month")),
             ),
             shownCard - "staleAfter",
         )
         // Its content is old at midnight: a second card gets no run at 00:01, so the widgets page
-        // runs it for the new day when it is next seen, not up to an hour later.
+        // runs it for the new day when it is next seen, at most 15 minutes later.
         val toMidnight = java.time.Duration.between(java.time.LocalDateTime.now(), today.plusDays(1).atStartOfDay()).seconds
-        assertEquals(maxOf(60L, toMidnight).toDouble(), shownCard["staleAfter"] as Double, 5.0)
+        assertEquals(maxOf(60L, minOf(900L, toMidnight)).toDouble(), shownCard["staleAfter"] as Double, 5.0)
         assertEquals(days(4), store.get("since"))
 
         // The tap marks today done: the streak is 3, in the good color, and nothing is logged.
@@ -1347,11 +1361,11 @@ class LibraryScriptsTest {
                     it["note"]
                 )
             })
-        assertEquals(days(4, 2, 1, 0), store.get("days"))
+        assertEquals(history(4, 2, 1, 0), store.get("history"))
         // "done" again, from a card not yet drawn anew, changes nothing. (The card's tap is Undo now: habitsUndoTakesOnlyTodayBack.)
         run("habit.lua", "done", event = tap, before = luaKeepsShown)
         assertEquals(3.0, card()["value"])
-        assertEquals(days(4, 2, 1, 0), store.get("days"))
+        assertEquals(history(4, 2, 1, 0), store.get("history"))
 
         // Typed, it marks and unmarks today too, and logs the streak and the week.
         run("habit.lua", "undo", before = luaKeepsShown)
@@ -1359,15 +1373,23 @@ class LibraryScriptsTest {
         assertEquals(
             listOf(2.0, null, null),
             card().let { listOf(it["value"], it["color"], it["note"]) })
-        assertEquals(days(4, 2, 1), store.get("days"))
+        assertEquals(history(4, 2, 1), store.get("history"))
         run("habit.lua", "done", options = mapOf("name" to "Read"))
         assertEquals(Triple("Read", "3 Days in a row\n${week(4, 2, 1, 0)}", null), plainOnly())
         run("habit.lua", "skip")
-        assertEquals(Triple("Usage: habit [done|undo]", null, StyledText.ColorRole.MUTED), only())
+        assertEquals(
+            Triple(
+                "Usage: habit [done|undo|month|set]",
+                "habit month [YYYY-MM] [<card>]\nhabit set <YYYY-MM-DD> <done|clear> [<card>]",
+                StyledText.ColorRole.MUTED,
+            ), only()
+        )
 
         // Yesterday was missed: the streak starts again, with "day" for one.
         // A habit begun 30 days ago: day 40 is before its first, so it has no dot.
         store.set("since", days(30))
+        // Kept as before 2.0, one date after another: the next run reads them and keeps them its own way.
+        store.set("history", null)
         store.set("days", days(40, 30, 3, 2))
         run("habit.lua", before = luaKeepsShown)
         assertEquals("0 Days in a row", plainOnly().second!!.lines().first())
@@ -1375,8 +1397,8 @@ class LibraryScriptsTest {
         assertEquals(
             listOf(1.0, "Day in a row", points(30, 30, 3, 2, 0)),
             card().let { listOf(it["value"], it["label"], it["points"]) })
-        // Only the streak's days and the widget's 35 days are kept: the day 40 days ago is gone.
-        assertEquals(days(30, 3, 2, 0), store.get("days"))
+        // Every day done is kept, for the page: the day 40 days ago too, though it is before the first.
+        assertEquals(history(40, 30, 3, 2, 0), store.get("history"))
 
         // At its daily time it starts the widget's new day, and logs nothing.
         run("habit.lua", event = at("00:01"), before = luaKeepsShown)
@@ -1393,6 +1415,10 @@ class LibraryScriptsTest {
     fun habitsUndoTakesOnlyTodayBack() {
         val today = LocalDate.now()
         fun days(vararg back: Long) = back.joinToString(" ") { today.minusDays(it).toString() }
+
+        // The days done as the store keeps them: the first day done, then a digit a day to the last, 1 for a day done.
+        fun history(vararg back: Long) = today.minusDays(back.max()).toString() + ":" +
+            (back.max() downTo back.min()).joinToString("") { if (it in back) "1" else "0" }
 
         // The widget's days from the habit's first, [first] days back, the oldest first: 1 for a day done.
         fun points(first: Long, vararg done: Long) =
@@ -1423,12 +1449,12 @@ class LibraryScriptsTest {
         run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         assertEquals(open, card())
-        assertEquals(days(4, 2, 1), store.get("days"))
+        assertEquals(history(4, 2, 1), store.get("history"))
         assertEquals(days(10), store.get("since"))
         // An undo with today open changes nothing.
         run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
         assertEquals(open, card())
-        assertEquals(days(4, 2, 1), store.get("days"))
+        assertEquals(history(4, 2, 1), store.get("history"))
         // The next tap marks today again.
         run("habit.lua", "done", event = tap("Done today"), before = luaKeepsShown)
         assertEquals(listOf(3.0, points(10, 4, 2, 1, 0), "good", "Done today", undo), parts(card()))
@@ -1437,13 +1463,14 @@ class LibraryScriptsTest {
         // shows its 35 days, the last one open.
         val fifty = (50 downTo 1L).joinToString(" ") { today.minusDays(it).toString() }
         store.set("since", days(60))
+        store.set("history", null)
         store.set("days", fifty)
         run("habit.lua", "done", event = tap("Done today"), before = luaKeepsShown)
         assertEquals(51.0, card()["value"])
         run("habit.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
         assertEquals(listOf(50.0, List(34) { 1.0 } + 0.0, mark),
             card().let { listOf(it["value"], it["points"], it["tap"]) })
-        assertEquals(fifty, store.get("days"))
+        assertEquals(history(*(50L downTo 1L).toList().toLongArray()), store.get("history"))
         assertEquals(days(60), store.get("since"))
     }
 
@@ -1474,7 +1501,7 @@ class LibraryScriptsTest {
         fun card() = shown() as Map<*, *>
         fun tap(label: String) = mapOf("name" to "action", "label" to label, "widget" to true)
 
-        // Placed: nothing counted yet today. The card is old after an hour, or at midnight if that comes first.
+        // Placed: nothing counted yet today. The card is old after 15 minutes, or at midnight if that comes first. Its menu opens the month.
         run("counter.lua", event = forWidget, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         val placed = card()
@@ -1483,11 +1510,12 @@ class LibraryScriptsTest {
                 "title" to "Water",
                 "icon" to "drop",
                 "staleAfter" to placed["staleAfter"],
+                "menu" to listOf(mapOf("label" to "Month", "args" to "month")),
                 "items" to listOf(counterAdd("0 of 8"), counterUndo)
             ),
             placed,
         )
-        assertTrue("${placed["staleAfter"]}", (placed["staleAfter"] as Double) in 60.0..3_600.0)
+        assertTrue("${placed["staleAfter"]}", (placed["staleAfter"] as Double) in 60.0..900.0)
 
         // Three taps, then Undo: 2 of 8, kept for today. Nothing is logged.
         repeat(3) { run("counter.lua", "add", event = tap("Add 1 glass"), before = luaKeepsShown) }
@@ -1514,7 +1542,7 @@ class LibraryScriptsTest {
             card().let { listOf(it["color"], it["items"]) })
 
         // Typed, it adds one and logs: today's count large, then each of the last 7 days with its bar,
-        // on the scale of the target. A day 9 days back is no longer kept.
+        // on the scale of the target. A day 9 days back is kept, for the page, but not in the week.
         store.set("days", "${today.minusDays(9)}=5 ${today.minusDays(2)}=7 $today=9")
         run("counter.lua", "add")
         fun name(back: Int) = if (back == 0) "Today" else today.minusDays(back.toLong())
@@ -1533,11 +1561,11 @@ class LibraryScriptsTest {
                 null
             ), plainOnly()
         )
-        assertEquals("${today.minusDays(2)}=7 $today=10", store.get("days"))
+        assertEquals("${today.minusDays(9)}=5 ${today.minusDays(2)}=7 $today=10", store.get("days"))
 
         // A word it doesn't know.
         run("counter.lua", "drink")
-        assertEquals(Triple("Usage: counter [add|undo]", null, StyledText.ColorRole.MUTED), only())
+        assertEquals(Triple("Usage: counter [add|undo|month [YYYY-MM]] [<card>]", null, StyledText.ColorRole.MUTED), only())
     }
 
     /**
@@ -1558,6 +1586,7 @@ class LibraryScriptsTest {
             mapOf(
                 "title" to "Coffee",
                 "icon" to "coffee",
+                "menu" to listOf(mapOf("label" to "Month", "args" to "month")),
                 "items" to listOf(counterAdd("1 cup", "Add 1 cup", "coffee"), counterUndo)
             ),
             card() - "staleAfter",
