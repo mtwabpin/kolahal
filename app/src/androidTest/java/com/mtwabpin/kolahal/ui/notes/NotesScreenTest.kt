@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
 import android.app.Application
+import android.app.Instrumentation
+import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
@@ -299,11 +301,12 @@ class NotesScreenTest {
 
     /**
      * While the cursor is in a web address of the note, a button at the bottom shows the address and
-     * opens it; when the cursor leaves the address, the button goes. The note's text stays as it is.
+     * opens it; when the cursor leaves the address, the button goes. An address written `Https://`,
+     * as a keyboard's capital does, opens in lower case. The note's text stays as it is.
      */
     @Test
     fun aButtonOpensTheLinkTheCursorIsIn() {
-        val body = "read https://example.com/page. then"
+        val body = "read Https://example.com/page. then"
         val id = store.add("$MARK links\n$body")
         show()
         compose.waitForText("$MARK links")
@@ -327,6 +330,27 @@ class NotesScreenTest {
         compose.waitFor("the button stays") { button().isEmpty() }
         field.performTextInputSelection(TextRange(body.indexOf(". then")))
         compose.waitFor("the button isn't shown at the end") { button().isNotEmpty() }
+
+        // A tap opens the address. What it asks Android to open is caught, so no browser opens.
+        val opened = ArrayList<Intent>()
+        val browser = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_VIEW) return null
+                synchronized(opened) { opened += intent }
+                return Instrumentation.ActivityResult(0, null)
+            }
+        }
+        instrumentation.addMonitor(browser)
+        try {
+            compose.onNodeWithTag("note-open-link").performClick()
+            waitUntil("the link opened") { synchronized(opened) { opened.isNotEmpty() } }
+            assertEquals("https://example.com/page", synchronized(opened) { opened.single() }.dataString)
+        } finally {
+            instrumentation.removeMonitor(browser)
+        }
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("No app can open", substring = true).fetchSemanticsNodes().size)
+
         field.performTextInputSelection(TextRange(0))
         compose.waitFor("the button stays") { button().isEmpty() }
 
