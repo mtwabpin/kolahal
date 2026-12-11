@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 11:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -69,7 +69,7 @@ class ScriptCardsTest {
 
     @After
     fun tearDown() {
-        listOf("scpills", "scplain", "countdown").forEach { n ->
+        listOf("scpills", "scplain", "countdown", "a0needskey").forEach { n ->
             scripts.byName(n)?.let { scripts.delete(it.id) }
         }
         library.forget("countdown")
@@ -395,6 +395,35 @@ class ScriptCardsTest {
             }
         } finally {
             com.mtwabpin.kolahal.script.SecretStore(app).clear("scpills")
+        }
+    }
+
+    /**
+     * The secrets are read off the main thread, and the card waits for them: the frame it first
+     * shows in already says the key is missing, so the page doesn't move after it opens. Its name
+     * puts it first, so it is on the screen.
+     */
+    @Test
+    fun aCardThatNeedsAKeySaysSoInItsFirstFrame() {
+        val card = hasTestTag("script-card") and hasText("a0needskey.lua")
+        scripts.create(
+            "a0needskey",
+            ScriptLang.LUA,
+            "-- @secret SCP_KEY example.com A key for the test\nlocal k = secrets.get(\"SCP_KEY\")"
+        )
+        val vm = vms.terminal(app)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.setContent { ScriptsScreen(vm) }
+            val until = System.currentTimeMillis() + 10_000
+            while (compose.onAllNodes(card).fetchSemanticsNodes().isEmpty()) {
+                assertTrue("the card shows", System.currentTimeMillis() < until)
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+            }
+            compose.onNode(card and hasText("Needs SCP_KEY", substring = true)).assertExists()
+        } finally {
+            compose.mainClock.autoAdvance = true
         }
     }
 

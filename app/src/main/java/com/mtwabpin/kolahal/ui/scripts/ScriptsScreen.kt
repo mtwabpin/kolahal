@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 11:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
@@ -84,7 +85,8 @@ internal data class LibRow(
 
 /**
  * The library's scripts, each compared with [scripts]. Their files and directives come from assets
- * and are read off the main thread. The value is null until they are read.
+ * and are read off the main thread. The value is null until they are read, unless the last read
+ * was for the same scripts ([keptLibraryRows]).
  * - They are compared again only when a script's name, language or code changed ([codesOf]), not
  *   at each run of a script.
  */
@@ -93,19 +95,65 @@ internal fun rememberLibraryRows(
     vm: TerminalViewModel,
     scripts: List<Script>
 ): State<List<LibRow>?> {
-    val codes = codesOf(scripts)
-    return produceState(null, vm.scriptActions.library, codes) {
-        value = withContext(Dispatchers.IO) {
-            val library = vm.scriptActions.library
-            runCatching {
-                library.entries.map { e ->
-                    val state = library.state(e, scripts)
-                    LibRow(e, state, library.hasNewer(e, state))
-                }
-            }.getOrDefault(emptyList())
-        }
+    val library = vm.scriptActions.library
+    return rememberRead(library to codesOf(scripts), keptLibraryRows) {
+        runCatching {
+            library.entries.map { e ->
+                val state = library.state(e, scripts)
+                LibRow(e, state, library.hasNewer(e, state))
+            }
+        }.getOrDefault(emptyList())
     }
 }
+
+/**
+ * What a read off the main thread gave, and the key it was read for. It is kept while the page is
+ * closed, so the page opens with it when the key is the same and draws its cards at once. Use it on
+ * the main thread only.
+ */
+internal class KeptRead<K, V : Any> {
+    private var key: K? = null
+    private var value: V? = null
+
+    /** The value read for [key], or null when there is none or the last read was for another key. */
+    fun of(key: K): V? = value.takeIf { this.key == key }
+
+    fun keep(key: K, value: V) {
+        this.key = key
+        this.value = value
+    }
+}
+
+/**
+ * [read] off the main thread, and again whenever [key] changes. The value is null until the first
+ * read ends, unless [kept] has one for [key]. A new key keeps the old value until its own read ends.
+ */
+@Composable
+internal fun <K, V : Any> rememberRead(key: K, kept: KeptRead<K, V>, read: () -> V): State<V?> =
+    produceState(kept.of(key), key) {
+        val v = withContext(Dispatchers.IO) { read() }
+        kept.keep(key, v)
+        value = v
+    }
+
+private val keptLibraryRows =
+    KeptRead<Pair<ScriptLibrary, List<Triple<String, ScriptLang, String>>>, List<LibRow>>()
+
+/** The copies from Get more scripts, as the Plugins tab last read them. */
+private val keptShared = KeptRead<List<Triple<String, ScriptLang, String>>, Map<String, SharedCopy>>()
+
+/**
+ * The secrets the Plugins tab last read: for the store, the id, name and code of each script, and
+ * [ScriptActions.secretsVersion], which counts from 0 again with each store.
+ */
+private val keptSecrets =
+    KeptRead<Triple<SecretStore, List<Triple<Long, String, String>>, Int>, SecretsRead>()
+
+/**
+ * The secrets read for the scripts with [ids]: [names] has those of each script that declares any.
+ * A card waits until its script is among [ids], so a missing key shows on its first frame.
+ */
+internal class SecretsRead(val ids: Set<Long>, val names: Map<Long, SecretNames>)
 
 /**
  * The name, language and code of each of [scripts]: what a copy is compared by. A run changes none
@@ -296,17 +344,16 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     val library by rememberLibraryRows(vm, scripts)
     val libByName = remember(library) { library.orEmpty().associateBy { it.entry.name } }
     // Copies from Get more scripts. The newest versions come from its kept list, so nothing is downloaded here.
-    val shared by produceState(emptyMap<String, SharedCopy>(), codesOf(scripts)) {
-        value = withContext(Dispatchers.IO) {
-            val catalog = vm.scriptActions.scriptCatalog
-            ScriptPage.sharedCopies(
-                scripts,
-                latest = runCatching { catalog.cached().orEmpty() }.getOrDefault(emptyList()),
-                sourceOf = catalog::installedFrom,
-                copyOf = catalog::copy
-            )
-        }
+    val sharedRead by rememberRead(codesOf(scripts), keptShared) {
+        val catalog = vm.scriptActions.scriptCatalog
+        ScriptPage.sharedCopies(
+            scripts,
+            latest = runCatching { catalog.cached().orEmpty() }.getOrDefault(emptyList()),
+            sourceOf = catalog::installedFrom,
+            copyOf = catalog::copy
+        )
     }
+    val shared = sharedRead.orEmpty()
 
     // What the page works out from here on is in ScriptPage (plain functions, with JVM tests).
     // The list is rebuilt when a script runs (its last run changes) or is saved. Only code that
@@ -325,15 +372,26 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     // Declared secrets with and without a value, by script id. The lists stay the same when the
     // page is rebuilt, so a card can skip recomposition when nothing of its own changed.
     // By id, not by name: a script renamed on its sheet keeps its lists until they are read again.
+    // They are read again only when a script's id, name or code changed, or a secret was set.
     val secretsVersion by vm.scriptActions.secretsVersion.collectAsStateWithLifecycle()
-    val secretNames by produceState(emptyMap<Long, SecretNames>(), infos, secretsVersion) {
-        value = withContext(Dispatchers.IO) {
-            ScriptPage.secretNames(
-                infos,
-                isSet = vm.scriptActions::secretsSet
-            )
-        }
+    val secretsKey = remember(infos, secretsVersion) {
+        Triple(
+            vm.scriptActions.secretStore,
+            infos.map { Triple(it.script.id, it.script.name, it.script.code) },
+            secretsVersion
+        )
     }
+    val secretsRead by rememberRead(secretsKey, keptSecrets) {
+        SecretsRead(
+            infos.mapTo(HashSet()) { it.script.id },
+            ScriptPage.secretNames(infos, isSet = vm.scriptActions::secretsSet)
+        )
+    }
+    val secretNames = secretsRead?.names.orEmpty()
+    // The list waits for what its cards and the notes above them show, so nothing moves once it is
+    // drawn: the library, the shared copies, the notes and the secrets (a card that needs a key says
+    // so). A script added later waits for its secrets in the same way.
+    val loaded = library != null && sharedRead != null && notes != null && secretsRead != null
     // The library copies Kolahal updated by itself, while the note about them shows. Only those that are still here count.
     val selfUpdate = notes?.selfUpdate
     val selfUpdated = remember(selfUpdate, scripts) {
@@ -406,6 +464,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             top = 0.dp,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (!loaded) return@GuiListPage
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.
             if (chosen.isNotEmpty() || (scripts.isNotEmpty() && sort != ScriptSort.NAME)) {
                 item(key = "chosen") {
@@ -483,7 +542,9 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     }
                 }
 
-                else -> items(shown, key = { it.script.id }) { info ->
+                else -> items(
+                    shown.filter { it.script.id in secretsRead?.ids.orEmpty() },
+                    key = { it.script.id }) { info ->
                     val s = info.script
                     val copy = copies[s.id]
                     ScriptCard(

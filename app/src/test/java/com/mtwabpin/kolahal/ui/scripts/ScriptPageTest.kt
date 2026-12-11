@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-11 Fri 11:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -412,5 +412,18 @@ class ScriptPageTest {
                 null
             ).map { script(1, "s", lastStatus = it).failed() },
         )
+    }
+
+    /** A read kept while the page is closed opens the page only for the same key ([KeptRead]). */
+    @Test
+    fun aKeptReadIsUsedOnlyForItsKey() {
+        val kept = KeptRead<List<String>, String>()
+        assertNull(kept.of(listOf("a")))
+        kept.keep(listOf("a"), "read for a")
+        assertEquals("read for a", kept.of(listOf("a")))
+        assertNull(kept.of(listOf("a", "b")))
+        kept.keep(listOf("a", "b"), "read for a and b")
+        assertNull(kept.of(listOf("a")))
+        assertEquals("read for a and b", kept.of(listOf("a", "b")))
     }
 }
