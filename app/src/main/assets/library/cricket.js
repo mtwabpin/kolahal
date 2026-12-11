@@ -3,7 +3,7 @@
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @connects site.web.api.espn.com
 // @author Kolahal
-// @version 2.3
+// @version 2.4
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -18,16 +18,15 @@
 // without notice.
 //
 // On its timer it looks for a live match of the team option and keeps its score as its status
-// line, the overs as the bar. Pin it (`script pin cricket`) and the score shows at the top of home,
-// fetched again every refresh seconds while home shows it (from Kolahal 0.4.14; older ones show the
-// line in the header, updated on the timer). Once the match ends, its result stays two hours.
+// line, the overs as the bar. Pin it (`plugin pin cricket`) and the score shows at the top of home,
+// fetched again every refresh seconds while home shows it. Once the match ends, its result stays two
+// hours.
 // `cricket India` shows India's match and follows it if it's on; `cricket live` lists every live
 // match.
 //
-// From Kolahal 0.4.16, `cricket live` and a team's match show as tables (fmt.table), a match with a
-// tag for how it stands (LIVE, RESULT, UPCOMING) and the overs as a bar; a typed command shows
-// "Fetching scores…" at once, which turns into the answer. An older Kolahal shows them as lines, as
-// before.
+// `cricket live` and a team's match show as tables (fmt.table), a match with a tag for how it stands
+// (LIVE, RESULT, UPCOMING) and the overs as a bar; a typed command shows "Fetching scores…" at once,
+// which turns into the answer.
 //
 // Its widget, once you placed it on the widgets page, is the match: a row for each side with its
 // initials, its overs and its score, a dot by the side batting, and how the match stands (the runs
@@ -37,8 +36,8 @@
 //
 // Its page (a tap on the card, or gui cricket) shows a match large, as on the card,
 // with how it stands under it, and every match ESPN's score panel has: live ones first, then
-// results, then those to come, with their start in the phone's time. A tap on one puts it on top,
-// and Refresh fetches them again. It makes the same request as cricket <team>, and nothing more.
+// results, then those to come, with their start in the phone's time, 24 at most and how many more
+// where there are. A tap on one puts it on top, and Refresh fetches them again. It makes the same request as cricket <team>, and nothing more.
 // `gui cricket match India` opens it at India's match. Pages are in Lab (Plugin pages on Settings'
 // Lab page); without them the tap lists the live matches in the log. A typed command writes to the
 // log: `cricket match India` shows India's match there.
@@ -47,7 +46,7 @@ const PANEL = "https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepa
 const BOARD = (league) => `https://site.web.api.espn.com/apis/site/v2/sports/cricket/${league}/scoreboard`;
 const RESULT_HOURS = 2;
 // A second or later widget (event.instance is "2", "3"…) can have options of its own, so it follows
-// its own match, kept under a key of its own, and leaves the status line to the script's own options.
+// its own match, kept under a key of its own, and leaves the status line to the plugin's own options.
 const slot = event && event.instance ? `.${event.instance}` : "";
 const MATCH = "match" + slot;
 
@@ -147,9 +146,6 @@ const progress = (event) => {
   return o ? o.share : null;
 };
 
-// An older Kolahal has no widgets: there the script only keeps its status line.
-const hasWidget = typeof widget !== "undefined";
-
 // A tap on its widget opens its page of every match. Without pages, it lists the live matches in
 // the log.
 const TAP = { args: "match", page: "plugin", label: "Every match" };
@@ -240,13 +236,13 @@ function showMatch(event) {
   const every = Math.max(10, Number(options.refresh) || 30);
   if (!slot && live) status(line(event), p == null ? { refresh: every } : { progress: p, refresh: every });
   else if (!slot) status(line(event));
-  if (hasWidget) widget.show(card(event, live, every));
+  widget.show(card(event, live, every));
 }
 
 // No match to follow: no status line, and its widget says so, as one big value.
 function showNone() {
   if (!slot) status(null);
-  if (hasWidget) widget.show({ kind: "stat", icon: "cricket", value: "–", label: "No live match", tap: TAP, staleAfter: 900 });
+  widget.show({ kind: "stat", icon: "cricket", value: "–", label: "No live match", tap: TAP, staleAfter: 900 });
 }
 
 // The followed match ({ league, id, ended }) and what it shows now.
@@ -363,8 +359,9 @@ function focus(list, want) {
 
 // The page: the match in focus as a versus card, as the widget draws it, with what it is (the
 // series' match, its start before it starts) as its caption; how it stands ("India require 64 runs
-// with 60 balls remaining") in a text card; and every match, 12 at most, each a tap that puts it on
-// top, live ones in the accent color. Returns false where no page opens.
+// with 60 balls remaining") in a text card; and every match, 12 to a list and 24 at most, and how
+// many more where there are, each a tap that puts it on top, live ones in the accent color. Returns
+// false where no page opens.
 function showPanel(all, want) {
   const list = ordered(all);
   const top = list.length ? focus(list, want) : null;
@@ -380,13 +377,13 @@ function showPanel(all, want) {
     if (state(e) === "pre") d.badge = "UPCOMING";
     if (d.kind === "versus") {
       const caption = [about, state(e) === "pre" && startOf(e.date)].filter(Boolean).join(", ");
-      if (caption) d.caption = caption.slice(0, 60);
+      if (caption) d.caption = caption;
       else delete d.caption;
     }
     cards.push({ ...d, size: "4x2" });
-    if (summary(e) && d.kind === "versus") cards.push({ kind: "text", size: "4x1", text: summary(e), caption: (e.name || line(e)).slice(0, 60) });
+    if (summary(e) && d.kind === "versus") cards.push({ kind: "text", size: "4x1", text: summary(e), caption: e.name || line(e) });
   }
-  const rows = list.slice(0, 12).map((m) => {
+  const rows = list.slice(0, 24).map((m) => {
     const e = m.event;
     const st = state(e);
     const row = {
@@ -400,7 +397,9 @@ function showPanel(all, want) {
     if (st === "in") row.color = "accent";
     return row;
   });
-  cards.push({ kind: "list", size: "4x4", items: rows, empty: "No matches" });
+  cards.push({ kind: "list", size: "4x4", items: rows.slice(0, 12), empty: "No matches" });
+  if (rows.length > 12) cards.push({ kind: "list", size: "4x4", items: rows.slice(12) });
+  if (list.length > rows.length) cards[cards.length - 1].footer = `+${list.length - rows.length} more`;
   const live = list.filter((m) => state(m.event) === "in").length;
   return page.show({
     title: "Cricket",
@@ -427,12 +426,9 @@ if (/^match\b/i.test(words)) {
   words = want && !/^\d+$/.test(want) ? want : "live";
 }
 
-// From Kolahal 0.4.16: a tag for how the match stands, a bar for the overs, and "Fetching scores…"
-// at once, which turns into the answer in place (log returns the line). An older Kolahal has no
-// fmt.bar, and gets lines as before.
-const rich = typeof fmt.bar === "function";
-const pending = rich ? log(fmt.color("muted", "Fetching scores…")) : null;
-const show = (...a) => (pending ? pending.set(...a) : log(...a));
+// "Fetching scores…" at once, which turns into the answer in place (log returns the line).
+const pending = log(fmt.color("muted", "Fetching scores…"));
+const show = (...a) => pending.set(...a);
 
 let matches;
 try {
@@ -441,13 +437,9 @@ try {
   return show(fmt.color("bad", "No cricket scores"), `${e.message || e}`);
 }
 
-// Tables need Kolahal 0.4.16. An older one has no fmt.table, and gets lines as before.
-const tables = typeof fmt.table === "function";
-
 if (words.toLowerCase() === "live") {
   const live = matches.filter((m) => state(m.event) === "in");
   if (!live.length) return show(fmt.color("muted", "No live matches"));
-  if (!tables) return logs(live.map((m) => line(m.event)));
   // One row a match: who plays, the scores, and how it stands.
   const rows = live.map((m) => {
     const sides = teams(m.event);
@@ -466,19 +458,15 @@ if (!found) return show(fmt.color("muted", `No match for ${words}`), "cricket li
 const e = found.event;
 const when = state(e) === "pre" ? `Starts ${new Date(e.date).toLocaleString()}` : (e.status && e.status.type && e.status.type.detail) || "";
 const about = [e.competitions && e.competitions[0] && e.competitions[0].description, when].filter(Boolean).join(" · ");
-if (tables) {
-  // The match as its title, after a tag for how it stands; then the summary, each side's score and,
-  // while it's on, the batting side's overs as a bar.
-  const tag = rich ? { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "RESULT"), pre: fmt.tag("info", "UPCOMING") }[state(e)] : "";
-  const card = fmt.table([["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), c.score || "—"])], { header: true });
-  const o = rich && state(e) === "in" ? overs(e) : null;
-  const bar = o ? fmt.bars([["Overs", o.share, o.text]], { max: 1, color: "good" }) : "";
-  // From Kolahal 0.5.0, while it's on: big numbers above the card. When they show what the summary
-  // says (the runs to win), the summary goes.
-  const big = typeof fmt.stats === "function" && state(e) === "in" ? scoreNumbers(e) : null;
-  const said = big && big.chase ? "" : summary(e);
-  show([tag, e.name || line(e)].filter(Boolean).join(" "), [said, big && big.text, card, bar, about].filter(Boolean).join("\n"));
-} else {
-  log(line(e), [e.name, about].filter(Boolean).join(" · "));
-}
+// The match as its title, after a tag for how it stands; then the summary, each side's score and,
+// while it's on, the batting side's overs as a bar.
+const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "RESULT"), pre: fmt.tag("info", "UPCOMING") }[state(e)];
+const scoreTable = fmt.table([["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), c.score || "—"])], { header: true });
+const o = state(e) === "in" ? overs(e) : null;
+const bar = o ? fmt.bars([["Overs", o.share, o.text]], { max: 1, color: "good" }) : "";
+// While it's on: big numbers above the card. When they show what the summary says (the runs to
+// win), the summary goes.
+const big = state(e) === "in" ? scoreNumbers(e) : null;
+const said = big && big.chase ? "" : summary(e);
+show([tag, e.name || line(e)].filter(Boolean).join(" "), [said, big && big.text, scoreTable, bar, about].filter(Boolean).join("\n"));
 if (state(e) === "in") follow(found.league, e);

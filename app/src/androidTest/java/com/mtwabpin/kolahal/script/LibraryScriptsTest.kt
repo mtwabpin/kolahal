@@ -1146,6 +1146,23 @@ class LibraryScriptsTest {
         assertEquals(listOf(null, "+6 more"), lists.map { it["footer"] })
     }
 
+    /** 30 matches on Cricket's page: two lists of 12, and the second says how many more there are. */
+    @Test
+    fun cricketPageListsTwentyFourMatchesAndHowManyMore() {
+        val matches = (1..30).joinToString(",") {
+            """{"id":"$it","name":"A$it v B$it","date":"2026-11-08T08:00Z","status":{"type":{"state":"pre"}},"competitions":[{"competitors":[{"team":{"displayName":"A$it","abbreviation":"A$it"}},{"team":{"displayName":"B$it","abbreviation":"B$it"}}]}]}"""
+        }
+        run(
+            "cricket.js",
+            "match",
+            event = mapOf("name" to "action"),
+            before = standIns("""{"scores":[{"leagues":[{"id":"8000"}],"events":[$matches]}]}""") + jsKeepsPage,
+        )
+        val lists = pageCards().filter { it["kind"] == "list" }
+        assertEquals(listOf(12, 12), lists.map { (it["items"] as List<*>).size })
+        assertEquals(listOf(null, "+6 more"), lists.map { it["footer"] })
+    }
+
     /** Typed, the quote is on screen; the notification is for its daily time. */
     @Test
     fun quoteNotifiesOnlyAtItsTime() {
