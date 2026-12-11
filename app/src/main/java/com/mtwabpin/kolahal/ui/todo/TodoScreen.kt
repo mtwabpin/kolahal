@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -178,7 +179,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
             val list = shown
             when {
                 list == null -> Unit // the first read; the rows come within a frame or two
-                todos!!.isEmpty() -> item(key = "empty") { EmptyNote("No todos yet") }
+                // It fades out as the first todo comes.
+                todos!!.isEmpty() -> animatedItem(key = "empty") { EmptyNote("No todos yet") }
                 list.isEmpty() -> item(key = "none") { NoMatchNote("No todos match “$query”") }
                 else -> itemsIndexed(list, key = { _, t -> t.id }) { i, todo ->
                     TodoRow(
