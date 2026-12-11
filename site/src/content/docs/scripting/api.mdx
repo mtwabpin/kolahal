@@ -3816,7 +3816,8 @@ Opens the plugin's page, or changes the one that shows. Returns `true` when it o
 no page can open: Lab's plugin pages are off, its **Page** switch is off
 ([widget and page](/scripting/overview/#widget-and-page)), the command was typed or a button
 under a line was tapped, or another plugin started the run with `launcher.run`. Then write to the
-log instead. Needs Kolahal 0.5.38.
+log instead. A plugin has a page only when its code has an `@page` line or calls `page.show` by
+that name: called through another name, it returns `false`. Needs Kolahal 0.5.38.
 
 | Field | Value | What it is |
 | --- | --- | --- |

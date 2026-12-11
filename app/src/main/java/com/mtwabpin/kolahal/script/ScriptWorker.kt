@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -224,7 +224,8 @@ internal object ScriptRun {
         val pageRun = script != null && inputData.getBoolean(ScriptWorker.KEY_PAGE, false)
         // With its page switched off ([PluginParts]), page.show returns false and the plugin writes to the log.
         // The run still ends as one that could open its page, so a page left loading closes.
-        host.pages = pageRun && script?.pageOn == true
+        // Its switch shows only when its code has a page ([ScriptMeta.hasPage]). So a plugin that hides the call opens none.
+        host.pages = pageRun && script?.pageOn == true && ScriptMeta.parse(code).hasPage
         val engine = ScriptEngine.forLang(lang)
         val started = System.currentTimeMillis()
         val errorCtx = LogContext(

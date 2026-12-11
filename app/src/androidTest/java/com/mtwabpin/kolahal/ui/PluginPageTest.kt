@@ -248,6 +248,36 @@ class PluginPageTest {
     }
 
     /**
+     * A plugin whose code has no page (no `@page` line, no `page.show`) has no Page switch, so it gets
+     * no page: a call through another name returns false, and the plugin writes to the log.
+     */
+    @Test
+    fun aPluginThatHidesItsCallGetsNoPage() {
+        val s = script(
+            "pphidden",
+            "-- @command\nlocal p = page\nif not p.show{ title = 'Hidden', cards = { { kind = 'stat', value = 1 } } } then log('pphidden: no page') end",
+        )
+        val logs = LogRepository.get(context)
+        home { vm ->
+            // As a widget's tap starts it: a run you started, that may open its page.
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_INTERACTIVE to true,
+                        ScriptWorker.KEY_PAGE to true,
+                    )
+                )
+            }
+            waitUntil("the plugin writes to the log") {
+                logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("pphidden: no page") }
+            }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
      * With its page switched off on its sheet ([PluginParts]), `gui <plugin>` has no such screen, and
      * a run that could open the page gets false from page.show, so the plugin writes to the log.
      */
