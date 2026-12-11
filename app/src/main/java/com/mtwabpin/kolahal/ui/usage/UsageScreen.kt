@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:45]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,10 +47,13 @@ import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.fadeSwap
+import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.scripts.ListLoading
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -156,43 +160,56 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     }
 
     val app = page?.let { pkg -> bucket?.apps?.firstOrNull { it.pkg == pkg } }
-    if (app != null && bucket != null && shown != null) AppPage(
-        source = source,
-        app = app,
-        bucket = bucket,
-        buckets = shown.buckets,
-        level = shown.level,
-        words = words,
-        use = bucketUse,
-        starts = starts,
-        onBack = { page = null },
-    )
-    else UsageList(
-        granted = granted,
-        level = level,
-        shown = shown,
-        bucket = bucket,
-        use = bucketUse,
-        // Said only once the log is known, and the bucket isn't covered.
-        eventsNote = if (bucket != null && oldest != null && !covered) words.eventsNote(oldest?.at) else null,
-        expanded = expanded,
-        words = words,
-        listState = listState,
-        onLevel = {
-            level = it
-            picked = null
-            expanded = false
-        },
-        onPick = {
-            picked = it
-            expanded = false
-        },
-        onExpand = { expanded = true },
-        onApp = { page = it.pkg },
-        onAsk = { openUsageAccess(context) },
-        onBack = onBack,
-    )
+    val open = if (app != null && bucket != null && shown != null) OpenApp(app, bucket, shown) else null
+    // An app's page comes in from the side as Settings' pages do, and Back takes it out.
+    val motion = rememberPageMotion()
+    AnimatedContent(
+        targetState = open,
+        contentKey = { it != null },
+        transitionSpec = { motion.transform(if (targetState != null) PageWay.FORWARD else PageWay.BACK) },
+        label = "usage page",
+    ) { opened ->
+        if (opened != null) AppPage(
+            source = source,
+            app = opened.app,
+            bucket = opened.bucket,
+            buckets = opened.shown.buckets,
+            level = opened.shown.level,
+            words = words,
+            use = bucketUse,
+            starts = starts,
+            onBack = { page = null },
+        )
+        else UsageList(
+            granted = granted,
+            level = level,
+            shown = shown,
+            bucket = bucket,
+            use = bucketUse,
+            // Said only once the log is known, and the bucket isn't covered.
+            eventsNote = if (bucket != null && oldest != null && !covered) words.eventsNote(oldest?.at) else null,
+            expanded = expanded,
+            words = words,
+            listState = listState,
+            onLevel = {
+                level = it
+                picked = null
+                expanded = false
+            },
+            onPick = {
+                picked = it
+                expanded = false
+            },
+            onExpand = { expanded = true },
+            onApp = { page = it.pkg },
+            onAsk = { openUsageAccess(context) },
+            onBack = onBack,
+        )
+    }
 }
+
+/** The app whose page is open, with the [bucket] and the read ([shown]) it is in. */
+private class OpenApp(val app: AndroidBuckets.App, val bucket: Bucket, val shown: Shown)
 
 /**
  * The list: the line under the title, the chart of [shown]'s buckets, then the
