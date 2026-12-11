@@ -1,10 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -269,34 +273,53 @@ private fun ShaderFoot(
     val on = row.name == inUse && !row.turnedOff
     val play = ShaderPage.play(row, problem, Shaders.supported, rememberScreenReader())
     val size = ButtonDefaults.MediumContainerHeight
+    // Use, Turn off and Play cross-fade when one becomes another: a tap on Use, or a swipe to a one-off.
+    val first = when {
+        row.meta.once != null -> if (play != null) FootButton.PLAY else null
+        on -> FootButton.TURN_OFF
+        else -> FootButton.USE
+    }
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val wide = Modifier
             .weight(1f)
             .heightIn(size)
-        if (row.meta.once != null) { if (play != null) Button(
-            onClick = { close { onPlay(row.name) } },
-            shapes = ButtonDefaults.shapesFor(size),
-            enabled = play,
-            contentPadding = ButtonDefaults.contentPaddingFor(size),
+        if (first != null) AnimatedContent(
+            first,
+            transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) using null },
             modifier = wide,
-        ) {
-            Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
-            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-            Text("Play", style = ButtonDefaults.textStyleFor(size))
-        } }
-        else if (on) FilledTonalButton(
-            onClick = { actions.off() },
-            shapes = ButtonDefaults.shapesFor(size),
-            contentPadding = ButtonDefaults.contentPaddingFor(size),
-            modifier = wide,
-        ) { Text("Turn off", style = ButtonDefaults.textStyleFor(size)) }
-        else Button(
-            onClick = { actions.use(row.name) },
-            shapes = ButtonDefaults.shapesFor(size),
-            enabled = Shaders.supported,
-            contentPadding = ButtonDefaults.contentPaddingFor(size),
-            modifier = wide,
-        ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
+            label = "foot",
+        ) { shown ->
+            val full = Modifier
+                .fillMaxWidth()
+                .heightIn(size)
+            when (shown) {
+                FootButton.PLAY -> Button(
+                    onClick = { close { onPlay(row.name) } },
+                    shapes = ButtonDefaults.shapesFor(size),
+                    enabled = play == true,
+                    contentPadding = ButtonDefaults.contentPaddingFor(size),
+                    modifier = full,
+                ) {
+                    Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                    Text("Play", style = ButtonDefaults.textStyleFor(size))
+                }
+                FootButton.TURN_OFF -> FilledTonalButton(
+                    onClick = { actions.off() },
+                    shapes = ButtonDefaults.shapesFor(size),
+                    contentPadding = ButtonDefaults.contentPaddingFor(size),
+                    modifier = full,
+                ) { Text("Turn off", style = ButtonDefaults.textStyleFor(size)) }
+                FootButton.USE -> Button(
+                    onClick = { actions.use(row.name) },
+                    shapes = ButtonDefaults.shapesFor(size),
+                    enabled = Shaders.supported,
+                    contentPadding = ButtonDefaults.contentPaddingFor(size),
+                    modifier = full,
+                ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
+            }
+        }
         FilledTonalButton(
             onClick = { close { onEdit(row.name) } },
             shapes = ButtonDefaults.shapesFor(size),
@@ -309,6 +332,9 @@ private fun ShaderFoot(
         }
     }
 }
+
+/** The first button at a shader sheet's foot. */
+private enum class FootButton { PLAY, TURN_OFF, USE }
 
 /** Whether shader [row] can be drawn: its preview and full screen show. [problem]: why it couldn't be used. */
 private fun canDraw(row: ShaderRow, problem: String?) = Shaders.supported && !row.turnedOff && problem == null
