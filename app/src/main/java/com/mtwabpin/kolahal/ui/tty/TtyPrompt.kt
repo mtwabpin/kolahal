@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:32]
+// LAST_UPDATED: [2026-12-12 Sat 01:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -117,7 +116,6 @@ internal class PromptKeys(
  * on the drawn text. The field never scrolls itself: it is as wide as its text and is moved by
  * whole cells to keep the cursor in view, as the drawn text is.
  * - [value], [onValueChange]: the prompt's text; [readOnly] for Settings' preview.
- * - [takesFocus]: whether the text field may take the focus now: a tap, Android or [focus] asking for it.
  * - [height]: `prompt.height`; the row is at least as tall as its cells.
  * - [onSwipeUp], [onSwipeDown]: `gesture.swipe-up` and `gesture.swipe-down` on the row, or null
  *   when none is set ([promptSwipes]).
@@ -135,7 +133,6 @@ internal fun TtyPrompt(
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
     focus: FocusRequester,
-    takesFocus: () -> Boolean = { true },
     imeSuggestions: Boolean,
     onFocus: (Boolean) -> Unit,
     height: Dp,
@@ -261,7 +258,6 @@ internal fun TtyPrompt(
             onValueChange = onValueChange,
             readOnly = readOnly,
             focus = focus,
-            takesFocus = takesFocus,
             imeSuggestions = imeSuggestions,
             onFocus = { focused = it; onFocus(it) },
             keys = keys,
@@ -293,7 +289,7 @@ internal fun TtyPrompt(
  * The text field under the prompt's cells: [width] cells of the row from [x], clipped there. The
  * field itself is as wide as its text and more, so it never scrolls on its own; it is moved left by
  * [first] cells, as the drawn text is. Its text, cursor and selection are clear; its handles are in
- * the accent color. It takes the focus only while [takesFocus] says so.
+ * the accent color.
  */
 @Composable
 private fun PromptField(
@@ -301,7 +297,6 @@ private fun PromptField(
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
     focus: FocusRequester,
-    takesFocus: () -> Boolean = { true },
     imeSuggestions: Boolean,
     onFocus: (Boolean) -> Unit,
     keys: PromptKeys,
@@ -354,7 +349,6 @@ private fun PromptField(
                         layout(constraints.maxWidth, height) { p.place(-first * m.cellW, (height - p.height) / 2) }
                     }
                     .testTag(tag)
-                    .focusProperties { if (!takesFocus()) canFocus = false }
                     .focusRequester(focus)
                     .onFocusChanged { onFocus(it.isFocused) }
                     .onPreviewKeyEvent { e ->
