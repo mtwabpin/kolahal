@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -69,7 +69,7 @@ fun SetupScreen(vm: TerminalViewModel) {
             imePadding = false,
             bottom = 16.dp,
         ) {
-            itemsIndexed(checks, key = { _, c -> c.title }) { i, c ->
+            animatedItemsIndexed(checks, key = { _, c -> c.title }) { i, c ->
                 val fixable = !c.ok && c.fix != null
                 val dot: @Composable () -> Unit = { StatusDot(c.ok, c.fix == null) }
                 val detail: @Composable () -> Unit = { Text(c.detail) }

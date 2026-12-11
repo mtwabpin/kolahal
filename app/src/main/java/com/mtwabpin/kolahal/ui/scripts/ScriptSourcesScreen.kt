@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -39,6 +38,8 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -83,17 +84,17 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
                 )
             },
         ) {
-            if (shared.loading) item(key = "loading") {
+            if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
             }
-            itemsIndexed(sources, key = { _, l -> l.source.index }) { i, l ->
+            animatedItemsIndexed(sources, key = { _, l -> l.source.index }) { i, l ->
                 SourceRow(
                     l,
                     i,
                     sources.size,
                     onRemove = { vm.scriptActions.removeSource(l.source) })
             }
-            item(key = "about") {
+            animatedItem(key = "about") {
                 PageHint(
                     "Get more plugins lists the plugins of each source, in this order. When two have a plugin " +
                             "with the same name, 'plugin get <name>' installs the first one's. Updates come from the source " +

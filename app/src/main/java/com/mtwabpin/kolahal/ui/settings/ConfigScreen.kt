@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -175,13 +175,13 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
             },
         ) {
             if (groups.isEmpty()) item(key = "none") {
-                PeekFade(peek) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else "No settings match") }
+                PeekFade(peek, Modifier.animateItem()) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else "No settings match") }
             }
             groups.forEach { (name, keys) ->
-                item(key = "h:$name") { PeekFade(peek) { GroupHeader(name) } }
+                item(key = "h:$name") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(name) } }
                 keys.forEachIndexed { index, key ->
                     item(key = key.key) {
-                        PeekFade(peek, keep = peek?.key == key.key) {
+                        PeekFade(peek, Modifier.animateItem(), keep = peek?.key == key.key) {
                             Column {
                                 SettingItem(vm, key, version, index, keys.size, undo)
                                 val needs = NEEDS_ACCESS[key].orEmpty().mapNotNull { word -> Accesses.ALL.firstOrNull { it.word == word }?.title }

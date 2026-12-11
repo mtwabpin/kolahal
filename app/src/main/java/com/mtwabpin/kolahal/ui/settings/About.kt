@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -10,7 +10,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -321,21 +324,24 @@ internal fun LazyListScope.crashReportsPage(
     }
     if (crashes == null) return
     if (crashes.isEmpty()) {
-        item(key = "crashes:none") {
+        animatedItem(key = "crashes:none") {
             EmptyNote("No crash reports. If Kolahal stops unexpectedly, a report is kept here.")
         }
         return
     }
-    item(key = "crashes:list") {
-        ActionGroup(crashes.map { c ->
-            Action(
-                R.drawable.ic_bug,
-                c.title,
-                c.summary
-            ) { onOpen(c) }
-        })
+    animatedItem(key = "crashes:list") {
+        // The group shrinks when a report is deleted, rather than at once.
+        Box(Modifier.animateContentSize()) {
+            ActionGroup(crashes.map { c ->
+                Action(
+                    R.drawable.ic_bug,
+                    c.title,
+                    c.summary
+                ) { onOpen(c) }
+            })
+        }
     }
-    item(key = "crashes:delete") {
+    animatedItem(key = "crashes:delete") {
         Spacer(Modifier.height(16.dp))
         val what = if (crashes.size == 1) "the report" else "the ${crashes.size} reports"
         ActionGroup(

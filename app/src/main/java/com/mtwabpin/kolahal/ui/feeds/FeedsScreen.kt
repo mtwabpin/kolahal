@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -103,6 +103,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -602,10 +603,10 @@ private fun FeedListPage(
         if (feeds == null || rows == null) return@GuiListPage
         when {
             rows.isEmpty() -> {
-                item(key = "empty") {
+                animatedItem(key = "empty") {
                     EmptyNote("No feeds yet. Tap “Add feed” or import an OPML file from another reader.")
                 }
-                item(key = "import") {
+                animatedItem(key = "import") {
                     ActionGroup(
                         listOf(
                             Action(
@@ -661,13 +662,13 @@ private fun FeedListPage(
                             .semantics { customActions = actions },
                     )
                 }
-                item(key = "hint") {
+                animatedItem(key = "hint") {
                     PageHint("Tap a feed for its settings. Drag it by its handle to change the order. Terminal: feed add <url> · feed read · feed fetch")
                 }
             }
         }
         // The feed settings are here, next to the feeds. Settings search finds them too.
-        item(key = "h:settings") { GroupHeader("Settings") }
+        animatedItem(key = "h:settings") { GroupHeader("Settings") }
         categorySettings(vm, FEEDS_CATEGORY, configVersion, applicable, undo)
     }
 }

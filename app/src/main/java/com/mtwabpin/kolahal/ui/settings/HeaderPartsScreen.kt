@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.data.headerSide
 import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LocalFirstPage
@@ -330,7 +331,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
         ) {
             rows.forEachIndexed { index, row ->
                 when (row) {
-                    is ArrangeRow.Heading -> item(key = row.key) {
+                    is ArrangeRow.Heading -> animatedItem(key = row.key) {
                         GroupHeader(row.side.title)
                     }
 

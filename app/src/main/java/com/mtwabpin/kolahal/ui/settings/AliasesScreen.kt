@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -54,6 +53,8 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.AliasEditing
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -99,20 +100,20 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                 )
             },
         ) {
-            if (rows.isEmpty()) item(key = "empty") {
+            if (rows.isEmpty()) animatedItem(key = "empty") {
                 EmptyNote(
                     "An alias is a short name for a command you type often. With m for open maps, " +
                             "typing m and a space at the start of the line gives open maps.",
                 )
             }
-            itemsIndexed(rows, key = { _, r -> r.name }) { i, row ->
+            animatedItemsIndexed(rows, key = { _, r -> r.name }) { i, row ->
                 AliasRow(
                     row, i, rows.size,
                     onEdit = { open = row.name },
                     onEager = { editing.setEager(row, it) },
                 )
             }
-            item(key = "about") {
+            animatedItem(key = "about") {
                 PageHint(
                     "The switch makes an alias eager: it becomes what it stands for as soon as its name is typed at the start of the " +
                             "line, so nothing else starting with that name can be typed. Tap an alias to edit or remove it. Terminal: alias · " +

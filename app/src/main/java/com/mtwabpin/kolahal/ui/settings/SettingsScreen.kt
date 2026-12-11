@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 16:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -52,6 +52,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
+import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -522,9 +523,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         }.map { c to it }
                     }
                     val screens = SCREEN_ROWS.filter { it.matches(query.trim()) }
-                    if (hits.isEmpty() && screens.isEmpty()) item(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
+                    if (hits.isEmpty() && screens.isEmpty()) animatedItem(key = "nohits") { NoMatchNote("No setting matches “${query.trim()}”") }
                     if (screens.isNotEmpty()) item(key = "hit:screens") {
-                        PeekFade(peek) {
+                        PeekFade(peek, Modifier.animateItem()) {
                             Column(Modifier.padding(top = 12.dp)) {
                                 // A tab (Shaders) is switched to, as its tab does; another screen opens over Settings.
                                 ActionGroup(screens.map { row ->
@@ -542,12 +543,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     hits.groupBy({ it.first }, { it.second }).forEach { (c, found) ->
                         val shows = groupShows(found, missing)
                         val keys = shows.keys
-                        item(key = "h:hit:${c.id}") { PeekFade(peek) { GroupHeader(c.title) } }
+                        item(key = "h:hit:${c.id}") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(c.title) } }
                         keys.forEachIndexed { index, key ->
                             item(key = "hit:" + key.key) {
                                 PeekFade(
                                     peek,
-                                    keep = peek?.key == key.key
+                                    keep = peek?.key == key.key,
+                                    modifier = Modifier.animateItem()
                                 ) { SettingItem(vm, key, version, index, keys.size, undo, hint) }
                             }
                         }
@@ -665,7 +667,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.categorySettings(
     for ((title, all) in category.groups) {
         val keys = all.filter { it in applicable }
         if (keys.isEmpty()) continue
-        item(key = "h:$id:$title") {
+        animatedItem(key = "h:$id:$title") {
             if (title != null) GroupHeader(title) else Spacer(
                 Modifier.height(
                     8.dp
@@ -673,7 +675,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.categorySettings(
             )
         }
         keys.forEachIndexed { index, key ->
-            item(key = key.key) { SettingItem(vm, key, version, index, keys.size, undo) }
+            animatedItem(key = key.key) { SettingItem(vm, key, version, index, keys.size, undo) }
         }
     }
 }
