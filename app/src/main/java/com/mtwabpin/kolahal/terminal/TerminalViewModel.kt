@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1780,8 +1780,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The pages' stack, for the window to keep ([Navigation.savedPages]). */
     fun savedPages(): ArrayList<String> = navigation.savedPages()
 
-    /** Puts back the pages' stack in a new process ([Navigation.restorePages]). */
-    fun restorePages(saved: List<String>): Boolean = navigation.restorePages(saved)
+    /** Puts back the pages' stack in a new process, with the plugin page kept ([Navigation.restorePages]). */
+    fun restorePages(saved: List<String>, pluginPage: PluginPageState?): Boolean = navigation.restorePages(saved, pluginPage)
 
     private val _pagesShown = MutableStateFlow(false)
 

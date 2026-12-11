@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -233,14 +233,15 @@ class PagesActivity : WindowActivity() {
     /** The pages kept by [onSaveInstanceState], when this process didn't have them any more. */
     private fun restore(state: Bundle) {
         val pages = state.getStringArrayList(KEY_PAGES) ?: return
-        if (!vm.restorePages(pages)) return
+        // Without its page, a plugin page is left off the stack.
+        val pluginPage = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
+            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let { com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it) }
+        }
+        if (!vm.restorePages(pages, pluginPage)) return
         vm.settingsCategory.value = state.getString(KEY_CATEGORY)
         vm.themeBuilderName.value = state.getString(KEY_THEME)
         vm.widgetSettingsKey.value = state.getString(KEY_WIDGET)
         vm.headerModule.value = state.getString(KEY_MODULE)
-        vm.pluginPage.value = state.getStringArray(KEY_PLUGIN_PAGE)?.takeIf { it.size == 3 }?.let { (script, args, json) ->
-            com.mtwabpin.kolahal.widgets.PageJson.decode(json)?.let { com.mtwabpin.kolahal.terminal.PluginPageState(script, args, it) }
-        }
     }
 
     @Deprecated("Needed for AppWidgetHost.startAppWidgetConfigureActivityForResult, which reports here")

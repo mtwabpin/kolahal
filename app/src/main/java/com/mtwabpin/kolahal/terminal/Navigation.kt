@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -384,20 +384,24 @@ class Navigation(private val host: Host) {
 
     /**
      * Puts back the pages' stack that [savedPages] gave, when the window is built again in a new
-     * process. Nothing changes when the stack has pages already (the process lived on), or when
-     * [saved] names none. Returns whether it put them back.
+     * process, with [pluginPage], the plugin page kept with it. Without one (it was still loading, or
+     * can't be read), a plugin page is left out of the stack: it would show nothing. Nothing changes
+     * when the stack has pages already (the process lived on), or when [saved] names none. Returns
+     * whether it put them back.
      */
-    fun restorePages(saved: List<String>): Boolean {
+    fun restorePages(saved: List<String>, pluginPage: PluginPageState? = null): Boolean {
         val entries = saved.mapNotNull { word ->
             val fromHome = word.endsWith(FROM_HOME)
             runCatching { Screen.valueOf(word.removeSuffix(FROM_HOME)) }.getOrNull()
                 ?.takeIf { it != Screen.TERMINAL && it != Screen.WIDGETS }
+                ?.takeIf { it != Screen.PLUGIN_PAGE || pluginPage != null }
                 ?.let { Entry(it, fromHome) }
         }
         if (entries.isEmpty()) return false
         synchronized(lock) {
             if (pages.isNotEmpty()) return false
             pages.addAll(entries)
+            this.pluginPage.value = pluginPage
             stackNumber++
             move = ScreenMove.HOME
             publish()

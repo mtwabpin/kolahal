@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-11 Fri 23:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.pageWay
+import com.mtwabpin.kolahal.widgets.PluginPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -177,6 +178,25 @@ class NavigationTest {
         again.pagesClosed(again.page.value!!.stack)
         assertNull(again.page.value)
         assertEquals(Screen.TERMINAL, again.screen.value)
+    }
+
+    /**
+     * A plugin page comes back in a new process with the page kept for it. One kept without (it was
+     * still loading) is left off the stack: it would show nothing.
+     */
+    @Test
+    fun aPluginPageComesBackOnlyWithItsPage() {
+        val saved = listOf("SCRIPTS", "PLUGIN_PAGE")
+        val loading = Navigation(host)
+        assertTrue(loading.restorePages(saved))
+        assertEquals(listOf("SCRIPTS"), loading.savedPages())
+        assertNull(loading.pluginPage.value)
+        assertFalse("nothing else to show", Navigation(host).restorePages(listOf("PLUGIN_PAGE")))
+        val kept = PluginPageState("air", "", PluginPage("Air", cards = emptyList()))
+        val shown = Navigation(host)
+        assertTrue(shown.restorePages(saved, kept))
+        assertEquals(Screen.PLUGIN_PAGE, shown.page.value?.screen)
+        assertEquals(kept, shown.pluginPage.value)
     }
 
     /**
