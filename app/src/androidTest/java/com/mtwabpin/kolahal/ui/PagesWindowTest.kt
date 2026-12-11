@@ -1,11 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-11 Fri 23:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.Application
 import android.appwidget.AppWidgetHostView
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -34,6 +37,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -300,6 +304,62 @@ class PagesWindowTest {
             assertSame("the same view model", vm, SharedTerminal.of(again))
             instrumentation.runOnMainSync { again.onBackPressedDispatcher.onBackPressed() }
             waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
+        }
+    }
+
+    /**
+     * Built again in a new process (from Recents, after Android stopped Kolahal), the window puts back
+     * what it kept: its pages, Settings' category, and the theme, widget and header module that were
+     * open. Here the process lives on, so once the window has saved, navigation forgets them, as a new
+     * process starts without them. Android 10 and later tell when a window has saved.
+     */
+    @Test
+    fun builtAgainInANewProcessItPutsBackWhatItKept() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        home { _, vm, _ ->
+            vm.runCommand("settings")
+            val pages = resumed(PagesActivity::class.java)
+            instrumentation.runOnMainSync {
+                vm.settingsCategory.value = "look"
+                vm.openScreen(Screen.SCRIPT_LIBRARY)
+                vm.themeBuilderName.value = "Llkept"
+                vm.widgetSettingsKey.value = "llkept"
+                vm.headerModule.value = "llkept"
+            }
+            val app = context.applicationContext as Application
+            val forget = object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityPostSaveInstanceState(activity: Activity, outState: Bundle) {
+                    if (activity !== pages) return
+                    vm.onPagesClosed(vm.page.value!!.stack)
+                    vm.themeBuilderName.value = null
+                    vm.widgetSettingsKey.value = null
+                    vm.headerModule.value = null
+                }
+
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityStarted(activity: Activity) = Unit
+                override fun onActivityResumed(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivityStopped(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            }
+            app.registerActivityLifecycleCallbacks(forget)
+            val again = try {
+                instrumentation.runOnMainSync { pages.recreate() }
+                waitForValue("a window built again") {
+                    resumedNow(PagesActivity::class.java)?.takeIf { it !== pages }
+                }
+            } finally {
+                app.unregisterActivityLifecycleCallbacks(forget)
+            }
+            assertSame("the same view model", vm, SharedTerminal.of(again))
+            assertEquals(listOf("SETTINGS", "SCRIPT_LIBRARY"), vm.savedPages())
+            assertEquals(Screen.SCRIPT_LIBRARY, vm.screen.value)
+            assertEquals("look", vm.settingsCategory.value)
+            assertEquals("Llkept", vm.themeBuilderName.value)
+            assertEquals("llkept", vm.widgetSettingsKey.value)
+            assertEquals("llkept", vm.headerModule.value)
         }
     }
 
