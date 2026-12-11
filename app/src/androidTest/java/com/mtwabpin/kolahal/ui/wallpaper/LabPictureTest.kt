@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:33]
+// LAST_UPDATED: [2026-12-12 Sat 00:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.settings.ABOUT_PAGE
+import com.mtwabpin.kolahal.ui.settings.LAB_INTRO
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -175,6 +176,10 @@ class LabPictureTest {
         compose.runOnUiThread { vm.settingsCategory.value = null }
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("categories")
         aboveTheBar(compose.onNodeWithText("Lab").performScrollTo()).performClick()
+        compose.waitForText(LAB_INTRO)
+        compose.waitForIdle()
+        // The feature rows are under Lab's switches: below the frame on a small screen.
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("lab-features")
         compose.waitForText("Make a picture from a shader")
         // Off again: the page closes and Lab is hidden.
         compose.runOnUiThread { config.set(Keys.LAB_ON, "off") }
