@@ -1,22 +1,33 @@
-// forecast.js — 3-day forecast from Open-Meteo (free, no API key).
+// forecast.js — 3-day forecast from Open-Meteo (free, no API key), and a page of 7 days.
 // @command
-// @desc 3-day forecast: forecast [city] (default: its city option)
+// @desc 3-day forecast: forecast [city] (default: its city option). forecast week opens a page of 7 days
 // @connects api.open-meteo.com geocoding-api.open-meteo.com
-// @usage [<city>]
+// @usage [<city>|week [<city>]]
 // @title 3-day forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.2
-// @requires 0.5.16
+// @version 1.3
+// @requires 0.5.38
 // @widget list 2x2
+// @page week
 // @at 07:00
 // @option city "" Default city; empty: London
 //
 // Usage:
 //   forecast                  forecast for its city option (London if it's empty)
 //   forecast Tokyo            forecast for Tokyo
+//   forecast week             a page of 7 days; gui forecast opens it too
+//   forecast week Tokyo       the page for Tokyo
 //
-// Its widget, once you placed it on the widgets page, lists the three days.
+// Its widget, once you placed it on the widgets page, lists the three days. A tap on it opens the
+// page of its city.
+//
+// The page shows 7 days: the highs and lows as two lines, the chance of rain as bars (from 50% in
+// the info color, from 80% in the warning color), and a row a day with its sky, chance of rain,
+// high and low. Its buttons pick another city and fetch it again. It asks Open-Meteo for 7 days in
+// place of 3, in the same one request, only when the page opens or you tap Refresh. Pages are in
+// Lab (Plugin pages on Settings' Lab page); without them, and typed in the TTY style, forecast week
+// writes the 7 days in the log.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -36,8 +47,17 @@ if (setDefault) {
   return log(fmt.color("muted", `The default city is an option now: plugin set forecast city ${setDefault[1].trim()}`));
 }
 
+// forecast week [<city>]: the page of 7 days. Its City form gives the city in event.values.
+const words = line.match(/^(\S+)\s*(.*)$/);
+const weekly = !!words && words[1].toLowerCase() === "week";
+const values = event && event.values;
+const asked = weekly ? String((values && values.city) || words[2] || "").trim() : line;
+
 // A city saved with --default still counts until the option is set.
-const city = line || (options.city || "").trim() || store.get("city") || "London";
+const city = asked || (options.city || "").trim() || store.get("city") || "London";
+
+// In the City form's run a failure is said under the field, so the sheet stays.
+const refuse = (why) => (values ? form.error(why, "city") : fail("No forecast", why));
 
 // WMO weather codes -> short text.
 function describe(code) {
@@ -64,20 +84,20 @@ try {
   const geo = await getJson(
     `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(city)}`
   );
-  if (!geo.results || geo.results.length === 0) return fail("No forecast", `No place named '${city}'`);
+  if (!geo.results || geo.results.length === 0) return refuse(`No place named '${city}'`);
   place = geo.results[0];
   data = await getJson(
     "https://api.open-meteo.com/v1/forecast" +
       `?latitude=${place.latitude}&longitude=${place.longitude}` +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-      "&timezone=auto&forecast_days=3"
+      `&timezone=auto&forecast_days=${weekly ? 7 : 3}`
   );
 } catch (e) {
-  return fail("No forecast", `${e.message || e}`);
+  return refuse(`${e.message || e}`);
 }
 
 const d = data.daily;
-if (!d || !d.time || d.time.length === 0) return fail("No forecast", "Open-Meteo sent no days");
+if (!d || !d.time || d.time.length === 0) return refuse("Open-Meteo sent no days");
 
 const names = ["Today", "Tomorrow"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -118,6 +138,61 @@ function skyIcon(code) {
   return "storm";
 }
 
+// The page: the highs and lows as two lines, the chance of rain as bars, and a row a day. Returns
+// false where no page can open.
+function showPage() {
+  const known = (n) => Number.isFinite(n);
+  const highs = rows.map((r) => r.hi).filter(known);
+  const lows = rows.map((r) => r.lo).filter(known);
+  const rains = rows.map((r) => (r.rain == null ? 0 : r.rain));
+  const most = Math.max(0, ...rains);
+  const ends = [rows[0].label, rows[rows.length - 1].day];
+  const cards = [];
+  if (highs.length === rows.length && lows.length === rows.length && rows.length >= 2) {
+    cards.push({
+      kind: "chart", size: "4x2", style: "line", label: "Highs and lows", labels: ends,
+      series: [
+        { points: highs, label: "High", color: "warn" },
+        { points: lows, label: "Low", color: "link" },
+      ],
+      summary: `Highs ${highs.join(", ")}, lows ${lows.join(", ")}, from ${rows[0].label.toLowerCase()}.`,
+    });
+  }
+  if (d.precipitation_probability_max && rows.length >= 2) {
+    cards.push({
+      kind: "chart", size: "4x2", style: "bars", color: "muted", points: rains, min: 0, max: 100,
+      zones: [{ from: 50, color: "info" }, { from: 80, color: "warn" }],
+      value: `${most}%`, label: "Highest chance of rain", labels: ends,
+      summary: `Chance of rain each day: ${rains.map((n) => `${n}%`).join(", ")}.`,
+    });
+  }
+  cards.push({
+    kind: "list", size: "4x4",
+    items: rows.map((r) => ({
+      title: r.label,
+      icon: skyIcon(r.code),
+      detail: describe(r.code) + (r.rain != null ? `, ${r.rain}% chance of rain` : ""),
+      trailing: `${r.hi}° / ${r.lo}°`,
+    })),
+  });
+  return page.show({
+    title: "Forecast",
+    subtitle: `${where}, ${rows.length} days`,
+    cards,
+    buttons: [
+      {
+        label: "City", icon: "location_on", args: "week",
+        form: {
+          title: "City",
+          fields: [{ name: "city", kind: "text", label: "City", value: asked || undefined, hint: "Tokyo", max: 80, optional: true }],
+        },
+      },
+      { label: "Refresh", icon: "refresh", args: `week ${asked}`.trim() },
+    ],
+  });
+}
+if (weekly && showPage()) return;
+
 // One bar a day, from its low to its high, all on one scale, so the days compare at a glance: the
 // day and its sky, the low, the bar, the high, and a chance of rain from 30% (in the warning colour
 // from 60%).
@@ -133,7 +208,7 @@ if (!quiet) {
 
 // Its widget, in the same runs: one row a day, with its sky, its low and high, and a bar from the
 // one to the other, all on one scale. The days have their short names, so a 2×2 card has room for
-// the bars. A tap runs forecast again and turns home to the log.
+// the bars. A tap opens the page of the card's city.
 if (typeof widget !== "undefined" && !line) {
   widget.show({
     title: where,
@@ -146,6 +221,6 @@ if (typeof widget !== "undefined" && !line) {
       // A day the service sent without a low or a high has no bar, rather than failing the card.
       range: Number.isFinite(r.lo) && Number.isFinite(r.hi) && r.lo <= r.hi ? { low: r.lo, high: r.hi } : undefined,
     })),
-    tap: { args: "", page: "log" },
+    tap: { args: `week ${(options.city || "").trim()}`.trim(), page: "plugin", label: "Open 7 days" },
   });
 }
