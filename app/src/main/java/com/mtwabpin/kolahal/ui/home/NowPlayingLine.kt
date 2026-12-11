@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-11-23 Mon 01:26]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -21,9 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -131,20 +135,23 @@ internal fun NowPlayingLine(
                     )
                     .heightIn(min = row)
             ) {
-                if (np.playing) {
-                    TintedIcon(
-                        R.drawable.ic_music_note,
-                        Term.prompt,
-                        iconSize,
-                        "Playing"
-                    )
-                } else {
-                    TintedIcon(
-                        R.drawable.ic_pause,
-                        Term.dim,
-                        iconSize,
-                        "Paused"
-                    )
+                // The ♪ and the pause sign cross-fade when a tap plays or pauses.
+                Crossfade(np.playing, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "playing") { playing ->
+                    if (playing) {
+                        TintedIcon(
+                            R.drawable.ic_music_note,
+                            Term.prompt,
+                            iconSize,
+                            "Playing"
+                        )
+                    } else {
+                        TintedIcon(
+                            R.drawable.ic_pause,
+                            Term.dim,
+                            iconSize,
+                            "Paused"
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(6.dp))
@@ -220,8 +227,11 @@ internal fun ProgressTrack(
     fill: Color = Term.prompt,
     moving: Boolean = false
 ) {
-    if (moving) {
-        WaveTrack(fraction, modifier, fill)
+    // On a pause the wave flattens into the line, and on play it swells back, as Android's media player does.
+    val swell = animateFloatAsState(if (moving) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "swell")
+    val waving by remember { derivedStateOf { swell.value > 0f } }
+    if (moving || waving) {
+        WaveTrack(fraction, modifier, fill) { swell.value }
         return
     }
     Box(
@@ -250,7 +260,7 @@ internal fun ProgressTrack(
  * - With the phone's animations off, the wave stands still.
  */
 @Composable
-private fun WaveTrack(fraction: () -> Float, modifier: Modifier, fill: Color) {
+private fun WaveTrack(fraction: () -> Float, modifier: Modifier, fill: Color, swell: () -> Float) {
     val phase by rememberInfiniteTransition(label = "wave").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -266,7 +276,7 @@ private fun WaveTrack(fraction: () -> Float, modifier: Modifier, fill: Color) {
             .drawBehind {
                 val line = size.height
                 val mid = size.height / 2
-                val amplitude = WAVE_AMPLITUDE.toPx()
+                val amplitude = WAVE_AMPLITUDE.toPx() * swell()
                 val wavelength = WAVE_LENGTH.toPx()
                 val end = (size.width * fraction()).coerceIn(0f, size.width)
                 val rtl = layoutDirection == LayoutDirection.Rtl
