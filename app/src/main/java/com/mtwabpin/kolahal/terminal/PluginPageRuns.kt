@@ -3,6 +3,7 @@
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import android.os.SystemClock
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogContext
@@ -14,6 +15,7 @@ import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -21,7 +23,7 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 /**
  * A plugin's page as the pages' window shows it ([Screen.PLUGIN_PAGE]): the plugin [script], the
  * [args] of the run that showed it, and the [page]: null while its first run loads. [busy]: a run
- * that the page started is on.
+ * that the page waits for is on: its first, or one a tap on it or its form started.
  */
 data class PluginPageState(
     val script: String,
@@ -40,6 +42,8 @@ data class PluginPageState(
  *   that showed none leaves the page as it was, and closes one that was still loading.
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
  *   `event.name` "page"; one with a form opens its sheet first, and one with a link opens it.
+ * - [left]: Back on the page. The runs it waits for go on, and their page doesn't open. A page
+ *   still loading when the longest a run may take is over closes ([RUN_LIMIT_MS]).
  */
 class PluginPageRuns(
     private val context: Context,
@@ -54,8 +58,14 @@ class PluginPageRuns(
         /** Runs [block] on the main thread, where the pages' state changes. */
         fun onMain(block: () -> Unit)
 
+        /** Runs [block] on the main thread after [ms] milliseconds. */
+        fun later(ms: Long, block: () -> Unit)
+
         /** Whether one of Kolahal's windows is on screen: home or the pages' window. */
         fun inFront(): Boolean
+
+        /** Whether [script] is there and on, and its page is switched on ([WidgetScript.pageOn]). */
+        fun pageOn(script: String): Boolean
         fun openUrl(url: String)
         fun openForm(request: FormRequest)
     }
@@ -64,8 +74,8 @@ class PluginPageRuns(
     private val scripts = ScriptRepository.get(context)
     private val logs = LogRepository.get(context)
 
-    /** The plugins whose page you left while a run of it was on: that run's page doesn't open ([left]). */
-    private val dropped = HashSet<String>()
+    /** The runs the plugins' pages wait for. Back marks them, so that their pages don't open ([left]). */
+    private val waits = PageWaits(RUN_LIMIT_MS) { SystemClock.elapsedRealtime() }
 
     /** The pages whose run ended while Kolahal wasn't in front, by plugin: the "is ready" line shows one ([open]). */
     private val ready = HashMap<String, PluginPageState>()
@@ -82,13 +92,13 @@ class PluginPageRuns(
      */
     fun open(script: String, args: String) {
         if (!on()) return
-        dropped -= script
         val kept = ready.remove(script)
         if (kept != null && args.isEmpty()) {
             navigation.openPluginPage(kept)
             return
         }
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
+        started(script)
         run(script, args, event = null, pageLine = true)
     }
 
@@ -98,38 +108,42 @@ class PluginPageRuns(
      */
     fun loading(script: String, args: String): Boolean {
         if (!on()) return false
-        dropped -= script
         ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true))
+        started(script)
         return true
     }
 
     /**
-     * Back on the plugin page of [state]. A run it waits for goes on, but its page doesn't open
+     * Back on the plugin page of [state]. The runs it waits for go on, but their page doesn't open
      * afterwards: you left it.
      */
     fun left(state: PluginPageState) {
-        if (state.busy) dropped += state.script
+        waits.left(state.script)
         navigation.closeScreen()
     }
 
-    /** A run of [script] with [args] that could open its page ended, with the page it showed as [json], or none. */
+    /**
+     * A run of [script] with [args] that could open its page ended, with the page it showed as [json], or none.
+     * The page shows only while plugin pages are on, and the plugin and its page too: either may have
+     * been switched off while it ran.
+     */
     fun ended(script: String, args: String, json: String?) {
-        if (!on()) return
-        if (dropped.remove(script)) return
-        val page = PageJson.decode(json)
+        val left = !waits.ended(script)
+        val page = PageJson.decode(json)?.takeIf { on() && host.pageOn(script) }
         // The plugin's page is the pages' window's open page, with that window in front or behind home.
         val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
         val action = PageEnds.decide(
             page = page != null,
+            left = left,
             own = own != null,
             loading = own?.page == null,
+            waiting = waits.count(script) > 0,
             pagesInFront = navigation.front.value == Navigation.Window.PAGES,
             onScreen = host.inFront(),
         )
         when (action) {
             PageEnds.Action.NOTHING -> Unit
-            PageEnds.Action.STOP -> if (own != null) navigation.pluginPage.value = own.copy(busy = false)
             // A page still loading has nothing to show: it closes, and the log has what the run wrote.
             PageEnds.Action.CLOSE -> navigation.dropPluginPage()
             PageEnds.Action.CHANGE -> if (page != null) {
@@ -158,6 +172,7 @@ class PluginPageRuns(
                 }
             }
         }
+        mark(script)
     }
 
     /** A tap on the page of [state]: a button, a card, a row or a menu action. A tap with nothing to do does nothing. */
@@ -170,10 +185,50 @@ class PluginPageRuns(
             return
         }
         if (!taps.allow("page:${state.script}:$args")) return
-        dropped -= state.script
         ready -= state.script
-        navigation.pluginPage.value?.takeIf { it.script == state.script }?.let { navigation.pluginPage.value = it.copy(busy = true) }
+        started(state.script)
         run(state.script, args, PluginPages.event(tap.label))
+    }
+
+    /**
+     * [request]'s form was saved, and its run is about to start. A form on a plugin's page: the page
+     * waits for that run, as for a button's ([tap]), so Back drops it too.
+     */
+    fun formSaved(request: FormRequest) {
+        if (request.event["name"] == PluginPages.EVENT) host.onMain { started(request.script) }
+    }
+
+    /** [request]'s run didn't start: its plugin is gone or off. A page that waits for it stops. */
+    fun formNotRun(request: FormRequest) {
+        if (request.event["name"] == PluginPages.EVENT) notRun(request.script)
+    }
+
+    /**
+     * A run of [script] that may show its page starts: its page waits for it. After the longest a run
+     * may take, a run whose end never came (its process died, say) is waited for no more ([expired]).
+     */
+    private fun started(script: String) {
+        waits.started(script)
+        mark(script)
+        host.later(RUN_LIMIT_MS) { expired(script) }
+    }
+
+    /** [script]'s open page shows a run going on ([PluginPageState.busy]) while it waits for one. */
+    private fun mark(script: String) {
+        val state = navigation.pluginPage.value?.takeIf { it.script == script } ?: return
+        val busy = waits.count(script) > 0
+        if (state.busy != busy) navigation.pluginPage.value = state.copy(busy = busy)
+    }
+
+    /**
+     * The longest a run may take has passed since a run of [script] started. When the page waits for
+     * no run any more, a page still loading closes, as after a run that showed none.
+     */
+    private fun expired(script: String) {
+        if (waits.count(script) > 0) return
+        val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
+        if (own != null && own.page == null) navigation.dropPluginPage()
+        mark(script)
     }
 
     /**
@@ -208,6 +263,12 @@ class PluginPageRuns(
     private fun notRun(script: String) = host.onMain { ended(script, "", null) }
 
     companion object {
+        /**
+         * How long a page waits for a run at most: the longest a run may take, and time for it to
+         * start. Then a run whose end never came is waited for no more ([PageWaits]).
+         */
+        const val RUN_LIMIT_MS = ScriptWorker.MAX_TIMEOUT_MS + 30_000
+
         /** The line of a page whose run ended after you left Kolahal: a tap opens it ([command]). */
         fun readyLine(title: String): String = "$title is ready\nTap to open it"
 
@@ -226,9 +287,6 @@ internal object PageEnds {
         /** Nothing changes. */
         NOTHING,
 
-        /** The plugin's open page stays as it is: the run it waited for showed none. */
-        STOP,
-
         /** The plugin's page, still loading, closes: the run showed none, and the log has what it wrote. */
         CLOSE,
 
@@ -243,9 +301,11 @@ internal object PageEnds {
     }
 
     /**
-     * - [page]: the run showed a page.
+     * - [page]: the run showed a page, and the plugin and its page are still on.
+     * - [left]: the plugin's page was left (Back) while the run was on: its page doesn't open.
      * - [own]: the pages' window's open page is the plugin's, in front or behind home; [loading]: it
      *   still waits for its first page.
+     * - [waiting]: the plugin's page still waits for another run.
      * - [pagesInFront]: the pages' window is in front of home ([Navigation.front]). A page behind home
      *   is not showing: a Home press leaves it there.
      * - [onScreen]: one of Kolahal's windows is on screen.
@@ -254,10 +314,60 @@ internal object PageEnds {
      * pages' window may show Settings or another plugin's page, and a page that slid in there would
      * take a tap meant for them.
      */
-    fun decide(page: Boolean, own: Boolean, loading: Boolean, pagesInFront: Boolean, onScreen: Boolean): Action = when {
-        !page -> if (!own) Action.NOTHING else if (loading) Action.CLOSE else Action.STOP
+    fun decide(
+        page: Boolean,
+        left: Boolean,
+        own: Boolean,
+        loading: Boolean,
+        waiting: Boolean,
+        pagesInFront: Boolean,
+        onScreen: Boolean,
+    ): Action = when {
+        left -> Action.NOTHING
+        !page -> if (own && loading && !waiting) Action.CLOSE else Action.NOTHING
         own && pagesInFront -> Action.CHANGE
         onScreen && !pagesInFront -> Action.OPEN
         else -> Action.LINE
     }
+}
+
+/**
+ * The runs that plugin pages wait for, by plugin, in the main process ([PluginPageRuns]): a run that
+ * may show its page counts from its start until its end comes. A run whose end never comes (its
+ * process died) counts for [limitMs] at most, as no run lasts longer. [now] is a clock in
+ * milliseconds. One thread uses it.
+ */
+internal class PageWaits(private val limitMs: Long, private val now: () -> Long) {
+    /** A run that is on: when it started, and whether its page was left since. */
+    private class Run(val at: Long) {
+        var left = false
+    }
+
+    private val runs = HashMap<String, ArrayDeque<Run>>()
+
+    /** [script]'s runs that are on, oldest first. */
+    private fun of(script: String): ArrayDeque<Run> {
+        val t = now()
+        return runs.getOrPut(script) { ArrayDeque() }.apply { removeAll { t - it.at >= limitMs } }
+    }
+
+    /** A run of [script] that may show its page started. */
+    fun started(script: String) {
+        of(script).addLast(Run(now()))
+    }
+
+    /** How many of [script]'s runs are on. */
+    fun count(script: String): Int = of(script).size
+
+    /** [script]'s page was left: none of the runs that are on may open it. */
+    fun left(script: String) {
+        for (run in of(script)) run.left = true
+    }
+
+    /**
+     * A run of [script] ended. False when its page was left while it ran, so that its page doesn't
+     * open. The runs end in the order they started (one plugin's runs go one after another); one that
+     * wasn't counted (a widget menu's) takes the place of the oldest.
+     */
+    fun ended(script: String): Boolean = of(script).removeFirstOrNull()?.left != true
 }

@@ -27,11 +27,20 @@ class PluginPageRunsTest {
     /** [PageEnds.decide], where each fact has the value of the common case unless a test sets it. */
     private fun decide(
         page: Boolean = true,
+        left: Boolean = false,
         own: Boolean = false,
         loading: Boolean = false,
+        waiting: Boolean = false,
         pagesInFront: Boolean = false,
         onScreen: Boolean = true,
-    ) = PageEnds.decide(page = page, own = own, loading = loading, pagesInFront = pagesInFront, onScreen = onScreen)
+    ) = PageEnds.decide(
+        page = page, left = left, own = own, loading = loading, waiting = waiting,
+        pagesInFront = pagesInFront, onScreen = onScreen,
+    )
+
+    /** A clock for [PageWaits], in milliseconds, that a test moves. */
+    private var now = 0L
+    private val waits = PageWaits(limitMs = 1_000) { now }
 
     /** A page takes the place of its plugin's page in front: the one loading, or one it changes. Also with Kolahal off screen. */
     @Test
@@ -69,9 +78,56 @@ class PluginPageRunsTest {
     fun aRunWithNoPageClosesItsLoadingPage() {
         assertEquals(PageEnds.Action.CLOSE, decide(page = false, own = true, loading = true, pagesInFront = true))
         assertEquals(PageEnds.Action.CLOSE, decide(page = false, own = true, loading = true))
-        assertEquals(PageEnds.Action.STOP, decide(page = false, own = true, pagesInFront = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, pagesInFront = true))
+        // Another run the loading page waits for may still fill it.
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, own = true, loading = true, waiting = true))
         assertEquals(PageEnds.Action.NOTHING, decide(page = false))
         assertEquals(PageEnds.Action.NOTHING, decide(page = false, pagesInFront = true))
+    }
+
+    /** A run whose page was left with Back changes nothing, wherever the person is now. */
+    @Test
+    fun aRunWhosePageWasLeftOpensNothing() {
+        assertEquals(PageEnds.Action.NOTHING, decide(left = true))
+        assertEquals(PageEnds.Action.NOTHING, decide(left = true, onScreen = false))
+        assertEquals(PageEnds.Action.NOTHING, decide(left = true, own = true, pagesInFront = true))
+        // Opened again meanwhile: the new page loads for its own run, and the old run doesn't close it.
+        assertEquals(PageEnds.Action.NOTHING, decide(page = false, left = true, own = true, loading = true, pagesInFront = true))
+    }
+
+    /**
+     * Back drops every run the page waits for: two buttons tapped quickly, a form's run whose sheet
+     * was closed first. A run started after Back is waited for again.
+     */
+    @Test
+    fun backDropsEveryRunThePageWaitsFor() {
+        waits.started("mood")
+        waits.started("mood")
+        waits.started("weather")
+        assertEquals(2, waits.count("mood"))
+        waits.left("mood")
+        waits.started("mood")
+        assertFalse(waits.ended("mood"))
+        assertFalse(waits.ended("mood"))
+        assertTrue(waits.ended("mood"))
+        assertEquals(0, waits.count("mood"))
+        assertTrue("another plugin's run is not dropped", waits.ended("weather"))
+        assertTrue("a run nobody counted (a widget menu's) may open its page", waits.ended("mood"))
+    }
+
+    /** A run whose end never comes is waited for until the longest a run may take, and no longer. */
+    @Test
+    fun aRunWhoseEndNeverComesIsWaitedForNoMore() {
+        waits.started("weather")
+        now = 999
+        assertEquals(1, waits.count("weather"))
+        waits.started("weather")
+        now = 1_000
+        assertEquals(1, waits.count("weather"))
+        now = 1_998
+        waits.left("weather")
+        assertFalse(waits.ended("weather"))
+        assertEquals(0, waits.count("weather"))
     }
 
     /** A loading page behind home leaves the pages' stack, and what is in front (Arrange widgets) stays. */

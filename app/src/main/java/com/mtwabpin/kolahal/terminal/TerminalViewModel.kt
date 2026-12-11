@@ -1534,8 +1534,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     suspend fun runForm(request: FormRequest, values: Map<String, Any>): FormRuns.Outcome {
         val ran = formRan
+        // A form on a plugin's page: the page waits for its run, as for a button's.
+        pluginPages.formSaved(request)
         return viewModelScope.async(Dispatchers.IO) {
             FormRuns.run(context, request, values).also { outcome ->
+                if (outcome is FormRuns.Outcome.NotRun) pluginPages.formNotRun(request)
                 if (outcome is FormRuns.Outcome.Late) viewModelScope.launch(Dispatchers.IO) {
                     val end = FormRuns.finished(context, outcome.work)
                     if (FormRuns.counts(end)) ran?.invoke()
@@ -1680,7 +1683,19 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             viewModelScope.launch(Dispatchers.Main) { block() }
         }
 
+        override fun later(ms: Long, block: () -> Unit) {
+            viewModelScope.launch(Dispatchers.Main) {
+                kotlinx.coroutines.delay(ms)
+                block()
+            }
+        }
+
         override fun inFront(): Boolean = homeStarted || _pagesShown.value
+
+        // Until the plugins are read, a page isn't held back: the worker checked its switch when the run started.
+        override fun pageOn(script: String): Boolean =
+            widgetScripts.value?.let { all -> all[script]?.let { it.enabled && it.pageOn } ?: false } ?: true
+
         override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
         override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
     })
