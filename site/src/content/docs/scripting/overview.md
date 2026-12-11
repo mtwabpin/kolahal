@@ -365,7 +365,7 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
 
 - Tap a card for its sheet: its name and what it is at the top, then its switches, access, notifications,
   timers and **Delete**. Under **Enabled**, a plugin with a widget has a **Widget** switch, and one with
-  a page a **Page** switch (in Lab, with Plugin pages on); see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
+  a page a **Page** switch; see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
   A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
 - **Add plugin** creates a new plugin. It can also add one from the library, from
@@ -588,7 +588,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
-| `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. In Lab, with Plugin pages on. |
+| `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@tags <word>[, …]` | Search keywords for Get more plugins. |
 | `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get more plugins until you have that version or newer. |
 
@@ -737,7 +737,7 @@ until you switch them off:
 - **Widget**, for a plugin with a `@widget` line. When off, **Add widget** doesn't offer it, and a
   widget of it already on the widgets page stays there and says **Widget is off**. A tap on it
   opens Plugins, where you switch it on again.
-- **Page**, for a plugin with a `@page` line or a call of `page.show` (in Lab, with Plugin pages on).
+- **Page**, for a plugin with a `@page` line or a call of `page.show`.
   When off, `gui <name>` doesn't offer or open it: it runs the plugin as its command does, and
   `page.show` returns false, so the plugin writes to the log. A widget's button with
   `page = "plugin"` runs it, and home turns to the log.
@@ -745,7 +745,7 @@ until you switch them off:
 A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
 writes to the log, in either home style.
 
-In the terminal: `plugin widget <name> on|off`, and in Lab `plugin page <name> on|off`. The switches stay
+In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
 through an update of the plugin, and a backup and `plugin export` keep them.
 
 ### Switching access off

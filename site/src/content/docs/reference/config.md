@@ -46,6 +46,7 @@ The old names still work in `config`, which tells you the new name. Older backup
 | `header.status` | removed in 0.4.14: a plugin's status line shows at the top after you [pin the plugin](/getting-started/basics/#the-pinned-header) |
 | `header.autohide`, `header.icons`, `header.compact.*` | removed in 0.4.14: the header is one line with icons, and it looks the same all the time |
 | `feeds.notify` | removed in 0.5.32: each feed has its own choice, `feed notify <id> on` or its settings on the [Feeds tab](/guides/feeds/#feeds-tab) |
+| `lab.plugin-pages` | removed in 0.5.38: plugin pages are always on; a plugin's **Page** switch, or `plugin page <name> off`, turns its page off |
 
 The `theme` and `font` commands didn't change.
 :::

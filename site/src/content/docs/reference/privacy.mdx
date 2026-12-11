@@ -22,7 +22,7 @@ Kolahal itself makes network requests in exactly six cases:
 1. **Plugins** that you write or install. They make requests through `http.*` and `rss.*`. If a log line links to an image (`image`),
    the home screen downloads the image when the line appears. If a plugin's [widget](/scripting/api/#widgets) is a picture
    (`@widget image`), or a row of its list has a picture, the home screen downloads the picture when the widgets page
-   comes into view. With Lab's plugin pages on, the pictures on a plugin's page download when the page opens.
+   comes into view. The pictures on a plugin's page download when the page opens.
    - Plugins connect only to the URLs in their code.
    - The [library plugins](/scripting/library/) use wttr.in, Open-Meteo (`api.open-meteo.com`,
      `geocoding-api.open-meteo.com`, `air-quality-api.open-meteo.com`), `api.waqi.info`, CoinGecko, open.er-api.com,

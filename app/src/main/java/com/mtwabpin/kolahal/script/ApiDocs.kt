@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-12 Sat 00:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -74,8 +74,8 @@ object ApiDocs {
 
     /** What `page.show` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
     private val PAGE_SHOW =
-        "Open this plugin's page in the pages' window (Lab: plugin pages), only in a run you started; true when it opens, " +
-                "false where none can (Lab off, its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
+        "Open this plugin's page in the pages' window, only in a run you started; true when it opens, " +
+                "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
                 "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +
@@ -594,7 +594,7 @@ object ApiDocs {
             ) { it.id } +
                     ". Sizes: " + WidgetSize.entries.joinToString(" ") { it.id },
         ),
-        Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it (Lab: plugin pages)"),
+        Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it"),
         Directive(
             "on",
             "<event>, …",

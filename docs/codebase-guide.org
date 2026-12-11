@@ -935,12 +935,12 @@ the Remove target there while a widget is held. The design record is [[file:widg
 
 ** Plugin pages
 
-A plugin's page (=page.show=, Lab's plugin pages) is drawn as the widgets page draws its cards, but
+A plugin's page (=page.show=) is drawn as the widgets page draws its cards, but
 in the pages' window. The plugin runs in =:script= and never draws; its page travels like this:
 
 1. *A run that may open a page.* =gui <plugin>=, a tap on its widget and a tap on its page queue the
    run with =page = true= ([[src:script/ScriptScheduler.kt::fun runNow(][ScriptScheduler.runNow]]), which marks the work
-   (=ScriptWorker.KEY_PAGE=) only while Lab's plugin pages are on (=Lab.pluginPages=). =gui= and a
+   (=ScriptWorker.KEY_PAGE=). =gui= and a
    tap with =page = "plugin"= show the page loading at once ([[src:terminal/PluginPageRuns.kt::fun open(][PluginPageRuns.open]], =loading=). A
    typed command, a log line's button, a timer and an event never mark it.
 2. *The page, checked.* In =:script=, [[src:script/HostApi.kt::fun pageShow][HostApi.pageShow]] is for a run you started: on a timer
@@ -958,9 +958,15 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    with =WidgetCard= for its cards. A tap on a button, card or row goes to =PluginPageRuns.tap=,
    which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again.
 
-Plugin pages are a Lab feature. A Lab feature is one more value of =Lab.Feature= (=data/Lab.kt=),
-asked with =Lab.has=; a switch of its own is a key under =lab.= in =Keys=, and a word it adds to a
-command goes through =LabCommands=, so that nothing of it shows while Lab is off.
+A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
+runs are still marked, and =page.show= returns false in them.
+
+** Lab
+
+Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more
+value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has=; a switch of its own is a key under
+=lab.= in =Keys=, and a word it adds to a command goes through =LabCommands=, so that nothing of it
+shows while Lab is off.
 
 ** The Assistant
 
