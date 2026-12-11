@@ -64,6 +64,9 @@ can share the screen with home or another app in split screen.
   listed upward from the field: the most recently edited one nearest it.
 - Tap a note to edit it, or **New note** to write one. The first line is the title, in large type;
   the rest is the note. It saves as you type, and when you leave.
+- Web addresses in a note are underlined, and the note keeps them as typed. Put the cursor in one
+  (`https://`, `http://` or `www.`) and **Open** with the address shows at the bottom; tap it to open
+  the page in your browser.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.

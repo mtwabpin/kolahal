@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// LAST_UPDATED: [2026-12-11 Fri 12:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -8,14 +8,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -32,6 +39,8 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,20 +50,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.productivity.Note
+import com.mtwabpin.kolahal.productivity.NoteLinks
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.NoteText
 import com.mtwabpin.kolahal.terminal.NoteActions
@@ -71,6 +85,7 @@ import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
+import kotlinx.coroutines.launch
 
 /**
  * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the most
@@ -202,7 +217,8 @@ private fun NoteRow(
 /**
  * The editor: the note's first line as a large title, and the rest in the body font under it. The
  * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
- * it is typed ([NoteActions]); Back closes it.
+ * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
+ * in one a button at the bottom opens it ([NoteLinks]).
  */
 @Composable
 private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar: SnackbarHostState) {
@@ -213,6 +229,20 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
     // A new note starts with the keyboard up, in its title.
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(draft) { if (draft.start == null) titleFocus.requestFocus() }
+    // The link the cursor is in, in the field being typed in: a button at the bottom opens it.
+    var inTitle by remember { mutableStateOf(false) }
+    var inBody by remember { mutableStateOf(false) }
+    val link by remember(draft) {
+        derivedStateOf {
+            when {
+                inTitle -> linkAtCursor(draft.title)
+                inBody -> linkAtCursor(draft.body)
+                else -> null
+            }
+        }
+    }
+    val links = rememberLinkUnderline(MaterialTheme.colorScheme.primary)
+    val scope = rememberCoroutineScope()
 
     CommandScreen(
         title = {
@@ -253,6 +283,23 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 }
             }
         },
+        actions = link?.let { open ->
+            {
+                Button(
+                    onClick = {
+                        if (!openLink(context, open.url)) scope.launch { snackbar.showSnackbar("No app can open ${open.url}") }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag("note-open-link"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Open ${NoteLinks.label(open.url)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        },
     ) { padding ->
         Column(
             Modifier
@@ -263,6 +310,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
             TextField(
                 state = draft.title,
                 textStyle = MaterialTheme.typography.headlineSmall,
+                outputTransformation = links,
                 placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
@@ -274,12 +322,14 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
+                    .onFocusChanged { inTitle = it.isFocused }
                     .semantics { contentDescription = "Title" }
                     .testTag("note-title"),
             )
             TextField(
                 state = draft.body,
                 textStyle = MaterialTheme.typography.bodyLarge,
+                outputTransformation = links,
                 placeholder = { Text("Note") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = TextFieldDefaults.roundedShape,
@@ -287,6 +337,7 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .onFocusChanged { inBody = it.isFocused }
                     .semantics { contentDescription = "Note" }
                     .testTag("note-body"),
             )
@@ -309,3 +360,20 @@ private fun share(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     runCatching { context.startActivity(Intent.createChooser(send, null)) }
 }
+
+/** The link [field]'s cursor is in or just after ([NoteLinks.at]); none while text is selected. */
+private fun linkAtCursor(field: TextFieldState): NoteLinks.Link? {
+    val selection = field.selection
+    return if (selection.collapsed) NoteLinks.at(field.text, selection.start) else null
+}
+
+/** Underlines the links in a field's words, in [color]. Only how the words look: the note's text stays as typed. */
+@Composable
+private fun rememberLinkUnderline(color: Color): OutputTransformation = remember(color) {
+    val style = SpanStyle(color = color, textDecoration = TextDecoration.Underline)
+    OutputTransformation { NoteLinks.find(asCharSequence()).forEach { addStyle(style, it.start, it.end) } }
+}
+
+/** Opens [url] in the browser (or in the app that handles it). False when no app can open it. */
+private fun openLink(context: Context, url: String): Boolean =
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.isSuccess

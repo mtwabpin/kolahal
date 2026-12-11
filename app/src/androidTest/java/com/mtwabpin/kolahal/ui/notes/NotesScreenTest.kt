@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:03]
+// LAST_UPDATED: [2026-12-11 Fri 12:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -6,6 +6,7 @@ import android.app.Application
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogKind
@@ -38,7 +41,7 @@ import org.junit.runner.RunWith
 /**
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
  * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
- * the test hold [MARK].
+ * the test hold [MARK]. A link the cursor is in opens from a button at the bottom.
  */
 @RunWith(AndroidJUnit4::class)
 class NotesScreenTest {
@@ -247,6 +250,42 @@ class NotesScreenTest {
         waitUntil("in the log") {
             logs.recent(50).any { it.id > logStart && it.kind == LogKind.INFO && it.text.startsWith("Note not found") }
         }
+    }
+
+    /**
+     * While the cursor is in a web address of the note, a button at the bottom shows the address and
+     * opens it; when the cursor leaves the address, the button goes. The note's text stays as it is.
+     */
+    @Test
+    fun aButtonOpensTheLinkTheCursorIsIn() {
+        val body = "read https://example.com/page. then"
+        val id = store.add("$MARK links\n$body")
+        show()
+        compose.waitForText("$MARK links")
+        compose.onNodeWithText("$MARK links").performClick()
+        compose.waitForNode(hasContentDescription("Note"))
+        val field = compose.onNodeWithTag("note-body")
+        field.performClick()
+        fun button() = compose.onAllNodesWithTag("note-open-link").fetchSemanticsNodes()
+
+        // In the middle of the address.
+        field.performTextInputSelection(TextRange(12))
+        compose.waitFor("the button isn't shown") { button().isNotEmpty() }
+        compose.onNodeWithText("Open example.com/page", useUnmergedTree = true).assertExists()
+        // Under the note, at the bottom (the cursor's handle is a window of its own, so not onRoot).
+        val at = button().single().boundsInRoot
+        val note = field.fetchSemanticsNode().boundsInRoot
+        assertTrue("the button starts at ${at.top}, the note ends at ${note.bottom}", at.top >= note.bottom)
+
+        // Past the full stop after it, and back at its end.
+        field.performTextInputSelection(TextRange(body.indexOf(". then") + 1))
+        compose.waitFor("the button stays") { button().isEmpty() }
+        field.performTextInputSelection(TextRange(body.indexOf(". then")))
+        compose.waitFor("the button isn't shown at the end") { button().isNotEmpty() }
+        field.performTextInputSelection(TextRange(0))
+        compose.waitFor("the button stays") { button().isEmpty() }
+
+        assertEquals("$MARK links\n$body", store.byId(id)?.text)
     }
 
     /** Back on the list closes the window. */
