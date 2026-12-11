@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -87,6 +87,7 @@ object PageText {
         is WidgetSpec.Image -> listOfNotNull(spec.alt, spec.caption)
         is WidgetSpec.Versus -> versus(spec)
         is WidgetSpec.Sky -> listOf(sky(spec, now))
+        is WidgetSpec.Table -> listOfNotNull(StyledText.table(spec.rows, spec.header, spec.align.orEmpty()).takeIf { it.isNotEmpty() })
         // Buttons are for a tap: the page's own buttons go under the line. A media card is Kolahal's only.
         else -> emptyList()
     }

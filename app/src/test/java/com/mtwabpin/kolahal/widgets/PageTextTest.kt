@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-12 Sat 01:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -215,6 +215,16 @@ class PageTextTest {
         assertEquals(
             listOf("Shipped, 3 of 4"),
             body(WidgetSpec.Progress(WidgetBase(), value = 0f, stages = listOf("Ordered", "Packed", "Shipped", "Delivered"), stage = 3)),
+        )
+    }
+
+    /** A table card is written as the log's table of the same rows. */
+    @Test
+    fun aTableIsTheLogsTable() {
+        val rows = listOf(listOf("Habit", "Streak"), listOf("Floss", "4 days"), listOf("Read", "1 day"))
+        assertEquals(
+            StyledText.table(rows, header = true, align = "lr").split('\n'),
+            body(WidgetSpec.Table(WidgetBase(), rows, header = true, align = "lr")),
         )
     }
 }
