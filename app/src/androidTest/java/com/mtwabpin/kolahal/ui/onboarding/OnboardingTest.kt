@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -462,7 +462,10 @@ class OnboardingTest {
         }
     }
 
-    /** The last page says what plugins are, and its `plugins` button goes home and opens the Plugins screen. */
+    /**
+     * The last page says what plugins are, and its `plugins` button asks navigation for Plugins. No
+     * window shows here: PagesWindowTest checks the window that closes and the one that opens.
+     */
     @Test
     fun theLastPageShowsPluginsAndOpensThem() {
         show()
