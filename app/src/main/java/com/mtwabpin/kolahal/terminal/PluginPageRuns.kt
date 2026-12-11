@@ -35,7 +35,7 @@ data class PluginPageState(
  * - [open]: `gui <plugin>` and a widget's tap with `page = "plugin"` open the page at once, loading,
  *   and run the plugin; the run fills it.
  * - [ended]: a run that could open a page ended ([PluginPages.ended]). A page it showed takes the
- *   place of the plugin page that shows; else it opens while Kolahal is in front; else it is kept,
+ *   place of the plugin page that shows; else it opens while home is on screen; else it is kept,
  *   and a line in the log shows it with a tap (`gui <plugin>`), as nothing comes up unasked. A run
  *   that showed none leaves the page as it was, and closes one that was still loading.
  * - [tap]: a tap on the page's button, card or row with `args` runs the plugin again with them and
@@ -235,7 +235,7 @@ internal object PageEnds {
         /** The plugin's open page, in front, takes the new page in its place. */
         CHANGE,
 
-        /** The page comes up in the pages' window. */
+        /** The page comes up in the pages' window, over home. */
         OPEN,
 
         /** The page is kept, and a line in the log says it is ready: nothing comes up unasked. */
@@ -249,11 +249,15 @@ internal object PageEnds {
      * - [pagesInFront]: the pages' window is in front of home ([Navigation.front]). A page behind home
      *   is not showing: a Home press leaves it there.
      * - [onScreen]: one of Kolahal's windows is on screen.
+     *
+     * A page comes up by itself only over home. The run may end a minute after the tap: by then the
+     * pages' window may show Settings or another plugin's page, and a page that slid in there would
+     * take a tap meant for them.
      */
     fun decide(page: Boolean, own: Boolean, loading: Boolean, pagesInFront: Boolean, onScreen: Boolean): Action = when {
         !page -> if (!own) Action.NOTHING else if (loading) Action.CLOSE else Action.STOP
         own && pagesInFront -> Action.CHANGE
-        onScreen -> Action.OPEN
+        onScreen && !pagesInFront -> Action.OPEN
         else -> Action.LINE
     }
 }

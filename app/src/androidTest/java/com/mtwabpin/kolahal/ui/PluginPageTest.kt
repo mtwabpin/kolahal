@@ -197,6 +197,35 @@ class PluginPageTest {
     }
 
     /**
+     * A page whose run ends while the pages' window shows another page, Settings here, doesn't come
+     * up over it: a line says the page is ready, and Settings stays.
+     */
+    @Test
+    fun aPageThatEndsOverSettingsWaitsInTheLog() {
+        val s = script("ppover", counter)
+        val logs = LogRepository.get(context)
+        home { vm ->
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SETTINGS) }
+            resumed(PagesActivity::class.java)
+            // As a widget's tap starts it: a run you started, that may open its page.
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_INTERACTIVE to true,
+                        ScriptWorker.KEY_PAGE to true,
+                    )
+                )
+            }
+            waitUntil("a line says the page is ready") {
+                logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains("Counter is ready") }
+            }
+            stays("Settings stays") { vm.screen.value == Screen.SETTINGS && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
      * With Lab's plugin pages off, a widget's tap with `page = "plugin"` opens no page: it runs the
      * plugin, and home turns to the log, where the run writes, as `page = "log"` does.
      */

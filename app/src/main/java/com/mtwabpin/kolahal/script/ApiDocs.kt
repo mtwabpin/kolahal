@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -80,7 +80,7 @@ object ApiDocs {
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
                 "${PageParser.MAX_BUTTONS} in one row at the bottom, each { label, icon, args, form, danger }). A tap on a button, a card or a row " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place. " +
-                "Back leaves the page. A run that ends after you left Kolahal leaves a line to open it. Not on a timer or an event"
+                "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(

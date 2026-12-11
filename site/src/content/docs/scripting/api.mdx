@@ -3837,9 +3837,10 @@ log instead. Needs Kolahal 0.5.38.
   [`store`](#storegetkey--storesetkey-value).
 - A widget's tap with `page = "plugin"` opens the page at once, loading, so the tap answers before
   the run ends ([Taps](#taps)).
-- A run that ends after you left Kolahal opens nothing: a line in the log says the page is ready.
-  A tap on it runs `gui <plugin>`, which shows that page as it is, without running the plugin
-  again.
+- A page comes up by itself only over home, or in the place of its own page. A run that ends after
+  you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
+  line in the log says the page is ready. A tap on it runs `gui <plugin>`, which shows that page as
+  it is, without running the plugin again.
 - A widget's page is drawn as the widgets page is, in either home style.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.

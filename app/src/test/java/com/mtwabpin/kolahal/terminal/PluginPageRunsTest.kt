@@ -53,6 +53,17 @@ class PluginPageRunsTest {
         assertEquals(PageEnds.Action.LINE, decide(onScreen = false))
     }
 
+    /**
+     * A page comes up by itself only over home or in its own page's place. Over another page of the
+     * pages' window (Settings, another plugin's page) a line says it is ready instead.
+     */
+    @Test
+    fun aPageDoesNotComeUpOverAnotherPage() {
+        assertEquals(PageEnds.Action.OPEN, decide())
+        assertEquals(PageEnds.Action.LINE, decide(pagesInFront = true))
+        assertEquals(PageEnds.Action.LINE, decide(pagesInFront = true, onScreen = false))
+    }
+
     /** A run that showed no page closes its plugin's loading page, in front or behind home; a page with content stays. */
     @Test
     fun aRunWithNoPageClosesItsLoadingPage() {
