@@ -173,6 +173,7 @@ forecast.js e2877222519432a7
 forecast.js e3628f4961e6fceb
 forecast.js e8c59a32d5867cd9
 forecast.js e9bc59f1d7cf845d
+forecast.js ee30f7f8a4897a42
 forecast.js f3abc8b522ad3687
 habit.lua 03aa9f9120a5a370
 habit.lua 0939bb6f0ed6753f

@@ -6,7 +6,7 @@
 // @title 3-day forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -24,11 +24,12 @@
 // Its widget, once you placed it on the widgets page, lists the three days. A tap on it opens the
 // page of its city.
 //
-// The page shows 7 days: the highs and lows as two lines, the chance of rain as bars (from 50% in
-// the info color, from 80% in the warning color), and a row a day with its sky, chance of rain,
-// high and low. Its buttons pick another city and fetch it again. It asks Open-Meteo for 7 days in
-// place of 3, in the same one request, only when the page opens or you tap Refresh. A typed command
-// writes to the log: forecast week writes the 7 days there.
+// The page shows 7 days: a row a day as on the card, with its sky, its chance of rain, and its low
+// and high with a bar between them, all on one scale; then the chance of rain as bars, each named
+// by its day (from 50% in the info color, from 80% in the warning color). City picks another city,
+// and Refresh (or a drag down) fetches it again. It asks Open-Meteo for 7 days in place of 3, in the
+// same one request, only when the page opens or refreshes. A typed command writes to the log:
+// forecast week writes the 7 days there.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -105,7 +106,8 @@ const names = ["Today", "Tomorrow"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const where = [place.name, place.country_code].filter(Boolean).join(", ");
 
-// The place is the title; one row per day under it.
+// The place is the title; one row per day under it. The first day is the place's today, whatever
+// the phone's date is.
 const rows = [];
 for (let i = 0; i < d.time.length; i++) {
   const day = WEEKDAYS[new Date(d.time[i] + "T12:00:00Z").getUTCDay()];
@@ -140,43 +142,33 @@ function skyIcon(code) {
   return "storm";
 }
 
-// The page: the highs and lows as two lines, the chance of rain as bars, and a row a day. Returns
-// false where no page can open.
+// A day's bar from its low to its high, on the scale the list shares; none for a day the service
+// sent without a low or a high, rather than failing the card.
+const rangeOf = (r) => (Number.isFinite(r.lo) && Number.isFinite(r.hi) && r.lo <= r.hi ? { low: r.lo, high: r.hi } : undefined);
+
+// The page: a row a day as on the card, its low and high with the bar between them, and the chance
+// of rain as bars, each named by its day. Returns false where no page can open.
 function showPage() {
-  const known = (n) => Number.isFinite(n);
-  const highs = rows.map((r) => r.hi).filter(known);
-  const lows = rows.map((r) => r.lo).filter(known);
-  const rains = rows.map((r) => (r.rain == null ? 0 : r.rain));
-  const most = Math.max(0, ...rains);
-  const ends = [rows[0].label, rows[rows.length - 1].day];
-  const cards = [];
-  if (highs.length === rows.length && lows.length === rows.length && rows.length >= 2) {
-    cards.push({
-      kind: "chart", size: "4x2", style: "line", label: "Highs and lows", labels: ends,
-      series: [
-        { points: highs, label: "High", color: "warn" },
-        { points: lows, label: "Low", color: "link" },
-      ],
-      summary: `Highs ${highs.join(", ")}, lows ${lows.join(", ")}, from ${rows[0].label.toLowerCase()}.`,
-    });
-  }
-  if (d.precipitation_probability_max && rows.length >= 2) {
-    cards.push({
-      kind: "chart", size: "4x2", style: "bars", color: "muted", points: rains, min: 0, max: 100,
-      zones: [{ from: 50, color: "info" }, { from: 80, color: "warn" }],
-      value: `${most}%`, label: "Highest chance of rain", labels: ends,
-      summary: `Chance of rain each day: ${rains.map((n) => `${n}%`).join(", ")}.`,
-    });
-  }
-  cards.push({
-    kind: "list", size: "4x4",
+  const cards = [{
+    kind: "list", title: "Days",
     items: rows.map((r) => ({
       title: r.label,
       icon: skyIcon(r.code),
       detail: describe(r.code) + (r.rain != null ? `, ${r.rain}% chance of rain` : ""),
-      trailing: `${r.hi}° / ${r.lo}°`,
+      trailing: `${r.lo}–${r.hi}°`,
+      range: rangeOf(r),
     })),
-  });
+  }];
+  if (d.precipitation_probability_max) {
+    const rains = rows.map((r) => (r.rain == null ? 0 : r.rain));
+    cards.push({
+      kind: "chart", style: "bars", color: "muted", points: rains, min: 0, max: 100,
+      zones: [{ from: 50, color: "info" }, { from: 80, color: "warn" }],
+      value: `${Math.max(0, ...rains)}%`, label: "Highest chance of rain",
+      labels: rows.map((r) => r.label),
+      texts: rains.map((n) => `${n}%`),
+    });
+  }
   return page.show({
     title: "Forecast",
     subtitle: `${where}, ${rows.length} days`,
@@ -189,8 +181,8 @@ function showPage() {
           fields: [{ name: "city", kind: "text", label: "City", value: asked || undefined, hint: "Tokyo", max: 80, optional: true }],
         },
       },
-      { label: "Refresh", icon: "refresh", args: `week ${asked}`.trim() },
     ],
+    refresh: { args: `week ${asked}`.trim() },
   });
 }
 if (weekly && showPage()) return;
@@ -220,8 +212,7 @@ if (!line) {
       icon: skyIcon(r.code),
       detail: describe(r.code),
       trailing: `${r.lo}–${r.hi}°`,
-      // A day the service sent without a low or a high has no bar, rather than failing the card.
-      range: Number.isFinite(r.lo) && Number.isFinite(r.hi) && r.lo <= r.hi ? { low: r.lo, high: r.hi } : undefined,
+      range: rangeOf(r),
     })),
     tap: { args: `week ${(options.city || "").trim()}`.trim(), page: "plugin", label: "Open 7 days" },
   });
