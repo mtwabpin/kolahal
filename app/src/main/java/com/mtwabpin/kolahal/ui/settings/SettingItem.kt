@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 16:13]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -73,6 +73,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.PopIn
+import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -150,24 +152,27 @@ internal fun SettingItem(
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.outline,
                 )
-                if (changed && key !is ConfigKey.Bool) {
-                    Spacer(Modifier.width(4.dp))
-                    // The icon takes 28 dp in the line, but its touch area is the 48 dp
-                    // minimum ([touchArea]); the line keeps its height.
-                    LabeledIconButton(
-                        R.drawable.ic_restart,
-                        "Reset to default",
-                        onClick = {
-                            val before = value
-                            vm.resetConfig(key)
-                            onUndoMessage?.invoke("Reset “$title”") { vm.setConfig(key, before) }
-                        },
-                        modifier = Modifier
-                            .touchArea(28.dp)
-                            .testTag("reset ${key.key}"),
-                        tint = MaterialTheme.colorScheme.primary,
-                        iconModifier = Modifier.size(20.dp),
-                    )
+                // It fades and grows in at the first change, and out again on a reset.
+                PopIn(changed && key !is ConfigKey.Bool) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(4.dp))
+                        // The icon takes 28 dp in the line, but its touch area is the 48 dp
+                        // minimum ([touchArea]); the line keeps its height.
+                        LabeledIconButton(
+                            R.drawable.ic_restart,
+                            "Reset to default",
+                            onClick = {
+                                val before = value
+                                vm.resetConfig(key)
+                                onUndoMessage?.invoke("Reset “$title”") { vm.setConfig(key, before) }
+                            },
+                            modifier = Modifier
+                                .touchArea(28.dp)
+                                .testTag("reset ${key.key}"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            iconModifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
