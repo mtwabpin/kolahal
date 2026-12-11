@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -105,7 +105,7 @@ end
 
 local function describe(days, label) return label .. ": " .. when(days) end
 
--- [text] coloured by how near it is: past ones muted, today's in the good colour, this week's in
+-- [text] colored by how near it is: past ones muted, today's in the good color, this week's in
 -- the warning one, later ones as they are.
 local function tint(days, text)
   if days < 0 then return fmt.color("muted", text) end
@@ -128,7 +128,7 @@ local function toDay(t)
   return text
 end
 
--- Big numbers (Kolahal 0.4.16's fmt.stats): the days, large and coloured by how near they are,
+-- Big numbers (Kolahal 0.4.16's fmt.stats): the days, large and colored by how near they are,
 -- with what they count under them ([what]: "to go" by default, or "to Christmas"), then the date
 -- with its weekday, smaller.
 local function big(days, t, what)
@@ -143,7 +143,7 @@ local function big(days, t, what)
   return fmt.stats({ { tint(days, count), under }, { dayMonth(t), os.date("%A", t) } })
 end
 
--- One countdown: its name as the title, coloured by how near it is, the big numbers under it, and
+-- One countdown: its name as the title, colored by how near it is, the big numbers under it, and
 -- [after] (a note such as "Saved") under them.
 local function show(label, t, after)
   local days = daysUntil(t)
@@ -170,10 +170,17 @@ local function itemTime(item)
   return date and nextTime(date, item.yearly) or 0
 end
 
--- Saved items sorted by when they come (stable order for "rm N"): by the day, as 2026-11-5 sorts
--- after 2026-11-20 as text, and a yearly one by its next day.
+-- Saved items sorted by when they come: by the day, as 2026-11-5 sorts after 2026-11-20 as text,
+-- and a yearly one by its next day. Two on the same day go by name, then by date, so every run
+-- sorts them the same way and "rm N" removes the row that showed number N.
 local function sorted(list)
-  table.sort(list, function(a, b) return itemTime(a) < itemTime(b) end)
+  table.sort(list, function(a, b)
+    local ta, tb = itemTime(a), itemTime(b)
+    if ta ~= tb then return ta < tb end
+    if a.label ~= b.label then return tostring(a.label) < tostring(b.label) end
+    if a.date ~= b.date then return tostring(a.date) < tostring(b.date) end
+    return not a.yearly and b.yearly == true
+  end)
   return list
 end
 
@@ -205,7 +212,7 @@ local function waitStart(item, date, yearly, t, to)
 end
 
 -- Its widget counts to the nearest saved date that is still to come. Kolahal counts the days
--- itself, to the start of that day, so this script only runs again to move on to the next date.
+-- itself, to the start of that day, so this plugin only runs again to move on to the next date.
 -- With no date to come, the widget is emptied. A tap opens the page of the whole list.
 local function fillWidget(list)
   if not widget then return end
@@ -265,15 +272,13 @@ local function showPage(list)
         or ((-s.days) .. (s.days == -1 and " day ago" or " days ago"))
       local color = (s.days < 0 and "muted") or (s.days == 0 and "good") or (s.days <= 7 and "warn") or nil
       local where = os.date("%a", s.t) .. " " .. dayMonth(s.t) .. (s.yearly and ", every year" or "")
-      if #rows < 12 then
-        rows[#rows + 1] = {
-          title = s.name, detail = where, trailing = count, color = color, icon = s.yearly and "cake" or "calendar",
-          menu = { {
-            label = "Remove", args = "rm " .. s.n, danger = true,
-            form = { title = "Remove " .. short(s.item.label, 31) .. "?", button = "Remove" },
-          } },
-        }
-      end
+      rows[#rows + 1] = {
+        title = s.name, detail = where, trailing = count, color = color, icon = s.yearly and "cake" or "calendar",
+        menu = { {
+          label = "Remove", args = "rm " .. s.n, danger = true,
+          form = { title = "Remove " .. short(s.item.label, 31) .. "?", button = "Remove" },
+        } },
+      }
     end
   end
   local first = coming[1]
@@ -287,10 +292,18 @@ local function showPage(list)
   else
     top = { kind = "stat", size = "4x1", icon = "calendar", value = "None to come", label = "Tap Add to save one" }
   end
+  -- 12 rows a card, the most a list takes: a page's eight cards hold 84 countdowns.
+  local cards = { top }
+  for first = 1, math.max(1, #rows), 12 do
+    if #cards == 8 then break end
+    local part = {}
+    for i = first, math.min(first + 11, #rows) do part[#part + 1] = rows[i] end
+    cards[#cards + 1] = { kind = "list", size = "4x4", items = part, empty = "No countdowns yet. Tap Add to save one" }
+  end
   return page.show{
     title = "Countdowns",
     subtitle = #list == 1 and "1 countdown" or (#list .. " countdowns"),
-    cards = { top, { kind = "list", size = "4x4", items = rows, empty = "No countdowns yet. Tap Add to save one" } },
+    cards = cards,
     buttons = { {
       label = "Add", icon = "add", args = "add",
       form = { title = "Add a countdown", button = "Add", fields = {
@@ -353,21 +366,21 @@ if cmd ~= "" and cmd ~= "list" then
   return show(rest ~= "" and rest or cmd, nextTime(date, false))
 end
 
--- No arguments, or list: the page where one opens, else the saved countdowns in the log;
--- and the nearest upcoming one as the status line. A run the widgets page asked for fills the
--- widget and logs nothing, and so does the timer's.
-local forWidget = event and event.name == "widget"
+-- list (gui countdown, the card's tap): the page where one opens. Else, and with no arguments,
+-- the saved countdowns in the log; and the nearest upcoming one as the status line. A run the
+-- widgets page or the timer started fills the widget and logs nothing.
+local noLog = started == "widget" or started == "at" or started == "every"
 local list = sorted(load())
 fillWidget(list)
-local asked = started == nil or started == "page" or (started == "action" and cmd == "list")
+local asked = started == "page" or ((started == nil or started == "action") and cmd == "list")
 local shown = asked and showPage(list)
 if #list == 0 then
   status(nil)
-  if forWidget or shown then return end
+  if noLog or shown then return end
   return log(fmt.color("muted", "No countdowns yet: countdown add 2026-12-25 Christmas"))
 end
 
--- One table: each countdown with its date and when it is, coloured by how near (past ones muted).
+-- One table: each countdown with its date and when it is, colored by how near (past ones muted).
 -- The number is the one `countdown rm` takes.
 local rows = { { "#", "Countdown", "Date", "When" } }
 local nearest, nearestBig = nil, nil
@@ -387,7 +400,7 @@ for i, item in ipairs(list) do
   end
 end
 -- The next one first, in big numbers, then the table.
-if not forWidget and not shown then
+if not noLog and not shown then
   log("Countdowns", (nearestBig and (nearestBig .. "\n") or "") .. fmt.table(rows, { header = true, align = "rllr" }))
 end
 status(nearest)

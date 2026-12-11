@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 21:13]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -340,6 +340,75 @@ class LibraryScriptsTest {
             plainOnly().second,
             plainOnly().second!!.endsWith("Every year instead: countdown add yearly $old Met")
         )
+    }
+
+    /**
+     * Two countdowns on one day: the page's Remove on one of their rows removes that one. The page
+     * shows the list as its run saved it, and the next run sorts it again: both keep one order.
+     */
+    @Test
+    fun countdownPageRemovesTheRowItShows() {
+        val today = LocalDate.now()
+        run("countdown.lua", "add ${today.plusDays(1)} Alpha")
+        run("countdown.lua", "add ${today.plusDays(5)} Flight")
+        run("countdown.lua", "add ${today.plusDays(5)} Birthday")
+        // The fourth is added on the page, which then shows the list in the order that run saved.
+        run("countdown.lua", "add ${today.plusDays(10)} Delta", event = onPage, before = luaKeepsPage)
+        val rows = (pageCards()[1] as Map<*, *>)["items"] as List<*>
+        val birthday = rows.map { it as Map<*, *> }.single { it["title"] == "Birthday" }
+        val remove = (birthday["menu"] as List<*>).single() as Map<*, *>
+        run("countdown.lua", remove["args"] as String, event = onPage)
+
+        run("countdown.lua")
+        assertEquals(
+            listOf("Alpha", "Flight", "Delta"),
+            StyledText.plain(lines().single().ctx.body!!).lines()
+                .filter { '\t' in it && it.first().isDigit() }
+                .map { it.split('\t')[1] })
+    }
+
+    /** Fifteen countdowns: the page lists every one, 12 to a list card. */
+    @Test
+    fun countdownPageListsEveryCountdown() {
+        val today = LocalDate.now()
+        store.set(
+            "items",
+            Json.stringify((1..15).map { mapOf("date" to today.plusDays(it.toLong()).toString(), "label" to "Day $it") })
+        )
+        run("countdown.lua", "list", event = onPage, before = luaKeepsPage)
+        val cards = pageCards()
+        assertEquals(listOf("countdown", "list", "list"), cards.map { (it as Map<*, *>)["kind"] })
+        assertEquals(
+            (1..15).map { "Day $it" },
+            cards.drop(1).flatMap { (it as Map<*, *>)["items"] as List<*> }.map { (it as Map<*, *>)["title"] })
+    }
+
+    /** The nightly timer sets the status line and fills the widget, and writes nothing to the log. */
+    @Test
+    fun countdownLogsNothingOnItsTimer() {
+        run("countdown.lua", event = at("00:05"))
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("countdown.lua", "add ${LocalDate.now().plusDays(3)} Soon")
+        run("countdown.lua", event = at("00:05"))
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals("Soon: in 3 days", status.get(name))
+    }
+
+    /** The event of a run that a tap on a plugin's page starts. */
+    private val onPage = PluginPages.event(null)
+
+    /**
+     * Code to run first: it keeps what the plugin hands to `page.show` in its store, as JSON, and
+     * passes it on. Pages are off here, so `page.show` checks the page and returns false.
+     */
+    private val luaKeepsPage =
+        "do local show = page.show; page = { show = function(d) store.set('_page', json.encode(d)); return show(d) end } end\n"
+
+    /** The cards of what the last run handed to `page.show`. It is forgotten once read. */
+    private fun pageCards(): List<*> {
+        val page = Json.parse(store.get("_page")!!) as Map<*, *>
+        store.set("_page", null)
+        return page["cards"] as List<*>
     }
 
     /** A network that answers with [body], and a notify that says so in the log. */
