@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -439,7 +439,9 @@ private fun DateField(
 
 /**
  * Material's calendar in its dialog, for a date field: [label] on top, [day] picked, and only the
- * days within the field's limits can be picked. OK gives the day to [onPick].
+ * days within the field's limits can be picked. OK gives the day to [onPick]. The calendar has no
+ * pencil that turns it into a typed date: Material draws that field itself, where [noAutofill]
+ * can't reach it, in a dialog's window, which isn't kept from autofill.
  */
 @Composable
 private fun DayPicker(
@@ -487,6 +489,7 @@ private fun DayPicker(
             title = {
                 Text(label, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
             },
+            showModeToggle = false,
         )
     }
 }
