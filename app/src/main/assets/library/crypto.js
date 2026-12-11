@@ -7,7 +7,7 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
@@ -28,7 +28,7 @@
 // next run. Typed with no arguments, it logs its coins and sets the same line.
 // Its widget, once you placed it on the widgets page, lists the same coins with their prices. A
 // second or later widget can have coins of its own: its runs fill that widget only, and leave the
-// status line to the script's own coins. A tap on a coin opens its page on CoinGecko; a tap elsewhere
+// status line to the plugin's own coins. A tap on a coin opens its page on CoinGecko; a tap elsewhere
 // on the card, or Charts in its menu (a long-press), opens the page of the card's coins.
 //
 // The page lists the coins with their prices and the day's change, and draws a line for each of the
@@ -44,10 +44,10 @@ const SYMBOLS = { bitcoin: "BTC", ethereum: "ETH", solana: "SOL", dogecoin: "DOG
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
-// A run on its timer has event.name "every" (from Kolahal 0.5.31). It logs nothing either.
+// A run on its timer has event.name "every". It logs nothing either.
 const onTimer = !!event && event.name === "every";
 
-// A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
+// A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed. On the timer it says nothing: the
 // next run tries again.
 const fail = (what, why) => {
@@ -61,13 +61,24 @@ const words = (argline || "").trim().split(/[\s,]+/).filter(Boolean);
 const paged = words.length > 0 && words[0].toLowerCase() === "coins";
 let week = false;
 let vs = list(options.currency)[0] || "usd";
+let vsGiven = false;
 const ids = [];
 for (let i = paged ? 1 : 0; i < words.length; i++) {
-  if (words[i] === "--vs" && words[i + 1]) vs = words[++i].toLowerCase();
-  else if (paged && words[i].toLowerCase() === "7d") week = true;
+  if (words[i] === "--vs" && words[i + 1]) {
+    vs = words[++i].toLowerCase();
+    vsGiven = true;
+  } else if (paged && words[i].toLowerCase() === "7d") week = true;
   else ids.push(words[i].toLowerCase());
 }
-if (ids.length === 0) ids.push(...DEFAULT_IDS);
+const idsGiven = ids.length > 0;
+if (!idsGiven) ids.push(...DEFAULT_IDS);
+
+// The words of a tap or a button that bring back these coins. For its first card's coins in its
+// currency it is "coins" alone, as a page's run reads both from its options. Other coins are named,
+// unless they are over the 200 characters a tap's or a button's args hold (with room for " 7d").
+const named = `coins ${ids.join(" ")} --vs ${vs}`;
+const own = !idsGiven && !vsGiven && !(event && event.instance);
+const ofCoins = own || named.length > 196 ? "coins" : named;
 
 const url =
   "https://api.coingecko.com/api/v3/simple/price" +
@@ -100,6 +111,13 @@ function num(n) {
 }
 const compact = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : num(n));
 const arrow = (c) => (c >= 0 ? "▲ " : "▼ ") + Math.abs(c).toFixed(1) + "%";
+// A coin's row, on the card and the page: its price, and the day's change in the theme's good or
+// bad color. A tap opens its page on CoinGecko.
+const coinRow = (r) => ({
+  title: r.sym, trailing: r.price,
+  ...(r.change != null ? { detail: arrow(r.change), color: r.change >= 0 ? "good" : "bad" } : {}),
+  tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` },
+});
 
 const rows = [];
 const parts = [];
@@ -144,14 +162,9 @@ if (words.length === 0) {
 // over 24 hours (kept readings) or 7 days (CoinGecko's market_chart). Returns false where no page
 // can open.
 async function showPage() {
-  const ofCoins = `coins ${ids.join(" ")} --vs ${vs}`;
   const cards = [{
     kind: "list", size: rows.length > 4 ? "4x4" : "4x2",
-    items: rows.map((r) => ({
-      title: r.sym, trailing: r.price,
-      ...(r.change != null ? { detail: arrow(r.change), color: r.change >= 0 ? "good" : "bad" } : {}),
-      tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` },
-    })),
+    items: rows.map(coinRow),
     empty: "No prices",
   }];
   const clock = (sec) => {
@@ -197,7 +210,7 @@ async function showPage() {
   if (missing.length) {
     cards.push({
       kind: "text", size: "4x1",
-      text: week ? `No 7 days for ${missing.join("; ")}` : `The lines fill in as it runs, a reading each 30 minutes. ${missing.join("; ")}`,
+      text: week ? `No 7 days for ${missing.join("; ")}` : `Its coins get a reading each 30 minutes; tap 7 days for others. ${missing.join("; ")}`,
     });
   }
   return page.show({
@@ -210,27 +223,18 @@ async function showPage() {
     ],
   });
 }
-if (paged && typeof page !== "undefined" && (await showPage())) return;
+if (paged && (await showPage())) return;
 
 // Several coins: one table, the price and the day's change on the right, the change in the theme's
-// good or bad colour (the arrow says it too). One coin: one line, and a tap opens its page.
+// good or bad color (the arrow says it too). One coin: one line, and a tap opens its page.
 const moves = (r) => (r.change != null ? fmt.color(r.change >= 0 ? "good" : "bad", arrow(r.change)) : "");
-// Its widget, for its own coins (no arguments): each coin with its price, and the day's change in
-// the theme's good or bad colour. A tap on a coin opens its page on CoinGecko; a tap elsewhere, or
-// Charts in the menu, opens the page of these coins.
-if (typeof widget !== "undefined" && words.length === 0) {
-  const ofCoins = `coins ${ids.join(" ")} --vs ${vs}`;
+// Its widget, for its own coins (no arguments): each coin's row. A tap elsewhere, or Charts in the
+// menu, opens the page of these coins.
+if (words.length === 0) {
   widget.show({
     title: `Prices in ${vs.toUpperCase()}`,
     icon: "chart",
-    items: rows.map((r) => {
-      const item = { title: r.sym, trailing: r.price, tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` } };
-      if (r.change != null) {
-        item.detail = arrow(r.change);
-        item.color = r.change >= 0 ? "good" : "bad";
-      }
-      return item;
-    }),
+    items: rows.map(coinRow),
     empty: "No prices",
     tap: { args: ofCoins, page: "plugin", label: "Open charts" },
     menu: [{ label: "Charts", args: ofCoins }],
@@ -244,7 +248,7 @@ if (quiet || onTimer) {
   });
 } else if (rows.length === 1) {
   // One coin: its name, then big numbers: the price large, with the coin and the currency under it,
-  // and the day's change in the good or bad colour. A tap opens its page.
+  // and the day's change in the good or bad color. A tap opens its page.
   const r = rows[0];
   const name = r.id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   const numbers = [[r.price, `${r.sym} in ${vs.toUpperCase()}`]];

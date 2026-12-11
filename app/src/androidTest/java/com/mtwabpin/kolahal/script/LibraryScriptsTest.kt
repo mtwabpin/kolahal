@@ -844,6 +844,25 @@ class LibraryScriptsTest {
     }
 
     /**
+     * crypto with twenty coins in its option: the card's tap and its Charts open the page with
+     * "coins" alone, which reads the same option, so the card stays within a tap's 200 characters.
+     */
+    @Test
+    fun cryptoManyCoinsFillTheCard() {
+        val ids = (1..20).map { "coin-number-$it" }
+        val body = ids.joinToString(",", "{", "}") { "\"$it\":{\"usd\":1.5,\"usd_24h_change\":0.5}" }
+        run(
+            "crypto.js",
+            event = forWidget,
+            options = mapOf("coins" to ids.joinToString(" ")),
+            before = standIns(body) + jsKeepsShown,
+        )
+        val card = shown() as Map<*, *>
+        assertEquals(mapOf("args" to "coins", "page" to "plugin", "label" to "Open charts"), card["tap"])
+        assertEquals(listOf(mapOf("label" to "Charts", "args" to "coins")), card["menu"])
+    }
+
+    /**
      * ip, typed, logs the address. On its timer it logs and notifies only when the address changed,
      * and says nothing on its first run or when there is no network.
      */
