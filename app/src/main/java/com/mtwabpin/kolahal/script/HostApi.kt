@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-12 Sat 02:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1179,7 +1179,9 @@ class HostApi(
      * `device.unlocks(days?)`:
      * - Without [days]: today's count, as a number.
      * - With [days]: a list with one count for each of the last [days] days ([unlockDays]), the
-     *   oldest first. So today's count is the last one.
+     *   oldest first. So today's count is the last one. The days before the first with a count are
+     *   left out, and a day after it with none is 0 ([com.mtwabpin.kolahal.unlock.UnlockCounter.history]):
+     *   the days have no gap, and a plugin names each by counting back from the last.
      *
      * It needs no `@uses` item. Today's count never needed one, and the days before are the same
      * kind of data: one number a day, which says nothing about what you did. The `unlocks` command

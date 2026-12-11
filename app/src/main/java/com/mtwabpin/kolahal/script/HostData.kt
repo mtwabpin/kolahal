@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:44]
+// LAST_UPDATED: [2026-12-12 Sat 02:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -210,9 +210,10 @@ internal class HostData(
 
     /**
      * `usage.days(n?)`: the screen time of each of the last [n] days (7 by default, up to 30), in
-     * minutes, the oldest first, from one read of the events. Only the days Android has data for
-     * ([com.mtwabpin.kolahal.usage.UsageHistory]): the list can be shorter than [n]. Today, so far,
-     * is the last. Nil: see above.
+     * minutes, the oldest first, from one read of the events. One a day with no gap, from the first
+     * day Android has data for ([com.mtwabpin.kolahal.usage.UsageHistory.days]) to today, so far, the
+     * last: the list can be shorter than [n], and a day with no use is 0. So a plugin names each day
+     * by counting back from the last. Nil: see above.
      */
     fun usageDays(n: Any?): List<Long>? {
         val count = listCount("usage.days", "n", n, MAX_USAGE_DAYS, DEFAULT_USAGE_DAYS)

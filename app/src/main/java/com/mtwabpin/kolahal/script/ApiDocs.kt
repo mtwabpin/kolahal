@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -413,7 +413,7 @@ object ApiDocs {
         ApiDoc(
             "device.unlocks",
             "device.unlocks(days?) -> number | list",
-            "Today's unlock count; with days (1 to 30), a list of the counts of the last days instead, the oldest first and today's last"
+            "Today's unlock count; with days (1 to 30), a list of the counts of the last days instead, the oldest first: one a day up to today's, the last, 0 for a day with none; the days before the first with a count are left out"
         ),
         ApiDoc(
             "device.unlockLimit",
@@ -500,7 +500,7 @@ object ApiDocs {
         ApiDoc(
             "usage.days",
             "usage.days(n?=7) -> [minutes]",
-            "The screen time of each of the last n days (1 to 30), oldest first, only the days Android has data for (needs @uses usage)"
+            "The screen time of each of the last n days (1 to 30), oldest first: one a day up to today, the last, 0 for a day with no use; the days before Android's data starts are left out (needs @uses usage)"
         ),
         ApiDoc(
             "usage.data",

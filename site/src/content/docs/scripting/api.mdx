@@ -4562,9 +4562,11 @@ With `days`, it returns a list instead: one count for each of the last `days` da
 - `days` is from 1 to 30. A number outside that is held at its nearest end, and a fraction is
   dropped. Anything that isn't a number is an error.
 - The counts are the ones the [`unlocks` command](/guides/apps/#screen-time-and-unlocks) shows.
-- A day with no data is left out, so the list can be shorter than `days`. Android keeps usage
-  events for the last days only (about 10 on many phones), and Kolahal saves each day's count
-  from 0.5.12 on. Before 0.5.12, such a day was 0.
+- The days run without a gap up to today, so the last count is today's, the one before it
+  yesterday's, and so on. The days before the first one with data are left out, so the list can be
+  shorter than `days`; a day after it with no count is 0. Android keeps usage events for the last
+  days only (about 10 on many phones), and Kolahal saves each day's count from 0.5.12 on. Before
+  0.5.12, a day with no data was 0.
 - It needs no `@uses` line, like today's count.
 - Kolahal before 0.5.8 ignores `days` and returns today's count as a number.
 
@@ -4913,7 +4915,8 @@ its `color`: the library's **screen-time** card does. Kolahal before 0.5.17 give
 ### usage.days(n?)
 
 The screen time of each of the last `n` days, in minutes, the oldest first: 7 without `n`, 30 at
-most. Today is the last. Only the days Android has data for are there: on a phone that keeps
+most. The days run without a gap up to today: today is the last, yesterday the one before it, and
+a day with no use is 0. The days before Android's data starts are left out: on a phone that keeps
 about 10 days, `usage.days(30)` has about 10.
 
 ### usage.data(since?)
