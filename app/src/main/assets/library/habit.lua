@@ -5,7 +5,7 @@
 -- @title Habit streak
 -- @icon fire
 -- @author Kolahal
--- @version 2.2
+-- @version 2.3
 -- @widget chart 2x2
 -- @page month
 -- @at 00:01
@@ -32,9 +32,9 @@
 --
 -- The page shows a month: a dot a day from the habit's first day, filled for a day done, the
 -- current and the longest streak, and how many days of the month were done. Its buttons go to the
--- month before and after, and Set a day marks any day up to today done or not. Pages are in Lab
--- (Plugin pages on Settings' Lab page): gui habit opens it. A typed command writes to the log, as
--- habit does without pages: habit month writes the month there as a grid.
+-- month before and after, and Set a day marks any day up to today done or not. The page opens with
+-- gui habit. A typed command writes to the log, as habit does where no page opens: habit month
+-- writes the month there as a grid.
 --
 -- Every day done is kept in its own store, a digit a day from the first one (about 365 bytes a
 -- year). It needs no access. A second widget, with a name option of its own, counts another habit:
