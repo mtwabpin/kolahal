@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -731,7 +731,7 @@ internal fun CodeEditor(
             } else Column { hint() }
         }
         // At the bottom, right above the completions and the symbol bar: the arrows are under the thumb.
-        if (state.findOpen) {
+        AnimatedVisibility(visible = state.findOpen, enter = openIn(Alignment.Bottom), exit = closeOut(Alignment.Bottom), label = "find bar") {
             FindBar(
                 query = state.query,
                 onQuery = { state.query = it },

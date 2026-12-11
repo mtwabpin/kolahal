@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-11 Fri 19:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,7 +72,9 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.delay
@@ -436,7 +439,7 @@ internal fun FindBar(
             )
             EditorIconButton(R.drawable.ic_close, "Close find", onClick = onClose)
         }
-        if (replaceOpen) {
+        AnimatedVisibility(visible = replaceOpen, enter = openIn(Alignment.Bottom), exit = closeOut(Alignment.Bottom), label = "replace row") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BarField(
                     value = replacement,
