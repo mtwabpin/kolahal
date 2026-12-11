@@ -424,6 +424,8 @@ fun WidgetsScreen(
     // The widget held after a long-press, and the one whose handle is held. Neither outlives the screen.
     var dragged by remember { mutableStateOf<Dragged?>(null) }
     var resizing by remember { mutableStateOf<String?>(null) }
+    // The widget let go a moment ago, settling onto its place or fading ([HeldCard]): drawn until it has.
+    var settling by remember { mutableStateOf<Dragged?>(null) }
     val chosen = panel.firstOrNull { it.key == selected }
     // How far the page being arranged is scrolled, inside the frame. Zooming out of home, where home had it.
     val page = rememberScrollState(if (zoomIn) vm.widgetsScroll[location] ?: 0 else 0)
@@ -647,6 +649,12 @@ fun WidgetsScreen(
             val landing = d.landing?.invoke()
             dragged = null
             if (w == null) return
+            // The held card settles: onto the place where it lands, or fading where it is let go.
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                d.settleAt = if (!onRemove && to == null) landing?.at else null
+                d.letGo = true
+                settling = d
+            }
             when {
                 onRemove -> confirmRemove = w
                 to != null -> {
@@ -847,7 +855,10 @@ fun WidgetsScreen(
                             selected = if (zoomed) selected else null,
                             onSelect = { selected = it },
                             dragged = dragged,
-                            onDrag = { dragged = it },
+                            onDrag = {
+                                dragged = it
+                                if (it != null) settling = null
+                            },
                             resizing = resizing,
                             onResize = { resizing = it },
                             page = page,
@@ -865,6 +876,7 @@ fun WidgetsScreen(
                             editOf = { editOf(it) },
                             movesOf = { movesOf(it) },
                             onArranged = { change, key, before -> arranged(change, key, before) },
+                            settling = settling?.takeIf { it.settleAt != null }?.key,
                         )
                     }
                     // Home's strip, while home's page zooms into the frame or back: it fades as the frame comes.
@@ -1048,7 +1060,8 @@ fun WidgetsScreen(
                     .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
             )
             // The held widget, above the pager and the bars: it stays under the finger while the pages turn.
-            dragged?.let { d ->
+            // Let go, it settles there too.
+            (dragged ?: settling)?.let { d ->
                 all.firstOrNull { it.key == d.key }?.let { w ->
                     HeldCard(
                         d,
@@ -1058,6 +1071,7 @@ fun WidgetsScreen(
                         vm.widgetFeed,
                         screen = { screen },
                         modifier = Modifier.align(AbsoluteAlignment.TopLeft),
+                        onSettled = { if (settling === d) settling = null },
                     )
                 }
             }

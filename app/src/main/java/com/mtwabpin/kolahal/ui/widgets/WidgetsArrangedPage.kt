@@ -2,6 +2,8 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -47,6 +49,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -87,6 +90,7 @@ import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * A widget held after a long-press, and moved by the finger [pointer]. It is drawn above the pager
@@ -96,6 +100,8 @@ import kotlinx.coroutines.flow.collectLatest
  * - [start] is the finger in the window then, [scroll] how far the page was scrolled, and [scale] how
  *   much smaller the frame draws the page. [window] is the finger in the window now.
  * - [oneShape]: the card is one shape ([LocalOneShape]); [before] is every widget as it was then, for Undo.
+ * - Let go ([letGo]), it settles ([HeldCard]): to [settleAt], where it lands, or it fades where it is
+ *   with none (dropped on Remove, or on a page at the side).
  */
 internal class Dragged(
     val key: String,
@@ -115,12 +121,21 @@ internal class Dragged(
     /** Where it lands if it is let go over the frame now: set by the page in the frame ([ArrangedPage]). */
     var landing: (() -> Landing?)? = null
 
+    /** It has been let go, and settles ([HeldCard]). */
+    var letGo by mutableStateOf(false)
+
+    /** Where it settles once let go: its top left in the window now ([Landing.at]). Null: it fades where it was let go. */
+    var settleAt: (() -> Offset?)? = null
+
     /** How far the widget has moved on the page in the frame, with that page scrolled to [scroll] ([ArrangeFrame.heldMove]). */
     fun moved(scroll: Int): Offset = ArrangeFrame.heldMove(start, window, scale, this.scroll, scroll)
 }
 
-/** Where a held widget lands: on the page [location], at [column] and [topDp]. */
-internal class Landing(val location: String, val column: Int, val topDp: Int)
+/**
+ * Where a held widget lands: on the page [location], at [column] and [topDp]. [at] is that place's top
+ * left in the window, as the page is drawn now (it may scroll); null once the page is gone.
+ */
+internal class Landing(val location: String, val column: Int, val topDp: Int, val at: () -> Offset? = { null })
 
 /** Where a dragged widget [w] lands if it is dropped now. */
 private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
@@ -145,7 +160,8 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  * - After a handle drag, [onArranged] gets the widgets as they were before, for Undo ([ArrangeUndo]).
  * - A widget that moves (Close gaps, Undo, Move up, one pushed by another's handle or by a held one)
  *   slides from where it was to its new place, across columns too ([moving]). The one whose handle is
- *   held keeps its place under the finger. One removed fades out where it was ([leaving]).
+ *   held keeps its place under the finger. One removed fades out where it was ([leaving]). The widget
+ *   just let go, [settling], is hidden while the held card settles onto its place.
  * - It is laid out at home's size and may be drawn smaller ([scale], [ArrangeFrame]): a touch is read
  *   where it shows, and a handle keeps a touch target 48 dp wide on the screen. Before home has laid
  *   the page out, a widget lands down to [footDp]. While one is held, the column guides go [guideBelow]
@@ -177,6 +193,7 @@ internal fun ArrangedPage(
     editOf: (PlacedWidget) -> ToolbarEdit?,
     movesOf: (PlacedWidget) -> List<PageMove> = { emptyList() },
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
+    settling: String? = null,
 ) {
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -249,7 +266,12 @@ internal fun ArrangedPage(
     // The screen asks the page in the frame where the held widget lands when it is let go there: worked
     // out then, from where the finger is.
     val latestLanding by rememberUpdatedState {
-        drop?.let { Landing(location, it.column, it.topDp) }
+        drop?.let { d ->
+            Landing(location, d.column, d.topDp) {
+                // Where the landing place is drawn now, through the frame's scale and the page's scroll.
+                coords?.takeIf { it.isAttached }?.localToWindow(Offset(grid.leftPx(d.column, d.w.span).toFloat(), grid.px(d.topDp)))
+            }
+        }
     }
     DisposableEffect(dragged) {
         val d = dragged
@@ -452,7 +474,9 @@ internal fun ArrangedPage(
                             // The one whose handle is held stays put under the finger, also in a right-to-left
                             // layout, where a wider widget's left side moves.
                             .then(if (resizing == w.key) Modifier else Modifier.moving())
-                            .then(if (going) Modifier.leaving { leaving.gone(w) } else Modifier),
+                            .then(if (going) Modifier.leaving { leaving.gone(w) } else Modifier)
+                            // The widget just let go shows once the held card has settled onto it.
+                            .alpha(if (settling == w.key) 0f else 1f),
                         w = w,
                         label = labelOf(w),
                         selected = selected == w.key,
@@ -502,6 +526,10 @@ internal fun ArrangedPage(
  * the size the frame draws it, raised with a shadow. It stays where the finger is when the pager turns.
  * [screen] is where this screen is in the window. Its place is read while drawing, so a move of the
  * finger draws it again and composes nothing.
+ * - Lifted, it rises: its shadow grows and it grows a little ([LIFT_SCALE]), around the finger.
+ * - Let go ([Dragged.letGo]), it settles, then [onSettled]: over a place where it lands, it moves from
+ *   the finger onto that place and comes down; elsewhere it fades and shrinks where it is.
+ * With Android's animations off, it is raised at once and goes at once.
  */
 @Composable
 internal fun HeldCard(
@@ -512,22 +540,48 @@ internal fun HeldCard(
     feed: WidgetFeed,
     screen: () -> LayoutCoordinates?,
     modifier: Modifier = Modifier,
+    onSettled: () -> Unit = {},
 ) {
     val density = LocalDensity.current
+    val motion = MaterialTheme.motionScheme
     var oneShape by remember(d) { mutableStateOf(d.oneShape) }
     val corner = arrangedCorner(w, rememberCardCorners(), oneShape, d.widthDp)
+    // How far it is raised: 0 on the page, 1 held.
+    val lift = remember(d) { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
+    // How far it has settled once let go: 0 at the finger, 1 on its place or faded.
+    val settle = remember(d) { Animatable(0f) }
+    LaunchedEffect(d) { lift.animateTo(1f, motion.fastSpatialSpec()) }
+    val letGo = d.letGo
+    val latestSettled by rememberUpdatedState(onSettled)
+    LaunchedEffect(d, letGo) {
+        if (!letGo) return@LaunchedEffect
+        if (d.settleAt != null) launch { lift.animateTo(0f, motion.fastSpatialSpec()) }
+        settle.animateTo(1f, if (d.settleAt != null) motion.fastSpatialSpec() else motion.fastEffectsSpec())
+        latestSettled()
+    }
     ArrangedCard(
         modifier = modifier
             .requiredWidth(with(density) { d.widthPx.toDp() })
             .graphicsLayer {
-                val at = screen()?.takeIf { it.isAttached }?.windowToLocal(d.window) ?: d.window
-                val topLeft = at - d.grab * d.scale
-                translationX = topLeft.x
-                translationY = topLeft.y
-                scaleX = d.scale
-                scaleY = d.scale
+                val root = screen()?.takeIf { it.isAttached }
+                val at = root?.windowToLocal(d.window) ?: d.window
+                val raised = lift.value
+                val scale = d.scale * (1f + LIFT_SCALE * raised)
+                // The finger keeps its place on the card as it grows.
+                val held = at - d.grab * scale
+                val p = settle.value
+                val to = if (d.letGo) d.settleAt?.invoke()?.let { root?.windowToLocal(it) ?: it } else null
+                val fades = d.letGo && d.settleAt == null
+                // Fading, it shrinks toward its middle.
+                val shrink = if (fades) 1f - 0.1f * p else 1f
+                val topLeft = if (to != null) lerp(held, to, p) else held
+                translationX = topLeft.x + size.width * scale * (1f - shrink) / 2
+                translationY = topLeft.y + size.height * scale * (1f - shrink) / 2
+                scaleX = scale * shrink
+                scaleY = scale * shrink
+                alpha = if (fades) (1f - p).coerceIn(0f, 1f) else 1f
                 transformOrigin = TransformOrigin(0f, 0f)
-                shadowElevation = 16.dp.toPx()
+                shadowElevation = 16.dp.toPx() * raised.coerceAtLeast(0f)
                 shape = RoundedCornerShape(corner)
                 clip = false
             },
@@ -544,6 +598,9 @@ internal fun HeldCard(
         onSelect = {},
     )
 }
+
+/** How much larger a held widget is drawn than on the page ([HeldCard]). */
+private const val LIFT_SCALE = 0.04f
 
 /** The twelve columns of the page, drawn behind it in [color], [below] pixels further down than the page. */
 private fun Modifier.columnGuides(grid: WidgetDrag, color: Color, below: Float): Modifier =
