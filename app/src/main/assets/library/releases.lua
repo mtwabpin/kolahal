@@ -6,7 +6,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -17,8 +17,9 @@
 --   releases                    check every watched repo now (releases check too)
 --   releases add neovim/neovim  start watching a repo
 --   releases rm neovim/neovim   stop watching a repo
---   releases list               the page of watched repos; gui releases opens it too
---   releases repo neovim/neovim the page of a repo's releases
+--   releases list               the watched repos in the log; gui releases opens their page
+--   releases repo neovim/neovim a repo's releases in the log; gui releases repo neovim/neovim
+--                               opens their page
 --
 -- On a timer it checks every repo and notifies about each new release.
 -- The first check of a repo only records what exists, so you are not
@@ -30,8 +31,9 @@
 -- found it (kept for the page, which asks nothing for it). A tap on one shows its last 12 releases,
 -- read from its release feed on github.com once a tap; Open on GitHub and Stop watching are in a
 -- row's menu (a long-press). Add a repository watches another, and Check now checks them all as
--- releases does. Pages are in Lab (Plugin pages on Settings' Lab page); without them, and in the TTY
--- style, releases list and releases repo write the same in the log.
+-- releases does. Pages are in Lab (Plugin pages on Settings' Lab page): gui releases opens it. A
+-- typed command writes to the log, as releases does without pages: releases list and releases repo
+-- write the same there.
 
 local DEFAULT_REPOS = { "mtwabpin/kolahal", "neovim/neovim", "termux/termux-app" }
 
@@ -40,7 +42,7 @@ local DEFAULT_REPOS = { "mtwabpin/kolahal", "neovim/neovim", "termux/termux-app"
 local started = event and event.name
 -- The widgets page asked for this run: it fills the widget and logs nothing.
 local quiet = started == "widget"
--- A run that may open the page: one you started.
+-- A run that may open the page: one you started. A typed one gets no page and writes to the log.
 local mayShow = started == nil or started == "action" or started == "page"
 
 -- ---------------------------------------------------------------- helpers

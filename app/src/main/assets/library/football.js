@@ -1,9 +1,9 @@
 // @title Live football
 // @icon ball
-// @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, football match opens a page of the day's matches
+// @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @connects site.api.espn.com
 // @author Kolahal
-// @version 2.3
+// @version 2.4
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -35,14 +35,14 @@
 // page shows it, it is fetched again every refresh seconds. A tap opens its page. A second widget
 // can follow another team or league: its own options are for that widget only.
 //
-// Its page (a tap on the card, gui football, or football match) shows the league's day: the
+// Its page (a tap on the card, or gui football) shows the league's day: the
 // followed match large, as on the card, and every match of the day under it, each with its score
 // or kick-off time in the phone's time; a tap on one puts it on top. Its buttons go to the day
 // before and after, and Refresh fetches the day again. The page asks for the scores once, as a
 // typed command does, and each day button asks for that day's once, a tap at a time
-// (scoreboard?dates=). `football match Arsenal 20261213` opens it at a team and a day. Pages are in
-// Lab (Plugin pages on Settings' Lab page); without them, and in the TTY style, the tap lists the
-// live matches in the log as before, and a day goes in the log as a table.
+// (scoreboard?dates=). `gui football match Arsenal 20261213` opens it at a team and a day. Pages
+// are in Lab (Plugin pages on Settings' Lab page); without them the tap lists the live matches in
+// the log. A typed command writes to the log: `football match` with a day writes it as a table.
 
 const league = (options.league || "eng.1").trim();
 const BOARD = `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league)}/scoreboard`;
@@ -405,8 +405,8 @@ function logDay(all, day) {
   log(title, fmt.table(rows, { align: "rllr" }));
 }
 
-// football match [<team>] [<YYYYMMDD>]: the page of a day, from a tap, gui football, the page's own
-// rows and buttons, or typed. Where no page opens: a day asked for goes in the log as a table, a
+// football match [<team>] [<YYYYMMDD>]: the page of a day, from a tap, gui football, or the page's
+// own rows and buttons. Typed, or where no page opens: a day asked for goes in the log as a table, a
 // team as football <team> shows it, and otherwise the live matches as football live lists them.
 let fetched = null;
 if (/^match\b/i.test(words)) {

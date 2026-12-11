@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -18,9 +18,9 @@
 --                                                 one every year: to the next 15 June, and which one
 --                                                 it is (25th)
 --   countdown add 06-15 Mum's birthday            a date without a year comes every year too
---   countdown                                     a page of the saved countdowns; gui countdown opens
---                                                 it too (in the log: the list, soonest first)
+--   countdown                                     the saved countdowns in the log, soonest first
 --   countdown list                                the same
+--   gui countdown                                 a page of the saved countdowns
 --   countdown rm 2                                delete saved countdown #2
 --
 -- On a timer (e.g. daily) it sets the nearest upcoming countdown as its status line. Its widget,
@@ -28,8 +28,8 @@
 --
 -- The page counts to the nearest one, and lists every saved countdown, the ones to come first:
 -- its date, and the days to it or since it. A long-press on a row removes it, and Add saves one (a
--- name, a date and Every year). Pages are in Lab (Plugin pages on Settings' Lab page); without
--- them, and typed in the TTY style, countdown writes the list in the log.
+-- name, a date and Every year). Pages are in Lab (Plugin pages on Settings' Lab page). A typed
+-- command writes to the log: countdown writes the list there.
 
 local DAY = 86400
 -- What started this run: the page's rows and buttons ("page"), a tap on the card ("action"), the
@@ -353,7 +353,7 @@ if cmd ~= "" and cmd ~= "list" then
   return show(rest ~= "" and rest or cmd, nextTime(date, false))
 end
 
--- No arguments, or list: the page where you asked for it, else the saved countdowns in the log;
+-- No arguments, or list: the page where one opens, else the saved countdowns in the log;
 -- and the nearest upcoming one as the status line. A run the widgets page asked for fills the
 -- widget and logs nothing, and so does the timer's.
 local forWidget = event and event.name == "widget"

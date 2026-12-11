@@ -4,7 +4,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -23,8 +23,8 @@
 -- each with its points and comments: a tap opens the story, and Comments in its menu (a
 -- long-press) the discussion. Refresh reads the front page again. It reads the same feed as the
 -- card, once, and doesn't count the stories as seen: the log's new stories stay as they are. Pages
--- are in Lab (Plugin pages on Settings' Lab page); without them, and in the TTY style, the front
--- page goes in the log as the stories do on a run.
+-- are in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log, as hn does
+-- without pages: hn front puts the front page there as the stories go on a run.
 
 local POINTS = math.floor(tonumber(options.points) or 50)
 local FEED = "https://hnrss.org/frontpage" .. (POINTS > 0 and ("?points=" .. POINTS) or "")
@@ -59,10 +59,10 @@ local function logStory(item)
   log(title, { url = item.link, gap = true })
 end
 
--- hn front: the page of the whole front page, about 20 stories, 12 to a list. Each row has the
+-- hn front (gui hn): the page of the whole front page, about 20 stories, 12 to a list. Each row has the
 -- story's points and comments; a tap opens the story, and its menu the discussion. It reads the
--- feed once, with rss.fetch, so no story counts as seen. Where no page opens, the stories go in the
--- log as a run logs new ones.
+-- feed once, with rss.fetch, so no story counts as seen. Typed, or where no page opens, the stories
+-- go in the log as a run logs new ones.
 if ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "action" or started == "page") then
   local read, front = pcall(rss.fetch, FEED)
   if not read then return log(fmt.color("bad", "Couldn't fetch Hacker News"), tostring(front)) end

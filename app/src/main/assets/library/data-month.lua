@@ -3,7 +3,7 @@
 -- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget. Its page shows the plan month day by day, with Wi-Fi, and the months before
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @widget progress 2x1
 -- @page month
 -- @uses usage
@@ -23,8 +23,8 @@
 -- The page shows the plan month: the mobile data toward your plan with the pace, a bar for each
 -- day's mobile data (in the warning color over the plan's share of a day), and the Wi-Fi data. Its
 -- buttons go to the plan month before and after. Android keeps the data use, so the months before
--- are there too. Pages are in Lab (Plugin pages on Settings' Lab page); without them, and in the TTY
--- style, a tap logs the month, as a run by hand (script run data-month) does.
+-- are there too. Pages are in Lab (Plugin pages on Settings' Lab page); without them a tap logs the
+-- month, as a run by hand (plugin run data-month) does: that one always writes to the log.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 -- On Android 9, which doesn't tell the mobile data, it shows the Wi-Fi data.
 

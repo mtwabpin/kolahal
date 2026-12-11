@@ -3,7 +3,7 @@
 -- @icon unlock
 -- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, with the average and the busiest day
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @widget chart 2x2
 -- @page days
 -- @on unlock
@@ -19,9 +19,9 @@
 -- shows as a dashed line across the bars, so the days over it stand above it.
 -- A tap on it opens its page: today's count with the average day, the most and the least, over a
 -- bar for each of the last 30 days that Kolahal has a count for, those over the limit in the
--- warning color. Pages are in Lab (Plugin pages on Settings' Lab page); without them, and in the
--- TTY style, a tap logs the seven days and turns home to the log, as a run by hand (script run
--- unlock-chart) does.
+-- warning color. Pages are in Lab (Plugin pages on Settings' Lab page); without them, a tap logs the
+-- seven days and turns home to the log, as a run by hand (plugin run unlock-chart) does. A run by
+-- hand writes to the log; gui unlock-chart opens the page.
 --
 -- The counts are the ones the unlocks command shows. It needs no access.
 
@@ -119,9 +119,9 @@ local function showPage()
   }
 end
 
--- A tap on the widget, gui unlock-chart, or a run by hand: the page, or the days in the log, each
--- with its bar on one scale. A run by hand with no words, or a tap on a card drawn before 1.3
--- ("week"), logs, as it did. A run for an unlock or for the widgets page logs nothing.
+-- A tap on the widget or gui unlock-chart: the page; a run by hand, or where no page opens: the days
+-- in the log, each with its bar on one scale. A tap on a card drawn before 1.3 ("week") logs, as it
+-- did. A run for an unlock or for the widgets page logs nothing.
 local asked = started == nil or started == "action" or started == "page"
 if asked and word == "days" then
   if not showPage() then log("Unlocks in the last " .. #days .. " days", fmt.bars(rows)) end

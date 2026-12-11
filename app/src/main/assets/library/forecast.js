@@ -1,12 +1,12 @@
 // forecast.js — 3-day forecast from Open-Meteo (free, no API key), and a page of 7 days.
 // @command
-// @desc 3-day forecast: forecast [city] (default: its city option). forecast week opens a page of 7 days
+// @desc 3-day forecast: forecast [city] (default: its city option). gui forecast opens a page of 7 days
 // @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|week [<city>]]
 // @title 3-day forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -16,8 +16,10 @@
 // Usage:
 //   forecast                  forecast for its city option (London if it's empty)
 //   forecast Tokyo            forecast for Tokyo
-//   forecast week             a page of 7 days; gui forecast opens it too
-//   forecast week Tokyo       the page for Tokyo
+//   forecast week             7 days
+//   forecast week Tokyo       7 days for Tokyo
+//   gui forecast              a page of 7 days
+//   gui forecast week Tokyo   the page for Tokyo
 //
 // Its widget, once you placed it on the widgets page, lists the three days. A tap on it opens the
 // page of its city.
@@ -26,8 +28,8 @@
 // the info color, from 80% in the warning color), and a row a day with its sky, chance of rain,
 // high and low. Its buttons pick another city and fetch it again. It asks Open-Meteo for 7 days in
 // place of 3, in the same one request, only when the page opens or you tap Refresh. Pages are in
-// Lab (Plugin pages on Settings' Lab page); without them, and typed in the TTY style, forecast week
-// writes the 7 days in the log.
+// Lab (Plugin pages on Settings' Lab page). A typed command writes to the log: forecast week writes
+// the 7 days there.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -47,7 +49,8 @@ if (setDefault) {
   return log(fmt.color("muted", `The default city is an option now: plugin set forecast city ${setDefault[1].trim()}`));
 }
 
-// forecast week [<city>]: the page of 7 days. Its City form gives the city in event.values.
+// forecast week [<city>]: the page of 7 days, or the 7 days in the log where none opens. Its City
+// form gives the city in event.values.
 const words = line.match(/^(\S+)\s*(.*)$/);
 const weekly = !!words && words[1].toLowerCase() === "week";
 const values = event && event.values;

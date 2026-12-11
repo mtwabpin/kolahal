@@ -1,11 +1,11 @@
 -- counter.lua — a count for each day, such as glasses of water, on a widget with Undo, and a page of a month. No network.
 -- @command
--- @desc A count for each day, such as glasses of water, toward a target if you set one: a widget. counter opens a page of the month
+-- @desc A count for each day, such as glasses of water, toward a target if you set one: a widget. gui counter opens a page of the month
 -- @usage [add|undo|month [YYYY-MM]] [<card>]
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @widget buttons 2x1
 -- @page month
 -- @option name Water What you count
@@ -16,12 +16,13 @@
 -- @requires 0.5.38
 --
 -- Usage:
---   counter                     this month's page (in the log: today's count and the last 7 days)
+--   counter                     today's count and the last 7 days
 --   counter add                 add one
 --   counter undo                take one back
---   counter month               this month's page; gui counter opens it too
+--   counter month               this month's days
 --   counter month 2026-11       another month
 --   counter month 2026-11 2     another month of the second card's count
+--   gui counter                 this month's page
 --
 -- Its widget, once you placed it on the widgets page, has two buttons. The first shows today's
 -- count, "5 of 8" with a target or "5 glasses" without one, and a tap on it adds one. Undo takes
@@ -32,8 +33,8 @@
 -- The page shows a month: a bar for each day's count, in the good colour from the target, with the
 -- target as a dashed line, and today's count with the average day, the days at the target and the
 -- best day. Its buttons go to the month before and after, and Add one adds one to today. Pages are
--- in Lab (Plugin pages on Settings' Lab page); without them, and in the TTY style, counter month
--- writes the month's days in the log instead.
+-- in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log: counter month
+-- writes the month's days there.
 --
 -- Its options say what it counts: name (Water), unit (glasses), target (8 a day; 0 for none) and
 -- icon (drop, another icon name such as coffee, or an emoji). To count two things, place the
@@ -269,9 +270,9 @@ if word == "month" or (word == "add" and started == "page") then
   return
 end
 
--- A run by hand: counter alone opens this month's page. Without a page, and for counter add and
--- counter undo typed: today's count large, and the last 7 days, each with its bar, on the target's
--- scale when there is one. A run for the widgets page or for a tap logs nothing.
+-- A run by hand: counter alone asks for this month's page, which a typed command doesn't get. Then,
+-- and for counter add and counter undo: today's count large, and the last 7 days, each with its
+-- bar, on the target's scale when there is one. A run for the widgets page or for a tap logs nothing.
 if started == nil then
   if word == nil and showPage(monthOf(now.year, now.month)) then return end
   local week = {}

@@ -8,6 +8,7 @@ aqi.js 36bd34e21a82874f
 aqi.js 547262a89d7c8351
 aqi.js 66b7f6417048c19c
 aqi.js 7af2168a5db0d726
+aqi.js 7d6b068989c2e7e7
 aqi.js 8215182dc7638982
 aqi.js 8759acbd8847a122
 aqi.js 97acd1591fc7b032
@@ -34,6 +35,7 @@ countdown.lua 2b31b03827d7375f
 countdown.lua 2d9b72f1a91b549a
 countdown.lua 3d7de577927eb132
 countdown.lua 4f94e2a6f5ec21bf
+countdown.lua 6eb910eff141e19d
 countdown.lua 750755716fa7e9b9
 countdown.lua 8c50eb114b7c9593
 countdown.lua 971841051c8d7f8b
@@ -46,6 +48,7 @@ countdown.lua dcc0bc4fbcf0ff05
 countdown.lua ebe3745821ff306f
 countdown.lua f82a17cd65b4d3fd
 counter.lua 0e6e385912c7f65d
+counter.lua 1b20f76b57a92833
 counter.lua 3d074f50bc1e2264
 counter.lua 96d8f64d74a4de15
 cricket.js 100d180da86f5306
@@ -57,6 +60,7 @@ cricket.js 419948ca930cee94
 cricket.js 7523d4c6acbb1abc
 cricket.js 855b72e131759099
 cricket.js bde4aa4f4ffcfd79
+cricket.js c47852724dbc7eab
 cricket.js cf3c3be58b27e1ea
 cricket.js d907db1f453cdd6b
 cricket.js dd0ff998c45a47c8
@@ -75,6 +79,7 @@ crypto.js 91b3c31f4beb14c3
 crypto.js b2a9bd4f8044e290
 crypto.js b5eb64f7f93679b7
 crypto.js b70332c429b5bc87
+crypto.js b8b408aa96e83c9b
 crypto.js bb8187491c673c01
 crypto.js c1170d4f29e7056b
 crypto.js c5592ef726e2a5c0
@@ -82,6 +87,7 @@ crypto.js cae5d7986303ddda
 crypto.js d83be4f8ca5f1c3a
 crypto.js f662161120985550
 data-month.lua 06af475e35624383
+data-month.lua 0f473ff0d4ab53d8
 data-month.lua 27f18b29804ef784
 data-month.lua 32fe42fd56516b82
 data-month.lua 39cf29ae87e86054
@@ -113,6 +119,7 @@ football.js 562e927723957fb7
 football.js 5d8ad47b28b342cf
 football.js 6cb69730849abd21
 football.js 7771aef4f68fc520
+football.js 9829f53078ac6a65
 football.js aea1ac82574e2d7c
 football.js c5f392d7168253dc
 football.js cb39c83525511476
@@ -127,6 +134,7 @@ forecast.js 22b67a4abefadf31
 forecast.js 2fd4affa578f1e77
 forecast.js 368da97ae4237ed8
 forecast.js 3e471f066589bf04
+forecast.js 43f6a57e4f275b3c
 forecast.js 44a71e880ecd9c7d
 forecast.js 4520a4efeda04e5f
 forecast.js 535b0e2593dc3e0f
@@ -156,8 +164,10 @@ habit.lua 68c427244de980fe
 habit.lua 75b597e86ca3ced4
 habit.lua 7bb2637fed5fc9a3
 habit.lua a8724f60ab4b78ae
+habit.lua b4141d3f6d057ba2
 habit.lua c98333156cc0e1d3
 habit.lua eae20eb3462c574f
+headlines.js 0153d3496c76a2e3
 headlines.js 0ac455a62cf69e4a
 headlines.js 0b026a58b1ad9cc3
 headlines.js 289c4d79253585b4
@@ -180,6 +190,7 @@ hn.lua 6e7e28375ed88172
 hn.lua 81d30640f4569078
 hn.lua 962d194f8edbd501
 hn.lua a23c20bda6c3c181
+hn.lua a88a633cd65780b4
 hn.lua acc5c237c02f2204
 hn.lua b6039b32a91c37b9
 hn.lua bbd76c67bfd208c0
@@ -204,6 +215,7 @@ lobsters.lua 25adeda47dd78228
 lobsters.lua 4bc7d734067f90eb
 lobsters.lua bef43f44b63439f3
 lobsters.lua d886b1d89e92ec96
+lobsters.lua db6f03ad4233c10d
 lobsters.lua f2141b9bde70df5f
 night-dnd.lua 07f8b77f2288d40f
 night-dnd.lua 5f786052af428b7b
@@ -258,10 +270,12 @@ releases.lua e4ba66eeeddedf65
 releases.lua e836b4f6ecc8f1ef
 releases.lua ec8d032d79acc000
 releases.lua ed01db186b170aac
+releases.lua efd2627be16ad67c
 screen-time.lua 06844c4473c11935
 screen-time.lua 08f3e45646d24b1d
 screen-time.lua 0969644ba4168d8d
 screen-time.lua 13b638d8cddc8c7c
+screen-time.lua 628fb1e21244da44
 screen-time.lua a2833c5abd5c949e
 screen-time.lua a732d6e386f683ec
 screen-time.lua caf9c1dd46a3f006
@@ -272,6 +286,7 @@ screen-time-months.lua 053a3b0493ea9a22
 screen-time-months.lua 106dd3795754961a
 screen-time-months.lua 32a8a4d52fe9b6d4
 screen-time-months.lua 3a90302a28cc7085
+screen-time-months.lua 44ff89b2da4bcae8
 screen-time-months.lua db29ff4f9c62738d
 screen-time-months.lua f06c246ab0004b05
 screen-time-months.lua f99eaa3e0b3db09e
@@ -286,6 +301,7 @@ sun.js 53f86ac076b93bcb
 sun.js 5d6e08beee5e8db1
 sun.js 629f503550f7b558
 sun.js 6931d68df0127c70
+sun.js 7f84539de23e01aa
 sun.js 8a9fe1bcb4e8cef0
 sun.js a5fa1b25cc804144
 sun.js b8bbfc236694ab41
@@ -403,6 +419,7 @@ tty-top.lua bd2d7fb4d6646e80
 unlock-chart.lua 0b20ace19e4ceab2
 unlock-chart.lua 39f7a02776ed162f
 unlock-chart.lua 47709bfc6cd07048
+unlock-chart.lua 6bf7e69d799a5758
 unlock-chart.lua 991d1ba6f4558f05
 unlock-chart.lua bebea0e4b919078c
 unlock-chart.lua c4ea94aa0567a548
@@ -430,6 +447,7 @@ weather.lua 9455c13ffb57463b
 weather.lua 9e28fefb93135221
 weather.lua a96c095e26d77d44
 weather.lua af9a6fdebf2b24c8
+weather.lua d0145db99ddb9b53
 weather.lua e10119b75310166b
 weather.lua e98b0c2b5c399076
 weather.lua ef720bfa0c80c47f
@@ -466,6 +484,7 @@ xkcd.js 2c9381ac32ed4247
 xkcd.js 331f996d34e65f12
 xkcd.js 37c29437a4f154d9
 xkcd.js 3f75bf2d82b5dc6a
+xkcd.js 42959b4753a9b6bd
 xkcd.js 621f386c60c20b9b
 xkcd.js bfc7e4719541c9e6
 xkcd.js c0ee1b5d81f04938

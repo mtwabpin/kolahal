@@ -1,12 +1,12 @@
 // sun.js — today's sunrise, sunset and day length (Open-Meteo, no key), and a page of the year.
 // @command
-// @desc Sunrise and sunset: sun | sun <city> | sun <lat> <lng> (city/coords are saved). sun today opens a page with the year's day length
+// @desc Sunrise and sunset: sun | sun <city> | sun <lat> <lng> (city/coords are saved). gui sun opens a page with the year's day length
 // @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|<lat> <lng>|today [<city>|<lat> <lng>]]
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
@@ -16,8 +16,9 @@
 //   sun                  use the saved location
 //   sun Lisbon           look up a city and save it
 //   sun 12.97 77.59      save coordinates directly
-//   sun today            a page of today and the year; gui sun opens it too
-//   sun today Lisbon     the page for Lisbon, saved as the place
+//   sun today            the same as sun
+//   gui sun              a page of today and the year
+//   gui sun today Lisbon the page for Lisbon, saved as the place
 //
 // Times are local to the location (timezone=auto), so no device timezone
 // handling is needed.
@@ -31,7 +32,8 @@
 // on the phone (NOAA's formula for the sun's declination), with this month marked. Place, its
 // button, saves another place, as sun <city> does. Its request asks Open-Meteo for yesterday too
 // (past_days=1), for the change; the year needs no request. Pages are in Lab (Plugin pages on
-// Settings' Lab page); without them, and typed in the TTY style, sun today writes what sun does.
+// Settings' Lab page); without them, a tap writes what sun does. A typed command writes to the
+// log; gui sun opens the page.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -51,7 +53,8 @@ const placeButton = {
   label: "Place", icon: "location_on", args: "today",
   form: { title: "Place", fields: [{ name: "place", kind: "text", label: "City or lat lng", hint: "Lisbon", max: 80 }] },
 };
-// sun today [<city>|<lat> <lng>]: the page. Its Place form gives the place in event.values.
+// sun today [<city>|<lat> <lng>]: the page, from gui sun, a tap or the page's Place; typed, what sun
+// writes. Its Place form gives the place in event.values.
 const words = line.match(/^(\S+)\s*(.*)$/);
 const paged = !!words && words[1].toLowerCase() === "today";
 const values = event && event.values;

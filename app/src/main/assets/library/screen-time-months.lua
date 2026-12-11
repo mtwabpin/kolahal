@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget. Its page shows each month's dates, unlocks and top apps, and Android's years
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @widget chart 2x2
 -- @page months
 -- @uses usage
@@ -25,7 +25,7 @@
 -- bar for each month in the warning color over the limit (the error color from one and a half
 -- times it), a row for each month with its dates and unlocks a day, and the five apps used most
 -- over them. Its Years button shows Android's years the same way. Pages are in Lab (Plugin pages on
--- Settings' Lab page); without them, and in the TTY style, a tap logs a row for each month, as a
+-- Settings' Lab page); without them, a tap logs a row for each month, as a
 -- run by hand (script run screen-time-months) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
@@ -166,8 +166,8 @@ local function logRows(sum, which)
   log(title, fmt.table(t, { header = true, align = "lrr" }))
 end
 
--- A tap on the widget, gui screen-time-months, the page's buttons, or a run by hand: the page, or a
--- row for each month (or year) in the log. A run by hand with no words logs, as it did.
+-- A tap on the widget, gui screen-time-months or the page's buttons: the page, or a row for each
+-- month (or year) in the log. A run by hand writes to the log: it gets no page.
 if asked then
   local which = word == "years" and "years" or "months"
   local sum = which == "years" and usage.summary("year") or s

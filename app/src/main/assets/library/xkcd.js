@@ -1,12 +1,12 @@
 // xkcd.js — the latest xkcd comic (or a given / random one).
 // @command
-// @desc xkcd comic: xkcd | xkcd <number> | xkcd random; xkcd comic opens a page with its title text
+// @desc xkcd comic: xkcd | xkcd <number> | xkcd random; gui xkcd opens a page with its title text
 // @connects xkcd.com imgs.xkcd.com
 // @usage [random|<number>|comic [<number>|random]]
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -17,8 +17,9 @@
 //   xkcd                  the latest comic
 //   xkcd 2950             that comic
 //   xkcd random           a random one
-//   xkcd comic            the latest comic's page; gui xkcd opens it too
-//   xkcd comic 2950       that comic's page (or random)
+//   xkcd comic            the same as xkcd (or xkcd comic 2950, xkcd comic random)
+//   gui xkcd              the latest comic's page
+//   gui xkcd comic 2950   that comic's page (or random)
 //
 // On a timer (no arguments) it notifies only when a new comic is out.
 // The comic shows in the log under its title; tap the title to open it on xkcd.com.
@@ -29,7 +30,8 @@
 // out), and links to it on xkcd.com and to its explanation on explainxkcd.com. Its buttons go to
 // the comic before, a random one and the one after (left out on the latest). Each asks xkcd.com for
 // that comic once, as xkcd <number> does. Pages are in Lab (Plugin pages on Settings' Lab page);
-// without them, and in the TTY style, the comic goes in the log as xkcd <number> puts it.
+// without them, the comic goes in the log as xkcd <number> puts it. A typed command writes to the
+// log; gui xkcd opens the page.
 
 // What started this run: the widgets page ("widget"), a tap or a menu ("action"), a page's button
 // ("page"), its timer ("every"), or you (nil).
@@ -45,7 +47,8 @@ const fail = (what, why) => {
 };
 
 const words = (argline || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-// xkcd comic [<number>|random]: the page. Where no page opens, the same comic goes in the log.
+// xkcd comic [<number>|random]: the page, from gui xkcd, a menu or the page's buttons. Typed, or
+// where no page opens, the same comic goes in the log.
 const forPage = words[0] === "comic";
 const arg = forPage ? words.slice(1).join(" ") : (argline || "").trim().toLowerCase();
 

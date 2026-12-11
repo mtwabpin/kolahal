@@ -3,7 +3,7 @@
 // @desc The newest items of one feed, set by its url option: a widget, and a page of 24 with pictures
 // @connects *
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @widget list 4x2
 // @page items
 // @every 1h
@@ -21,8 +21,8 @@
 //
 // Its page (gui headlines, or All items in the card's menu) shows the newest 24 items, each with
 // its picture, its date and its author; a tap on one opens it, and Refresh reads the feed again.
-// Pages are in Lab (Plugin pages on Settings' Lab page); without them, and in the TTY style, the
-// items are lines in the log instead, each opening its item.
+// Pages are in Lab (Plugin pages on Settings' Lab page). A typed command writes to the log, as
+// headlines does without pages: headlines items puts the items there, each opening its item.
 //
 // Otherwise it logs no headlines: the widget is what it is for. To read a feed in the log, with
 // unread counts, use the feed command.

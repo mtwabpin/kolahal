@@ -1,9 +1,9 @@
 // @title Live cricket
 // @icon cricket
-// @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, cricket match opens a page of every match
+// @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @connects site.web.api.espn.com
 // @author Kolahal
-// @version 2.2
+// @version 2.3
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -35,13 +35,13 @@
 // under the rows. While the page shows it, it is fetched again every refresh seconds. A tap opens
 // its page. A second widget can follow another team: its own options are for that widget only.
 //
-// Its page (a tap on the card, gui cricket, or cricket match) shows a match large, as on the card,
+// Its page (a tap on the card, or gui cricket) shows a match large, as on the card,
 // with how it stands under it, and every match ESPN's score panel has: live ones first, then
 // results, then those to come, with their start in the phone's time. A tap on one puts it on top,
 // and Refresh fetches them again. It makes the same request as cricket <team>, and nothing more.
-// `cricket match India` opens it at India's match. Pages are in Lab (Plugin pages on Settings'
-// Lab page); without them, and in the TTY style, the tap lists the live matches in the log as
-// before.
+// `gui cricket match India` opens it at India's match. Pages are in Lab (Plugin pages on Settings'
+// Lab page); without them the tap lists the live matches in the log. A typed command writes to the
+// log: `cricket match India` shows India's match there.
 
 const PANEL = "https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel";
 const BOARD = (league) => `https://site.web.api.espn.com/apis/site/v2/sports/cricket/${league}/scoreboard`;
@@ -410,9 +410,9 @@ function showPanel(all, want) {
   });
 }
 
-// cricket match [<team>]: the page, from a tap, gui cricket, the page's rows and button, or typed.
-// Where no page opens, a team shows as cricket <team> does, and otherwise the live matches as
-// cricket live lists them.
+// cricket match [<team>]: the page, from a tap, gui cricket, or the page's rows and button.
+// Typed, or where no page opens, a team shows as cricket <team> does, and otherwise the live
+// matches as cricket live lists them.
 let fetched = null;
 if (/^match\b/i.test(words)) {
   const want = words.split(/\s+/).slice(1).join(" ");

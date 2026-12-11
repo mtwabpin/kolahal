@@ -5,7 +5,7 @@
 -- @title Habit streak
 -- @icon fire
 -- @author Kolahal
--- @version 2.0
+-- @version 2.1
 -- @widget chart 2x2
 -- @page month
 -- @at 00:01
@@ -14,10 +14,10 @@
 -- @requires 0.5.38
 --
 -- Usage:
---   habit                       this month's page (in the log: the streak and the last 7 days)
+--   habit                       the streak and the last 7 days
 --   habit done                  mark today done
 --   habit undo                  take today's mark away
---   habit month                 this month's page; gui habit opens it too
+--   habit month                 this month in the log; gui habit opens its page
 --   habit month 2026-11         another month
 --   habit month 2026-11 2       another month of the second card's habit
 --   habit set 2026-12-08 done   mark a day up to today done, as the page's Set a day does; clear
@@ -33,8 +33,8 @@
 -- The page shows a month: a dot a day from the habit's first day, filled for a day done, the
 -- current and the longest streak, and how many days of the month were done. Its buttons go to the
 -- month before and after, and Set a day marks any day up to today done or not. Pages are in Lab
--- (Plugin pages on Settings' Lab page); without them, and in the TTY style, habit month writes the
--- month in the log as a grid instead.
+-- (Plugin pages on Settings' Lab page): gui habit opens it. A typed command writes to the log, as
+-- habit does without pages: habit month writes the month there as a grid.
 --
 -- Every day done is kept in its own store, a digit a day from the first one (about 365 bytes a
 -- year). It needs no access. A second widget, with a name option of its own, counts another habit:
@@ -309,8 +309,8 @@ end
 -- The month the page (or the log) shows once the widget is filled: { year, month }, or nil.
 local shownMonth
 
--- habit month [YYYY-MM] [<card>]: typed, from gui habit, a page's or a log line's buttons, or the
--- widget's menu.
+-- habit month [YYYY-MM] [<card>]: from gui habit, a page's buttons or the widget's menu (the page),
+-- or typed or a log line's button (the month in the log).
 if word == "month" then
   local y, m = now.year, now.month
   if askedMonth then
@@ -388,8 +388,8 @@ end
 -- habit month and habit set: the month's page, or the month in the log.
 if shownMonth then return month(monthOf(shownMonth[1], shownMonth[2])) end
 
--- A run by hand: habit alone opens this month's page. Without a page, and for habit done and habit
--- undo, the streak and the week in the log. A run for the widgets page, for a tap or at its daily
+-- A run by hand: the streak and the week in the log, for habit, habit done and habit undo. habit
+-- alone asks for this month's page first, which a typed command never opens. A run for the widgets page, for a tap or at its daily
 -- time logs nothing.
 if started == nil then
   if word == nil and showPage(monthOf(now.year, now.month)) then return end

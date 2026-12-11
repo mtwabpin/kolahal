@@ -1,13 +1,13 @@
 -- weather.lua — the current weather from wttr.in (no API key): temperature, sky, humidity, wind, UV,
 -- and a page of today by the hour and the next days.
 -- @command
--- @desc Current weather: weather [city] (default: its city option, or your location). weather today opens a page of today and the next days
+-- @desc Current weather: weather [city] (default: its city option, or your location). weather today adds the next days; gui weather opens a page of them
 -- @connects wttr.in
 -- @usage [<city>|today [<city>]]
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -18,8 +18,10 @@
 -- Usage:
 --   weather                 weather for its city option (or your IP location)
 --   weather Paris           weather for Paris
---   weather today           a page of today and the next days; gui weather opens it too
---   weather today Paris     the page for Paris
+--   weather today           the weather now and the next days
+--   weather today Paris     the same for Paris
+--   gui weather             a page of today and the next days
+--   gui weather today Paris the page for Paris
 --
 -- On a timer (no arguments) it sets the result as its status line; pin it
 -- (script pin weather) to see it at the top of home. It also fills its widget, once you
@@ -33,8 +35,9 @@
 -- chance of rain, then sunrise and sunset. Its buttons pick another city and fetch it again. It
 -- asks wttr.in once for its full answer (format j1), only when the page opens or you tap Refresh;
 -- the timer and the widget keep the short answer. Temperatures are in °F for a place in the United
--- States, in °C elsewhere. Pages are in Lab (Plugin pages on Settings' Lab page); without them,
--- and typed in the TTY style, weather today writes the weather now and the next days in the log.
+-- States, in °C elsewhere. Pages are in Lab (Plugin pages on Settings' Lab page); without them, a
+-- tap writes the weather now and the next days in the log. A typed command writes to the log; gui
+-- weather opens the page.
 
 local function urlencode(s)
   return (s:gsub("[^%w%-_%.~]", function(c)

@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows 30 days, today's apps and Android's weeks
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -28,7 +28,7 @@
 -- day Android keeps (up to 30), and the apps you used most today, each with a bar on one scale.
 -- Its Weeks button shows Android's weeks instead: a bar for each week's average day, the five apps
 -- used most over them, and a row for each week. Pages are in Lab (Plugin pages on Settings' Lab
--- page); without them, and in the TTY style, a tap logs the apps you used most today, as a run by
+-- page); without them, a tap logs the apps you used most today, as a run by
 -- hand (script run screen-time) does.
 -- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
 
@@ -233,8 +233,8 @@ local function logWeeks(s)
   log("Screen time by week", fmt.table(t, { header = true, align = "lrr" }))
 end
 
--- A tap on the widget, gui screen-time, the page's buttons, or a run by hand: the page, or today's
--- apps (or the weeks) in the log. A run by hand with no words (script run screen-time) logs, as it did.
+-- A tap on the widget, gui screen-time or the page's buttons: the page, or today's apps (or the
+-- weeks) in the log. A run by hand (script run screen-time) writes to the log: it gets no page.
 if wantsWeeks then
   local s = usage.summary("week")
   if not s then

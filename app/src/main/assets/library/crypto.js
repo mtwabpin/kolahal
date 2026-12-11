@@ -1,13 +1,13 @@
 // crypto.js — cryptocurrency prices from CoinGecko (free public API, no key), and a page of how
 // they moved.
 // @command
-// @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options). crypto coins opens a page of how they moved
+// @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options). gui crypto opens a page of how they moved
 // @connects api.coingecko.com
 // @usage [<ids…>] [--vs <currency>] | coins [<ids…>] [--vs <currency>] [7d]
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
@@ -19,8 +19,9 @@
 //   crypto                       its coins in its currency: bitcoin and ethereum in USD to start with
 //   crypto solana dogecoin       other coins (CoinGecko ids)
 //   crypto bitcoin --vs eur      in another currency
-//   crypto coins                 a page of its coins: prices and how each moved; gui crypto opens it too
-//   crypto coins solana 7d       the page for other coins, over 7 days
+//   crypto coins                 its coins' prices
+//   gui crypto                   a page of its coins: prices and how each moved
+//   gui crypto coins solana 7d   the page for other coins, over 7 days
 //
 // On its timer it logs nothing, as prices move all the time: it sets its status line, a compact price
 // line such as "BTC 67.1k ▲ 1.2% · ETH 3.1k ▼ 0.4%", and fills its widget. A failure waits for the
@@ -35,7 +36,7 @@
 // at most one in 25 minutes, the last 48 of each coin), or 7 days. Refresh fetches the prices again,
 // and 7 days asks CoinGecko for each coin's week (coins/<id>/market_chart, one request per coin each
 // tap, 3 coins at most); 24 hours goes back to the kept readings. Pages are in Lab (Plugin pages on Settings' Lab
-// page); without them, and typed in the TTY style, crypto coins writes the prices in the log.
+// page). A typed command writes to the log: crypto coins writes the prices there.
 
 const list = (s) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map((w) => w.toLowerCase());
 const DEFAULT_IDS = list(options.coins).length > 0 ? list(options.coins) : ["bitcoin", "ethereum"];
@@ -56,7 +57,7 @@ const fail = (what, why) => {
 };
 
 const words = (argline || "").trim().split(/[\s,]+/).filter(Boolean);
-// crypto coins [ids…] [--vs <currency>] [7d]: the page.
+// crypto coins [ids…] [--vs <currency>] [7d]: the page, or the prices in the log where none opens.
 const paged = words.length > 0 && words[0].toLowerCase() === "coins";
 let week = false;
 let vs = list(options.currency)[0] || "usd";
