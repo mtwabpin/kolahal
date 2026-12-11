@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:58]
+// LAST_UPDATED: [2026-12-11 Fri 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -42,6 +41,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -137,8 +138,9 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
     val oldest by produceIo<Oldest?>(null, source, granted, starts, what = "Usage event log") {
         if (!granted) null else Oldest(source.oldestEvent())
     }
-    // The last read stays while the next one runs: one of another interval isn't shown as this one.
-    val shown = read?.takeIf { it.level == level && granted }
+    // The last read stays while the next one runs, also when another interval is picked: the rows then move to
+    // their places in the new one rather than going and coming back. What shows follows its own interval.
+    val shown = read?.takeIf { granted }
     val bucket = shown?.buckets?.let { list -> list.firstOrNull { it.start == picked } ?: list.firstOrNull() }
     val covered = bucket != null && oldest != null && BucketEvents.covers(oldest?.at, bucket)
     // The events of the picked bucket alone, and only where the log covers it.
@@ -159,7 +161,7 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
         app = app,
         bucket = bucket,
         buckets = shown.buckets,
-        level = level,
+        level = shown.level,
         words = words,
         use = bucketUse,
         starts = starts,
@@ -195,7 +197,8 @@ private fun UsagePages(source: BucketSource, onBack: () -> Unit) {
 /**
  * The list: the line under the title, the chart of [shown]'s buckets, then the
  * picked [bucket]: its numbers, its apps ([use] has their opens) and, for a day, its timeline. The
- * interval picker is in the bar at the bottom. Without
+ * interval picker is in the bar at the bottom: [level] is the one picked there, while [shown] can be the
+ * interval before it until the new one is read. Without
  * usage access ([granted]) what the screen shows with it, and the button that asks for it ([onAsk]).
  */
 @Composable
@@ -254,26 +257,26 @@ private fun UsageList(
                 return@LazyColumn
             }
             when {
-                shown == null -> item(key = "loading") { ListLoading() }
-                shown.buckets.isEmpty() || bucket == null -> item(key = "empty") { EmptyNote("No usage data") }
+                shown == null -> animatedItem(key = "loading") { ListLoading() }
+                shown.buckets.isEmpty() || bucket == null -> animatedItem(key = "empty") { EmptyNote("No usage data") }
                 else -> {
-                    item(key = "chart") {
+                    animatedItem(key = "chart") {
                         ChartCard(
                             caption = words.caption(shown.buckets),
                             bars = AndroidBuckets.bars(shown.buckets),
                             picked = bucket.start,
-                            label = { words.barLabel(it.start, level) },
+                            label = { words.barLabel(it.start, shown.level) },
                             spoken = words::barSpoken,
                             onPick = onPick,
                             tag = "usage-bar-",
                         )
                     }
-                    item(key = "picked") { Picked(bucket, words) }
+                    animatedItem(key = "picked") { Picked(bucket, words) }
                     apps(bucket, use, expanded, words, onExpand, onApp)
-                    if (eventsNote != null) item(key = "events-note") { PageHint(eventsNote, top = 8.dp) }
-                    if (level == Level.DAYS && use != null && use.sessions.isNotEmpty()) {
-                        item(key = "timeline-header") { GroupHeader("Timeline") }
-                        item(key = "timeline") {
+                    if (eventsNote != null) animatedItem(key = "events-note") { PageHint(eventsNote, top = 8.dp) }
+                    if (shown.level == Level.DAYS && use != null && use.sessions.isNotEmpty()) {
+                        animatedItem(key = "timeline-header") { GroupHeader("Timeline") }
+                        animatedItem(key = "timeline") {
                             val timeline = remember(use, bucket) {
                                 BucketEvents.timeline(use, bucket.apps.map { it.pkg }, bucket.start)
                             }
@@ -349,6 +352,12 @@ private fun Picked(b: Bucket, words: AndroidBuckets.Words) {
 }
 
 /**
+ * An app's row in the list, by its package alone: the same app has the same row in every bucket and
+ * interval, so picking another bar moves the rows to their new places rather than drawing new ones.
+ */
+internal fun appKey(app: AndroidBuckets.App): String = "app:" + app.pkg
+
+/**
  * The picked bucket's apps in one group, by time in front: each with its icon, its time, the line
  * under it and its share of the bucket's time in front. The [AndroidBuckets.TOP] first, then "All N
  * apps", which shows the rest in place ([onExpand]); with [expanded], every app. A tap on an app
@@ -363,7 +372,7 @@ private fun LazyListScope.apps(
     onApp: (AndroidBuckets.App) -> Unit,
 ) {
     if (b.apps.isEmpty()) {
-        item(key = "no-apps") {
+        animatedItem(key = "no-apps") {
             SegmentedListItem(
                 shapes = segShapes(0, 1),
                 colors = segColors(),
@@ -375,7 +384,7 @@ private fun LazyListScope.apps(
     val rows = if (expanded) b.apps else b.top
     val more = !expanded && b.apps.size > rows.size
     val count = rows.size + if (more) 1 else 0
-    itemsIndexed(rows, key = { _, a -> "a${b.start}:${a.pkg}" }) { i, app ->
+    animatedItemsIndexed(rows, key = { _, a -> appKey(a) }) { i, app ->
         // Opens are known only where the event log covers the bucket ([use]); 0 there is none.
         val opens = use?.let { it.opens[app.pkg] ?: 0 }
         SegmentedListItem(
@@ -395,7 +404,7 @@ private fun LazyListScope.apps(
                 .testTag("usage-app-${app.pkg}"),
         ) { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (more) item(key = "all${b.start}") {
+    if (more) animatedItem(key = "all") {
         SegmentedListItem(
             onClick = onExpand,
             shapes = segShapes(count - 1, count),
