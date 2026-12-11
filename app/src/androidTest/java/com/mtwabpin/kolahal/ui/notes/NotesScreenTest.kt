@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:21]
+// LAST_UPDATED: [2026-12-11 Fri 15:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -116,8 +116,10 @@ class NotesScreenTest {
         compose.waitForText("$MARK groceries")
         compose.onNodeWithText("$MARK books").assertExists()
         compose.onNodeWithText("$MARK buy milk").assertExists()
-        // The rest of a note under its title, its lines on one.
-        compose.onNodeWithText("oat milk, eggs spinach rice").assertExists()
+        // The rest of a note under its title, a line each.
+        listOf("oat milk, eggs", "spinach", "rice").forEach {
+            compose.onNodeWithText(it, useUnmergedTree = true).assertExists()
+        }
 
         compose.onNodeWithTag("notes-search").performTextInput("milk $MARK")
         compose.waitFor("only the notes with milk") {
@@ -131,6 +133,35 @@ class NotesScreenTest {
 
         compose.onNodeWithContentDescription("Clear the search").performClick()
         compose.waitForText("$MARK books")
+    }
+
+    /**
+     * A note's preview shows its lines a line each: a checklist item with its box, checked ones
+     * struck through, a bullet with its dot. Past four lines it ends with an ellipsis.
+     */
+    @Test
+    fun aPreviewShowsListItemsOnLinesOfTheirOwn() {
+        store.add("$MARK shop\n- [ ] oat milk\n- [x] eggs\n- [ ] rice")
+        store.add("$MARK packing\n\n- socks\n- charger\n- book\n- tickets\n- snacks")
+        show()
+        compose.waitForText("$MARK shop")
+        fun at(words: String) = compose.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("eggs is on the line of oat milk", at("eggs").top >= at("oat milk").bottom)
+        assertTrue("rice is on the line of eggs", at("rice").top >= at("eggs").bottom)
+        assertEquals(2, compose.onAllNodesWithText("☐", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("☑", useUnmergedTree = true).assertExists()
+        fun decoration(words: String): TextDecoration? {
+            val layouts = ArrayList<TextLayoutResult>()
+            compose.onNodeWithText(words, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            return layouts.single().layoutInput.style.textDecoration
+        }
+        assertEquals(TextDecoration.LineThrough, decoration("eggs"))
+        assertNull(decoration("oat milk"))
+        // The bullets, the blank line skipped, four lines and the last trimmed.
+        assertEquals(4, compose.onAllNodesWithText("•", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("socks", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("tickets…", useUnmergedTree = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("snacks", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     /**

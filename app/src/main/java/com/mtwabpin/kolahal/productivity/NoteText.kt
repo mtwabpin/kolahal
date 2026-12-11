@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-11 Fri 15:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -25,17 +25,47 @@ object NoteText {
 
     /**
      * A row's title: the first line with words, so a note whose title line is empty still shows
-     * something, and [preview] the lines after it, on one line each joined by spaces.
+     * something, and [preview] the lines after it.
      */
     fun rowTitle(text: String): String =
         text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
-    /** What a row shows under its title ([rowTitle]): the rest of the note, its line breaks as spaces. Empty for a title alone. */
-    fun preview(text: String): String {
-        val lines = text.lines()
-        val first = lines.indexOfFirst { it.isNotBlank() }
-        if (first < 0) return ""
-        return lines.drop(first + 1).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+    /**
+     * One line of a row's preview: its [words], without a list item's marker. [kind] is the item's
+     * kind ([NoteLists.Kind]), null for a plain line; [number] a numbered item's, [checked] whether a
+     * checklist item is checked.
+     */
+    data class PreviewLine(
+        val words: String,
+        val kind: NoteLists.Kind? = null,
+        val number: Int = 0,
+        val checked: Boolean = false,
+    )
+
+    /** A row's preview: its [lines], and the [rows] each may wrap to. */
+    data class Preview(val lines: List<PreviewLine>, val rows: Int)
+
+    /** The most lines a row's preview shows. */
+    const val PREVIEW_LINES = 4
+
+    /**
+     * What a row shows under its title ([rowTitle]): the lines after it, each list item as an item,
+     * up to [max]. Blank lines are left out. A note with more lines than that ends the last one
+     * shown with `…`. One or two lines may wrap to two rows each, more lines keep to one row each,
+     * so a preview is at most four rows tall. No lines for a title alone.
+     */
+    fun preview(text: String, max: Int = PREVIEW_LINES): Preview {
+        val all = text.lines()
+        val first = all.indexOfFirst { it.isNotBlank() }
+        if (first < 0) return Preview(emptyList(), 0)
+        val rest = all.drop(first + 1).filter { it.isNotBlank() }
+        val shown = rest.take(max).map { line ->
+            NoteLists.item(line, 0, line.length)
+                ?.let { PreviewLine(line.substring(it.markerEnd).trim(), it.kind, it.number, it.checked) }
+                ?: PreviewLine(line.trim())
+        }
+        val lines = if (rest.size > shown.size && shown.isNotEmpty()) shown.dropLast(1) + shown.last().let { it.copy(words = it.words + "…") } else shown
+        return Preview(lines, if (lines.size <= 2) 2 else 1)
     }
 
     /**

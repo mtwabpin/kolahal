@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-11 Fri 15:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -53,16 +53,52 @@ class NoteTextTest {
         assertFalse(NoteText.isBlank("x", ""))
     }
 
+    private fun plain(vararg words: String) = words.map { NoteText.PreviewLine(it) }
+
     @Test
-    fun aRowShowsTheFirstLineWithWordsAndTheRestOnOneLine() {
+    fun aRowShowsTheFirstLineWithWordsAndTheRestUnderIt() {
         assertEquals("Groceries", NoteText.rowTitle("Groceries\noat milk\neggs"))
-        assertEquals("oat milk eggs", NoteText.preview("Groceries\noat milk\n\neggs"))
+        assertEquals(plain("oat milk", "eggs"), NoteText.preview("Groceries\noat milk\n\neggs").lines)
         assertEquals("buy milk", NoteText.rowTitle("buy milk"))
-        assertEquals("", NoteText.preview("buy milk"))
+        assertEquals(emptyList<NoteText.PreviewLine>(), NoteText.preview("buy milk").lines)
         // An empty title line: the body's first line stands in.
         assertEquals("body", NoteText.rowTitle("\n  body\nmore"))
-        assertEquals("more", NoteText.preview("\n  body\nmore"))
+        assertEquals(plain("more"), NoteText.preview("\n  body\nmore").lines)
         assertEquals("", NoteText.rowTitle(""))
+        assertEquals(emptyList<NoteText.PreviewLine>(), NoteText.preview("").lines)
+    }
+
+    @Test
+    fun aPreviewShowsListItemsByKindWithoutTheirMarkers() {
+        val lines = NoteText.preview("Plan\n- [ ] oat milk\n- [x] eggs\n- bread\n3. call").lines
+        assertEquals(
+            listOf(
+                NoteText.PreviewLine("oat milk", NoteLists.Kind.CHECKLIST),
+                NoteText.PreviewLine("eggs", NoteLists.Kind.CHECKLIST, checked = true),
+                NoteText.PreviewLine("bread", NoteLists.Kind.BULLET),
+                NoteText.PreviewLine("call", NoteLists.Kind.NUMBER, number = 3),
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun aPreviewSkipsBlankLinesAndEndsWithAnEllipsisPastItsLimit() {
+        assertEquals(plain("a", "b"), NoteText.preview("T\n\n  \na\n\nb\n").lines)
+        // Four lines shown, the last ending in … as there is more.
+        val long = NoteText.preview("T\na\nb\n- c\nd\ne")
+        assertEquals(plain("a", "b") + NoteText.PreviewLine("c", NoteLists.Kind.BULLET) + plain("d…"), long.lines)
+        // Exactly four: nothing more, no ….
+        assertEquals(plain("a", "b", "c", "d"), NoteText.preview("T\na\nb\nc\nd").lines)
+        assertEquals(NoteText.PREVIEW_LINES, long.lines.size)
+    }
+
+    @Test
+    fun oneOrTwoLinesWrapToTwoRowsMoreKeepToOne() {
+        assertEquals(2, NoteText.preview("T\na long line").rows)
+        assertEquals(2, NoteText.preview("T\na\nb").rows)
+        assertEquals(1, NoteText.preview("T\na\nb\nc").rows)
+        assertEquals(1, NoteText.preview("T\na\nb\nc\nd\ne").rows)
     }
 
     @Test

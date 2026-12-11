@@ -58,8 +58,8 @@ Tap a note in the list to copy it. Long-press it for **Delete**, under **Note**.
 it open, the note you were writing too: switch back to it from Recents, or with `gui notes` again. It
 can share the screen with home or another app in split screen.
 
-- The list shows each note's first line, up to two lines of the rest, and when it was last edited.
-  The most recently edited note is on top.
+- The list shows each note's first line, up to four lines of the rest, a line each, and when it was
+  last edited. List items show with their bullet, number or box. The most recently edited note is on top.
 - **Search notes** is at the bottom. It keeps the notes with every word you type, listed upward from
   the field: the most recently edited one nearest it. **New note** floats above it, at the end.
 - Tap a note to edit it, or **New note** to write one. The first line is the title, in large type;
@@ -79,7 +79,7 @@ can share the screen with home or another app in split screen.
   while you type; dimmed when nothing is checked): it unchecks every item at once, to use the list
   again. **Undo** checks them again.
 - The note stays plain text, so `note`, `notes`, backups and widgets show the lists as typed. In the
-  list of notes, checklist items show as ☐ and ☑.
+  list of notes, checklist items show as ☐ and ☑, checked ones struck through.
 - The menu (⋮) has **Share** and **Delete**. Delete shows **Undo** for a while. A note you empty is
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.

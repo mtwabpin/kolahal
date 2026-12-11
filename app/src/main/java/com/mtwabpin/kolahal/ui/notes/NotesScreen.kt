@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:21]
+// LAST_UPDATED: [2026-12-11 Fri 15:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,7 +108,7 @@ internal fun NotesScreen(vm: NotesViewModel, onClose: () -> Unit) {
 private val FAB_ROOM = 80.dp
 
 /**
- * The list: plain rows of the note's title, up to two lines of the rest, and when it was edited
+ * The list: plain rows of the note's title, a few lines of the rest ([NotePreview]), and when it was edited
  * ([NoteText.date]). A tap opens one. The search, docked at the bottom, keeps the notes that have
  * every word typed, listed upward from it: the latest nearest the field. New note floats above the
  * search at its end, within reach of a thumb.
@@ -202,16 +203,15 @@ private fun NoteRow(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    // Checklist items as ☐ and ☑.
-    val text = NoteLists.withBoxes(note.text)
-    val title = NoteText.rowTitle(text)
-    val preview = NoteText.preview(text)
+    // A checklist item as its title: ☐ and ☑.
+    val title = NoteText.rowTitle(NoteLists.withBoxes(note.text))
+    val preview = remember(note.text) { NoteText.preview(note.text) }
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
-        supportingContent = if (preview.isEmpty()) null else {
-            { Text(preview, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        supportingContent = if (preview.lines.isEmpty()) null else {
+            { NotePreview(preview) }
         },
         trailingContent = {
             Text(
@@ -221,6 +221,38 @@ private fun NoteRow(
         },
         modifier = modifier.testTag("note-${note.id}"),
     ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/**
+ * A row's preview ([NoteText.preview]): a line each, a list item with its bullet, number or box (☐,
+ * ☑) in front, as the editor shows them. A checked item's words are struck through and dimmed.
+ */
+@Composable
+private fun NotePreview(preview: NoteText.Preview) {
+    val muted = MaterialTheme.colorScheme.outline
+    Column(Modifier.testTag("note-preview")) {
+        preview.lines.forEach { line ->
+            val mark = when (line.kind) {
+                NoteLists.Kind.BULLET -> "•"
+                NoteLists.Kind.NUMBER -> "${line.number}."
+                NoteLists.Kind.CHECKLIST -> if (line.checked) "☑" else "☐"
+                null -> null
+            }
+            Row {
+                if (mark != null) {
+                    Text(mark, color = if (line.kind == NoteLists.Kind.CHECKLIST) Color.Unspecified else muted)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    line.words,
+                    maxLines = preview.rows,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (line.checked) muted else Color.Unspecified,
+                    textDecoration = if (line.checked) TextDecoration.LineThrough else null,
+                )
+            }
+        }
+    }
 }
 
 /**
