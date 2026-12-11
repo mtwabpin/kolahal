@@ -6,7 +6,7 @@
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
@@ -31,9 +31,8 @@
 // it is than yesterday's, and the day length in the middle of each month of the year, worked out
 // on the phone (NOAA's formula for the sun's declination), with this month marked. Place, its
 // button, saves another place, as sun <city> does. Its request asks Open-Meteo for yesterday too
-// (past_days=1), for the change; the year needs no request. Pages are in Lab (Plugin pages on
-// Settings' Lab page); without them, a tap writes what sun does. A typed command writes to the
-// log; gui sun opens the page.
+// (past_days=1), for the change; the year needs no request. With its page switched off on its
+// sheet, a tap writes what sun does. A typed command writes to the log; gui sun opens the page.
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
