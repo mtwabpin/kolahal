@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -553,12 +554,24 @@ internal fun GuiHome(
             }
             // Behind the build flag, so R8 removes the updater from the Play build.
             if (BuildConfig.SELF_UPDATE && !preview) UpdateProgressLine()
-            search?.let { LogSearchSummary(it) } ?: filter?.let {
-                LogFilterBar(
-                    it,
-                    filterCount,
-                    onClear = calls.onClearFilter
-                )
+            // The search summary, or the `log only` bar: each expands up from the prompt and shrinks back down,
+            // as the bands above the prompt do, showing its last text while it goes.
+            val motion = MaterialTheme.motionScheme
+            val barIn = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Bottom)
+            val barOut = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Bottom)
+            val searchShown = lastShown(search)
+            val filterShown = lastShown(filter)
+            androidx.compose.animation.AnimatedVisibility(search != null, enter = barIn, exit = barOut) {
+                searchShown?.let { LogSearchSummary(it) }
+            }
+            androidx.compose.animation.AnimatedVisibility(search == null && filter != null, enter = barIn, exit = barOut) {
+                filterShown?.let {
+                    LogFilterBar(
+                        it,
+                        filterCount,
+                        onClear = calls.onClearFilter
+                    )
+                }
             }
             // suggestions.auto: hidden on an idle home. Shown while typing, or whenever there is input
             // (so typing on a hardware keyboard still shows them).

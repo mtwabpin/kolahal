@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -193,6 +193,19 @@ internal fun searchSummary(search: TerminalViewModel.LogSearch): String {
                 (if (shown < search.total) " · showing the newest $shown" else "") +
                 " · tap one to see it in the log"
     }
+}
+
+/** [value], or while it is null, the last value it had: what a bar shows while it shrinks away. */
+@Composable
+internal fun <T : Any> lastShown(value: T?): T? {
+    val last = remember { LastShown<T>() }
+    if (value != null) last.value = value
+    return value ?: last.value
+}
+
+/** Holds [lastShown]'s value between compositions. It is not state: a change to it redraws nothing. */
+private class LastShown<T : Any> {
+    var value: T? = null
 }
 
 /** Shown under the log while searching: how many lines match, or how to search if nothing is typed yet. */
