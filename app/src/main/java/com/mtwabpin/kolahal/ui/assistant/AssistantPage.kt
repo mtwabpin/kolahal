@@ -717,8 +717,12 @@ private fun HistorySheet(
         val rows = list ?: return@GuiSheet
         if (rows.isEmpty()) EmptyNote("No conversations kept yet")
         // The list scrolls; the snackbar under it stays in view.
+        // A deleted conversation's row goes and the list closes up, with the sheet, in one motion.
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            Modifier
+                .weight(1f, fill = false)
+                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             rows.forEachIndexed { i, s ->
