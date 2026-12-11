@@ -37,12 +37,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
@@ -139,9 +136,8 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 /** The page's [cards], top to bottom, between the bars' [padding]. */
 @Composable
 private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: PaddingValues, onTap: (WidgetTap) -> Unit) {
-    val context = LocalContext.current
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val clock24 = remember { Config.get(context)[Keys.CLOCK_24H] }
+    val clock24 = rememberClock24()
     val zone = remember { ZoneId.systemDefault() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
@@ -173,7 +169,7 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
                         val spec = card.spec
                         val title = spec.base.title ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
-                        val description = remember(spec, title) { WidgetWords.description(title, spec, now, zone, clock24) }
+                        val description = remember(spec, title, clock24) { WidgetWords.description(title, spec, now, zone, clock24) }
                         val tap = spec.base.tap
                         val sizeDp = WidgetSizes.heightDp(card.size, pageDp)
                         val heightDp = if (spec is WidgetSpec.Rows) {
