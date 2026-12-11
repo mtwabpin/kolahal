@@ -404,13 +404,6 @@ class LibraryScriptsTest {
     private val luaKeepsPage =
         "do local show = page.show; page = { show = function(d) store.set('_page', json.encode(d)); return show(d) end } end\n"
 
-    /** The cards of what the last run handed to `page.show`. It is forgotten once read. */
-    private fun pageCards(): List<*> {
-        val page = Json.parse(store.get("_page")!!) as Map<*, *>
-        store.set("_page", null)
-        return page["cards"] as List<*>
-    }
-
     /** A network that answers with [body], and a notify that says so in the log. */
     private fun standIns(body: String) =
         "const http = { get: async () => ({ ok: true, status: 200, body: ${
@@ -444,9 +437,12 @@ class LibraryScriptsTest {
     private val jsKeepsPage =
         "const page = { show: (p) => { store.set('_page', JSON.stringify(p)); return globalThis.page.show(p); } };\n"
 
-    /** The cards the last run handed to `page.show`. */
-    private fun pageCards(): List<Map<*, *>> =
-        ((Json.parse(store.get("_page")!!) as Map<*, *>)["cards"] as List<*>).map { it as Map<*, *> }
+    /** The cards the last run handed to `page.show`. They are forgotten once read. */
+    private fun pageCards(): List<Map<*, *>> {
+        val page = Json.parse(store.get("_page")!!) as Map<*, *>
+        store.set("_page", null)
+        return (page["cards"] as List<*>).map { it as Map<*, *> }
+    }
 
     /** What the last run handed to `widget.show`, with every number as a double. Null when it handed nothing. It is forgotten once read. */
     private fun shown(): Any? = store.get("_shown")?.let {
