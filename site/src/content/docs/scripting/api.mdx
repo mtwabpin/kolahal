@@ -1911,6 +1911,10 @@ Needs Kolahal 0.5.16.
 - With `zones`, each filled dot is in its zone's color, so a mood or a band shows at a glance; the
   size still shows the value, so nothing rests on color alone. A missed day's ring stays quiet.
 - `labels` are not shown: the days of the week are over the calendar.
+- On a plugin's [page](#pages), a large calendar writes the day of the month under each dot where a
+  week's row has the room for it, today's in the card's color. A finger on a dot shows its day
+  ("Tue 8 Dec") in the label's place and its `texts` in the value's (else Done or Not done, or its
+  number) until it lifts, and runs nothing; a screen reader steps through the days.
 - In the **Shape** look, a `1x1` or `2x2` card with a week of days or fewer, all 0 or 1, is a
   flower with a leaf for each day of the week: a leaf for each day done, a faint one for the days
   missed or still to come, and the days done this week in the middle. A longer run keeps its
@@ -3946,6 +3950,8 @@ that name: called through another name, it returns `false`. Needs Kolahal 0.5.38
   its words take the value's place and its name the label's until the finger lifts, and a drag
   sideways moves along. A pick runs nothing, also on a card with a `tap`. A screen reader steps
   through the points with a swipe up or down.
+- A large calendar of `dots` on a page writes the day of the month under each dot, and a finger
+  on a dot shows its day and its words, as a chart's point does.
 - A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
   would refuse on the widgets page.
 

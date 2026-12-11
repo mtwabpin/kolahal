@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -70,8 +70,8 @@ import kotlin.math.abs
 /** The test tag of the plot of a chart that a finger can pick on a plugin's page ([ChartBody]). */
 internal const val CHART_PLOT_TAG = "chart-plot"
 
-/** What a screen reader calls such a plot when the chart has no label and the card no name. */
-private const val POINTS = "Points"
+/** What a screen reader calls such a plot, or a calendar of dots, when the chart has no label and the card no name. */
+internal const val POINTS = "Points"
 
 /**
  * `chart`: numbers over time as a line or as bars, with a headline.
@@ -458,11 +458,11 @@ internal fun Plot(
     val touch = if (onPick == null) Modifier else Modifier.pointerInput(slotCount, bars, goalText) {
         val beside = 6.dp.toPx()
         detectPicks(
-            slotAt = { x ->
+            slotAt = { at ->
                 val full = size.width.toFloat()
                 val width = goalText?.takeIf { full - it.size.width - beside >= full * GOAL_ROOM }?.let { full - it.size.width - beside } ?: full
                 // A line's first point is half its stroke in, and its last short of the end dot's room.
-                ChartLines.slotAt(x, width, slotCount, bars, start = 1.dp.toPx(), end = width - 6.dp.toPx())
+                ChartLines.slotAt(at.x, width, slotCount, bars, start = 1.dp.toPx(), end = width - 6.dp.toPx())
             },
             pick = { slot -> currentPick?.invoke(slot) },
         )
@@ -698,18 +698,19 @@ private fun DrawScope.drawPick(x: Float, floor: Float, quiet: Color) =
     drawLine(quiet, Offset(x, 0f), Offset(x, floor), strokeWidth = 1.dp.toPx())
 
 /**
- * A finger on a plot picks the slot under it: [pick] gets [slotAt] of where it is, and null when it
- * lets go. It runs nothing, and the card's own tap and long-press give way: the plot takes the press,
- * and the lift.
- * - A drag sideways moves along the slots, and is the plot's from the touch slop on: a page's sideways
- *   swipe, which sees each move after the cards, gives way to it.
+ * A finger on a plot picks the slot under it: [pick] gets [slotAt] of where it is (a plot's slot, or a
+ * day's dot; null where there is none, which keeps the pick as it was), and null when the finger lets
+ * go. It runs nothing, and the card's own tap and long-press give way: the plot takes the press, and
+ * the lift.
+ * - A drag sideways moves along, and is the plot's from the touch slop on, in any way it then goes: a
+ *   page's sideways swipe, which sees each move after the cards, gives way to it.
  * - A drag up or down past the touch slop first is the page's scroll: the plot lets go and takes
  *   nothing more of it. So does a drag something under the plot took first.
  */
-private suspend fun PointerInputScope.detectPicks(slotAt: (Float) -> Int, pick: (Int?) -> Unit) = awaitEachGesture {
+internal suspend fun PointerInputScope.detectPicks(slotAt: (Offset) -> Int?, pick: (Int?) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     down.consume()
-    pick(slotAt(down.position.x))
+    slotAt(down.position)?.let(pick)
     try {
         var taken = false
         while (true) {
@@ -725,7 +726,7 @@ private suspend fun PointerInputScope.detectPicks(slotAt: (Float) -> Int, pick: 
             }
             if (taken) {
                 change.consume()
-                pick(slotAt(change.position.x))
+                slotAt(change.position)?.let(pick)
             } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.id == down.id && it.isConsumed }) break
         }
     } finally {

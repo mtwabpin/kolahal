@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
+import java.util.Locale
 
 /** What a large chart on a plugin's page adds: its highest and lowest called out, names along the bottom, a pick. */
 class ChartOnPageTest {
@@ -114,5 +116,34 @@ class ChartOnPageTest {
         assertEquals(1, ChartLines.slotAt(30f, 280f, 7, bars = false, start = 4f, end = 244f))
         assertEquals(6, ChartLines.slotAt(270f, 280f, 7, bars = false, start = 4f, end = 244f))
         assertEquals(0, ChartLines.slotAt(100f, 280f, 1, bars = false, start = 4f, end = 244f))
+    }
+
+    /** A picked dot says its words, or done or not, or its number, and its day as seen from today. */
+    @Test
+    fun aPickedDotSaysItsDay() {
+        val last = LocalDate.of(2026, 12, 8)
+        val habit = WidgetSpec.Chart(WidgetBase(), listOf(1f, 0f, 1f), style = "dots")
+        assertEquals(ChartPoints.Picked("Done", "Today"), ChartPoints.dotPicked(habit, 2, last, last, Locale.UK))
+        assertEquals(ChartPoints.Picked("Not done", "Yesterday"), ChartPoints.dotPicked(habit, 1, last, last, Locale.UK))
+        assertEquals(ChartPoints.Picked("Done", "Sun 6 Dec"), ChartPoints.dotPicked(habit, 0, last, last, Locale.UK))
+        val later = LocalDate.of(2026, 12, 20)
+        val mood = habit.copy(points = listOf(3f, 5f, 2f), texts = listOf("Fine", "Great", ""))
+        assertEquals(ChartPoints.Picked("Great", "Mon 7 Dec"), ChartPoints.dotPicked(mood, 1, last, later, Locale.UK))
+        // An empty text: its number.
+        assertEquals("Tue 8 Dec, 2", ChartPoints.said(ChartPoints.dotPicked(mood, 2, last, later, Locale.UK)))
+    }
+
+    /** A finger on the calendar finds the dot in its row and column; a day to come has none. */
+    @Test
+    fun aFingerFindsTheDotUnderIt() {
+        // Ten days, today in the fourth column (Thursday of a week from Monday): two rows.
+        val cells = DotCalendar.cells(10, 3, 2)
+        assertEquals(9, DotCalendar.at(cells, 1, 3))
+        assertEquals(2, DotCalendar.at(cells, 0, 3))
+        // Before the first day.
+        assertEquals(null, DotCalendar.at(cells, 0, 0))
+        // A day to come.
+        assertEquals(null, DotCalendar.at(cells, 1, 4))
+        assertEquals(LocalDate.of(2026, 12, 6), DotCalendar.dayOf(7, 10, LocalDate.of(2026, 12, 8)))
     }
 }

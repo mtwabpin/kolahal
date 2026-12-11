@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -135,8 +138,32 @@ internal object ChartPoints {
     }
 
     /** What a screen reader says of [slot]: its name, then its words ("Sat 5 Dec, 3h 41m"). */
-    fun said(spec: WidgetSpec.Chart, slot: Int): String =
-        picked(spec, slot).let { p -> listOfNotNull(p.name, p.value.ifEmpty { null }).joinToString(", ") }
+    fun said(spec: WidgetSpec.Chart, slot: Int): String = said(picked(spec, slot))
+
+    /** What a screen reader says of a [picked] point: its name, then its words. */
+    fun said(picked: Picked): String = listOfNotNull(picked.name, picked.value.ifEmpty { null }).joinToString(", ")
+
+    /**
+     * What the head of a chart of dots says while dot [index] is picked: its words ([wordOf]; for days
+     * done or not, "Done" or "Not done"), and its day as seen from [today] ("Today", "Yesterday",
+     * "Tue 8 Dec" in [locale]; [TimeFormats.dayLabel]), the last dot on [last].
+     */
+    fun dotPicked(spec: WidgetSpec.Chart, index: Int, last: LocalDate, today: LocalDate, locale: Locale): Picked {
+        val points = spec.points
+        val i = index.coerceIn(0, (points.size - 1).coerceAtLeast(0))
+        val words = spec.texts.getOrNull(i)?.takeIf { it.isNotBlank() } ?: when {
+            points.isEmpty() -> ""
+            DotCalendar.yesNo(points) -> if (points[i] == 1f) DONE else NOT_DONE
+            else -> WidgetWords.num(points[i])
+        }
+        return Picked(words, TimeFormats.dayLabel(DotCalendar.dayOf(i, points.size, last), today, locale, capital = true))
+    }
+
+    /** What a picked day of yes-or-no dots says when it was done ([dotPicked]). */
+    const val DONE = "Done"
+
+    /** What a picked day of yes-or-no dots says when it wasn't. */
+    const val NOT_DONE = "Not done"
 
     /**
      * The slot a screen reader's step from [at] goes to, of [slots], for its [target]: at least one

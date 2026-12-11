@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.PagesWindowClosed
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -35,11 +36,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.util.Locale
 
 /**
  * What a chart draws on a plugin's page that it doesn't on the widgets page: a finger on its plot
  * picks a point and the card's head says it, running nothing; a screen reader steps through the
- * points. The page is opened as a person opens it, with `gui <plugin>`.
+ * points, and through a month's days. The page is opened as a person opens it, with `gui <plugin>`.
  */
 @RunWith(AndroidJUnit4::class)
 class PluginPageChartsTest {
@@ -115,8 +118,13 @@ class PluginPageChartsTest {
     private fun shows(text: String) =
         compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    /** Whether the plot, or the calendar, says [state] to a screen reader. */
+    private fun says(state: String) = runCatching {
+        compose.onNodeWithTag(CHART_PLOT_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state))
+    }.isSuccess
+
     /** `gui <name>` with the plugin [name], waiting for its chart's plot. */
-    private fun openWeek(vm: TerminalViewModel, name: String) {
+    private fun openPage(vm: TerminalViewModel, name: String) {
         vm.runCommand("gui $name")
         resumed(PagesActivity::class.java)
         waitUntil("the run fills the page", 30_000) { subtitle(vm) == "none" }
@@ -132,7 +140,7 @@ class PluginPageChartsTest {
     fun aFingerOnAChartSaysThePointAndRunsNothing() {
         script("ppweek", week)
         home { vm ->
-            openWeek(vm, "ppweek")
+            openPage(vm, "ppweek")
             // The middle of seven bars is the fourth: Thursday's.
             compose.onNodeWithTag(CHART_PLOT_TAG).performTouchInput { down(center) }
             waitUntil("the head says the point picked") { shows("5h 12m") && shows("Thu") }
@@ -148,15 +156,43 @@ class PluginPageChartsTest {
     fun aScreenReaderStepsThroughTheChartsPoints() {
         script("ppsteps", week)
         home { vm ->
-            openWeek(vm, "ppsteps")
-            fun says(state: String) = runCatching {
-                compose.onNodeWithTag(CHART_PLOT_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state))
-            }.isSuccess
+            openPage(vm, "ppsteps")
             waitUntil("it says the latest point") { says("Sun, 3h 41m") }
             compose.onNodeWithTag(CHART_PLOT_TAG).performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
             waitUntil("a step picks Wednesday") { says("Wed, 2h 11m") }
             waitUntil("and the head says it") { shows("2h 11m") && shows("Wed") }
             stays("a step runs nothing") { subtitle(vm) == "none" }
+        }
+    }
+
+    /**
+     * A month of days done or not, as a calendar on a page: for a screen reader it is an adjustable item
+     * that says the last day and steps to the others, each by its day; the head says the day picked.
+     */
+    @Test
+    fun aScreenReaderStepsThroughAMonthsDays() {
+        script(
+            "ppdays",
+            """
+            -- @command
+            -- @page
+            page.show{
+              title = "Habit",
+              subtitle = "none",
+              cards = {
+                { kind = "chart", size = "4x4", style = "dots", value = "3", label = "Days in a row",
+                  points = { 1, 1, 0, 1, 1, 1, 0, 1 }, last = "2025-06-03" },
+              },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            openPage(vm, "ppdays")
+            fun day(iso: String) = TimeFormats.dayLabel(LocalDate.parse(iso), LocalDate.now(), Locale.getDefault(), capital = true)
+            waitUntil("it says the last day") { says("${day("2025-06-03")}, Done") }
+            compose.onNodeWithTag(CHART_PLOT_TAG).performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+            waitUntil("a step picks the day before") { says("${day("2025-06-02")}, Not done") }
+            waitUntil("and the head says it") { shows(day("2025-06-02")) && shows("Not done") }
         }
     }
 }

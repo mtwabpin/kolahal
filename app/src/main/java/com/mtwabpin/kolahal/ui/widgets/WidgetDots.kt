@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,7 +24,11 @@ import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,11 +38,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -51,7 +65,9 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.floor
 import kotlin.math.sqrt
 import androidx.compose.ui.platform.LocalLocale
 
@@ -69,6 +85,12 @@ private val DOT_MAX = 20.dp
 /** Under the value line, a row of dots needs this much height. With less, the value goes beside it. */
 private val STRIP_MIN = 14.dp
 
+/** On a plugin's page, a week's row of a calendar this tall or taller has the day of the month under each dot ([Dots]). */
+private val DAY_ROW_MIN = 40.dp
+
+/** And it keeps at least this much for its dot over the day's line: less, at a large font, and the days are left out. */
+private val DAY_DOT_MIN = 16.dp
+
 /** Today's dot of yes-or-no days: a circle while the day is open, into a cookie once it is done. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val TODAY_MORPH: Morph by lazy { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
@@ -80,15 +102,43 @@ private val TODAY_MORPH: Morph by lazy { Morph(MaterialShapes.Circle, MaterialSh
  *   2×1 has them. A box too low for both (a large font) has them side by side.
  * - Large: the value line over the calendar, with as many weeks as fit. From [CHART_SIDE_FROM]
  *   wide, the value and its label are at the start and the calendar beside them.
+ * - On a plugin's page ([LocalOnPage]), a large card writes the day of the month under each dot
+ *   where a week's row has the room ([Dots]), and a finger on a dot picks it: while the finger is on
+ *   the calendar, the value's place says its words and the label's its day ("Tue 8 Dec";
+ *   [ChartPoints.dotPicked]), and both keep their lines so a pick moves nothing. It runs nothing. For a
+ *   screen reader the calendar is an adjustable item that steps through the days.
  * The card's description says the days for a screen reader ([WidgetWords.dotsSummary]).
  */
 @Composable
 internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
     val type = MaterialTheme.typography
     val muted = lookColors().muted
-    val value = spec.value
-    val label = spec.label
+    // On a page a finger picks a day, and the head says it.
+    val pickable = LocalOnPage.current && box == WidgetSizes.Box.LARGE && spec.points.size >= 2
+    var picked by remember(spec) { mutableStateOf<Int?>(null) }
+    val choose: (Int?) -> Unit = { picked = it }
+    val last = rememberLastDay(spec)
+    val today = rememberToday()
+    val locale = LocalLocale.current.platformLocale
+    val pick = picked?.takeIf { pickable }?.let { ChartPoints.dotPicked(spec, it, last, today, locale) }
+    // A calendar that can be picked keeps both lines of its head, so a pick moves nothing.
+    val value = pick?.value ?: spec.value ?: "".takeIf { pickable }
+    val label = pick?.name ?: spec.label ?: "".takeIf { pickable }
     val words = value != null || label != null
+    val name = spec.label ?: LocalUntitled.current ?: POINTS
+    // For a screen reader the calendar is an adjustable item: a step up or down picks the next or the
+    // day before, and it says the day picked, today's at first.
+    val steps = if (!pickable) Modifier else Modifier.semantics(mergeDescendants = true) {
+        val count = spec.points.size
+        val at = (picked ?: (count - 1)).coerceIn(0, count - 1)
+        contentDescription = name
+        stateDescription = ChartPoints.said(ChartPoints.dotPicked(spec, at, last, today, locale))
+        progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..(count - 1).toFloat(), steps = (count - 2).coerceAtLeast(0))
+        setProgress { target ->
+            picked = ChartPoints.step(at, target, count)
+            true
+        }
+    }.testTag(CHART_PLOT_TAG)
     // The card's badge, at the end of the value's line ([BadgedLine]); a small card has none.
     val badge = spec.cardBadge
     val role = roleColor(spec.base)
@@ -119,6 +169,10 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                             .padding(start = 16.dp)
                             .weight(1f)
                             .fillMaxHeight()
+                            .then(steps),
+                        numbered = pickable,
+                        picked = picked.takeIf { pickable },
+                        onPick = choose.takeIf { pickable },
                     )
                 }
             } else {
@@ -129,6 +183,10 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                         spec, color, weeks = true, Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .then(steps),
+                        numbered = pickable,
+                        picked = picked.takeIf { pickable },
+                        onPick = choose.takeIf { pickable },
                     )
                 }
             }
@@ -186,6 +244,24 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                     .fillMaxWidth()
             )
         }
+    }
+}
+
+/**
+ * The day of [spec]'s last dot: its `last` when it has one, else the day the content was set, so a
+ * card that hasn't run since midnight keeps its days under their own weekdays and has no today's mark
+ * until the run brings today. Today when neither is known.
+ */
+@Composable
+private fun rememberLastDay(spec: WidgetSpec.Chart): LocalDate {
+    val today = rememberToday()
+    val setAt = LocalContentSetAt.current
+    return remember(setAt, today, spec.last) {
+        spec.last?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: if (setAt > 0) minOf(
+                java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate(), today
+            ) else today
     }
 }
 
@@ -270,14 +346,23 @@ private data class DotPaint(
  * - The last dot is the chart's `last` day when it has one, so a past month keeps its weekdays.
  * - Right to left, the days go from the right.
  * - With no point, the chart's `empty` words take its place ([EmptyPlot]), or nothing without them.
- * - It says nothing to a screen reader: the card's description has the days in words.
+ * - With [numbered] (a plugin's page), a calendar whose week's row is [DAY_ROW_MIN] or taller, with
+ *   room for a dot over a line of text, writes the day of the month under each dot, quiet, and
+ *   today's in [color]. A large font that leaves no such room leaves them out.
+ * - With [onPick], a finger on a dot picks it ([detectPicks]), and [picked] is the dot picked: a ring
+ *   in the text color around it.
+ * - It says nothing to a screen reader: the card's description has the days in words, and on a page
+ *   [DotsBody] makes the calendar an item a screen reader steps through.
  */
 @Composable
 internal fun Dots(
     spec: WidgetSpec.Chart,
     color: Color,
     weeks: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    numbered: Boolean = false,
+    picked: Int? = null,
+    onPick: ((Int?) -> Unit)? = null,
 ) {
     val points = spec.points
     if (points.isEmpty()) {
@@ -287,16 +372,7 @@ internal fun Dots(
         return
     }
     val today = rememberToday()
-    // The last point is the day the content was set: a card that hasn't run since midnight keeps its
-    // days under their own weekdays, and has no today's mark until the run brings today. Today when not known.
-    val setAt = LocalContentSetAt.current
-    val last = remember(setAt, today, spec.last) {
-        spec.last?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
-            ?: if (setAt > 0) minOf(
-                java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
-                    .toLocalDate(), today
-            ) else today
-    }
+    val last = rememberLastDay(spec)
     val lastIsToday = last == today
     val locale = LocalLocale.current.platformLocale
     val first = remember(locale) { DotCalendar.firstDay(locale) }
@@ -329,7 +405,9 @@ internal fun Dots(
                 grown,
                 paint,
                 zones,
-                Modifier.fillMaxSize()
+                Modifier.fillMaxSize(),
+                picked = picked,
+                onPick = onPick,
             )
             return@BoxWithConstraints
         }
@@ -354,12 +432,16 @@ internal fun Dots(
                 grown,
                 paint,
                 zones,
-                Modifier.fillMaxSize()
+                Modifier.fillMaxSize(),
+                picked = picked,
+                onPick = onPick,
             )
             return@BoxWithConstraints
         }
         // The rows share the room, but none is taller than a day is wide.
         val row = min(room / rows, maxWidth / DotCalendar.DAYS)
+        // On a page, the day of the month under each dot, where a row holds a dot over a line of text.
+        val numbers = numbered && row >= DAY_ROW_MIN && row - letters >= DAY_DOT_MIN
         val cells =
             remember(points.size, column, rows) { DotCalendar.cells(points.size, column, rows) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
@@ -383,7 +465,10 @@ internal fun Dots(
                 zones,
                 Modifier
                     .fillMaxWidth()
-                    .height(row * rows)
+                    .height(row * rows),
+                last = last.takeIf { numbers },
+                picked = picked,
+                onPick = onPick,
             )
         }
     }
@@ -425,6 +510,9 @@ private fun DayLetters(
 /**
  * The dots of [cells] in [rows] rows of 7 columns, with small dots in the columns of [later] in
  * the last row. Only the drawing reads [grown], so today's spring draws again and composes nothing.
+ * - With [last], the day of the last dot, each dot has the day of the month under it, quiet, today's
+ *   in the dots' color ([Dots]); the dot keeps the room over that line.
+ * - With [onPick], a finger on a dot picks it ([detectPicks]); [picked] has a ring in the text color.
  */
 @Composable
 private fun DotsCanvas(
@@ -437,7 +525,10 @@ private fun DotsCanvas(
     grown: State<Float>,
     paint: DotPaint,
     zones: List<ZoneInk>,
-    modifier: Modifier
+    modifier: Modifier,
+    last: LocalDate? = null,
+    picked: Int? = null,
+    onPick: ((Int?) -> Unit)? = null,
 ) {
     val points = spec.points
     // The sizes' scale: the chart's own, or else the points shown.
@@ -449,15 +540,47 @@ private fun DotsCanvas(
     ) { WidgetWords.scale(cells.map { points[it.index] }, spec.min, spec.max, bars = false) }
     val path = remember { Path() }
     val matrix = remember { Matrix() }
-    Canvas(modifier.testTag("widget-dots")) {
+    // The day of the month under each dot, measured once: quiet, today's in the dots' color.
+    val measurer = rememberTextMeasurer()
+    val dayStyle = MaterialTheme.typography.labelSmall
+    val days = remember(cells, last, points.size, lastIsToday, dayStyle, paint) {
+        last?.let { end ->
+            cells.map { c ->
+                val today = lastIsToday && c.index == points.lastIndex
+                measurer.measure(
+                    DotCalendar.dayOf(c.index, points.size, end).dayOfMonth.toString(),
+                    dayStyle.copy(color = if (today) paint.on else paint.off),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+    // A finger picks the dot under it: a day to come, or a place before the first, picks none.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentPick by rememberUpdatedState(onPick)
+    val touch = if (onPick == null) Modifier else Modifier.pointerInput(cells, rows, rtl) {
+        detectPicks(
+            slotAt = { at ->
+                val wide = size.width / DotCalendar.DAYS.toFloat()
+                val tall = size.height / rows.toFloat()
+                val x = if (rtl) size.width - at.x else at.x
+                DotCalendar.at(cells, floor(at.y / tall).toInt(), floor(x / wide).toInt())
+            },
+            pick = { index -> currentPick?.invoke(index) },
+        )
+    }
+    Canvas(modifier.testTag("widget-dots").then(touch)) {
         if (cells.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
         val wide = size.width / DotCalendar.DAYS
         val tall = size.height / rows
-        val dot = minOf(minOf(wide, tall) * 0.62f, DOT_MAX.toPx())
-        val rtl = layoutDirection == LayoutDirection.Rtl
+        // Under each dot, the line its day takes; the dot sits in the middle of what is left.
+        val dayLine = days?.maxOfOrNull { it.size.height }?.toFloat() ?: 0f
+        val room = (tall - dayLine).coerceAtLeast(0f)
+        val dot = minOf(minOf(wide, room) * 0.62f, DOT_MAX.toPx())
         fun center(row: Int, column: Int): Offset {
             val x = (column + 0.5f) * wide
-            return Offset(if (rtl) size.width - x else x, (row + 0.5f) * tall)
+            return Offset(if (rtl) size.width - x else x, row * tall + room / 2)
         }
         for (c in later) drawCircle(
             paint.later,
@@ -465,7 +588,7 @@ private fun DotsCanvas(
             center(rows - 1, c)
         )
         val (low, high) = scale
-        for (cell in cells) {
+        for ((k, cell) in cells.withIndex()) {
             val v = points[cell.index]
             val at = center(cell.row, cell.column)
             val today = lastIsToday && cell.index == points.lastIndex
@@ -498,6 +621,14 @@ private fun DotsCanvas(
                         )
                     }
                 }
+            }
+            days?.getOrNull(k)?.let { day ->
+                drawText(day, topLeft = Offset(at.x - day.size.width / 2f, cell.row * tall + room))
+            }
+            // The dot a finger picked: a ring in the text color, clear of today's mark.
+            if (cell.index == picked) {
+                val line = maxOf(1.5.dp.toPx(), dot * 0.1f)
+                drawCircle(paint.ring, dot * 0.85f + line / 2, at, style = Stroke(line))
             }
         }
     }

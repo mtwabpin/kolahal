@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-12 Sat 01:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -59,6 +60,12 @@ internal object DotCalendar {
 
     /** The days after today in this week: the columns of the last row that have no point yet. */
     fun later(today: Int): IntRange = today + 1 until DAYS
+
+    /** The point in [row] and [column] of [cells], or null where there is none: a day to come, or before the first. */
+    fun at(cells: List<Cell>, row: Int, column: Int): Int? = cells.firstOrNull { it.row == row && it.column == column }?.index
+
+    /** The day of point [index] of [count] points, the last of them on [last]. */
+    fun dayOf(index: Int, count: Int, last: LocalDate): LocalDate = last.minusDays((count - 1 - index).toLong())
 
     /** The places of the last seven points of [count] in one row, today in the last column. */
     fun strip(count: Int): List<Cell> {
