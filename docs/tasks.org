@@ -112,17 +112,19 @@ ships (the release notes then say what changed).
   on a widgets page shows it at once. Not measured.
 - Remark:
 
-** TODO [#B] Back from a full page builds all of home again  :perf:home:
-- =MainActivity.kt= (=setHomeContent=): home and the widgets page beside it are composed only while
-  the page is the terminal. Settings, Scripts, Feeds, Shaders and the editor take its place.
-- Each Back composes the header, the prompt and every row on screen from nothing (line model,
-  text, layout), and every card of the widgets page, in one frame. A cold start pays the same:
-  measured on an emulator (23 November 2026), a first frame with the log in it takes 400 to 470 ms
-  from process start, one without it 335 to 350 ms.
-- What you'd see: possibly a dropped frame or two after Back. Not measured on a phone.
-- Fix: keep home composed under the full pages (placed, not drawn, =LocalTerminalShown= false); or
+** TODO [#B] Done in Arrange widgets builds all of home again  :perf:home:
+- =MainActivity.kt= (=setHomeContent=): home and the widgets pages beside it are composed only while
+  home's own screen is the log and its pages. Arrange widgets takes their place. Settings and the
+  other pages are in a window of their own, and home stays composed behind them.
+- Done or Back in Arrange widgets composes the header, the prompt and every row on screen from
+  nothing (line model, text, layout), and every card of the widgets pages, in one frame. A cold
+  start pays the same: measured on an emulator (23 November 2026), a first frame with the log in it
+  takes 400 to 470 ms from process start, one without it 335 to 350 ms.
+- What you'd see: possibly a dropped frame or two after Done, and the keyboard coming up for a
+  moment, as the prompt takes the focus when home is built. Not measured on a phone.
+- Fix: keep home composed under Arrange widgets (placed, not drawn, =LocalTerminalShown= false); or
   keep each row's =LineModel= and text outside composition, as =BlockCache= does for the grid.
-  Measure the frame after Back on a phone first; if it is under 16 ms, drop this.
+  Measure the frame after Done on a phone first; if it is under 16 ms, drop this.
 - Remark:
 
 ** TODO [#B] The music bar's wave is drawn on every frame while music plays  :perf:home:
