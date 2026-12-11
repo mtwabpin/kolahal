@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-12 Sat 02:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -297,7 +297,8 @@ class PluginPageRunsTest {
      */
     @Test
     fun thePagesKeptAreAsMuchAsOnePageAtMost() {
-        val big = "x".repeat(PageParser.MAX_BYTES / 2 - 1_000)
+        // The words are in a page twice, as its title and its card: two such pages fit, three do not.
+        val big = "x".repeat(PageParser.MAX_BYTES / 4 - 1_000)
         var top = page(big)
         repeat(3) { i -> top = PluginPageStack.push(top, "page ${i + 2}").copy(page = page(big).page, busy = false) }
         val saved = PluginPageStack.saved(top)
