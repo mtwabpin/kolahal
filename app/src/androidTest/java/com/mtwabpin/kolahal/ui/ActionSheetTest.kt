@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:21]
+// LAST_UPDATED: [2026-12-11 Fri 23:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -6,8 +6,10 @@ import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -46,6 +50,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.home.AppIcons
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.withAnimations
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -169,6 +174,33 @@ class ActionSheetTest {
         assertEquals("one, closed 1", ran)
         // Slid down, not taken away: it is still there, out of sight, until its owner drops it.
         compose.onNode(hasText("Llslide one") and hasClickAction()).assertIsNotDisplayed()
+    }
+
+    /**
+     * A finger on the sheet as it slides down takes it over and stops the slide. The action still runs,
+     * once: the sheet isn't left open with every action deaf to taps.
+     */
+    @Test
+    fun aSlideStoppedByAFingerStillRunsTheAction() = withAnimations {
+        var ran = ""
+        show("Quick actions", listOf(LogAction("Llslide one") { ran += "one, closed $dismissed; " }))
+        compose.mainClock.autoAdvance = false
+        try {
+            // By its action, not a touch: the sheet may be moving.
+            compose.onNode(hasText("Llslide one") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText("Quick actions").performTouchInput {
+                down(center)
+                moveBy(Offset(0f, -viewConfiguration.touchSlop * 4))
+                up()
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitUntil(5_000) { ran.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals("one, closed 1; ", ran)
+        assertEquals(1, dismissed)
     }
 
     /** A script's line that names an app has the app's group and the script's, each under its name. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:21]
+// LAST_UPDATED: [2026-12-11 Fri 23:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -38,20 +38,12 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,8 +62,6 @@ import com.mtwabpin.kolahal.terminal.MenuLayout
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.home.ShortcutIcon
 import com.mtwabpin.kolahal.ui.theme.Term
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /**
  * A long-press menu.
@@ -143,21 +133,18 @@ internal fun TermSheet(
  * last, in red. A screen reader hears each action's full words ([LogAction.label]).
  *
  * A tapped action slides the sheet down, as Back and a tap outside do, and runs once the sheet is
- * out of sight. So an action that leaves home (a page's window, Arrange widgets) opens after the
- * sheet has gone, instead of taking it away in the middle of its motion.
+ * out of sight ([SheetCloser]). So an action that leaves home (a page's window, Arrange widgets)
+ * opens after the sheet has gone, instead of taking it away in the middle of its motion.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
     // Each menu opens as a sheet of its own: one that an action puts in its place opens again.
     val sheet = key(menu) { rememberExpandedSheetState() }
-    val scope = rememberCoroutineScope()
     // The first tap wins: the sheet takes no other while it slides down.
-    var leaving by remember(menu) { mutableStateOf(false) }
-    // Whether the sheet's top is past the foot of its window: out of sight, while its motion still settles.
-    var outOfSight by remember(menu) { mutableStateOf(false) }
-    val top = Modifier.onGloballyPositioned { outOfSight = it.positionInRoot().y >= it.findRootCoordinates().size.height }
-    TermSheet(onDismiss, sheet) {
+    val closer = rememberSheetCloser(onDismiss, sheet)
+    val top = closer.top
+    TermSheet(closer::dismissRequest, sheet) {
         // The size follows the terminal's text size, like the icons.
         val menuStyle = MaterialTheme.typography.bodyLarge.copy(
             fontSize = (Term.fontSize + 2).sp,
@@ -209,17 +196,7 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 .padding(top = if (fromEnd) 0.dp else 8.dp, bottom = 8.dp)
         ) {
             if (!fromEnd) { title(); facts() }
-            val run = { action: LogAction ->
-                if (!leaving) {
-                    leaving = true
-                    scope.launch {
-                        launch { sheet.hide() }
-                        snapshotFlow { outOfSight || !sheet.isVisible }.first { it }
-                        onDismiss()
-                        action.run()
-                    }
-                }
-            }
+            val run = { action: LogAction -> closer.close { action.run() } }
             layout.groups.forEach { (group, actions) ->
                 // A group without a heading (a widget's menu) is its chips alone: the title above names the thing.
                 if (group.heading.isNotEmpty()) Text(
