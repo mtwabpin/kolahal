@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -242,7 +242,8 @@ internal fun TotpScreen(ui: TotpUi, actions: TotpActions, clock: () -> Long = Sy
             }
             TotpPhase.NoScreenLock -> NoScreenLockPage(actions)
             is TotpPhase.Locked -> LockedPage(phase, actions)
-            TotpPhase.Open -> OpenPages(ui, actions, clock)
+            // A lock takes the list, its codes and an open Add sheet away at once: they don't fade out.
+            TotpPhase.Open -> if (ui.phase == TotpPhase.Open) OpenPages(ui, actions, clock)
         }
     }
 }

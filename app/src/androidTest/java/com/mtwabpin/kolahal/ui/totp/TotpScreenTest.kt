@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 12:44]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpListStyle
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.withAnimations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -251,6 +252,35 @@ class TotpScreenTest {
         // The sheet stays, with what was typed.
         assertTrue(shown("totp-add-secret"))
         compose.runOnIdle { assertEquals(listOf(github, mastodon, bank), ui.accounts) }
+    }
+
+    /**
+     * A lock, with animations on, takes the list, its codes and the Add sheet with a typed key away in
+     * its first frames: only the locked page shows, fading in.
+     */
+    @Test
+    fun aLockTakesTheCodesAndTheAddSheetAwayAtOnce() = withAnimations {
+        show(TotpListStyle.ROWS)
+        compose.onNodeWithTag("totp-add").performClick()
+        compose.waitFor("the sheet opens") { shown("totp-add-secret") }
+        compose.onNodeWithTag("totp-add-secret").performTextInput("JBSWY3DPEHPK3PXP")
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        try {
+            ui.accounts = null
+            ui.phase = TotpPhase.Locked()
+            // A few frames in: the fade lasts far longer.
+            compose.mainClock.advanceTimeBy(64)
+            assertTrue("the locked page is there", shown("totp-unlock"))
+            assertTrue("the list is gone", !shown("totp-list"))
+            assertTrue("the Add sheet is gone", !shown("totp-add-secret"))
+            for (a in listOf(github, mastodon, bank)) {
+                assertTrue("${a.id}'s code is gone", !shown("totp-code-${a.id}") && gone(code(a)))
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     /** Long-press: Rename, Move up (off for the first), Move down, and Remove with Undo. */
