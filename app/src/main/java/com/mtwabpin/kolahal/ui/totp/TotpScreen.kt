@@ -575,14 +575,13 @@ private fun AccountItem(
         label = "totp-urgent",
     )
     val hidden = hideCodes && !TotpText.revealed(revealedUntil, now)
-    val shownCode = if (hidden) TotpText.dots(account.digits) else TotpText.spaced(code)
+    val shownCode = ShownCode(hidden, TotpText.spaced(code), TotpText.dots(account.digits))
     // Read only where it is drawn, so its frames redraw the ring or bar and nothing else.
     val fraction by animateFloatAsState(TotpText.leftFraction(now, account.period), tick(), label = "totp-left")
-    val codeColor = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color
     val title = TotpText.title(account)
     val subtitle = TotpText.subtitle(account)
     Box(modifier) {
-        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, codeColor, color, { fraction }, { onTap(code) }, { menu = true })
+        if (style == TotpListStyle.CARDS) CodeCard(account, title, subtitle, shownCode, color, { fraction }, { onTap(code) }, { menu = true })
         else SegmentedListItem(
             onClick = { onTap(code) },
             onLongClick = { menu = true },
@@ -594,13 +593,7 @@ private fun AccountItem(
             },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        shownCode,
-                        style = codeStyle(MaterialTheme.typography.titleLarge),
-                        color = codeColor,
-                        maxLines = 1,
-                        modifier = Modifier.testTag("totp-code-${account.id}"),
-                    )
+                    CodeText(shownCode, color, codeStyle(MaterialTheme.typography.titleLarge), "totp-code-${account.id}")
                     Spacer(Modifier.width(12.dp))
                     CountdownRing({ fraction }, color, Modifier.testTag("totp-ring-${account.id}"))
                 }
@@ -622,7 +615,7 @@ private fun AccountItem(
 }
 
 /**
- * The cards style: the names, a bigger code (or its dots, in [codeColor]), and a thin bar along the
+ * The cards style: the names, a bigger code (or its dots, [ShownCode]), and a thin bar along the
  * bottom for the time left, in [color].
  */
 @Composable
@@ -630,8 +623,7 @@ private fun CodeCard(
     account: TotpAccount,
     title: String,
     subtitle: String,
-    shownCode: String,
-    codeColor: Color,
+    shownCode: ShownCode,
     color: Color,
     fraction: () -> Float,
     onTap: () -> Unit,
@@ -659,14 +651,12 @@ private fun CodeCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
+            CodeText(
                 shownCode,
-                style = codeStyle(MaterialTheme.typography.displaySmall),
-                color = codeColor,
-                maxLines = 1,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .testTag("totp-code-${account.id}"),
+                color,
+                codeStyle(MaterialTheme.typography.displaySmall),
+                "totp-code-${account.id}",
+                Modifier.padding(top = 8.dp),
             )
         }
         Box(
@@ -675,6 +665,32 @@ private fun CodeCard(
                 .height(3.dp)
                 .drawBehind { drawRect(color, size = size.copy(width = size.width * fraction())) }
                 .testTag("totp-bar-${account.id}"),
+        )
+    }
+}
+
+/** An account's [code] as shown, or its [dots] while it is [hidden] (Hide codes). */
+private class ShownCode(val hidden: Boolean, val code: String, val dots: String)
+
+/**
+ * The code in [color], or its dots, dimmer: a tap that shows a hidden code, and its period ending, cross-fade
+ * the two. A new code at the end of a period shows at once. [tag] is the words' test tag.
+ */
+@Composable
+private fun CodeText(shown: ShownCode, color: Color, style: TextStyle, tag: String, modifier: Modifier = Modifier) {
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    AnimatedContent(
+        targetState = shown.hidden,
+        transitionSpec = { (fadeIn(fade) togetherWith fadeOut(fade)).using(null) },
+        label = "totp-hidden",
+        modifier = modifier,
+    ) { hidden ->
+        Text(
+            if (hidden) shown.dots else shown.code,
+            style = style,
+            color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else color,
+            maxLines = 1,
+            modifier = Modifier.testTag(tag),
         )
     }
 }
