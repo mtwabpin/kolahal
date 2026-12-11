@@ -282,7 +282,7 @@ class SystemCommands(
      * `gui <name>` opens one of [GuiScreens], in either home style. `gui` alone lists them, a tap on
      * one opens it.
      * - A screen only `gui` opens (`notes`, `todo`, `usage`) opens here, in its window of its own;
-     *   `config` opens as a page of home.
+     *   `config` opens as a page of the pages' window.
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.

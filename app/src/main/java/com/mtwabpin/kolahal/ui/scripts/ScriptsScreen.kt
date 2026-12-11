@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:09]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -320,7 +320,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     // The script and the secret that Add key sets.
     var addingKey by remember { mutableStateOf<Pair<Long, String>?>(null) }
     // The filter chips that are on (ScriptFilters ids), the sort and the search. They survive rotation,
-    // and another screen in front (MainActivity's saveable state holder). Going home resets them.
+    // and another page in front (the pages' window's saveable state holder), until the page leaves the stack.
     var filters by rememberSaveable { mutableStateOf(listOf<String>()) }
     var sortName by rememberSaveable { mutableStateOf(ScriptSort.NAME.name) }
     var query by rememberSaveable { mutableStateOf("") }

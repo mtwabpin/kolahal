@@ -543,7 +543,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /**
      * Opens [script] in the script editor, a window of its own for each script, at [line] when given
-     * (an error's): MainActivity opens it ([UiEvent.OpenScriptEditor]). Home stays as it is.
+     * (an error's): the window in front opens it ([UiEvent.OpenScriptEditor]). Home stays as it is.
      */
     fun openEditorAt(script: Script, line: Int?) {
         _events.tryEmit(UiEvent.OpenScriptEditor(script.id, line))
@@ -1734,7 +1734,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Opens Arrange widgets now, with no turn of home first: home's pager, at the end of its turn ([arrangeTurns]). */
     fun openArrangeNow() = navigation.openScreen(Screen.WIDGETS)
 
-    /** `gui notes`, `gui todo`, `gui usage`, `gui feeds`: MainActivity opens the window ([UiEvent.OpenWindow]). */
+    /** `gui notes`, `gui todo`, `gui usage`, `gui feeds`: the window in front opens it ([UiEvent.OpenWindow]). */
     override fun openWindow(window: GuiWindow) {
         _events.tryEmit(UiEvent.OpenWindow(window))
     }

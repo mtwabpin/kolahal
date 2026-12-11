@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:20]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -91,7 +91,7 @@ internal fun pageWay(move: ScreenMove): PageWay = when (move) {
 }
 
 /**
- * A screen over home ([screen], never home itself), and the transition from the one before it
+ * A page of the pages' window ([screen], never home's own), and the transition from the one before it
  * ([PageMotion]). [move] says how the screen last changed: it is read as the transition starts.
  * [content] draws a screen. It is called for each screen on its own, so the screen going out goes
  * on drawing itself until it is gone.

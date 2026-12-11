@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 20:34]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -206,7 +206,8 @@ internal fun HostedWidget(
         val hosted = remember { arrayOfNulls<View>(1) }
         AndroidView(
             factory = { ctx ->
-                // Home is rebuilt after Settings or the Widgets page, but the widget's view is reused.
+                // Built again in the same window (after Arrange widgets), the page reuses the widget's view; another
+                // window, or a configuration change, gets a view of its own (WidgetHost.view).
                 widgets.view(ctx, id, info).apply {
                     (this as? KolahalWidgetView)?.onLongPress = { longPress() }
                     // Hidden until its first layout says it is in the window.

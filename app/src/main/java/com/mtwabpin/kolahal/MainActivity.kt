@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         (application as? LauncherApp)?.homeShown()
         WidgetHost.get(this).startListening()
         DeviceStatus.get(this).watchBattery(true)
-        // Show the current time from the first frame back. Home is built again after Settings and similar screens.
+        // Show the current time from the first frame back.
         HomeClock.acquire(this)
         // A window of its own (Notes, the text editor) applies the kept theme when it shows. Settings
         // may be showing another one here before it is kept, so home applies that one again.

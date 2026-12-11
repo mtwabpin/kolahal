@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * About this service, waiting to be read: one at a time, over whatever screen is open
- * (MainActivity shows it). A command (`script on`, `script install`), a tap on a log line, or a
+ * (the window in front shows it: WindowQuestions). A command (`script on`, `script install`), a tap on a log line, or a
  * script's switch asks with [show]; the page's two buttons answer with [answer].
  */
 object ServiceAsks {

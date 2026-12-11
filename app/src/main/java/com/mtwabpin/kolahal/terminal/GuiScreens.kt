@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -14,9 +14,9 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  * - Opening one again brings its window to the front as it was left. There is one window for each.
  * - Back on its first page closes the window.
  *
- * Why not pages of home, as Settings is. Home ([com.mtwabpin.kolahal.MainActivity]) is one task that
- * is cleared on Home and kept out of Recents, so a page inside it is lost when you leave, and only one
- * page shows at a time. Settings, Plugins, Shaders and the other pages that change home stay in home.
+ * Why not pages of the pages' window ([com.mtwabpin.kolahal.ui.PagesActivity]), as Settings is. That
+ * window shows one page at a time behind one card in Recents: Settings, Plugins, Shaders and the other
+ * pages that change home. These screens are used beside home and beside each other, so each has a card.
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
@@ -29,9 +29,9 @@ enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
  *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
- * - `config` is a page of home, as Settings is ([screen]): every setting with its controls. Only
+ * - `config` is a page of the pages' window, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
- * - `alias` is a page of home too: your aliases, to add and edit. The plain word `alias` lists them
+ * - `alias` is a page of that window too: your aliases, to add and edit. The plain word `alias` lists them
  *   in the log.
  * - `settings`, `plugins`, `shaders`, `widgets`, `setup` and `tour` have a plain word that opens
  *   them too. `gui <name>` runs that word with no arguments, so both do the same thing; when the
@@ -47,7 +47,7 @@ object GuiScreens {
     /**
      * A screen that `gui [name]` opens, and [what] it is, in a few words, for the listing. [icon] is
      * its own picture beside its name in the suggestions, a drawable, so the screens are told apart
-     * at a glance. [window] is the window only `gui` opens, [screen] the page of home only `gui`
+     * at a glance. [window] is the window only `gui` opens, [screen] the page of the pages' window only `gui`
      * opens; both null when the plain command [name] opens it, and `gui` runs it. [aka]: other names that open the same screen (`2fa` for `totp`). They
      * are offered in completion; the listing and its error name only [name].
      */

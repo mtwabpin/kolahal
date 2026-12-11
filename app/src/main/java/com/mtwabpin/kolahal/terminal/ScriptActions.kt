@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -258,7 +258,7 @@ class ScriptActions(
 
     /**
      * The script, by its id, that waits for the "save as" picker. The window that opened the picker
-     * keeps it in its saved state, so it survives process death ([com.mtwabpin.kolahal.terminal.SharedTerminal]).
+     * keeps it in its saved state, so it survives process death ([com.mtwabpin.kolahal.ui.WindowAsks.start]).
      */
     var pendingExport: Long?
         get() = state.get<Long>(KEY_PENDING_EXPORT)

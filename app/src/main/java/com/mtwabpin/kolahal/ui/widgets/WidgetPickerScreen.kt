@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:44]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -269,7 +269,8 @@ private val kolahalGroup =
  *   further one is still there, the tap places the first one again: only that one is filled by
  *   the runs on the script's timer.
  * - Then the installed providers from every profile, grouped by app. Work and private apps get a
- *   badge. Each provider shows its preview and default size. Picking one starts the bind flow in MainActivity.
+ *   badge. Each provider shows its preview and default size. Picking one starts the bind flow in the pages' window
+ *   ([com.mtwabpin.kolahal.widgets.WidgetBinder]).
  */
 @Composable
 fun WidgetPickerScreen(vm: TerminalViewModel, onPick: (ProviderEntry) -> Unit) {
