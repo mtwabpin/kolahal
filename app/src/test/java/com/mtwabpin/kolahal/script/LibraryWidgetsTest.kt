@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:57]
+// LAST_UPDATED: [2026-12-11 Fri 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -102,7 +102,7 @@ class LibraryWidgetsTest {
     /** Screen time: today large, a bar a day for the days Android has data for, oldest first. */
     @Test
     fun screenTime() {
-        val tap = luaTable("args" to "today", "page" to "log", "label" to "Show today's apps")
+        val tap = luaTable("args" to "today", "page" to "plugin", "label" to "Show today's apps")
         val spec = fromLua(
             "screen-time.lua",
             luaTable(
@@ -122,7 +122,7 @@ class LibraryWidgetsTest {
         assertEquals("4h 12m", spec.value)
         assertEquals(listOf(252f, 190f, 300f, 252f), spec.points)
         assertEquals(
-            WidgetTap(args = "today", label = "Show today's apps", toLog = true),
+            WidgetTap(args = "today", label = "Show today's apps", toPage = true),
             spec.base.tap
         )
         // Under the daily limit, or with none, usage.today's color is nil: the card keeps its own.
@@ -166,7 +166,7 @@ class LibraryWidgetsTest {
                 "summary" to summary,
                 "color" to color,
                 "staleAfter" to 900.0,
-                "tap" to luaTable("args" to "today", "page" to "log", "label" to "Show today's apps"),
+                "tap" to luaTable("args" to "today", "page" to "plugin", "label" to "Show today's apps"),
             ),
         ) as WidgetSpec.Chart
 
@@ -238,7 +238,7 @@ class LibraryWidgetsTest {
     /** Screen time by month: the time a day large, a bar a month, the oldest first, the newest called "now". */
     @Test
     fun screenTimeMonths() {
-        val tap = luaTable("args" to "months", "page" to "log", "label" to "Show the months")
+        val tap = luaTable("args" to "months", "page" to "plugin", "label" to "Show the months")
         val spec = fromLua(
             "screen-time-months.lua",
             luaTable(
@@ -258,7 +258,7 @@ class LibraryWidgetsTest {
         assertEquals("≈1h 41m", spec.value)
         assertEquals(listOf(58f, 211f, 124f), spec.points)
         assertEquals(
-            WidgetTap(args = "months", label = "Show the months", toLog = true),
+            WidgetTap(args = "months", label = "Show the months", toPage = true),
             spec.base.tap
         )
     }
@@ -290,7 +290,7 @@ class LibraryWidgetsTest {
                 "summary" to "Tue 3h 20m, Wed 2h 30m, Today 3h 22m",
                 "goal" to goal,
                 "staleAfter" to 900.0,
-                "tap" to luaTable("args" to "today", "page" to "log", "label" to "Show today's apps"),
+                "tap" to luaTable("args" to "today", "page" to "plugin", "label" to "Show today's apps"),
             ),
         ) as WidgetSpec.Chart
         for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
@@ -328,7 +328,7 @@ class LibraryWidgetsTest {
                 "labels" to luaList("Sun", "Today"),
                 "summary" to summary,
                 "goal" to goal,
-                "tap" to luaTable("args" to "week", "page" to "log", "label" to "Show the week"),
+                "tap" to luaTable("args" to "days", "page" to "plugin", "label" to "Show 30 days"),
             ),
         ) as WidgetSpec.Chart
         val limited = card(40.0, "Limit 40 a day. Sun 12, Mon 30, Today 8", luaTable("value" to 40.0, "label" to "Limit"))
@@ -342,7 +342,7 @@ class LibraryWidgetsTest {
     /** Data this month: a bar toward the plan, red when the pace is over it; with no plan, or on Android 9, a number. */
     @Test
     fun dataMonth() {
-        val tap = luaTable("args" to "month", "page" to "log", "label" to "Show the month")
+        val tap = luaTable("args" to "month", "page" to "plugin", "label" to "Show the month")
         val bar = fromLua(
             "data-month.lua",
             luaTable(
@@ -501,11 +501,11 @@ class LibraryWidgetsTest {
                 "max" to max,
                 "labels" to luaList("Sun", "Today"),
                 "summary" to summary,
-                "tap" to luaTable("args" to "week", "page" to "log", "label" to "Show the week"),
+                "tap" to luaTable("args" to "days", "page" to "plugin", "label" to "Show 30 days"),
             ),
         )
 
-        val tap = WidgetTap(args = "week", label = "Show the week", toLog = true)
+        val tap = WidgetTap(args = "days", label = "Show 30 days", toPage = true)
         assertEquals(
             WidgetSpec.Chart(
                 WidgetBase(title = "Unlocks", tap = tap),
