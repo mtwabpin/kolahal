@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -65,6 +65,18 @@ class LabTest {
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))
+    }
+
+    /**
+     * A feature with a switch of its own on the Lab page has no row there, so no title of its own: its switch's are
+     * its setting's. The others have a row.
+     */
+    @Test
+    fun onlyAFeatureWithoutASwitchHasARow() {
+        assertEquals(setOf(Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES), Lab.switched)
+        for (feature in Lab.Feature.entries) assertEquals(feature.name, feature in Lab.switched, feature.row == null)
+        assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
+        assertEquals("Plugin pages", SettingTitles[Keys.LAB_PLUGIN_PAGES.key])
     }
 
     @Test

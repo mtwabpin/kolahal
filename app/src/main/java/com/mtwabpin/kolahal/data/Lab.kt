@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -17,22 +17,27 @@ import com.mtwabpin.kolahal.shader.Shaders
  * The one place that says whether a Lab feature is on: [has]. A new feature is one more [Feature].
  */
 object Lab {
+    /** A Lab feature's row on Settings' Lab page: what it is ([title]) and where to find it ([subtitle]). */
+    class Row(val title: String, val subtitle: String)
+
     /**
-     * A Lab feature: its row on Settings' Lab page ([title], [subtitle]), and the oldest Android it works on
-     * ([minSdk]). On an older one it doesn't show, even with Lab on.
+     * A Lab feature: its [row] on Settings' Lab page, none for one with a switch of its own there ([switched]), and the
+     * oldest Android it works on ([minSdk]). On an older one it doesn't show, even with Lab on. The title and help of
+     * a switch are its setting's ([Keys], [SettingTitles]).
      */
-    enum class Feature(val title: String, val subtitle: String, val minSdk: Int) {
+    enum class Feature(val row: Row?, val minSdk: Int) {
         /** A still picture of a scene: Make a picture in its details on the Shaders screen, `wallpaper picture <name>`. */
         PICTURE(
-            "Make a picture from a shader",
-            "Open a scene on the Shaders screen, then Make a picture: save it to the gallery or set it as your wallpaper",
+            Row(
+                "Make a picture from a shader",
+                "Open a scene on the Shaders screen, then Make a picture: save it to the gallery or set it as your wallpaper",
+            ),
             Shaders.MIN_SDK,
         ),
 
         /** The haptics test: a page, opened from Settings' Lab page, that plays each kind of touch feedback and copies a report. */
         HAPTICS(
-            "Haptics test",
-            "Play each kind of vibration, mark what you feel, and copy a report",
+            Row("Haptics test", "Play each kind of vibration, mark what you feel, and copy a report"),
             Build.VERSION_CODES.P,
         ),
 
@@ -40,21 +45,13 @@ object Lab {
          * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
          * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row ([switched]).
          */
-        QUICK_MENU(
-            "Quick menu",
-            "A button on home that opens a ring of screens, commands, aliases and plugins",
-            Build.VERSION_CODES.P,
-        ),
+        QUICK_MENU(null, Build.VERSION_CODES.P),
 
         /**
          * Plugin pages: `page.show` opens a page of cards and buttons in the pages window, from a run the person
          * started. Its switch ([Keys.LAB_PLUGIN_PAGES]) is on the Lab page, in place of a row ([switched]).
          */
-        PLUGIN_PAGES(
-            "Plugin pages",
-            "Plugins can open a page of cards and buttons from 'gui <name>' or their widget",
-            Build.VERSION_CODES.P,
-        ),
+        PLUGIN_PAGES(null, Build.VERSION_CODES.P),
     }
 
     /** Whether Lab is on in [config]. */
@@ -67,7 +64,7 @@ object Lab {
     fun has(on: Boolean, feature: Feature, sdk: Int): Boolean = on && sdk >= feature.minSdk
 
     /** The features turned on and off by a switch of their own on the Lab page, which have no row of their own there. */
-    val switched: Set<Feature> = setOf(Feature.QUICK_MENU, Feature.PLUGIN_PAGES)
+    val switched: Set<Feature> = Feature.entries.filter { it.row == null }.toSet()
 
     /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
     fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]

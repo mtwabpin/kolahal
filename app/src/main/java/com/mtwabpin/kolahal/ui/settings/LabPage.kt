@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -33,12 +33,11 @@ internal fun LazyListScope.labIntro() {
     }
 }
 
-/** The icon of a Lab feature's row. */
-private fun icon(feature: Lab.Feature): Int = when (feature) {
+/** The icon of a Lab feature's row; a feature with no row ([Lab.Feature.row]) has none. */
+private fun icon(feature: Lab.Feature): Int? = when (feature) {
     Lab.Feature.PICTURE -> R.drawable.ic_image
     Lab.Feature.HAPTICS -> R.drawable.ic_touch
-    Lab.Feature.QUICK_MENU -> R.drawable.ic_apps
-    Lab.Feature.PLUGIN_PAGES -> R.drawable.ic_apps
+    Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES -> null
 }
 
 /**
@@ -47,11 +46,14 @@ private fun icon(feature: Lab.Feature): Int = when (feature) {
  */
 internal fun LazyListScope.labFeatures(on: Boolean, onOpen: (Lab.Feature) -> Unit) {
     // A feature with a switch of its own has that switch on this page, above, and no row here.
-    val features = Lab.features(on, Build.VERSION.SDK_INT).filter { it !in Lab.switched }
-    if (features.isEmpty()) return
+    val rows = Lab.features(on, Build.VERSION.SDK_INT).mapNotNull { f ->
+        val row = f.row ?: return@mapNotNull null
+        Action(icon(f) ?: return@mapNotNull null, row.title, row.subtitle, chevron = true) { onOpen(f) }
+    }
+    if (rows.isEmpty()) return
     item(key = "h:lab-features") { GroupHeader("Features") }
     item(key = "lab-features") {
-        ActionGroup(features.map { f -> Action(icon(f), f.title, f.subtitle, chevron = true) { onOpen(f) } })
+        ActionGroup(rows)
         Spacer(Modifier.height(8.dp))
     }
 }
