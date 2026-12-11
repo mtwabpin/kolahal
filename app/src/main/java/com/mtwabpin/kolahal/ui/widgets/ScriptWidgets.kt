@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -188,6 +188,9 @@ internal enum class CardNote {
     /** The card's script is switched off. */
     OFF,
 
+    /** The script is on, and its widget is switched off ([com.mtwabpin.kolahal.script.PluginParts]). */
+    WIDGET_OFF,
+
     /** The script's code has no `@widget` line any more, so `widget.show` stores nothing. */
     NO_WIDGET,
 }
@@ -198,6 +201,7 @@ internal enum class CardNote {
  *   the card says nothing about its script.
  * - A null [script] means that no script has the name.
  * - A script without its `@widget` line can't fill a widget.
+ * - A script whose widget you switched off ([com.mtwabpin.kolahal.script.PluginParts]) leaves its cards placed, saying so.
  * Such a card asks for no runs: they would do nothing. A tap on it leads to where it is put right ([noteTap]).
  */
 internal fun scriptNote(read: Boolean, script: WidgetScript?): CardNote? = when {
@@ -205,6 +209,7 @@ internal fun scriptNote(read: Boolean, script: WidgetScript?): CardNote? = when 
     script == null -> CardNote.REMOVED
     !script.enabled -> CardNote.OFF
     script.widget == null -> CardNote.NO_WIDGET
+    !script.widgetOn -> CardNote.WIDGET_OFF
     else -> null
 }
 
@@ -999,6 +1004,7 @@ private fun CardBody(
         CardNote.UNAVAILABLE -> NoteLine(WidgetWords.UNAVAILABLE, small)
         CardNote.REMOVED -> NoteLine(WidgetWords.REMOVED, small)
         CardNote.OFF -> NoteLine(WidgetWords.OFF, small)
+        CardNote.WIDGET_OFF -> NoteLine(WidgetWords.WIDGET_OFF, small)
         CardNote.NO_WIDGET -> NoteLine(WidgetWords.NO_WIDGET, small)
         null -> if (spec != null) KindBody(spec, box, onTap, stamp)
 
@@ -1040,8 +1046,8 @@ private val NO_TAP = WidgetTap()
  * A tap on a card whose script can't fill it ([note], from [scriptNote]). A refresh would do nothing there.
  * - The script is gone: nothing fills the card again. As for a widget that is unavailable, a tap
  *   opens the screen where the widget is removed.
- * - The script is off, or has no `@widget` line: a tap opens the Scripts screen, where it is
- *   switched on or edited.
+ * - The script or its widget is off, or it has no `@widget` line: a tap opens the Scripts screen,
+ *   where it is switched on or edited.
  */
 private fun noteTap(note: CardNote, actions: WidgetCardActions): () -> Unit =
     if (note == CardNote.REMOVED) {
@@ -1334,6 +1340,7 @@ private fun ScriptWidget(
             note == CardNote.UNAVAILABLE -> "$title: ${WidgetWords.UNAVAILABLE}"
             note == CardNote.REMOVED -> "$title: ${WidgetWords.REMOVED}"
             note == CardNote.OFF -> "$title: ${WidgetWords.OFF}"
+            note == CardNote.WIDGET_OFF -> "$title: ${WidgetWords.WIDGET_OFF}"
             note == CardNote.NO_WIDGET -> "$title: ${WidgetWords.NO_WIDGET}"
             else -> title
         }

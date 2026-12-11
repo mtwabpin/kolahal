@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -68,6 +68,7 @@ object ScriptMeta {
         val service by lazy { service(code) }
         val setsStatus by lazy { setsStatus(code) }
         val postsNotifications by lazy { postsNotifications(code) }
+        val hasPage by lazy { hasPage(code) }
 
         /** The command line's usage for a script called [name] ([usage]). */
         fun usage(name: String): String? = usage(code, name)
@@ -470,6 +471,11 @@ object ScriptMeta {
      * page: "" for none. Null without the line. The first such line counts.
      */
     fun page(code: String): String? = pageLine.find(code)?.groupValues?.get(2)?.trim()
+
+    private val pageShowRef = Regex("""(?<![.:\w])page\.show\b""")
+
+    /** Whether the script has a page: a `@page` line ([page]), or a call of `page.show`. */
+    fun hasPage(code: String): Boolean = page(code) != null || pageShowRef.containsMatchIn(code)
 
     private val givesLine = Regex("""^\s*(--|//)\s*@gives\b(.*)$""", RegexOption.MULTILINE)
 

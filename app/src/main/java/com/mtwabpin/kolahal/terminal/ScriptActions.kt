@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFiles
@@ -164,6 +165,15 @@ class ScriptActions(
     fun setScriptNotify(s: Script, on: Boolean) {
         change { scripts.setNotify(s.id, on) }
         if (on) host.emit(UiEvent.RequestNotificationPermission)
+    }
+
+    /**
+     * Switches the widget or the page of [s] ([PluginParts.WIDGET], [PluginParts.PAGE]). Its widgets,
+     * switched on again, run once to fill their cards.
+     */
+    fun setScriptPart(s: Script, key: String, on: Boolean) = change {
+        scripts.setPart(s.id, key, on)
+        if (on && key == PluginParts.WIDGET) accessAllowed(context, s.name)
     }
 
     fun setScriptInterval(s: Script, minutes: Int) = change { changes.interval(s, minutes) }

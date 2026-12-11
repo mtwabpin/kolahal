@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -363,7 +363,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * The scripts as the widget screens see them ([WidgetScript]), by name. Null until the scripts
      * are read: an empty [scriptList] alone does not say whether there are no scripts.
      * - It follows [scriptList], and is made off the main thread.
-     * - It changes only with a script's title, switch, `@widget` line or `@option` lines. [scriptList]
+     * - It changes only with a script's title, switches, `@widget` line or `@option` lines. [scriptList]
      *   changes at every run, and this does not: a card or a picker row is not drawn again then.
      */
     val widgetScripts: StateFlow<Map<String, WidgetScript>?> = combine(
@@ -1497,7 +1497,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestCalendar() = requestCalendarPermission()
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
-            override fun openPluginPage(script: String, args: String) = pluginPages.loading(script, args)
+            // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
+            override fun openPluginPage(script: String, args: String) {
+                if (widgetScripts.value?.get(script)?.pageOn != false) pluginPages.loading(script, args)
+            }
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)

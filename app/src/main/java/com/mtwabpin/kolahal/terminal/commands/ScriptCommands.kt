@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.script.LineDiff
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFolder
@@ -266,6 +267,21 @@ class ScriptCommands(
                 scripts.setNotify(s.id, on)
                 info("${s.name}: notifications ${if (on) "on" else "off"}", scriptCtx(s))
                 if (on && !Notifier.canPost(context)) ui.requestNotificationPermission()
+            }
+
+            // Its widget or its page, as the switches on its sheet ([PluginParts]).
+            "widget", "page" -> withScript(target) { s ->
+                val on = when (args.getOrNull(2)) {
+                    "on" -> true
+                    "off" -> false
+                    else -> return error("Usage: plugin $sub <name> on|off")
+                }
+                if (sub == "widget" && !PluginParts.hasWidget(s.code)) return error("${s.name} has no widget\nIts code has no @widget line")
+                if (sub == "page" && !PluginParts.hasPage(s.code)) return error("${s.name} has no page\nIts code has no @page line and never calls page.show")
+                scripts.setPart(s.id, PluginParts.key(sub) ?: return, on)
+                // Its widgets, on again, run once to fill their cards.
+                if (on && sub == "widget") ScriptActions.accessAllowed(context, s.name)
+                info("${s.name}: $sub ${if (on) "on" else "off"}", scriptCtx(s))
             }
 
             "on", "off", "enable", "disable" -> withScript(target) { s ->
@@ -1028,6 +1044,8 @@ class ScriptCommands(
             "every",
             "at",
             "notify",
+            "widget",
+            "page",
             "on",
             "off",
             "get",

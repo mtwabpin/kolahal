@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -17,7 +17,7 @@ class PluginCommandTest {
     private fun spec(name: String) = CommandCatalog.COMMANDS.single { it.name == name }
 
     private val subcommands = listOf(
-        "ls", "lib", "install", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "on", "off",
+        "ls", "lib", "install", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "widget", "page", "on", "off",
         "access", "allow", "deny", "pin", "unpin", "secret", "set", "triggers", "mv", "rm", "cat", "diff", "dir", "export", "import",
     )
 

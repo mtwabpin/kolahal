@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -439,7 +439,7 @@ class Completer(private val context: Context, private val data: Data) {
      *   on/off or one of a few choices;
      * - `script` 1 (the subcommands, not `allow`, `export`, `import`); 2, the script names, for every
      *   subcommand that takes one but `allow`, `install` the library's; `script source` 2 (`add|rm`);
-     *   `script every <name>` 3, `script notify <name>` 3, `script set <name>` 3 (its options) and 4 (an
+     *   `script every <name>` 3, `script notify|widget|page <name>` 3, `script set <name>` 3 (its options) and 4 (an
      *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
      * - `shader` 1 (the subcommands but `reset`, and the shaders), 2 after `use`, `set`, `follow`, `words`,
      *   `check`, `edit`;
@@ -601,7 +601,7 @@ class Completer(private val context: Context, private val data: Data) {
             }
 
             parts.size == 4 && sub == "every" -> FixedList(INTERVALS)
-            parts.size == 4 && sub == "notify" -> FixedList(listOf("on", "off"))
+            parts.size == 4 && (sub == "notify" || sub == "widget" || sub == "page") -> FixedList(listOf("on", "off"))
             parts.size == 4 && sub == "set" -> of(parts[2])?.let { s -> FixedList(wordsOf(s).options.map { it.name }) }
             // An option with choices takes only those; one without takes any text, and an icon any icon's name.
             parts.size == 5 && sub == "set" -> of(parts[2])?.let { wordsOf(it).options }?.firstOrNull { it.name == parts[3] }
@@ -1084,7 +1084,7 @@ class Completer(private val context: Context, private val data: Data) {
                         }
                     } else if (parts.size == 4 && sub == "every") {
                         words(INTERVALS)
-                    } else if (parts.size == 4 && sub == "notify") {
+                    } else if (parts.size == 4 && (sub == "notify" || sub == "widget" || sub == "page")) {
                         words(listOf("on", "off"))
                     } else if (parts.size == 4 && sub == "set") {
                         // The script's @option names. The next word gets the option's choices.

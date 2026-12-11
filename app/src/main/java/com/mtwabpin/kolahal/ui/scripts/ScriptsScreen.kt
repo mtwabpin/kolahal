@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -235,6 +235,10 @@ internal class ScriptCode(code: String, name: String) {
     val secrets = p.secrets
     val notifies = p.postsNotifications
 
+    /** It has a widget, or a page: its sheet has their switches ([com.mtwabpin.kolahal.script.PluginParts]). */
+    val hasWidget = p.widget != null
+    val hasPage = p.hasPage
+
     /** Whether it uses the internet and a status line ([ScriptAccess.base]). */
     val base = ScriptAccess.base(code).toSet()
 
@@ -268,6 +272,8 @@ internal class ScriptInfo(val script: Script, private val code: ScriptCode) {
     val timed = script.intervalMin > 0 || script.atTimes.isNotEmpty()
     val secrets = code.secrets
     val notifies = code.notifies
+    val hasWidget = code.hasWidget
+    val hasPage = code.hasPage
     val grants = script.grants
     val accessItems = code.accessItems
 

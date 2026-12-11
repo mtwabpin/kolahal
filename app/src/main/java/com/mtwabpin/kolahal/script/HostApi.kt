@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1012,8 +1012,9 @@ class HostApi(
      * - It is for a run you started, as [screenOpen] is: not a timer, an event or a refresh, and not
      *   a run another plugin started with launcher.run.
      * - The page is checked either way, so a mistake shows. It returns false, and opens nothing,
-     *   where no page can open ([pages]): Lab's plugin pages are off, the command was typed in the
-     *   TTY style, or the code is not a saved plugin's. The plugin then writes to the log instead.
+     *   where no page can open ([pages]): Lab's plugin pages are off, its page is switched off
+     *   ([PluginParts]), the command was typed in the TTY style, or the code is not a saved plugin's.
+     *   The plugin then writes to the log instead.
      */
     fun pageShow(desc: Map<*, *>?): Boolean {
         live()

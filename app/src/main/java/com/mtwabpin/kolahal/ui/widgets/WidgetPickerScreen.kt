@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:01]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -171,13 +171,14 @@ internal class PickerScriptRow(
 
 /**
  * The widgets your scripts have, by title: one for each script that is on and has a `@widget` line.
- * A switched-off script offers none: its card would never fill.
+ * A switched-off script offers none: its card would never fill. Nor does one whose widget you switched
+ * off on its sheet ([WidgetScript.widgetOn]).
  *
  * [scripts] are the scripts as the view model has read them ([WidgetScript]). No code is read here,
  * so this is cheap enough for the main thread.
  */
 internal fun pickerScriptRows(scripts: Collection<WidgetScript>): List<PickerScriptRow> =
-    scripts.filter { it.enabled }.mapNotNull { s ->
+    scripts.filter { it.enabled && it.widgetOn }.mapNotNull { s ->
         val title = s.title ?: s.name
         s.widget?.let { w ->
             PickerScriptRow(

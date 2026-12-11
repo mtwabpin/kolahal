@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -80,6 +80,8 @@ class ScriptFolder(private val context: Context) {
                     "at" to it.atTimes,
                     "notify" to it.notify,
                     "enabled" to it.enabled,
+                    "widget" to it.widgetOn,
+                    "page" to it.pageOn,
                 )
             } + others,
         )

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -222,7 +222,9 @@ internal object ScriptRun {
         val formRun = script != null && inputData.getBoolean(ScriptWorker.KEY_FORM, false)
         host.formRun = formRun
         val pageRun = script != null && inputData.getBoolean(ScriptWorker.KEY_PAGE, false)
-        host.pages = pageRun
+        // With its page switched off ([PluginParts]), page.show returns false and the plugin writes to the log.
+        // The run still ends as one that could open its page, so a page left loading closes.
+        host.pages = pageRun && script?.pageOn == true
         val engine = ScriptEngine.forLang(lang)
         val started = System.currentTimeMillis()
         val errorCtx = LogContext(

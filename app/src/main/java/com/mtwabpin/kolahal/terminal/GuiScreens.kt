@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -109,8 +109,9 @@ object GuiScreens {
 
     /**
      * The plugins whose page `gui <name>` opens while Lab's plugin pages are on: each with an `@page`
-     * line, and a name that no entry of [offered] has, as a built-in screen wins.
+     * line, its page switched on ([Script.pageOn]), and a name that no entry of [offered] has, as a
+     * built-in screen wins.
      */
     fun pagePlugins(scripts: List<Script>, offered: List<Entry>): List<Script> =
-        scripts.filter { s -> ScriptMeta.page(s.code) != null && offered.none { s.name.lowercase() in it.names } }
+        scripts.filter { s -> s.pageOn && ScriptMeta.page(s.code) != null && offered.none { s.name.lowercase() in it.names } }
 }

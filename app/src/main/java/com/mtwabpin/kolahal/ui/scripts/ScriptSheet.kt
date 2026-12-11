@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -63,7 +63,9 @@ import com.mtwabpin.kolahal.apps.AppNames
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -138,7 +140,8 @@ internal fun PrivateOnlineWarning(items: List<String>, modifier: Modifier = Modi
 internal const val PRIVATE_ONLINE_TAG = "private-online"
 
 /**
- * The sheet for one script: run, edit, export, on/off, notifications, timers, library and delete.
+ * The sheet for one script: run, edit, export, on/off, its widget and page, notifications, timers,
+ * library and delete.
  * A command, or a script with `@on` or `@at`, also has Run with… ([RunWithDialog]): arguments, or an
  * event to simulate.
  * Its name and facts are at the top; Run, Run with…, Edit and Export are pinned at its foot ([GuiSheet]'s foot).
@@ -219,6 +222,8 @@ internal fun ScriptSheet(
         }
     }
     val grants = info.grants
+    val configVersion by vm.config.version.collectAsStateWithLifecycle()
+    val pagesOn = remember(configVersion) { Lab.pluginPages(vm.config) }
     var renaming by remember(s.id) { mutableStateOf(false) }
     val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
     var runWithOpen by remember(s.id) { mutableStateOf(false) }
@@ -284,6 +289,17 @@ internal fun ScriptSheet(
             },
             s.enabled,
         ) { onEnabled(it) }
+        // Its widget and its page, each on unless switched off ([PluginParts]). The page's only while Lab's plugin pages are on.
+        if (info.hasWidget) SwitchRow(
+            "Widget",
+            PluginParts.WIDGET_HELP,
+            s.widgetOn,
+        ) { vm.scriptActions.setScriptPart(s, PluginParts.WIDGET, it) }
+        if (info.hasPage && pagesOn) SwitchRow(
+            "Page",
+            PluginParts.pageHelp(s.name),
+            s.pageOn,
+        ) { vm.scriptActions.setScriptPart(s, PluginParts.PAGE, it) }
 
         // What the script may use, in this order:
         // - internet and the pinned header;

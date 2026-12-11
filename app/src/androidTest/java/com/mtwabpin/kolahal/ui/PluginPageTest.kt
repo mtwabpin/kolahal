@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
@@ -166,6 +167,39 @@ class PluginPageTest {
                     StyledText.plain(it.text).contains("page.show only opens when you start the plugin")
                 }
             }
+            stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
+        }
+    }
+
+    /**
+     * With its page switched off on its sheet ([PluginParts]), `gui <plugin>` has no such screen, and
+     * a run that could open the page gets false from page.show, so the plugin writes to the log.
+     */
+    @Test
+    fun aPageSwitchedOffDoesNotOpen() {
+        val s = script(
+            "ppoff",
+            "-- @command\n-- @page\nif not page.show{ title = 'Off', cards = { { kind = 'stat', value = 1 } } } then log('ppoff: no page') end",
+        )
+        scripts.setPart(s.id, PluginParts.PAGE, false)
+        val logs = LogRepository.get(context)
+        fun logged(text: String) = logs.recent(50, afterId = logLines.start).any { StyledText.plain(it.text).contains(text) }
+        home { vm ->
+            vm.runCommand("gui ppoff")
+            waitUntil("gui says there is no such screen") { logged("No GUI screen called ppoff") }
+
+            // As `gui` or a widget's tap starts it: a run you started, that may open its page.
+            runBlocking {
+                ScriptRun.run(
+                    context,
+                    workDataOf(
+                        ScriptWorker.KEY_SCRIPT_ID to s.id,
+                        ScriptWorker.KEY_INTERACTIVE to true,
+                        ScriptWorker.KEY_PAGE to true,
+                    )
+                )
+            }
+            waitUntil("the plugin writes to the log") { logged("ppoff: no page") }
             stays("no page opens") { vm.page.value == null && vm.pluginPage.value == null }
         }
     }

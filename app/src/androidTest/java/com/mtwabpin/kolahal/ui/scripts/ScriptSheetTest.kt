@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -40,9 +42,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.apps.AppNames
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -223,6 +228,72 @@ class ScriptSheetTest {
         compose.waitFor("notifications on") { script().notify }
         compose.onNodeWithText("Runs on unlock").performScrollTo().performClick()
         compose.waitFor("unlock off") { !script().grants.allows("unlock") }
+    }
+
+    /**
+     * A plugin with a widget and a page has a switch for each under Enabled ([PluginParts]): the
+     * page's only while Lab's plugin pages are on. Each switches its part off and on again.
+     */
+    @Test
+    fun theWidgetAndPageSwitchesTurnThemOffAndOn() {
+        val config = Config.get(app)
+        config.set(Keys.LAB_ON, "on")
+        config.set(Keys.LAB_PLUGIN_PAGES, "on")
+        try {
+            create("-- @widget stat\n-- @page\nwidget.show{ value = 1 }\npage.show{ title = 'Sheet' }")
+            openSheet()
+            val widget = PluginParts.WIDGET_HELP
+            val page = PluginParts.pageHelp("sstest")
+            compose.onNodeWithText(widget).assertExists()
+            compose.onNodeWithText(page).assertExists()
+            shot()
+
+            compose.onNodeWithText(widget).performScrollTo().performClick()
+            compose.waitFor("widget off") { !script().widgetOn }
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.waitFor("page off") { !script().pageOn }
+            assertTrue("the plugin stays on", script().enabled)
+            compose.onNodeWithText(widget).performScrollTo().performClick()
+            compose.waitFor("widget on") { script().widgetOn }
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.waitFor("page on") { script().pageOn }
+            assertEquals("on leaves nothing stored", emptySet<String>(), script().access.keys intersect PluginParts.KEYS)
+
+            // With Lab's plugin pages off, the Page switch goes; the Widget switch stays.
+            config.set(Keys.LAB_PLUGIN_PAGES, "off")
+            compose.waitFor("the Page switch goes") { compose.onAllNodesWithText(page).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText(widget).assertExists()
+        } finally {
+            config.reset(Keys.LAB_PLUGIN_PAGES)
+            config.reset(Keys.LAB_ON)
+        }
+    }
+
+    /** A plugin with neither a widget nor a page has neither switch. */
+    @Test
+    fun aPluginWithoutThemHasNoSwitches() {
+        val config = Config.get(app)
+        config.set(Keys.LAB_ON, "on")
+        config.set(Keys.LAB_PLUGIN_PAGES, "on")
+        try {
+            create("local x = 1")
+            openSheet()
+            compose.onNodeWithText(PluginParts.WIDGET_HELP).assertDoesNotExist()
+            compose.onNodeWithText(PluginParts.pageHelp("sstest")).assertDoesNotExist()
+        } finally {
+            config.reset(Keys.LAB_PLUGIN_PAGES)
+            config.reset(Keys.LAB_ON)
+        }
+    }
+
+    /** A picture of the open sheet, for a look by hand: in the app's external files, under sheet-shots. */
+    private fun shot() {
+        compose.waitForIdle()
+        val out = app.getExternalFilesDir("sheet-shots") ?: return
+        val sheet = compose.onNode(isDialog() and hasAnyDescendant(hasText(PluginParts.WIDGET_HELP)))
+        java.io.File(out, "plugin-switches.png").outputStream().use {
+            sheet.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 
     /**

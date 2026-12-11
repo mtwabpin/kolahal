@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 15:26]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,6 +34,14 @@ class ScriptNotesTest {
             CardNote.OFF,
             scriptNote(read = true, script = weather.copy(enabled = false, widget = null))
         )
+    }
+
+    /** A widget switched off on its plugin's sheet stays placed and says so; the plugin being off is said first. */
+    @Test
+    fun aWidgetSwitchedOffSaysSo() {
+        assertEquals(CardNote.WIDGET_OFF, scriptNote(read = true, script = weather.copy(widgetOn = false)))
+        assertEquals(CardNote.OFF, scriptNote(read = true, script = weather.copy(enabled = false, widgetOn = false)))
+        assertEquals(CardNote.NO_WIDGET, scriptNote(read = true, script = weather.copy(widget = null, widgetOn = false)))
     }
 
     /** A widget needs its script's `@widget` line. */

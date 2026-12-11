@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 09:15]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -66,8 +66,8 @@ internal class ScriptImport(private val context: Context) {
     /**
      * Adds [code] as the script [name], or makes it the code of the script with that name.
      * - [settings]: what came with the code, as a backup's entry and the folder's kolahal.json hold it
-     *   (`every`, `at`, `notify`, `enabled`). Null when nothing came: a new script then gets the
-     *   timers its code suggests.
+     *   (`every`, `at`, `notify`, `enabled`, `widget`, `page`). Null when nothing came: a new script
+     *   then gets the timers its code suggests.
      * - [accessOff]: also switch off what [settings] lists as off under `access` (a backup). What a
      *   script may use is only allowed on this phone, so nothing is ever switched on from there.
      * - [resync]: set its timers again even when the import changed nothing. A picked file passes
@@ -105,6 +105,8 @@ internal class ScriptImport(private val context: Context) {
                 ?.let { scripts.setInterval(script.id, ImportPlan.minutes(it)) }
             (m["at"] as? List<*>)?.let { scripts.setAtTimes(script.id, ImportPlan.times(it)) }
             (m["notify"] as? Boolean)?.let { scripts.setNotify(script.id, it) }
+            (m["widget"] as? Boolean)?.let { scripts.setPart(script.id, PluginParts.WIDGET, it) }
+            (m["page"] as? Boolean)?.let { scripts.setPart(script.id, PluginParts.PAGE, it) }
             if (accessOff) (m["access"] as? Map<*, *>)?.forEach { (item, on) ->
                 if (on == false) scripts.setAccess(
                     script.id,

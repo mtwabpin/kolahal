@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,9 @@ internal object WidgetWords {
 
     /** What a card says while its script is switched off. */
     const val OFF = "Plugin is off"
+
+    /** What a card says while its script is on and its widget is switched off. */
+    const val WIDGET_OFF = "Widget is off"
 
     /** What a card says when its script's code has no `@widget` line any more. */
     const val NO_WIDGET = "Plugin has no widget now"

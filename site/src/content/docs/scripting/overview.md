@@ -363,8 +363,9 @@ Update and Reset change only the code. The timers, options, access and pinning s
 edited asks first, and offers **Compare first** and **Export your copy first**. After an update or
 a reset, **Undo** (for 10 seconds) puts your copy back.
 
-- Tap a card for its sheet: its name and what it is at the top, then access, notifications, timers and
-  **Delete**. **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
+- Tap a card for its sheet: its name and what it is at the top, then its switches, access, notifications,
+  timers and **Delete**. Under **Enabled**, a plugin with a widget has a **Widget** switch, and one with
+  a page a **Page** switch (in Lab, with Plugin pages on); see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
   A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
 - **Add plugin** creates a new plugin. It can also add one from the library, from
@@ -728,6 +729,21 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
   [`@connects`](#the-sites-a-plugin-reaches) lines it covers only the hosts they list. Without the
   line, or with `@connects *`, that is every address, this phone and your local network too ([HTTP](/scripting/api/#http)).
 
+### Widget and page
+
+A plugin's sheet has a switch for its widget and one for its page, under **Enabled**. Both are on
+until you switch them off:
+
+- **Widget**, for a plugin with a `@widget` line. When off, **Add widget** doesn't offer it, and a
+  widget of it already on the widgets page stays there and says **Widget is off**. A tap on it
+  opens Plugins, where you switch it on again.
+- **Page**, for a plugin with a `@page` line or a call of `page.show` (in Lab, with Plugin pages on).
+  When off, `gui <name>` doesn't offer or open it, and `page.show` returns false, so the plugin writes
+  to the log. A widget's button with `page = "plugin"` only runs it.
+
+In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
+through an update of the plugin, and a backup and `plugin export` keep them.
+
 ### Switching access off
 
 Open a plugin's sheet (Plugins → tap the plugin). It has two groups:
@@ -757,8 +773,8 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run` and `todos.setDone` return false. |
 | An `@on` event | doesn't run on that event. |
 
-- A plugin's [widget](#widgets) has no switch. Placing the widget on the widgets page turns it on,
-  and removing it turns it off. While it is off, `widget.show` stores nothing.
+- A plugin's [widget](#widgets) has no access switch. Placing the widget on the widgets page turns it on,
+  and removing it turns it off. Its **Widget** switch ([above](#widget-and-page)) says whether it is offered. While it is off, `widget.show` stores nothing.
 - To unpin a plugin, long-press its line at the top of home and tap **Unpin**.
 - In the terminal, `plugin access <name>` lists the switches. `plugin allow <name> <what…>` and
   `plugin deny <name> <what…>` change them. `notify` is the name of the notifications switch.

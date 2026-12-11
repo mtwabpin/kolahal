@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -11,6 +11,8 @@ import com.mtwabpin.kolahal.LogKept
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -370,6 +372,44 @@ class BackupAndLibraryTest {
         assertEquals("interval below the minimum is clamped", 15, imported.intervalMin)
         assertEquals(30, scripts.byName("bktest")!!.intervalMin)
         file.delete()
+    }
+
+    /**
+     * A plugin's widget and page switches ([PluginParts]) go into a backup as `widget` and `page`,
+     * not under its access, and come back, also for a plugin the restore makes anew. An update of its
+     * code keeps them.
+     */
+    @Test
+    fun widgetAndPageSwitchesTravelInBackups() {
+        val code = "-- @widget stat\n-- @page\nwidget.show{ value = 1 }\npage.show{ title = 'Bk' }"
+        val s = scripts.create("bktest", ScriptLang.LUA, code)
+        scripts.setPart(s.id, PluginParts.WIDGET, false)
+        scripts.setPart(s.id, PluginParts.PAGE, false)
+        // An update of its code, yours or from elsewhere, leaves them off.
+        scripts.saveCode(s.id, "$code\n-- 2", byUser = true)
+        scripts.replaceCode(s.id, "$code\n-- 3")
+        scripts.byName("bktest")!!.let { assertFalse(it.widgetOn); assertFalse(it.pageOn) }
+
+        val file = File(context.cacheDir, "kolahal-backup-parts.json")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            val entry = (Json.parse(file.readText()) as Map<*, *>)["scripts"].let { it as List<*> }
+                .map { it as Map<*, *> }.first { it["name"] == "bktest" }
+            assertEquals(false, entry["widget"])
+            assertEquals(false, entry["page"])
+            assertTrue(entry.toString(), (entry["access"] as Map<*, *>).keys.none { it in PluginParts.KEYS })
+
+            // On a phone that has it with both on, and on one that doesn't have it.
+            scripts.setPart(s.id, PluginParts.WIDGET, true)
+            scripts.setPart(s.id, PluginParts.PAGE, true)
+            Backup(context).import(Uri.fromFile(file))
+            scripts.byName("bktest")!!.let { assertFalse(it.widgetOn); assertFalse(it.pageOn) }
+            scripts.delete(scripts.byName("bktest")!!.id)
+            Backup(context).import(Uri.fromFile(file))
+            scripts.byName("bktest")!!.let { assertFalse(it.widgetOn); assertFalse(it.pageOn) }
+        } finally {
+            file.delete()
+        }
     }
 
     /** Which aliases are eager is kept beside them: set again without the flag, or removed, one isn't. */

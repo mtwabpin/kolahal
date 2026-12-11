@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:01]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -361,5 +363,44 @@ class WidgetPickerScriptsTest {
         assertEquals(WidgetState(null, false), t.stored(s.name))
         compose.onAllNodes(hasClickLabel("change $title")).assertCountEquals(0)
         compose.onAllNodes(isChosen()).assertCountEquals(0)
+    }
+
+    /**
+     * A plugin whose widget is switched off on its sheet ([PluginParts]) has no row in Add widget,
+     * while one with it on has.
+     */
+    @Test
+    fun aWidgetSwitchedOffIsNotOffered() {
+        val shown = t.create("-weather", code)
+        val hidden = t.create("-hidden", code.replace(title, "Wpick Hidden"))
+        ScriptRepository.get(app).setPart(hidden.id, PluginParts.WIDGET, false)
+        val vm = model(Screen.WIDGET_PICKER, shown, hidden)
+        waitUntil("the view model hasn't read the switch") { vm.widgetScripts.value?.get(hidden.name)?.widgetOn == false }
+        compose.setContent { WidgetPickerScreen(vm) { } }
+
+        scrollTo(hasText("Kolahal"))
+        scrollTo(hasText(title) and hasClickAction())
+        compose.onAllNodesWithText("Wpick Hidden").assertCountEquals(0)
+    }
+
+    /**
+     * A widget already placed stays on the page when its plugin's widget is switched off, and says
+     * "Widget is off" in place of its content. A tap on it opens Plugins, where it is switched on.
+     */
+    @Test
+    fun aPlacedWidgetSwitchedOffStaysAndSaysSo() {
+        val s = t.place(t.create("-weather", code))
+        t.run(s)
+        ScriptRepository.get(app).setPart(s.id, PluginParts.WIDGET, false)
+        val vm = model(Screen.WIDGETS, s)
+        waitUntil("the view model hasn't read the switch") { vm.widgetScripts.value?.get(s.name)?.widgetOn == false }
+        t.host.chosen()
+        compose.setContent { WidgetsScreen(vm) { _, _ -> } }
+
+        compose.waitFor("the card doesn't say its widget is off") {
+            compose.onAllNodes(hasText(WidgetWords.WIDGET_OFF), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasText("Sunny"), useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(listOf(WidgetRef(s.name)), t.host.placedOf(s.name))
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
  * - [hasOptions]: its code has an `@option` line. Then each of its widgets has options to set.
  * - [online]: its code goes online ([ScriptMeta.goesOnline]), so its runs wait for a network. A card
  *   whose first run is late says so while the phone is offline.
+ * - [widgetOn], [pageOn]: its widget and its page are on ([com.mtwabpin.kolahal.script.PluginParts]).
  */
 data class WidgetScript(
     val name: String,
@@ -37,6 +38,8 @@ data class WidgetScript(
     val widget: ScriptMeta.Widget?,
     val hasOptions: Boolean = false,
     val online: Boolean = false,
+    val widgetOn: Boolean = true,
+    val pageOn: Boolean = true,
 )
 
 /**
@@ -54,6 +57,8 @@ internal class WidgetScriptReader {
             WidgetScript(
                 s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty(),
                 online = ScriptMeta.goesOnline(s.code),
+                widgetOn = s.widgetOn,
+                pageOn = s.pageOn,
             )
         s.name to (known[s.name]?.takeIf { it == fresh } ?: fresh)
     }.also { known = it }
@@ -233,7 +238,8 @@ class WidgetActions internal constructor(
 
         /**
          * Opens [script]'s page in the pages' window, loading, for a tap with `page = "plugin"`; the run
-         * with [args] fills it. Nothing opens while Lab's plugin pages are off.
+         * with [args] fills it. Nothing opens while Lab's plugin pages are off, or while the plugin's page is
+         * switched off ([WidgetScript.pageOn]): the run then writes to the log.
          */
         fun openPluginPage(script: String, args: String) {}
     }

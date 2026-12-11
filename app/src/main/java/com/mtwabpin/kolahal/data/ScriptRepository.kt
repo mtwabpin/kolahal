@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -60,6 +61,12 @@ data class Script(
     val serviceSeen: String? = null,
 ) {
     val grants: ScriptAccess.Grants get() = ScriptAccess.grants(code, access)
+
+    /** Its widget is on: Add widget offers it, and its cards show ([PluginParts]). */
+    val widgetOn: Boolean get() = PluginParts.widgetOn(access)
+
+    /** Its page is on: `gui <name>` opens it, and `page.show` may ([PluginParts]). */
+    val pageOn: Boolean get() = PluginParts.pageOn(access)
 }
 
 class ScriptRepository private constructor(private val context: Context) {
@@ -506,6 +513,11 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     fun setNotify(id: Long, notify: Boolean) = update(id) { put("notify", if (notify) 1 else 0) }
+
+    /** Switches the widget or the page of script [id] ([PluginParts.WIDGET], [PluginParts.PAGE]), in the access as stored at that moment ([change]). */
+    fun setPart(id: Long, key: String, on: Boolean) {
+        change(id) { s -> put("access", ScriptAccess.encode(PluginParts.set(s.access, key, on))) }
+    }
 
     /** Records the last run's time and result ([status], cut to [STATUS_MAX], because a script can make its error text as long as it likes). */
     fun recordRun(id: Long, status: String) = update(id) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:01]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -176,6 +176,19 @@ class WidgetTitlesTest {
                     script("air", "-- @title Air\n-- @widget progress 1x1\nwidget.show{}"),
                     script("off", "-- @title Off\n-- @widget stat\nwidget.show{}", enabled = false),
                 )
+            ).values
+        )
+        assertEquals(listOf("air"), rows.map { it.script })
+    }
+
+    /** A plugin whose widget you switched off on its sheet offers none either ([com.mtwabpin.kolahal.script.PluginParts]). */
+    @Test
+    fun thePickerLeavesOutWidgetsSwitchedOff() {
+        val off = script("hidden", "-- @title Hidden\n-- @widget stat\nwidget.show{}")
+            .copy(access = mapOf(com.mtwabpin.kolahal.script.PluginParts.WIDGET to false))
+        val rows = pickerScriptRows(
+            WidgetScriptReader().read(
+                listOf(script("air", "-- @title Air\n-- @widget progress 1x1\nwidget.show{}"), off)
             ).values
         )
         assertEquals(listOf("air"), rows.map { it.script })

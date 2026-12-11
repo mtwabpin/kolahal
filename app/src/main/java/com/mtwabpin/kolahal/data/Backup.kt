@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-11 Fri 19:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -35,7 +35,7 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "eagerAliases": [ "gg" ],                                // the aliases that expand as their name is typed
  *   "apps":    { "hidden": ["<component>#<user>"], "labels": { "<component>#<user>": "Name" }, "pinned": [...] },
  *   "scripts": [ { "name": "hn", "lang": "lua", "code": "...", "every": 30,
- *                  "at": ["08:00"], "notify": true, "enabled": true,
+ *                  "at": ["08:00"], "notify": true, "enabled": true, "widget": true, "page": true,
  *                  "access": { "header": false } } ],                     // only "false" is restored
  *   "data":    { ... },                                     // everything else: [FullBackup]
  *   "font":    { "name": "...", "base64": "..." },          // an imported terminal font
@@ -81,8 +81,11 @@ class Backup(private val context: Context) {
                     "at" to it.atTimes,
                     "notify" to it.notify,
                     "enabled" to it.enabled,
+                    // Its widget and page switches ([com.mtwabpin.kolahal.script.PluginParts]).
+                    "widget" to it.widgetOn,
+                    "page" to it.pageOn,
                     // Only what you switched off. What a script may use must be allowed on each phone.
-                    "access" to it.access.filterValues { allowed -> !allowed },
+                    "access" to it.access.filterValues { allowed -> !allowed } - com.mtwabpin.kolahal.script.PluginParts.KEYS,
                 )
             },
             // Everything else: todos, notes, reminders, feeds, script stores, log and history.
