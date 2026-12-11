@@ -474,6 +474,7 @@ log(
 - It shows boxed, on a shaded box with lines between rows. `config log.tables plain` shows plain columns instead.
 - **Copy text** copies the table with tabs between the cells, so it pastes into a spreadsheet.
 - Text can come before and after the table in the same body: join them with `"\n"`.
+- On a plugin's page the same rows make a card: [a table on a page](#a-table-on-a-page).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -3807,7 +3808,7 @@ tty.screen({
 A plugin can open a page of its own in Kolahal's pages window: a title, a line under it, a column
 of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such as a
 month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn at the
-page's width; the plugin places nothing else.
+page's width, and a [table](#a-table-on-a-page), which only a page has; the plugin places nothing else.
 
 Where no page can open, such as on a typed command, `page.show` returns `false` and opens nothing,
 so write what the page shows to the log as well.
@@ -3922,6 +3923,71 @@ if (args[0] === "month") {
     ],
   });
   if (!shown) log("Mood in December", "3, 4, 5, 2");
+}
+```
+</TabItem>
+</Tabs>
+
+### A table on a page
+
+A page's card can be a table, which no widget has: `kind = "table"`, with the rows and options
+that [`fmt.table`](#tables) takes. So one list of rows serves the page and, where no page opens,
+the log.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 40 | The card's name, over the table. |
+| `rows` | a list of rows, each a list of cells | Needed. A cell is text or a number, one line of up to 80 characters; `nil` or `null` is an empty cell. Cells take bold, italic, underline, strike and the colors, as a list row's texts do. Up to 8 columns and 50 rows besides the header: later ones are left out. |
+| `header` | `true` or `false` | `true`: the first row names the columns. It shows small and muted, with a line under it. |
+| `align` | text, such as `"lrr"` | One letter for each column, `l` (left) or `r` (right), so numbers line up on the right. Columns without a letter are on the left. Any other letter is an error. |
+
+- A table takes no `size`: its card is as tall as its rows. It has no taps; rows that do
+  something are a `list`.
+- A cell too long for its column ends in "…" before the table grows wider than the page. A
+  table that is still too wide scrolls sideways inside its card.
+- TalkBack says each row with its columns' names: "Habit Floss, Streak 4 days".
+- `widget.show` refuses a table: it needs a page's width.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @page
+local rows = {
+  { "Habit", "Streak", "Longest" },
+  { "Floss", "4 days", "12 days" },
+  { "Read", "1 day", "9 days" },
+}
+local shown = page.show{
+  title = "Habits",
+  cards = {
+    { kind = "table", title = "The last 30 days", rows = rows,
+      header = true, align = "lrr" },
+  },
+}
+if not shown then
+  log("Habits", fmt.table(rows, { header = true, align = "lrr" }))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @page
+const rows = [
+  ["Habit", "Streak", "Longest"],
+  ["Floss", "4 days", "12 days"],
+  ["Read", "1 day", "9 days"],
+];
+const shown = page.show({
+  title: "Habits",
+  cards: [
+    { kind: "table", title: "The last 30 days", rows,
+      header: true, align: "lrr" },
+  ],
+});
+if (!shown) {
+  log("Habits", fmt.table(rows, { header: true, align: "lrr" }));
 }
 ```
 </TabItem>

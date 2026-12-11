@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 01:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -78,7 +78,10 @@ object ApiDocs {
                 "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
                 "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
                 "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
-                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, form, danger }). A tap on a button, a card, a row or a menu's entry (a long-press) " +
+                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, form, danger }). " +
+                "A page's card may also be a table, which no widget has: kind \"table\", a title, and rows, header and align as fmt.table takes them; " +
+                "it is as tall as its rows and takes no size, a cell too long is cut, and a table too wide scrolls sideways. " +
+                "A tap on a button, a card, a row or a menu's entry (a long-press) " +
                 "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
                 "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +

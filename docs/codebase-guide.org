@@ -971,6 +971,15 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.
 
+A table (=kind = "table"=) is a card only a page has: =WidgetKind.TABLE= is =pageOnly=, so it is
+in =WidgetKind.forPages= and not in =forScripts=. =PageParser= reads a card with =page = true=, and
+=widget.show= refuses the kind; the stored form reads it back only within a page
+(=WidgetJson.decode(…, page = true)=, from =PageJson=). Its rows follow =fmt.table='s rules (the
+=StyledText.TABLE_ROWS= and =TABLE_COLUMNS= limits, one line a cell), and the screen reader hears
+them as the log's table is said (=spokenTable=). [[src:ui/widgets/PageTable.kt::internal fun TableBody][TableBody]] draws it: each column as wide
+as its widest cell, the widest cut with "…" before the table grows wider than the card
+([[src:ui/widgets/PageTable.kt::internal fun tableColumns][tableColumns]]), and sideways scrolling past that; =pageTableDp= makes the card as tall as its rows.
+
 ** Lab
 
 Features that aren't finished are in Lab, hidden until it is turned on. A Lab feature is one more
