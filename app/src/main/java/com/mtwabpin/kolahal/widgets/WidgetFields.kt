@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -314,6 +314,7 @@ object WidgetFields {
             ) { it.series },
             f("zones", "up to ${WidgetParser.MAX_GAUGE_ZONES}, as a gauge's; each dot or bar in its value's zone's color; not with line or series", inner = GAUGE_ZONE) { it.zones },
             f("last", "the day of the last dot, as YYYY-MM-DD; only dots") { it.last },
+            f("empty", "words in the plot's place while it has fewer than 2 points, or no dots") { it.empty },
         )
     }
 

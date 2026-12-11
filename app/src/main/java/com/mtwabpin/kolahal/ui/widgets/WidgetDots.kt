@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -269,6 +269,7 @@ private data class DotPaint(
  *   the first zone keeps [color]. A missed day's ring stays in the quiet color.
  * - The last dot is the chart's `last` day when it has one, so a past month keeps its weekdays.
  * - Right to left, the days go from the right.
+ * - With no point, the chart's `empty` words take its place ([EmptyPlot]), or nothing without them.
  * - It says nothing to a screen reader: the card's description has the days in words.
  */
 @Composable
@@ -280,7 +281,9 @@ internal fun Dots(
 ) {
     val points = spec.points
     if (points.isEmpty()) {
-        Spacer(modifier)
+        // No day yet: the chart's own words, or nothing.
+        val words = ChartPoints.emptyWords(spec)
+        if (words != null) EmptyPlot(words, modifier) else Spacer(modifier)
         return
     }
     val today = rememberToday()

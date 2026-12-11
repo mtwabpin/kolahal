@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -112,6 +112,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                 modifier,
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
                 zones = zones,
+                empty = ChartPoints.emptyWords(spec),
             )
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -327,9 +328,10 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     shown = ChartMarks.shown(spec, box),
                     others = others,
                     zones = zones,
+                    empty = ChartPoints.emptyWords(spec),
                 )
                 // Dots have the days of the week instead.
-                if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty()) Row(
+                if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp)
@@ -479,6 +481,7 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
                     .fillMaxWidth(),
                 surface = c.shapeFill,
                 zones = zoneInks(spec.zones),
+                empty = ChartPoints.emptyWords(spec),
             )
         }
     }
@@ -543,6 +546,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                     .fillMaxWidth(),
                 goal = ChartMarks.goalOnly(spec, box).goal?.value,
                 zones = zoneInks(spec.zones),
+                empty = ChartPoints.emptyWords(spec),
             )
         } else if (spec.style == "dots") {
             Dots(
@@ -561,9 +565,10 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                     .weight(1f)
                     .fillMaxWidth(),
                 surface = c.card,
-                shown = ChartMarks.goalOnly(spec, box)
+                shown = ChartMarks.goalOnly(spec, box),
+                empty = ChartPoints.emptyWords(spec),
             )
-            if (large && spec.labels.isNotEmpty()) Row(
+            if (large && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp)
@@ -588,6 +593,8 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
  * bold. A line's points get a scale with room under the lowest, so each pill shows its height.
  * A [goal] is a dashed line across the pills in the quiet color, on their scale, which takes it in.
  * With [zones], a bar's pill is in its value's zone's color ([inkOf]), lighter when it is not the latest.
+ * With [empty], a chart's words for a plot with nothing to draw ([ChartPoints.emptyWords]), those words
+ * take the pills' place ([EmptyPlot]).
  */
 @Composable
 private fun PillChart(
@@ -603,7 +610,12 @@ private fun PillChart(
     modifier: Modifier = Modifier,
     goal: Float? = null,
     zones: List<ZoneInk> = emptyList(),
+    empty: String? = null,
 ) {
+    if (empty != null) {
+        EmptyPlot(empty, modifier)
+        return
+    }
     val type = MaterialTheme.typography
     val quiet = lookColors().muted
     val scale = remember(points, bars, min, max, goal) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -339,6 +339,8 @@ sealed interface WidgetSpec {
      *   bars of one series have them.
      * - [last]: the day of the last dot, as "YYYY-MM-DD", so a past month can be drawn. Null: the
      *   day the content was set, which is today for a card that ran today. Only dots have it.
+     * - [empty]: the words in the plot's place while it has nothing to draw: fewer than two points
+     *   for a line or bars, none for dots (ChartPoints.emptyWords). Null: the plot draws what it has.
      */
     data class Chart(
         override val base: WidgetBase,
@@ -355,6 +357,7 @@ sealed interface WidgetSpec {
         val series: List<ChartSeries> = emptyList(),
         val zones: List<GaugeZone> = emptyList(),
         val last: String? = null,
+        val empty: String? = null,
     ) : WidgetSpec
 
     /**

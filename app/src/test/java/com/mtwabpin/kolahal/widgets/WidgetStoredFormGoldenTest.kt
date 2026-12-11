@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -741,7 +741,7 @@ class WidgetStoredFormGoldenTest {
 
     /**
      * What [text] reads back as. The fields that came after 0.5.30 (a tap's form and danger, a card's
-     * button, the menus) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
+     * button, the menus, a chart's `empty`) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text)?.toString() ?: "null")
@@ -749,6 +749,7 @@ class WidgetStoredFormGoldenTest {
             .replace(", form=null, danger=false)", ")")
             .replace(", button=null, menu=[])", ")")
             .replace(", menu=[])", ")")
+            .replace(Regex(", last=([^,)]*), empty=null\\)"), ", last=\$1)")
             .replace(", zones=[], last=null)", ")")
     )
 

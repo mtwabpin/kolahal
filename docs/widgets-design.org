@@ -111,7 +111,7 @@ Built, and not in the design:
   line), =lead= and a row's =range= on =list=, =style = "dots"= on =chart=, and =id= on an
   agenda's event (taken and not kept). In 0.5.22: =badge= and =footer= on every kind (=badge= not on
   =buttons= or =toggles=), a stat's =target=, a button's and a switch's =value=, the =details= of
-  stages and a versus side's =detail=. In 0.5.28: a chart's =marks=, =goal= and =series=, a list row's =image= and the list's =avatars=. =icon= takes a name from 63 line icons
+  stages and a versus side's =detail=. In 0.5.28: a chart's =marks=, =goal= and =series=, a list row's =image= and the list's =avatars=. In 0.5.38: a chart's =empty= words, in its plot's place while it has nothing to draw. =icon= takes a name from 63 line icons
   ([[src:widgets/WidgetIcons.kt::object WidgetIcons][WidgetIcons]]), or an emoji or a letter.
 - *Material Symbols.* Every build also takes any Material Symbols Rounded
   name as an =icon= (=rocket_launch=; =rocket_launch.fill= for the filled one: Google's names never
@@ -823,7 +823,8 @@ When the phone's animations are off, values change without motion. To verify on 
   a list is read more than tapped, and a 4×2 card then shows three rows. A kind shows fewer buttons
   in a small box and never smaller ones.
 - A chart has words. The script can give =summary=. Without one, Kolahal says "7 values, from 3 to
-  12, the latest 9", or for dots "Done on 23 of the last 35 days".
+  12, the latest 9", or for dots "Done on 23 of the last 35 days". A chart with nothing to draw says its
+  =empty= words, as the card shows them.
 - A picture needs =alt= text. The card shows it when it has no picture.
 - Color is never the only sign. An error has words ("Failed 10:42"). A toggle has a shape and a state.
 - Text follows the system font size. Long text is cut with "…".

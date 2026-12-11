@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:03]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - Series ([ChartLines]): every one in a large and a wide card, the first in a small one. A large
  *   card has a legend ([ChartLegend]) at the end of the label's line from [CHART_SIDE_FROM] wide (a
  *   4×2), in the label's place under it (a 2×2); a wide one has no room for it.
+ * - While the plot has nothing to draw, the chart's `empty` words take its place ([EmptyPlot]), and
+ *   a large card leaves out the labels under it. Every look does so ([ChartPoints.emptyWords]).
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -93,6 +96,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     val ink = ChartLines.lines(spec, spec.base.color ?: StyledText.ColorRole.ACCENT).firstOrNull()?.let { colorOf(it.role) } ?: color
     val others = otherInks(lines)
     val zones = zoneInks(spec.zones)
+    // The chart's own words in the plot's place while it has nothing to draw.
+    val empty = ChartPoints.emptyWords(spec)
     when (box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
@@ -144,8 +149,9 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                     shown = ChartMarks.shown(spec, box),
                     others = others,
                     zones = zones,
+                    empty = empty,
                 )
-                if (spec.labels.isNotEmpty()) Row(
+                if (spec.labels.isNotEmpty() && empty == null) Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 2.dp)
@@ -196,6 +202,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 shown = ChartMarks.shown(spec, box),
                 others = others,
                 zones = zones,
+                empty = empty,
             )
         }
 
@@ -204,7 +211,13 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (value != null) BigText(value, type.titleMedium)
-            Plot(
+            if (empty != null) EmptyPlot(
+                empty,
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                small = true,
+            ) else Plot(
                 spec.points,
                 bars,
                 spec.min,
@@ -322,6 +335,8 @@ internal fun List<ZoneInk>.inkOf(value: Float, card: Color): Color = lastOrNull 
  *   slot, so they line up at their newest point. The first keeps the wash, the dot and the marks;
  *   the others are lines without a wash, dashed and dotted. Bars stand in a group a slot, each at
  *   most [ChartLines.GROUP_BAR_DP] thick, the latest group in full color.
+ * - With [empty], a chart's words for a plot with nothing to draw ([ChartPoints.emptyWords]), those
+ *   words take the plot's place ([EmptyPlot]).
  */
 @Composable
 internal fun Plot(
@@ -336,7 +351,12 @@ internal fun Plot(
     shown: ChartMarks.Shown = ChartMarks.Shown.NONE,
     others: List<SeriesInk> = emptyList(),
     zones: List<ZoneInk> = emptyList(),
+    empty: String? = null,
 ) {
+    if (empty != null) {
+        EmptyPlot(empty, modifier)
+        return
+    }
     val hairline = MaterialTheme.colorScheme.outlineVariant
     val goal = shown.goal
     val scale = remember(points, others, bars, min, max, goal?.value) {
@@ -526,6 +546,24 @@ internal fun Plot(
                 drawText(text, topLeft = Offset(l, (top - text.size.height) / 2f))
             }
         }
+    }
+}
+
+/**
+ * A chart's `empty` [words] in its plot's place ([ChartPoints.emptyWords]): quiet, in the middle, on
+ * up to three lines, as a list's `empty` words are ([QuietLine]). [small]: a 1×1 card's smaller type.
+ */
+@Composable
+internal fun EmptyPlot(words: String, modifier: Modifier = Modifier, small: Boolean = false) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(
+            words,
+            style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            color = lookColors().muted,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

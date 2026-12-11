@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -415,8 +415,10 @@ internal object WidgetWords {
                 is WidgetSpec.Chart -> {
                     add(spec.value)
                     add(spec.label)
+                    // A plot with nothing to draw says the chart's own words for that, as the card shows them.
                     add(
                         spec.summary
+                            ?: ChartPoints.emptyWords(spec)
                             ?: seriesSummary(spec)
                             ?: if (spec.style == "dots") dotsSummary(spec.points) else chartSummary(
                                 spec.points

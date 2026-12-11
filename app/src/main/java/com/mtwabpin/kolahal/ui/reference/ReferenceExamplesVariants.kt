@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:50]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1362,6 +1362,53 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.GaugeZone(5f, ColorRole.GOOD),
                 ),
                 last = "2026-11-30",
+            )
+        },
+        Widget(
+            "chart-words", WidgetKind.CHART, WidgetSize.S2X2, "Chart",
+            lua = """
+            -- Minutes a day this week, Monday first.
+            -- Until there are two, the card says its
+            -- empty words in the plot's place.
+            widget.show{
+              kind = "chart",
+              title = "Screen time",
+              style = "bars",
+              points = { 192, 245, 131, 312, 208, 96, 221 },
+              min = 0,
+              value = "3h 41m",
+              label = "Today",
+              labels = { "Mon", "Sun" },
+              empty = "The bars start tomorrow",
+            }
+            """,
+            js = """
+            // Minutes a day this week, Monday first.
+            // Until there are two, the card says its
+            // empty words in the plot's place.
+            widget.show({
+              kind: "chart",
+              title: "Screen time",
+              style: "bars",
+              points: [192, 245, 131, 312, 208, 96, 221],
+              min: 0,
+              value: "3h 41m",
+              label: "Today",
+              labels: ["Mon", "Sun"],
+              empty: "The bars start tomorrow",
+            });
+            """,
+            of = "chart", variant = "Empty words",
+        ) { _, _ ->
+            WidgetSpec.Chart(
+                WidgetBase(title = "Screen time"),
+                listOf(192f, 245f, 131f, 312f, 208f, 96f, 221f),
+                style = "bars",
+                min = 0f,
+                value = "3h 41m",
+                label = "Today",
+                labels = listOf("Mon", "Sun"),
+                empty = "The bars start tomorrow",
             )
         },
         Widget(

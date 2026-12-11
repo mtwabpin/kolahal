@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:31]
+// LAST_UPDATED: [2026-12-12 Sat 01:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -54,7 +54,7 @@ object WidgetParser {
     /** A stat's big value, and a chart's headline. */
     const val MAX_VALUE = 40
 
-    /** A label, a list's `empty` text and a countdown's `reached` text. */
+    /** A label, a list's or a chart's `empty` text and a countdown's `reached` text. */
     const val MAX_LABEL = 60
     const val MAX_UNIT = 12
     const val MAX_DELTA = 16
@@ -897,6 +897,8 @@ object WidgetParser {
      * - `zones`: up to [MAX_GAUGE_ZONES] `{ from, color }`, as a gauge's, for dots and bars of one
      *   series: each point in its zone's role ([chartZones]).
      * - `last`: dots only, the day of the last dot ([lastDay]).
+     * - `empty`: up to [MAX_LABEL], the words the card shows in the plot's place while it has
+     *   nothing to draw, as a list's `empty`.
      */
     private fun chart(t: Table, base: WidgetBase): WidgetSpec.Chart {
         val style = t.choice("style", CHART_STYLES) ?: "line"
@@ -939,6 +941,7 @@ object WidgetParser {
             series = series?.map { it.second }.orEmpty(),
             zones = chartZones(t, style, series != null),
             last = lastDay(t, style),
+            empty = t.label("empty", MAX_LABEL),
         )
     }
 
