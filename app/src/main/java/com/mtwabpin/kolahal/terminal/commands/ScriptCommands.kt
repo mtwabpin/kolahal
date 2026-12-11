@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -267,6 +267,11 @@ class ScriptCommands(
                 if (on && !Notifier.canPost(context)) ui.requestNotificationPermission()
             }
 
+            // `page` is Lab's ([com.mtwabpin.kolahal.commands.LabCommands]): while Lab's plugin pages are off, it is no subcommand.
+            com.mtwabpin.kolahal.commands.LabCommands.PAGE if !com.mtwabpin.kolahal.data.Lab.pluginPages(
+                com.mtwabpin.kolahal.data.Config.get(context)
+            ) -> unknownSubcommand()
+
             // Its widget or its page, as the switches on its sheet ([PluginParts]).
             "widget", "page" -> withScript(target) { s ->
                 val on = when (args.getOrNull(2)) {
@@ -366,9 +371,20 @@ class ScriptCommands(
             }
 
             "diff" -> withScript(target) { s -> diff(s) }
-            // List every subcommand that completion offers, not the catalog's short `script <sub> <name>`.
-            else -> error("Usage: plugin <subcommand> <name>\nSubcommands: ${SUBCOMMANDS.joinToString(" ")}")
+            else -> unknownSubcommand()
         }
+    }
+
+    /**
+     * The answer to a word after `plugin` that is no subcommand. It lists every subcommand that completion offers, with
+     * those of the Lab features that are on, not the catalog's short `script <sub> <name>`.
+     */
+    private fun unknownSubcommand() {
+        val lab = com.mtwabpin.kolahal.commands.LabCommands.words(
+            "plugin",
+            com.mtwabpin.kolahal.data.Lab.features(com.mtwabpin.kolahal.data.Config.get(context)),
+        )
+        error("Usage: plugin <subcommand> <name>\nSubcommands: ${(SUBCOMMANDS + lab).joinToString(" ")}")
     }
 
     /**
@@ -1031,7 +1047,7 @@ class ScriptCommands(
                     words[1].lowercase() in setOf("secret", "secrets") && words[4] != "--clear"
         }
 
-        /** The subcommands that can follow `script`, for completion. */
+        /** The subcommands that can follow `script`, for completion. A Lab feature that is on adds its own ([com.mtwabpin.kolahal.commands.LabCommands]). */
         val SUBCOMMANDS = listOf(
             "ls",
             "lib",
@@ -1043,7 +1059,6 @@ class ScriptCommands(
             "at",
             "notify",
             "widget",
-            "page",
             "on",
             "off",
             "get",

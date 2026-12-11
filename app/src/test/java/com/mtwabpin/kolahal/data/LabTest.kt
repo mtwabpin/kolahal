@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -16,6 +16,7 @@ import org.junit.Test
 /** Lab ([Lab]): one setting, off by default, and nothing of it shows while it is off. */
 class LabTest {
     private val wallpaper = CommandCatalog.COMMANDS.single { it.name == "wallpaper" }
+    private val plugin = CommandCatalog.COMMANDS.single { it.name == "plugin" }
 
     @Test
     fun itIsOneSettingOffByDefaultAndInBackups() {
@@ -70,10 +71,30 @@ class LabTest {
     fun helpAndCompletionAreAsBeforeWhileOff() {
         assertSame(wallpaper, LabCommands.spec(wallpaper, Lab.features(on = false, sdk = 36)))
         assertEquals(emptyList<String>(), LabCommands.words("wallpaper", Lab.features(on = false, sdk = 36)))
+        assertSame(plugin, LabCommands.spec(plugin, Lab.features(on = false, sdk = 36)))
+        assertEquals(emptyList<String>(), LabCommands.words("plugin", Lab.features(on = false, sdk = 36)))
         // Other commands never change.
-        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" }) {
+        for (spec in CommandCatalog.COMMANDS.filter { it.name != "wallpaper" && it.name != "plugin" }) {
             assertSame(spec.name, spec, LabCommands.spec(spec, Lab.Feature.entries))
         }
+    }
+
+    /**
+     * `plugin page` is Lab's plugin pages': `help plugin`, its list in `help` and completion have it only while that
+     * feature is on, and the catalog never does.
+     */
+    @Test
+    fun withPluginPagesOnPluginHasPage() {
+        assertFalse(plugin.uses.any { it.first.startsWith("plugin page") })
+        assertFalse("page" in plugin.args.split(" · "))
+        val others = Lab.Feature.entries - Lab.Feature.PLUGIN_PAGES
+        assertSame(plugin, LabCommands.spec(plugin, others))
+        assertEquals(emptyList<String>(), LabCommands.words("plugin", others))
+        val spec = LabCommands.spec(plugin, listOf(Lab.Feature.PLUGIN_PAGES))
+        assertEquals("${plugin.args} · page", spec.args)
+        assertEquals(plugin.uses, spec.uses.dropLast(1))
+        assertEquals("plugin page <name> on|off" to "open its page, or write to the log (Lab)", spec.uses.last())
+        assertEquals(listOf("page"), LabCommands.words("plugin", listOf(Lab.Feature.PLUGIN_PAGES)))
     }
 
     @Test

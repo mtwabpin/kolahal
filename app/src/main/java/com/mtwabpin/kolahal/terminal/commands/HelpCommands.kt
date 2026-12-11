@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -77,7 +77,7 @@ class HelpCommands(
 
     /** [spec] with what the Lab features that are on add to it ([LabCommands]): as it is while Lab is off. */
     private fun withLab(spec: CommandSpec): CommandSpec =
-        LabCommands.spec(spec, Lab.features(Lab.on(conf), android.os.Build.VERSION.SDK_INT))
+        LabCommands.spec(spec, Lab.features(conf))
 
     /**
      * `help`: every command, in sections, one row each (name, what it does, its arguments).

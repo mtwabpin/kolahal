@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -300,6 +300,20 @@ class CompleterTest {
         assertTrue(lines("help scr").toString(), lines("help scr").none { it == "help script" || it == "help scripts" })
         assertTrue(lines("gui ").toString(), "gui plugins" in lines("gui ") && "gui scripts" !in lines("gui "))
         assertTrue(lines("gui s").toString(), "gui scripts" !in lines("gui s"))
+    }
+
+    /**
+     * `plugin page` is Lab's plugin pages' ([com.mtwabpin.kolahal.commands.LabCommands]): offered only while Lab and its
+     * Plugin pages switch are both on.
+     */
+    @Test
+    fun pluginPageOnlyWithLabsPluginPages() {
+        assertTrue(lines("plugin pa").toString(), "plugin page" !in lines("plugin pa"))
+        config.set(Keys.LAB_ON, "on")
+        assertTrue(lines("plugin pa").toString(), "plugin page" !in lines("plugin pa"))
+        config.set(Keys.LAB_PLUGIN_PAGES, "on")
+        assertTrue(lines("plugin pa").toString(), "plugin page" in lines("plugin pa"))
+        assertTrue(lines("plugin p").toString(), lines("plugin p").containsAll(listOf("plugin page", "plugin pin")))
     }
 
     /** `[days]` or `[n]` in a usage line is a value to type, not a word to offer. */

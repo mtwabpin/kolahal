@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -7,11 +7,14 @@ import com.mtwabpin.kolahal.data.Lab
 /**
  * What the Lab features ([Lab.Feature]) add to the built-in commands while they are on: a word after a command,
  * its place in `help` and in `help <command>`, and its completion. While Lab is off, none of it shows, and the
- * commands are exactly as [CommandCatalog] has them.
+ * commands are exactly as [CommandCatalog] has them. The command itself answers a word only while its feature is on.
  */
 object LabCommands {
     /** `wallpaper picture <name>`: the composer for a still picture of a scene ([Lab.Feature.PICTURE]). */
     const val PICTURE = "picture"
+
+    /** `plugin page <name> on|off`: a plugin's Page switch ([Lab.Feature.PLUGIN_PAGES]). */
+    const val PAGE = "page"
 
     /** What a feature adds to [command]: the [word] after it, its [args] in `help`'s list, and its [use] in `help <command>`. */
     private class Adds(val command: String, val word: String, val args: String, val use: Pair<String, String>)
@@ -23,7 +26,13 @@ object LabCommands {
             "$PICTURE <name>",
             "wallpaper $PICTURE <name>" to "a still picture of a scene, to save to the gallery or set as your wallpaper (Lab)",
         )
-        Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.PLUGIN_PAGES -> null
+        Lab.Feature.PLUGIN_PAGES -> Adds(
+            "plugin",
+            PAGE,
+            PAGE,
+            "plugin $PAGE <name> on|off" to "open its page, or write to the log (Lab)",
+        )
+        Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU -> null
     }
 
     /** [spec] as `help` shows it while [features] are on: with their words and uses added. */

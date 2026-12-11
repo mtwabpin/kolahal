@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -654,5 +654,29 @@ class ScriptCommandsTest {
         assertTrue(
             later.joinToString { it.text },
             later.none { it.text == "${loud.name} ran: nothing to show" })
+    }
+
+    /**
+     * `plugin page` is Lab's plugin pages' ([com.mtwabpin.kolahal.commands.LabCommands]): while Lab or its Plugin pages
+     * switch is off it is no subcommand, and the plugin's Page switch stays as it is. With both on it switches the page.
+     */
+    @Test
+    fun pluginPageOnlyWithLabsPluginPages() {
+        val s = create("pg", "-- @page\nlog('x')")
+        val config = com.mtwabpin.kolahal.data.Config.get(context)
+        fun unknown(line: String) = run(line).single().let { it.startsWith("Usage: plugin <subcommand> <name>") && "page" !in it.split(' ', '\n') }
+        try {
+            assertTrue(unknown("plugin page ${s.name} off"))
+            config.set(com.mtwabpin.kolahal.data.Keys.LAB_ON, "on")
+            assertTrue(unknown("plugin page ${s.name} off"))
+            assertTrue(scripts.byId(s.id)!!.pageOn)
+            config.set(com.mtwabpin.kolahal.data.Keys.LAB_PLUGIN_PAGES, "on")
+            assertEquals(listOf("${s.name}: page off"), run("plugin page ${s.name} off"))
+            assertFalse(scripts.byId(s.id)!!.pageOn)
+            assertTrue("page" in run("plugin bogus").single().split(' ', '\n'))
+        } finally {
+            config.reset(com.mtwabpin.kolahal.data.Keys.LAB_PLUGIN_PAGES)
+            config.reset(com.mtwabpin.kolahal.data.Keys.LAB_ON)
+        }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -437,7 +437,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - `help` 1: the commands, command scripts and aliases (`help` takes nothing else);
      * - `config` 1 (`ls|set|get|reset` and the keys), `config set|get` 2 (the keys), and the value of a key that is
      *   on/off or one of a few choices;
-     * - `script` 1 (the subcommands, not `allow`, `export`, `import`); 2, the script names, for every
+     * - `script` 1 (the subcommands but `allow`, `export`, `import`, and Lab's `page` while it is on); 2, the script names, for every
      *   subcommand that takes one but `allow`, `install` the library's; `script source` 2 (`add|rm`);
      *   `script every <name>` 3, `script notify|widget|page <name>` 3, `script set <name>` 3 (its options) and 4 (an
      *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
@@ -498,10 +498,10 @@ class Completer(private val context: Context, private val data: Data) {
             } else null
 
             "config" -> configChoice(parts)
-            "plugin" -> scriptChoice(parts, scripts)
+            "plugin" -> scriptChoice(parts, scripts, LabCommands.words(cmd, Lab.features(config)))
             "shader" -> shaderChoice(parts.map { it.lowercase() })
             "wallpaper" -> if (place == 1) {
-                val lab = LabCommands.words(cmd, Lab.features(Lab.on(config), android.os.Build.VERSION.SDK_INT))
+                val lab = LabCommands.words(cmd, Lab.features(config))
                 FixedList(usageChoices(cmd, 0) + lab)
             } else null
 
@@ -577,7 +577,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /** `script …`: the subcommands, then the names and words each takes, as [argSuggestions] offers them. */
-    private fun scriptChoice(parts: List<String>, scripts: List<Script>): FixedList? {
+    private fun scriptChoice(parts: List<String>, scripts: List<Script>, lab: List<String>): FixedList? {
         val sub = parts[1]
         val names = scripts.map { it.name }
         // `script install hn.lua`: a file's name is taken as it is.
@@ -585,7 +585,9 @@ class Completer(private val context: Context, private val data: Data) {
         fun of(script: String) = scripts.firstOrNull { it.name == script }
         return when {
             // `script allow` grants access, `export` and `import` copy every script: never a guess.
-            parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
+            parts.size == 2 -> choice(ScriptCommands.SUBCOMMANDS + lab, also = SCRIPT_SPELLINGS, except = setOf("allow", "export", "import"))
+            // Lab's `page`, while Lab's plugin pages are off, is no subcommand: nothing after it is guessed.
+            sub == LabCommands.PAGE && sub !in lab -> null
             sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
             parts.size == 3 -> when (sub) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
@@ -1031,13 +1033,17 @@ class Completer(private val context: Context, private val data: Data) {
                 .map { Suggestion.Completion("last $it", "$head $it") } else emptyList()
 
             "plugin" -> {
+                // With Lab's plugin pages on, `plugin p` offers `page` too ([LabCommands]).
+                val lab = LabCommands.words(cmd, Lab.features(config))
                 if (parts.size == 2) {
-                    ScriptCommands.SUBCOMMANDS.filter { it.starts(parts[1]) }
+                    (ScriptCommands.SUBCOMMANDS + lab).filter { it.starts(parts[1]) }
                         .map { Suggestion.Completion(it, "$head $it ") }
                 } else {
                     val sub = parts[1]
                     val prefix = parts.getOrNull(2).orEmpty()
-                    if (sub == "source") {
+                    if (sub == LabCommands.PAGE && sub !in lab) {
+                        emptyList()
+                    } else if (sub == "source") {
                         // `script source add|rm`, then the added sources to remove.
                         when (parts.size) {
                             3 -> words(
@@ -1204,7 +1210,7 @@ class Completer(private val context: Context, private val data: Data) {
             // `wallpaper shader d`: the shaders that can be a wallpaper. `wallpaper m`: the usage line's words. With Lab's
             // pictures on, `wallpaper p` offers `picture` too, and `wallpaper picture d` the same shaders.
             "wallpaper" -> {
-                val lab = LabCommands.words(cmd, Lab.features(Lab.on(config), android.os.Build.VERSION.SDK_INT))
+                val lab = LabCommands.words(cmd, Lab.features(config))
                 val sub = parts.getOrNull(1)?.lowercase()
                 when {
                     parts.size == 3 && (sub == "shader" || sub in lab) -> wallpaperShaders().filter { it.starts(last) }

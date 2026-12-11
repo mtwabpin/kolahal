@@ -744,7 +744,7 @@ until you switch them off:
 A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
 writes to the log, in either home style.
 
-In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
+In the terminal: `plugin widget <name> on|off`, and in Lab `plugin page <name> on|off`. The switches stay
 through an update of the plugin, and a backup and `plugin export` keep them.
 
 ### Switching access off

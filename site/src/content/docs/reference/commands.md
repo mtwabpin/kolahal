@@ -176,7 +176,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin at <name> <HH:mm[,HH:mm…]\|off>` | set daily times |
 | `plugin notify <name> on\|off` | allow `notify()` for this plugin, or not |
 | `plugin widget <name> on\|off` | offer its widget in **Add widget**, or not; a placed one says it's off |
-| `plugin page <name> on\|off` | let `gui <name>` open its page, or not: then it writes to the log |
+| `plugin page <name> on\|off` | let `gui <name>` open its page, or not: then it writes to the log (in Lab, with Plugin pages on) |
 | `plugin on\|off <name>` | turn a plugin on or off (aliases `enable`, `disable`) |
 | `plugin triggers` | list plugins with `@on` lines and the events they run on (alias `events`) |
 | `plugin access <name>` | show each [access switch](/scripting/overview/#switching-access-off), on or off; tap one to put the command that changes it in the prompt. It also says when the plugin has [internet and private data](/scripting/overview/#internet-and-private-data) |
