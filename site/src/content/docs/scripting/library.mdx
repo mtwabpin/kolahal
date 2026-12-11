@@ -298,7 +298,7 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [countdown](#countdown) | the nearest countdown, and every saved one with its date; **Add** saves one | a tap |
 | [cricket](#cricket) | the followed match large, and every match ESPN's score panel has | a tap |
 | [football](#football) | the followed match large, and every match of the league's day; the day before and after | a tap |
-| [unlock-chart](#unlock-chart) | today's unlocks with the average day, over a bar for each of the last 30 days | a tap |
+| [unlock-chart](#unlock-chart) | today's unlocks with the average day, the last 7 days beside the 7 before, and a bar for each of the last 30 days, each named | a tap |
 | [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
 | [screen-time-months](#screen-time-months) | **Months** or **Years**: the average day of each as a bar, the apps used most with their icons, and a table of them | a tap |
 | [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
@@ -681,8 +681,10 @@ Kolahal 0.5.28 and later.
   the bars, so the days over it stand above it.
 - It runs when you unlock the phone, at most once in 30 seconds. So the count is right when you
   reach the widgets page.
-- A tap on the card opens its [page](#pages). `plugin run unlock-chart` logs the 7 days, each with
-  its bar.
+- A tap on the card opens its [page](#pages): today's count with the average day, the last 7 days'
+  average beside the 7 days before them, and a bar for each of the last 30 days, each named, the
+  busiest and the quietest called out. `plugin run unlock-chart` logs the 7 days, each with its
+  bar.
 - The counts are the ones the built-in [`unlocks`](/guides/apps/#screen-time-and-unlocks) command
   shows. They are most accurate with usage access (`allow usage`).
 - While its widget isn't on the widgets page, a run for an unlock does nothing. To stop these runs

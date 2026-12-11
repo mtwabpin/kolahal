@@ -1,9 +1,9 @@
 -- unlock-chart.lua — how often you unlocked the phone: today's count, over a bar for each of the last 7 days, and a page of 30. No network.
 -- @title Unlocks
 -- @icon unlock
--- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, with the average and the busiest day
+-- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, each named, and the last 7 days against the 7 before
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @widget chart 2x2
 -- @page days
 -- @on unlock
@@ -17,15 +17,16 @@
 -- one for each day, the oldest first. It runs when you unlock the phone, so the count is right
 -- when you arrive. With a daily limit for unlocks (config set usage.unlock-limit 40), the limit
 -- shows as a dashed line across the bars, so the days over it stand above it.
--- A tap on it opens its page: today's count with the average day, the most and the least, over a
--- bar for each of the last 30 days that Kolahal has a count for, those over the limit in the
--- warning color. With its page switched off on its sheet, a tap logs the seven days and turns home
--- to the log, as a run by hand (plugin run unlock-chart) does. A run by hand writes to the log; gui
--- unlock-chart opens the page.
+-- A tap on it opens its page: today's count with the average day and the days over the limit, the
+-- last 7 days' average beside the 7 days before them, and a bar for each of the last 30 days that
+-- Kolahal has a count for, each named, with the busiest and the quietest called out and those over
+-- the limit in the warning color. A drag down at the top counts again. With its page switched off
+-- on its sheet, a tap logs the seven days and turns home to the log, as a run by hand (plugin run
+-- unlock-chart) does. A run by hand writes to the log; gui unlock-chart opens the page.
 --
 -- The counts are the ones the unlocks command shows. It needs no access.
 
--- What started this run: an unlock, the widgets page ("widget"), a tap ("action"), a page's button
+-- What started this run: an unlock, the widgets page ("widget"), a tap ("action"), a tap on its page
 -- ("page"), or you (nil).
 local started = event and event.name
 -- Every unlock starts a run. With no widget placed, there is nothing to fill.
@@ -39,12 +40,11 @@ local today = math.floor(days[#days] or 0)
 local limit = device.unlockLimit()
 if limit then limit = math.floor(limit) end
 
--- The weekday of the day that was `ago` days before today ("Mon"), and its date ("14 Nov"). Noon
--- keeps clear of the hour that a clock change adds or removes.
+-- The day that was `ago` days before today, at noon, and its weekday ("Mon"). Noon keeps clear of
+-- the hour that a clock change adds or removes.
 local now = os.date("*t")
 local function noon(ago) return os.time({ year = now.year, month = now.month, day = now.day - ago, hour = 12 }) end
 local function weekday(ago) return os.date("%a", noon(ago)) end
-local function dayMonth(ago) return (os.date("%d %b", noon(ago)):gsub("^0", "")) end
 
 -- A row for each day, the day's name and its count, and the busiest day's count: the top of the bars.
 local rows, most = {}, 1
@@ -80,39 +80,59 @@ if widget then
   }
 end
 
--- The page: today's count with the average day, the most and the least, over a bar for each of the
--- last 30 days, those over your limit in the warning color. Returns false where no page can open.
+-- The page: today's count with the average day and the days over your limit; the last 7 days'
+-- average beside the 7 days before them; and a bar for each of the last 30 days, each named, with
+-- the busiest and the quietest called out and those over your limit in the warning color. The days
+-- are the last ones Kolahal has a count for, today the last of them. Returns false where no page
+-- can open.
 local function showPage()
   local month = device.unlocks(30)
-  local sum, high, low = 0, nil, nil
-  for _, n in ipairs(month) do
-    sum = sum + n
-    if not high or n > high then high = n end
-    if not low or n < low then low = n end
-  end
   local n = #month
-  local said = {}
-  for i, c in ipairs(month) do said[i] = tostring(math.floor(c)) end
+  local sum, over, names = 0, 0, {}
+  for i, c in ipairs(month) do
+    sum = sum + c
+    if limit and c >= limit then over = over + 1 end
+    names[i] = fmt.day(noon(n - i))
+  end
+  local more = { { value = tostring(n > 0 and math.floor(sum / n + 0.5) or 0), label = "A day" } }
+  if limit then
+    more[#more + 1] = { value = tostring(limit), label = "Limit" }
+    more[#more + 1] = { value = tostring(over), label = over == 1 and "Day over it" or "Days over it" }
+  end
+  local cards = {
+    { kind = "stat", size = "4x1", value = today, label = today == 1 and "Unlock today" or "Unlocks today", more = more },
+  }
+  -- The average of the counts from the `first`th to the `last`th, rounded; nil for none.
+  local function average(first, last)
+    local s, k = 0, 0
+    for i = math.max(1, first), last do s, k = s + month[i], k + 1 end
+    return k > 0 and math.floor(s / k + 0.5) or nil
+  end
+  -- The 7 whole days before today, beside the 7 before them: today isn't over yet.
+  local week, before = average(n - 7, n - 1), average(n - 14, n - 8)
+  if week and before then
+    local change = week - before
+    cards[#cards + 1] = {
+      kind = "stat", size = "4x1", value = week, label = "A day over the last 7 days",
+      delta = change > 0 and ("+" .. change) or tostring(change),
+      trend = change > 0 and "up" or change < 0 and "down" or "flat",
+      more = { { value = tostring(before), label = "The 7 days before" } },
+    }
+  end
+  cards[#cards + 1] = {
+    kind = "chart", size = "4x4", style = "bars", points = month, min = 0,
+    labels = names,
+    goal = limit and { value = limit, label = "Limit" } or nil,
+    zones = limit and { { from = limit, color = "warn" } } or nil,
+    empty = "The bars start tomorrow",
+  }
   return page.show{
     title = "Unlocks",
     subtitle = "The last " .. n .. (n == 1 and " day" or " days"),
-    cards = {
-      {
-        kind = "stat", size = "4x1", value = today, label = today == 1 and "Unlock today" or "Unlocks today",
-        more = {
-          { value = tostring(n > 0 and math.floor(sum / n + 0.5) or 0), label = "A day" },
-          { value = tostring(math.floor(high or 0)), label = "Most" },
-          { value = tostring(math.floor(low or 0)), label = "Least" },
-        },
-      },
-      {
-        kind = "chart", size = "4x4", style = "bars", points = month, min = 0,
-        labels = { n > 1 and dayMonth(n - 1) or "Today", "Today" },
-        goal = limit and { value = limit, label = "Limit" } or nil,
-        zones = limit and { { from = limit, color = "warn" } } or nil,
-        summary = (limit and "Limit " .. limit .. " a day. " or "") .. "Unlocks on the last " .. n .. " days: " .. table.concat(said, ", "),
-      },
-    },
+    refresh = { args = "days" },
+    -- Each unlock changes the count: the page is old after 5 minutes.
+    staleAfter = 300,
+    cards = cards,
   }
 end
 
