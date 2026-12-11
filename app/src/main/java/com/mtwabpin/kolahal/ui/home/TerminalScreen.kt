@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-11 Fri 19:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -17,6 +17,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -645,6 +647,38 @@ private fun PromptSuggestions(
     /** `scramble`: the rows that name something of the user's are scrambled, and apps show no icon. */
     scramble: Scramble?,
 ) {
+    val inputText = if (previewTyping) PREVIEW_INPUT else vm.input.text
+    val shows = always || inputText.isNotEmpty()
+    // Hidden, they aren't worked out: an idle home would rank every app again on each return.
+    // On the grid they appear and go at once, as a shell's completion menu does.
+    if (tty) {
+        if (shows) PromptSuggestionList(vm, inputText, configVersion, onAppLongPress, tty = true, scramble)
+        return
+    }
+    // Otherwise, whether they show at all (suggestions.auto: when the keyboard comes up) expands them up from
+    // the prompt and shrinks them back, as the key bar does. What they list follows the keys at once.
+    val motion = MaterialTheme.motionScheme
+    androidx.compose.animation.AnimatedVisibility(
+        visible = shows,
+        enter = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Bottom) +
+                androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()),
+        exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Bottom) +
+                androidx.compose.animation.fadeOut(motion.defaultEffectsSpec()),
+    ) {
+        PromptSuggestionList(vm, inputText, configVersion, onAppLongPress, tty = false, scramble)
+    }
+}
+
+/** The suggestions [PromptSuggestions] shows for [inputText]. */
+@Composable
+private fun PromptSuggestionList(
+    vm: TerminalViewModel,
+    inputText: String,
+    configVersion: Int,
+    onAppLongPress: (com.mtwabpin.kolahal.apps.AppEntry) -> Unit,
+    tty: Boolean,
+    scramble: Scramble?,
+) {
     val config = vm.config
     val apps by vm.apps.collectAsStateWithLifecycle()
     val maxSuggestions = remember(configVersion) { config[Keys.SUGGESTIONS] }
@@ -652,9 +686,6 @@ private fun PromptSuggestions(
     val prefsVersion by vm.appPrefsVersion.collectAsStateWithLifecycle()
     val contacts by vm.contacts.collectAsStateWithLifecycle()
     val loaded by vm.suggestionsLoaded.collectAsStateWithLifecycle()
-    val inputText = if (previewTyping) PREVIEW_INPUT else vm.input.text
-    // Hidden, they aren't worked out: an idle home would rank every app again on each return.
-    if (!always && inputText.isEmpty()) return
     val suggestions =
         remember(inputText, apps, maxSuggestions, commandNames, prefsVersion, contacts, loaded) {
             vm.suggestions(inputText).take(maxSuggestions)
