@@ -118,29 +118,36 @@ class PluginPageRuns(
         if (!on()) return
         if (dropped.remove(script)) return
         val page = PageJson.decode(json)
-        val shown = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
-        if (page == null) {
-            if (shown == null) return
+        // The plugin's page is the pages' window's open page, with that window in front or behind home.
+        val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
+        val action = PageEnds.decide(
+            page = page != null,
+            own = own != null,
+            loading = own?.page == null,
+            pagesInFront = navigation.front.value == Navigation.Window.PAGES,
+            onScreen = host.inFront(),
+        )
+        when (action) {
+            PageEnds.Action.NOTHING -> Unit
+            PageEnds.Action.STOP -> if (own != null) navigation.pluginPage.value = own.copy(busy = false)
             // A page still loading has nothing to show: it closes, and the log has what the run wrote.
-            if (shown.page == null) navigation.closeScreen()
-            else navigation.pluginPage.value = shown.copy(busy = false)
-            return
-        }
-        val state = PluginPageState(script, args, page)
-        when {
-            shown != null -> {
+            PageEnds.Action.CLOSE -> navigation.dropPluginPage()
+            PageEnds.Action.CHANGE -> if (page != null) {
                 ready -= script
-                navigation.pluginPage.value = state
+                navigation.pluginPage.value = PluginPageState(script, args, page)
             }
 
-            host.inFront() -> {
+            PageEnds.Action.OPEN -> if (page != null) {
                 ready -= script
-                navigation.openPluginPage(state)
+                navigation.openPluginPage(PluginPageState(script, args, page))
             }
 
-            else -> {
-                // Kept, so that the line's tap shows this page and runs nothing again.
+            PageEnds.Action.LINE -> if (page != null) {
+                val state = PluginPageState(script, args, page)
+                // Kept, so that the line's tap shows this page and runs nothing again. A page of the
+                // plugin's behind home takes it as well, so that it isn't left loading.
                 ready[script] = state
+                if (own != null) navigation.pluginPage.value = state
                 host.io {
                     logs.add(
                         LogKind.INFO,
@@ -210,5 +217,43 @@ class PluginPageRuns(
          * into the command: `&&` or `|` in them would run commands of their own.
          */
         fun command(ready: PluginPageState): String = "gui ${ready.script}"
+    }
+}
+
+/** What the end of a run that could open its plugin's page does ([PluginPageRuns.ended]). Pure. */
+internal object PageEnds {
+    enum class Action {
+        /** Nothing changes. */
+        NOTHING,
+
+        /** The plugin's open page stays as it is: the run it waited for showed none. */
+        STOP,
+
+        /** The plugin's page, still loading, closes: the run showed none, and the log has what it wrote. */
+        CLOSE,
+
+        /** The plugin's open page, in front, takes the new page in its place. */
+        CHANGE,
+
+        /** The page comes up in the pages' window. */
+        OPEN,
+
+        /** The page is kept, and a line in the log says it is ready: nothing comes up unasked. */
+        LINE,
+    }
+
+    /**
+     * - [page]: the run showed a page.
+     * - [own]: the pages' window's open page is the plugin's, in front or behind home; [loading]: it
+     *   still waits for its first page.
+     * - [pagesInFront]: the pages' window is in front of home ([Navigation.front]). A page behind home
+     *   is not showing: a Home press leaves it there.
+     * - [onScreen]: one of Kolahal's windows is on screen.
+     */
+    fun decide(page: Boolean, own: Boolean, loading: Boolean, pagesInFront: Boolean, onScreen: Boolean): Action = when {
+        !page -> if (!own) Action.NOTHING else if (loading) Action.CLOSE else Action.STOP
+        own && pagesInFront -> Action.CHANGE
+        onScreen -> Action.OPEN
+        else -> Action.LINE
     }
 }

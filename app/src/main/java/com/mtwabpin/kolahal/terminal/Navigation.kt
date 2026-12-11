@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:46]
+// LAST_UPDATED: [2026-12-12 Sat 00:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -447,8 +447,35 @@ class Navigation(private val host: Host) {
         openScreen(Screen.PLUGIN_PAGE)
     }
 
-    /** Whether the pages' window shows a plugin page now: it is the open page. */
+    /**
+     * Whether a plugin page is the pages' window's open page. That window may be behind home ([front]):
+     * a Home press leaves its pages there.
+     */
     fun onPluginPage(): Boolean = synchronized(lock) { pages.lastOrNull()?.screen == Screen.PLUGIN_PAGE }
+
+    /**
+     * Takes the plugin page off the pages' stack when it is the open page: one still loading whose run
+     * showed none. In front, it closes as Back closes it ([closeScreen]). Behind home, it goes without a
+     * move, and the pages' window closes when it was its only page. Nothing else changes: the window
+     * in front stays as it is.
+     */
+    fun dropPluginPage() {
+        val inFront = synchronized(lock) {
+            if (pages.lastOrNull()?.screen != Screen.PLUGIN_PAGE) return
+            if (frontWindow == Window.PAGES) true else {
+                pages.removeAt(pages.size - 1)
+                stackNumber++
+                if (pages.isEmpty()) {
+                    settingsCategory.value = null
+                    arrangeFromPages = false
+                    ask(WindowAsk.CLOSE_PAGES)
+                }
+                publish()
+                false
+            }
+        }
+        if (inFront) closeScreen()
+    }
 
     /** The header module, as `header.left` names it, whose page is open ([Screen.HEADER_MODULE]). */
     val headerModule = mutableStateOf<String?>(null)
