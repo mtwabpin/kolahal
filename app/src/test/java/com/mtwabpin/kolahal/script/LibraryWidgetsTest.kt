@@ -304,12 +304,12 @@ class LibraryWidgetsTest {
     /**
      * With a daily unlock limit, the Unlocks chart draws it as its goal, and the top of its scale
      * takes it in, so the line shows over a quiet week; without one, no goal. `goal` and
-     * `device.unlockLimit()` need Kolahal 0.5.28, so the script asks for it.
+     * `device.unlockLimit()` need Kolahal 0.5.28; its page needs 0.5.38, so the script asks for that.
      */
     @Test
     fun unlockLimitIsTheGoal() {
         val code = sourceFile("src/main/assets/library/unlock-chart.lua").readText()
-        assertEquals("0.5.28", ScriptMeta.requires(code))
+        assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("local limit = device.unlockLimit()"))
         assertTrue(code.contains("if limit and limit > most then most = limit end"))
         assertTrue(code.contains("goal = limit and { value = limit, label = \"Limit\" } or nil,"))
