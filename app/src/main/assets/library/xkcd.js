@@ -6,7 +6,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -29,9 +29,8 @@
 // The page shows the comic whole, its title text under it (half the joke, which the card leaves
 // out), and links to it on xkcd.com and to its explanation on explainxkcd.com. Its buttons go to
 // the comic before, a random one and the one after (left out on the latest). Each asks xkcd.com for
-// that comic once, as xkcd <number> does. Pages are in Lab (Plugin pages on Settings' Lab page);
-// without them, the comic goes in the log as xkcd <number> puts it. A typed command writes to the
-// log; gui xkcd opens the page.
+// that comic once, as xkcd <number> does. With its page switched off on its sheet, the comic goes
+// in the log as xkcd <number> puts it. A typed command writes to the log; gui xkcd opens the page.
 
 // What started this run: the widgets page ("widget"), a tap or a menu ("action"), a page's button
 // ("page"), its timer ("every"), or you (nil).
