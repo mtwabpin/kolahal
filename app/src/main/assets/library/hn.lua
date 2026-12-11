@@ -4,7 +4,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -22,9 +22,9 @@
 -- Its page (gui hn, or Front page in the card's menu) shows the whole front page, about 20 stories,
 -- each with its points and comments: a tap opens the story, and Comments in its menu (a
 -- long-press) the discussion. Refresh reads the front page again. It reads the same feed as the
--- card, once, and doesn't count the stories as seen: the log's new stories stay as they are. Pages
--- are in Lab (Plugin pages on Settings' Lab page). Run by hand (plugin run hn front), or where no
--- page opens, the front page goes in the log as the stories go on a run.
+-- card, once, and doesn't count the stories as seen: the log's new stories stay as they are. Run by
+-- hand (plugin run hn front), or where no page opens, the front page goes in the log as the stories
+-- go on a run.
 
 local POINTS = math.floor(tonumber(options.points) or 50)
 local FEED = "https://hnrss.org/frontpage" .. (POINTS > 0 and ("?points=" .. POINTS) or "")
