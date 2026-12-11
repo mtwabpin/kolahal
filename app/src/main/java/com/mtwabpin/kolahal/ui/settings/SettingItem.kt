@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-11 Fri 23:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -162,10 +162,13 @@ internal fun SettingItem(
                         LabeledIconButton(
                             R.drawable.ic_restart,
                             "Reset to default",
+                            // A second tap while the icon fades out does nothing, so the Undo keeps the value before.
                             onClick = {
-                                val before = value
-                                vm.resetConfig(key)
-                                onUndoMessage?.invoke("Reset “$title”") { vm.setConfig(key, before) }
+                                if (!config.isDefault(key)) {
+                                    val before = value
+                                    vm.resetConfig(key)
+                                    onUndoMessage?.invoke("Reset “$title”") { vm.setConfig(key, before) }
+                                }
                             },
                             modifier = Modifier
                                 .touchArea(28.dp)

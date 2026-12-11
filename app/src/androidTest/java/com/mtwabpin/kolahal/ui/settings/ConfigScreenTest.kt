@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 12:32]
+// LAST_UPDATED: [2026-12-11 Fri 23:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -42,6 +42,7 @@ import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.withAnimations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -164,6 +165,33 @@ class ConfigScreenTest {
         compose.runOnIdle { config.set(Keys.LOG_TABLES, "plain") }
         scrollTo(Keys.LOG_TABLES)
         compose.onNodeWithTag("reset ${Keys.LOG_TABLES.key}").performClick()
+        compose.waitUntil(5_000) { config.isDefault(Keys.LOG_TABLES) }
+        waitForText("Reset “${SettingTitles[Keys.LOG_TABLES.key]}”")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { config[Keys.LOG_TABLES] == "plain" }
+    }
+
+    /**
+     * With animations on, a second tap on the reset icon while it fades out (a double tap) does nothing:
+     * Undo still puts back the value from before the reset.
+     */
+    @Test
+    fun aSecondTapOnTheLeavingResetIconKeepsTheUndo() = withAnimations {
+        show()
+        compose.runOnIdle { config.set(Keys.LOG_TABLES, "plain") }
+        scrollTo(Keys.LOG_TABLES)
+        val reset = compose.onNodeWithTag("reset ${Keys.LOG_TABLES.key}")
+        compose.mainClock.autoAdvance = false
+        try {
+            reset.performClick()
+            compose.mainClock.advanceTimeBy(48)
+            // Still there, on its way out.
+            reset.assertExists()
+            reset.performClick()
+            compose.mainClock.advanceTimeBy(1_000)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         compose.waitUntil(5_000) { config.isDefault(Keys.LOG_TABLES) }
         waitForText("Reset “${SettingTitles[Keys.LOG_TABLES.key]}”")
         compose.onNodeWithText("Undo").performClick()
