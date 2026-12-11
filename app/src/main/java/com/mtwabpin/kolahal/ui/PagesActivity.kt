@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -64,6 +64,12 @@ class PagesActivity : WindowActivity() {
     /** Whether the wallpaper shows behind the window now (a look at home through a page). */
     private var showsWallpaper = false
 
+    /**
+     * The stack ([Navigation.Shown.stack]) this window shows, the last navigation gave it before it
+     * began to close. A stack that comes after is the next window's ([onDestroy]). Main thread.
+     */
+    private var shownStack: Int? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A surface that can be see-through, for the wallpaper behind a look at home. It can't change once the surface exists.
@@ -97,10 +103,17 @@ class PagesActivity : WindowActivity() {
         if (screen != Screen.TERMINAL && screen != Screen.WIDGETS) vm.openScreen(screen)
     }
 
-    /** Does what navigation asks of this window. */
+    /**
+     * Does what navigation asks of this window. A window that is closing takes no ask: what is asked
+     * then is for the window that opens next, or for home.
+     */
     private fun followNavigation() {
         lifecycleScope.launch {
+            vm.page.collect { shown -> if (shown != null && !isFinishing) shownStack = shown.stack }
+        }
+        lifecycleScope.launch {
             vm.windowAsk.collect { ask ->
+                if (isFinishing) return@collect
                 when (ask) {
                     // Home comes up over this window, which waits behind it with its card.
                     Navigation.WindowAsk.SHOW_HOME -> if (vm.takeWindowAsk(ask)) {
@@ -238,9 +251,11 @@ class PagesActivity : WindowActivity() {
 
     override fun onDestroy() {
         alive -= 1
-        drawnStack = null
-        // Closed for good (Back on the first page, or a close asked for): navigation forgets its pages.
-        if (isFinishing) vm.onPagesClosed()
+        // A window opened while this one closed may be up already: what it drew stays.
+        if (alive == 0) drawnStack = null
+        // Closed for good (Back on the first page, or a close asked for): navigation forgets the pages
+        // this window showed. A page opened while it closed is in the next window, and stays.
+        if (isFinishing) shownStack?.let { vm.onPagesClosed(it) }
         SharedTerminal.release(this)
         super.onDestroy()
     }

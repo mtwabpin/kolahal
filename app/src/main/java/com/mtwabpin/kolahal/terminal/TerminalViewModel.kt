@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:02]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1809,8 +1809,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         _peek.value = null
     }
 
-    /** The pages' window closed by itself: Back on its first page ([Navigation.pagesClosed]). */
-    fun onPagesClosed() = navigation.pagesClosed()
+    /** The pages' window that showed stack [stack] closed for good ([Navigation.pagesClosed]). */
+    fun onPagesClosed(stack: Int) = navigation.pagesClosed(stack)
 
     private val _setup = MutableStateFlow<List<SetupCheck>>(emptyList())
     val setupChecks: StateFlow<List<SetupCheck>> = _setup.asStateFlow()

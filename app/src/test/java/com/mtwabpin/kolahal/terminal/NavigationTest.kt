@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:16]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -174,9 +174,33 @@ class NavigationTest {
         assertEquals(Screen.WIDGET_SETTINGS, again.screen.value)
         assertFalse("pages there already stay", again.restorePages(listOf("FEEDS")))
         assertFalse(Navigation(host).restorePages(listOf("TERMINAL", "NO_SUCH_PAGE")))
-        again.pagesClosed()
+        again.pagesClosed(again.page.value!!.stack)
         assertNull(again.page.value)
         assertEquals(Screen.TERMINAL, again.screen.value)
+    }
+
+    /**
+     * The tour's `plugins` button: the log closes the tour's window, and Plugins opens in the next one.
+     * The tour's window reports its close after that: Plugins stays, in front, with its own Back.
+     */
+    @Test
+    fun aCloseReportedLateLeavesTheNextWindowsPages() {
+        navigation.openScreen(Screen.ONBOARDING)
+        val tour = navigation.page.value!!.stack
+        navigation.openScreen(Screen.TERMINAL)
+        assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
+        navigation.openScreen(Screen.SCRIPTS)
+        navigation.openScreen(Screen.SCRIPT_LIBRARY)
+        navigation.pagesClosed(tour)
+        assertEquals(Screen.SCRIPT_LIBRARY, navigation.page.value?.screen)
+        assertEquals(Navigation.Window.PAGES, navigation.front.value)
+        assertEquals("the next window's ask stays", Navigation.WindowAsk.SHOW_PAGES, navigation.windowAsk.value)
+        navigation.closeScreen()
+        assertEquals(Screen.SCRIPTS, navigation.screen.value)
+        // The next window's own close is heard.
+        navigation.pagesClosed(navigation.page.value!!.stack)
+        assertNull(navigation.page.value)
+        assertEquals(Screen.TERMINAL, navigation.screen.value)
     }
 
     /** The tab beside each tab, both ways, in the bar's order; nothing past either end, and nothing for a screen that is no tab. */

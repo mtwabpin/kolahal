@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:21]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.PagesWindowClosed
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -136,6 +137,37 @@ class PagesWindowTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
             assertFalse(pages.isFinishing)
+        }
+    }
+
+    /**
+     * The tour's `plugins` button goes to the log, which closes the tour's window, and opens Plugins at
+     * once, in the next window. Once the tour's window is gone, Plugins is still the open page, in front,
+     * and Back from a page opened from it returns to it.
+     */
+    @Test
+    fun aPageOpenedAsTheWindowClosesKeepsItsWay() {
+        home { _, vm, _ ->
+            vm.runCommand("tour")
+            val tour = resumed(PagesActivity::class.java)
+            waitUntil("on the tour") { vm.screen.value == Screen.ONBOARDING }
+            // What the button does.
+            instrumentation.runOnMainSync {
+                vm.openScreen(Screen.TERMINAL)
+                vm.runCommand("plugins")
+            }
+            waitUntil("the tour's window is gone") { tour.isDestroyed }
+            val plugins = waitForValue("Plugins in a window") {
+                resumedNow(PagesActivity::class.java)?.takeIf { it !== tour }
+            }
+            assertEquals(Screen.SCRIPTS, vm.page.value?.screen)
+            assertEquals(Navigation.Window.PAGES, vm.front.value)
+            assertEquals(Screen.SCRIPTS, vm.screen.value)
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { plugins.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
+            assertFalse(plugins.isFinishing)
         }
     }
 

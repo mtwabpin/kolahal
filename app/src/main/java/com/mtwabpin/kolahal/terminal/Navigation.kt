@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -355,10 +355,14 @@ class Navigation(private val host: Host) {
         }
     }
 
-    /** The pages' window closed by itself (Back on its first page, which Android handles). */
-    fun pagesClosed() {
+    /**
+     * The pages' window that showed stack [stack] ([Shown.stack]) closed for good: Back on its first
+     * page, which Android handles, or a close asked for. A window reports this late, once it is gone.
+     * A newer stack is the next window's, opened while this one was closing: it stays.
+     */
+    fun pagesClosed(stack: Int) {
         synchronized(lock) {
-            if (pages.isEmpty()) return
+            if (pages.isEmpty() || stack != stackNumber) return
             clearPages()
             arrangeFromPages = false
             publish()
