@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -332,8 +332,8 @@ class Backup(private val context: Context) {
         // A backup decides where searches go, what a gesture runs and what an alias runs. List those worth a look:
         // the settings that aren't the defaults, and the aliases that run code or change settings, or press Enter as
         // their name is typed ([aliasReview]). An alias can have an app's name, so typing that name would run it.
-        // (Read from the file: the raw data skips the cache.)
-        val sensitiveAliases = aliasReview(Stores.ALIASES.open(context).all, prefs.eagerAliases())
+        // (Read from the file, the eager names too: the raw data skips the cache.)
+        val sensitiveAliases = aliasReview(Stores.ALIASES.open(context).all)
         // A button of the Shortcuts widget runs its command at one tap, as a gesture does. So every shortcut
         // that the file brought is listed, whatever it runs ([Shortcuts.review]).
         val shortcuts = Shortcuts.review(
@@ -405,11 +405,13 @@ class Backup(private val context: Context) {
 
         /**
          * The review's lines for the [aliases] (name to expansion, as the aliases' file holds them; what isn't text is
-         * skipped), A–Z: each one [toReview] lists, and each [eager] one that ends in `RET`, which runs as soon as its name
-         * is typed, as a gesture does. An eager one says so after it, as `alias` lists it.
+         * skipped), A–Z: each one [toReview] lists, and each eager one (named in the same map under [AppPrefs.EAGER])
+         * that ends in `RET`, which runs as soon as its name is typed, as a gesture does. An eager one says so after it,
+         * as `alias` lists it.
          */
-        internal fun aliasReview(aliases: Map<String, *>, eager: Set<String>): List<String> =
-            aliases.mapNotNull { (name, body) ->
+        internal fun aliasReview(aliases: Map<String, *>): List<String> {
+            val eager = (aliases[AppPrefs.EAGER] as? Set<*>).orEmpty().filterIsInstance<String>().toSet()
+            return aliases.mapNotNull { (name, body) ->
                 val isEager = name in eager
                 (body as? String)?.takeIf { toReview(it) || (isEager && pressesEnter(it)) }?.let { Triple(name, it, isEager) }
             }
@@ -417,6 +419,7 @@ class Backup(private val context: Context) {
                 .map { (name, body, isEager) ->
                     "alias $name = ${if (body.length > 60) body.take(59) + "…" else body}" + if (isEager) "  (eager)" else ""
                 }
+        }
 
         /** Whether an eager alias's [body] presses Enter: its last word is `RET`, as the prompt reads it. */
         private fun pressesEnter(body: String): Boolean = body == "RET" || body.endsWith(" RET")

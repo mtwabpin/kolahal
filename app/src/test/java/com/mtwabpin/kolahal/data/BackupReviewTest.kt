@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:04]
+// LAST_UPDATED: [2026-12-11 Fri 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -20,7 +20,10 @@ class BackupReviewTest {
         assertFalse(Backup.toReview("help | grep feed"))
     }
 
-    /** An eager alias that presses Enter runs as its name is typed: it is listed whatever it runs, marked eager. */
+    /**
+     * An eager alias that presses Enter runs as its name is typed: it is listed whatever it runs, marked eager. The
+     * eager names come from the same map, as the aliases' file holds them after an import.
+     */
     @Test
     fun eagerAliasesThatPressEnterAreListed() {
         val aliases = mapOf(
@@ -37,7 +40,7 @@ class BackupReviewTest {
                 "alias l = lock RET  (eager)",
                 "alias n = echo ok && clear RET  (eager)",
             ),
-            Backup.aliasReview(aliases, eager = setOf("l", "n", "gg")),
+            Backup.aliasReview(aliases),
         )
     }
 }
