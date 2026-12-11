@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-02 Wed 02:20]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
 import android.content.Context
 import android.util.LruCache
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.ui.arrival
 import com.mtwabpin.kolahal.ui.home.AppIcons
 import com.mtwabpin.kolahal.ui.widgets.olderBars
 import com.mtwabpin.kolahal.usage.AndroidBuckets
@@ -339,7 +341,7 @@ private val packageIcons = LruCache<String, ImageBitmap>(64)
 /**
  * The icon of the package [pkg] at [size]: the app list's icon ([AppIcons]) where the app has one,
  * else Android's icon for the package, else Android's default app icon. An empty space of the same
- * size while it loads. It loads off the main thread.
+ * size while it loads. It loads off the main thread, and then fades in.
  */
 @Composable
 internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
@@ -349,7 +351,9 @@ internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
         if (value == null) value = withContext(Dispatchers.IO) { loadIcon(context.applicationContext, pkg, px) }
     }
     val bitmap = icon
-    if (bitmap == null) Box(modifier.size(size)) else Image(bitmap, contentDescription = null, modifier = modifier.size(size))
+    // An icon read from its file fades in; one from the cache shows at once.
+    val arrival = Modifier.arrival(bitmap != null)
+    if (bitmap == null) Box(modifier.size(size)) else Image(bitmap, contentDescription = null, modifier = modifier.size(size).then(arrival))
 }
 
 private fun loadIcon(context: Context, pkg: String, px: Int): ImageBitmap? {

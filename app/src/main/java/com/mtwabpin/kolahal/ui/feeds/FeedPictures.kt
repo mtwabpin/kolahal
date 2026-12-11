@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:53]
+// LAST_UPDATED: [2026-12-11 Fri 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.feeds.FeedWords
+import com.mtwabpin.kolahal.ui.arrival
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 
@@ -61,11 +62,11 @@ internal fun rememberFeedPicture(url: String, width: Dp, height: Dp = width): Re
 /**
  * An item's thumbnail: [image] cropped to a rounded square, with [duration] (seconds) as a clock
  * at its corner. With no [image] yet (it loads, or it failed) the place stays empty, so the row
- * keeps its size and nothing jumps.
+ * keeps its size and nothing jumps. A picture that loads fades in; one from the cache shows at once.
  */
 @Composable
 internal fun ItemThumbnail(image: ImageBitmap?, duration: Long?) {
-    Box(Modifier.size(THUMBNAIL)) {
+    Box(Modifier.size(THUMBNAIL).arrival(image != null)) {
         if (image != null) {
             Image(
                 image,
@@ -130,7 +131,8 @@ internal val HERO = 180.dp
 
 /**
  * The larger card's picture: [image] across the row, [HERO] high, cropped and rounded, with
- * [duration] (seconds) as a clock at its corner. With no [image] yet the place stays empty.
+ * [duration] (seconds) as a clock at its corner. With no [image] yet the place stays empty. A picture
+ * that loads fades in; one from the cache shows at once.
  */
 @Composable
 internal fun LeadPicture(image: ImageBitmap?, duration: Long?) {
@@ -139,6 +141,7 @@ internal fun LeadPicture(image: ImageBitmap?, duration: Long?) {
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .height(HERO)
+            .arrival(image != null)
     ) {
         if (image != null) {
             Image(
