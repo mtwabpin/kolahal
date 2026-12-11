@@ -1,8 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 18:04]
+// LAST_UPDATED: [2026-12-11 Fri 19:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +46,8 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.FadeText
+import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.LocalFirstPage
 import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -71,6 +78,9 @@ internal const val PAGE_LOADING_TAG = "plugin-page-loading"
  *   one width. One with a form opens its sheet over the page ([FormHost]).
  * - While the first run loads, a loading indicator in the middle; while a run the page started is
  *   on, a wavy line under the top bar.
+ * - The loading indicator cross-fades into the cards. A run that changes the page in place
+ *   cross-fades each card, the title and the buttons that changed; a card that comes or goes fades,
+ *   and the others slide to their places. What didn't change stays still.
  * - Back leaves the page, and a run it waits for doesn't open it again ([TerminalViewModel.leavePluginPage]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -82,30 +92,42 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
     BackHandler(enabled = !LocalFirstPage.current || state?.busy == true) { vm.leavePluginPage(state) }
     val onTap: (WidgetTap) -> Unit = { t -> if (state != null) vm.pluginPageTap(state, t) }
     GuiTheme {
+        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 MediumFlexibleTopAppBar(
-                    title = { Text(page?.title ?: state?.script.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    subtitle = page?.subtitle?.let { s -> { Text(s, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    title = { FadeText(page?.title ?: state?.script.orEmpty()) },
+                    subtitle = page?.subtitle?.let { s -> { FadeText(s) } },
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
                 )
             },
             bottomBar = { page?.buttons?.takeIf { it.isNotEmpty() }?.let { PageButtons(it, onTap) } },
         ) { padding ->
             Box(Modifier.fillMaxSize()) {
-                if (page == null) {
-                    if (state?.busy == true) LoadingIndicator(
+                Crossfade(page != null, animationSpec = fade, label = "loaded") { loaded ->
+                    Box(Modifier.fillMaxSize()) {
+                        // The indicator stays while it fades out over the cards coming in.
+                        if (!loaded) {
+                            if (state?.busy == true || page != null) LoadingIndicator(
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .testTag(PAGE_LOADING_TAG)
+                            )
+                        } else if (state != null && page != null) PageCards(state, page.cards, padding, onTap)
+                    }
+                }
+                AnimatedVisibility(
+                    page != null && state?.busy == true,
+                    enter = fadeIn(fade),
+                    exit = fadeOut(fade),
+                ) {
+                    LinearWavyProgressIndicator(
                         Modifier
-                            .align(Alignment.Center)
-                            .testTag(PAGE_LOADING_TAG)
+                            .fillMaxWidth()
+                            .padding(top = padding.calculateTopPadding())
                     )
-                } else PageCards(state, page.cards, padding, onTap)
-                if (page != null && state?.busy == true) LinearWavyProgressIndicator(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = padding.calculateTopPadding())
-                )
+                }
             }
         }
         FormHost(vm)
@@ -116,6 +138,7 @@ internal fun PluginPageScreen(vm: TerminalViewModel) {
 @Composable
 private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: PaddingValues, onTap: (WidgetTap) -> Unit) {
     val context = LocalContext.current
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val clock24 = remember { Config.get(context)[Keys.CLOCK_24H] }
     val zone = remember { ZoneId.systemDefault() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -132,23 +155,31 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
                 ),
                 verticalArrangement = Arrangement.spacedBy(GAP),
             ) {
-                itemsIndexed(cards) { i, card ->
-                    val spec = card.spec
-                    val title = spec.base.title ?: state.page?.title.orEmpty()
-                    val now = remember(spec) { System.currentTimeMillis() / 1000 }
-                    val description = remember(spec, title) { WidgetWords.description(title, spec, now, zone, clock24) }
-                    val tap = spec.base.tap
-                    WidgetCard(
-                        title = title,
-                        height = WidgetSizes.heightDp(card.size, pageDp).dp,
-                        spec = spec,
-                        note = null,
-                        description = description,
-                        modifier = Modifier.testTag(pageCardTag(i)),
-                        onClick = tap?.let { t -> { onTap(t) } },
-                        onClickLabel = tap?.label,
-                        onTap = onTap,
-                    )
+                // A card's place is its key: a run that changes the page cross-fades the card in each place
+                // whose content changed, and takes its new height over the same time.
+                animatedItemsIndexed(cards, key = { i, _ -> i }) { i, shownCard ->
+                    AnimatedContent(
+                        shownCard,
+                        transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                        label = "card",
+                    ) { card ->
+                        val spec = card.spec
+                        val title = spec.base.title ?: state.page?.title.orEmpty()
+                        val now = remember(spec) { System.currentTimeMillis() / 1000 }
+                        val description = remember(spec, title) { WidgetWords.description(title, spec, now, zone, clock24) }
+                        val tap = spec.base.tap
+                        WidgetCard(
+                            title = title,
+                            height = WidgetSizes.heightDp(card.size, pageDp).dp,
+                            spec = spec,
+                            note = null,
+                            description = description,
+                            modifier = Modifier.testTag(pageCardTag(i)),
+                            onClick = tap?.let { t -> { onTap(t) } },
+                            onClickLabel = tap?.label,
+                            onTap = onTap,
+                        )
+                    }
                 }
             }
         }
@@ -163,30 +194,34 @@ private fun PageCards(state: PluginPageState, cards: List<PageCard>, padding: Pa
 @Composable
 private fun PageButtons(buttons: List<WidgetSpec.Button>, onTap: (WidgetTap) -> Unit) {
     val size = ButtonDefaults.MediumContainerHeight
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            buttons.forEachIndexed { i, b ->
-                FilledTonalButton(
-                    onClick = { onTap(b.tap) },
-                    shapes = ButtonDefaults.shapesFor(size),
-                    contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = size)
-                        .testTag(pageButtonTag(i)),
-                ) {
-                    b.icon?.let { icon ->
-                        WidgetIconText(icon, ButtonDefaults.textStyleFor(size), size = ButtonDefaults.iconSizeFor(size))
-                        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+        // New buttons from a run cross-fade with the ones before.
+        AnimatedContent(buttons, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                shown.forEachIndexed { i, b ->
+                    FilledTonalButton(
+                        onClick = { onTap(b.tap) },
+                        shapes = ButtonDefaults.shapesFor(size),
+                        contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = b.icon != null),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = size)
+                            .testTag(pageButtonTag(i)),
+                    ) {
+                        b.icon?.let { icon ->
+                            WidgetIconText(icon, ButtonDefaults.textStyleFor(size), size = ButtonDefaults.iconSizeFor(size))
+                            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                        }
+                        Text(b.label, style = ButtonDefaults.textStyleFor(size), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(b.label, style = ButtonDefaults.textStyleFor(size), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
