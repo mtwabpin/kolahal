@@ -171,9 +171,10 @@ internal object PageSaid {
  *   and one with a refresh runs it once as it comes back to the front ([PageAge.due]).
  * - The cards, top to bottom at the page's width, in the Plain look. A card's size gives its height,
  *   the same at any width ([WidgetSizes.pageHeightDp]). A list and a table are as tall as their rows
- *   ([pageListDp], [pageTableDp]), and a text, a stat and an agenda as tall as what they hold, with
- *   their size as the least, and a chart grows with a larger font ([pageChartDp]): the page scrolls.
- *   A tap on a card with an action, or on a row or a button inside it, runs the plugin again ([TerminalViewModel.pluginPageTap]).
+ *   ([pageListDp], [pageTableDp]), a text as tall as its lines, and a stat and an agenda as tall as
+ *   what they hold, with their size as the least; a chart grows with a larger font ([pageChartDp]).
+ *   The page scrolls. A tap on a card with an action, or on a row or a button inside it, runs the
+ *   plugin again ([TerminalViewModel.pluginPageTap]).
  * - A long-press on a card, a row or an event with a menu opens it in the long-press sheet, as on the
  *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
  *   actions. An entry runs as a tap on the page does.
@@ -445,9 +446,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
 
 /**
  * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
- * whatever its size ([pageListDp]); a text, a stat and an agenda show every word, value and event,
- * at least as tall as their size ([pageTextDp], [pageStatDp], [pageAgendaDp]); a chart grows with a
- * larger font ([pageChartDp]); any other card is as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
+ * whatever its size ([pageListDp]); a text is as tall as its lines ([pageTextDp]); a stat and an agenda
+ * show every value and event, at least as tall as their size ([pageStatDp], [pageAgendaDp]); a chart
+ * grows with a larger font ([pageChartDp]); any other card is as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
  * and nothing a screen reader says, repeats the page's title. For a screen reader a list's card says
  * its heading and how many rows it has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
  * row or an event with one, opens it ([menus]).
@@ -506,15 +507,15 @@ private fun PageCards(
                             if (spec is WidgetSpec.Rows) pageListWords(own, spec) else WidgetWords.description(own, spec, now, zone, clock24)
                         }
                         val tap = spec.base.tap
-                        // A list and a table are as tall as their rows, whatever their size. A text, a stat and an
-                        // agenda show every word, value and event, and their size is their least height. A chart grows
+                        // A list and a table are as tall as their rows, and a text as its lines, whatever their size. A
+                        // stat and an agenda show every value and event, and their size is their least height. A chart grows
                         // with a larger font. Any other card is as tall as its size, and a picture that shows whole as
                         // its own shape.
                         val sizeDp = WidgetSizes.pageHeightDp(card.size)
                         val heightDp = when (spec) {
                             is WidgetSpec.Rows -> pageListDp(spec, pageDp)
                             is WidgetSpec.Table -> pageTableDp(spec, named = !spec.base.title.isNullOrEmpty(), widthDp = pageDp)
-                            is WidgetSpec.Text -> pageTextDp(spec, pageDp, sizeDp)
+                            is WidgetSpec.Text -> pageTextDp(spec, pageDp)
                             is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)

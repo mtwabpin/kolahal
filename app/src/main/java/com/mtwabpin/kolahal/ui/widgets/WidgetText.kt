@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,16 +84,17 @@ internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
 /**
  * The height of text card [spec] on a plugin's page, [widthDp] wide, in dp: as tall as what it draws
  * in the large layout ([TextBody]), which [WidgetCard] gives it there at any height ([growsOnPage]),
- * and at least [sizeDp], its size's height. Counted at the phone's font size: the card's edges, the
+ * whatever its size: a line of text is a card as low as the line, not a 4x1 card with its lower half
+ * empty, and a long text takes every line it needs. Counted at the phone's font size: the card's edges, the
  * name line and 4 dp under it ([pageNameDp]), every line of the text in body type, its caption, and
  * the foot line ([pageFootDp]).
  */
 @Composable
-internal fun pageTextDp(spec: WidgetSpec.Text, widthDp: Int, sizeDp: Int): Int {
+internal fun pageTextDp(spec: WidgetSpec.Text, widthDp: Int): Int {
     val type = MaterialTheme.typography
     val nameDp = pageNameDp(spec.base).let { if (it > 0) it + 4 else 0 }
     // The text is as wide as the card less its 16 dp sides.
     val wordsDp = textDp(cardText(spec.text), type.bodyLarge, widthDp - 32)
     val captionDp = if (spec.caption != null) linesDp(type.labelMedium) else 0
-    return maxOf(sizeDp, PAGE_EDGES_DP + nameDp + wordsDp + captionDp + pageFootDp(spec.base) + PAGE_SPARE_DP)
+    return PAGE_EDGES_DP + nameDp + wordsDp + captionDp + pageFootDp(spec.base) + PAGE_SPARE_DP
 }
