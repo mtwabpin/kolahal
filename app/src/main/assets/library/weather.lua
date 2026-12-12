@@ -7,7 +7,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -32,11 +32,11 @@
 --
 -- The page shows the weather now with humidity, wind and the UV index; today's temperature every
 -- three hours, each point named by its time and the hour now marked; today and the next two days in
--- a table with their sky, lowest and highest temperature and chance of rain; then sunrise and
--- sunset, in the phone's clock form. City picks another city, and Refresh (or a drag down) fetches
--- it again. It asks wttr.in once for its full answer (format j1), only when the page opens or
--- refreshes; the timer and the widget keep the short answer. Temperatures are in °F for a place in
--- the United States, in °C elsewhere. With its page switched off on its sheet, a tap writes the
+-- a table with their sky, lowest and highest temperature and chance of rain or snow; then sunrise
+-- and sunset, in the phone's clock form. City picks another city, and Refresh (or a drag down)
+-- fetches it again. It asks wttr.in once for its full answer (format j1), only when the page opens
+-- or refreshes; the timer and the widget keep the short answer. Temperatures are in °F for a place
+-- in the United States, in °C elsewhere. With its page switched off on its sheet, a tap writes the
 -- weather now and the next days in the log. A typed command writes to the log; gui weather opens
 -- the page.
 
@@ -146,7 +146,7 @@ local function today(where)
 
   -- A day: its name, the sky at noon, the lowest and highest temperature, and its highest chance
   -- of rain or of snow, whichever is higher. One table for the page and the log.
-  local lines = { { "Day", "Sky", "Low", "High", "Rain" } }
+  local lines = { { "Day", "Sky", "Low", "High", "Rain/snow" } }
   for i = 1, math.min(3, #days) do
     local day = days[i]
     local hours = type(day.hourly) == "table" and day.hourly or {}
