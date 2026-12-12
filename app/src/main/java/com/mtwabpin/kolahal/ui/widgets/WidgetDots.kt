@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 08:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -105,25 +106,30 @@ private val TODAY_MORPH: Morph by lazy { Morph(MaterialShapes.Circle, MaterialSh
  * - On a plugin's page ([LocalOnPage]), a large card writes the day of the month under each dot
  *   where a week's row has the room ([Dots]), and a finger on a dot picks it: while the finger is on
  *   the calendar, the value's place says its words and the label's its day ("Tue 8 Dec";
- *   [ChartPoints.dotPicked]), and both keep their lines so a pick moves nothing. It runs nothing. For a
- *   screen reader the calendar is an adjustable item that steps through the days.
+ *   [ChartPoints.dotPicked]), and both keep their lines so a pick moves nothing. A calendar without a
+ *   value or a label of its own takes the card's whole width, under one line where a pick says its
+ *   words and its day ([ChartPoints.pickedLine]). A pick runs nothing. For a screen reader the
+ *   calendar is an adjustable item that steps through the days.
  * The card's description says the days for a screen reader ([WidgetWords.dotsSummary]).
  */
 @Composable
 internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
     val type = MaterialTheme.typography
     val muted = lookColors().muted
-    // On a page a finger picks a day, and the head says it.
-    val pickable = LocalOnPage.current && box == WidgetSizes.Box.LARGE && spec.points.size >= 2
+    // On a page a large calendar writes each day under its dot, and a finger picks a day, which the head says.
+    val page = LocalOnPage.current && box == WidgetSizes.Box.LARGE
+    val pickable = page && spec.points.size >= 2
     var picked by remember(spec) { mutableStateOf<Int?>(null) }
     val choose: (Int?) -> Unit = { picked = it }
     val last = rememberLastDay(spec)
     val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
     val pick = picked?.takeIf { pickable }?.let { ChartPoints.dotPicked(spec, it, last, today, locale) }
-    // A calendar that can be picked keeps both lines of its head, so a pick moves nothing.
-    val value = pick?.value ?: spec.value ?: "".takeIf { pickable }
-    val label = pick?.name ?: spec.label ?: "".takeIf { pickable }
+    // A calendar with words of its own that can be picked keeps both lines of its head, so a pick moves
+    // nothing. One without has the whole card: a pick says its words and day on one line over it.
+    val own = spec.value != null || spec.label != null
+    val value = if (own) pick?.value ?: spec.value ?: "".takeIf { pickable } else null
+    val label = if (own) pick?.name ?: spec.label ?: "".takeIf { pickable } else null
     val words = value != null || label != null
     val name = spec.label ?: LocalUntitled.current ?: POINTS
     // For a screen reader the calendar is an adjustable item: a step up or down picks the next or the
@@ -170,7 +176,7 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                             .weight(1f)
                             .fillMaxHeight()
                             .then(steps),
-                        numbered = pickable,
+                        numbered = page,
                         picked = picked.takeIf { pickable },
                         onPick = choose.takeIf { pickable },
                     )
@@ -178,13 +184,20 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
             } else {
                 Column(Modifier.fillMaxSize()) {
                     if (words) ValueLine(value, label, type.titleLarge, type.bodyMedium, muted, badge, role)
+                    else if (pickable) Text(
+                        pick?.let { ChartPoints.pickedLine(it, MaterialTheme.colorScheme.onSurface) } ?: AnnotatedString(""),
+                        style = type.bodyMedium,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     // The days' letters keep the weeks clear of the value line: a 2×2 card has room for four weeks.
                     Dots(
                         spec, color, weeks = true, Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .then(steps),
-                        numbered = pickable,
+                        numbered = page,
                         picked = picked.takeIf { pickable },
                         onPick = choose.takeIf { pickable },
                     )

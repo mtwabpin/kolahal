@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:38]
+// LAST_UPDATED: [2026-12-12 Sat 08:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -198,6 +199,32 @@ class PluginPageChartsTest {
             waitUntil("a step picks Wednesday") { says("Wed, 2h 11m") }
             waitUntil("and the head says it") { shows("2h 11m") && shows("Wed") }
             stays("a step runs nothing") { subtitle(vm) == "none" }
+        }
+    }
+
+    /** A month of dots without a value or a label of its own takes its card's whole width on a page. */
+    @Test
+    fun aMonthWithoutWordsTakesTheCardsWidth() {
+        script(
+            "ppmonth",
+            """
+            -- @command
+            -- @page
+            page.show{
+              title = "Habit",
+              subtitle = "none",
+              cards = {
+                { kind = "chart", size = "4x4", style = "dots", points = { 1, 1, 0, 1, 1, 1, 0, 1, 1, 1 } },
+              },
+            }
+            """.trimIndent(),
+        )
+        home { vm ->
+            openPage(vm, "ppmonth")
+            val card = compose.onNodeWithTag(pageCardTag(0)).getUnclippedBoundsInRoot()
+            val plot = compose.onNodeWithTag(CHART_PLOT_TAG).getUnclippedBoundsInRoot()
+            // The card's 16 dp sides, and nothing else beside the calendar.
+            assertTrue("the calendar is ${plot.width} of the card's ${card.width}", plot.width >= card.width - 40.dp)
         }
     }
 
