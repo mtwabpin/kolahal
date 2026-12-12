@@ -626,6 +626,10 @@ outside service may name it too, so About this service can say what it is:
   Add the host to @connects to allow it
   ```
 
+  Where the line lists another host of the same domain, one more line offers the `*.` that covers
+  both: for `thumb.wikimedia.org` beside `upload.wikimedia.org`, "Or add *.wikimedia.org for every
+  subdomain of wikimedia.org".
+
 - Kolahal fetches a line's or a widget's picture later, when it shows. Each hop of that fetch,
   redirects included, goes only to a host the plugin lists; a picture from another host doesn't
   show. Nothing is fetched while the plugin, or its Internet access, is off. A picture that Kolahal

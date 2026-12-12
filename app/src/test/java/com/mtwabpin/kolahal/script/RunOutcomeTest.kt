@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 08:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.ScriptRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,27 @@ class RunOutcomeTest {
         assertEquals("stopped: can't reach example.com", o.status)
         assertTrue(o.extra.isEmpty())
         assertFalse(o.switchOff)
+    }
+
+    /** A host beside one the line lists under the same domain: the line offers the `*.` for both. */
+    @Test
+    fun aHostBesideAListedOneOffersItsDomain() {
+        val stop = RunStop.Unlisted(
+            "thumb.wikimedia.org",
+            listOf("*.wikipedia.org", "upload.wikimedia.org"),
+            "wikipedia can't reach thumb.wikimedia.org",
+        )
+        assertEquals(
+            "wikipedia can't reach thumb.wikimedia.org\nIts @connects lists: *.wikipedia.org, upload.wikimedia.org" +
+                "\nAdd the host to @connects to allow it\nOr add *.wikimedia.org for every subdomain of wikimedia.org",
+            unlistedLine(stop),
+        )
+        assertEquals("*.wikimedia.org", subdomainsOf("thumb.wikimedia.org", listOf("*.img.wikimedia.org")))
+        // Nothing listed under the domain, a host of two parts, or an address: no `*.` offered.
+        assertNull(subdomainsOf("thumb.wikimedia.org", listOf("*.wikipedia.org")))
+        assertNull(subdomainsOf("example.com", listOf("api.example.com")))
+        assertNull(subdomainsOf("10.0.0.2", listOf("10.0.0.1")))
+        assertNull(subdomainsOf("::1", listOf("a.b.c")))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 08:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -102,10 +102,25 @@ internal fun runOutcome(
 /**
  * The log line of a run that a request to a host its `@connects` doesn't list stopped
  * ([RunStop.Unlisted]): "hn can't reach example.com", with what the line lists and how to allow it.
+ * Where the line lists another host of the same domain, it also offers the `*.` that covers both
+ * ([subdomainsOf]).
  */
 internal fun unlistedLine(stop: RunStop.Unlisted): String =
     stop.message + "\nIts @connects lists: " + stop.hosts.joinToString(", ").ifEmpty { "nothing" } +
-            "\nAdd the host to @connects to allow it"
+            "\nAdd the host to @connects to allow it" +
+            (subdomainsOf(stop.host, stop.hosts)?.let { "\nOr add $it for every subdomain of ${it.removePrefix("*.")}" } ?: "")
+
+/**
+ * `*.wikimedia.org` for [host] thumb.wikimedia.org when [listed] names another host under
+ * wikimedia.org, such as upload.wikimedia.org. Null for an address, a host of two parts, or a domain
+ * the line names nothing under: a `*.` is offered only where the plugin already reaches that domain.
+ */
+internal fun subdomainsOf(host: String, listed: List<String>): String? {
+    val h = host.lowercase().trimEnd('.')
+    if (':' in h || h.all { it.isDigit() || it == '.' }) return null
+    val domain = h.substringAfter('.', "").takeIf { '.' in it } ?: return null
+    return "*.$domain".takeIf { listed.any { it.lowercase().removePrefix("*.").endsWith(".$domain") } }
+}
 
 /** How many lines under its first line an error's log line keeps ([runOutcome]). */
 private const val MORE_LINES = 2
