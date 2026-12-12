@@ -130,7 +130,7 @@ Built, and not in the design:
 - *Agenda* shows 1, 3, 7 or 14 days (14 by default), chosen under Days on its settings page and
   kept with the card (=PlacedWidget.days=, =widgets/AgendaDays.kt=).
 - *More library widgets*: Daily counter (=counter.lua=, =buttons=), Screen time (=screen-time.lua=,
-  =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data this month
+  =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data use
   (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
   and templates (=template-widget=, =template-widget-list=, =template-widget-form=, =template-page=,
   each also in JavaScript). With the ones in the table below, 24 library scripts and 8 templates

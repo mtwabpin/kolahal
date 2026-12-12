@@ -1,9 +1,9 @@
 -- data-month.lua — your mobile data this month, against your plan, and a page of the month day by day. No network.
--- @title Data this month
+-- @title Data use
 -- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget. Its page shows the plan month day by day, with Wi-Fi, and the months before
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @widget progress 2x1
 -- @page month
 -- @uses usage
@@ -22,7 +22,8 @@
 --
 -- The page shows the plan month: the mobile data toward your plan with the pace, a bar for each
 -- day's mobile data (in the warning color over the plan's share of a day), and the days left with
--- the Wi-Fi data. A swipe or the arrows at the bottom go to the plan month before and after, two
+-- the Wi-Fi data (without a plan, the Wi-Fi data alone). A month with no data used at all says so
+-- in one line. A swipe or the arrows at the bottom go to the plan month before and after, two
 -- plan months back: Android keeps about three months of data use. With its page switched off on
 -- its sheet, a tap writes the same to the log, as a run by hand (plugin run data-month) does: that
 -- one always writes to the log.
@@ -59,7 +60,7 @@ if month == nil then
       label = "Needs usage access", tap = { args = "month", page = "log", label = "Show what to do" } }
   end
   if asked then
-    log("Data this month needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    log("Data use needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
   end
   return
 end
@@ -115,8 +116,9 @@ end
 
 -- The page of the plan month `back` months before this one: the mobile data toward the plan, a bar
 -- for each day's mobile data (Wi-Fi on Android 9), and this month's days left with the Wi-Fi data,
--- or a month before's Wi-Fi data. The plan months before and after are the page's previous and next.
--- Where no page opens, the same page goes to the log.
+-- or the Wi-Fi data alone (a month before, or no plan). A month with no data used is one line. The
+-- plan months before and after are the page's previous and next. Where no page opens, the same
+-- page goes to the log.
 local function showPage(back)
   local from = startOf(back)
   local to = back > 0 and startOf(back - 1) or nil
@@ -146,28 +148,34 @@ local function showPage(back)
   local share = plan and (plan / MB / monthDays) or nil
   local used = whole.mobile
   local cards = {}
-  if used ~= nil and plan then
+  local none = (used or 0) == 0 and whole.wifi == 0
+  if none then
+    cards[1] = { kind = "list", items = {}, empty = back == 0 and ("No data used since " .. dayMonth(from)) or "No data used" }
+  elseif used ~= nil and plan then
     local text = gb(used) .. " of " .. math.floor(plan / GB) .. " GB"
-    local label = back == 0 and ("On pace for " .. gb(month.pace) .. " GB") or (math.floor(used / plan * 100) .. "% of the plan")
+    local label = back == 0 and (gb(month.pace) .. " GB pace") or (math.floor(used / plan * 100) .. "% of the plan")
     local over = back == 0 and month.pace > plan or used > plan
     cards[#cards + 1] = { kind = "progress", size = "4x1", style = "bar", value = used / GB, max = plan / GB,
       text = text, label = label, color = over and "bad" or nil }
   elseif used ~= nil then
     cards[#cards + 1] = { kind = "stat", size = "4x1", value = gb(used), unit = "GB", label = "Mobile, no plan set" }
   end
-  cards[#cards + 1] = {
-    kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
-    label = wifiDays and "Wi-Fi a day" or "Mobile data a day",
-    labels = labels, texts = texts,
-    goal = (share and not wifiDays) and { value = math.floor(share + 0.5), label = "Plan a day" } or nil,
-    zones = (share and not wifiDays) and { { from = math.floor(share + 0.5), color = "warn" } } or nil,
-  }
-  local wifi = { value = gb(whole.wifi) .. " GB", label = "Wi-Fi" }
-  if back == 0 then
-    cards[#cards + 1] = { kind = "stat", size = "4x1", value = tostring(month.daysLeft),
-      label = month.daysLeft == 1 and "Day left" or "Days left", more = { wifi } }
-  else
-    cards[#cards + 1] = { kind = "stat", size = "4x1", value = gb(whole.wifi), unit = "GB", label = "Wi-Fi" }
+  if not none then
+    cards[#cards + 1] = {
+      kind = "chart", size = "4x2", style = "bars", points = points, min = 0,
+      label = wifiDays and "Wi-Fi a day" or "Mobile data a day",
+      labels = labels, texts = texts,
+      goal = (share and not wifiDays) and { value = math.floor(share + 0.5), label = "Plan a day" } or nil,
+      zones = (share and not wifiDays) and { { from = math.floor(share + 0.5), color = "warn" } } or nil,
+    }
+    -- The days left count toward a plan: without one, the Wi-Fi data alone.
+    local wifi = { value = gb(whole.wifi) .. " GB", label = "Wi-Fi" }
+    if back == 0 and plan and not wifiDays then
+      cards[#cards + 1] = { kind = "stat", size = "4x1", value = tostring(month.daysLeft),
+        label = month.daysLeft == 1 and "Day left" or "Days left", more = { wifi } }
+    else
+      cards[#cards + 1] = { kind = "stat", size = "4x1", value = gb(whole.wifi), unit = "GB", label = "Wi-Fi" }
+    end
   end
   local p = {
     title = "Data",
