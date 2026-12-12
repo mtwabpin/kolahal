@@ -521,6 +521,7 @@ webnumber.js d668756ad6807b4e
 webnumber.js feac13cc42186f88
 wikipedia.js 00340392abaa297f
 wikipedia.js 6154c35be651ec61
+wikipedia.js 7ad8d04e147b58ea
 wikipedia.js 969b424777558a7c
 wikipedia.js 97cb29c24ee29bdf
 wikipedia.js a5a59f8f98fe0a14
@@ -529,6 +530,7 @@ wikipedia.js bdd31669808e231c
 wikipedia.js c982ebb64a8ef9b1
 wikipedia.js d35fe789bd694da6
 wikipedia.js d8cfc1924462f818
+wikipedia.js ef5ce337c462eab6
 wikipedia.js f81a8abc18988c76
 wiktionary.js 4b9f3ec2c64cae66
 wiktionary.js f962100b18dc8b21

@@ -1,12 +1,12 @@
 // wikipedia.js — summary of a Wikipedia article (REST API, no key).
 // @command
 // @desc Wikipedia summary: wikipedia <topic> (no topic: a random article)
-// @connects *.wikipedia.org upload.wikimedia.org
+// @connects *.wikipedia.org *.wikimedia.org
 // @usage [<topic>]
 // @title Wikipedia
 // @icon book
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.0
 // @option lang en The language edition: en, de, hi, simple…
 //
