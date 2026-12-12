@@ -4,7 +4,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -20,8 +20,8 @@
 -- story opens it, and a tap elsewhere on the card opens its page.
 --
 -- Its page (gui hn, or a tap on the card) shows the whole front page, about 20 stories, each with
--- its points, its comments and how old it is: a tap opens the story, and Comments in its menu (a
--- long-press) the discussion. Refresh, or a drag down, reads the front page again. It reads the
+-- its points, the site it links to, its comments and how old it is: a tap opens the story, and
+-- Comments in its menu (a long-press) the discussion. Refresh, or a drag down, reads the front page again. It reads the
 -- same feed as the card, once, and doesn't count the stories as seen: the log's new stories stay as
 -- they are. Run by hand (plugin run hn front), or where no page opens, the front page goes in the
 -- log as the stories go on a run.
@@ -59,10 +59,18 @@ local function logStory(item)
   log(title, { url = item.link, gap = true })
 end
 
+-- The site a story links to, as HN shows it beside the title: "github.com" for
+-- https://www.github.com/…; nil for a story on HN itself (Ask HN).
+local function site(link)
+  local host = (link or ""):match("^https?://([^/:?#]+)")
+  if not host or host == "news.ycombinator.com" then return nil end
+  return (host:lower():gsub("^www%.", ""))
+end
+
 -- front (gui hn): the page of the whole front page, about 20 stories, in one list. Each row has the
--- story's points at its end, as on the card, and its comments and age under its title; a tap opens
--- the story, and its menu the discussion. It reads the feed once, with rss.fetch, so no story counts
--- as seen. Run by hand (plugin run hn front), or where no page opens, the stories go in the log as a
+-- story's points at its end, as on the card, and its site, comments and age under its title; a tap
+-- opens the story, and its menu the discussion. It reads the feed once, with rss.fetch, so no story
+-- counts as seen. Run by hand (plugin run hn front), or where no page opens, the stories go in the log as a
 -- run logs new ones.
 if ((args or {})[1] or ""):lower() == "front" and (started == nil or started == "action" or started == "page") then
   local read, front = pcall(rss.fetch, FEED)
@@ -73,6 +81,7 @@ if ((args or {})[1] or ""):lower() == "front" and (started == nil or started == 
     local points, comments, discussion = about(item)
     local link = (item.link or ""):match("^https?://%S+$")
     local detail = {}
+    detail[#detail + 1] = site(link)
     if comments then detail[#detail + 1] = plural(comments, "comment") end
     if item.time then detail[#detail + 1] = fmt.ago(item.time) end
     rows[i] = {
