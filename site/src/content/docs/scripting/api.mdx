@@ -1490,7 +1490,7 @@ Each row is `{ title, detail, trailing, icon, color, tap, done, range, image, ap
 | `done` | true or false | The row has a checkbox in front: ticked with `true`, empty with `false`. Without it, the row has none. |
 | `range` | `{ low, high, value }` | A bar from `low` to `high`, between the row's text and its `trailing` text, in the row's color or the card's. `value` is a dot on the bar. Needs Kolahal 0.5.16. |
 | `image` | a link that starts with `https://` | A small picture at the row's start, in its icon's place: a story's thumbnail, a person. Home fetches it, as for an [`image`](#kinds-and-their-fields) card, only while the widgets page shows the card. Needs Kolahal 0.5.28. |
-| `app` | an app's package name, such as `com.google.android.youtube` | The app's icon at the row's start, in the place of a picture, as the Usage page shows an app: for a list of apps, with the `title` naming it. A work or private space app has its badge. A row with an `image` draws the image. A text that isn't a package name is an error. |
+| `app` | an app's package name, such as `com.google.android.youtube` | The app's icon at the row's start, in the place of a picture, as the Usage page shows an app: for a list of apps, with the `title` naming it. A work or private space app has its badge. A row with an `image` draws the image. A text that isn't a package name is an error. Needs Kolahal 0.5.38. |
 
 A row's picture, or its `app`'s icon, shows on a large card only (two rows or more); a `1x1` or a
 wide card leaves it out. In **Plain** and **Tonal** it is the row's height less 12 dp, from 24 to 40 dp (32 in a usual
@@ -3329,7 +3329,8 @@ An action can also have:
   fills it with `page.show`. On a `tap`, and on an entry of a [menu](/scripting/forms/#menus),
   whose page opens as the menu closes. With the plugin's **Page** switch off, the tap runs
   the plugin and home turns to the log, as `page = "log"` does. On the plugin's page, the run's
-  page opens over the one that shows, and Back returns to it ([Pages](#pages)). Needs Kolahal 0.5.38.
+  page opens over the one that shows, and Back returns to it
+  ([a row's own page](#a-rows-own-page-and-back)). Needs Kolahal 0.5.38.
 - `form`, with `args`: a tap opens a sheet with the form's fields, and the plugin runs on Save with
   the values in `event.values` ([Forms](/scripting/forms/)). Needs Kolahal 0.5.33.
 - `danger = true`: the action removes something. Its menu entry and its form's button are in the
@@ -3348,7 +3349,8 @@ Rules:
 
 - In a run that a tap starts, [`event.name`](#event) is `"action"`, as for a
   [button](#buttons) under a line. `event.widget` is `true`, and `event.label` is the action's
-  `label`, when it has one. The arguments are in `args`.
+  `label`, when it has one. The arguments are in `args`. On a plugin's page, `event.name` is
+  `"page"` ([taps on a page](#taps-on-a-page)).
 - A link must be a web link (`http` or `https`), and the plugin's internet access must be on. A link
   that is refused is an error in the plugin, so the card never has a tap that does nothing.
 - One card, row, button, switch or event starts at most one run in 2 seconds. A quick second tap on a
@@ -3357,7 +3359,7 @@ Rules:
 - A run that a tap started is a run like any other that you start: what it logs is in the log,
   and so is its error. If it fails, the card also says "Failed 10:42" under its content, as after
   a failed [`"widget"` run](#when-a-widgets-plugin-runs). The next run that works clears that.
-- A card with no `tap` refreshes when you tap it.
+- A card with no `tap` refreshes when you tap it. On a plugin's page it does nothing.
 - A plugin can't put a terminal command behind a tap.
 - A long-press on a card opens **Arrange widgets**, or its [menu](/scripting/forms/#menus) when it
   has one.
@@ -3879,121 +3881,54 @@ tty.screen({
 
 ## Pages
 
-A plugin can open a page of its own in Kolahal's pages window: a title, a line under it, a column
-of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such as a
-month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn at the
-page's width, and a [table](#a-table-on-a-page), which only a page has; the plugin places nothing else.
+A plugin can open a page of its own in Kolahal's pages window: a title with a line under it, a
+column of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such
+as a month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn
+at the page's width, and a [table](#a-table-on-a-page), which only a page has; the plugin places
+nothing else.
 
-Where no page can open, such as on a typed command, `page.show` returns `false` and opens nothing,
-so write what the page shows to the log as well.
+A page opens only when you ask for it: with `gui <plugin>`, a tap or a menu entry on the plugin's
+widget, or a tap on the page itself. Anywhere else `page.show` returns `false` and opens nothing, so
+write what the page shows to the log as well, with [`page.log`](#pagelogpage).
 
 ### page.show(page)
 
-Opens the plugin's page, or changes the one that shows. Returns `true` when it opens, `false` where
-no page can open: its **Page** switch is off
-([widget and page](/scripting/overview/#widget-and-page)), the command was typed or a button
-under a line was tapped, or another plugin started the run with `launcher.run`. Then write to the
-log instead. A plugin has a page only when its code has an `@page` line or calls `page.show` by
-that name: called through another name, it returns `false`. Needs Kolahal 0.5.38.
+Opens the plugin's page, or changes the one that shows, once the run ends. Returns `true` when it
+opens, `false` where no page can open: its **Page** switch is off
+([widget and page](/scripting/overview/#widget-and-page)), the command was typed (in either home
+style) or a button under a line was tapped, or another plugin started the run with `launcher.run`.
+Then write to the log instead. A plugin has a page only when its code has an `@page` line or calls
+`page.show` by that name: called through another name, it returns `false`. On a timer or an event
+`page.show` is an error. In one run, a later call takes an earlier one's place. Needs Kolahal
+0.5.38.
 
 | Field | Value | What it is |
 | --- | --- | --- |
 | `title` | text, up to 40 | Needed. The page's name, in its top bar. |
-| `subtitle` | text, up to 80 | A line under the title, after the plugin's title, which Kolahal writes there and the page can't change: Habit streak's page titled "Run" says "Habit streak · December 2026". Without a subtitle, the plugin's title alone; with the plugin's title as the page's `title`, the subtitle alone. While the page loads, its title is the plugin's. |
-| `cards` | a list of 1 to 8 cards | Needed. Top to bottom. Each is what [`widget.show`](#widgetshowdesc) takes, with its `kind`, and a `size`: `4x1`, `4x2` or `4x4`, all as wide as the page. Without a size, the kind's own 4-wide size, or `4x2`. |
-| `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger }` | One row at the bottom, each the same size. Three are smaller, each icon over its label. A label takes two lines where one is too short: with two or three buttons, about 9 letters a line on a phone 360 dp wide. `label` is needed, and `args` or `url`. A button with `url` opens that link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows Kolahal's mark for a link out in its icon's place. With `page = "plugin"`, its run's page opens over this one, as a row's tap with it does. |
-| `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row and a drag down at the top run the plugin with these `args` (they may be empty), with `event.label` `"Refresh"`. So a page needs no Refresh button of its own. A number is an error: a page has no timer. |
-| `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`; an hour without it. Older, the line under the title ends with its age: "Updated 2 h ago". |
-| `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom, with an arrow before its label, and a swipe to the right. Both fields are needed; `event.label` is the label. |
-| `next` | `{ label, args }` | The page after this one: the last place of the row, its arrow after the label, and a swipe to the left. |
-| `views` | a list of 2 to 4 `{ label, args, on }` | Other ways to show the same thing, such as **Today** and **Weeks**, under the title as one row of choices. Exactly one has `on = true`: the one that shows. A tap on another runs the plugin with its `args` and its label as `event.label`, and its page starts at its top. A label is up to 16 characters, on two lines where one is too short. |
+| `subtitle` | text, up to 80 | Which part the page shows, such as a month: the line under the title, after the plugin's title ([the page's frame](#the-pages-frame)). |
+| `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table` takes no size ([the cards on a page](#the-cards-on-a-page)). |
+| `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger }` | The page's own acts, in one row at the bottom. `label` is needed, up to 24 characters, and one of `args`, which runs the plugin again, and `url`, a link it opens. `page` can only be `"plugin"`, with `args`. With `previous` or `next`, one button at most. |
+| `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row, and a drag down at the top. `args` is needed, and may be empty. A number is an error: a page has no timer. |
+| `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`: held between them, and an hour without it. |
+| `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom. Both fields are needed; `label`, up to 24 characters, says where it goes. |
+| `next` | `{ label, args }` | The page after this one: the last place of the row, as `previous` has the first. |
+| `views` | a list of 2 to 4 `{ label, args, on }` | Other ways to show the same thing, such as **Today** and **Weeks**, under the title. `label` (up to 16 characters) and `args` are needed, and exactly one view has `on = true`: the one that shows. |
 
-- A page opens only from `gui <plugin>`, a tap on its widget (its `tap`, `menu` or a button), or
-  the page's own buttons. A typed command writes to the log, in either home style: `page.show`
-  returns `false` there, and `gui <plugin>` opens the page. A button under one of its lines and a
-  run another plugin started write to the log too. On a timer or an event `page.show` is an error.
-- A tap on a page's button, or on a card, a row or a button inside a card that has `args`, runs the
-  plugin again with them, and `event.name` is `"page"`. If that run calls `page.show`, the page
-  changes in place; if not, it stays as it was, and a message at the bottom says the first line the
-  run wrote to the log. Back leaves the page, and a run still going on doesn't open it again. A
-  run whose plugin or **Page** switch was turned off while it ran opens no page. A `form` opens its
-  sheet over the page first, as on a card.
-- Quick taps count, as on a card: a second tap on the same button, card or row within 2 seconds
-  waits and runs when they are over, so two taps on a counter's **Add one** add two; a third is
-  ignored. The button you tapped shows its run in its icon's place until the run ends; a run that a
-  card, a row or **Refresh** started shows as a line under the top bar.
-- A tap with `page = "plugin"` on a page's button, or on a card or a row of the page, opens its run's
-  page over the one that shows, loading at once: a repository's releases over the list of
-  repositories. Back returns to the page under it as it was, scrolled where it was, without a run;
-  one older than its `staleAfter` with a `refresh` runs it once. Up to four pages lie one over
-  another, and a page opened from the fourth takes its place. A page opened from a widget or with
-  `gui <plugin>` has none under it: Back leaves it. A run still going on for the page under doesn't
-  change it once a page is over it.
-- A long-press on a card, a row or an event with a `menu` opens it, as on the widgets page but
-  without **Arrange widgets**, and TalkBack offers its entries as actions. An entry runs as a tap on
-  the page does, with `event.name` `"page"` and `event.label` the entry's label.
+- Every part is checked as `widget.show` checks a card. An unknown field, a wrong type, a number of
+  cards, buttons or views the table doesn't allow, and anything a card would refuse on the widgets
+  page is an error that starts with `page:` and names the place: `page: card 2: kind is needed: stat, text, …`,
+  `page: buttons has 2 buttons: with previous or next, give 1 at most`. Too many cards or buttons
+  is an error, not a cut: one left out would be one the plugin meant. A page is at most 64 KB.
+- The title and the subtitle are one line each: their styles and line breaks are taken out.
 - The page keeps nothing of its own: keep what it needs in `args` (up to 200 characters) and in
-  [`store`](#storegetkey--storesetkey-value).
-- A page that a widget's tap or menu opened belongs to that widget: the runs its taps start have
-  that widget's [`options`](#options) and `event.instance`, and `widget.show` fills that widget
-  ([several widgets](#several-widgets-from-one-plugin)). A page that `gui <plugin>` opened is the
-  first widget's.
-- A widget's tap or menu entry with `page = "plugin"` opens the page at once, loading, so it
-  answers before the run ends ([Taps](#taps)).
-- A page still loading whose run ends without `page.show` shows what that run wrote to the log in
-  place of the loading mark: its error, or the first lines it logged, or "Nothing to show". It stays
-  open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap
-  on the page does (`event.name` is `"page"`). So a plugin whose fetch fails can `log` why, or end
-  in an error, and the page says it.
-- A page with `previous` or `next` has both places in its row, with its own button (one at most)
-  between them. At an end, leave one out: its place stays, dimmed, so the button between doesn't
-  move under the thumb. A sideways swipe over the page does the same, toward the start side for
-  next; a card that takes a sideways drag first keeps it.
-- The page keeps no view of its own: each `page.show` says which of its `views` is on, so keep the
-  view in `args` or [`store`](#storegetkey--storesetkey-value) as well.
-- A page left with Home shows as it was when you come back to it. Once it is older than its
-  `staleAfter`, it says its age, and a page with a `refresh` runs it once by itself as it comes back,
-  as an old widget does when the widgets page shows it. It shows as it was until the run ends.
-- A page comes up by itself only over home, or in the place of its own page. A run that ends after
-  you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
-  line in the log says the page is ready. A tap on it runs `gui <plugin>`, which shows that page as
-  it is, without running the plugin again.
-- A plugin's page is drawn as the widgets page is, in either home style. On the page a `list` keeps
-  60 rows, not 12, and shows every one: its card is as tall as its rows, whatever its `size`, and the
-  page scrolls. An empty list is as tall as its `empty` words. A row's `title` takes a second line
-  where one is too short, except in a list with a `range`, whose bars share a column.
-- On the page a card's own `title` names it, such as "Weeks" over a list, with its `badge` beside it,
-  such as how many rows it has. A card without a title has no name there: the page's title is in its
-  top bar already. For a screen reader a list there says its name and how many rows it has, "Front
-  page: 25 items", and each row is an item of its own after it.
-- For a screen reader the page's title is a heading, and a card without a title of its own doesn't
-  repeat it. A page still loading says "Loading". Once a run that a tap on the page started shows
-  its page, its title and subtitle are said, "Mood, November 2026"; a page that refreshes by itself
-  stays quiet.
-- On the page a `text` is a paragraph in regular type, up to 2000 characters, as tall as its lines; a
-  `stat` shows every smaller value, in the large layout where its size would leave one out; an
-  `agenda` shows every event of its days. For those three a card's `size` is its least height.
-- The page fits its window. A card's `size` is as tall at any width, and in a wide window (a tablet,
-  a phone on its side) the cards and the buttons keep to a column 600 dp wide in the middle. The top
-  bar folds as the page scrolls, and starts folded on a phone on its side. Open, the line under the
-  title may take two lines.
-- A large `chart` on a page names its points along the bottom where it has a name for each, and
-  calls out its highest and its lowest point where they have names or `texts`
-  ([chart](#widgetshowdesc)). With names or `texts`, a finger on its plot picks the point under it:
-  its words take the value's place and its name the label's until the finger lifts, and a drag
-  sideways moves along. A pick runs nothing, also on a card with a `tap`. A screen reader steps
-  through the points with a swipe up or down.
-- A large calendar of `dots` on a page writes the day of the month under each dot, and a finger
-  on a dot shows its day and its words, as a chart's point does.
-- An `image` with `fit = "fit"` on a page is as tall as its picture's shape needs, up to three times
-  its width: a strip is low and a tall comic is tall, and the page scrolls.
-- A page is at most 64 KB, with more than 8 cards or 3 buttons an error, as is anything a card
-  would refuse on the widgets page.
+  [`store`](#storegetkey--storesetkey-value). Each `page.show` says again which view is on, and
+  where previous and next lead.
 
 With an `@page` line, `gui <plugin>` opens the page: `-- @page month` runs the plugin with `month`.
 Words after the name take the line's place: `gui mood month 2026-11`. Without words, a page that is
-ready shows instead, as above. A built-in screen's name wins. With the plugin's **Page** switch
-off, `gui <plugin>` runs it as its command does, with the same words, and it writes to the log.
+ready shows instead ([when a run fails](#when-a-run-fails)). A built-in screen's name wins. With the
+plugin's **Page** switch off, `gui <plugin>` runs it as its command does, with the same words, and
+it writes to the log.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -4049,6 +3984,41 @@ if (args[0] === "month") {
 ```
 </TabItem>
 </Tabs>
+
+### The cards on a page
+
+A page draws its cards as the widgets page draws them, in the Plain look and in either home style,
+with these differences:
+
+- A card's `size` gives its height, the same at any width. A card has no age of its own: the line
+  under the page's title has the page's.
+- A card's own `title` names it, such as "Weeks" over a list, with its `badge` beside it, such as
+  how many rows it has. A card without a title has no name: the page's title is in its top bar
+  already.
+- A `list` keeps 60 rows, not 12, and shows every one: its card is as tall as its rows, whatever
+  its `size`, and the page scrolls. An empty list is as tall as its `empty` words. A row's `title`
+  takes a second line where one is too short, except in a list with a `range`, whose bars share a
+  column. The list's `note` and `footer` are on its last line, under the rows.
+- A `text` is a paragraph in regular type, up to 2000 characters, as tall as its lines; a `stat`
+  shows every smaller value, in the large layout where its size would leave one out; an `agenda`
+  shows every event of its days. For those three, the card's `size` is its least height.
+- A large `chart` names its points along the bottom where it has a name for each, and calls out its
+  highest and its lowest point where they have names or `texts` ([chart](#widgetshowdesc)). With
+  names or `texts`, a finger on its plot picks the point under it: its words take the value's place
+  and its name the label's until the finger lifts, and a drag sideways moves along. A pick runs
+  nothing, also on a card with a `tap`. A screen reader steps through the points with a swipe up or
+  down.
+- A large calendar of `dots` writes the day of the month under each dot, and a finger on a dot
+  shows its day and its words, as a chart's point does.
+- An `image` with `fit = "fit"` is as tall as its picture's shape needs, up to three times its
+  width: a strip is low and a tall comic is tall. Until the picture has loaded, the card is its
+  `size`'s height.
+- A tap on a card, a row, or a button or a switch inside a card runs the plugin
+  ([taps on a page](#taps-on-a-page)). A card without a `tap` does nothing when tapped, where on
+  the widgets page it refreshes: the page's `refresh` does that.
+- For a screen reader the page's title is a heading, and a card without a title of its own doesn't
+  repeat it. A list says its name and how many rows it has, "Front page: 25 items", and each row is
+  an item of its own after it; a list with a `title` is a heading.
 
 ### A table on a page
 
@@ -4115,6 +4085,111 @@ if (!shown) {
 </TabItem>
 </Tabs>
 
+### The page's frame
+
+What is around the cards is Kolahal's, the same on every page.
+
+- **The top bar** has Back, the page's title and a line under it. The line starts with the
+  plugin's title, which the page can't change, so a page titled "Settings" doesn't pass for one of
+  Kolahal's: Habit streak's page titled "Run" says "Habit streak · December 2026". With the
+  plugin's title as the page's `title`, the line is the subtitle alone. Without a subtitle, it is
+  the plugin's title alone, also where the page's title is the plugin's. While the page loads, its
+  title is the plugin's, with no line under it. The bar folds as the page scrolls, and starts folded
+  on a phone on its side; open, the line may take two lines.
+- **Refresh.** With a `refresh`, **Refresh** is in the title row, and a drag down at the top of the
+  page refreshes it, as on Feeds. Both run the plugin with the `refresh` args, and are off while a
+  run the page waits for is on. So a page needs no Refresh button of its own.
+- **Its age.** A page older than its `staleAfter` ends the line under its title with its age:
+  "Updated 2 h ago". As an old page comes back to the front (you return to a page you left with
+  Home, or Back takes away a page over it), one with a `refresh` runs it once by itself, as an old
+  widget does when the widgets page shows it. It shows as it was until the run ends.
+- **Previous and next** take the first and the last place of the row at the bottom, previous with
+  its arrow before its label, next with its arrow after it. A page with either has both places, and
+  its own button (one at most) between them. At an end, leave one out: its place stays, dimmed, so
+  the button between doesn't move under the thumb. A sideways swipe over the page does the same: to
+  the left for next and to the right for previous, the other way round in a right-to-left language.
+  A card that reads a value under the finger (a chart's or a calendar's points) keeps the drag.
+- **Views** are one row of choices under the title, which stays as the bar folds, with the one that
+  shows checked. A tap on another runs the plugin with its `args`, and its page starts at its top; a
+  tap on the one that shows does nothing. A label takes two lines where one is too short.
+- **Buttons** are one row at the bottom, each the same tonal button, of one width. One or two places
+  take the medium size, the icon before the label; three (previous and next count) take the smaller
+  one, each icon over its label. A label takes two lines where one is too short (with three, about 9
+  letters a line on a phone 360 dp wide), and ends in "…" past them. A button with `url` opens that
+  link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows
+  Kolahal's mark for a link out in its icon's place.
+- **In a wide window** (a tablet, a phone on its side) the cards, the views and the buttons keep to a
+  column 600 dp wide in the middle.
+
+### Taps on a page
+
+A tap on the page runs the plugin again with the tapped thing's `args`, `event.name` `"page"`, and
+`event.label`:
+
+| What you tap | `event.label` |
+| --- | --- |
+| a button of the page | its `label` |
+| **Refresh**, or a drag down | `"Refresh"` |
+| previous or next, or a swipe | its `label` |
+| a view | its `label` |
+| a card, a row, an event, or a button or a switch inside a card | the tap's `label`, when it has one |
+| an entry of a long-press menu | its `label` |
+| **Try again** ([when a run fails](#when-a-run-fails)) | none |
+
+- If that run calls `page.show`, the page changes in place: each card, the title and the buttons
+  that changed fade to their new content, and the rest stays still. If not, the page stays as it
+  was, and a message at the bottom says the first line the run wrote to the log.
+- A `form` opens its sheet over the page first, as on a card, and the plugin runs on Save with
+  `event.values` too ([Forms](/scripting/forms/)).
+- Quick taps count, as on a card: a second tap on the same button, card or row within 2 seconds
+  waits and runs when they are over, so two taps on a counter's **Add one** add two; a third is
+  ignored.
+- A button with an icon shows the run it started in its icon's place until the run ends. Any other
+  run shows as a wavy line under the top bar.
+- A long-press on a card, a row or an event with a `menu` opens it, as on the widgets page but
+  without **Arrange widgets**, and TalkBack offers its entries as actions.
+- Once a run that a tap started shows its page, a screen reader says its title and subtitle, "Mood,
+  November 2026". A page that refreshes by itself stays quiet.
+- A page that a widget's tap or menu opened belongs to that widget: the runs its taps start have
+  that widget's [`options`](#options) and `event.instance`, and `widget.show` fills that widget
+  ([several widgets](#several-widgets-from-one-plugin)). A page that `gui <plugin>` opened is the
+  first widget's.
+- The run that opens a page is not a page's run. `gui <plugin>` runs the plugin with no `event`. A
+  widget's tap or menu entry with `page = "plugin"` runs it as any tap on a widget does
+  (`event.name` `"action"`, [Taps](#taps)), and opens the page at once, loading, so it answers
+  before the run ends.
+
+### A row's own page, and Back
+
+- A tap with `page = "plugin"` on a page's button, or on a card, a row or a menu entry of the page,
+  opens its run's page over the one that shows, loading at once: a repository's releases over the
+  list of repositories.
+- Back returns to the page under it as it was, scrolled where it was, without a run; one older than
+  its `staleAfter` with a `refresh` runs it once. A run still going on for the page under doesn't
+  change it once a page is over it.
+- Up to four pages lie one over another, and a page opened from the fourth takes its place.
+- A page opened from a widget or with `gui <plugin>` has none under it: Back leaves it, and a run
+  still going on doesn't open it again.
+
+### When a run fails
+
+- A page still loading whose run ends without `page.show` shows what that run wrote to the log in
+  place of the loading mark: its error, or the first lines it logged, or "Nothing to show". It stays
+  open, with **Try again** at the bottom, which runs the plugin again with the same words, as a tap
+  on the page does. So a plugin whose fetch fails can `log` why, or end in an error, and the page
+  says it.
+- A page still loading whose run never ends (Android stopped it) says so once the longest a run may
+  take is over, "mood stopped before its page was ready", with **Try again**.
+- A page with its cards keeps them when a run shows none, and a message at the bottom says the first
+  line that run wrote.
+- A run whose plugin or **Page** switch was turned off while it ran opens no page.
+- A page comes up by itself only over home, or in the place of its own page. A run that ends after
+  you left Kolahal, or while another page shows (Settings, another plugin's page), opens nothing: a
+  line in the log says "Mood is ready". A tap on it runs `gui <plugin>`, which shows that page as it
+  is, without running the plugin again.
+- A page you left with Home shows as it was when you come back to it, with the pages under it, also
+  after Android stopped Kolahal meanwhile.
+
 ### page.log(page)
 
 Writes a page to the log as one line, for where `page.show` returns `false`, so that a typed
@@ -4141,6 +4216,7 @@ a timer's too. It returns nothing. Needs Kolahal 0.5.38.
 | `toggles` | each switch, on or off |
 | `image` | its `alt` and its caption |
 | `versus` | the sides and the score, each side's own figures, and its last line |
+| `table` | the table, as [`fmt.table`](#tables) writes it |
 | `buttons` | nothing: a line's text has nothing to tap |
 
 <Tabs syncKey="lang">
@@ -4217,7 +4293,7 @@ tap is the plugin's main act, such as ticking off a habit: then the last entry o
 the page, named for what it shows ("Month"). `gui <plugin>` works with nothing set up, and the page
 then says what to set. A row that leads to more opens its own page with `page = "plugin"`; Back
 returns to the list. In a run for the page, a failure is an error or a line in the log: the page
-shows it with **Try again**, so the plugin draws no card of its own for it. Where `page.show`
+shows it ([when a run fails](#when-a-run-fails)), so the plugin draws no card of its own for it. Where `page.show`
 returns `false`, the plugin writes the same page to the log with [`page.log`](#pagelogpage):
 `if not page.show(p) then page.log(p) end`.
 
@@ -5109,7 +5185,8 @@ Other runs:
 - A run that the widgets page asks for gets `event.name` `"widget"`
   ([when a widget's plugin runs](#when-a-widgets-plugin-runs)).
 - A run that a tap on the plugin's [page](#pages) starts gets `event.name` `"page"`, and
-  `event.label`, the tapped thing's label, when it has one.
+  `event.label`, the tapped thing's label, when it has one: a button's, a view's, `"Refresh"`
+  ([taps on a page](#taps-on-a-page)). A form's run there has `event.values` too.
 - A run for a [further widget](#several-widgets-from-one-plugin) of the plugin also gets
   `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run, in a run
   that a tap on that card starts, and in a run that a tap on a page that card opened starts. For
