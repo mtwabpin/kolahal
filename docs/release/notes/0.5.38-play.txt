@@ -1,0 +1,7 @@
+What's new:
+• Plugin pages: a tap on a plugin's widget opens its own page, with lists, tables and charts. Weather, Forecast, Screen time, Hacker News, Live football, Habit streak and many more have one.
+• Settings opens in a window of its own, with a card in Recents.
+• Notes: bulleted and numbered lists, and checklists.
+• Search in Todo.
+• Smoother motion across the app.
+• Fixes to Arrange widgets, long-press menus, shader backgrounds and widget cards.
