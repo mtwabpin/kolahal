@@ -4140,7 +4140,8 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
   that changed fade to their new content, and the rest stays still. If not, the page stays as it
   was, and a message at the bottom says the first line the run wrote to the log.
 - A `form` opens its sheet over the page first, as on a card, and the plugin runs on Save with
-  `event.values` too ([Forms](/scripting/forms/)).
+  `event.values` too ([Forms](/scripting/forms/)). With `page = "plugin"` as well, that run's page
+  opens over this one after Save, as without a form.
 - Quick taps count, as on a card: a second tap on the same button, card or row within 2 seconds
   waits and runs when they are over, so two taps on a counter's **Add one** add two; a third is
   ignored.
