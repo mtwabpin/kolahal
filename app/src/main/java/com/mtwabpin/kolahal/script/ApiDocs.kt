@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:30]
+// LAST_UPDATED: [2026-12-12 Sat 07:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -74,36 +74,39 @@ object ApiDocs {
                 "{ color, bg, bold, faint, italic, underline, strike, inverse }. Each call has ${ScreenSession.CALL_MS / 1000} s; " +
                 "the screen stays for as long as you leave it open. A plugin with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
 
-    /** What `page.show` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
+    /**
+     * What `page.show` does, the same words for Lua and JavaScript, in the order of the guide's Pages
+     * section: what it does and returns (the editor shows the start on one line), its fields, its
+     * cards, its frame, its taps, a page over a page, and a run that shows none.
+     */
     private val PAGE_SHOW =
-        "Open this plugin's page in the pages' window, only in a run you started; true when it opens, " +
-                "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): then write to the log; gui <name> opens the page. " +
-                "title (needed), subtitle (a line under it), cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description " +
-                "with its kind, as widget.show takes it, and size: ${PageParser.SIZES.joinToString { it.id }}), buttons (up to " +
-                "${PageParser.MAX_BUTTONS} in one row at the bottom, three smaller, each { label, icon, args, url, page, form, danger }: url in place of args opens a link, with the mark for a link out), " +
-                "refresh ({ args }: Refresh in the title row and a drag down at the top run the plugin with them, event.label \"${PluginPage.REFRESH}\"; " +
-                "an old page runs it once by itself as it comes back), staleAfter (seconds, as a card's, an hour without it: an older page says its age under its title), " +
-                "previous and next ({ label, args } each: at the start and the end of the row of buttons, and a sideways swipe; one left out is dimmed in its place; " +
-                "with either, buttons holds ${PageParser.MAX_BUTTONS_WITH_TURNS} at most), views (${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} " +
-                "{ label, args, on } under the title, exactly one with on = true: a tap on another runs the plugin with its args, and its page starts at its top). " +
-                "A page's card may also be a table, which no widget has: kind \"table\", a title, and rows, header and align as fmt.table takes them; " +
-                "it is as tall as its rows and takes no size, a cell too long is cut, and a table too wide scrolls sideways. " +
-                "A tap on a button, a card, a row or a menu's entry (a long-press) " +
-                "with args runs the plugin again with them and event.name \"${PluginPages.EVENT}\"; a page.show in that run changes the page in place, " +
-                "and without one the page says what the run wrote to the log (a page still loading shows it, with Try again). " +
-                "Quick taps count, as on a card: a second within 2 s waits and runs, and the button tapped shows its run. " +
-                "With page = \"plugin\" the run's page opens over this one, loading, and Back returns to the page under it as it was, " +
-                "with no run; four pages at most lie one over another. " +
-                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows, and its card is as tall as they are; a card's own title names it, and one without has no name; a row's title takes up to two lines. " +
-                "There a text keeps ${WidgetParser.MAX_PAGE_TEXT} characters and shows every line, a stat every value and an agenda every event; size is their least height. " +
+        "Open this plugin's page in the pages' window once the run ends, only in a run you started; true when it opens, " +
+                "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): " +
+                "then write to the log with page.log; gui <name> opens the page. Not on a timer or an event. " +
+                "title (needed, ${WidgetParser.MAX_TITLE}), subtitle (${PageParser.MAX_SUBTITLE}: under the title, after the plugin's title), " +
+                "cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description with its kind, as widget.show takes it, " +
+                "and size: ${PageParser.SIZES.joinToString { it.id }}; or kind \"table\", which only a page has: title, and rows, header and align " +
+                "as fmt.table takes them, with no size), buttons (up to ${PageParser.MAX_BUTTONS} { label, icon, args, url, page, form, danger } " +
+                "in one row at the bottom: args runs the plugin, url opens a link), refresh ({ args }: Refresh in the title row and a drag down), " +
+                "staleAfter (seconds, as a card's: an older page says its age, and runs its refresh once as it comes back), " +
+                "previous and next ({ label, args } each: the ends of the row of buttons, and a sideways swipe; with either, " +
+                "buttons holds ${PageParser.MAX_BUTTONS_WITH_TURNS} at most), views (${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} " +
+                "{ label, args, on } under the title, exactly one with on = true). More cards or buttons is an error, not a cut. " +
+                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows and a text ${WidgetParser.MAX_PAGE_TEXT} characters; " +
+                "a list is as tall as its rows, and a text, a stat and an agenda show all they hold, with size their least height; a card's own title names it, and one without has none. " +
+                "A tap on a button, a card, a row, a menu's entry, a view, previous or next runs the plugin with its args, " +
+                "event.name \"${PluginPages.EVENT}\" and event.label its label (\"${PluginPage.REFRESH}\" for Refresh); " +
+                "a page.show in that run changes the page in place, else the page says the run's first line " +
+                "(a page still loading shows its lines, with Try again). Quick taps count, as on a card. " +
+                "With page = \"plugin\" the run's page opens over this one, and Back returns to the page under it as it was; four at most. " +
                 "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
-                "Back leaves the page. A run that ends after you left Kolahal, or while another page shows, leaves a line to open it. Not on a timer or an event"
+                "A run that ends after you left Kolahal, or while another page shows, leaves a line to open it"
 
     /** What `page.log` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
     private val PAGE_LOG =
         "Write the page page.show takes to the log as one line, for where page.show returns false; it never opens a page. " +
                 "The title and subtitle are the line's title; each card follows in the log's form: its title in bold, " +
-                "a stat as big numbers, a list as a table of title, detail and trailing, a chart as its summary, " +
+                "a stat as big numbers, a list as a table of title, detail and trailing, a table as fmt.table writes it, a chart as its summary, " +
                 "times as Kolahal writes them; buttons with args are the line's buttons. A page page.show refuses is an error here too"
 
     val all: List<ApiDoc> = listOf(
