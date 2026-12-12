@@ -6,7 +6,7 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
@@ -28,10 +28,10 @@
 -- each row with the picture of the repo's owner, its tag and how old it is. A tap on a row opens
 -- the release, and a tap elsewhere on the card opens its page.
 --
--- Its page lists the watched repos, each with its newest release as the last check or the card
--- found it (kept for the page, which asks nothing for it). A tap on one opens the page of its
--- releases over it, read from its release feed on github.com once a tap, with Open on GitHub; Back
--- returns to the repos. Open on GitHub and Stop watching are in a row's menu (a long-press). Add
+-- Its page lists the watched repos, the newest release first, each with that release as the last
+-- check or the card found it (kept for the page, which asks nothing for it). A tap on one opens the
+-- page of its releases over it, read from its release feed on github.com once a tap, with Open on
+-- GitHub; Back returns to the repos. Open on GitHub and Stop watching are in a row's menu (a long-press). Add
 -- watches another repo, and Refresh, or a drag down, checks them all as releases does. The page
 -- opens with gui releases. A typed command writes to the log, as releases does where no page
 -- opens: releases list and releases repo write the same there.
@@ -136,6 +136,20 @@ local function repoRow(repo, newest)
   }
 end
 
+-- The rows of [entries] ({ row, time }) in order of their release, the newest first; rows without
+-- one keep their order after them.
+local function newestFirst(entries)
+  for i, e in ipairs(entries) do e.at = i end
+  table.sort(entries, function(a, b)
+    if (a.time ~= nil) ~= (b.time ~= nil) then return a.time ~= nil end
+    if a.time and a.time ~= b.time then return a.time > b.time end
+    return a.at < b.at
+  end)
+  local rows = {}
+  for i, e in ipairs(entries) do rows[i] = e.row end
+  return rows
+end
+
 -- The page's button: Add, a form of the repo's owner/name.
 local ADD = {
   label = "Add", icon = "add", args = "add",
@@ -145,12 +159,12 @@ local ADD = {
   },
 }
 
--- The page of watched repos: each with its owner's picture, its newest release and how old it is.
--- A tap opens the page of its releases over this one; its menu has Open on GitHub and Stop
+-- The page of watched repos: each with its owner's picture, its newest release and how old it is,
+-- the newest release first. A tap opens the page of its releases over this one; its menu has Open on GitHub and Stop
 -- watching. Refresh, and a drag down, check every repo; after 6 hours the page says its age, as the
 -- card does. Returns false where no page opens.
 local function showList(repos)
-  local rows = {}
+  local entries = {}
   for i, repo in ipairs(repos) do
     local newest = newestOf(repo)
     local row = newest and repoRow(repo, newest) or { title = repo, image = ownerPicture(repo), detail = "Not checked yet" }
@@ -160,8 +174,9 @@ local function showList(repos)
       { label = "Open on GitHub", url = "https://github.com/" .. repo .. "/releases" },
       { label = "Stop watching", args = "rm " .. repo, danger = true },
     }
-    rows[i] = row
+    entries[i] = { row = row, time = newest and timeOf(newest.date) }
   end
+  local rows = newestFirst(entries)
   return page.show{
     title = "GitHub releases",
     subtitle = plural(#repos, "repository", "repositories"),
@@ -266,12 +281,13 @@ end
 
 -- ---------------------------------------------------------------- widget
 
--- Its widget: a row for each watched repo, with its newest release and how old that is. A tap on
+-- Its widget: a row for each watched repo, with its newest release and how old that is, the newest
+-- release first, as on the page. A tap on
 -- a row opens the release, and a tap elsewhere on the card opens the page. Only a placed widget is
 -- filled, because this reads each feed once more.
 -- It reads with rss.fetch: the releases it shows must not count as seen for the check below.
 if widget and (quiet or allowed("widget")) then
-  local rows, failed, why = {}, 0, nil
+  local rows, times, failed, why = {}, {}, 0, nil
   for i, repo in ipairs(repos) do
     if i > 12 then break end -- a list keeps 12 rows
     local read, feed = pcall(rss.fetch, "https://github.com/" .. repo .. "/releases.atom")
@@ -281,6 +297,7 @@ if widget and (quiet or allowed("widget")) then
       local link = (newest.link or ""):match("^https?://%S+$")
       rows[i] = repoRow(repo, { tag = tagOf(newest), date = newest.date })
       rows[i].tap = link and { url = link } or nil
+      times[i] = timeOf(newest.date)
     elseif read then
       store.set("newest:" .. repo, "\t\t")
       rows[i] = { title = repo, image = ownerPicture(repo), detail = "No releases yet" }
@@ -290,6 +307,9 @@ if widget and (quiet or allowed("widget")) then
       failed, why = failed + 1, why or tostring(feed)
     end
   end
+  local entries = {}
+  for i, row in ipairs(rows) do entries[i] = { row = row, time = times[i] } end
+  rows = newestFirst(entries)
   if #rows > 0 and failed == #rows then
     -- Nothing could be read, so the card keeps what it has. In a run for the widget this is an
     -- error, so the run counts as failed.

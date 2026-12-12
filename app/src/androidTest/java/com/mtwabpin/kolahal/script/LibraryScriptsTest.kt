@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:24]
+// LAST_UPDATED: [2026-12-12 Sat 08:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1398,7 +1398,7 @@ class LibraryScriptsTest {
             shown(),
         )
 
-        // Each age in Kolahal's words. A release with no date has nothing at its end, and one with no tag has its name as the chip.
+        // Each age in Kolahal's words, the newest release first. A release with no date has nothing at its end, and one with no tag has its name as the chip.
         for (repo in listOf("neovim/neovim", "termux/termux-app")) run("releases.lua", "rm $repo")
         for (repo in listOf(
             "x/today",
@@ -1410,9 +1410,9 @@ class LibraryScriptsTest {
         run("releases.lua", event = forWidget, before = feeds)
         assertEquals(
             listOf(
-                release("mtwabpin/kolahal"),
                 release("x/today"),
                 release("x/yesterday"),
+                release("mtwabpin/kolahal"),
                 release("x/months"),
                 release("x/years"),
                 mapOf(
