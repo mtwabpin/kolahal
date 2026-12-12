@@ -2266,9 +2266,9 @@ Each place is `{ zone, label }`. `zone` is needed.
 | `zone` | a time zone's name | Needed: `Asia/Tokyo`, `Europe/London`, `America/New_York`, `UTC`. A name that Kolahal doesn't know is an error that names it. |
 | `label` | text, up to 24 | What to call the place. Without it: the last part of the zone's name, "New York" for `America/New_York`. |
 
-- Each place shows how far its time is from your phone's: "5 h 30 min behind", "3 h ahead",
+- Each place shows how far its time is from your phone's: "5h 30m behind", "3h ahead",
   "Same time", or "Here" for your phone's own time zone. A place whose day isn't your day says so
-  too: "10 h 30 min behind · Yesterday".
+  too: "10h 30m behind · Yesterday".
 - Where there is little room, the card writes it shorter: "−5:30", or "−10:30 −1" for a place on
   the day before. On a one-line label where even that doesn't fit, only the day shows: "+1" or
   "−1". A screen reader always hears the difference in words.
@@ -3099,7 +3099,7 @@ Each phase is `{ phase, waxing, at }`. `phase` and `at` are needed.
   arc it has travelled is stronger than the part to come. At night it is under the horizon, on a
   dotted arc, and the part under the horizon is darker.
 - The big text is the time of the next sunrise or sunset ("17:20"), or for the moon the part that
-  is lit ("78%"). Beside it is what comes next, "Sunset in 2 h 10 min", or for the moon its phase's
+  is lit ("78%"). Beside it is what comes next, "Sunset in 2h 10m", or for the moon its phase's
   name, "Waxing gibbous", from `phase` and `waxing`.
 - A large card writes the times of the rise and the set at the arc's ends. A large moon card has its
   next phases under them, each with its day. A phase whose time has passed is left out, with no run.
@@ -5032,7 +5032,7 @@ when Android doesn't tell. An app installed less than `days` ago is not in the l
 -- @widget stat
 
 local today = usage.today(3)
-widget.show{ kind = "stat", value = today.total .. " min", label = "Screen time today" }
+widget.show{ kind = "stat", value = fmt.duration(today.total * 60), label = "Screen time today" }
 ```
 
 ### usage.summary(period, app?)
@@ -5062,7 +5062,7 @@ local s = usage.summary("month")
 if s then
   local points = {}
   for i, r in ipairs(s.rows) do points[i] = r.perDay end
-  widget.show{ kind = "chart", value = (s.perDay or 0) .. " min", label = "A day", points = points, style = "bars" }
+  widget.show{ kind = "chart", value = fmt.duration((s.perDay or 0) * 60), label = "A day", points = points, style = "bars" }
 end
 ```
 
