@@ -26,7 +26,7 @@
 --
 -- The page has two views. Today: today's total with the average day and the days over the limit,
 -- the apps you used most today (up to 30), each with its icon and a bar on one scale, and a bar for
--- each day Android keeps (up to 30), each named, with the highest and the lowest called out; the
+-- each day Android keeps (up to 30), each named, with the highest called out; the
 -- average and the bars start once Android has a day before today. Weeks:
 -- a bar for each of Android's weeks (its average day), the five apps used most over them, and a
 -- table of the weeks with their totals and unlocks. A drag down at the top shows it again. With its

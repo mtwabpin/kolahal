@@ -23,7 +23,7 @@
 --
 -- The page has two views, Months and Years. Each shows the average day with the current month's
 -- (or year's), a bar for each, named, in the warning color over the limit (the error color from
--- one and a half times it), with the highest and the lowest called out, the five apps used most
+-- one and a half times it), with the highest called out, the five apps used most
 -- over them, each with its icon, and a table of them with their dates, totals and unlocks a day.
 -- A drag down at the top shows it again. With its page switched off on its sheet, a tap logs the
 -- same, as a run by hand (plugin run screen-time-months) does.

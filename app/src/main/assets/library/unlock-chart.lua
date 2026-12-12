@@ -19,7 +19,7 @@
 -- shows as a dashed line across the bars, so the days over it stand above it.
 -- A tap on it opens its page: today's count with the last 7 days' average and the days over the
 -- limit (without a limit, the 7 days before them), and a bar for each of the last 30 days that
--- Kolahal has a count for, each named, with the busiest and the quietest called out and those over
+-- Kolahal has a count for, each named, with the busiest called out and those over
 -- the limit in the warning color. A drag down at the top counts again. With its page switched off
 -- on its sheet, a tap logs the seven days and turns home to the log, as a run by hand (plugin run
 -- unlock-chart) does. A run by hand writes to the log; gui unlock-chart opens the page.
@@ -82,7 +82,7 @@ end
 
 -- The page: today's count with the last 7 days' average and the days over your limit (without a
 -- limit, the 7 days before them), and a bar for each of the last 30 days, each named, with the
--- busiest and the quietest called out and those over your limit in the warning color. The limit is
+-- busiest called out and those over your limit in the warning color. The limit is
 -- the bars' dashed line. The days are the last ones Kolahal has a count for, today the last of
 -- them. With today alone there is nothing to set it against: the count, and no bars. Returns false
 -- where no page can open.
