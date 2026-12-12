@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-12 Sat 08:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,32 +41,20 @@ class StatTargetTest {
         assertEquals(0.893f, StatTarget.mark(1.12f), 0.001f)
     }
 
-    /** Without a target or a badge, the split is as it always was. */
-    @Test
-    fun withNeitherTheSplitIsAsBefore() {
-        assertEquals(StatWide.split(350f, 3, label = true), StatWide.split(350f, 3, true, targetAfter = false, targetUnder = false, badge = false))
-        assertEquals(Split(column = false, between = 2, inColumn = false), StatWide.split(300f, 2, label = false))
-    }
-
-    /** A target after the value takes room from the smaller values beside it. */
-    @Test
-    fun aTargetAfterTheValueTakesRoomBesideIt() {
-        assertEquals(Split(column = true, between = 2, inColumn = true), StatWide.split(363f, 3, label = true))
-        assertEquals(Split(column = true, between = 1, inColumn = true), StatWide.split(363f, 3, label = true, targetAfter = true))
-    }
-
     /** A target under the label takes the next smaller value's place, and needs the column even without a label. */
     @Test
     fun aTargetUnderTheLabelTakesTheNextValuesPlace() {
-        assertEquals(Split(column = true, between = 0, inColumn = false), StatWide.split(161f, 2, label = true, targetUnder = true))
-        assertEquals(Split(column = true, between = 0, inColumn = false), StatWide.split(161f, 0, label = false, targetUnder = true))
+        val w = StatWide.Widths(value = 60f, smalls = listOf(50f, 50f), lines = listOf(60f, 60f), label = 50f, target = 60f)
+        assertEquals(Split(column = true, between = 0, inColumn = false, columnDp = 80.5f), StatWide.split(161f, w, label = true, targetUnder = true))
+        assertTrue(StatWide.split(161f, StatWide.Widths(60f, target = 60f), label = false, targetUnder = true).column)
     }
 
     /** A badge sits at the top of the end column, so the card has one even without a label. */
     @Test
     fun aBadgeKeepsTheColumn() {
-        assertEquals(Split(column = true, between = 1, inColumn = true), StatWide.split(300f, 2, label = false, badge = true))
+        val w = StatWide.Widths(value = 80f, smalls = listOf(60f, 60f), lines = listOf(80f, 80f))
+        assertEquals(Split(column = true, between = 2, inColumn = false, columnDp = 64f), StatWide.split(300f, w, label = false, badge = true))
         // Under 150 dp there is no column: the badge goes at the end of the value's line.
-        assertEquals(Split(column = false, between = 0, inColumn = false), StatWide.split(140f, 2, label = true, badge = true))
+        assertEquals(Split(column = false, between = 0, inColumn = false), StatWide.split(140f, w, label = true, badge = true))
     }
 }
