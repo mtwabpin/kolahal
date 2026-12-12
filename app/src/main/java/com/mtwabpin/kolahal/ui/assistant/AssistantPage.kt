@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:02]
+// LAST_UPDATED: [2026-12-12 Sat 16:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -71,11 +71,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -253,8 +255,27 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     LaunchedEffect(showKey) {
                         if (showKey && session.items.isNotEmpty()) toEnd()
                     }
+                    // At its end, the thread stays there when it gets shorter or taller. A list keeps its first item
+                    // in place, so when the keyboard went down and the title row came back, the wait, or the end of an
+                    // answer, went below the edge with Scroll to the end over it. In the layout pass with the new
+                    // height, before the list measures, a list that was at its end (nothing more below: Scroll to the
+                    // end isn't shown) is asked for its last item, which it places at the bottom. Scrolled up to
+                    // read, the place is kept.
+                    val lastHeight = remember(list) { intArrayOf(0) }
                     LazyColumn(
-                        Modifier.fillMaxSize().testTag("assistant-thread"),
+                        Modifier
+                            .layout { measurable, constraints ->
+                                // As the last layout left the list: it hasn't measured with the new height yet. Not
+                                // observed, so a scroll doesn't measure this again.
+                                if (lastHeight[0] != 0 && constraints.maxHeight != lastHeight[0]) Snapshot.withoutReadObservation {
+                                    if (!list.canScrollForward) list.requestScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                                }
+                                lastHeight[0] = constraints.maxHeight
+                                val placeable = measurable.measure(constraints)
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                            .fillMaxSize()
+                            .testTag("assistant-thread"),
                         state = list,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

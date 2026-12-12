@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:02]
+// LAST_UPDATED: [2026-12-12 Sat 16:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.withAnimations
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -625,6 +626,59 @@ class AssistantPageTest {
         compose.waitFor("the list stays") { compose.onAllNodesWithTag("conversation $id").fetchSemanticsNodes().isEmpty() }
         compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
         compose.onNodeWithText("Tell me everything").assertIsDisplayed()
+    }
+
+    /**
+     * With animations on, a question asked at the end of a thread longer than the page, the keyboard up:
+     * when the keyboard goes down during the wait, the title row comes back and the thread gets shorter,
+     * and it stays at its end, the wait whole above the Ask field, without Scroll to the end.
+     */
+    @Test
+    fun theWaitStaysInViewWhenTheKeyboardGoesDown() = withAnimations {
+        config.set(Keys.ASSISTANT_RICH, "off")
+        val long = (1..120).joinToString("\n") { "Line $it of the answer" }
+        val gate = CountDownLatch(1)
+        val asker = FakeAsker({ long }, {
+            gate.await(20, TimeUnit.SECONDS)
+            "Nothing more"
+        })
+        show(asker)
+        // The wait, all of it in the thread's frame, and nothing more below it.
+        fun waitAtTheEnd(): Boolean {
+            val wait = compose.onAllNodesWithTag("assistant-busy").fetchSemanticsNodes().singleOrNull()?.boundsInRoot ?: return false
+            val shown = thread.fetchSemanticsNode().boundsInRoot
+            return wait.height > 0f && wait.top >= shown.top - 1f && wait.bottom <= shown.bottom + 1f &&
+                compose.onAllNodesWithContentDescription("Scroll to the end").fetchSemanticsNodes().isEmpty()
+        }
+        try {
+            ask("Tell me everything")
+            waitIdle(asker, 1)
+            compose.waitForNode(hasContentDescription("Scroll to the end"), ms = 10_000)
+            compose.onNodeWithContentDescription("Scroll to the end").performClick()
+            compose.waitFor("not at the end") { compose.onAllNodesWithContentDescription("Scroll to the end").fetchSemanticsNodes().isEmpty() }
+
+            // The next question typed with the keyboard up, and asked: the keyboard stays, the title row away.
+            compose.onNodeWithTag("assistant-ask").performClick()
+            compose.waitFor("the title row stays", ms = 10_000) {
+                compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithTag("assistant-ask").performTextInput("And then?")
+            compose.onNodeWithText("Ask").performClick()
+            compose.waitFor("not asked") { asker.asked.size == 2 }
+            compose.waitForText("Waiting for Claude", ms = 10_000)
+            compose.waitFor("the wait isn't in view at the end, with the keyboard up") { waitAtTheEnd() }
+
+            // The keyboard goes down: the title row comes back over the thread.
+            compose.runOnUiThread { focusManager.clearFocus() }
+            compose.waitFor("the title row isn't back", ms = 10_000) {
+                compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            compose.waitFor("the wait went below the edge as the title row came back") { waitAtTheEnd() }
+        } finally {
+            gate.countDown()
+        }
+        waitIdle(asker, 2)
     }
 
     /**
