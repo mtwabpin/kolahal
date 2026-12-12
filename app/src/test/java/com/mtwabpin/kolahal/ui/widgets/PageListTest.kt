@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,5 +64,22 @@ class PageListTest {
         )
         // An empty list says its words.
         assertEquals("News: No stories", pageListWords("News", WidgetSpec.Rows(WidgetBase(), items = emptyList(), empty = "No stories")))
+    }
+
+    /**
+     * On a page the one-line rows of every list share one height, whether a row has a tap, a menu or
+     * a trailing value or none: Live chess's pairings as tall as its boards. On the widgets page a
+     * list without a tap or a menu keeps its lower rows.
+     */
+    @Test
+    fun aPagesOneLineRowsShareOneHeight() {
+        val pairings = List(3) { WidgetSpec.Row("Firouzja – Gukesh") }
+        val boards = pairings.map { it.copy(trailing = "½–½", tap = WidgetTap(args = "game 1")) }
+        assertEquals(TAP_ROW_DP, listRowLeastDp(pairings, details = false, page = true))
+        assertEquals(TAP_ROW_DP, listRowLeastDp(boards, details = false, page = true))
+        assertEquals(PLAIN_ROW_DP, listRowLeastDp(pairings, details = false, page = false))
+        assertEquals(TAP_ROW_DP, listRowLeastDp(boards, details = false, page = false))
+        assertEquals(TAP_ROW_DP, listRowLeastDp(pairings.map { it.copy(menu = listOf(WidgetTap(args = "open"))) }, details = false, page = false))
+        assertEquals(TAP_ROW_DP, listRowLeastDp(pairings, details = true, page = false))
     }
 }

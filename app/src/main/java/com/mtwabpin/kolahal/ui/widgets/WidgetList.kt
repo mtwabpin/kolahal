@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-12 Sat 16:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -80,9 +80,11 @@ private const val MORE_DP = 20
  * need ([pageListDp]), and an empty list as tall as its words.
  * - Each row is in a lightly tinted container: large corners at the ends of the list, small ones
  *   between rows, and [ROW_GAP_DP] between two ([segmentShape]).
- * - A row is 44 dp tall when it can be tapped or has a second line, and 32 dp otherwise. A tap row
- *   is a little under the 48 dp of a button: a list is read more than it is tapped, and a 4x2 card
- *   then shows three rows. With a larger font a row is as tall as its lines ([WidgetWords.textRowDp]).
+ * - A row is 44 dp tall when it can be tapped or has a second line, and 32 dp otherwise; on a
+ *   plugin's page every one-line row is 44 dp, tap or none, so the lists there share one row height
+ *   ([listRowLeastDp]). A tap row is a little under the 48 dp of a button: a list is read more than
+ *   it is tapped, and a 4x2 card then shows three rows. With a larger font a row is as tall as its
+ *   lines ([WidgetWords.textRowDp]).
  * - When every row fits, the rows grow to share the height evenly, up to 56 dp
  *   ([WidgetWords.rowHeight]). Three days of a forecast then fill a 2x2 card. Rows under a lead
  *   keep their height, as the mockup's Reminders card has them, and so do rows on a page.
@@ -227,16 +229,25 @@ private fun listDetails(items: List<WidgetSpec.Row>, widthDp: Float): Boolean =
 
 /**
  * The height of each of [items]' rows in a list, in dp, before rows that all fit share the room
- * ([RowList]): 44 dp with [details], a tap or a menu, else 32; their lines when those are taller.
+ * ([RowList]): at least [listRowLeastDp], or their lines when those are taller.
  */
 @Composable
-private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean): Int {
+private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean, page: Boolean): Int {
     val type = MaterialTheme.typography
-    return when {
-        details -> WidgetWords.textRowDp(TAP_ROW_DP, linesDp(type.bodyMedium, type.bodySmall))
-        items.any { it.tap != null || it.menu.isNotEmpty() } -> WidgetWords.textRowDp(TAP_ROW_DP, linesDp(type.bodyMedium))
-        else -> WidgetWords.textRowDp(32, linesDp(type.bodyMedium))
-    }
+    val lines = if (details) linesDp(type.bodyMedium, type.bodySmall) else linesDp(type.bodyMedium)
+    return WidgetWords.textRowDp(listRowLeastDp(items, details, page), lines)
+}
+
+/**
+ * The least height of a list's rows, in dp: [TAP_ROW_DP] with [details], a tap or a menu, and on a
+ * plugin's [page] for every list, else [PLAIN_ROW_DP]. On a page every row is an item of its own
+ * ([rowPress]) and the lists are seen one under the other, so rows of one kind share one height
+ * whether or not a row takes a tap; on the widgets page a list without one keeps its lower rows,
+ * so more of them fit the card. Pure.
+ */
+internal fun listRowLeastDp(items: List<WidgetSpec.Row>, details: Boolean, page: Boolean): Int = when {
+    details || page || items.any { it.tap != null || it.menu.isNotEmpty() } -> TAP_ROW_DP
+    else -> PLAIN_ROW_DP
 }
 
 /**
@@ -259,7 +270,7 @@ private fun RowList(
     val all = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val details = listDetails(items, maxWidth.value)
-        val rowDp = listRowDp(items, details)
+        val rowDp = listRowDp(items, details, all)
         val heightDp = maxHeight.value.toInt()
         val shown = if (all) items.size else WidgetWords.rowsShown(items.size, heightDp, rowDp, MORE_DP, ROW_GAP_DP)
         val more = items.size - shown
@@ -332,6 +343,9 @@ private fun RowList(
  */
 internal const val TAP_ROW_DP = 44
 
+/** The height of a list's one-line row with no tap or menu on the widgets page, in dp ([listRowLeastDp]). */
+internal const val PLAIN_ROW_DP = 32
+
 /** The room between two rows of a list or of a clock, in dp. */
 internal const val ROW_GAP_DP = 2
 
@@ -358,7 +372,7 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val nameDp = pageNameDp(base)
     val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
     val details = listDetails(items, innerDp.toFloat())
-    val rowDp = listRowDp(items, details)
+    val rowDp = listRowDp(items, details, page = true)
     // The rows' pictures, as [RowList] sizes them at the rows' height.
     val pictureDp = if (items.any { it.hasPicture }) RowPictures.plainDp(rowDp.toFloat(), innerDp.toFloat()) else null
     val rows = rowsDp(pageRows(items, innerDp, details, rowDp, pictureDp).map { it.heightDp })
