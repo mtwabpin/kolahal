@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 14:54]
+// LAST_UPDATED: [2026-12-12 Sat 08:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -449,8 +449,8 @@ private fun LargeVersus(v: Versus) {
                 line(Modifier)
                 age?.let { FooterLine(it, color = c.muted) }
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                line(Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(1f))
+                // The caption takes the row's width but the age's, which stays at the end.
+                if (caption != null) line(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 age?.let { FooterLine(it, Modifier.padding(start = 8.dp), c.muted) }
             }
         }

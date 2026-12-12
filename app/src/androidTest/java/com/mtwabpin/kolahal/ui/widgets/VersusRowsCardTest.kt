@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-12 Sat 08:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -304,6 +305,18 @@ class VersusRowsCardTest {
         assertTrue("the name isn't cut with …", cut.isLineEllipsized(0))
         assertTrue(texts().toString(), texts().containsAll(listOf("Need 15 off 10", "18.2 ov", "20 ov")))
         assertRowsAligned("2×2 Split with a cut name")
+    }
+
+    /** At 4×2 a long caption takes the card's width, not half of it: it isn't cut where the width has room. */
+    @Test
+    fun aLongCaptionTakesTheCardsWidth() {
+        val caption = "Hobart Hurricanes require 38 runs"
+        show(cricket.copy(line = caption), 403.dp, 196.dp)
+        val node = compose.onNode(hasWords and hasText(caption), useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertFalse("the caption is cut", results.single().isLineEllipsized(0))
+        assertTrue("the caption is ${node.boundsInRoot.width} of the card's ${card().width}", node.boundsInRoot.width > card().width / 2)
     }
 
     /** The texts drawn inside the part tagged [tag]. */
