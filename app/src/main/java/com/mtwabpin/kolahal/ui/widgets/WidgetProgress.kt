@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-12 Sat 09:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
@@ -24,6 +23,7 @@ import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -248,8 +249,9 @@ internal fun RingLabel(
 }
 
 /**
- * One bar under its text. The label is beside the text. A large box has the text at its top and
- * the bar at its bottom; the others have both in the middle. The card's [badge] is at the end of
+ * One bar under its text. The label is beside the text, or under it where the line can't hold both
+ * ([BarLine]). A large box has the text at its top and the bar at its bottom; the others have both in
+ * the middle. The card's [badge] is at the end of
  * the text's line, where the text and the label leave it room ([BadgedLine]).
  */
 @Composable
@@ -269,32 +271,50 @@ private fun BarBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Colo
     }
 }
 
-/** A bar's text, large, and its label (or the card's name) beside it ([BarBody]). */
+/**
+ * A bar's text, large, and its label (or the card's name) beside it ([BarBody]). Where the line
+ * can't hold both whole, the label is on a line of its own under the text, cut only past that line.
+ */
 @Composable
 private fun BarLine(spec: WidgetSpec.Progress, box: WidgetSizes.Box) {
-    Row {
-        BigText(
-            spec.text ?: WidgetWords.percent(spec.value, spec.max),
-            valueStyle(box),
-            Modifier
-                .weight(1f, fill = false)
-                .alignByBaseline()
-        )
-        if (box != WidgetSizes.Box.SMALL) (spec.label ?: LocalUntitled.current)?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = lookColors().muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .widthIn(max = 96.dp)
-                    .alignByBaseline(),
+    val text = spec.text ?: WidgetWords.percent(spec.value, spec.max)
+    val label = (spec.label ?: LocalUntitled.current).takeIf { box != WidgetSizes.Box.SMALL }
+    val big = valueStyle(box)
+    val small = MaterialTheme.typography.bodySmall
+    val muted = lookColors().muted
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val room = constraints.maxWidth
+        val beside = label == null || remember(text, label, big, small, room, density) {
+            fun width(t: String, style: TextStyle) = measurer.measure(t, style, maxLines = 1, softWrap = false).size.width
+            width(text, big.asValue()) + with(density) { LABEL_GAP.roundToPx() } + width(label, small) <= room
+        }
+        val labelText = @Composable { modifier: Modifier ->
+            label?.let { Text(it, style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier) }
+        }
+        if (beside) Row {
+            BigText(
+                text,
+                big,
+                Modifier
+                    .weight(1f, fill = false)
+                    .alignByBaseline()
             )
+            labelText(
+                Modifier
+                    .padding(start = LABEL_GAP)
+                    .alignByBaseline()
+            )
+        } else Column {
+            BigText(text, big)
+            labelText(Modifier)
         }
     }
 }
+
+/** The room between a bar's text and its label beside it ([BarLine]). */
+private val LABEL_GAP = 8.dp
 
 /** A bar with its label and its text over it needs this much height, in dp. */
 internal const val NAMED_BAR_DP = 30
