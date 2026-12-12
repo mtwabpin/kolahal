@@ -3,7 +3,7 @@
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @connects site.web.api.espn.com
 // @author Kolahal
-// @version 2.6
+// @version 2.7
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
@@ -35,9 +35,10 @@
 // its page. A second widget can follow another team: its own options are for that widget only.
 //
 // Its page (a tap on the card, or gui cricket) shows a match large, as on the card, with how it
-// stands as its last line, and every match ESPN's score panel has in three lists, Live, Results and
-// To come, each row the sides with their runs at its end (a match to come: its start, in the phone's
-// time and clock form). A tap on a match opens its own page: the match large and each side's score
+// stands as its last line, and the other matches ESPN's score panel has in three lists, Live,
+// Results and To come, each row the sides with their runs at its end (a result: its margin; a match
+// to come: its start, in the phone's time and clock form, the soonest first). A tap on a match opens
+// its own page: the match large (before it starts, with its start and ground) and each side's score
 // in full, in a table; Back returns to the list. Refresh (or a drag down) fetches them again, and
 // while a match is on the page counts as old after a minute. Each makes the same request as cricket
 // <team>, and nothing more. `gui cricket match India` opens it at India's match. With its page
@@ -182,8 +183,11 @@ function batting(event) {
 // - In a chase: the runs against the target as the bar under the sides. The chasing side's part is
 //   its runs, moving while it bats; the other side's is the runs still to get. A target cut by rain
 //   (DLS) is the one the score gives.
-// A side's runs, a Test's innings joined closely so they fit a side's score ("185&42/1").
-const runsOf = (c) => (c.score || "").split(" (")[0].trim().replace(/\s*&\s*/g, "&");
+// A side's score as ESPN writes it, a Test's innings joined closely so they fit a side's score
+// ("185&42/1 (12 ov)"), the same on the card and in a table.
+const scoreOf = (c) => (c.score || "").trim().replace(/\s*&\s*/g, "&");
+// A side's runs: its score without the overs ("185&42/1").
+const runsOf = (c) => scoreOf(c).split(" (")[0].trim();
 
 function card(event, live, every) {
   const sides = teams(event).slice(0, 2);
@@ -334,10 +338,12 @@ const startText = (event) => {
   return t == null ? "" : `${fmt.day(t)} ${fmt.clock(t)}`;
 };
 
-// The matches in the page's order: live ones (internationals first), then results, then those to come.
+// The matches in the page's order: live ones (internationals first), then results, then those to
+// come, the soonest first.
 function ordered(list) {
   const rank = (m) => ({ in: 0, post: 2, pre: 3 }[state(m.event)] ?? 4) - (state(m.event) === "in" && international(m.event) ? 1 : 0);
-  return list.map((m, i) => [m, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([m]) => m);
+  const soon = (m) => (state(m.event) === "pre" ? startsAt(m.event) ?? Infinity : 0);
+  return list.map((m, i) => [m, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || soon(a[0]) - soon(b[0]) || a[1] - b[1]).map(([m]) => m);
 }
 
 // The match to show large: the one with the id [want], else [want]'s (live first), else the followed
@@ -365,16 +371,22 @@ function focus(list, want) {
 // The page a tap on a match opens: `game <id>`.
 const gameTap = (e) => ({ args: `game ${e.id}`, page: "plugin", label: "Show this match" });
 
+// Where a match is played: its ground, as ESPN names it, or "".
+const venue = (event) => {
+  const c = event.competitions && event.competitions[0];
+  return (c && c.venue && c.venue.fullName) || "";
+};
+
 // A match as a card on a page, as the widget draws it: how it stands as its last line, or before
-// it starts, the series' match and its start.
-function bigCard(e) {
+// it starts, the series' match unless the page is [named] for it, its start and its ground.
+function bigCard(e, named) {
   const d = card(e, state(e) === "in", 0);
   delete d.tap;
   delete d.refresh;
   delete d.staleAfter;
   if (state(e) === "pre" && d.kind === "versus") {
     d.badge = "UPCOMING";
-    const caption = [about(e), startText(e)].filter(Boolean).join(", ");
+    const caption = [named ? "" : about(e), startText(e), venue(e)].filter(Boolean).join(", ");
     if (caption) d.caption = caption;
     else delete d.caption;
   }
@@ -382,7 +394,7 @@ function bigCard(e) {
 }
 
 // A match's row: the sides as its title, their runs at its end ("187/4 · 180"), and how it stands
-// under them; before it starts, its time at the end and its day under it. A tap opens its own page.
+// under them, a result by its margin; before it starts, its time at the end and its day under it. A tap opens its own page.
 function matchRow(e) {
   const sides = teams(e);
   const row = { title: sides.map(teamName).join(" v ") || e.name || "?", tap: gameTap(e) };
@@ -395,13 +407,15 @@ function matchRow(e) {
   }
   const scores = sides.map(runsOf);
   if (scores.some(Boolean)) row.trailing = scores.map((s) => s || "–").join(" · ");
-  const detail = summary(e) || about(e);
+  // A result's margin, without the balls or overs left ("West Indies won by 4 wickets").
+  const said = state(e) === "post" ? summary(e).replace(/\s*\([^)]*\)\s*$/, "") : summary(e);
+  const detail = said || about(e);
   if (detail) row.detail = detail;
   return row;
 }
 
-// The page of every match: the match in focus large, then the matches in three lists, Live (the
-// internationals first), Results and To come, each with its count. Refresh fetches them again, and
+// The page of every match: the match in focus large, then the other matches in three lists, Live
+// (the internationals first), Results and To come, each with its count. Refresh fetches them again, and
 // the page counts as old after a minute while a match is on.
 function panelPage(all, want) {
   const list = ordered(all);
@@ -412,10 +426,12 @@ function panelPage(all, want) {
     if (d.kind === "versus") d.tap = gameTap(top.event);
     cards.push(d);
   }
+  // The match on top is left out of the lists under it.
+  const rest = list.filter((m) => m !== top);
   const groups = [
-    ["Live", list.filter((m) => state(m.event) === "in")],
-    ["Results", list.filter((m) => state(m.event) !== "in" && state(m.event) !== "pre")],
-    ["To come", list.filter((m) => state(m.event) === "pre")],
+    ["Live", rest.filter((m) => state(m.event) === "in")],
+    ["Results", rest.filter((m) => state(m.event) !== "in" && state(m.event) !== "pre")],
+    ["To come", rest.filter((m) => state(m.event) === "pre")],
   ];
   for (const [title, matches] of groups) {
     if (!matches.length) continue;
@@ -428,7 +444,7 @@ function panelPage(all, want) {
     title: "Cricket",
     cards,
     refresh: { args: `match ${want}`.trim() },
-    staleAfter: groups[0][1].length ? 60 : 900,
+    staleAfter: list.some((m) => state(m.event) === "in") ? 60 : 900,
   };
 }
 
@@ -438,9 +454,9 @@ function gamePage(all, id) {
   const found = all.find((m) => String(m.event.id) === id);
   if (!found) return null;
   const e = found.event;
-  const cards = [bigCard(e)];
+  const cards = [bigCard(e, !!about(e))];
   if (state(e) !== "pre") {
-    const rows = [["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), c.score || "–"])];
+    const rows = [["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), scoreOf(c) || "–"])];
     cards.push({ kind: "table", title: "Scores", rows, header: true });
   }
   const p = { title: "Cricket", cards, refresh: { args: `game ${id}` }, staleAfter: state(e) === "in" ? 60 : 900 };
@@ -505,7 +521,7 @@ const series = [about(e), when].filter(Boolean).join(" · ");
 // The match as its title, after a tag for how it stands; then the summary, each side's score and,
 // while it's on, the batting side's overs as a bar.
 const tag = { in: fmt.tag("bad", "LIVE"), post: fmt.tag("muted", "RESULT"), pre: fmt.tag("info", "UPCOMING") }[state(e)];
-const scoreTable = fmt.table([["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), c.score || "—"])], { header: true });
+const scoreTable = fmt.table([["Team", "Score"], ...teams(e).map((c) => [(c.team && c.team.displayName) || abbr(c), scoreOf(c) || "–"])], { header: true });
 const o = state(e) === "in" ? overs(e) : null;
 const bar = o ? fmt.bars([["Overs", o.share, o.text]], { max: 1, color: "good" }) : "";
 // While it's on: big numbers above the card. When they show what the summary says (the runs to

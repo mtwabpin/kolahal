@@ -1155,8 +1155,8 @@ class LibraryScriptsTest {
     }
 
     /**
-     * 30 matches to come on Cricket's page: one list of them, named To come, with its count; each
-     * row the sides, with a tap that opens the match's own page.
+     * 30 matches to come on Cricket's page: the first large on top, the other 29 in one list named To
+     * come, with its count; each row the sides, with a tap that opens the match's own page.
      */
     @Test
     fun cricketPageListsEveryMatch() {
@@ -1170,12 +1170,12 @@ class LibraryScriptsTest {
             before = standIns("""{"scores":[{"leagues":[{"id":"8000"}],"events":[$matches]}]}""") + jsKeepsPage,
         )
         val list = pageCards().single { it["kind"] == "list" }
-        assertEquals(listOf("To come", "30", null), listOf(list["title"], list["badge"], list["footer"]))
+        assertEquals(listOf("To come", "29", null), listOf(list["title"], list["badge"], list["footer"]))
         val rows = list["items"] as List<*>
-        assertEquals(30, rows.size)
+        assertEquals(29, rows.size)
         val first = rows[0] as Map<*, *>
-        assertEquals("A1 v B1", first["title"])
-        assertEquals(mapOf("args" to "game 1", "page" to "plugin", "label" to "Show this match"), first["tap"])
+        assertEquals("A2 v B2", first["title"])
+        assertEquals(mapOf("args" to "game 2", "page" to "plugin", "label" to "Show this match"), first["tap"])
     }
 
     /** Typed, the quote is on screen; the notification is for its daily time. */
