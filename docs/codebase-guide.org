@@ -945,57 +945,73 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
 
 1. *A run that may open a page.* =gui <plugin>=, a tap on its widget and a tap on its page queue the
    run with =page = true= ([[src:script/ScriptScheduler.kt::fun runNow(][ScriptScheduler.runNow]]), which marks the work
-   (=ScriptWorker.KEY_PAGE=). =gui= and a
-   tap or a menu's entry with =page = "plugin"= show the page loading at once ([[src:terminal/PluginPageRuns.kt::fun open(][PluginPageRuns.open]], =loading=). A
-   typed command, a log line's button, a timer and an event never mark it.
+   (=ScriptWorker.KEY_PAGE=). =gui= and a widget's tap or menu entry with =page = "plugin"= show the
+   page loading at once ([[src:terminal/PluginPageRuns.kt::fun open(][PluginPageRuns.open]], =loading=), and the page waits for the run
+   ([[src:terminal/PluginPageRuns.kt::internal class PageWaits][PageWaits]]). A typed command, a log line's button, a timer and an event never mark it.
 2. *The page, checked.* In =:script=, [[src:script/HostApi.kt::fun pageShow][HostApi.pageShow]] is for a run you started: on a timer
-   or an event it is an error. It checks the page ([[src:widgets/PluginPage.kt::object PageParser][PageParser]]: the title, the cards and buttons, 64 KB
-   at most as =PageJson=), so a mistake shows, and keeps it, returning true, only in a marked run of a
-   saved plugin whose Page switch is on (=ScriptWorker= sets =host.pages=). Elsewhere it returns false
-   and the plugin writes to the log. A later call takes an earlier one's place.
+   or an event it is an error. It checks the page ([[src:widgets/PluginPage.kt::object PageParser][PageParser]]: every field, each card with
+   =WidgetParser.parse(…, page = true)=, 64 KB at most as =PageJson=), so a mistake shows, and keeps
+   it, returning true, only in a marked run of a saved plugin whose Page switch is on
+   (=ScriptWorker= sets =host.pages=). Elsewhere it returns false and the plugin writes to the log.
+   A later call takes an earlier one's place.
 3. *The run ends.* However it ends, =ScriptWorker= sends what it kept, a page or none, to the main
-   process ([[src:script/PluginPages.kt::fun ended][PluginPages.ended]], a broadcast within the app).
-4. *Main process.* The view model's receiver hands it to [[src:terminal/PluginPageRuns.kt::fun ended(][PluginPageRuns.ended]], which
-   decides: the plugin page that shows changes in place, a new one opens, or a line in the log says
-   the page is ready and opens it with a tap. A run that showed no page hands over the first lines it
-   wrote (=PluginPages.said=): a page still loading shows them with Try again, one with its cards says
-   the first in a snackbar.
+   process ([[src:script/PluginPages.kt::fun ended][PluginPages.ended]], a broadcast within the app), with the first lines the run
+   wrote when it kept none (=PluginPages.said=).
+4. *Main process.* The view model's receiver hands it to [[src:terminal/PluginPageRuns.kt::fun ended(][PluginPageRuns.ended]], and
+   [[src:terminal/PluginPageRuns.kt::internal object PageEnds][PageEnds]] decides: the plugin's page that shows changes in place, a new one opens over home, or a
+   line in the log says the page is ready and opens it with a tap (=gui <plugin>=, which shows the
+   kept page without a run). A run that showed no page: a page still loading shows its lines with
+   Try again, one with its cards says the first in a snackbar. A run whose end never comes is waited
+   for no longer than =RUN_LIMIT_MS=; a page still loading then says the plugin stopped.
 5. *On screen.* =Navigation.openPluginPage= keeps the page (=pluginPage=) and opens
-   =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]],
-   with =WidgetCard= for its cards. A tap on a button, card or row, or on an entry of a menu that a
-   long-press opened (=CardMenus=, without Arrange widgets), goes to =PluginPageRuns.tap=,
-   which runs the plugin again with the tap's =args= and =event.name= ="page"=: step 1 again. A
-   quick second tap waits and runs, as a card's does (=TapGate.runOrWait=), and the button tapped
-   shows its run in its icon's place ([[src:ui/widgets/PluginPageScreen.kt::fun answering(][PageButtonRow.answering]]); other taps' runs show
-   as the wavy line. A button's =url= opens its link instead, checked in =:script= as a card's tap's is.
-   The top bar writes the plugin's title before the page's subtitle, and a form that a page or a
-   widget opened names it under its title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]]): words the plugin can't set.
-   The cards draw as a page's ([[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets
-   page): a list keeps 60 rows (=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, and a text,
-   a stat and an agenda show every word, value and event (=pageTextDp=, =pageStatDp=, =pageAgendaDp=).
-   For a screen reader the page's title is a heading that no card repeats, and the page a tap's run
-   showed is said once, through a live region ([[src:ui/widgets/PluginPageScreen.kt::internal object PageSaid][PageSaid]]).
-6. *Refresh and age.* A page's =refresh= is a tap like the others ([[src:widgets/PluginPage.kt::val refreshTap][PluginPage.refreshTap]]): the
+   =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]]: the
+   top bar, whose line under the title starts with the plugin's title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]], words the
+   plugin can't set; a form that a page or a widget opened names it too), the views, the cards
+   ([[src:ui/widgets/PluginPageScreen.kt::private fun PageCards(][PageCards]], with =WidgetCard=), and the row of buttons. For a screen reader the page's title is
+   a heading that no card repeats, and the page a tap's run showed is said once, through a live
+   region ([[src:ui/widgets/PluginPageScreen.kt::internal object PageSaid][PageSaid]]).
+6. *Taps.* A tap on a button, card or row, or on an entry of a menu that a long-press opened
+   (=CardMenus=, without Arrange widgets), goes to [[src:terminal/PluginPageRuns.kt::fun tap(state][PluginPageRuns.tap]]: a link opens (checked in =:script=
+   as a card's tap's is), a form opens its sheet with the event of a page's tap, a tap with
+   =page = "plugin"= opens a page over this one (step 9), and any other runs the plugin again with
+   the tap's =args= and =event.name= ="page"= (=PluginPages.event=): step 1 again. A quick second
+   tap waits and runs, as a card's does (=TapGate.runOrWait=). The button tapped shows its run in
+   its icon's place ([[src:ui/widgets/PluginPageScreen.kt::fun answering(][PageButtonRow.answering]]); other taps' runs show as the wavy line.
+7. *Refresh and age.* A page's =refresh= is a tap like the others ([[src:widgets/PluginPage.kt::val refreshTap][PluginPage.refreshTap]]): the
    title row's Refresh and a drag down at the top. =PluginPageRuns= keeps when each page was shown
-   (=PluginPageState.shownAt=, on the wall clock, kept by the pages' window across a restart). Older
-   than its =staleAfter=, the page says its age under its title, and as it comes back to the front
-   (=ON_START=) one with a refresh runs it once ([[src:terminal/PluginPageRuns.kt::internal object PageAge][PageAge]]), as an old widget does.
-7. *Moving about.* A page's =previous= and =next= take the ends of the row of buttons, also where
+   (=PluginPageState.shownAt=, on the wall clock). Older than its =staleAfter=, the page says its
+   age under its title, and as it comes back to the front (=ON_START=, or Back from a page over it)
+   one with a refresh runs it once ([[src:terminal/PluginPageRuns.kt::internal object PageAge][PageAge]]), as an old widget does.
+8. *Moving about.* A page's =previous= and =next= take the ends of the row of buttons, also where
    the page left one out, dimmed ([[src:ui/widgets/PluginPageScreen.kt::internal object PageButtonRow][PageButtonRow]]), and a sideways swipe over the page turns it,
    as the tabs' swipe does ([[src:ui/FeatureTabs.kt::fun Modifier.tabSwipes][tabSwipes]]). Its =views= are =ConnectedChoices= under the title
    ([[src:ui/widgets/PluginPageScreen.kt::private fun PageViews][PageViews]]); another view's cards come in a list of their own, at its top. Each is a tap
-   with its =args=.
-8. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
+   with its =args= and its label as =event.label=.
+9. *A page over a page.* A tap on a page with =page = "plugin"= opens its run's page over the one
    that shows ([[src:terminal/PluginPageRuns.kt::internal object PluginPageStack][PluginPageStack]]): the pages under it are =PluginPageState.under=, so
    navigation keeps one entry for all of them and Back through them is the page's own
    (=PluginPageRuns.left=). Opening one drops the runs the page under waited for, as Back does, so
    a late run never fills the wrong page; a tap on a page going out does nothing (=onTop=).
    =PluginPageScreen= draws each page on its own in a =PageStack=, keyed by how deep it is, so the
-   page under keeps its scroll place, as Settings' pages do. The pages' window keeps the pages
-   under across a restart, at most as much as one page may be.
+   page under keeps its scroll place, as Settings' pages do.
+10. *A restart.* The pages' window keeps the page on top, the pages under it (at most as much as
+    one page may be: =PluginPageStack.saved=) and when each was shown, so a page comes back as it
+    was after Android stopped Kolahal in the background.
 
 A plugin's Page switch ([[src:script/PluginParts.kt::object PluginParts][PluginParts]], =plugin page <name> off=) turns its page off: its
 runs are still marked, and =page.show= returns false in them.
+
+A page has the room a widget lacks, and no pager under a finger: =PageCards= gives its cards
+[[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], the one difference from the widgets page. There a list keeps 60 rows
+(=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, with its footer under them
+(=pageListDp=); a text, a stat and an agenda show every word, value and event (=pageTextDp=,
+=pageStatDp=, =pageAgendaDp=); a card is named by its own title alone; and a large chart names its
+points along the bottom and calls out its highest and lowest point (=ChartPoints=,
+=ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only the head shows:
+it runs nothing, and the card's tap gives way, as does a sideways swipe of the page. For a screen
+reader the plot is an adjustable item. A month's dots there have the day under each dot, and are
+picked the same way. A picture that shows whole tells the page its shape once it has loaded
+([[src:ui/widgets/WidgetImage.kt::internal class PagePictures][PagePictures]]), and its card takes that height.
 
 A table (=kind = "table"=) is a card only a page has: =WidgetKind.TABLE= is =pageOnly=, so it is
 in =WidgetKind.forPages= and not in =forScripts=. =PageParser= reads a card with =page = true=, and
@@ -1011,14 +1027,6 @@ Where =page.show= returns false, the plugin writes the same page to the log with
 same pages, and [[src:widgets/PageText.kt::object PageText][PageText]] makes one line of it: the title and subtitle, then each card
 in the log's forms (big numbers, a table, a chart's summary, times as =TimeFormats= writes them).
 The page's buttons that run the plugin become the line's buttons. It never opens a page.
-
-A page has the room a widget lacks, and no pager under a finger: =PageCards= gives its cards
-[[src:ui/widgets/ScriptWidgets.kt::internal val LocalOnPage][LocalOnPage]], and a large chart there names its points along the bottom and calls out
-its highest and lowest point (=ChartPoints=, =ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only
-the head shows: it runs nothing, and the card's tap gives way, as does a sideways swipe of the page.
-For a screen reader the plot is an adjustable item. A month's dots there have the day under each dot, and are
-picked the same way. A picture that shows whole tells the page its shape once it has
-loaded ([[src:ui/widgets/WidgetImage.kt::internal class PagePictures][PagePictures]]), and its card takes that height. The widgets page has none of these.
 
 ** Lab
 
