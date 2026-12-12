@@ -120,11 +120,11 @@ agree() {
 
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
 # ✕ clears it first).
-w_search() { tap_ui "Add widget"; sleep 2; tap 975 621; sleep 0.5; tap 540 621; sleep 0.8; ty "$1"; sleep 1.5; kbdown; }
+w_search() { tap_ui "Add widget"; sleep 3; tap 975 621; sleep 1; tap 540 621; sleep 1.5; ty "$1"; sleep 2.5; kbdown; }
 # w_look <look>: the chosen card's look in the toolbar's Look row, then ✓ (Done).
 w_look() { sleep 2.5; tap_ui "${1^}" last; sleep 1; tap_ui Done; sleep 1.5; }
 # w_add <name> <look>: the first row the search finds, placed, in that look.
-w_add() { w_search "$1"; tap 540 953; sleep 1.5; w_look "$2"; }
+w_add() { w_search "$1"; tap 540 953; sleep 3; w_look "$2"; }
 
 # gboard_chip <on|off>: Gboard's "Show recently copied text and images in suggestions bar". The
 # emulator takes in the host's clipboard, so with it on a clipboard chip takes the number row's
@@ -205,7 +205,7 @@ setup() {
   tap 540 621; sleep 1; ty Weather; sleep 1.5; kbdown; tap 540 953; w_look split
   w_add Battery bold
   w_add "World clocks" bold
-  w_add 3-day split
+  w_add Forecast split
   w_add Habit shape
   w_add Unlocks bold
   w_add Todos split
@@ -372,8 +372,8 @@ widgets_pages() {
 }
 
 # shots/widget-options/arrange-all.png: Arrange widgets with nothing chosen, opened fresh by
-# `widgets`; arrange.png: Habit streak chosen by a long-press on the widgets page, which zooms the
-# page out into Arrange widgets' frame with the card chosen: its toolbar under the frame, the Look
+# `widgets`; arrange.png: Habit streak chosen from the widgets page: a long-press opens the card's
+# menu, whose Arrange widgets zooms the page out into the frame with the card chosen: its toolbar under the frame, the Look
 # row and Settings, Remove and Done (one page: no Move to…). The toolbar's Done puts it away, and
 # the bar's Done then leaves to the widgets page.
 arrange_widgets() {
@@ -381,7 +381,8 @@ arrange_widgets() {
   cap arrange-widgets; site_shot arrange-widgets shots/widget-options/arrange-all.png
   key KEYCODE_BACK; sleep 2; home; kbup; t "widget page" 3   # Back leaves to home
   sh_ input swipe 540 600 540 1800 300; sleep 2   # the page at its top again
-  sh_ input swipe 275 1200 275 1200 900; sleep 3   # long-press Habit streak
+  sh_ input swipe 275 1200 275 1200 900; sleep 3   # long-press Habit streak: its menu
+  tap_ui "Arrange widgets"; sleep 3
   cap arrange-widgets-look; site_shot arrange-widgets-look shots/widget-options/arrange.png
   tap_ui Done; sleep 1.5; tap_ui Done; sleep 1.5   # the toolbar's Done, then the bar's: back to the page
   home

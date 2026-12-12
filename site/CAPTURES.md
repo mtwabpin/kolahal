@@ -56,7 +56,10 @@ the word Scripts or script in the app (`parts/settings.png`, `parts/scripts-tab.
 `shots/shaders/list.png`, the three `shots/widget-options/settings*.png`, `fmt/code.png`, and the
 raw `settings`) was taken again on the evening of 10 December 2026 with the debug build of 0.5.37,
 in `Asia/Dhaka` (`shots/home/quick-actions.png` in `Asia/Riyadh`, at dusk), after scripts became
-plugins in the app.
+plugins in the app. Arrange widgets' `arrange.png` and `arrange-all.png` were taken again on 12
+December 2026 with the debug build of 0.5.40 (the version branch's start), in `Asia/Dhaka`, after
+the Add page card came to show its + alone at the side (0.5.37); a long-press on a card now opens its
+menu, and `arrange_widgets` goes on through its Arrange widgets.
 
 ## The hero's phone (home page)
 
@@ -164,7 +167,10 @@ test's own cards in one look: a site file named `widgets/<look>-<card>-<size>.pn
 as by day; the places on the cards keep their own time. `todos-next-4x2.png` and
 `now-kind-agenda-now-4x1.png` were drawn again that evening in `Africa/Johannesburg` (the afternoon
 there), after the Todos card's Next look and the Now look's lengths ("1 h 30 min") changed; the run
-drew every card, and only those two were kept.
+drew every card, and only those two were kept. `example-sky-2x2.png`, `shape-kind-sky-2x2.png`,
+`reminders-next-2x2.png` and `now-kind-agenda-now-4x1.png` were drawn again on 12 December 2026
+with the debug build of 0.5.40, in `Africa/Johannesburg` (the afternoon there), after 0.5.39 wrote
+a span of time on the cards as the terminal does ("Sunset in 1h 31m", "in 42m", "free 1h 30m").
 
 | Files | What they show | Test |
 | --- | --- | --- |
