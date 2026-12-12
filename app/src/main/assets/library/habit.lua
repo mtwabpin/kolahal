@@ -5,7 +5,7 @@
 -- @title Habit streak
 -- @icon fire
 -- @author Kolahal
--- @version 2.4
+-- @version 2.5
 -- @widget chart 2x2
 -- @page month
 -- @at 00:01
@@ -30,8 +30,8 @@
 -- It runs a minute after midnight, so the widget starts the new day with an open dot.
 --
 -- The page shows a month: a dot a day from the habit's first day, filled for a day done, with the
--- day of the month under it, and the current and the longest streak; a tap on the streak marks
--- today done, or takes the mark away. A swipe or the arrows at the bottom go to the month before
+-- day of the month under it, and the current and the longest streak; on this month a tap on the
+-- streak marks today done, or takes the mark away. A swipe or the arrows at the bottom go to the month before
 -- and after, and Set a day marks any day up to today done or not. The page opens with gui habit. A
 -- typed command writes to the log, as habit does where no page opens: habit month writes the month
 -- there as a grid.
@@ -204,7 +204,8 @@ local function untilMidnight()
 end
 
 -- The month's page: a dot a day from the habit's first day up to today or the month's end, filled
--- for a day done; the streaks, whose tap marks today done or takes the mark away. The month before
+-- for a day done; the streaks, whose tap on this month marks today done or takes the mark away. A
+-- habit with no day done yet is one line that names the button that marks one. The month before
 -- (from the habit's first month on) and after (up to this month) are the page's previous and next,
 -- and Set a day (a form of a day and done or not) its button. Returns false where no page can open.
 local function showPage(mo)
@@ -223,22 +224,30 @@ local function showPage(mo)
     cards[#cards + 1] = {
       kind = "chart", size = "4x4", style = "dots",
       points = points, min = 0, max = 1, last = mo.to,
-      summary = "Done on " .. mo.done .. " of " .. mo.counted .. " days of " .. monthName .. ".",
+      summary = "Done on " .. mo.done .. " of " .. plural(mo.counted, "day") .. " of " .. monthName .. ".",
     }
   else
-    cards[#cards + 1] = { kind = "text", text = "No days of " .. monthName .. " count: " .. name .. " starts on " .. dayMonth(since) .. "." }
+    cards[#cards + 1] = { kind = "list", items = {}, empty = "No days of " .. monthName .. " count: " .. name .. " starts on " .. dayMonth(since) }
   end
+  -- The streaks. Only this month's page marks today, so only there the label says how.
   local today = done[day(0)]
+  local this = month == os.date("%Y-%m")
   cards[#cards + 1] = {
     kind = "stat", size = "4x1", value = plural(streak(), "day"),
-    label = today and "Current streak, done today" or "Current streak, tap when done today",
+    label = not this and "Current streak" or today and "Current streak, done today" or "Current streak, tap when done today",
     color = today and "good" or nil,
-    more = { { value = plural(longest(), "day"), label = "Longest" } },
-    tap = today and { args = "undo " .. month, label = "Undo" } or { args = "done " .. month, label = "Done today" },
+    more = { { value = plural(longest(), "day"), label = "longest" } },
+    tap = this and (today and { args = "undo " .. month, label = "Undo" } or { args = "done " .. month, label = "Done today" }) or nil,
   }
+  local figure = ", " .. mo.done .. " of " .. plural(mo.counted, "day") .. " done"
+  -- No day done yet at all: one line that names the button that marks one, and no zeros.
+  if next(done) == nil then
+    cards = { { kind = "list", items = {}, empty = "No days done yet. Tap Set a day to mark one" } }
+    figure = ""
+  end
   return page.show{
     title = name,
-    subtitle = os.date("%B %Y", mo.first) .. ", " .. mo.done .. " of " .. mo.counted .. " days done",
+    subtitle = os.date("%B %Y", mo.first) .. figure,
     cards = cards,
     previous = prevMonth >= since:sub(1, 7) and { label = prevName, args = "month " .. prevMonth } or nil,
     ["next"] = nextMonth <= os.date("%Y-%m") and { label = nextName, args = "month " .. nextMonth } or nil,
