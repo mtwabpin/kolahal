@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What [WidgetStates] keeps beside a widget's content: its times, its last error, and whether a switch stopped that run. */
@@ -28,5 +29,32 @@ class WidgetStatesTest {
             WidgetStates.Meta(5, 7, "weather: no network"),
             WidgetStates.parseMeta("""{"set":5,"tried":7,"error":"weather: no network"}""")
         )
+    }
+
+    /** The mark of content from code that an update replaced is kept, and read back; texts from before it read as not marked. */
+    @Test
+    fun outdatedIsKeptInTheMeta() {
+        val text = WidgetStates.encodeMeta(5, 7, null, outdated = true)
+        assertEquals(WidgetStates.Meta(5, 7, outdated = true), WidgetStates.parseMeta(text))
+        assertFalse(WidgetStates.encodeMeta(5, 7, null).contains("outdated"))
+        assertFalse(WidgetStates.parseMeta("""{"set":5,"tried":7}""").outdated)
+        // With an error and a switch that stopped the run, each is kept.
+        assertEquals(
+            WidgetStates.Meta(5, 7, "mood: no network", off = true, outdated = true),
+            WidgetStates.parseMeta(WidgetStates.encodeMeta(5, 7, "mood: no network", off = true, outdated = true))
+        )
+    }
+
+    /** Installed over an older version, a plugin's widgets are outdated; installed again at the same version, they are not. */
+    @Test
+    fun anUpdateOutdatesTheWidgetsAndTheSameCodeDoesNot() {
+        val v1 = "-- @version 1.0\n-- @widget stat 2x1\nwidget.show{ value = 'ok' }\n"
+        val v2 = "-- @version 1.1\n-- @widget stat 2x1\nwidget.show{ value = 'ok', menu = {} }\n"
+        assertTrue(WidgetStates.outdatedBy(v1, v2))
+        assertFalse("the same version installed again", WidgetStates.outdatedBy(v1, v1))
+        // Code that drops its `@widget` line leaves nothing to mark: what its widgets kept goes instead.
+        assertFalse(WidgetStates.outdatedBy(v1, "-- @version 1.2\nprint('no widget')\n"))
+        // Code that gains the line: what a widget of its name kept came from code without it.
+        assertTrue(WidgetStates.outdatedBy("print('no widget')\n", v2))
     }
 }

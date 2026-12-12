@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1296,8 +1296,9 @@ private fun ScriptWidget(
     if (actions != null && shown && runnable) {
         // The card came into view (the page did, home came back with the page in view, or the page
         // was scrolled to it): run the script once if it never filled the widget, or if its content
-        // is old. A card below the fold waits until it is scrolled into view. A script that is
-        // switched on again starts this again, so its card is filled at once.
+        // is old or came from code that an update replaced. A card below the fold waits until it is
+        // scrolled into view. A script that is switched on again starts this again, so its card is
+        // filled at once.
         if (visible) LaunchedEffect(key, actions, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var asked = -1L
@@ -1311,7 +1312,8 @@ private fun ScriptWidget(
                                 s.setAt,
                                 s.triedAt,
                                 s.spec?.base?.staleAfter,
-                                System.currentTimeMillis()
+                                System.currentTimeMillis(),
+                                outdated = s.outdated,
                             )
                         ) {
                             asked = last

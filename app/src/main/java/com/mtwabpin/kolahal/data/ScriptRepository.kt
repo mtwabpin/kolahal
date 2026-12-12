@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -165,7 +165,8 @@ class ScriptRepository private constructor(private val context: Context) {
      * - [byUser] (typed in the editor): for a switched-on script, what the code newly declares with
      *   `@uses` is allowed, because you wrote it. What an update left for you to decide stays undecided.
      * - Code from elsewhere (a library or shared-script update): what it newly declares stays off,
-     *   `@on` events included, and a line offers to allow it.
+     *   `@on` events included, and a line offers to allow it. Its widgets' content is marked
+     *   outdated ([WidgetStates.markOutdated]), so the page runs the new code when it next shows them.
      * - What was allowed and the code no longer declares is forgotten. If a later version declares it
      *   again, it is new again: allowed for your own code, asked for code from elsewhere. What
      *   you switched off stays off.
@@ -241,6 +242,9 @@ class ScriptRepository private constructor(private val context: Context) {
             context,
             s.name
         )
+        // An update's widgets keep what the old code showed until the page runs the new code: the
+        // next time it shows them, as for content that is old.
+        if (!byUser && WidgetStates.outdatedBy(s.code, code)) WidgetStates.markOutdated(context, s.name)
         forgetRemovedSecrets(s.name, code)
         if (!byUser && s.enabled) ScriptAccess.askToAllow(context, s.name, asks, "now requests")
     }

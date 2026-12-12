@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -104,6 +104,21 @@ class WidgetAgeTest {
             )
         )
         assertTrue(WidgetAge.saysAge(minutes, staleAfter = 60, toggles = false, now = now))
+    }
+
+    /** Content from code that an update replaced: due at once, however new it is, and however recently a run was tried. */
+    @Test
+    fun outdatedContentIsDueAtOnce() {
+        assertFalse(WidgetAge.due(setAt = now - minute, triedAt = now - minute, staleAfter = 86_400, now = now))
+        assertTrue(
+            WidgetAge.due(
+                setAt = now - minute,
+                triedAt = now - 2_000,
+                staleAfter = 86_400,
+                now = now,
+                outdated = true
+            )
+        )
     }
 
     @Test

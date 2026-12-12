@@ -26,7 +26,7 @@ ships (the release notes then say what changed).
 
 * Tasks
 
-** TODO [#B] A card shows its script's old version after an update  :cards:scripts:
+** DONE [#B] A card shows its script's old version after an update  :cards:scripts:
 - =terminal/commands/ScriptCommands.kt= (=script get=: =catalog.install= then "Updated …", nothing
   tells the placed cards); the Get more scripts page's Update the same way.
 - Seen on 6 December 2026 on the emulator: Daily mood placed at 1.0, then =script get mood --refresh=
@@ -35,6 +35,11 @@ ships (the release notes then say what changed).
   =staleAfter= (up to a day for some) shows the old version that long.
 - Fix: after a script is installed over an older copy, mark its cards old so the next look runs it.
   Small.
+- Done on 12 December 2026: code from elsewhere that changes a plugin's code marks each of its
+  widgets outdated (=data/ScriptRepository.kt=, =saveCode=; =widgets/WidgetStates.kt=,
+  =markOutdated=), so =plugin get=, Update in Get more plugins, =plugin install --replace= and the
+  library's own updates all do it. The card keeps its content and runs the new code the next time
+  the page shows it (=terminal/WidgetActions.kt=, =WidgetAge.due=); the run's end clears the mark.
 - Remark:
 
 ** TODO [#B] No way to refresh a card that has its own tap  :cards:

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -167,8 +167,10 @@ internal object WidgetAge {
      * - After that, the last content or the last try must be [staleAfter] seconds old. So a run that
      *   failed, or that showed nothing, is not asked for again and again.
      * - A time in the future (the clock was set back) counts as old.
+     * - Content from code that was replaced since ([outdated], an update) is due at once, whatever its age.
      */
-    fun due(setAt: Long, triedAt: Long, staleAfter: Int?, now: Long): Boolean {
+    fun due(setAt: Long, triedAt: Long, staleAfter: Int?, now: Long, outdated: Boolean = false): Boolean {
+        if (outdated) return true
         val age = now - last(setAt, triedAt)
         return age < 0 || age >= limit(staleAfter)
     }

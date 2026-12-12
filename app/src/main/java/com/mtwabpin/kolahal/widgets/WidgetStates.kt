@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 11:21]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.ScriptMeta
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,9 @@ import kotlinx.coroutines.flow.update
  * - [setAt]: when `widget.show` last set it. [triedAt]: when a run last ended. Both in milliseconds; 0 for never.
  * - [error]: the last failed run's error, already masked. Null after a run that worked.
  * - [switchOff]: a switch that is off for the script stopped that failed run. Only with an [error].
+ * - [outdated]: the script's code was replaced since (an update, [WidgetStates.markOutdated]), so what
+ *   it shows came from the old code. The page runs it the next time it shows the card, as for old
+ *   content ([com.mtwabpin.kolahal.terminal.WidgetAge.due]). The next run's end clears it.
  */
 data class WidgetState(
     val spec: WidgetSpec?,
@@ -31,12 +35,13 @@ data class WidgetState(
     val triedAt: Long = 0,
     val error: String? = null,
     val switchOff: Boolean = false,
+    val outdated: Boolean = false,
 )
 
 /**
  * The store of what script widgets show, in two key-value scopes:
  * - [Stores.WIDGET]: the description as JSON ([WidgetJson]).
- * - [Stores.WIDGET_META]: `{"set":ms,"tried":ms,"error":"…","off":true}`. Kolahal writes it, never the script.
+ * - [Stores.WIDGET_META]: `{"set":ms,"tried":ms,"error":"…","off":true,"outdated":true}`. Kolahal writes it, never the script.
  *
  * Each widget is kept by its key ([WidgetRef.key]). That is the `name` every function here takes:
  * the script's name for its first widget (`weather`), and the name with an id for a further one
@@ -63,6 +68,7 @@ object WidgetStates {
     private const val TRIED = "tried"
     private const val ERROR = "error"
     private const val OFF = "off"
+    private const val OUTDATED = "outdated"
 
     /** The name of the widget that changed, in [ACTION_CHANGED]. Absent: any of them may have changed. */
     const val EXTRA_NAME = "name"
@@ -103,7 +109,7 @@ object WidgetStates {
      * Stores [json], a spec encoded already ([WidgetJson.encode]), as [name]'s widget, for
      * `widget.show`. It encodes the spec once, to check its size.
      * - A description equal to the stored one is not written again.
-     * - The content's time moves either way, and the last error is cleared.
+     * - The content's time moves either way. The last error is cleared, and so is [WidgetState.outdated].
      * - The cards are not told: the run tells them once when it ends ([announce]).
      */
     fun putEncoded(context: Context, name: String, json: String) {
@@ -113,7 +119,7 @@ object WidgetStates {
             writeMeta(
                 context,
                 name,
-                meta(context, name).copy(set = System.currentTimeMillis(), error = null, off = false)
+                meta(context, name).copy(set = System.currentTimeMillis(), error = null, off = false, outdated = false)
             )
         }
     }
@@ -126,6 +132,7 @@ object WidgetStates {
     /**
      * Notes that a run of [name] just ended: with [error] when it failed, with null when it worked.
      * [switchOff]: a switch that is off for the script stopped the failed run.
+     * The run was of the script's code as it is now, so the widget is no longer [WidgetState.outdated].
      * The cards are not told, as with [putEncoded].
      */
     fun ran(context: Context, name: String, error: String?, switchOff: Boolean = false) {
@@ -137,7 +144,8 @@ object WidgetStates {
                 meta(context, name).copy(
                     tried = System.currentTimeMillis(),
                     error = kept,
-                    off = switchOff && kept != null)
+                    off = switchOff && kept != null,
+                    outdated = false)
             )
         }
     }
@@ -168,6 +176,29 @@ object WidgetStates {
     }
 
     /**
+     * Marks what every widget of the script [script] keeps as [WidgetState.outdated]: its code was
+     * just replaced by code from elsewhere (an update, [outdatedBy]). The content stays, and shows
+     * until a run of the new code replaces it; the page asks for that run the next time it shows the
+     * card. A widget with nothing kept is due anyway. The cards of the widgets marked look again.
+     */
+    fun markOutdated(context: Context, script: String) {
+        val marked = runCatching {
+            KvStore(context, Stores.WIDGET_META).all().keys
+                .filter { it == script || it.startsWith(WidgetRef.further(script)) }
+                .onEach { name -> writeMeta(context, name, meta(context, name).copy(outdated = true)) }
+        }.getOrDefault(emptyList())
+        marked.forEach { announce(context, it) }
+    }
+
+    /**
+     * True when the widgets of a script whose code was [before] are [WidgetState.outdated] once its
+     * code is [after]: the code changed, and the new code still has its `@widget` line (without it,
+     * what the widgets kept goes, [forgetScript]). The same code installed again changes nothing.
+     */
+    fun outdatedBy(before: String, after: String): Boolean =
+        before != after && ScriptMeta.widget(after) != null
+
+    /**
      * The ids of [script]'s widgets on the widgets page, as the main process last copied them from
      * the placed list ([Stores.WIDGET_PLACED], [PlacedIds]). Null when the name has no row. The
      * `:script` process asks this, with [PlacedIds.holds], before it stores anything for a widget.
@@ -187,15 +218,19 @@ object WidgetStates {
     fun read(context: Context, name: String): WidgetState = runCatching {
         val raw = KvStore(context, Stores.WIDGET).get(name)
         val meta = meta(context, name)
-        WidgetState(WidgetJson.decode(raw), raw != null, meta.set, meta.tried, meta.error, meta.off)
+        WidgetState(WidgetJson.decode(raw), raw != null, meta.set, meta.tried, meta.error, meta.off, meta.outdated)
     }.getOrDefault(WidgetState(null, false)).also { lastRead[name] = it }
 
-    /** What [Stores.WIDGET_META] keeps for a widget: its times, its last error, and [off] for [WidgetState.switchOff]. */
+    /**
+     * What [Stores.WIDGET_META] keeps for a widget: its times, its last error, [off] for
+     * [WidgetState.switchOff] and [outdated] for [WidgetState.outdated].
+     */
     internal data class Meta(
         val set: Long = 0,
         val tried: Long = 0,
         val error: String? = null,
-        val off: Boolean = false
+        val off: Boolean = false,
+        val outdated: Boolean = false,
     )
 
     private fun meta(context: Context, name: String): Meta =
@@ -204,17 +239,24 @@ object WidgetStates {
     private fun writeMeta(context: Context, name: String, meta: Meta) =
         KvStore(context, Stores.WIDGET_META).set(
             name,
-            encodeMeta(meta.set, meta.tried, meta.error, meta.off)
+            encodeMeta(meta.set, meta.tried, meta.error, meta.off, meta.outdated)
         )
 
     /** The meta text for these values. [off] is kept only with an [error]. Internal for tests. */
-    internal fun encodeMeta(set: Long, tried: Long, error: String?, off: Boolean = false): String =
+    internal fun encodeMeta(
+        set: Long,
+        tried: Long,
+        error: String?,
+        off: Boolean = false,
+        outdated: Boolean = false,
+    ): String =
         Json.stringify(
             listOfNotNull(
                 SET to set,
                 TRIED to tried,
                 error?.let { ERROR to it },
-                (OFF to true).takeIf { off && error != null }).toMap()
+                (OFF to true).takeIf { off && error != null },
+                (OUTDATED to true).takeIf { outdated }).toMap()
         )
 
     /** The values of a meta text ([encodeMeta]). Internal for tests. */
@@ -227,6 +269,7 @@ object WidgetStates {
             tried = (map[TRIED] as? Number)?.toLong()?.coerceAtLeast(0) ?: 0,
             error = error,
             off = map[OFF] == true && error != null,
+            outdated = map[OUTDATED] == true,
         )
     }
 
