@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -244,7 +244,7 @@ class Completer(private val context: Context, private val data: Data) {
                     Suggestion.Completion(
                         it,
                         "$it ",
-                        icon = if (it in data.commandNames) R.drawable.ic_code else null,
+                        icon = if (it in data.commandNames) R.drawable.ic_extension else null,
                         help = helpFor(it)
                     )
                 }
@@ -270,7 +270,7 @@ class Completer(private val context: Context, private val data: Data) {
                     Suggestion.Completion(
                         head,
                         "$head ",
-                        icon = if (head in data.commandNames) R.drawable.ic_code else null,
+                        icon = if (head in data.commandNames) R.drawable.ic_extension else null,
                         help = helpFor(head)
                             ?: CommandCatalog.COMMANDS.firstOrNull { it.name == cmd && TtyCommands.isCommand(cmd, tty) }?.help,
                         enter = true
@@ -681,7 +681,7 @@ class Completer(private val context: Context, private val data: Data) {
                 Suggestion.Completion(
                     name,
                     "$name ",
-                    icon = R.drawable.ic_code,
+                    icon = R.drawable.ic_extension,
                     help = desc
                 )
             }
@@ -973,7 +973,7 @@ class Completer(private val context: Context, private val data: Data) {
 
             "status" -> if (parts.size == 3 && parts[1] == "clear") words(
                 data.statusNames.toList() + "all",
-                R.drawable.ic_code
+                R.drawable.ic_extension
             ) else emptyList()
 
             "feed" -> when (parts.size) {
@@ -1079,7 +1079,7 @@ class Completer(private val context: Context, private val data: Data) {
                             Suggestion.Completion(
                                 it,
                                 "$head $sub $it ",
-                                icon = R.drawable.ic_code
+                                icon = R.drawable.ic_extension
                             )
                         }
                     } else if (parts.size == 4 && sub == "every") {

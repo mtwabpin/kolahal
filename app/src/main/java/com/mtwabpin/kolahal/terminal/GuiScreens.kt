@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,7 +72,7 @@ object GuiScreens {
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
-        Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_code),
+        Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),
         Entry("widgets", "Arrange widgets: add, resize and arrange them", R.drawable.ic_widgets),
         Entry("setup", "Setup checklist", R.drawable.ic_rule),

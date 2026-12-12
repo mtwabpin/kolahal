@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -113,7 +113,7 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
         add(
             LogAction(
                 "Plugins",
-                icon = icon(R.drawable.ic_code)
+                icon = icon(R.drawable.ic_extension)
             ) { host.openScreen(Screen.SCRIPTS) })
         // Every feed's items, as `gui feeds` shows them; the subscriptions are in its Settings.
         add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openWindow(GuiWindow.FEEDS) })

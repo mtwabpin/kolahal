@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -901,7 +901,7 @@ class CompleterReviewTest {
         assertTrue(rows("log only ").all { it.icon == com.mtwabpin.kolahal.R.drawable.ic_visibility })
         assertEquals("Says hi", rows("on").first { it.label == "ona" }.help)
         assertEquals(
-            com.mtwabpin.kolahal.R.drawable.ic_code,
+            com.mtwabpin.kolahal.R.drawable.ic_extension,
             rows("on").first { it.label == "ona" }.icon
         )
     }

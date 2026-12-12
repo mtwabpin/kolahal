@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:44]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -579,7 +579,7 @@ internal fun NewScriptDialog(
     val valid = clean.isNotEmpty() && problem == null
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(painterResource(R.drawable.ic_code), null) },
+        icon = { Icon(painterResource(R.drawable.ic_extension), null) },
         title = { DialogBars(); Text("New plugin") },
         text = {
             Column {

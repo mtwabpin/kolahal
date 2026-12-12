@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -718,7 +718,7 @@ private fun addActions(
 ) = listOf(
     Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template") { close(onNew) },
     Action(
-        R.drawable.ic_code,
+        R.drawable.ic_extension,
         "From the library",
         "Ready-made plugins that come with Kolahal",
         chevron = true

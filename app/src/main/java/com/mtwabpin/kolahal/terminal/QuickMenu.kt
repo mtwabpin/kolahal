@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-12 Sat 20:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -52,7 +52,7 @@ object QuickMenu {
             Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
             Section(
                 "Plugins",
-                R.drawable.ic_code,
+                R.drawable.ic_extension,
                 scripts.sortedWith(compareBy<String> { it !in pinned }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }).map { Item(it, it) },
             ),
         ).map { if (it.items.isEmpty()) it.copy(items = listOf(NONE)) else it }
