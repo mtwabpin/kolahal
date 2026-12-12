@@ -972,7 +972,8 @@ In the terminal:
 - `plugin get <name>` installs or updates one. A plugin that asks for access, or has `@connects`,
   arrives switched off, with a line naming what it asks for. Tap the line (or type
   `plugin on <name>`) to read About this service, switch it on and allow that.
-- The list is kept for an hour. `--refresh` reads it again.
+- The list is kept for an hour. `--refresh` reads it again. `plugin get <name>` always reads it
+  again first.
 - `--replace` replaces a copy you edited.
 
 To share one of your plugins, see the repository's

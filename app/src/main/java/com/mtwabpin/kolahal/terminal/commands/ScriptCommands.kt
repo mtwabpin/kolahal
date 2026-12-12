@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -383,7 +383,9 @@ class ScriptCommands(
      * - without a name, lists the scripts of every source, with the source of those not from
      *   kolahal-scripts. A source that can't be read says why; the others still list.
      * - with a name, installs or updates that script, from the first source that has it, or from
-     *   the source named. A new script that asks for nothing ([ScriptAccess.asksFor]: the internet,
+     *   the source named. The lists are read again first, so "up to date" is said of the version
+     *   it would get; a list that can't be read gives its kept copy, and then nothing is called up
+     *   to date. A new script that asks for nothing ([ScriptAccess.asksFor]: the internet,
      *   or anything with `@uses`) is switched on. One that asks is installed off, with a line naming
      *   what it asks for: a tap switches it on and allows that, as `script on` does. You see the
      *   access before anything is allowed.
@@ -458,13 +460,13 @@ class ScriptCommands(
                 copy("plugin sources"),
             )
         }
-        fun find(fresh: Boolean): ScriptCatalog.Entry? {
-            val listings = catalog.listings(fresh)
-            return ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
-        }
-
-        val entry = find(refresh) ?: (if (refresh) null else find(true))
-        ?: return error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
+        // The lists are read again first: a copy kept from up to an hour ago may call an older copy up
+        // to date, or name a file its source has replaced since. A list that can't be read gives its kept copy.
+        val listings = catalog.listings(refresh = true)
+        val entry = ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
+            ?: return error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
+        // The source whose list was read only from the copy kept, and why. Null when it was read now.
+        val unread = listings.firstOrNull { it.source.name == entry.source }?.error
         when (catalog.state(entry, scripts.all())) {
             ScriptCatalog.State.NEEDS_NEWER -> return error("${entry.name} needs Kolahal ${entry.requires} or newer")
             ScriptCatalog.State.NAME_TAKEN -> return error(
@@ -474,7 +476,11 @@ class ScriptCommands(
                     ?: "You have your own plugin named ${entry.name}",
             )
 
-            ScriptCatalog.State.INSTALLED -> return info("${entry.name} is installed and up to date")
+            ScriptCatalog.State.INSTALLED -> return if (unread != null) {
+                error("Can't check ${entry.name} for an update\n${sentence(unread)}")
+            } else {
+                info("${entry.name} is installed and up to date")
+            }
             ScriptCatalog.State.MODIFIED -> if (!replace) {
                 return error(
                     "You edited ${entry.name}\n'plugin get $ref --replace' replaces it\nExport it first to keep a copy",
