@@ -164,7 +164,7 @@ Where each ready-made widget is in the code:
 | Notes               | =builtin:notes=                      |
 | Weather             | =weather.lua=                        |
 | Air quality         | =aqi.js=                             |
-| 3-day forecast      | =forecast.js=                        |
+| Forecast            | =forecast.js=                        |
 | Countdown to a date | =countdown.lua=                      |
 | Hacker News         | =hn.lua=                             |
 | Feed headlines      | =headlines.js=                       |

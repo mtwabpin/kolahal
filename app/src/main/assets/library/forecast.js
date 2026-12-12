@@ -3,10 +3,10 @@
 // @desc 3-day forecast: forecast [city] (default: its city option). gui forecast opens a page of 7 days
 // @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|week [<city>]]
-// @title 3-day forecast
+// @title Forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.7
+// @version 1.8
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
@@ -142,6 +142,9 @@ function skyIcon(code) {
   return "storm";
 }
 
+// A temperature with a minus sign, not a hyphen, before it below zero: "−3–4°".
+const deg = (n) => (n < 0 ? `−${-n}` : String(n));
+
 // A day's bar from its low to its high, on the scale the list shares; none for a day the service
 // sent without a low or a high, rather than failing the card.
 const rangeOf = (r) => (Number.isFinite(r.lo) && Number.isFinite(r.hi) && r.lo <= r.hi ? { low: r.lo, high: r.hi } : undefined);
@@ -155,7 +158,7 @@ function showPage() {
       title: r.label,
       icon: skyIcon(r.code),
       detail: describe(r.code) + (r.rain != null ? `, ${r.rain}% chance of rain` : ""),
-      trailing: `${r.lo}–${r.hi}°`,
+      trailing: `${deg(r.lo)}–${deg(r.hi)}°`,
       range: rangeOf(r),
     })),
   }];
@@ -192,7 +195,7 @@ if (weekly && showPage()) return;
 // from 60%).
 const days = rows.map((r) => {
   const rain = r.rain != null && r.rain >= 30 ? " " + fmt.color(r.rain >= 60 ? "warn" : "muted", `☂ ${r.rain}%`) : "";
-  return [`${r.label} ${icon(r.code)}`, r.lo, r.hi, `${r.lo}°`, `${r.hi}°${rain}`];
+  return [`${r.label} ${icon(r.code)}`, r.lo, r.hi, `${deg(r.lo)}°`, `${deg(r.hi)}°${rain}`];
 });
 if (!quiet) {
   log(where, fmt.ranges(days, { color: "warn" }), {
@@ -211,7 +214,7 @@ if (!line) {
       title: r.day,
       icon: skyIcon(r.code),
       detail: describe(r.code),
-      trailing: `${r.lo}–${r.hi}°`,
+      trailing: `${deg(r.lo)}–${deg(r.hi)}°`,
       range: rangeOf(r),
     })),
     tap: { args: `week ${(options.city || "").trim()}`.trim(), page: "plugin", label: "Open 7 days" },

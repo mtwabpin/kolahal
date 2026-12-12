@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:22]
+// LAST_UPDATED: [2026-12-12 Sat 08:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -979,7 +979,7 @@ class LibraryScriptsTest {
         // Friday 20 November 2026 and the two days after it.
         val days =
             """{"daily":{"time":["2026-11-20","2026-11-21","2026-11-22"],"weather_code":[0,61,95],
-            "temperature_2m_max":[30.6,28.2,26.4],"temperature_2m_min":[18.2,17.4,15.6],"precipitation_probability_max":[0,70,90]}}"""
+            "temperature_2m_max":[30.6,28.2,26.4],"temperature_2m_min":[18.2,17.4,-1.4],"precipitation_probability_max":[0,70,90]}}"""
         val before =
             "const http = { get: async (url) => ({ ok: true, status: 200, body: url.includes('geocoding') ? " +
                     "${Json.stringify(geo)} : ${
@@ -992,7 +992,7 @@ class LibraryScriptsTest {
                     } }) };\n" + jsKeepsShown
 
         fun day(title: String, icon: String, detail: String, low: Int, high: Int) = mapOf(
-            "title" to title, "icon" to icon, "detail" to detail, "trailing" to "$low–$high°",
+            "title" to title, "icon" to icon, "detail" to detail, "trailing" to "${if (low < 0) "−${-low}" else "$low"}–$high°",
             "range" to mapOf("low" to low.toDouble(), "high" to high.toDouble()),
         )
 
@@ -1001,7 +1001,7 @@ class LibraryScriptsTest {
             "items" to listOf(
                 day("Fri", "sun", "clear", 18, 31),
                 day("Sat", "rain", "rain", 17, 28),
-                day("Sun", "storm", "thunderstorm", 16, 26)
+                day("Sun", "storm", "thunderstorm", -1, 26)
             ),
             // A tap opens the page of 7 days.
             "tap" to mapOf("args" to "week", "page" to "plugin", "label" to "Open 7 days"),
