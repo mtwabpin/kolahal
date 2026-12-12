@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:28]
+// LAST_UPDATED: [2026-12-12 Sat 09:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -713,6 +713,10 @@ class StyledTextBlocksTest {
         assertEquals("Bg", StyledText.capitalized("bg"))
         assertEquals("v1.2", StyledText.capitalized("v1.2"))
         assertEquals("x86 build", StyledText.capitalized("x86 build"))
+        // A domain or a file name is written as it is; a dot that ends a sentence is no such word.
+        assertEquals("aqicn.org", StyledText.capitalized("aqicn.org"))
+        assertEquals("explainxkcd.com", StyledText.capitalized("explainxkcd.com"))
+        assertEquals("Done.", StyledText.capitalized("done."))
         assertEquals("In 3 days", StyledText.capitalized("in 3 days"))
         assertEquals("Min left", StyledText.capitalized("min left"))
         assertEquals("min", StyledText.capitalized("min"))

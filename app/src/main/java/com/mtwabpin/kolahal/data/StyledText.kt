@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:28]
+// LAST_UPDATED: [2026-12-12 Sat 09:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -317,7 +317,8 @@ object StyledText {
      * [text] with its first letter a capital, as a label that stands on its own starts: "unlocks
      * today" is "Unlocks today". Styles and a link's address are skipped. A text whose first visible
      * character is no small letter stays as it is ("3 days ago", "(beta)"), and so does a first word
-     * with a capital or a digit inside ("iOS", "macOS", "eSIM", "v1.2"), or a unit symbol ("km/h", "kg").
+     * with a capital or a digit inside ("iOS", "macOS", "eSIM", "v1.2"), with a dot inside (a domain,
+ * "aqicn.org"), or a unit symbol ("km/h", "kg").
      * A text that starts with a tag's chip (`fmt.tag`) stays as it is too: the chip's words are a
      * name as written ("nightly", "rust"), and the words after it don't start the label.
      */
@@ -338,6 +339,7 @@ object StyledText {
                 !Character.isLowerCase(cp) -> return text
                 hasCapitalInside(text, i) -> return text
                 hasDigit(text, i) -> return text
+                hasDotInside(text, i) -> return text
                 unitLike(text, i) -> return text
                 else -> return text.substring(
                     0,
@@ -356,6 +358,17 @@ object StyledText {
     /** Whether the word that starts at [from] in [text] has a capital after its first letter: a name written so ("iOS", "macOS", "eBay"). */
     private fun hasCapitalInside(text: String, from: Int): Boolean =
         text.substring(from).takeWhile { it.isLetterOrDigit() }.drop(1).any { it.isUpperCase() }
+
+    /**
+     * Whether the word that starts at [from] in [text] has a dot between its letters: a domain or a
+     * file name ("aqicn.org", "explainxkcd.com", "init.lua"), written as it is. A dot at its end ends a
+     * sentence.
+     */
+    private fun hasDotInside(text: String, from: Int): Boolean =
+        DOTTED.containsMatchIn(text.substring(from).takeWhile { !it.isWhitespace() })
+
+    /** A word's start with a dot between letters or digits: "aqicn.o". */
+    private val DOTTED = Regex("""^\p{L}[\p{L}\p{N}-]*\.[\p{L}\p{N}]""")
 
     /** Whether the word that starts at [from] in [text] has a digit: a version or a code ("v1.2", "x86"). */
     private fun hasDigit(text: String, from: Int): Boolean =
