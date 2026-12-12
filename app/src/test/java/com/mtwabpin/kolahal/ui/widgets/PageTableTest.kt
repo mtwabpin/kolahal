@@ -49,6 +49,23 @@ class PageTableTest {
         assertEquals(listOf(120, 120, 40), tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56, words = listOf(60, 60, 40)))
     }
 
+    /**
+     * A header wider than its column's cells takes a second line before another column is cut: a
+     * date range keeps its line beside "Unlocks a day" over numbers.
+     */
+    @Test
+    fun aWideHeaderWrapsBeforeAColumnIsCut() {
+        assertEquals(
+            listOf(151, 65, 45, 50),
+            tableColumns(listOf(150, 65, 45, 80), room = 347, gap = 12, least = 56, headed = listOf(150, 65, 45, 50)),
+        )
+        // Where that isn't enough, the columns are cut from the narrower widths.
+        assertEquals(
+            listOf(151, 65, 45, 50),
+            tableColumns(listOf(200, 65, 45, 80), room = 347, gap = 12, least = 56, headed = listOf(200, 65, 45, 50)),
+        )
+    }
+
     /** No column is cut below the least width: a table still too wide is wider than the card, and scrolls. */
     @Test
     fun aTableStillTooWideScrolls() {

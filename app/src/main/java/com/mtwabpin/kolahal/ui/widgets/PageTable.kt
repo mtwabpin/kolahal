@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -106,17 +107,38 @@ internal fun tableRowDp(lineDp: Int, least: Int): Int = maxOf(least, lineDp + RO
  * Pure, for [TableBody].
  * - All fit in [room] with [gap] between two: each is as wide as its widest cell, and the first takes
  *   the room left over, so the table is as wide as its card and the last column ends at its edge.
+ * - Else a header wider than its column's cells takes a second line, as narrow as its cells or its
+ *   longest word ([headed]), where that is enough for the table to fit; the first column then takes
+ *   the room left over, so a date range keeps its line beside a column of numbers.
  * - Else the widest columns are cut to one width, the largest with which the table fits, and their
  *   long cells end in "…": the narrow ones, such as numbers, stay whole.
  * - No column is cut narrower than [least] (one narrower to begin with keeps its width), nor than
  *   its [words], the width of its longest word: a cut cell takes a second line between words, never
  *   in one. A table still too wide then is wider than [room], and scrolls sideways.
  */
-internal fun tableColumns(natural: List<Int>, room: Int, gap: Int, least: Int, words: List<Int> = emptyList()): List<Int> {
+internal fun tableColumns(
+    natural: List<Int>,
+    room: Int,
+    gap: Int,
+    least: Int,
+    words: List<Int> = emptyList(),
+    headed: List<Int> = emptyList(),
+): List<Int> {
     if (natural.isEmpty()) return emptyList()
     val gaps = gap * (natural.size - 1)
-    val total = natural.sum() + gaps
-    if (total <= room) return natural.mapIndexed { i, w -> if (i == 0) w + room - total else w }
+    // Widths that fit, with the room left over given to the first column; null for widths too wide.
+    fun filled(widths: List<Int>): List<Int>? {
+        val total = widths.sum() + gaps
+        return if (total > room) null else widths.mapIndexed { i, w -> if (i == 0) w + room - total else w }
+    }
+    filled(natural)?.let { return it }
+    val narrow = natural.mapIndexed { c, w -> minOf(w, headed.getOrElse(c) { w }) }
+    filled(narrow)?.let { return it }
+    return cutColumns(narrow, room, gaps, least, words)
+}
+
+/** The widest of [natural] cut to one width so they fit [room] less [gaps] ([tableColumns]). */
+private fun cutColumns(natural: List<Int>, room: Int, gaps: Int, least: Int, words: List<Int>): List<Int> {
     // From the narrowest up: a column narrower than its share of the room left keeps its width, and
     // the first that isn't sets the width of it and of every wider one.
     var left = room - gaps
@@ -148,15 +170,15 @@ internal fun pageTableDp(spec: WidgetSpec.Table, named: Boolean, widthDp: Int): 
     val body = tableBody(spec)
     val lines = tableLines(spec, (widthDp - CARD_SIDES_DP).dp)
     val rows = if (body.isEmpty()) tableRowDp(line, ROW_DP) else {
-        val head = if (spec.header) tableRowDp(linesDp(type.bodySmall), HEAD_DP) + RULE_DP else 0
-        head + lines.sumOf { tableRowDp(it * line, ROW_DP) }
+        val head = if (spec.header) tableRowDp(lines.first() * linesDp(type.bodySmall), HEAD_DP) + RULE_DP else 0
+        head + lines.drop(if (spec.header) 1 else 0).sumOf { tableRowDp(it * line, ROW_DP) }
     }
     return CARD_ROOM_DP + name + rows + SPARE_DP
 }
 
 /**
- * How many lines each row under [spec]'s header takes in a card whose content is [room] wide: the
- * most its cells take in their columns ([tableColumns]), up to [CELL_LINES]. Measured as
+ * How many lines each row of [spec], its header first, takes in a card whose content is [room] wide:
+ * the most its cells take in their columns ([tableColumns]), up to [CELL_LINES]. Measured as
  * [TableColumns] draws them.
  */
 @Composable
@@ -180,13 +202,18 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
                 ceil(MultiParagraphIntrinsics(texts[r][c], style(r), emptyList(), density, fonts).minIntrinsicWidth).toInt()
             }
         }
-        val widths = with(density) {
-            tableColumns(natural, room.roundToPx(), COLUMN_GAP.roundToPx(), LEAST_COLUMN.roundToPx(), words)
+        val headed = if (!spec.header) natural else List(columns) { c ->
+            maxOf(
+                ceil(MultiParagraphIntrinsics(texts[0][c], head, emptyList(), density, fonts).minIntrinsicWidth).toInt(),
+                (1 until texts.size).maxOfOrNull { r -> measurer.measure(texts[r][c], cell, maxLines = 1, softWrap = false).size.width } ?: 0,
+            )
         }
-        val first = if (spec.header) 1 else 0
-        (first until texts.size).map { r ->
+        val widths = with(density) {
+            tableColumns(natural, room.roundToPx(), COLUMN_GAP.roundToPx(), LEAST_COLUMN.roundToPx(), words, headed)
+        }
+        texts.indices.map { r ->
             (0 until columns).maxOf { c ->
-                measurer.measure(texts[r][c], cell, maxLines = CELL_LINES, constraints = Constraints(maxWidth = widths[c])).lineCount
+                measurer.measure(texts[r][c], style(r), maxLines = CELL_LINES, constraints = Constraints(maxWidth = widths[c])).lineCount
             }
         }
     }
@@ -195,10 +222,11 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
 /**
  * A table on a plugin's page ([WidgetSpec.Table]): the card's name, then its rows in columns, as
  * the log's table lines them up ([StyledText.table]), in the page's type.
- * - The header is quiet and small, with a line under it. Every cell is one line, its digits of one
- *   width, so numbers line up; a column whose letter in `align` is `r` lines up at the right.
- * - A long cell is cut with "…" before the table grows wider than the card ([tableColumns]). A table
- *   still too wide scrolls sideways inside the card, and its edge fades while there is more to see.
+ * - The header is quiet and small, with a line under it. A cell's digits are of one width, so numbers
+ *   line up; a column whose letter in `align` is `r` lines up at the right.
+ * - A header wider than its column's cells, and then a long cell, take a second line before the
+ *   table grows wider than the card, and a cell then ends in "…" ([tableColumns]). A table still too
+ *   wide scrolls sideways inside the card, and its edge fades while there is more to see.
  * - A screen reader hears the card's description, which says each row with its columns' names
  *   ([WidgetWords.description]); the cells themselves are no items.
  * - No rows: "Nothing to show".
@@ -235,6 +263,8 @@ private fun TableColumns(spec: WidgetSpec.Table) {
     val density = LocalDensity.current
     val rowPx = with(density) { tableRowDp(linesDp(type.bodyMedium), ROW_DP).dp.roundToPx() }
     val headPx = with(density) { tableRowDp(linesDp(type.bodySmall), HEAD_DP).dp.roundToPx() }
+    // The header's height as laid out, taller where a header takes two lines: the line under it is drawn there.
+    val headShown = remember { mutableIntStateOf(0) }
     val rulePx = with(density) { RULE_DP.dp.roundToPx() }
     val roomPx = with(density) { ROW_ROOM_DP.dp.roundToPx() }
     val scroll = rememberScrollState()
@@ -256,8 +286,9 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                                 style = if (header) headStyle else cellStyle,
                                 color = if (header) muted else Color.Unspecified,
                                 textAlign = if (spec.align?.getOrNull(c) == 'r') TextAlign.End else TextAlign.Start,
-                                // A cut column's long cell takes a second line before it ends in "…" ([pageTableDp]).
-                                maxLines = if (header) 1 else CELL_LINES,
+                                // A cut column's long cell, or a header wider than its column, takes a second line before
+                                // it ends in "…" ([pageTableDp]).
+                                maxLines = CELL_LINES,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -269,8 +300,8 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                     .drawBehind {
                         if (spec.header) drawLine(
                             rule,
-                            Offset(0f, headPx + rulePx / 2f),
-                            Offset(size.width, headPx + rulePx / 2f),
+                            Offset(0f, headShown.intValue + rulePx / 2f),
+                            Offset(size.width, headShown.intValue + rulePx / 2f),
                             rulePx.toFloat(),
                         )
                     },
@@ -285,16 +316,24 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                 val words = List(columns) { c ->
                     (0 until count).maxOf { r -> measurables[r * columns + c].minIntrinsicWidth(Constraints.Infinity) }
                 }
-                val widths = tableColumns(natural, room, gap, LEAST_COLUMN.roundToPx(), words)
+                // A column as wide as its cells under a header on two lines, the header no narrower than its longest word.
+                val headed = if (!spec.header) natural else List(columns) { c ->
+                    maxOf(
+                        measurables[c].minIntrinsicWidth(Constraints.Infinity),
+                        (1 until count).maxOfOrNull { r -> measurables[r * columns + c].maxIntrinsicWidth(Constraints.Infinity) } ?: 0,
+                    )
+                }
+                val widths = tableColumns(natural, room, gap, LEAST_COLUMN.roundToPx(), words, headed)
                 val cells = measurables.mapIndexed { i, m ->
                     val w = widths[i % columns]
                     m.measure(Constraints(minWidth = w, maxWidth = w))
                 }
                 // A row is as tall as its tallest cell needs: a cell on two lines makes it taller.
                 val heights = List(count) { r ->
-                    if (spec.header && r == 0) headPx
-                    else maxOf(rowPx, (0 until columns).maxOf { c -> cells[r * columns + c].height } + roomPx)
+                    val least = if (spec.header && r == 0) headPx else rowPx
+                    maxOf(least, (0 until columns).maxOf { c -> cells[r * columns + c].height } + roomPx)
                 }
+                headShown.intValue = heights.firstOrNull() ?: 0
                 val ruled = if (spec.header) rulePx else 0
                 layout(widths.sum() + gap * (columns - 1), heights.sum() + ruled) {
                     var y = 0
