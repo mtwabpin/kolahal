@@ -119,7 +119,9 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
      =:app:createDebugAndroidTestCoverageReport -x connectedDebugAndroidTest= and =perl
      tools/coverage.pl=): it gives the coverage figure for README.org → Tests and is the suite, so
      there is no run of the suite before it. Then the baseline profile
-     (=:app:generateReleaseBaselineProfile=).
+     (=:app:generateReleaseBaselineProfile=), and the startup benchmark (=StartupBenchmark=, see
+     =docs/developing.org=) on the emulator: its cold and warm medians beside the last release's say
+     whether startup got slower.
    - Not here: the Play build's check (=tools/check-play-build.sh=) and the release build. The
      Release run does both and publishes nothing when one fails. Run them here only after a
      change to the build file, the manifests or what the Play build leaves out.

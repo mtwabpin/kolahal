@@ -117,6 +117,16 @@ ships (the release notes then say what changed).
   on a widgets page shows it at once. Not measured.
 - Remark:
 
+** TODO [#C] Home's first read of the log marks can wait on their read-ahead  :perf:home:
+- =data/LogMarks.kt=: the marks are read ahead on the "log-marks" thread under =lock=. Home's first
+  =marks.long(…)= on the main thread (=TerminalViewModel=) waits for that read when the database
+  opens slowly.
+- What you'd see: nothing measurable on the emulator; the 9 December trace (card 221) estimated a
+  few ms at most. Not measured on a phone.
+- Fix: needs a choice. Home's first page doesn't wait for the marks, or the marks are read with
+  the log's first page. Do it only if a phone trace shows the wait.
+- Remark:
+
 ** TODO [#B] Done in Arrange widgets builds all of home again  :perf:home:
 - =MainActivity.kt= (=setHomeContent=): home and the widgets pages beside it are composed only while
   home's own screen is the log and its pages. Arrange widgets takes their place. Settings and the
