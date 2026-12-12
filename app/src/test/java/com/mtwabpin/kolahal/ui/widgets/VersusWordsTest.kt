@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-11-28 Sat 14:54]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.ui.widgets.VersusWords.BadgePlace
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Face
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Figures
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Part
@@ -218,6 +219,50 @@ class VersusWordsTest {
         val wrapped = h.copy(nameExtra = listOf(0, 12))
         assertEquals(76, VersusWords.largeHeight(bare, Face.SQUARE, setOf(Part.NAMES), wrapped, title = false))
         assertEquals(64, VersusWords.largeHeight(bare, Face.SQUARE, emptySet(), wrapped, title = false))
+    }
+
+    /**
+     * The badge never has a line of its own: it ends the header where a title or a 4×2's whole
+     * score makes one; else the foot's line where the caption or the card's own age is there; else
+     * the first side's line.
+     */
+    @Test
+    fun theBadgeSharesALine() {
+        val all = setOf(Part.CAPTION, Part.BADGE)
+        assertEquals(BadgePlace.HEADER, VersusWords.badgePlace(cricket, Face.LARGE, all, title = true, age = false))
+        assertEquals(BadgePlace.FOOT, VersusWords.badgePlace(cricket, Face.LARGE, all, title = false, age = false))
+        assertEquals(BadgePlace.FOOT, VersusWords.badgePlace(cricket, Face.SQUARE, setOf(Part.BADGE), title = false, age = true))
+        assertEquals(BadgePlace.ROW, VersusWords.badgePlace(cricket, Face.LARGE, setOf(Part.BADGE), title = false, age = false))
+        assertEquals(BadgePlace.ROW, VersusWords.badgePlace(cricket.copy(line = null), Face.SQUARE, all, title = false, age = false))
+        // A whole score makes a 4×2's header; at 2×2 it is over the rows, and makes none.
+        val walkover = cricket.copy(sides = cricket.sides.map { it.copy(score = null) }, score = "W/O")
+        assertTrue(VersusWords.header(walkover, Face.LARGE, title = false))
+        assertFalse(VersusWords.header(walkover, Face.SQUARE, title = false))
+        assertEquals(BadgePlace.HEADER, VersusWords.badgePlace(walkover, Face.LARGE, all, title = false, age = false))
+        assertEquals(BadgePlace.FOOT, VersusWords.badgePlace(walkover, Face.SQUARE, all, title = false, age = false))
+        // A badge that gave way, or none, has no place.
+        assertNull(VersusWords.badgePlace(cricket, Face.LARGE, setOf(Part.CAPTION), title = true, age = false))
+        assertNull(VersusWords.badgePlace(cricket.copy(badge = null), Face.LARGE, all, title = true, age = false))
+    }
+
+    /**
+     * A card without a title (on a plugin's page) has no header for its badge alone: it is a header
+     * shorter, and the line that holds the badge is at least as tall as its pill.
+     */
+    @Test
+    fun anUntitledCardHasNoBandForItsBadge() {
+        val h = heights.copy(zoneGap = 6, badge = 18)
+        val kept = setOf(Part.CAPTION, Part.TEXT, Part.BADGE)
+        assertEquals(20 + 6 + 28 + 8 + 28 + 6 + 16, VersusWords.largeHeight(cricket, Face.LARGE, kept, h, title = true))
+        // The caption's line holds the badge.
+        assertEquals(28 + 8 + 28 + 6 + 18, VersusWords.largeHeight(cricket, Face.LARGE, kept, h, title = false))
+        // Without the caption, the first side's line holds it: as tall as the taller of the two.
+        assertEquals(28 + 8 + 28, VersusWords.largeHeight(cricket, Face.LARGE, kept - Part.CAPTION, h, title = false))
+        assertEquals(40 + 8 + 28, VersusWords.largeHeight(cricket, Face.LARGE, kept - Part.CAPTION, h.copy(badge = 40), title = false))
+        // A 2×2 with its own age: the badge ends the caption's line, over the age; without the caption, the age's.
+        val aged = h.copy(age = 16)
+        assertEquals(28 + 8 + 28 + 6 + 18 + 16, VersusWords.largeHeight(cricket, Face.SQUARE, setOf(Part.CAPTION, Part.BADGE), aged, title = false))
+        assertEquals(28 + 8 + 28 + 6 + 18, VersusWords.largeHeight(cricket, Face.SQUARE, setOf(Part.BADGE), aged, title = false))
     }
 
     /** A 4×2 has the detail and the lines on lines of their own; Split's tiles add their room. */

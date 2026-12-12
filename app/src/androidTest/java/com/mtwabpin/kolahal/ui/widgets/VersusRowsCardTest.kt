@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:58]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,7 +42,8 @@ import kotlin.math.abs
  * The versus card's rows ([VersusBody]): one row a side in shared columns. The marks, the names and
  * the scores of both rows share their center lines and their columns, at 4×1 and 2×2, in every
  * look the card offers; a right-to-left phone mirrors them. Sizes as on a phone 411 dp wide: 2×1 is
- * 196 by 94, 4×1 403 by 94, 2×2 196 by 196, 4×2 403 by 196. All names and scores are made up.
+ * 196 by 94, 4×1 403 by 94, 2×2 196 by 196, 4×2 403 by 196, and a 4×2 on a plugin's page 379 by
+ * 184. All names and scores are made up.
  */
 @RunWith(AndroidJUnit4::class)
 class VersusRowsCardTest {
@@ -55,20 +56,25 @@ class VersusRowsCardTest {
         val height: Dp,
         val look: WidgetLook,
         val direction: LayoutDirection,
+        val page: Boolean,
     )
 
     private var shown by mutableStateOf<Shown?>(null)
     private var composed = false
 
-    /** [spec]'s card, [width] by [height], in [look]; a later call draws another card in its place. */
+    /**
+     * [spec]'s card, [width] by [height], in [look], on a plugin's page with [page] ([LocalOnPage]);
+     * a later call draws another card in its place.
+     */
     private fun show(
         spec: WidgetSpec,
         width: Dp,
         height: Dp,
         look: WidgetLook = WidgetLook.PLAIN,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        page: Boolean = false,
     ) {
-        val card = Shown(spec, width, height, look, direction)
+        val card = Shown(spec, width, height, look, direction, page)
         if (composed) {
             compose.runOnIdle { shown = card }
             compose.waitForIdle()
@@ -83,6 +89,7 @@ class VersusRowsCardTest {
                         CompositionLocalProvider(
                             LocalWidgetLook provides card.look,
                             LocalLayoutDirection provides card.direction,
+                            LocalOnPage provides card.page,
                         ) {
                             Box(Modifier.width(card.width)) {
                                 WidgetCard(
@@ -317,6 +324,44 @@ class VersusRowsCardTest {
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         assertFalse("the caption is cut", results.single().isLineEllipsized(0))
         assertTrue("the caption is ${node.boundsInRoot.width} of the card's ${card().width}", node.boundsInRoot.width > card().width / 2)
+    }
+
+    /** The bounds of the text [text], in the root. */
+    private fun textBounds(text: String): Rect =
+        compose.onNode(hasWords and hasText(text), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** A match as a page has it, 4×2 and 379 dp wide (a 411 dp phone's page): no title of its own, no details or lines. */
+    private val pageMatch = cricket.copy(base = WidgetBase(), sides = cricket.sides.map { it.copy(detail = null, lines = emptyList()) })
+
+    /**
+     * The badge never has a band of its own. On a plugin's page the card has no title: the badge
+     * ends the caption's line, under the rows; without a caption, the first side's line, before its
+     * figures, with the name whole. On the widgets page the title makes a header, and the badge ends
+     * it, over the rows.
+     */
+    @Test
+    fun theBadgeHasNoBandOfItsOwn() {
+        show(pageMatch, 379.dp, 184.dp, page = true)
+        val caption = textBounds("Need 15 off 10")
+        val badge = textBounds("LIVE")
+        assertTrue("the badge (${badge.center.y}) is off the caption's line (${caption.center.y})", near(badge.center.y, caption.center.y))
+        assertTrue("the badge is before the caption's end", badge.left >= caption.right - 1)
+        assertTrue("the badge is over the rows", badge.top >= bounds("mark", 1).bottom)
+        assertRowsAligned("4×2 on a page")
+
+        val uncaptioned = pageMatch.copy(line = null, sides = pageMatch.sides.mapIndexed { i, s -> if (i == 0) s.copy(name = "Harbour") else s })
+        show(uncaptioned, 379.dp, 184.dp, page = true)
+        val onRow = textBounds("LIVE")
+        val mark = bounds("mark", 0)
+        assertTrue("the badge (${onRow.center.y}) is off the first side's line (${mark.center.y})", near(onRow.center.y, mark.center.y))
+        assertTrue("the badge is over the name", onRow.left >= bounds("name", 0).right)
+        assertTrue("the badge is over the small figure", onRow.right <= textBounds("18.2 ov").left)
+        assertFalse("the first side's name is cut", nameLayout(0).isLineEllipsized(0))
+        assertRowsAligned("4×2 on a page without a caption")
+
+        show(cricket.copy(sides = pageMatch.sides), 403.dp, 196.dp)
+        assertTrue("the titled card's badge is not over the rows", textBounds("LIVE").bottom <= bounds("mark", 0).top)
+        assertTrue(texts().toString(), "Cup final" in texts())
     }
 
     /** The texts drawn inside the part tagged [tag]. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 14:54]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -171,12 +171,47 @@ internal object VersusWords {
     }
 
     /**
+     * Where a large card (2×2, 4×2) draws its badge ([badgePlace]). No line holds the badge alone:
+     * an empty band over the sides only to hold "LIVE" is room the card needs.
+     */
+    enum class BadgePlace {
+        /** In the header, at its end: the header is there for the title or a 4×2's whole score. */
+        HEADER,
+
+        /** At the end of the foot's first line: the caption's, or the card's own age's without one. */
+        FOOT,
+
+        /** On the first side's line, at the end of its name's room, before its small figure and its score. */
+        ROW,
+    }
+
+    /**
+     * Whether a large card has a header: for its [title], or at 4×2 for a whole score ([whole]).
+     * The badge alone makes none ([badgePlace]).
+     */
+    fun header(spec: WidgetSpec.Versus, face: Face, title: Boolean): Boolean =
+        title || (face == Face.LARGE && whole(spec) != null)
+
+    /**
+     * Where a large card draws its badge with the [kept] parts ([BadgePlace]), or null without one:
+     * in the [header] where there is one; else at the end of the foot's line where the caption or
+     * the card's own [age] is there; else on the first side's line.
+     */
+    fun badgePlace(spec: WidgetSpec.Versus, face: Face, kept: Set<Part>, title: Boolean, age: Boolean): BadgePlace? = when {
+        Part.BADGE !in kept || spec.badge == null -> null
+        header(spec, face, title) -> BadgePlace.HEADER
+        (Part.CAPTION in kept && spec.line != null) || age -> BadgePlace.FOOT
+        else -> BadgePlace.ROW
+    }
+
+    /**
      * The heights of a large card's parts, in dp, as the phone's font size draws them: the header
      * line ([header]), a row's line ([line]: its mark, its name or its score), a line under a name
      * ([sub]), the room between the rows ([rowGap]), the caption's line ([caption]), the card's age
-     * ([age]), the bar with the room over it ([bar]), and a whole score's line ([whole]). Each zone
-     * (the header, the rows, the foot) has [zonePad] inside it, and [zoneGap] between it and the
-     * next: Split's tiles.
+     * ([age]), the bar with the room over it ([bar]), a whole score's line ([whole]), and the
+     * badge's pill ([badge]), which makes the line it is on at least as tall. Each zone (the header,
+     * the rows, the foot) has [zonePad] inside it, and [zoneGap] between it and the next: Split's
+     * tiles.
      */
     data class Heights(
         val header: Int,
@@ -191,11 +226,13 @@ internal object VersusWords {
         val zoneGap: Int = 0,
         /** How much taller each side's row is with its name on two lines, while [Part.NAMES] is kept (0 for one line). */
         val nameExtra: List<Int> = emptyList(),
+        val badge: Int = 0,
     )
 
     /**
      * The height a large card's body needs with the [kept] parts, in dp ([Heights]).
-     * - A header shows with a title, a badge, or (4×2) a whole score.
+     * - A header shows with a title or (4×2) a whole score ([header]). The badge is where
+     *   [badgePlace] puts it: in the header, on the foot's first line, or on the first side's line.
      * - Under each name: a 2×2 has one line, the small figure and the detail; a 4×2 the detail and
      *   the lines, each on a line of its own.
      * - A 2×2 name on two lines ([Part.NAMES]) makes its row [Heights.nameExtra] taller.
@@ -205,7 +242,8 @@ internal object VersusWords {
      */
     fun largeHeight(spec: WidgetSpec.Versus, face: Face, kept: Set<Part>, h: Heights, title: Boolean): Int {
         val whole = whole(spec) != null
-        val header = title || (Part.BADGE in kept && spec.badge != null) || (face == Face.LARGE && whole)
+        val headed = header(spec, face, title)
+        val badge = badgePlace(spec, face, kept, title, h.age > 0)
         val rows = spec.sides.indices.sumOf { i ->
             val side = spec.sides[i]
             val subs = if (face == Face.LARGE) {
@@ -213,16 +251,19 @@ internal object VersusWords {
             } else {
                 if ((Part.TEXT in kept && figures(spec, i).small != null) || (Part.DETAIL in kept && side.detail != null)) 1 else 0
             }
-            h.line + (if (Part.NAMES in kept) h.nameExtra.getOrElse(i) { 0 } else 0) + subs * h.sub
+            val line = if (i == 0 && badge == BadgePlace.ROW) maxOf(h.line, h.badge) else h.line
+            line + (if (Part.NAMES in kept) h.nameExtra.getOrElse(i) { 0 } else 0) + subs * h.sub
         } + h.rowGap * (spec.sides.size - 1).coerceAtLeast(0)
         val caption = Part.CAPTION in kept && spec.line != null
+        // The badge on the foot's first line makes it at least as tall as its pill.
+        val footBadge = if (badge == BadgePlace.FOOT) h.badge else 0
         val foot = when {
-            caption && h.age > 0 && face == Face.SQUARE -> h.caption + h.age
-            caption -> maxOf(h.caption, h.age)
-            else -> h.age
+            caption && h.age > 0 && face == Face.SQUARE -> maxOf(h.caption, footBadge) + h.age
+            caption -> maxOf(h.caption, h.age, footBadge)
+            else -> maxOf(h.age, footBadge)
         }
         val body = rows + h.bar + (if (face == Face.SQUARE && whole) h.whole else 0) + h.zonePad
-        return body + (if (header) h.header + h.zonePad + h.zoneGap else 0) + (if (foot > 0) foot + h.zonePad + h.zoneGap else 0)
+        return body + (if (headed) h.header + h.zonePad + h.zoneGap else 0) + (if (foot > 0) foot + h.zonePad + h.zoneGap else 0)
     }
 
     /**
