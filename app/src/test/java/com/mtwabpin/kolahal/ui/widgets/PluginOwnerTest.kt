@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -43,6 +43,9 @@ class PluginOwnerTest {
         assertEquals("Weather", PluginOwner.subtitle("Weather", "Lisbon", "weather "))
         assertEquals("Lisbon", PluginOwner.subtitle("Weather", "Weather", "Lisbon"))
         assertEquals("December 2026", PluginOwner.subtitle("mood", "Mood", "December 2026"))
+        // A page titled as its plugin, with no other subtitle, has no line under its title: it would repeat it.
+        assertNull(PluginOwner.subtitle("Countdowns", "Countdowns", null))
+        assertNull(PluginOwner.subtitle("Days since", "days since", "Days since"))
     }
 
     /** A form opened from a page or a widget names its plugin under its title, unless that title is the plugin's. */

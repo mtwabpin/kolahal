@@ -55,6 +55,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,8 +158,8 @@ internal object PageSaid {
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
  * - The top bar has Back, the page's title and, under it, the plugin's title, which the plugin can't
- *   set, before the page's subtitle ([PluginOwner.subtitle]). While the first run loads, the title is
- *   the plugin's. The bar folds as the cards scroll, and starts folded in a window under
+ *   set, before the page's subtitle ([PluginOwner.subtitle]); a page titled as its plugin, without a
+ *   subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
  *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
  * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
  *   wider window.
@@ -307,6 +308,10 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     val turns = rememberUpdatedState(turn)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
+    // The line under the title: none for a page titled as its plugin without a subtitle, until it is old
+    // and says its age ([PluginOwner.subtitle]).
+    val owned = page?.let { PluginOwner.subtitle(plugin, it.title, it.subtitle) }
+    val aged = if (state != null && page != null && owned == null) rememberOld(state) else false
     // The page's views, null for none; what they showed last while they go.
     val views = page?.views?.takeIf { it.isNotEmpty() }
     val shownViews = lastShown(views)
@@ -331,7 +336,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                     title = {
                         Box(Modifier.semantics(mergeDescendants = true) { heading() }) { FadeText(page?.title ?: plugin) }
                     },
-                    subtitle = if (state != null && page != null) {
+                    subtitle = if (state != null && page != null && (owned != null || aged)) {
                         { PageSubtitleLine(state, page, plugin) }
                     } else null,
                     navigationIcon = { BackButton { vm.leavePluginPage(state) } },
@@ -599,6 +604,14 @@ private fun PageSubtitleLine(state: PluginPageState, page: PluginPage, plugin: S
     PageSubtitle(listOfNotNull(PluginOwner.subtitle(plugin, page.title, page.subtitle), age).joinToString(" · "))
 }
 
+/** Whether the page [state] shows is old ([PageAge.old]): it reads the time, and changes once. */
+@Composable
+private fun rememberOld(state: PluginPageState): Boolean {
+    val now = rememberMillis(seconds = false)
+    val old by remember(state) { derivedStateOf { PageAge.old(state, now.value) } }
+    return old
+}
+
 /**
  * The line under a page's title ([text]), which cross-fades when a run changes it, as [FadeText]
  * does. The top bar draws its subtitle twice: in the folded bar, in the small style, where it keeps
@@ -853,10 +866,11 @@ internal object PluginOwner {
      * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]
      * ("Habit streak · December 2026"). The plugin's title alone when there is no subtitle, or the
      * subtitle is the plugin's title; the subtitle alone when the page's title already is the
-     * plugin's.
+     * plugin's. Null when the page's title is the plugin's and there is no other subtitle: the
+     * title says it all.
      */
-    fun subtitle(plugin: String, title: String, subtitle: String?): String = when {
-        subtitle.isNullOrBlank() || same(subtitle, plugin) -> plugin
+    fun subtitle(plugin: String, title: String, subtitle: String?): String? = when {
+        subtitle.isNullOrBlank() || same(subtitle, plugin) -> plugin.takeUnless { same(title, plugin) }
         same(title, plugin) -> subtitle
         else -> "$plugin · $subtitle"
     }
