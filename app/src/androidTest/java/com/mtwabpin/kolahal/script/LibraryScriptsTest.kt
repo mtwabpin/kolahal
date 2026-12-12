@@ -851,6 +851,16 @@ class LibraryScriptsTest {
         assertEquals("No prices", only().first)
     }
 
+    /** crypto's page before it has kept two readings: the coins alone, and the list's last line says why once, with no chart. */
+    @Test
+    fun cryptoPageWithoutReadingsSaysWhyOnce() {
+        val body = """{"bitcoin":{"usd":67120.4,"usd_24h_change":-1.234},"ethereum":{"usd":3100.5,"usd_24h_change":0.4}}"""
+        run("crypto.js", "coins", event = mapOf("name" to "action"), before = standIns(body) + jsKeepsPage)
+        val cards = pageCards()
+        assertEquals(listOf("list"), cards.map { it["kind"] })
+        assertEquals("Not enough readings yet: one comes each 30 minutes", cards[0]["footer"])
+    }
+
     /**
      * crypto with twenty coins in its option: the card's tap opens the page with "coins" alone,
      * which reads the same option, so the card stays within a tap's 200 characters. The tap is the

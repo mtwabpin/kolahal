@@ -7,7 +7,7 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.8
+// @version 1.9
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
@@ -41,7 +41,12 @@
 
 const list = (s) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map((w) => w.toLowerCase());
 const DEFAULT_IDS = list(options.coins).length > 0 ? list(options.coins) : ["bitcoin", "ethereum"];
-const SYMBOLS = { bitcoin: "BTC", ethereum: "ETH", solana: "SOL", dogecoin: "DOGE", litecoin: "LTC", monero: "XMR", cardano: "ADA", ripple: "XRP" };
+// The symbols of the coins most asked for, by their CoinGecko ids. Another coin goes by its id.
+const SYMBOLS = {
+  bitcoin: "BTC", ethereum: "ETH", solana: "SOL", dogecoin: "DOGE", litecoin: "LTC", monero: "XMR", cardano: "ADA", ripple: "XRP",
+  chainlink: "LINK", tether: "USDT", "usd-coin": "USDC", binancecoin: "BNB", polkadot: "DOT", "avalanche-2": "AVAX", tron: "TRX",
+  "shiba-inu": "SHIB", stellar: "XLM", "bitcoin-cash": "BCH", uniswap: "UNI", "the-open-network": "TON", near: "NEAR", sui: "SUI",
+};
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = !!event && event.name === "widget";
@@ -115,10 +120,11 @@ const arrow = (c) => (c >= 0 ? "▲ " : "▼ ") + Math.abs(c).toFixed(1) + "%";
 // A change with its sign, as a screen reader says it too: "+2.4%", "−1.2%".
 const signed = (c) => `${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(1)}%`;
 // A coin's row, on the card and the page: its price at the end, and the day's change under its
-// symbol in words of the theme's good or bad color. A tap opens its page on CoinGecko.
-const coinRow = (r) => ({
+// symbol in words of the theme's good or bad color; [saying] the change is the day's, on a page
+// whose charts are of 7 days. A tap opens its page on CoinGecko.
+const coinRow = (r, saying) => ({
   title: r.sym, trailing: r.price,
-  ...(r.change != null ? { detail: fmt.color(r.change >= 0 ? "good" : "bad", signed(r.change)) } : {}),
+  ...(r.change != null ? { detail: fmt.color(r.change >= 0 ? "good" : "bad", signed(r.change)) + (saying ? " in 24 hours" : "") } : {}),
   tap: { url: `https://www.coingecko.com/en/coins/${encodeURIComponent(r.id)}`, label: `Open ${r.sym}` },
 });
 
@@ -163,16 +169,17 @@ if (words.length === 0) {
 
 // The page: the coins with their prices and the day's change, and a line for each of the first 3
 // over 24 hours (kept readings) or 7 days (CoinGecko's market_chart), each point named by its time
-// and worth its price. 24 hours and 7 days are the page's views. Returns false where no page can
-// open.
+// and worth its price. 24 hours and 7 days are the page's views. A coin without two prices has no
+// chart: the list's last line says why, once. Returns false where no page can open.
 async function showPage() {
-  const cards = [{ kind: "list", title: "Coins", items: rows.map(coinRow), empty: "No prices" }];
+  const cards = [{ kind: "list", title: "Coins", items: rows.map((r) => coinRow(r, week)), empty: "No prices" }];
   if (rows.length) cards[0].badge = String(rows.length);
+  const missing = [];
   for (const r of rows.slice(0, 3)) {
     const chart = { kind: "chart", style: "line", title: r.sym, points: [] };
     let series = [];
     // What the chart says in the plot's place without two prices.
-    let why = "CoinGecko sent no prices";
+    let why = "No 7-day prices from CoinGecko";
     if (week) {
       try {
         const m = await http.get(
@@ -182,7 +189,7 @@ async function showPage() {
         if (!m.ok) throw new Error(m.status === 429 ? "CoinGecko says wait" : `HTTP ${m.status}`);
         series = (JSON.parse(m.body).prices || []).filter((k) => Array.isArray(k) && Number.isFinite(k[1])).map(([t, v]) => [t / 1000, Number(v.toPrecision(6))]);
       } catch (e) {
-        why = `No 7 days: ${e.message || e}`.slice(0, 60);
+        why = `No 7-day prices: ${e.message || e}`;
       }
     } else {
       series = readings(r.id);
@@ -203,10 +210,15 @@ async function showPage() {
         texts: picked.map(([, v]) => num(v)),
         value: signed(moved), label: week ? "In 7 days" : "In 24 hours",
       });
+      cards.push(chart);
     } else {
-      chart.empty = why;
+      missing.push({ sym: r.sym, why });
     }
-    cards.push(chart);
+  }
+  if (missing.length) {
+    const why = missing[0].why;
+    const all = missing.length === Math.min(3, rows.length);
+    cards[0].footer = (all ? why : `${missing.map((m) => m.sym).join(", ")}: ${why}`).slice(0, 60);
   }
   const again = `${ofCoins}${week ? " 7d" : ""}`;
   return page.show({
