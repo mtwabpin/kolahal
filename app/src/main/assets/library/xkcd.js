@@ -6,7 +6,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -44,8 +44,8 @@ const quiet = started === "widget";
 // A failure: what didn't work, in the theme's bad color, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
 const fail = (what, why) => {
-  if (quiet) throw new Error(`${what}: ${why}`);
-  return log(fmt.color("bad", what), why);
+  if (quiet) throw new Error([what, why].filter(Boolean).join(": "));
+  return log(fmt.color("bad", what), why || undefined);
 };
 
 const words = (argline || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -57,11 +57,18 @@ const arg = forPage ? words.slice(1).join(" ") : (argline || "").trim().toLowerC
 // The number of the latest comic, as it was last fetched; null before the first.
 const newest = () => Number(store.get("newest")) || null;
 
+// A comic by its number, or the latest without one. A failed request is an error whose first line
+// says what failed and the next one why: no network, no such comic, or an error from xkcd.com.
 async function comic(num) {
   const url = num ? `https://xkcd.com/${num}/info.0.json` : "https://xkcd.com/info.0.json";
-  const r = await http.get(url);
-  if (r.status === 404) throw new Error(`xkcd has no comic #${num}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  let r;
+  try {
+    r = await http.get(url);
+  } catch (e) {
+    throw new Error(`Can't reach xkcd.com\n${(e && e.message) || e}`);
+  }
+  if (r.status === 404 && num) throw new Error(`xkcd has no comic #${num}`);
+  if (!r.ok) throw new Error(`xkcd.com sent an error\nHTTP ${r.status}`);
   const c = JSON.parse(r.body);
   if (!num && c.num) store.set("newest", String(c.num));
   return c;
@@ -127,7 +134,8 @@ try {
     return log(fmt.color("muted", "Usage: xkcd | xkcd <number> | xkcd random | xkcd comic [<number>]"));
   }
 } catch (e) {
-  return fail("No comic", `${e.message || e}`);
+  const [what, ...why] = String((e && e.message) || e).split("\n");
+  return fail(what, why.join("\n"));
 }
 
 const link = `https://xkcd.com/${c.num}/`;

@@ -1166,6 +1166,17 @@ class LibraryScriptsTest {
         assertEquals(Triple("ESPN sent an error", "HTTP 503", StyledText.ColorRole.BAD), only())
     }
 
+    /** No network, and an error from xkcd.com for the latest comic: xkcd says the request failed, and why under it, never "no comic #null". */
+    @Test
+    fun xkcdSaysARequestFailed() {
+        val offline = "const http = { get: async () => { throw new Error('offline'); } };\n"
+        val down = "const http = { get: async () => ({ ok: false, status: 503, body: '' }) };\n"
+        run("xkcd.js", before = offline)
+        assertEquals(Triple("Can't reach xkcd.com", "offline", StyledText.ColorRole.BAD), only())
+        run("xkcd.js", before = down)
+        assertEquals(Triple("xkcd.com sent an error", "HTTP 503", StyledText.ColorRole.BAD), only())
+    }
+
     /**
      * 30 matches to come on Cricket's page: the first large on top, the other 29 in one list named To
      * come, with its count; each row the sides, with a tap that opens the match's own page.
