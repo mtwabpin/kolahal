@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -32,6 +32,7 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -93,8 +94,15 @@ class LauncherApp : Application(), Configuration.Provider {
     @androidx.annotation.VisibleForTesting
     internal var awayTrimMs = AWAY_TRIM_MS
 
-    /** Call when home shows again (MainActivity's onStart). The kept pictures and icons stay. */
-    fun homeShown() = main.removeCallbacks(awayTrim)
+    /**
+     * Call when home shows (MainActivity's onStart): at a start, and each time it comes back. The kept
+     * pictures and icons stay. Shared plugins check for updates, at most once a day, on a thread of
+     * their own that waits until home is drawn ([PluginUpdates]).
+     */
+    fun homeShown() {
+        main.removeCallbacks(awayTrim)
+        PluginUpdates.homeShown(this)
+    }
 
     /**
      * Drops what the screen keeps in memory ([keepsInMemory]): the log pictures and the app icons.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - Each repository's GitHub Action checks its scripts. It publishes index.json, with each file's
  *   SHA-256, on GitHub Pages. Only kolahal-scripts is reviewed before a script is added.
  * - This class reads each list only when asked and keeps it for an hour. A source that can't be
- *   read keeps its last list, with the error, and the other sources still show.
+ *   read keeps its last list, with the error, and the other sources still show. kolahal-scripts' list
+ *   is also read once a day, for the plugins that update by themselves ([PluginUpdates]).
  * - It asks each source for the list of this Kolahal's version first, and for the general list
  *   when the source has none ([ScriptSources.read]). The files of a list are read from the folder
  *   the list came from.
@@ -460,11 +461,14 @@ class ScriptCatalog(private val context: Context) {
     /** The source that [name] was installed from. Null when it wasn't installed from Get more scripts. */
     fun installedFrom(name: String): String? = origin(name)?.source
 
-    /** A copy installed from here. A record from before sources has no source: it came from kolahal-scripts. */
-    private class Origin(val sha256: String, val code: String, val source: String)
+    /**
+     * A copy installed from here: the list's [sha256] and the [code] installed, and the [source] it came
+     * from. A record from before sources has no source: it came from kolahal-scripts.
+     */
+    internal class Origin(val sha256: String, val code: String, val source: String)
 
-    /** What was installed from here under [name], if anything. */
-    private fun origin(name: String): Origin? {
+    /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
+    internal fun origin(name: String): Origin? {
         val m = prefs.getString("installed:$name", null)
             ?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() } ?: return null
         return Origin(
