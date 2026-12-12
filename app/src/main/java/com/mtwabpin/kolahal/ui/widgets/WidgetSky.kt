@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:16]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -64,7 +64,7 @@ import java.util.Locale
 /**
  * What a sky card shows at this minute, worked out once for all its looks.
  * - [main] is the big text: the time of the next rise or set ("17:20"), or the moon's lit part ("78%").
- * - [lines] is what comes next, from the longest to the shortest ("Sunset in 2 h 10 min", "Sunset"),
+ * - [lines] is what comes next, from the longest to the shortest ("Sunset in 2h 10m", "Sunset"),
  *   or the moon's phase ("Waxing gibbous"): a card writes the first that fits.
  * - [rises] and [sets] are the times at the arc's ends, and [phases] the moon's next phases with
  *   their days ("28 Nov").

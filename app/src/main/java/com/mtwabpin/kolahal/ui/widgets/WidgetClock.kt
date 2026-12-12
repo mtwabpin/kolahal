@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -105,7 +105,7 @@ private const val STRIPS_FROM_DP = 300
 /**
  * `clock`: the time in up to four places. Kolahal does the ticking: the script gave the places
  * once, and no run is needed as time passes.
- * - Under or beside each place, its difference from the phone's time: "5 h 30 min behind",
+ * - Under or beside each place, its difference from the phone's time: "5h 30m behind",
  *   "Same time", "Here", with its day when that is not the day here. Each place gets the longest
  *   form that fits whole, down to "−5:30" ([WidgetWords.placeLines]).
  * - Small, or one place: that place's time, large, over its name.
@@ -1247,7 +1247,7 @@ private fun ClockDial(
 
 /**
  * A place's name in bold, over its difference from the phone's time in dim words: the first of its
- * lines ([WidgetWords.placeLines]) that fits whole, "5 h 30 min behind" or "−5:30". A [badge] in
+ * lines ([WidgetWords.placeLines]) that fits whole, "5h 30m behind" or "−5:30". A [badge] in
  * [role] is at the end of the name's line, where it fits beside the name ([BadgedLine]).
  */
 @Composable

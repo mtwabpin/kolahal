@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,7 +29,7 @@ internal object AgendaFree {
 
     /**
      * A length of time as the card writes it, as every card does ([WidgetWords.hoursAndMinutes]):
-     * "45 min", "1 h", "1 h 30 min", "12 h". Under a minute is "1 min".
+     * "45m", "1h", "1h 30m", "12h". Under a minute is "1m".
      */
     fun span(seconds: Long): String = WidgetWords.hoursAndMinutes(minutesOf(seconds))
 
@@ -109,7 +109,7 @@ internal object AgendaFree {
         /** A day's heading: [label] ("Today") and its date ("Tue 24 Nov"). */
         data class Head(val label: String, val date: String) : Line
 
-        /** An event as the card writes it, and its [length] ("1 h 30 min"), or null without one. */
+        /** An event as the card writes it, and its [length] ("1h 30m"), or null without one. */
         data class Event(val line: WidgetWords.AgendaLine, val length: String?) : Line
 
         /** Free time between two events, or from now to the first. */

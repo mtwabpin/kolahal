@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:23]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -146,8 +146,8 @@ internal object OwnDesigns {
     const val PILL_MS = 60 * 60_000L
 
     /**
-     * The next reminder in the Next look: its [text], the time to it in words ([until]: "in 42
-     * min"), when it is due with how it repeats ([time]: "19:30 · every Mon"), and how full its pill
+     * The next reminder in the Next look: its [text], the time to it ([until]: "in 42m"), when it
+     * is due with how it repeats ([time]: "19:30 · every Mon"), and how full its pill
      * is ([left], 1 an hour or more before, 0 at its time).
      */
     @Immutable
@@ -162,12 +162,18 @@ internal object OwnDesigns {
     data class Timeline(val next: Due, val later: List<Later>)
 
     /**
-     * The time from [now] to [at] in words, from [OwnCards.untilParts]: "in 42 min", "in 13 h",
-     * "in 2 days", or "now" when the time has come.
+     * The time from [now] to [at] as the terminal writes a span ([TimeFormats.duration]),
+     * from [OwnCards.untilParts] and its rounding: "in 42m", "in 13h", "in 2d", or "now" when the time has come.
      */
     fun untilWords(at: Long, now: Long): String {
         val (value, unit) = OwnCards.untilParts(at, now)
-        return if (unit == null) value else "in $value $unit"
+        val letter = when (unit) {
+            null -> return value
+            "min" -> "m"
+            "h" -> "h"
+            else -> "d"
+        }
+        return "in $value$letter"
     }
 
     /** How full the pill is at [now] for a reminder at [at]: the part of the last hour that is left ([PILL_MS]). */

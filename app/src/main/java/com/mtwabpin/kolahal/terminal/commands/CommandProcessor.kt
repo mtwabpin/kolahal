@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -191,7 +192,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 }
             })
             if (!done) logs.withCause(commandId) {
-                info("'${part.substringBefore(' ')}' is still running after ${CHAIN_WAIT_MS / 60_000} min\nThe commands after it didn't run")
+                info("'${part.substringBefore(' ')}' is still running after ${TimeFormats.duration(CHAIN_WAIT_MS)}\nThe commands after it didn't run")
             }
             // A script or a fetch writes its lines in its own process: only the log has them.
             done && !watch.erred && !(commandId != null && logs.erredSince(mark, commandId))

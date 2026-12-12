@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 03:41]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -127,15 +127,15 @@ class SkyWordsTest {
     @Test
     fun whatComesNextIsSaidByTheMinute() {
         val now = at(24, 15, 10)
-        assertEquals(listOf("Sunset in 2 h 10 min", "Sunset"), SkyWords.nextLines(sun(now), now, moon = false))
+        assertEquals(listOf("Sunset in 2h 10m", "Sunset"), SkyWords.nextLines(sun(now), now, moon = false))
         val night = at(24, 22, 38)
-        assertEquals(listOf("Sunrise in 9 h", "Sunrise"), SkyWords.nextLines(sun(night), night, moon = false))
-        assertEquals("Moonset in 45 min", SkyWords.nextLines(sun(at(24, 16, 35)), at(24, 16, 35), moon = true)[0])
-        // What is still to come is never "0 min".
-        assertEquals("1 min", SkyWords.span(1))
-        assertEquals("1 min", SkyWords.span(60))
-        assertEquals("2 min", SkyWords.span(61))
-        assertEquals("3 h", SkyWords.span(3 * 3600))
+        assertEquals(listOf("Sunrise in 9h", "Sunrise"), SkyWords.nextLines(sun(night), night, moon = false))
+        assertEquals("Moonset in 45m", SkyWords.nextLines(sun(at(24, 16, 35)), at(24, 16, 35), moon = true)[0])
+        // What is still to come is never "0m".
+        assertEquals("1m", SkyWords.span(1))
+        assertEquals("1m", SkyWords.span(60))
+        assertEquals("2m", SkyWords.span(61))
+        assertEquals("3h", SkyWords.span(3 * 3600))
         assertEquals("2 hours 10 minutes", SkyWords.spanSaid(7800))
         assertEquals("1 hour", SkyWords.spanSaid(3600))
         assertEquals("1 minute", SkyWords.spanSaid(30))
@@ -230,14 +230,14 @@ class SkyWordsTest {
     @Test
     fun theWordsShortenOrGetSmallerButAreNeverCut() {
         val width = { text: String, sp: Float -> text.length * sp * 0.5f }
-        // "Sunrise in 11 h 59 min" is 132 wide at 12 sp: in 90 the card writes "Sunrise".
+        // "Sunrise in 11h 59m" is 108 wide at 12 sp: in 90 the card writes "Sunrise", in 110 all of it.
         assertEquals(
             SkyWords.LineFit("Sunrise", 12f, twoLines = false),
-            SkyWords.fitLine(listOf("Sunrise in 11 h 59 min", "Sunrise"), 12f, 10f, 90f, width)
+            SkyWords.fitLine(listOf("Sunrise in 11h 59m", "Sunrise"), 12f, 10f, 90f, width)
         )
         assertEquals(
-            SkyWords.LineFit("Sunrise in 11 h 59 min", 12f, twoLines = false),
-            SkyWords.fitLine(listOf("Sunrise in 11 h 59 min", "Sunrise"), 12f, 10f, 140f, width)
+            SkyWords.LineFit("Sunrise in 11h 59m", 12f, twoLines = false),
+            SkyWords.fitLine(listOf("Sunrise in 11h 59m", "Sunrise"), 12f, 10f, 110f, width)
         )
         // "Waning crescent" (15 characters) is 90 wide at 12 sp, 82.5 at 11, 75 at 10.
         assertEquals(SkyWords.LineFit("Waning crescent", 12f, twoLines = false), SkyWords.fitLine(listOf("Waning crescent"), 12f, 10f, 95f, width))

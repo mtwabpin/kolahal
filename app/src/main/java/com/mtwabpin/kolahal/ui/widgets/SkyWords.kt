@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -111,11 +111,11 @@ internal object SkyWords {
         else -> "Sunset"
     }
 
-    /** [seconds] to go, in whole minutes, rounded up: what is still to come is never "0 min". */
+    /** [seconds] to go, in whole minutes, rounded up: what is still to come is never "0m". */
     private fun minutesLeft(seconds: Long): Int =
         ((seconds.coerceAtLeast(1) + 59) / 60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
-    /** A time to go, as a card writes it ([WidgetWords.hoursAndMinutes]): "2 h 10 min", "3 h", "45 min". */
+    /** A time to go, as a card writes it ([WidgetWords.hoursAndMinutes]): "2h 10m", "3h", "45m". */
     fun span(seconds: Long): String = WidgetWords.hoursAndMinutes(minutesLeft(seconds))
 
     /** [span] for a screen reader ([WidgetWords.hoursAndMinutesSaid]): "2 hours 10 minutes", "1 hour", "1 minute". */
@@ -123,7 +123,7 @@ internal object SkyWords {
 
     /**
      * What comes next at [now], from the longest to the shortest, for a card to write the first
-     * that fits: "Sunset in 2 h 10 min", then "Sunset".
+     * that fits: "Sunset in 2h 10m", then "Sunset".
      */
     fun nextLines(place: Place, now: Long, moon: Boolean): List<String> {
         val name = eventName(rise = !place.up, moon = moon)
@@ -136,7 +136,7 @@ internal object SkyWords {
     /**
      * Which of [lines] a card writes in [room], and how, where [width] gives a text's width at a
      * size in sp (in the room's unit).
-     * - The first, the longest, that fits whole at [size]: "Sunset in 2 h 10 min", else "Sunset".
+     * - The first, the longest, that fits whole at [size]: "Sunset in 2h 10m", else "Sunset".
      * - When none does, the last one at a smaller size, down to [least] sp: "Waning crescent".
      * - When even that is too wide, the last one on two lines, at [least] or 11 sp, whichever is
      *   larger and no larger than [size]: it breaks between its words, never inside one.

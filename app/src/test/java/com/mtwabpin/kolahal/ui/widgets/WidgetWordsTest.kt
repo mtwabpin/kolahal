@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1331,10 +1331,10 @@ class WidgetWordsTest {
     /** Under a place, its difference from the phone's time in hours and minutes, in each of its forms. */
     @Test
     fun aPlaceSaysHowFarAheadOrBehindItIs() {
-        assertEquals("5 h 30 min behind", WidgetWords.difference(-330, here = false))
-        assertEquals("3 h ahead", WidgetWords.difference(180, here = false))
-        assertEquals("45 min ahead", WidgetWords.difference(45, here = false))
-        assertEquals("13 h 45 min ahead", WidgetWords.difference(825, here = false))
+        assertEquals("5h 30m behind", WidgetWords.difference(-330, here = false))
+        assertEquals("3h ahead", WidgetWords.difference(180, here = false))
+        assertEquals("45m ahead", WidgetWords.difference(45, here = false))
+        assertEquals("13h 45m ahead", WidgetWords.difference(825, here = false))
         assertEquals("Same time", WidgetWords.difference(0, here = false))
         assertEquals("Here", WidgetWords.difference(0, here = true))
         // In little room: hours and minutes with a sign, a real minus.
@@ -1367,14 +1367,14 @@ class WidgetWordsTest {
                 "Australia/Broken_Hill"
             )
         assertEquals(listOf("Here"), WidgetWords.placeLines(adelaide))
-        assertEquals(listOf("10 h 30 min behind · Yesterday", "−10:30 · Yesterday", "−10:30 −1"), WidgetWords.placeLines(london))
+        assertEquals(listOf("10h 30m behind · Yesterday", "−10:30 · Yesterday", "−10:30 −1"), WidgetWords.placeLines(london))
         assertEquals(
-            listOf("15 h 30 min behind · Yesterday", "−15:30 · Yesterday", "−15:30 −1"),
+            listOf("15h 30m behind · Yesterday", "−15:30 · Yesterday", "−15:30 −1"),
             WidgetWords.placeLines(newYork)
         )
         assertEquals(
-            "Nepal is 4 h 45 min behind South Australia",
-            listOf("4 h 45 min behind", "−4:45"),
+            "Nepal is 4h 45m behind South Australia",
+            listOf("4h 45m behind", "−4:45"),
             WidgetWords.placeLines(kathmandu)
         )
         assertEquals(
@@ -1384,7 +1384,7 @@ class WidgetWordsTest {
         )
         // The other way round: Adelaide is ahead of New York, and on the next day.
         assertEquals(
-            listOf("15 h 30 min ahead · Tomorrow", "+15:30 · Tomorrow", "+15:30 +1"),
+            listOf("15h 30m ahead · Tomorrow", "+15:30 · Tomorrow", "+15:30 +1"),
             WidgetWords.placeLines(seenFrom("America/New_York", adelaideMorning, "Australia/Adelaide")[0])
         )
     }
@@ -1438,7 +1438,7 @@ class WidgetWordsTest {
             )
         )
         assertEquals(
-            listOf("30 min ahead", "+0:30"),
+            listOf("30m ahead", "+0:30"),
             WidgetWords.placeLines(
                 seenFrom(
                     "Australia/Sydney",
@@ -1449,7 +1449,7 @@ class WidgetWordsTest {
         )
         // The Chatham Islands in their summer: 13 hours 45 minutes ahead of UTC, on the next day at noon.
         assertEquals(
-            listOf("13 h 45 min ahead · Tomorrow", "+13:45 · Tomorrow", "+13:45 +1"),
+            listOf("13h 45m ahead · Tomorrow", "+13:45 · Tomorrow", "+13:45 +1"),
             WidgetWords.placeLines(
                 seenFrom(
                     "UTC",

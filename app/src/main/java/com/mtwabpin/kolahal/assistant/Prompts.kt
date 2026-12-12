@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 17:49]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -78,7 +78,7 @@ $schema
 {"id":"s_dist_l","component":"Text","text":"Distance","variant":"caption"},
 {"id":"s_time","component":"Card","child":"s_time_col","weight":1},
 {"id":"s_time_col","component":"Column","children":["s_time_v","s_time_l"]},
-{"id":"s_time_v","component":"Text","text":"2 h 18 m","variant":"h3"},
+{"id":"s_time_v","component":"Text","text":"2h 18m","variant":"h3"},
 {"id":"s_time_l","component":"Text","text":"Time","variant":"caption"},
 {"id":"s_pace","component":"Card","child":"s_pace_col","weight":1},
 {"id":"s_pace_col","component":"Column","children":["s_pace_v","s_pace_l"]},

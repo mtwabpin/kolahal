@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -55,7 +55,7 @@ private val LINE_GAP = 12.dp
 
 /**
  * The Reminders card in the Next look ([com.mtwabpin.kolahal.widgets.WidgetLook.NEXT]): the next
- * reminder as a pill that empties as its time comes, with the time to it inside ("in 42 min"),
+ * reminder as a pill that empties as its time comes, with the time to it inside ("in 42m"),
  * and the later ones as points on a line. The card is made again each minute ([OwnDesigns.timeline]),
  * so the pill moves by itself, on the theme's spring. The card has no taps inside: a tap on it runs
  * `reminders`, as in the other looks.
@@ -127,7 +127,7 @@ private fun TimelineBody(t: OwnDesigns.Timeline, box: WidgetSizes.Box) {
             }
 
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                // No room for "in": "42 min".
+                // No room for "in": "42m".
                 CountdownPill(t.next, min(height, 36.dp), type.labelLarge, Modifier.fillMaxWidth(), short = true)
             }
         }
@@ -253,7 +253,7 @@ private fun LinePoint(
 /**
  * The next reminder's pill, [height] tall: the role's container, with the part of the last hour
  * that is left ([OwnDesigns.Due.left]) in a stronger tint from its start, and the time to it
- * ("in 42 min", or "42 min" with [short]) in the middle in [style]. The tint moves on the theme's spring when the minute
+ * ("in 42m", or "42m" with [short]) in the middle in [style]. The tint moves on the theme's spring when the minute
  * changes; while the card can't be seen it is simply there. The card says the time, so the pill
  * itself is said only as its words.
  */

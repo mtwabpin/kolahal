@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -45,7 +45,7 @@ object WorldClock {
 
     /**
      * The output for one place: its name, and its time with how far ahead or behind it is.
-     * [detail] is [time], [day] (when it isn't today here) and [relative] together: `04:26 · 3h30 ahead`.
+     * [detail] is [time], [day] (when it isn't today here) and [relative] together: `04:26 · 3h 30m ahead`.
      */
     data class Line(
         val place: String,
@@ -101,7 +101,7 @@ object WorldClock {
     }
 
     /**
-     * Returns `Tokyo` / `04:26 · 3h30 ahead`: the time at [place] at the moment [now], compared with [here].
+     * Returns `Tokyo` / `04:26 · 3h 30m ahead`: the time at [place] at the moment [now], compared with [here].
      * It also shows the day when that day is not today here.
      */
     fun line(
@@ -115,9 +115,8 @@ object WorldClock {
         val local = now.atZone(here)
         val time = there.format(TimeFormats.clockFormat(clock24, locale))
         val minutes = (there.offset.totalSeconds - local.offset.totalSeconds) / 60
-        val apart = abs(minutes).let { m ->
-            "${m / 60}h" + if (m % 60 == 0) "" else (m % 60).toString().padStart(2, '0')
-        }
+        // A span as the terminal writes one ([TimeFormats.duration]): "3h 30m", "5h", "45m".
+        val apart = TimeFormats.duration(abs(minutes) * 60_000L)
         val relative = when {
             minutes == 0 -> "same time"
             minutes > 0 -> "$apart ahead"

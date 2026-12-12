@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -67,15 +67,15 @@ private val DOT_COLUMN = 16.dp
 /**
  * The Now look of an agenda ([WidgetLook.NOW]), for Kolahal's Agenda card and the `agenda` kind:
  * - A wide card: what is on now, how far along it is as a bar, and when it ends ("Now · until
- *   11:30"); a chip with the free time until the next event ("free 1 h 30 min"); and the next
+ *   11:30"); a chip with the free time until the next event ("free 1h 30m"); and the next
  *   event with its time and its place. With nothing on now, the free time takes the first place ("Free ·
- *   until 13:00", "1 h 30 min"). When today has nothing more, it says so, or names today's all-day
+ *   until 13:00", "1h 30m"). When today has nothing more, it says so, or names today's all-day
  *   event, and the next event is on a later day ("Tomorrow · 09:00"). A narrow wide card has the
  *   first place over a line with the next event.
  * - A small card: the first place alone.
- * - A large card: the day, under its heading ("Today · Tue 24 Nov", "3 h free"), with each event's
+ * - A large card: the day, under its heading ("Today · Tue 24 Nov", "3h free"), with each event's
  *   time in a chip and its length at the end, and the free time between two events said on a line
- *   of its own ("free · 1 h 30 min"). Later days follow under their headings, as many lines as fit,
+ *   of its own ("free · 1h 30m"). Later days follow under their headings, as many lines as fit,
  *   then "+3 more".
  * - It moves with the minute's tick ([AgendaBody] reads it): the bar fills, the free time shrinks,
  *   an event that ends leaves. All-day events are never on now.
@@ -221,7 +221,7 @@ private fun EventTitle(title: String, color: Color) {
     )
 }
 
-/** The free time between now's event and the next: "free" over "1 h 30 min", in a dashed pill. */
+/** The free time between now's event and the next: "free" over "1h 30m", in a dashed pill. */
 @Composable
 private fun FreeChip(seconds: Long, c: LookColors, modifier: Modifier) {
     val type = MaterialTheme.typography
@@ -410,7 +410,7 @@ private fun DayEvent(
     }
 }
 
-/** Free time between two events: a dashed line under the dots, and "free · 1 h 30 min" in the card's color. */
+/** Free time between two events: a dashed line under the dots, and "free · 1h 30m" in the card's color. */
 @Composable
 private fun FreeLine(seconds: Long, height: Dp, c: LookColors) {
     val dash = c.muted.copy(alpha = 0.6f)

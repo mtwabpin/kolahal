@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,16 +35,16 @@ class AgendaFreeTest {
     /** A length is written as every card writes one ([WidgetWords.hoursAndMinutes]), to the nearest minute. */
     @Test
     fun aLengthIsWrittenInHoursAndMinutes() {
-        assertEquals("45 min", AgendaFree.span(45 * 60))
-        assertEquals("1 h", AgendaFree.span(3600))
-        assertEquals("1 h 30 min", AgendaFree.span(5400))
-        assertEquals("12 h", AgendaFree.span(12 * 3600))
-        assertEquals("1 min", AgendaFree.span(20))
-        assertEquals("2 min", AgendaFree.span(90))
+        assertEquals("45m", AgendaFree.span(45 * 60))
+        assertEquals("1h", AgendaFree.span(3600))
+        assertEquals("1h 30m", AgendaFree.span(5400))
+        assertEquals("12h", AgendaFree.span(12 * 3600))
+        assertEquals("1m", AgendaFree.span(20))
+        assertEquals("2m", AgendaFree.span(90))
         // The sky's and a clock's are the same words.
         assertEquals(SkyWords.span(5400), AgendaFree.span(5400))
         assertEquals(SkyWords.spanSaid(5400), AgendaFree.spanSaid(5400))
-        assertEquals("1 h 30 min ahead", WidgetWords.difference(90, here = false))
+        assertEquals("1h 30m ahead", WidgetWords.difference(90, here = false))
         assertEquals("1 hour 30 minutes", AgendaFree.spanSaid(5400))
         assertEquals("2 hours", AgendaFree.spanSaid(7200))
         assertEquals("1 minute", AgendaFree.spanSaid(60))
@@ -126,21 +126,21 @@ class AgendaFreeTest {
         assertEquals(
             listOf(
                 "Today · Tue 24 Nov",
-                "now Team call 1 h 30 min",
-                "free 1 h 30 min",
-                "13:00 Lunch 1 h",
-                "free 1 h 30 min",
-                "15:30 Dentist 45 min",
+                "now Team call 1h 30m",
+                "free 1h 30m",
+                "13:00 Lunch 1h",
+                "free 1h 30m",
+                "15:30 Dentist 45m",
                 "Tomorrow · Wed 25 Nov",
                 "all day Birthday",
-                "09:00 Gym 1 h",
+                "09:00 Gym 1h",
             ),
             lines.map(::said)
         )
         assertEquals(3 * 3600L, AgendaFree.freeToday(lines))
         // Early in the day, the free time until the first event counts from now.
         val early = AgendaFree.day(agenda, at(8), utc, clock24 = true, locale = Locale.UK)
-        assertEquals("free 2 h", said(early[1]))
+        assertEquals("free 2h", said(early[1]))
         // Less than 15 minutes between two events is not free time.
         val close = WidgetSpec.Agenda(
             WidgetBase(),
@@ -148,7 +148,7 @@ class AgendaFreeTest {
             days = 1
         )
         assertEquals(
-            listOf("Today · Tue 24 Nov", "09:00 A 1 h", "10:10 B 50 min"),
+            listOf("Today · Tue 24 Nov", "09:00 A 1h", "10:10 B 50m"),
             AgendaFree.day(close, at(8, 55), utc, clock24 = true, locale = Locale.UK).map(::said)
         )
     }
@@ -163,7 +163,7 @@ class AgendaFreeTest {
         )
         val lines = AgendaFree.day(spec, at(17, 30), utc, clock24 = true, locale = Locale.UK)
         assertEquals(
-            listOf<Any?>(null, 1800L, null, 3600L, "2 h"),
+            listOf<Any?>(null, 1800L, null, 3600L, "2h"),
             lines.map {
                 when (it) {
                     is Line.Head -> null

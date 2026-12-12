@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -184,7 +184,7 @@ class OwnDesignsTest {
         val now = at(14, 15, 48)
         val t = OwnDesigns.timeline(reminders, now, zone, clock24 = true, locale = Locale.US)!!
         assertEquals("Call the bank", t.next.text)
-        assertEquals("in 42 min", t.next.until)
+        assertEquals("in 42m", t.next.until)
         assertEquals("16:30", t.next.time)
         assertEquals(0.7f, t.next.left, 0.0001f)
         // The next three after it, with their day.
@@ -193,7 +193,7 @@ class OwnDesignsTest {
         assertEquals("16:30 · then Water plants, Sun", OwnDesigns.pillLine(t))
         // A minute later the pill has less in it.
         val later = OwnDesigns.timeline(reminders, now + 60_000L, zone, clock24 = true, locale = Locale.US)!!
-        assertEquals("in 41 min", later.next.until)
+        assertEquals("in 41m", later.next.until)
         assertEquals(41f / 60, later.next.left, 0.0001f)
         assertNull(OwnDesigns.timeline(emptyList(), now, zone, clock24 = true))
     }
@@ -206,8 +206,8 @@ class OwnDesignsTest {
         assertEquals(0.5f, OwnDesigns.pillLeft(now + 30 * 60_000L, now), 0f)
         assertEquals(0f, OwnDesigns.pillLeft(now, now), 0f)
         assertEquals(0f, OwnDesigns.pillLeft(now - 60_000L, now), 0f)
-        assertEquals("in 3 h", OwnDesigns.untilWords(at(14, 13), now))
-        assertEquals("in 2 days", OwnDesigns.untilWords(at(16, 12), now))
+        assertEquals("in 3h", OwnDesigns.untilWords(at(14, 13), now))
+        assertEquals("in 2d", OwnDesigns.untilWords(at(16, 12), now))
         assertEquals("now", OwnDesigns.untilWords(now - 1, now))
     }
 

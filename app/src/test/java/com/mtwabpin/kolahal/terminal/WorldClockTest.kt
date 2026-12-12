@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -54,10 +54,10 @@ class WorldClockTest {
             locale = Locale.UK
         )
         assertEquals("Tokyo", tokyo.place)
-        assertEquals("07:00 · 1h30 behind", tokyo.detail)
-        // London is on summer time in October: UTC+1, 9h30 behind Adelaide, and still the day before.
+        assertEquals("07:00 · 1h 30m behind", tokyo.detail)
+        // London is on summer time in October: UTC+1, 9h 30m behind Adelaide, and still the day before.
         assertEquals(
-            "23:00 Fri 23 Oct · 9h30 behind",
+            "23:00 Fri 23 Oct · 9h 30m behind",
             WorldClock.line(WorldClock.find("london")!!, now, adelaide, true, Locale.UK).detail
         )
         assertEquals(

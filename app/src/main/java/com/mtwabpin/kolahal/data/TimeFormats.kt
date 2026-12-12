@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -9,10 +9,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * How Kolahal writes a time of day and a day, in one place:
+ * How Kolahal writes a time of day, a day and a span of time, in one place:
  * - the clock: `22:40`, or `10:40 PM` without the 24-hour setting ([Keys.CLOCK_24H]);
  * - the day: `Tue 20 Oct`;
- * - a day by its name when it is near: `today`, `yesterday`.
+ * - a day by its name when it is near: `today`, `yesterday`;
+ * - a span of time: `6h 7m` ([duration]), in the terminal and on the cards alike.
  *
  * [clock] and [DAY] are patterns. [DateTimeFormatter] and [java.text.SimpleDateFormat] read them
  * the same way, so code that needs a longer pattern (`Tue 20 Oct, `) builds on them.
@@ -147,7 +148,8 @@ object TimeFormats {
 
     /**
      * A time span as people say it: `4h 12m`, `3h` for a whole hour, or `38m`. Under a minute is `0m`.
-     * The one form the terminal writes a span of screen time in: `usage`, `top` and the daily limit.
+     * The one form Kolahal writes a span of time in: `usage`, `top` and the daily limit, and the cards
+     * ([com.mtwabpin.kolahal.ui.widgets.WidgetWords.hoursAndMinutes]): "Sunrise in 6h 7m", "5h 30m behind".
      */
     fun duration(ms: Long): String {
         val minutes = ms / 60_000

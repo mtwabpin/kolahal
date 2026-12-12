@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -32,7 +32,7 @@ internal object ReferenceExamplesVariants {
                 },
                 { value = "310", label = "kcal" },
                 {
-                  value = "42 min",
+                  value = "42m",
                   label = "active",
                 },
               },
@@ -52,7 +52,7 @@ internal object ReferenceExamplesVariants {
                 },
                 { value: "310", label: "kcal" },
                 {
-                  value: "42 min",
+                  value: "42m",
                   label: "active",
                 },
               ],
@@ -65,7 +65,7 @@ internal object ReferenceExamplesVariants {
                 more = listOf(
                     WidgetSpec.Small("5.6 km", "walked"),
                     WidgetSpec.Small("310", "kcal"),
-                    WidgetSpec.Small("42 min", "active")
+                    WidgetSpec.Small("42m", "active")
                 ),
             )
         },
@@ -635,13 +635,13 @@ internal object ReferenceExamplesVariants {
                 },
                 {
                   title = "Ana",
-                  detail = "12 min · work",
+                  detail = "12m · work",
                   trailing = "08:40",
                   image = "https://example.com/people/ana.jpg",
                 },
                 {
                   title = "Lee",
-                  detail = "3 min · mobile",
+                  detail = "3m · mobile",
                   trailing = "Mon",
                   image = "https://example.com/people/lee.jpg",
                 },
@@ -662,13 +662,13 @@ internal object ReferenceExamplesVariants {
                 },
                 {
                   title: "Ana",
-                  detail: "12 min · work",
+                  detail: "12m · work",
                   trailing: "08:40",
                   image: "https://example.com/people/ana.jpg",
                 },
                 {
                   title: "Lee",
-                  detail: "3 min · mobile",
+                  detail: "3m · mobile",
                   trailing: "Mon",
                   image: "https://example.com/people/lee.jpg",
                 },
@@ -682,8 +682,8 @@ internal object ReferenceExamplesVariants {
                 WidgetBase(title = "Calls"),
                 listOf(
                     WidgetSpec.Row("Sam", detail = "Missed · mobile", trailing = "09:12", image = "https://example.com/people/sam.jpg"),
-                    WidgetSpec.Row("Ana", detail = "12 min · work", trailing = "08:40", image = "https://example.com/people/ana.jpg"),
-                    WidgetSpec.Row("Lee", detail = "3 min · mobile", trailing = "Mon", image = "https://example.com/people/lee.jpg"),
+                    WidgetSpec.Row("Ana", detail = "12m · work", trailing = "08:40", image = "https://example.com/people/ana.jpg"),
+                    WidgetSpec.Row("Lee", detail = "3m · mobile", trailing = "Mon", image = "https://example.com/people/lee.jpg"),
                 ),
                 avatars = true,
             )
@@ -1701,7 +1701,7 @@ internal object ReferenceExamplesVariants {
               1, 2, 3, 5, 10, 15, 20, 30,
             }) do
               items[i] = {
-                label = m .. " min",
+                label = m .. "m",
                 tap = { args = "timer " .. m },
               }
             end
@@ -1718,7 +1718,7 @@ internal object ReferenceExamplesVariants {
             const items = [
               1, 2, 3, 5, 10, 15, 20, 30,
             ].map((m) => ({
-              label: m + " min",
+              label: m + "m",
               tap: { args: "timer " + m },
             }));
 
@@ -1734,7 +1734,7 @@ internal object ReferenceExamplesVariants {
                 WidgetBase(title = "Timer"),
                 listOf(1, 2, 3, 5, 10, 15, 20, 30).map {
                     WidgetSpec.Button(
-                        "$it min",
+                        "${it}m",
                         WidgetTap(args = "timer $it")
                     )
                 })

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -401,8 +401,8 @@ private fun Welcome() = Page("") {
             softWrap = false,
         )
         line("date tokyo london", command = true)
-        line("Tokyo    10:45 PM · 3h30 ahead")
-        line("London    2:45 PM · 4h30 behind")
+        line("Tokyo   10:45 PM · 3h 30m ahead")
+        line("London   2:45 PM · 4h 30m behind")
         Spacer(Modifier.height(6.dp))
         line("todo add call the bank", command = true)
         line(" 1. [ ] call the bank")

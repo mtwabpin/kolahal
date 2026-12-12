@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 16:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -611,18 +611,11 @@ internal object WidgetWords {
     private const val MINUS = "−"
 
     /**
-     * [minutes], 1 or more, in hours and minutes: "5 h 30 min", "3 h", "45 min". The one form a card
-     * writes a length of time in: a clock's difference, the sky's time to go, an agenda's free time.
+     * [minutes], 1 or more, in hours and minutes as the terminal writes a span ([TimeFormats.duration]):
+     * "5h 30m", "3h", "45m". The one form a card writes a length of time in: a clock's difference,
+     * the sky's time to go, an agenda's free time.
      */
-    fun hoursAndMinutes(minutes: Int): String {
-        val h = minutes / 60
-        val m = minutes % 60
-        return when {
-            h == 0 -> "$m min"
-            m == 0 -> "$h h"
-            else -> "$h h $m min"
-        }
-    }
+    fun hoursAndMinutes(minutes: Int): String = TimeFormats.duration(minutes * 60_000L)
 
     /** [hoursAndMinutes] for a screen reader, in whole words: "5 hours 30 minutes", "1 hour", "1 minute". */
     fun hoursAndMinutesSaid(minutes: Int): String {
@@ -636,7 +629,7 @@ internal object WidgetWords {
     }
 
     /**
-     * How far a place's clocks are from the phone's: "5 h 30 min behind", "3 h ahead", "Same time",
+     * How far a place's clocks are from the phone's: "5h 30m behind", "3h ahead", "Same time",
      * or "Here" for the phone's own time zone. [ahead] is in minutes, below 0 for a place behind.
      */
     fun difference(ahead: Int, here: Boolean): String = when {
@@ -670,8 +663,8 @@ internal object WidgetWords {
     /**
      * What a card writes under a place, from the longest to the shortest: its [difference], and its
      * day when that is not the day here. A card writes the first one that fits whole.
-     * - "5 h 30 min behind", then "−5:30".
-     * - "10 h 30 min behind · Yesterday", then "−10:30 · Yesterday", then "−10:30 −1".
+     * - "5h 30m behind", then "−5:30".
+     * - "10h 30m behind · Yesterday", then "−10:30 · Yesterday", then "−10:30 −1".
      * - "Same time", then "±0:00". "Here" alone.
      */
     fun placeLines(time: ZoneTime): List<String> {
