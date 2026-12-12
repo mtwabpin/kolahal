@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -123,6 +123,19 @@ class SettingsCatalogTest {
         assertTrue(Keys.SCREEN_SHADER in Keys.CONFIG_ONLY)
         assertTrue(Keys.SHADER_TOUCH in Keys.CONFIG_ONLY)
         assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
+    }
+
+    /** Automatic plugin updates: on by default, in the Plugins tab (not a row of the main list), and search finds them. */
+    @Test
+    fun pluginUpdatesAreInThePluginsTab() {
+        assertTrue(Keys.PLUGINS_AUTO_UPDATE.default)
+        assertTrue(Keys.PLUGINS_AUTO_UPDATE in Keys.ALL)
+        assertEquals("plugins.auto-update", Keys.PLUGINS_AUTO_UPDATE.key)
+        assertEquals(listOf(Keys.PLUGINS_AUTO_UPDATE), allCategories().single { it.id == PLUGINS_CATEGORY }.keys)
+        assertTrue(shownCategories(labOn = true).none { it.id == PLUGINS_CATEGORY })
+        assertEquals("Update plugins automatically", SettingTitles[Keys.PLUGINS_AUTO_UPDATE.key])
+        assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "update plugins"))
+        assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))
     }
 
     /** The full build has a page for the Assistant with all its settings, each with a title; search finds them by service. */

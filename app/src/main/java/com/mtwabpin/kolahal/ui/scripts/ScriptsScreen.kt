@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -21,10 +21,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.HomeStyles
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -64,6 +67,10 @@ import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
+import com.mtwabpin.kolahal.ui.settings.applies
+import com.mtwabpin.kolahal.ui.settings.categorySettings
+import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -335,6 +342,13 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         }
     }
     LaunchedEffect(vm) { vm.scriptActions.loadPageNotes() }
+    // The plugin settings, shown under the plugins. They are read here, not inside the list's content.
+    val configVersion = vm.config.version.collectAsStateWithLifecycle()
+    val applicable by remember {
+        derivedStateOf {
+            configVersion.value; Keys.ALL.filterTo(HashSet()) { applies(it, vm.config) }
+        }
+    }
 
     // Switching a script on shows About this service first, when it is due ([ServiceAsks.before]). Then, if
     // the script declares access that nobody has allowed yet, it asks for that. All access is on in that dialog.
@@ -444,6 +458,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
         val reveal = rememberReveal(loaded)
+        // "Reset …" with Undo, after the plugin setting is reset to its default.
+        val undo = undoMessage(rememberCoroutineScope(), snackbar)
 
         GuiListPage(
             title = { Text("Plugins") },
@@ -594,6 +610,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     )
                 }
             }
+            // The plugin settings are here, under the plugins, as the Feeds tab has its own. Settings search finds them too.
+            categorySettings(vm, PLUGINS_CATEGORY, configVersion, applicable, undo)
         }
 
         // The sheet shows what the page already read: the script's info and which of its secrets are set.

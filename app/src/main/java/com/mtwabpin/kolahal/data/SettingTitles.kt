@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -146,6 +146,7 @@ object SettingTitles {
         "feeds.read-shown" to "Items shown in the log count as read",
         "feeds.backlog-read" to "Mark existing posts read when subscribing",
         "feeds.wifi" to "Refresh on Wi-Fi only",
+        "plugins.auto-update" to "Update plugins automatically",
     ) + HEADER_MODULES
 
     operator fun get(key: String): String? = ALL[key]

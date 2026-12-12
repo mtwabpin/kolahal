@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:23]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -26,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
  *   ask again ([ScriptRepository.saveCode]).
  * - One log line names what was updated ([line]). There is no Undo: only copies you never edited update.
+ * - `plugins.auto-update` off: nothing is read or updated ([on]).
  */
 object PluginUpdates {
     /** At most one check a day. */
@@ -137,8 +140,8 @@ object PluginUpdates {
         }, "plugin-updates").start()
     }
 
-    /** Whether shared plugins update by themselves. */
-    private fun on(context: Context): Boolean = true
+    /** Whether shared plugins update by themselves: `plugins.auto-update`. Off, nothing is read or updated. */
+    private fun on(context: Context): Boolean = Config.get(context)[Keys.PLUGINS_AUTO_UPDATE]
 
     /** Set once [instrumented]: device tests run in this process, so nothing is checked. */
     @Volatile

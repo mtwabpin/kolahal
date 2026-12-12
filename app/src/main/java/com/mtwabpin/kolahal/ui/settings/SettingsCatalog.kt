@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -444,6 +444,18 @@ private val BACKUP = Category(
 /** The feeds category. It shows in the Feeds tab ([categorySettings]), not in the Settings list. */
 internal const val FEEDS_CATEGORY = "feeds"
 
+/** The plugins category. It shows in the Plugins tab, under the plugins ([categorySettings]), not in the Settings list. */
+internal const val PLUGINS_CATEGORY = "plugins"
+
+private val PLUGINS = Category(
+    PLUGINS_CATEGORY,
+    "Plugins",
+    "Automatic updates",
+    R.drawable.ic_code,
+    // Under the plugins, its group title is the only header, as "Settings" is in the Feeds tab.
+    listOf("Settings" to listOf(Keys.PLUGINS_AUTO_UPDATE)),
+)
+
 /** The Assistant's page: its rows are drawn by ui/assistant (assistantSettings), these keys are what search finds. */
 const val ASSISTANT_CATEGORY = "assistant"
 
@@ -479,14 +491,14 @@ private val LAB = Category(
  * Every settings page. Each setting is on one, except the [Keys.CONFIG_ONLY] ones: a test checks this.
  * A build without the Assistant (BuildConfig.ASSISTANT) has no page for it.
  */
-internal fun allCategories() = CATEGORIES + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + BACKUP + LAB
+internal fun allCategories() = CATEGORIES + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + PLUGINS + BACKUP + LAB
 
 /**
- * The pages the main list of Settings has a row for, in order: every page but Feeds (in the Feeds tab) and Backup
- * (under the list), and Lab only while it is on ([labOn]), last.
+ * The pages the main list of Settings has a row for, in order: every page but Feeds and Plugins (in their tabs)
+ * and Backup (under the list), and Lab only while it is on ([labOn]), last.
  */
 internal fun shownCategories(labOn: Boolean): List<Category> =
-    allCategories().filter { it.id != FEEDS_CATEGORY && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
+    allCategories().filter { it.id != FEEDS_CATEGORY && it.id != PLUGINS_CATEGORY && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
 
 /**
  * Whether Settings search for [q] finds [key]: each word of [q], in any order, is in the setting's

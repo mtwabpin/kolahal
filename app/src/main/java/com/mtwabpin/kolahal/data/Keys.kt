@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-12 Sat 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -860,6 +860,13 @@ object Keys {
         false,
         "Scheduled refreshes only on Wi-Fi (unmetered networks).\n'feed fetch' always runs"
     )
+
+    // Read when home shows ([com.mtwabpin.kolahal.script.PluginUpdates]). Settings shows it in the Plugins tab.
+    val PLUGINS_AUTO_UPDATE = ConfigKey.Bool(
+        "plugins.auto-update",
+        true,
+        "Plugins from Get more plugins that you never edited update to new versions by themselves, once a day.\nOnly those from kolahal-scripts, not from sources you added.\nOff: they update when you choose Update"
+    )
     val SEARCH_ENGINE = ConfigKey.Choice(
         "search.engine", "duckduckgo",
         listOf("duckduckgo", "google", "bing", "brave", "startpage", "kagi", "custom"),
@@ -1105,6 +1112,7 @@ object Keys {
         FEEDS_READ_SHOWN,
         FEEDS_BACKLOG_READ,
         FEEDS_WIFI,
+        PLUGINS_AUTO_UPDATE,
         WIDGETS_SHOW,
         WIDGETS_PAGE_NAME,
         HOME_PAGES,
