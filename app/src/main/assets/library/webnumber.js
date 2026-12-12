@@ -4,7 +4,7 @@
 // @desc One number from a JSON address, set by its url and path options: a widget, and a page of its last readings
 // @connects *
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @widget stat 2x1
 // @page history
 // @every 1h
@@ -33,8 +33,9 @@
 //
 // It keeps each card's last 60 readings with their times (2.5 days at one an hour), at most one in
 // 10 minutes. gui webnumber, or a tap on a card, opens a page of them: the number now with its
-// change on the reading before, the lowest, highest and average of those kept, and a line of them
-// all, where a finger says each reading and its time. Refresh, or a drag down, asks the address
+// change on the reading before and the average of those kept, and from a second reading on a line
+// of them all, which calls out the lowest and the highest, where a finger says each reading and its
+// time. Refresh, or a drag down, asks the address
 // again, and Open the address opens it. A failure shows on the page, with Try again. With its page
 // switched off on its sheet, it writes the same figures in the log.
 
@@ -134,16 +135,20 @@ if (typeof found !== "number" && typeof found !== "string") {
   return fail("No number", `At ${path} there is ${what}`);
 }
 
-// 67123.456 -> "67,123.46": at most 2 decimals from 1 up, and 4 digits under 1. Commas group the
-// digits from 10,000 up, so a year stays "2026".
+// A number written in digits ("-67123.46") as it shows: commas group the digits from 10,000 up, so
+// a year stays "2026", and a minus sign (−) leads a number under 0.
+function grouped(digits) {
+  // A very large or very small number is written with an exponent: it stays as it is.
+  if (/e/i.test(digits)) return digits;
+  const [int, frac] = digits.replace("-", "").split(".");
+  const whole = int.length > 4 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : int;
+  return (digits.startsWith("-") ? "−" : "") + (frac ? `${whole}.${frac}` : whole);
+}
+
+// 67123.456 -> "67,123.46": at most 2 decimals from 1 up, and 4 digits under 1.
 function shown(n) {
   if (!Number.isFinite(n)) return String(n);
-  const rounded = String(Math.abs(n) < 1 ? Number(n.toPrecision(4)) : Number(n.toFixed(2)));
-  // A very large or very small number is written with an exponent: it stays as it is.
-  if (/e/i.test(rounded)) return rounded;
-  const [int, frac] = rounded.split(".");
-  const grouped = int.replace("-", "").length > 4 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : int;
-  return frac ? `${grouped}.${frac}` : grouped;
+  return grouped(String(Math.abs(n) < 1 ? Number(n.toPrecision(4)) : Number(n.toFixed(2))));
 }
 
 // Many sites send a number as text ("67123.4"). Other text shows as it is.
@@ -184,12 +189,17 @@ if (card === here) {
 }
 if (!paged) return;
 
-// The page: the number now with its change on the reading before, the lowest, highest and average
-// kept, and a line of them all, each reading named by its time.
+// The page: the number now with its change on the reading before and the average kept, and from a
+// second reading on a line of them all, each reading named by its time, which calls out the lowest
+// and the highest. Before that, one line says why there is no line.
 const numbers = kept.map(([, n]) => n);
 const low = numbers.length ? shown(Math.min(...numbers)) : "–";
 const high = numbers.length ? shown(Math.max(...numbers)) : "–";
-const average = numbers.length ? shown(numbers.reduce((a, b) => a + b, 0) / numbers.length) : "–";
+// The average with one decimal more than the readings show: "0.588" over readings of "0.58".
+const places = Math.max(0, ...numbers.map((n) => (shown(n).split(".")[1] || "").length));
+const average = numbers.length
+  ? grouped((numbers.reduce((a, b) => a + b, 0) / numbers.length).toFixed(Math.min(places + 1, 6)))
+  : "–";
 // The change on the reading kept before this one: "+1.25", "−0.5". This run's reading is the last
 // kept, unless one was kept less than 10 minutes ago.
 const before = kept.length && kept[kept.length - 1][0] === nowSec ? kept[kept.length - 2] : kept[kept.length - 1];
@@ -205,14 +215,18 @@ const shownPage = page.show({
     {
       kind: "stat", icon: "bolt", value, label: "Now", delta,
       trend: step == null ? undefined : step > 0 ? "up" : step < 0 ? "down" : "flat",
-      more: [{ value: low, label: "lowest" }, { value: high, label: "highest" }, { value: average, label: "average" }],
+      more: numbers.length > 1 ? [{ value: average, label: "average" }] : undefined,
     },
-    {
-      kind: "chart", size: "4x4", style: "line", points: numbers,
-      labels: kept.map(([t]) => when(t)),
-      texts: numbers.map(shown),
-      empty: number == null ? "Only numbers are kept: this is text" : "One reading so far: the line starts with the next one",
-    },
+    numbers.length > 1
+      ? {
+        kind: "chart", size: "4x4", style: "line", points: numbers,
+        labels: kept.map(([t]) => when(t)),
+        texts: numbers.map(shown),
+      }
+      : {
+        kind: "list", items: [],
+        empty: number == null ? "Only numbers are kept: this is text" : "One reading so far: the line starts with the next one",
+      },
   ],
   buttons: [{ label: "Open the address", url }],
   refresh: { args: `history ${card}` },
