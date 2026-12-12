@@ -259,7 +259,7 @@ widgets_add() {
 
 # shots/home/water.png, world-clocks.png, unlock-chart.png, habit.png, forecast.png: five cards of
 # the widgets page, cut at full size for the home page's "Scripts and widgets": Water Bold at 5 / 8,
-# Unlocks Bold, Habit streak's week as a flower in Shape, 3-day forecast Split, and the World clocks
+# Unlocks Bold, Habit streak's week as a flower in Shape, Forecast Split, and the World clocks
 # card in Split that widget_looks placed (so after it: the page then ends with Water, that card and
 # the one in Shape). The flower's leaves are near the page's ground, so it is cut as a square, not
 # trimmed. The zone is set again first: the clocks show each city's difference from it.

@@ -1,6 +1,6 @@
-// forecast.js — 3-day forecast from Open-Meteo (free, no API key), and a page of 7 days.
+// forecast.js — the forecast from Open-Meteo (free, no API key): 3 days, and a page of 7 days.
 // @command
-// @desc 3-day forecast: forecast [city] (default: its city option). gui forecast opens a page of 7 days
+// @desc Forecast for 3 days: forecast [city] (default: its city option). gui forecast opens a page of 7 days
 // @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|week [<city>]]
 // @title Forecast

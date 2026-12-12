@@ -74,7 +74,7 @@ plugins in the app.
 | File | What it shows | Function | Raw |
 | --- | --- | --- | --- |
 | `shots/home/water.png` | the API reference's Water card, 5 / 8, **Bold** | `home_cards` | `widgets-page-clocks-split` |
-| `shots/home/habit.png`, `forecast.png` | Habit streak's week as a flower, **Shape**; 3-day forecast for Lisbon **Split** | `home_cards` | `widgets-page-clocks-split`, `widgets-page-cards-top` |
+| `shots/home/habit.png`, `forecast.png` | Habit streak's week as a flower, **Shape**; Forecast for Lisbon **Split** | `home_cards` | `widgets-page-clocks-split`, `widgets-page-cards-top` |
 | `shots/home/world-clocks.png` | World clocks in **Split**, the card that `widget_looks` placed (setup's is Bold) | `home_cards` | `widgets-page-clocks-split` |
 | `shots/home/unlock-chart.png` | Unlocks, **Bold** | `home_cards` | `widgets-page-clocks-split` |
 | `shots/home/selector.png`, `quick-actions.png` | the selector at G; quick actions | `play_selector`, `play_log` | `selector-thumb-g`, `quick-actions-full-build` |
