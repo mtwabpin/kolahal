@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows today's apps, 30 days and Android's weeks
 -- @author Kolahal
--- @version 1.10
+-- @version 1.11
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -26,7 +26,8 @@
 --
 -- The page has two views. Today: today's total with the average day and the days over the limit,
 -- the apps you used most today (up to 30), each with its icon and a bar on one scale, and a bar for
--- each day Android keeps (up to 30), each named, with the highest and the lowest called out. Weeks:
+-- each day Android keeps (up to 30), each named, with the highest and the lowest called out; the
+-- average and the bars start once Android has a day before today. Weeks:
 -- a bar for each of Android's weeks (its average day), the five apps used most over them, and a
 -- table of the weeks with their totals and unlocks. A drag down at the top shows it again. With its
 -- page switched off on its sheet, a tap logs the apps you used most today, as a run by hand (plugin
@@ -153,7 +154,9 @@ end
 
 -- Today's page: the total with the average day and the days over the limit, the apps used most
 -- today, and a bar for each day Android keeps (up to 30), each named. The days are the last ones
--- Android has data for, today the last of them. Returns false where no page can open.
+-- Android has data for, today the last of them. With today alone, an average and one bar say
+-- nothing yet: the stat has today's time, and the bars are left out. The limit is the chart's
+-- dashed line. Returns false where no page can open.
 local function showToday()
   local limit = today.limit
   local sum, over = 0, 0
@@ -161,18 +164,32 @@ local function showToday()
     sum = sum + m
     if limit and m >= limit then over = over + 1 end
   end
-  local more = {
-    { value = duration(#month > 0 and sum / #month or 0), label = "A day over " .. #month .. (#month == 1 and " day" or " days") },
-  }
-  if limit then
-    more[#more + 1] = { value = duration(limit), label = "Limit" }
-    more[#more + 1] = { value = tostring(over), label = over == 1 and "Day over it" or "Days over it" }
+  local more = nil
+  if #month > 1 then
+    more = { { value = duration(sum / #month), label = "daily average" } }
+    if limit then
+      more[2] = { value = over == 1 and "1 day" or over .. " days", label = "over the limit" }
+    end
   end
   local rows = appRows(today.apps)
   local names, words = {}, {}
   for i, m in ipairs(month) do
     names[i] = fmt.day(noon(#month - i))
     words[i] = duration(m)
+  end
+  local cards = {
+    { kind = "stat", size = "4x1", value = duration(today.total), label = "So far today", color = today.color, more = more },
+    { kind = "list", title = "Most used", badge = #rows > 0 and tostring(#rows) or nil, items = rows,
+      empty = "No app used for a minute or more yet" },
+  }
+  if #month > 1 then
+    cards[3] = {
+      kind = "chart", size = "4x2", style = "bars", points = month, min = 0,
+      label = "The last " .. #month .. " days",
+      labels = names, texts = words,
+      goal = limit and { value = limit, label = "Limit" } or nil,
+      zones = zones(limit),
+    }
   end
   return page.show{
     title = "Screen time",
@@ -181,19 +198,7 @@ local function showToday()
     refresh = { args = "today" },
     -- Usage moves all the time: the page is old after 15 minutes, as the card is.
     staleAfter = 15 * 60,
-    cards = {
-      { kind = "stat", size = "4x1", value = duration(today.total), label = "So far today", color = today.color, more = more },
-      { kind = "list", title = "Most used", badge = #rows > 0 and tostring(#rows) or nil, items = rows,
-        empty = "No app used for a minute or more yet" },
-      {
-        kind = "chart", size = "4x2", style = "bars", points = month, min = 0,
-        label = "The last " .. #month .. (#month == 1 and " day" or " days"),
-        labels = names, texts = words,
-        goal = limit and { value = limit, label = "Limit" } or nil,
-        zones = zones(limit),
-        empty = "The bars start tomorrow",
-      },
-    },
+    cards = cards,
   }
 end
 
