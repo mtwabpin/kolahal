@@ -1,0 +1,99 @@
+---
+title: "Kolahal 0.5.38: plugin pages"
+description: "Kolahal 0.5.38 in short, with a command to try for each part: plugins with a page of their own, with lists, charts you read with a finger, tables, a month of dots, views, previous and next, and a row that opens its own page; Settings in a window of its own, lists and checklists in Notes, autofill off, and two plugins renamed."
+date: 2026-12-12
+prev: false
+---
+
+import Shots from '../../../components/Shots.astro';
+
+[Kolahal](/) is a touch optimized terminal style launcher for Android: home is a log and a prompt, and plugins in Lua and JavaScript add commands and widgets. Version 0.5.38 gives plugins a page of their own. Most of the library's plugins have one now, and so do more than half of the shared ones. The [release notes](https://github.com/mtwabpin/kolahal/releases) have every change.
+
+## Why pages
+
+A widget answers at a glance: today's weather, your screen time so far, how long since you last watered the plants. That is what it is for, and a card has room for little more. But sometimes you want the rest: the weather through the day and the next days, which apps took the time, every chore and when it is due. Until now that meant a few lines in the log, or another app.
+
+A page is for when you want the rest. It opens in the window that Settings opens in, with Back and the plugin's title at the top, the plugin's cards down the page, and its buttons in one row at the bottom, in thumb reach. It looks the same for every plugin, in your theme, and it can open from the widget you already have.
+
+```sh title="At the prompt"
+gui weather
+```
+
+`gui` and a plugin's name open its page, and words after the name pick what it shows: `gui weather today Paris`. A tap on most cards opens their page too; for some it is an entry in the card's long-press menu. `gui` alone lists the pages.
+
+## What a page shows
+
+The cards on a page are the widget cards you know, drawn at the page's full width, and a few things only a page has.
+
+**Charts that name their points.** The weather's page has today's temperature every three hours, with the hour now marked. Put a finger on the line and it shows the time and the temperature at that point; slide sideways to move along. A screen reader steps through the points too. Under it, the next days are a table, with their sky, low, high and chance of rain or snow.
+
+**Views.** Some pages show the same thing more than one way, with a row of choices under the title. Screen time's page has **Today**, with today's apps and a bar for each of the last 30 days, and **Weeks**, with a bar for each of Android's weeks and a table of them.
+
+```sh title="At the prompt"
+gui screen-time
+```
+
+<Shots
+	items={[
+		{ file: "blog/0-5-38/weather.webp", alt: "The Weather page for Edinburgh: 6°C with light drizzle, a line of today's temperature every three hours with Now marked, and the next three days in a table with their sky, low, high and rain or snow. City is at the bottom.", caption: "gui weather" },
+		{ file: "blog/0-5-38/screen-time.webp", alt: "The Screen time page in its Today view: 1h 5m so far, a daily average of 4h 4m and 13 days over the limit, then the most used apps with their icons and bars, and the last 30 days as bars under a limit line.", caption: "gui screen-time" },
+	]}
+/>
+
+**Lists, whole.** A card on the widgets page keeps a few rows; a list on a page shows them all, up to 60, each row with room for a second line. Days since, a shared plugin, puts the things that are due in one list and the rest in another, each with a chip that says how many days it is over. A tap on a row sets it to today; **Add** at the bottom adds one.
+
+```sh title="At the prompt"
+plugin get days-since
+```
+
+**A month of dots.** Habit streak's page is a month, a dot a day with its date under it, and the current and the longest streak. A finger on a dot shows its day. **Set a day** marks any day you forgot.
+
+```sh title="At the prompt"
+gui habit
+```
+
+<Shots
+	items={[
+		{ file: "blog/0-5-38/days-since.webp", alt: "The Days since page: a Due list of five things, such as Checked the tyre pressure at 52 days, each with a chip saying how many days over, and a Not due list of thirteen with when each is due. Add is at the bottom.", caption: "Days since" },
+		{ file: "blog/0-5-38/habit.webp", alt: "The page of a habit called Exercise for December 2026: a dot for each day from the 1st to the 12th, all done but the 2nd, the 12th a ring for today, then a 9-day current streak and a 30-day longest. November, Set a day and a dimmed next are at the bottom.", caption: "gui habit" },
+	]}
+/>
+
+**Previous and next.** A page can step back and forward: the habit's month before and after, the football matches of the day before and after. They take the first and the last place of the row at the bottom, and a sideways swipe over the page does the same. At an end, the button is dimmed and keeps its place, so the one between doesn't move under your thumb.
+
+**Tables.** Sunrise and sunset shows the day's length and how it changed since yesterday, the sun's path across the sky, the week ahead in a table, and the day length through the year.
+
+```sh title="At the prompt"
+gui sun
+```
+
+**A row that opens its own page.** On the football page, the match you follow is large, and the league's other matches of the day are under it. A tap on a match opens its own page, with its goals, over the list; Back returns to the list where you left it. GitHub releases does the same with a repository's releases, and cricket with a match.
+
+```sh title="At the prompt"
+gui football
+```
+
+<Shots
+	items={[
+		{ file: "blog/0-5-38/football.webp", alt: "The Football page for the English Premier League today: Arsenal 2, Chelsea 1 at 67 minutes with a goal by V. Gyökeres, then nine other matches with their scores or kick-off times. Yesterday and Tomorrow are at the bottom.", caption: "gui football" },
+		{ file: "blog/0-5-38/sun.webp", alt: "The Sunrise and sunset page for Edinburgh: the day is 44 seconds shorter than yesterday, at 7h 1m, the sun's path between sunrise and sunset, and the week ahead in a table of sunrise, sunset and daylight. Place is at the bottom.", caption: "gui sun" },
+	]}
+/>
+
+**Refresh, and the page's age.** A page that can refresh has **Refresh** at the top, and a drag down does the same, as on the Feeds page. A page that has grown old says so in the line under its title, and refreshes by itself when you come back to it.
+
+Each plugin's sheet has a **Page** switch. With it off, the plugin writes to the log as before. The [library's Pages section](/scripting/library/#pages) lists the 21 plugins in the library with a page, what each shows and how its card opens it.
+
+## Also in 0.5.38
+
+Settings and the other pages of Kolahal (Plugins, Shaders, Feeds, the widget picker, a widget's settings) now open in a window of their own beside home, with one card in Recents that returns to the page you left; plugin pages open there too. Home keeps the log, the widgets pages and the Assistant. [Notes](/guides/productivity/#notes-screen) has bulleted and numbered lists and checklists: **Bullets**, **Numbers** and **Checklist** are at the bottom while you type, a tap on a box checks an item, and **Reset checklist** unchecks them all at once. Autofill is off in every Kolahal window, so a password manager no longer pops up over the prompt or a form. Two plugins in the library were renamed: 3-day forecast is **Forecast**, as its page shows 7 days, and Data this month is **Data use** (its card still says "Data this month"); their commands are the same.
+
+## For plugin authors
+
+A page is one call, `page.show`, with a title, the cards (the widget kinds, plus a table), the buttons, and as you need them a refresh, previous and next, and views. A tap on the page runs the plugin again with the args of what was tapped, and if that run shows the page again it changes in place. Since a page opens only when you ask for it, `page.log` writes the same page to the log for a typed command, so the two are described once. **template-page** and **template-page-js** in the [library](/scripting/library/#templates) are a small page to start from: two titled lists, **Add** in a sheet, and **Remove** in a row's long-press menu.
+
+```sh title="At the prompt"
+plugin install template-page
+```
+
+The [Pages section](/scripting/api/#pages) of the API reference has the whole of it: the cards, tables, the frame around them, taps, and a row's own page with Back. `skill.md widgets` copies the guide for writing widgets and pages with an AI assistant.
