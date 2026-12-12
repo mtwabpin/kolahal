@@ -3,7 +3,7 @@
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @connects site.api.espn.com
 // @author Kolahal
-// @version 2.8
+// @version 2.9
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -372,11 +372,12 @@ function bigCard(e) {
 }
 
 // How a match stands, as a chip: the minute while it's on ("67'", "HT"), FT (or AET, Postponed) once
-// it's over; nothing before kick-off.
+// it's over; nothing before kick-off. The minute is in the color of a live match's card, whose
+// badge it is.
 function stateTag(e) {
   const type = (e.status && e.status.type) || {};
   if (state(e) === "post") return fmt.tag("muted", type.shortDetail || "FT");
-  if (state(e) === "in") return fmt.tag("bad", type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "LIVE");
+  if (state(e) === "in") return fmt.tag("good", type.shortDetail === "HT" ? "HT" : (e.status && e.status.displayClock) || "LIVE");
   return "";
 }
 
