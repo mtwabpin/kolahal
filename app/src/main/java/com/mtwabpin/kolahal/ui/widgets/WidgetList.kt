@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -689,7 +690,43 @@ private fun ListRow(
  * for their chips ([cardText]): only a row's texts keep tags ([com.mtwabpin.kolahal.widgets.WidgetParser]).
  */
 @Composable
-internal fun rowText(text: String): AnnotatedString = cardText(text, tags = true)
+internal fun rowText(text: String): AnnotatedString {
+    val marked = cardText(text, tags = true)
+    return remember(marked) { spacedChips(marked) }
+}
+
+/**
+ * [text] with room around its tags' chips ([TAG_CHIP]), which are drawn a little wider than their
+ * words ([RichText]). Pure.
+ * - A chip after other words has an en space before it, in place of a plain space there: it
+ *   doesn't touch the word before it, nor a chip before it ("2 h nix devops").
+ * - A text that starts with a chip starts with a thin space: the chip's edge, not its words, lines
+ *   up with the texts above and under it.
+ */
+internal fun spacedChips(text: AnnotatedString): AnnotatedString {
+    val starts = text.getStringAnnotations(TAG_CHIP, 0, text.length).map { it.start }.distinct().sorted()
+    if (starts.isEmpty()) return text
+    return buildAnnotatedString {
+        var at = 0
+        for (s in starts) {
+            if (s == 0) {
+                append(CHIP_INSET)
+                continue
+            }
+            val end = if (s - 1 >= at && text[s - 1] == ' ') s - 1 else s
+            append(text.subSequence(at, end))
+            append(CHIP_GAP)
+            at = s
+        }
+        append(text.subSequence(at, text.length))
+    }
+}
+
+/** The room before a tag's chip after other words: an en space. */
+private const val CHIP_GAP = "\u2002"
+
+/** The room before a tag's chip at a text's start: a thin space, about the chip's padding. */
+private const val CHIP_INSET = "\u2009"
 
 /**
  * A list row's [text] ([rowText]) in [style] and [color], on [maxLines], cut with "…" (or as

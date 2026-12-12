@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -149,7 +149,7 @@ class StyledWidgetTextTest {
         assertEquals(listOf("Prices: BTC, Up 1.2%, 67,000 67,120"), said())
     }
 
-    /** A row's tag is on its chip: its words bold, in its color, marked for the chip. A screen reader hears the words. */
+    /** A row's tag is on its chip, clear of the words before it: its words bold, in its color, marked for the chip. A screen reader hears the words. */
     @Test
     fun aRowDrawsItsTagsAsChips() {
         show(
@@ -163,13 +163,14 @@ class StyledWidgetTextTest {
                 ),
             ),
         )
-        val title = text("Liverpool v Everton HT")
+        // An en space before the chip, in place of the plain one, and a thin space before a chip that starts a text ([spacedChips]).
+        val title = text("Liverpool v Everton\u2002HT")
         val chip = title.getStringAnnotations(TAG_CHIP, 0, title.length).single()
         assertEquals(20 to 22, chip.start to chip.end)
         val style = title.spanStyles.single { it.start == 20 }.item
         assertEquals(FontWeight.Bold, style.fontWeight)
         assertEquals(colorOf(StyledText.ColorRole.ACCENT), style.color)
-        val end = text("FT")
+        val end = text("\u2009FT")
         assertEquals(1, end.getStringAnnotations(TAG_CHIP, 0, end.length).size)
         assertEquals(listOf("Matches: Liverpool v Everton HT, FT"), said())
     }
