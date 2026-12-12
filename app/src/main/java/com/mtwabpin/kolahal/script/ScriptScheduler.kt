@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 07:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -248,7 +248,8 @@ object ScriptScheduler {
     /**
      * The field of a widget run's `event` that says which further widget of the script the run
      * fills: `event.instance = "2"`. It is absent for the script's first widget. Only Kolahal sets
-     * it: [refreshEvent] here, and a tap on a card.
+     * it: [refreshEvent] here, a tap on a card, and a tap on a page that the card's tap opened
+     * ([PluginPages.event]).
      */
     const val INSTANCE = "instance"
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-12 Sat 07:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -564,7 +564,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /**
      * Receives launcher.run(cmd) and web.open(url) from scripts that the user started (see
-     * HostApi.runCommand and HostApi.webOpen). A link opens as a tapped one does ([openUrl]).
+     * HostApi.runCommand and HostApi.webOpen). A link opens as a tapped one does ([openUrl]). Also
+     * the end of a run that could open its plugin's page ([HostApi.ACTION_PAGE], [PluginPages]): the
+     * page it showed, or none and what it wrote to the log, goes to the plugin pages
+     * ([PluginPageRuns.ended]).
      */
     private val runCommandReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
@@ -1490,8 +1493,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)
             // A plugin whose page is switched off only runs: its run writes to the log ([WidgetScript.pageOn]).
-            override fun showPluginPageLoading(script: String, args: String, widget: String): Boolean =
-                widgetScripts.value?.get(script)?.pageOn != false && pluginPages.loading(script, args, widget)
+            override fun showPluginPageLoading(script: String, args: String, widget: String): Boolean {
+                if (widgetScripts.value?.get(script)?.pageOn == false) return false
+                pluginPages.loading(script, args, widget)
+                return true
+            }
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)

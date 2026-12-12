@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-12 Sat 07:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -149,11 +149,18 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * True for a card on a plugin's page ([PluginPageScreen]), false on the widgets page. Everything a
- * card draws differently on a page asks here, so the widgets page stays as it is: a list draws every
- * row, and its card is as tall as they need ([pageListDp]); a text, a stat and an agenda show every
- * word, value and event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a card's name is its own title,
- * and a card without one has no name ([WidgetCard]); a list's rows are items of their own for a
- * screen reader ([rowPress]).
+ * card draws differently on a page asks here, so the widgets page stays as it is:
+ * - a list draws every row, a title on up to two lines, and its card is as tall as they need
+ *   ([pageListDp]); its rows are items of their own for a screen reader ([rowPress]);
+ * - a text is a paragraph of every line, a stat shows every value and an agenda every event
+ *   ([pageTextDp], [pageStatDp], [pageAgendaDp]); a list, a text and an agenda lay out large at any
+ *   height ([growsOnPage]);
+ * - a chart names its points along the bottom, calls out its highest and lowest, and a finger on it
+ *   picks a point ([ChartBody]); dots write each day under its dot where there is room, and a
+ *   finger picks one ([DotsBody]);
+ * - a card's name is its own title, and a card without one has no name ([WidgetCard]).
+ * A picture that shows whole is as tall as its shape through [LocalPagePictures], and a table, a
+ * card of a page alone, is as tall as its rows ([pageTableDp]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
 
@@ -421,7 +428,8 @@ internal fun WidgetCard(
             }
         }
         // On a plugin's page the card's name is its own title or none: the page's title is in its top
-        // bar already. [title] still names the card's menu and starts its description.
+        // bar already. [title] still names the card's menu, whose sheet needs a name: on a page it is
+        // the card's own title, else the page's ([PageCards]).
         val named = (if (onPage) spec?.base?.title else title)?.takeUnless { WidgetParts.NAME in hidden }
         // A built-in card's look of its own ([body]) is drawn on a Plain card.
         val look = if (body != null) WidgetLook.PLAIN else drawnLook(LocalWidgetLook.current, shown, note, footer)

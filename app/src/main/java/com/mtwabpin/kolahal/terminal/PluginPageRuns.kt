@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:29]
+// LAST_UPDATED: [2026-12-12 Sat 07:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -127,13 +127,12 @@ class PluginPageRuns(
 
     /**
      * The plugin page shows a page loading for [script]: a tap or a menu's entry with `page = "plugin"`
-     * on its widget [widget] opened it ([open]); its run starts elsewhere. Returns true: the page opened.
+     * on its widget [widget] opened it ([open]); its run starts elsewhere.
      */
-    fun loading(script: String, args: String, widget: String): Boolean {
+    fun loading(script: String, args: String, widget: String) {
         ready -= script
         navigation.openPluginPage(PluginPageState(script, args, page = null, busy = true, widget = widget))
         started(script)
-        return true
     }
 
     /**
