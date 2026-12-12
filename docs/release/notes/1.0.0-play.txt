@@ -1,0 +1,4 @@
+What's new:
+• After a plugin update, its cards show the new version the next time you see them.
+• plugin get no longer calls an older copy up to date.
+• Small fixes and polish.
