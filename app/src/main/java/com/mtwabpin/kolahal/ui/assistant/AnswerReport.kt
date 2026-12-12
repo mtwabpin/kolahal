@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:45]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -7,8 +7,10 @@ import com.mtwabpin.kolahal.assistant.Kind
 import com.mtwabpin.kolahal.assistant.Service
 
 /**
- * Reporting an answer: the words of the dialog, and the email it opens, which the user reads and sends
- * from their mail app, as crash reports are sent. Only what the dialog says goes in it.
+ * Reporting an answer: the words of the dialog, and the email the user can choose to send too. Report itself
+ * stays in the app: the answer says Reported, and the report is kept with it on the phone ([KEPT]). The email
+ * is an extra, off until turned on in the dialog: a draft the user reads and sends from their mail app, as
+ * crash reports are sent. Only what the dialog says goes in it.
  */
 internal object AnswerReport {
     const val SUBJECT = "Assistant answer report"
@@ -16,9 +18,18 @@ internal object AnswerReport {
     /** The reasons, one tap each: the first is chosen at first. */
     val REASONS = listOf("Offensive or harmful", "Wrong or misleading", "Other")
 
-    /** What the dialog says is sent: everything [body] holds. */
+    /** What Report does without the email. */
+    const val KEPT = "Marks the answer Reported in this conversation. Nothing leaves your phone unless you email it."
+
+    /** The switch that sends the report to the developer too. */
+    const val EMAIL = "Email it to the developer too"
+
+    /** What the dialog says the email has: everything [body] holds. */
     const val SENT = "The question, this answer, the service and model, and the app version. " +
         "Your API key and other conversations are never included."
+
+    /** What is kept with the answer on the phone: [reason], and the [note] after it when there is one. */
+    fun kept(reason: String, note: String): String = if (note.isBlank()) reason else "$reason: ${note.trim()}"
 
     /** How much of a rich answer's JSON goes in, after its words. */
     const val RAW_MAX = 4000

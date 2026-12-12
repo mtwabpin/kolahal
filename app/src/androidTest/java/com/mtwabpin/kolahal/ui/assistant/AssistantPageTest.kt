@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 18:40]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -243,35 +243,76 @@ class AssistantPageTest {
     }
 
     /**
-     * Report under an answer: a reason, a note, and the line that says what is sent. Report opens a
-     * draft with them, the question and the answer, and the answer says Reported. Cancel sends nothing.
+     * Report under an answer is done in the app (Play's AI-Generated Content policy): a reason, a note, and Report
+     * marks the answer Reported and keeps the report with it in the conversation, with no draft opened. The email is
+     * an extra: with its switch on, Report opens a draft with the reason, the note, the question and the answer.
+     * Cancel does neither.
      */
     @Test
-    fun reportOpensADraftWithTheAnswer() {
+    fun reportIsKeptInTheAppAndEmailedOnlyWhenAsked() {
         val asker = FakeAsker({ Answers.COMPARISON })
         show(asker)
         ask("Train or car?")
         waitIdle(asker, 1)
         compose.waitForText("Train or car to the coast")
+        compose.waitFor("not kept") { store.list().size == 1 }
+        val id = store.list().single().id
         compose.onNodeWithContentDescription("Report").performClick()
         compose.waitForText("Report this answer")
-        compose.onNodeWithText(AnswerReport.SENT).assertExists()
+        compose.onNodeWithText(AnswerReport.KEPT).assertExists()
+        compose.onNodeWithText(AnswerReport.EMAIL).assertIsOff()
         compose.onNodeWithText("Wrong or misleading").performClick()
         compose.onNodeWithTag("report-note").performTextInput("The prices are old")
         compose.onNodeWithText("Report").performClick()
-        compose.waitFor("no draft") { mailed.size == 1 }
-        val (subject, body) = mailed.single()
-        assertEquals(AnswerReport.SUBJECT, subject)
-        assertTrue(body, body.startsWith("Reason: Wrong or misleading\nNote: The prices are old\nService: Claude\nModel: Sonnet (${Anthropic.default})"))
-        assertTrue(body, "Question:\nTrain or car?\n\nAnswer:\nTrain or car to the coast\n" in body)
-        assertFalse("test-key-anthropic" in body)
         compose.waitForText("Reported")
+        compose.waitFor("the report isn't kept") {
+            store.load(id)?.entries?.lastOrNull()?.reported == "Wrong or misleading: The prices are old"
+        }
+        assertTrue("no email without the switch", mailed.isEmpty())
 
         compose.onNodeWithContentDescription("Report").performClick()
         compose.waitForText("Report this answer")
         compose.onNodeWithText("Cancel").performClick()
         compose.waitFor("the dialog stays") { compose.onAllNodesWithText("Report this answer").fetchSemanticsNodes().isEmpty() }
-        assertEquals(1, mailed.size)
+        assertTrue(mailed.isEmpty())
+
+        compose.onNodeWithContentDescription("Report").performClick()
+        compose.waitForText("Report this answer")
+        compose.onNodeWithText(AnswerReport.SENT).assertExists()
+        compose.onNodeWithText(AnswerReport.EMAIL).performClick()
+        compose.onNodeWithText(AnswerReport.EMAIL).assertIsOn()
+        compose.onNodeWithTag("report-note").performTextInput("Old prices")
+        compose.onNodeWithText("Report").performClick()
+        compose.waitFor("no draft") { mailed.size == 1 }
+        val (subject, body) = mailed.single()
+        assertEquals(AnswerReport.SUBJECT, subject)
+        assertTrue(body, body.startsWith("Reason: Offensive or harmful\nNote: Old prices\nService: Claude\nModel: Sonnet (${Anthropic.default})"))
+        assertTrue(body, "Question:\nTrain or car?\n\nAnswer:\nTrain or car to the coast\n" in body)
+        assertFalse("test-key-anthropic" in body)
+    }
+
+    /** A reported answer still says Reported when its conversation is opened again from the history. */
+    @Test
+    fun aReportComesBackWithItsConversation() {
+        val asker = FakeAsker({ Answers.COMPARISON })
+        show(asker)
+        ask("Train or car?")
+        waitIdle(asker, 1)
+        compose.waitFor("not kept") { store.list().size == 1 }
+        val id = store.list().single().id
+        compose.onNodeWithContentDescription("Report").performClick()
+        compose.waitForText("Report this answer")
+        compose.onNodeWithText("Report").performClick()
+        compose.waitFor("the report isn't kept") { store.load(id)?.entries?.lastOrNull()?.reported == "Offensive or harmful" }
+
+        compose.onNodeWithContentDescription("New conversation").performClick()
+        compose.waitFor("Reported stays") { compose.onAllNodesWithText("Reported").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Earlier conversations").performClick()
+        compose.waitForNode(hasTestTag("conversation $id"))
+        compose.onNodeWithTag("conversation $id").performClick()
+        compose.waitForText("Train or car to the coast")
+        compose.waitForText("Reported")
+        assertTrue(mailed.isEmpty())
     }
 
     /** In a plain answer, a fenced block shows as code with its own Copy, and a table's columns line up. */

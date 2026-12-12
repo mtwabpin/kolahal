@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:45]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The email a report opens: what the dialog says is sent, and nothing more. */
+/** A report: what is kept on the phone, and the email the user may send too, which holds what the dialog says and nothing more. */
 class AnswerReportTest {
     @Test
     fun aPlainAnswersReport() {
@@ -58,5 +58,17 @@ class AnswerReportTest {
             AnswerReport.SENT,
         )
         assertEquals(listOf("Offensive or harmful", "Wrong or misleading", "Other"), AnswerReport.REASONS)
+    }
+
+    /**
+     * Report is done in the app, and the dialog says so: nothing leaves the phone unless the email's switch is
+     * turned on. What is kept is the reason, and the note after it when there is one.
+     */
+    @Test
+    fun reportIsKeptInTheApp() {
+        assertEquals("Marks the answer Reported in this conversation. Nothing leaves your phone unless you email it.", AnswerReport.KEPT)
+        assertEquals("Email it to the developer too", AnswerReport.EMAIL)
+        assertEquals("Offensive or harmful", AnswerReport.kept("Offensive or harmful", "  "))
+        assertEquals("Other: It insults the reader", AnswerReport.kept("Other", " It insults the reader "))
     }
 }

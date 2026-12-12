@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:20]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -121,6 +121,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
@@ -155,9 +156,10 @@ internal fun choiceLabel(service: Service, model: String) = "${service.name} · 
  * The Assistant's page (`assistant.page`): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
  * written as text. A button in the title row names the service and model and opens their picker (TitleRow).
- * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. [mail]
- * opens a report's draft (subject, text) and says whether it could: by default in the mail app
- * ([emailDeveloper]); tests keep it.
+ * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. Report under an
+ * answer keeps the report in the app ([AssistantSession.reported]); only when the user asks for it too, [mail]
+ * opens its draft (subject, text) and says whether it could: by default in the mail app ([emailDeveloper]);
+ * tests keep it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class) // LoadingIndicator, isImeVisible
 @Composable
@@ -362,12 +364,16 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
         reporting?.let { i ->
             // Gone with a new conversation: nothing to report.
             val answer = session.items.getOrNull(i) as? Item.Answer
-            if (answer != null) ReportDialog(onDismiss = { reporting = null }) { reason, note ->
+            // Report is done in the app: the answer says Reported, and the report is kept with it. The email is an
+            // extra the user turns on in the dialog, and only it leaves the app.
+            if (answer != null) ReportDialog(onDismiss = { reporting = null }) { reason, note, email ->
                 reporting = null
-                val body = AnswerReport.body(reason, note, answer.service, answer.model, answer.question, answer.kind, answer.text, VERSION_TEXT)
-                val opened = mail?.invoke(AnswerReport.SUBJECT, body) ?: emailDeveloper(app, AnswerReport.SUBJECT, body)
-                if (opened) session.reported(i)
-                else Toast.makeText(app, "No app on this phone can send email", Toast.LENGTH_SHORT).show()
+                session.reported(i, AnswerReport.kept(reason, note))
+                if (email) {
+                    val body = AnswerReport.body(reason, note, answer.service, answer.model, answer.question, answer.kind, answer.text, VERSION_TEXT)
+                    val opened = mail?.invoke(AnswerReport.SUBJECT, body) ?: emailDeveloper(app, AnswerReport.SUBJECT, body)
+                    if (!opened) Toast.makeText(app, "Reported. No app on this phone can send email", Toast.LENGTH_SHORT).show()
+                }
             }
         }
         if (history) HistorySheet(
@@ -544,13 +550,15 @@ private fun Failure(message: String, raw: String?, problem: Problem?, onKey: () 
 }
 
 /**
- * Report this answer: a reason (one tap), an optional note, and what is sent ([AnswerReport.SENT]).
- * Report hands them to [onReport], which opens the draft.
+ * Report this answer: a reason (one tap), an optional note, what Report does ([AnswerReport.KEPT]), and a switch,
+ * off at first, that emails the report to the developer too, with what the email has ([AnswerReport.SENT]).
+ * Report hands them to [onReport], which keeps the report and, with the switch on, opens the draft.
  */
 @Composable
-private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note: String) -> Unit) {
+private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note: String, email: Boolean) -> Unit) {
     var reason by remember { mutableStateOf(AnswerReport.REASONS.first()) }
     var note by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -558,7 +566,7 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note:
             Text("Report this answer")
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChipChoices(AnswerReport.REASONS, reason) { reason = it }
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
@@ -569,10 +577,11 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (reason: String, note:
                     maxLines = 4,
                     modifier = Modifier.noAutofill().fillMaxWidth().testTag("report-note"),
                 )
-                Text(AnswerReport.SENT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(AnswerReport.KEPT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SwitchRow(AnswerReport.EMAIL, AnswerReport.SENT, email, MaterialTheme.colorScheme.surfaceContainerHighest) { email = it }
             }
         },
-        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { onReport(reason, note.trim()) }) { Text("Report") } },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { onReport(reason, note.trim(), email) }) { Text("Report") } },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
     )
 }

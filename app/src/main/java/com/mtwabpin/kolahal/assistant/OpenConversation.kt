@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:40]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -16,6 +16,11 @@ class OpenConversation {
     var id: String? = null
         private set
     private var started = 0L
+
+    /** As it was last kept or opened: when, and the service and model it goes on with ([keptAgain]). */
+    private var updated = 0L
+    private var service = ""
+    private var model = ""
     private val list = mutableListOf<Entry>()
     val entries: List<Entry> get() = list
 
@@ -49,6 +54,9 @@ class OpenConversation {
         reset()
         id = c.id
         started = c.started
+        updated = c.updated
+        service = c.service
+        model = c.model
         list += c.entries
         return true
     }
@@ -70,6 +78,9 @@ class OpenConversation {
     private fun reset() {
         id = null
         started = 0L
+        updated = 0L
+        service = ""
+        model = ""
         list.clear()
         waiting = null
         notes.clear()
@@ -131,7 +142,29 @@ class OpenConversation {
     /** The conversation to save now, at [now]: the first time, it gets its id. */
     fun kept(service: String, model: String, now: Long): Conversation {
         val key = id ?: now.toString().also { id = it; started = now }
+        updated = now
+        this.service = service
+        this.model = model
         return Conversation(key, started, now, service, model, list.toList())
+    }
+
+    /**
+     * [answer], an entry of this conversation, was reported for [reason]: it takes the answer's place, and is
+     * returned. Null when the answer is no longer in it (another conversation, or taken back).
+     */
+    fun report(answer: Entry, reason: String): Entry? {
+        val at = list.indexOfFirst { it === answer }
+        if (at < 0 || answer.kind.role != Role.ASSISTANT) return null
+        return answer.reportedFor(reason).also { list[at] = it }
+    }
+
+    /**
+     * The conversation to keep again after a report, as it was last kept (same time, service and model),
+     * without a question that waits: null when it was never kept.
+     */
+    fun keptAgain(): Conversation? {
+        val key = id ?: return null
+        return Conversation(key, started, updated, service, model, list.filter { it !== waiting })
     }
 
     /** Something the renderer said, for the next turn. */

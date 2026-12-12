@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -87,7 +87,7 @@ internal sealed interface Item {
     /**
      * The actions under an answer that came: [text] is the answer as it came, a [Kind.PLAIN] or
      * [Kind.RICH] one, to [question] (or a tap's words), from [service]'s [model]. [reported]: it was
-     * reported in this session.
+     * reported, in this session or before (its [entry] says so). [entry]: the answer in the conversation.
      */
     data class Answer(
         val kind: Kind,
@@ -96,6 +96,7 @@ internal sealed interface Item {
         val service: Service,
         val model: String,
         val reported: Boolean = false,
+        val entry: Entry? = null,
     ) : Item {
         /** What Copy gives: a plain answer's Markdown, a rich answer's words ([AnswerTexts]). */
         val copied: String get() = if (kind == Kind.RICH) AnswerTexts.of(text).ifEmpty { text } else text
@@ -129,6 +130,10 @@ internal class AssistantSession(
     // On the main thread: an answer changes the thread, which the page reads there.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
+
+    // The conversation's writes, one at a time in the order they go: a report kept just after an answer is
+    // written after it, not overwritten by it.
+    private val disk = Dispatchers.IO.limitedParallelism(1)
 
     private val talk = OpenConversation()
     private val shapes = SurfaceShapes()
@@ -227,13 +232,13 @@ internal class AssistantSession(
                 Kind.PLAIN -> {
                     byLine(items.size, service, model)
                     items += Item.Written(e.text)
-                    items += Item.Answer(Kind.PLAIN, e.text, question, service, model)
+                    items += Item.Answer(Kind.PLAIN, e.text, question, service, model, e.reported != null, e)
                 }
                 Kind.RICH -> {
                     val at = items.size
                     if (draw(e.text, replay = true)) {
                         byLine(at, service, model)
-                        items += Item.Answer(Kind.RICH, e.text, question, service, model)
+                        items += Item.Answer(Kind.RICH, e.text, question, service, model, e.reported != null, e)
                     }
                 }
             }
@@ -308,9 +313,18 @@ internal class AssistantSession(
     /** The place in the thread of the last question or tap, or -1. */
     fun lastTurn(): Int = items.indexOfLast { it is Item.Asked || it is Item.Tapped }
 
-    /** The answer at [index] was reported: it says so for the rest of the session. */
-    fun reported(index: Int) {
-        (items.getOrNull(index) as? Item.Answer)?.let { items[index] = it.copy(reported = true) }
+    /**
+     * The answer at [index] was reported for [reason] (with the note, [AnswerReport.kept]): it says Reported, and
+     * the report is kept with it in the conversation, so it still says so when the conversation is opened again
+     * (when conversations are kept: `assistant.history`). Nothing leaves the phone.
+     */
+    fun reported(index: Int, reason: String) {
+        val answer = items.getOrNull(index) as? Item.Answer ?: return
+        val entry = answer.entry?.let { talk.report(it, reason) }
+        items[index] = answer.copy(reported = true, entry = entry ?: answer.entry)
+        if (entry == null) return
+        val c = talk.keptAgain() ?: return
+        scope.launch(disk) { runCatching { store.update(c) } }
     }
 
     /**
@@ -352,7 +366,8 @@ internal class AssistantSession(
                 val answer = asker.send(with.service, with.model, system, turns, with.rich)
                 // Deleted while it waited: the answer goes nowhere.
                 val kind = if (with.rich) Kind.RICH else Kind.PLAIN
-                if (!talk.answered(ticket, Entry(kind, answer, service = with.service.id, model = with.model))) return@launch
+                val reply = Entry(kind, answer, service = with.service.id, model = with.model)
+                if (!talk.answered(ticket, reply)) return@launch
                 taken = true
                 answerTaken = true
                 // The rest runs to its end, the save too: a Stop now does nothing, and closing the session
@@ -362,10 +377,10 @@ internal class AssistantSession(
                     if (!with.rich) {
                         byLine(at, with.service, with.model)
                         items += Item.Written(answer.trim())
-                        items += Item.Answer(Kind.PLAIN, answer.trim(), question, with.service, with.model)
+                        items += Item.Answer(Kind.PLAIN, answer.trim(), question, with.service, with.model, entry = reply)
                     } else if (draw(answer, replay = false, retry = Retry(entry, asked, answer))) {
                         byLine(at, with.service, with.model)
-                        items += Item.Answer(Kind.RICH, answer, question, with.service, with.model)
+                        items += Item.Answer(Kind.RICH, answer, question, with.service, with.model, entry = reply)
                     }
                     if (items.lastOrNull() is Item.Answer) arrived = "Answer from ${with.service.name}"
                     if (with.keep) keep(with, ticket)
@@ -403,10 +418,10 @@ internal class AssistantSession(
 
     private suspend fun keep(with: AskWith, ticket: OpenConversation.Ticket) {
         val c = talk.kept(with.service.id, with.model, System.currentTimeMillis())
-        val saved = withContext(Dispatchers.IO) { runCatching { store.save(c) } }
+        val saved = withContext(disk) { runCatching { store.save(c) } }
         // Deleted while it was being saved: deleted again, after the save.
         if (!talk.isCurrent(ticket)) {
-            withContext(Dispatchers.IO) { runCatching { store.delete(c.id) } }
+            withContext(disk) { runCatching { store.delete(c.id) } }
             return
         }
         // Back on the main thread: what couldn't be kept, or kept whole, is said here, where it still shows whole.

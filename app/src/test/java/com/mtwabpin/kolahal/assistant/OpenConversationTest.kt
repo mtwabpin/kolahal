@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:40]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -156,5 +156,39 @@ class OpenConversationTest {
         assertTrue(talk.ask(q) != null)
         assertEquals(listOf("Earlier question", "Earlier answer", "Draw it"), talk.entries.map { it.text })
         assertFalse("a question waits", talk.takeBack("Draw it"))
+    }
+
+    /**
+     * An answer reported takes its place with the reason, which never goes to the model; kept again, the conversation
+     * keeps its time, service and model, and leaves out a question that waits. A conversation never kept has nothing
+     * to keep again, and an answer no longer in it isn't reported.
+     */
+    @Test
+    fun aReportedAnswerIsKeptInItsPlace() {
+        val talk = OpenConversation()
+        assertTrue(talk.open(earlier()))
+        val answer = talk.entries[1]
+        assertNull("a question isn't an answer", talk.report(talk.entries[0], "Other"))
+        val reported = talk.report(answer, "Offensive or harmful")!!
+        assertEquals("Offensive or harmful", reported.reported)
+        assertEquals(listOf(null, "Offensive or harmful"), talk.entries.map { it.reported })
+        assertEquals("Earlier answer", talk.turns()[1].text)
+        assertNull("already replaced", talk.report(answer, "Other"))
+
+        talk.ask(question())!!
+        val again = talk.keptAgain()!!
+        assertEquals(listOf("100", 100L, 200L, "anthropic", "m"), listOf(again.id, again.started, again.updated, again.service, again.model))
+        assertEquals(listOf("Earlier question", "Earlier answer"), again.entries.map { it.text })
+        assertEquals("Offensive or harmful", again.entries[1].reported)
+
+        val fresh = OpenConversation()
+        val ticket = fresh.ask(question())!!
+        val reply = Entry(Kind.PLAIN, "Answer")
+        assertTrue(fresh.answered(ticket, reply))
+        fresh.finished(ticket)
+        assertTrue(fresh.report(reply, "Other") != null)
+        assertNull("never kept", fresh.keptAgain())
+        fresh.kept("google", "g", 500L)
+        assertEquals(listOf("500", 500L, "google", "g"), fresh.keptAgain()!!.let { listOf(it.id, it.updated, it.service, it.model) })
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:56]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -23,7 +23,8 @@ enum class Kind(val role: Role) {
 /**
  * One entry of a conversation. [notes] go to the model before [text] but the page doesn't show them:
  * what the renderer said about the last answer. An answer has the [service] (its id) and [model] that
- * wrote it; null for a question, and for an answer kept before they were.
+ * wrote it; null for a question, and for an answer kept before they were. [reported]: the reason an
+ * answer was reported for (Report under it), kept with it on the phone; it never goes to the model.
  */
 class Entry(
     val kind: Kind,
@@ -31,14 +32,19 @@ class Entry(
     val notes: String? = null,
     val service: String? = null,
     val model: String? = null,
+    val reported: String? = null,
 ) {
     val turn: Turn get() = Turn(kind.role, listOfNotNull(notes, text).joinToString("\n"))
+
+    /** This entry, reported for [reason]. */
+    fun reportedFor(reason: String) = Entry(kind, text, notes, service, model, reason)
 
     /** The entry as it is kept: one value of its own. */
     fun toJson(): JSONObject = JSONObject().put("kind", kind.name).put("text", text).apply {
         notes?.let { put("notes", it) }
         service?.let { put("service", it) }
         model?.let { put("model", it) }
+        reported?.let { put("reported", it) }
     }
 
     companion object {
@@ -46,7 +52,7 @@ class Entry(
         fun fromJson(o: JSONObject): Entry? {
             val kind = runCatching { Kind.valueOf(o.getString("kind")) }.getOrNull() ?: return null
             fun optional(name: String) = o.optString(name).takeIf { it.isNotEmpty() }
-            return Entry(kind, o.getString("text"), optional("notes"), optional("service"), optional("model"))
+            return Entry(kind, o.getString("text"), optional("notes"), optional("service"), optional("model"), optional("reported"))
         }
     }
 }
@@ -183,6 +189,17 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
         noted
     }
 
+    /**
+     * Keeps [c] again, in place of the one with its id, when that one is still kept: an answer of it was
+     * reported. False, and nothing is written, when it was deleted, so a report doesn't bring it back.
+     */
+    fun update(c: Conversation): Boolean = synchronized(LOCK) {
+        ready()
+        if (index().none { it.id == c.id }) return false
+        save(c)
+        true
+    }
+
     /** Deletes conversation [id]: out of the index first, then every value of it. */
     fun delete(id: String) = synchronized(LOCK) {
         ready()
@@ -316,7 +333,8 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
         /**
          * The sums of [entries]' starts: element n is the sum of the first n entries. Made of each
          * entry's kind, length and hash codes, which a String keeps once worked out, so a save of a
-         * long conversation doesn't read its texts again.
+         * long conversation doesn't read its texts again. A report counts only where there is one, so the
+         * sums kept before reports were stay the same.
          */
         private fun sums(entries: List<Entry>): LongArray {
             val out = LongArray(entries.size + 1)
@@ -326,6 +344,7 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
                 h = h * 1_000_003L + e.text.length
                 h = h * 1_000_003L + e.text.hashCode()
                 h = h * 1_000_003L + (e.notes?.hashCode() ?: -1)
+                e.reported?.let { h = h * 1_000_003L + it.hashCode() }
                 out[i + 1] = h
             }
             return out
@@ -345,7 +364,7 @@ class ConversationStore(private val shelf: Shelf, private val cap: Int = CAP) {
             }
             val mb = "%.1f".format(java.util.Locale.ROOT, bytes / (1024.0 * 1024.0))
             val text = "$what was too large to keep ($mb MB, over the ${KvStore.MAX_VALUE / (1024 * 1024)} MB limit)"
-            return Entry(if (e.kind.role == Role.USER) Kind.QUESTION else Kind.PLAIN, text, service = e.service, model = e.model)
+            return Entry(if (e.kind.role == Role.USER) Kind.QUESTION else Kind.PLAIN, text, service = e.service, model = e.model, reported = e.reported)
         }
     }
 }

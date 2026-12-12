@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:56]
+// LAST_UPDATED: [2026-12-12 Sat 19:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.assistant
 
@@ -323,5 +323,40 @@ class ConversationStoreTest {
         shelf.rows["index"] = """[{"id":"1","title":"Question 1","started":1,"updated":1,"service":"anthropic","model":"claude-sonnet-5-5"},""" +
             """{"id":"2","title":"Hi","started":2,"updated":5,"service":"google","model":"m"}]"""
         return mapOf("1" to one.toJson(), "2" to two)
+    }
+
+    /**
+     * A report is kept with its answer: an update writes the conversation again with it, at the same time, and it
+     * comes back. A conversation deleted isn't brought back by an update. One without reports saved again writes
+     * only its header and the index: an answer that isn't reported doesn't change its sum.
+     */
+    @Test
+    fun aReportIsKeptWithItsAnswer() {
+        val shelf = MapShelf()
+        val store = ConversationStore(shelf)
+        val c = conversation(7)
+        store.save(c)
+        val header = shelf.rows.getValue("h:7")
+        val entries = c.entries.toMutableList()
+        entries[3] = entries[3].reportedFor("Offensive or harmful: rude")
+        assertTrue(store.update(Conversation(c.id, c.started, c.updated, c.service, c.model, entries)))
+        assertFalse("the sum changed with the report", header == shelf.rows["h:7"])
+        val back = store.load("7")!!
+        assertEquals(listOf(null, null, null, "Offensive or harmful: rude"), back.entries.map { it.reported })
+        assertEquals(7L, back.updated)
+        assertEquals("Fine", back.entries[3].turn.text)
+
+        val before = shelf.writes
+        store.save(conversation(8))
+        val written = shelf.writes - before
+        store.delete("8")
+        val after = shelf.writes
+        assertFalse(store.update(conversation(8)))
+        assertEquals("nothing written for one deleted", after, shelf.writes)
+        assertTrue(store.list().none { it.id == "8" })
+        // The same conversation saved again: nothing but its header and the index.
+        val again = shelf.writes
+        store.save(conversation(9)); store.save(conversation(9))
+        assertEquals(written + 2, shelf.writes - again)
     }
 }
