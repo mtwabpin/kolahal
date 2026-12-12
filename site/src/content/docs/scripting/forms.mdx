@@ -25,7 +25,9 @@ Any action that runs the plugin can have a form:
   ([Taps](/scripting/api/#taps));
 - the card's [button](#the-cards-button), at the end of its title row;
 - an entry of a [menu](#menus) on a card, a row or an event;
-- a [button under a log line](/scripting/api/#buttons) (`ctx.actions`): the sheet opens over the log.
+- a [button under a log line](/scripting/api/#buttons) (`ctx.actions`): the sheet opens over the log;
+- a button of a plugin's [page](/scripting/api/#pages), and any of the above on a page: the sheet
+  opens over the page.
 
 A link (`url`) and a switch of a `toggles` card take no form.
 
@@ -165,8 +167,9 @@ Every field has these:
 
 ## event.values
 
-A form's run is a run that a tap starts: `event.name` is `"action"`, `event.label` is the action's
-`label`, `event.widget` is `true` on a card, and `args` holds the action's arguments.
+A form's run is a run that a tap starts: `event.name` is `"action"` (`"page"` on a plugin's
+[page](/scripting/api/#taps-on-a-page)), `event.label` is the action's `label`, `event.widget` is
+`true` on a card, and `args` holds the action's arguments.
 `event.values` holds the values by field name:
 
 ```lua
@@ -207,7 +210,7 @@ if not found then return form.error("No such repository", "repo") end
 2. The plugin runs with the action's `args`, `event.name` `"action"`, `event.label`, and
    `event.values`.
 3. The button shows it is working. When the run ends, the sheet closes, and the card shows the
-   run's `widget.show`.
+   run's `widget.show`, or the page its `page.show`.
 4. If the run calls `form.error(message, field?)`, the sheet stays, with the message under that
    field (or under the title), and your values. Save is on again.
 5. If the run fails, the sheet stays and says "Failed:" with the error's first line. The log has
