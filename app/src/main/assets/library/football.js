@@ -3,7 +3,7 @@
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @connects site.api.espn.com
 // @author Kolahal
-// @version 2.7
+// @version 2.8
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
@@ -35,9 +35,10 @@
 // can follow another team or league: its own options are for that widget only.
 //
 // Its page (a tap on the card, or gui football) shows the league's day: the followed match large,
-// as on the card, and every match of the day in one list, each with its score or its kick-off time
-// at the row's end and how it stands as a chip (67', HT, FT). A tap on a match opens its own page:
-// the match large and its goals with their minutes; Back returns to the day. The day before and
+// as on the card, and the day's other matches in one list, those on now first, then those to come,
+// then those over, each with its score or its kick-off time at the row's end and how it stands as a
+// chip (67', HT, FT). A tap on a match opens its own page: the match large (before kick-off, with
+// its ground) and its goals with their minutes; Back returns to the day. The day before and
 // after are the page's previous and next, and Refresh (or a drag down) fetches the day again; while
 // a match is on, the page counts as old after a minute. The page asks for the scores once, as a
 // typed command does, and each day or match asks for that day's once (scoreboard?dates=). `gui
@@ -53,11 +54,28 @@ const RESULT_HOURS = 2;
 const slot = event && event.instance ? `.${event.instance}` : "";
 const MATCH = "match" + slot;
 
-// The league's scoreboard: today's matchday as ESPN gives it, or the day [day] ("20261211").
+// The league's scoreboard: today's matchday as ESPN gives it, or the day [day] ("20261211"). A
+// failed request is an error whose first line says what failed and the next ones why: no network,
+// an error from ESPN, or a league code ESPN doesn't know, which it answers with a 400 or 404 that
+// names the league.
 async function board(day) {
-  const r = await http.get(day ? `${BOARD}?dates=${day}` : BOARD);
-  if (!r.ok) throw new Error(r.status === 404 || r.status === 400 ? `no league ${league}` : `HTTP ${r.status}`);
+  let r;
+  try {
+    r = await http.get(day ? `${BOARD}?dates=${day}` : BOARD);
+  } catch (e) {
+    throw new Error(`Can't reach ESPN\n${(e && e.message) || e}`);
+  }
+  if ((r.status === 404 || r.status === 400) && /league/i.test(r.body || "")) {
+    throw new Error(`ESPN has no league ${league}\n'plugin set football league <code>' picks another`);
+  }
+  if (!r.ok) throw new Error(`ESPN sent an error\nHTTP ${r.status}`);
   return JSON.parse(r.body);
+}
+
+// A failed request in the log: its first line in the error color, the reason under it.
+function logFailure(e, write) {
+  const [what, ...why] = String((e && e.message) || e).split("\n");
+  return write(fmt.color("bad", what), why.join("\n"));
 }
 
 async function matches() {
@@ -332,8 +350,14 @@ function focus(all, team) {
   return live(all);
 }
 
+// Where a match is played: its ground, as ESPN names it, or "".
+const venue = (e) => {
+  const c = e.competitions && e.competitions[0];
+  return (c && c.venue && c.venue.fullName) || "";
+};
+
 // A match as a versus card on a page, as the widget draws it. Before kick-off, its time is the
-// badge and the scores are "–".
+// badge, the scores are "–" and its ground is the last line.
 function bigCard(e) {
   const d = card(e, state(e) === "in", 0);
   delete d.tap;
@@ -342,6 +366,7 @@ function bigCard(e) {
   if (state(e) === "pre") {
     d.badge = kickoff(e) || "Later";
     d.sides = d.sides.map(({ value, text, ...side }) => ({ ...side, score: "–" }));
+    if (venue(e)) d.caption = venue(e);
   }
   return { ...d, size: "4x2" };
 }
@@ -373,18 +398,29 @@ function matchRow(e, day) {
   return row;
 }
 
-// The page of a day: the match in focus large, and every match of the day in one list. Refresh
-// fetches the day again, every minute while a match is on; previous and next are the days before
-// and after. [day] is the day asked for, or null for ESPN's matchday.
+// The matches in the list's order: those on now, then those to come by kick-off, then those over,
+// each group in ESPN's order otherwise.
+function ordered(all) {
+  const rank = (e) => ({ in: 0, pre: 1, post: 2 }[state(e)] ?? 3);
+  const at = (e) => (state(e) === "pre" ? Date.parse(e.date) || 0 : 0);
+  return all.map((e, i) => [e, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || at(a[0]) - at(b[0]) || a[1] - b[1]).map(([e]) => e);
+}
+
+// The page of a day: the match in focus large, and the day's other matches in one list, those on
+// now first, then those to come, then those over. Refresh fetches the day again, every minute
+// while a match is on; previous and next are the days before and after. [day] is the day asked
+// for, or null for ESPN's matchday.
 function dayPage(data, team, day) {
   const all = data.events || [];
   const shown = day || ((data.day && data.day.date) || "").replace(/-/g, "") || dayOf(new Date());
   const top = all.length ? focus(all, team) : null;
   const cards = [];
   if (top) cards.push({ ...bigCard(top), tap: { args: gameArgs(top, shown), page: "plugin", label: "Show this match" } });
-  const list = { kind: "list", title: "Matches", items: all.slice(0, 60).map((e) => matchRow(e, shown)), empty: "No matches this day" };
-  if (all.length) list.badge = String(all.length);
-  if (all.length > 60) list.footer = `+${all.length - 60} more`;
+  // The match on top is left out of the list under it.
+  const rest = ordered(all.filter((e) => e !== top));
+  const list = { kind: "list", title: top ? "Other matches" : "Matches", items: rest.slice(0, 60).map((e) => matchRow(e, shown)), empty: top ? "No other matches this day" : "No matches this day" };
+  if (rest.length) list.badge = String(rest.length);
+  if (rest.length > 60) list.footer = `+${rest.length - 60} more`;
   cards.push(list);
   const go = (n) => ({ label: fmt.day(noon(shift(shown, n))), args: joined("match", team, shift(shown, n)) });
   return {
@@ -458,7 +494,7 @@ if (/^(match|game)\b/i.test(words)) {
     try {
       data = await board(day);
     } catch (e) {
-      return log(fmt.color("bad", "No football scores"), `${e.message || e}`);
+      return logFailure(e, log);
     }
     const shown = game ? gamePage(data, team, day) : dayPage(data, team, day);
     if (game && !shown) return log(fmt.color("muted", "Match not found"), "football live lists the live ones");
@@ -479,7 +515,7 @@ let all;
 try {
   all = fetched || (await matches());
 } catch (e) {
-  return show(fmt.color("bad", "No football scores"), `${e.message || e}`);
+  return logFailure(e, show);
 }
 
 if (words.toLowerCase() === "live") {

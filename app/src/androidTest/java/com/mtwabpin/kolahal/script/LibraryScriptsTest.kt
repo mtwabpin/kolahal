@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:27]
+// LAST_UPDATED: [2026-12-12 Sat 08:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1131,8 +1131,9 @@ class LibraryScriptsTest {
     }
 
     /**
-     * A day of 30 matches on Football's page: one list of them all, with its count, each row the
-     * teams with the kick-off at its end, and a tap that opens the match's own page.
+     * A day of 30 matches on Football's page: the first large on top, the other 29 in one list with
+     * its count, each row the teams with the kick-off at its end, and a tap that opens the match's own
+     * page.
      */
     @Test
     fun footballDayListsEveryMatch() {
@@ -1146,12 +1147,23 @@ class LibraryScriptsTest {
             before = standIns("""{"events":[$matches]}""") + jsKeepsPage,
         )
         val list = pageCards().single { it["kind"] == "list" }
-        assertEquals(listOf("Matches", "30", null), listOf(list["title"], list["badge"], list["footer"]))
+        assertEquals(listOf("Other matches", "29", null), listOf(list["title"], list["badge"], list["footer"]))
         val rows = list["items"] as List<*>
-        assertEquals(30, rows.size)
+        assertEquals(29, rows.size)
         val first = rows[0] as Map<*, *>
-        assertEquals("A1 v B1", first["title"])
-        assertEquals(mapOf("args" to "game 1 20261108", "page" to "plugin", "label" to "Show this match"), first["tap"])
+        assertEquals("A2 v B2", first["title"])
+        assertEquals(mapOf("args" to "game 2 20261108", "page" to "plugin", "label" to "Show this match"), first["tap"])
+    }
+
+    /** No network, and an error from ESPN: Football says the request failed, and why under it, never that the league is missing. */
+    @Test
+    fun footballSaysARequestFailed() {
+        val offline = "const http = { get: async () => { throw new Error('offline'); } };\n"
+        val down = "const http = { get: async () => ({ ok: false, status: 503, body: '' }) };\n"
+        run("football.js", "match", before = offline)
+        assertEquals(Triple("Can't reach ESPN", "offline", StyledText.ColorRole.BAD), only())
+        run("football.js", "match", before = down)
+        assertEquals(Triple("ESPN sent an error", "HTTP 503", StyledText.ColorRole.BAD), only())
     }
 
     /**
