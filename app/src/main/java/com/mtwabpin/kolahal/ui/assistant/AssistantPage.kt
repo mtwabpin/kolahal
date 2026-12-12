@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 18:40]
+// LAST_UPDATED: [2026-12-12 Sat 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -661,7 +662,13 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.noAutofill().weight(1f).testTag("assistant-key"),
                 )
-                Button(shapes = ButtonDefaults.shapes(), enabled = ok, onClick = { onSave(key) }) { Text("Save") }
+                // As tall as the field beside it, as Ask is beside its field.
+                Button(
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = ok,
+                    onClick = { onSave(key) },
+                    modifier = Modifier.height(TextFieldDefaults.MinHeight),
+                ) { Text("Save") }
             }
         }
     }
