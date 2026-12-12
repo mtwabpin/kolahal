@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:41]
+// LAST_UPDATED: [2026-12-12 Sat 18:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -142,7 +142,7 @@ class AssistantPageTest {
 
     private fun ask(text: String) {
         compose.onNodeWithTag("assistant-ask").performTextInput(text)
-        compose.onNodeWithText("Ask").performClick()
+        compose.onNodeWithTag("assistant-send").performClick()
         // The keyboard away, so the thread has the page's height and the answer shows on it.
         compose.runOnUiThread { focusManager.clearFocus() }
     }
@@ -663,7 +663,7 @@ class AssistantPageTest {
                 compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isEmpty()
             }
             compose.onNodeWithTag("assistant-ask").performTextInput("And then?")
-            compose.onNodeWithText("Ask").performClick()
+            compose.onNodeWithTag("assistant-send").performClick()
             compose.waitFor("not asked") { asker.asked.size == 2 }
             compose.waitForText("Waiting for Claude", ms = 10_000)
             compose.waitFor("the wait isn't in view at the end, with the keyboard up") { waitAtTheEnd() }

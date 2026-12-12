@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:41]
+// LAST_UPDATED: [2026-12-12 Sat 18:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -45,7 +45,10 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -115,6 +118,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
@@ -665,7 +669,9 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
 
 /**
  * The Ask field and its button. Ask needs words in the field and a key for the service ([keyed]); while a
- * question waits ([busy]), the button is Stop. [onFocus] says whether the field has the focus.
+ * question waits ([busy]), the button is Stop. The button is a round icon button as tall as the field's one
+ * line, so the two read as one row; with more lines it stays by the last. [onFocus] says whether the field
+ * has the focus.
  */
 @Composable
 private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (Boolean) -> Unit, onAsk: (String) -> Unit) {
@@ -677,7 +683,7 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
             text = ""
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextField(
             shape = TextFieldDefaults.roundedShape,
             colors = fieldColors(),
@@ -691,8 +697,21 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
         )
         // Ask and Stop cross-fade in one place.
         AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->
-            if (waiting) Button(shapes = ButtonDefaults.shapes(), onClick = onStop, modifier = Modifier.testTag("assistant-stop")) { Text("Stop") }
-            else Button(shapes = ButtonDefaults.shapes(), enabled = ready, onClick = { ask() }, modifier = Modifier.testTag("assistant-send")) { Text("Ask") }
+            val size = Modifier.size(TextFieldDefaults.MinHeight)
+            if (waiting) Labeled("Stop") {
+                FilledTonalIconButton(
+                    shapes = IconButtonDefaults.shapes(),
+                    onClick = onStop,
+                    modifier = size.testTag("assistant-stop"),
+                ) { Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop") }
+            } else Labeled("Ask") {
+                FilledIconButton(
+                    shapes = IconButtonDefaults.shapes(),
+                    enabled = ready,
+                    onClick = { ask() },
+                    modifier = size.testTag("assistant-send"),
+                ) { Icon(painterResource(R.drawable.ic_arrow_up), contentDescription = "Ask") }
+            }
         }
     }
 }
