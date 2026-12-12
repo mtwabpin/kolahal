@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 07:48]
+// LAST_UPDATED: [2026-12-12 Sat 08:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -152,9 +152,9 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * card draws differently on a page asks here, so the widgets page stays as it is:
  * - a list draws every row, a title on up to two lines, and its card is as tall as they need
  *   ([pageListDp]); its rows are items of their own for a screen reader ([rowPress]);
- * - a text is a paragraph of every line, a stat shows every value and an agenda every event
- *   ([pageTextDp], [pageStatDp], [pageAgendaDp]); a list, a text and an agenda lay out large at any
- *   height ([growsOnPage]);
+ * - a text is a paragraph of every line, a stat shows every value, its label under the value, and an
+ *   agenda every event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a list, a text and an agenda
+ *   lay out large at any height ([growsOnPage]);
  * - a chart names its points along the bottom, calls out its highest and lowest, and a finger on it
  *   picks a point ([ChartBody]); dots write each day under its dot where there is room, and a
  *   finger picks one ([DotsBody]);

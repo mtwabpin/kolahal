@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:25]
+// LAST_UPDATED: [2026-12-12 Sat 08:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,6 +84,15 @@ class StatWideTest {
         assertEquals(2, StatWide.rows(listOf(120f, 120f, 120f), 300f))
         // One wider than the card still takes a row of its own.
         assertEquals(2, StatWide.rows(listOf(400f, 50f), 300f))
+    }
+
+    /** On a page there is no column: the label under the value keeps 120 dp of the row, and the smaller values take the rest. */
+    @Test
+    fun onAPageTheLabelUnderTheValueKeepsItsRoom() {
+        val w = Widths(value = 60f, smalls = listOf(80f, 80f, 80f), label = 50f, under = 200f)
+        assertEquals(Split(column = false, between = 2, inColumn = false), StatWide.split(347f, w, label = true, side = false))
+        // A short label needs no more than the value.
+        assertEquals(3, StatWide.split(347f, w.copy(under = 40f), label = true, side = false).between)
     }
 
     /** Under 150 dp there is no column: the values that fit go beside the value, the label under it. */

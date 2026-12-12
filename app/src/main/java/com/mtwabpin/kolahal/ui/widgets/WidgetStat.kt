@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:25]
+// LAST_UPDATED: [2026-12-12 Sat 08:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -55,9 +55,10 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * `stat`: one big value with its label.
  * - Small: the value and the label, centered.
  * - Wide: the value with its change at the start, and a column at the end with the label. The
- *   smaller values go between them in their order, as many as fit, and the next one under the label
- *   ([StatWide]). A box under 150 dp has no room for that column: the label goes under the value,
- *   and a bar takes the label's place. On a plugin's page a stat that would leave a value out is
+ *   smaller values go between them in their order, as many as fit whole, and the next one under the
+ *   label ([StatWide]). A box under 150 dp has no room for that column: the label goes under the
+ *   value, and a bar takes the label's place. On a plugin's page the label is under the value at any
+ *   width, on up to two lines, with the bar under both; a stat that would leave a value out there is
  *   given the large layout's height ([pageStatDp]).
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
  * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line.
@@ -251,15 +252,19 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val side = maxWidth >= STAT_SIDE_FROM
+        // On a page the label is under the value, as a large card has it: the end column is for the widgets page.
+        val side = !onPage && maxWidth >= STAT_SIDE_FROM
         // The target after the value where the card is wide enough, else under the label in the end column.
         val after = target != null && StatTarget.afterValue(maxWidth.value)
         val targetUnder = target != null && side && !after
+        // Without the end column, the target is under the value, before the label; a bar takes the
+        // label's place, but on a page, which has room for both.
+        val under = if (side) null else targetAndLabel(target, label.takeIf { onPage || spec.progress == null })
         // The smaller values in the order given: as many as fit beside the value at their full width,
         // then the next under the label. The value keeps its own width.
         val split = StatWide.split(
             maxWidth.value,
-            statWidths(spec, label, after),
+            statWidths(spec, label, after, under.takeIf { onPage }),
             label != null,
             targetUnder = targetUnder,
             badge = badge != null,
@@ -276,13 +281,13 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                 Column(Modifier.weight(1f)) {
                     // Without the end column, the badge is at the end of the value's line.
                     BadgedLine(badge.takeIf { !split.column }, color) { value(Modifier, after) }
-                    // Without the end column, the target is under the value, before the label.
-                    if (!side) targetAndLabel(target, label.takeIf { spec.progress == null })?.let {
+                    under?.let {
                         Text(
                             it,
                             style = type.bodySmall,
                             color = muted,
-                            maxLines = 1,
+                            // A page gives it two lines ([pageStatDp]).
+                            maxLines = if (onPage) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -375,7 +380,9 @@ private val STAT_SIDE_FROM = StatWide.SIDE_FROM_DP.dp
  *   value, there is no column.
  * - A target under the label ([targetUnder]) takes the next value's place: that value is left out.
  * - A badge sits at the top of the column, so a card with one has the column ([BADGE_DP]).
- * - Narrower ([side] false): no column; as many as fit beside the value, and the label goes under it.
+ * - Narrower ([side] false): no column; as many as fit beside the value, and the label goes under it. On a
+ *   page (no column at any width), the line under the value ([Widths.under]) keeps [UNDER_DP] of it
+ *   beside the smaller values, on two lines.
  */
 internal object StatWide {
     const val SIDE_FROM_DP = 150f
@@ -384,6 +391,9 @@ internal object StatWide {
     /** The room between two rows of smaller values in a large card on a page ([rows]). */
     const val ROW_GAP_DP = 4f
 
+    /** The least room the line under the value keeps beside the smaller values on a page, in dp. */
+    const val UNDER_DP = 120f
+
     /** The room a badge takes at the top of the end column, in dp, when the column has no wider line. */
     const val BADGE_DP = 56f
 
@@ -391,7 +401,8 @@ internal object StatWide {
      * What a wide stat's parts need, in dp: [value], the value's line (the value, its unit, the target
      * after it and the change); [smalls], each smaller value over its label; [lines], each smaller
      * value and its label on one line, as under the end column's label; [label], the label as the
-     * column's heading; [target], the target's words under it.
+     * column's heading; [target], the target's words under it; [under], the line under the value on
+     * a page (the target and the label), on one line.
      */
     data class Widths(
         val value: Float,
@@ -399,6 +410,7 @@ internal object StatWide {
         val lines: List<Float> = smalls,
         val label: Float = 0f,
         val target: Float = 0f,
+        val under: Float = 0f,
     )
 
     /**
@@ -431,7 +443,10 @@ internal object StatWide {
             }
             return n
         }
-        if (!side) return Split(column = false, between = fit(widthDp - w.value), inColumn = false)
+        if (!side) {
+            val block = maxOf(w.value, minOf(w.under, UNDER_DP))
+            return Split(column = false, between = fit(widthDp - block), inColumn = false)
+        }
         if (!label && !targetUnder && !badge && fit(widthDp - w.value) == count) {
             return Split(column = false, between = count, inColumn = false)
         }
@@ -450,17 +465,19 @@ internal object StatWide {
     /**
      * Whether a wide stat whose content is [widthDp] wide leaves out one of [spec]'s smaller values
      * ([split]), its parts [w] wide, with the target and the badge where [StatBody] puts them. [label]
-     * says whether it has a label: its own, or the card's name.
+     * says whether it has a label: its own, or the card's name; [side]: whether it may have the end
+     * column (not on a page).
      */
-    fun leavesOut(spec: WidgetSpec.Stat, w: Widths, widthDp: Float, label: Boolean): Boolean {
+    fun leavesOut(spec: WidgetSpec.Stat, w: Widths, widthDp: Float, label: Boolean, side: Boolean = widthDp >= SIDE_FROM_DP): Boolean {
         val target = spec.target != null
         val after = target && StatTarget.afterValue(widthDp)
         val split = split(
             widthDp,
             w,
             label,
-            targetUnder = target && widthDp >= SIDE_FROM_DP && !after,
-            badge = spec.cardBadge != null
+            targetUnder = target && side && !after,
+            badge = spec.cardBadge != null,
+            side = side
         )
         return split.between + (if (split.inColumn) 1 else 0) < spec.more.size
     }
@@ -488,16 +505,16 @@ internal object StatWide {
  * The widths of a wide stat's parts ([StatWide.Widths]), measured as [StatBody] draws them: the
  * value at its full size with its unit, the target [after] it and the change; each smaller value
  * over its label ([SmallValue]) and on one line ([smallLine]); the [label] as the end column's
- * heading; the target's words under it.
+ * heading; the target's words under it; the line [under] the value on a page.
  */
 @Composable
-internal fun statWidths(spec: WidgetSpec.Stat, label: String?, after: Boolean): StatWide.Widths {
+internal fun statWidths(spec: WidgetSpec.Stat, label: String?, after: Boolean, under: AnnotatedString? = null): StatWide.Widths {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val type = MaterialTheme.typography
     val big = valueStyle(WidgetSizes.Box.WIDE)
     val styled = label?.let { cardText(it) }
-    return remember(spec, styled, after, big, type, density) {
+    return remember(spec, styled, after, under, big, type, density) {
         fun width(text: AnnotatedString, style: TextStyle): Float = with(density) {
             measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toDp().value
         }
@@ -524,6 +541,7 @@ internal fun statWidths(spec: WidgetSpec.Stat, label: String?, after: Boolean): 
             lines = spec.more.map { width(smallLine(it), type.bodySmall) },
             label = styled?.let { width(it, type.labelLargeEmphasized) } ?: 0f,
             target = target?.let { width(StatTarget.words(it), type.bodySmall) } ?: 0f,
+            under = under?.let { width(it, type.bodySmall) } ?: 0f,
         )
     }
 }
@@ -532,7 +550,9 @@ internal fun statWidths(spec: WidgetSpec.Stat, label: String?, after: Boolean): 
  * The height of stat card [spec] on a plugin's page, [widthDp] wide, in dp. A stat keeps every
  * smaller value there:
  * - [sizeDp], its size's height, while the layout that height draws shows them all: a large one,
- *   or a wide one wide enough ([StatWide.leavesOut]).
+ *   or a wide one wide enough ([StatWide.leavesOut]). A wide one has its label under the value, on
+ *   two lines where one is too short, and the bar under both: it is taller than its size where
+ *   they need it, up to the large layout's height.
  * - Else the height of the large layout ([StatBody]), which has them in rows under the value, each
  *   at its full width ([StatWide.rows]): the value, its label and change, a sparkline's room
  *   ([PAGE_SPARK_DP]), the smaller values, the bar and the share past a target, with the card's edges
@@ -548,13 +568,29 @@ internal fun pageStatDp(spec: WidgetSpec.Stat, widthDp: Int, sizeDp: Int): Int {
     val label = name != null
     // A wide card's content is as wide as the card less its 16 dp sides.
     val contentDp = (widthDp - 32).toFloat()
-    val widths = statWidths(spec, name, spec.target != null && StatTarget.afterValue(contentDp))
+    val after = spec.target != null && StatTarget.afterValue(contentDp)
+    // The line under the value: the target where it isn't after the value, and the label.
+    val under = targetAndLabel(spec.target.takeIf { !after }, name)
+    val widths = statWidths(spec, name, after, under)
     val type = MaterialTheme.typography
     val moreDp = linesDp(type.titleSmallEmphasized, type.labelSmall)
     // Each row of smaller values past the first, with the room over it.
     val rowsDp = (StatWide.rows(widths.smalls, contentDp) - 1).coerceAtLeast(0) * (moreDp + StatWide.ROW_GAP_DP.toInt())
     if (box == WidgetSizes.Box.LARGE) return sizeDp + rowsDp
-    if (!StatWide.leavesOut(spec, widths, contentDp, label)) return sizeDp
+    if (!StatWide.leavesOut(spec, widths, contentDp, label, side = false)) {
+        // The value's column is what the smaller values beside it leave; the line under the value takes two lines where that is too short.
+        val between = StatWide.split(contentDp, widths, label, badge = spec.cardBadge != null, side = false).between
+        val beside = widths.smalls.take(between).sumOf { (StatWide.GAP_DP + it).toDouble() }.toFloat()
+        val underLines = when {
+            under == null -> 0
+            widths.under <= contentDp - beside -> 1
+            else -> 2
+        }
+        val wideDp = WIDE_EDGES_DP + linesDp(valueStyle(WidgetSizes.Box.WIDE)) + underLines * linesDp(type.bodySmall) +
+            (if (spec.progress != null) 4 + STAT_BAR_DP else 0) + (if (spec.points.size >= 2) WIDE_SPARK_DP else 0) +
+            pageFootDp(spec.base) + PAGE_SPARE_DP
+        if (wideDp < LARGE_LAYOUT_DP) return maxOf(sizeDp, wideDp)
+    }
     val change = spec.trend != null || spec.delta != null
     val labelDp = if (label || spec.target != null || change) maxOf(linesDp(type.bodyMedium), linesDp(type.titleSmall)) else 0
     val sparkDp = if (spec.points.size >= 2) PAGE_SPARK_DP else 0
@@ -566,6 +602,12 @@ internal fun pageStatDp(spec: WidgetSpec.Stat, widthDp: Int, sizeDp: Int): Int {
 
 /** The room a large stat's sparkline gets on a plugin's page, in dp ([pageStatDp]): about what a 4x2 card leaves it. */
 private const val PAGE_SPARK_DP = 64
+
+/** The least room a wide stat's sparkline keeps on a plugin's page, in dp ([pageStatDp]). */
+private const val WIDE_SPARK_DP = 16
+
+/** What a wide card has over and under its content, in dp: 12 dp each ([CardLayout]). */
+private const val WIDE_EDGES_DP = 24
 
 /** The room a stat's bar takes, in dp ([StatBar]), with some to spare. */
 private const val STAT_BAR_DP = 16

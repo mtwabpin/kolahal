@@ -11,8 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
@@ -24,6 +26,7 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,6 +51,14 @@ class PageStatCardTest {
         delta = "+200K, 30 days",
         trend = "up",
         more = listOf(WidgetSpec.Small("+0", "since yesterday"), WidgetSpec.Small("+100K", "in 7 days")),
+    )
+
+    /** A stat whose smaller values fit beside it on a page: the card keeps its wide layout there. */
+    private val today = WidgetSpec.Stat(
+        WidgetBase(),
+        value = "22m",
+        label = "Today",
+        more = listOf(WidgetSpec.Small("42m", "week average"), WidgetSpec.Small("1h 5m", "a day, by month")),
     )
 
     private var onPage by mutableStateOf(true)
@@ -88,6 +99,8 @@ class PageStatCardTest {
         return layouts.single()
     }
 
+    private fun bounds(text: String): Rect = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
     /**
      * The value whole, and at least at a wide card's full size, on a page and on the widgets page:
      * the smaller values give way. (A page may give it the large layout's bigger size.)
@@ -102,5 +115,18 @@ class PageStatCardTest {
             val size = value.layoutInput.style.fontSize
             assertTrue("the value is drawn smaller: $size (page $page)", size.value >= fullSize.value)
         }
+    }
+
+    /** On a page the label is under the value, at its start, as a large card has it. */
+    @Test
+    fun onAPageTheLabelIsUnderTheValue() {
+        stat = today
+        compose.waitForIdle()
+        val value = bounds("22m")
+        val label = bounds("Today")
+        val card = compose.onNodeWithTag("widget-card", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("the card keeps its wide layout", WidgetSizes.pageHeightDp(WidgetSize.S4X1).toFloat(), card.height / compose.density.density, 1f)
+        assertTrue("the label starts under the value: $label, $value", label.top >= value.bottom - 1f)
+        assertEquals("the label starts where the value does", value.left, label.left, 2f)
     }
 }
