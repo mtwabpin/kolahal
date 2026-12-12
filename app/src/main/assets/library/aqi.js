@@ -3,7 +3,7 @@
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
 // @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.15
+// @version 1.16
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -24,8 +24,9 @@
 //
 // `gui aqi` (or `gui aqi today Delhi`) opens a page: the gauge; on the US and Indian
 // scales the index hour by hour over the last 24 hours as bars in the bands' colors, each named by
-// its hour, worked out from the same hourly readings; and a row per pollutant with its reading now
-// and its own index as a bar in its band's color (on the European scale the readings alone). With
+// its hour, worked out from the same hourly readings, with the 24-hour figure over them; and a row
+// per pollutant with its reading now and its own index as a bar in its band's color (on the
+// European scale the readings alone), with where the numbers come from under them. With
 // the nearest WAQI station, the gauge and the station, its time and WAQI's credit, and a button to
 // the station's page. City picks another city, and Refresh (or a drag down) fetches it again. It
 // asks nothing more than `aqi` does. A typed command writes to the log: `aqi today` writes what
@@ -268,10 +269,14 @@ const name = `${scale.toUpperCase()} AQI`;
 // aqicn.org. Returns false where no page can open.
 function showPage() {
   const aqi = figures[0][1];
-  const cards = [{
+  // The subtitle names the scale, so the gauge has no unit. Its word is the band, and on the US and
+  // Indian scales its title is the hour it covers.
+  const gauge = {
     kind: "progress", size: "4x2", icon: "wind", style: "gauge", value: aqi, max: worst,
-    unit: name, text: String(aqi), label: `${band(aqi)[0]}, ${figures[0][0].toLowerCase()}`, color: band(aqi)[1], zones,
-  }];
+    text: String(aqi), label: band(aqi)[0], color: band(aqi)[1], zones,
+  };
+  if (figures[0][0] === "Last hour") gauge.title = "Last hour";
+  const cards = [gauge];
   if (station) {
     cards.push({ kind: "text", title: "Nearest station", text: notes.join("\n") });
   } else {
@@ -293,8 +298,11 @@ function showPage() {
         points.push(v);
         labels.push(t == null ? "" : fmt.clock(t));
       }
-      const chart = { kind: "chart", style: "bars", points, min: 0, zones, label: "Highest in 24 hours", empty: "Fewer than 2 hours of readings" };
-      if (points.length) chart.value = String(Math.max(...points));
+      // The bars call out their own highest, so the chart's figure is the scale's 24-hour one.
+      const day = figures.find(([n]) => n === "24 hours");
+      const chart = { kind: "chart", style: "bars", points, min: 0, zones, empty: "Fewer than 2 hours of readings" };
+      if (day) Object.assign(chart, { value: String(day[1]), label: "Over 24 hours" });
+      else chart.label = "The last 24 hours";
       if (labels.every(Boolean)) chart.labels = labels;
       else if (points.length >= 2) chart.labels = ["24 h ago", "Now"];
       cards.push(chart);
@@ -315,8 +323,9 @@ function showPage() {
     }
     rows.sort((a, b) => (b.sub ?? -1) - (a.sub ?? -1));
     rows.forEach((r) => delete r.sub);
-    if (rows.length) cards.push({ kind: "list", title: "Pollutants", items: rows });
-    cards.push({ kind: "text", text: notes.join("\n") });
+    // Where the numbers come from is the list's footer.
+    if (rows.length) cards.push({ kind: "list", title: "Pollutants", items: rows, footer: notes.join("\n") });
+    else cards.push({ kind: "text", text: notes.join("\n") });
   }
   const buttons = [{
     label: "City", icon: "location_on", args: "today",
