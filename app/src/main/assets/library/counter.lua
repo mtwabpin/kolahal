@@ -5,7 +5,7 @@
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @widget buttons 2x1
 -- @page month
 -- @option name Water What you count
@@ -30,8 +30,8 @@
 -- the month's page at once.
 --
 -- The page shows a month: a bar for each day's count, in the good color from the target, with the
--- target as a dashed line, and today's count with the average day, the days at the target and the
--- best day (a past month leads with its average day). A swipe or the arrows at the bottom go to the
+-- target as a dashed line, and today's count with the average day and the days at the target (a
+-- past month leads with its average day). A month with nothing counted says so in one line. A swipe or the arrows at the bottom go to the
 -- month before and after. This month's page has Add one, and Undo on a long-press on today's
 -- count. A typed command writes to the log: counter month writes the month's days there.
 --
@@ -170,8 +170,10 @@ local function untilMidnight()
 end
 
 -- The month's page: a bar for each day's count, in the good color from the target, with the target
--- as a dashed line; today's count (a past month's average day) with the average day, the days at
--- the target and the best day. The month before (from the first month with a count) and after (up
+-- as a dashed line; today's count (a past month's average day) with two smaller values: the average
+-- day and the days at the target, with the best day where one of those is missing (the chart calls
+-- out the best day already). A month with nothing counted is one line that says so, with no chart
+-- and no zeros. The month before (from the first month with a count) and after (up
 -- to this month) are the page's previous and next. This month has Add one, and Undo in the menu of
 -- today's count. Returns false where no page can open.
 local function showPage(mo)
@@ -188,9 +190,9 @@ local function showPage(mo)
   local monthName = os.date("%B", mo.first)
   local average = (string.format("%.1f", #points > 0 and total / #points or 0):gsub("%.0$", ""))
   local more = {}
-  if this then more[1] = { value = average, label = "A day" } end
-  if target then more[#more + 1] = { value = atTarget .. " of " .. #points, label = "Days at target" } end
-  more[#more + 1] = { value = counted(best), label = "Best day" }
+  if this then more[1] = { value = average, label = "a day" } end
+  if target then more[#more + 1] = { value = atTarget .. " of " .. #points, label = "at target" } end
+  if #more < 2 then more[#more + 1] = { value = counted(best), label = "best day" } end
   local prevMonth, prevName = shift(mo, -1)
   local nextMonth, nextName = shift(mo, 1)
   local stat = {
@@ -200,18 +202,28 @@ local function showPage(mo)
     more = more,
   }
   if this and count > 0 then stat.menu = { { label = "Undo", args = "undo" } } end
+  local cards = {
+    {
+      kind = "chart", size = "4x4", style = "bars", points = points, min = 0,
+      labels = labels, texts = texts,
+      goal = target and { value = target, label = "Target" } or nil,
+      zones = target and { { from = target, color = "good" } } or nil,
+    },
+    stat,
+  }
+  -- Nothing counted in the month: one line that says so, and on this month's page the button that
+  -- fills it.
+  if total == 0 then
+    local none = unit ~= "" and ("No " .. unit .. " counted") or "Nothing counted"
+    cards = { {
+      kind = "list", items = {},
+      empty = this and (none .. " this month yet. Tap Add one to count one") or (none .. " in " .. monthName),
+    } }
+  end
   return page.show{
     title = name,
-    subtitle = os.date("%B %Y", mo.first) .. ", " .. counted(total),
-    cards = {
-      {
-        kind = "chart", size = "4x4", style = "bars", points = points, min = 0,
-        labels = labels, texts = texts,
-        goal = target and { value = target, label = "Target" } or nil,
-        zones = target and { { from = target, color = "good" } } or nil,
-      },
-      stat,
-    },
+    subtitle = os.date("%B %Y", mo.first) .. (total > 0 and ", " .. counted(total) or ""),
+    cards = cards,
     previous = prevMonth >= firstMonth() and { label = prevName, args = "month " .. prevMonth } or nil,
     ["next"] = nextMonth <= os.date("%Y-%m") and { label = nextName, args = "month " .. nextMonth } or nil,
     refresh = { args = "month " .. string.format("%04d-%02d", mo.y, mo.m) },
