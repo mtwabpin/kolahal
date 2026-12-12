@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 18:48]
+// LAST_UPDATED: [2026-12-12 Sat 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -55,7 +55,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -338,7 +338,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         },
                     )
                     val more by remember(list) { derivedStateOf { list.canScrollForward } }
-                    // Grows in and shrinks away, as Material's floating buttons show and hide.
+                    // Scroll to the end: a small floating button with a down arrow and no label; the name is what
+                    // TalkBack says and the bubble on a long-press. Grows in and shrinks away, as Material's
+                    // floating buttons show and hide.
                     androidx.compose.animation.AnimatedVisibility(
                         visible = more,
                         enter = growIn(),
@@ -346,11 +348,11 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                         label = "scroll to the end",
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     ) {
-                        SmallExtendedFloatingActionButton(
-                            onClick = { scope.launch { toEnd() } },
-                            text = { Text("Scroll to the end") },
-                            icon = { Icon(painterResource(R.drawable.ic_arrow_down), "Scroll to the end") },
-                        )
+                        Labeled("Scroll to the end") {
+                            SmallFloatingActionButton(onClick = { scope.launch { toEnd() } }) {
+                                Icon(painterResource(R.drawable.ic_arrow_down), "Scroll to the end")
+                            }
+                        }
                     }
                 }
                 // Without a key, the key card is the next step: Ask waits for it.
@@ -676,9 +678,9 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
 
 /**
  * The Ask field and its button. Ask needs words in the field and a key for the service ([keyed]); while a
- * question waits ([busy]), the button is Stop. The button is a round icon button as tall as the field's one
- * line, so the two read as one row; with more lines it stays by the last. [onFocus] says whether the field
- * has the focus.
+ * question waits ([busy]), the button is Stop. Ask shows the send icon, Stop a square. The button is a round
+ * icon button as tall as the field's one line, so the two read as one row; with more lines it stays by the
+ * last. [onFocus] says whether the field has the focus.
  */
 @Composable
 private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (Boolean) -> Unit, onAsk: (String) -> Unit) {
@@ -717,7 +719,7 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
                     enabled = ready,
                     onClick = { ask() },
                     modifier = size.testTag("assistant-send"),
-                ) { Icon(painterResource(R.drawable.ic_arrow_up), contentDescription = "Ask") }
+                ) { Icon(painterResource(R.drawable.ic_send), contentDescription = "Ask") }
             }
         }
     }

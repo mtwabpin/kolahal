@@ -24,11 +24,11 @@ Each service bills its own account for what you ask. Kolahal doesn't charge or c
 
 ## Asking
 
-Type in the **Ask** field and tap **Ask**, the arrow beside it. Your question and the answer appear one under the other, as a thread.
+Type in the **Ask** field and tap **Ask**, the send button beside it. Your question and the answer appear one under the other, as a thread.
 Ask a follow-up and the whole conversation goes with it, so you can say "make it shorter" or "and for Saturday?".
 
 A new answer shows from its start, with your question at the top. A conversation you open from the list starts at
-its last question. While the end of the thread is out of view, **Scroll to the end** takes you there.
+its last question. While the end of the thread is out of view, the down arrow at the bottom right (**Scroll to the end**) takes you there.
 
 While an answer is on its way, the page says **Waiting for Claude** (or the service you chose), and **Ask** becomes
 **Stop**, a square. Tap **Stop** to stop waiting: the question is then treated as one that got no answer.
