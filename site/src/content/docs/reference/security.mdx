@@ -44,6 +44,10 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   [sources you add](/scripting/overview/#your-own-plugins-repository). Kolahal doesn't check their plugins, so only add
   repositories you trust. A plugin from one still shows what it uses before you install it, and must match the checksum
   in its list.
+- **Only reviewed plugins update by themselves.** Once a day, plugins you installed from kolahal-scripts and never edited
+  update to the newer version ([automatic updates](/scripting/overview/#automatic-updates)). Each must match the checksum
+  in the list, and anything new it asks for starts off. Plugins from sources you added update only when you ask.
+  `plugins.auto-update off` turns it off.
 - **A plugin never holds your keys.** `secrets.get` gives the plugin a placeholder. The real value goes only to the
   sites that its `@secret` line names, over https. Values are encrypted with a key kept in Android's
   Keystore, and they are not included in backups ([API keys and other secrets](/scripting/overview/#api-keys-and-other-secrets)).

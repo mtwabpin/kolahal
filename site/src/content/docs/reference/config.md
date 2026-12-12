@@ -260,6 +260,14 @@ Settings → Assistant or on the page, and `config` neither shows nor changes th
 | `keyboard.on-home` | bool | `off` | open the on-screen keyboard every time the home screen appears |
 | `keyboard.suggestions` | bool | `off` | keyboard suggestions in the prompt. When off, the prompt is a password-type field: there is no autocorrect, but some keyboards then type only Latin letters |
 
+## Plugins
+
+See [Automatic updates](/scripting/overview/#automatic-updates).
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `plugins.auto-update` | bool | `on` | plugins from kolahal-scripts that you never edited update to new versions by themselves, at most once a day, when the home screen shows. Plugins from sources you added, and edited ones, wait for **Update**. Off: nothing is read or updated until you ask. In the Plugins tab, under the cards |
+
 ## Backups
 
 See [Automatic backups](/guides/backup/#automatic-backups).

@@ -17,7 +17,7 @@ private storage. Android's cloud backup leaves both out.
 
 ## What leaves the device
 
-Kolahal itself makes network requests in exactly six cases:
+Kolahal itself makes network requests in exactly seven cases:
 
 1. **Plugins** that you write or install. They make requests through `http.*` and `rss.*`. If a log line links to an image (`image`),
    the home screen downloads the image when the line appears. If a plugin's [widget](/scripting/api/#widgets) is a picture
@@ -46,9 +46,12 @@ Kolahal itself makes network requests in exactly six cases:
    [source you added](/scripting/overview/#your-own-plugins-repository) (and keeps each for an hour).
    It asks each for the list of its own version first, and for the general list when there is none.
    It also downloads the file of a plugin or shader you look at or install.
-5. **Updates**, in the full build only, and only when you run them. `update` asks GitHub for the
+5. **Plugin updates**: once a day while you use Kolahal, when the home screen shows, Kolahal downloads the list of
+   kolahal-scripts from mtwabpin.github.io, and the file of each plugin it [updates](/scripting/overview/#automatic-updates).
+   Nothing else is read: not the sources you added. The `plugins.auto-update` setting turns it off.
+6. **Kolahal updates**, in the full build only, and only when you run them. `update` asks GitHub for the
    latest release, and `update install` downloads its APK from GitHub. Nothing checks in the background.
-6. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to
+7. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to
    the service you chose, with your own API key ([the Assistant](#the-assistant)).
 
 Commands like `search`, `yt`, `wiki`, `maps`, `play` and `url` don't make requests themselves. They

@@ -370,6 +370,7 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
   an event to simulate, as in the [editor](/scripting/editor/).
 - **Add plugin** creates a new plugin. It can also add one from the library, from
   [the plugins people share](#getting-plugins-from-others), or from a file.
+- Under the cards, **Settings** has **Update plugins automatically** ([automatic updates](#automatic-updates)).
 
 The plugin's **return value** is printed into the log. Tables and objects are printed as JSON.
 The first line of a run ends with the plugin's name, unless the line is right under the command
@@ -952,6 +953,8 @@ chip and the search show.
 
 Updates:
 
+- Plugins from kolahal-scripts that you never edited update by themselves, once a day
+  ([automatic updates](#automatic-updates)). The rest wait for you, as below.
 - When Get more plugins (or `plugin get`) finds a newer version of a shared plugin, its card in the
   plugin manager shows **New version · Update**. The plugin's sheet has an **Update to …** button.
   Both use the list from the last time Get more plugins read it, so nothing is downloaded until
@@ -986,6 +989,24 @@ log, next to the code that makes it. `template-screen` opens a full-screen scree
 with `tty.screen`, and the library's `tty-…` plugins, such as `tty-matrix`, draw Kolahal's own
 screens as longer examples. Install one and [rename it](#renaming-a-plugin) to make it yours.
 See [Templates](/scripting/library/#templates).
+
+### Automatic updates
+
+Plugins you installed from kolahal-scripts, and never edited, update by themselves:
+
+- At most once a day, when the home screen shows. Nothing runs in the background. A check that
+  fails, with no network for example, says nothing and is tried again later.
+- Only to a version that works with your Kolahal. Plugins from a
+  [source you added](#your-own-plugins-repository), and copies you edited, wait until you tap
+  **Update** or run `plugin get <name>`.
+- Each update works as **Update** does: the file must match the list, anything new it asks for
+  starts switched off with a line to allow it, and a change to its `@connects`, `@service`, `@terms`
+  or `@content` lines switches it off until you read [About this service](#about-this-service) again.
+- One line in the log names what was updated, for example "Plugins updated: Daily mood 2.6, Live
+  chess 3.0". It has no **Undo**.
+
+To turn it off, switch off **Update plugins automatically** under the cards in the Plugins tab, or
+run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask.
 
 <span id="your-own-scripts-repository"></span>
 
