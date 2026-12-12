@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:06]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -440,7 +440,7 @@ private fun HomePager(
 ) {
     val version by vm.config.version.collectAsStateWithLifecycle()
     val widgetsOn = androidx.compose.runtime.remember(version) { vm.config[Keys.WIDGETS_SHOW] }
-    // The Assistant's page (`assistant.page`, full build only), placed by the page order (`home.pages`).
+    // The Assistant's page (`assistant.page`, BuildConfig.ASSISTANT), placed by the page order (`home.pages`).
     val assistant = androidx.compose.runtime.remember(version) { BuildConfig.ASSISTANT && vm.config[Keys.ASSISTANT_PAGE] }
     if (!widgetsOn && !assistant) {
         terminal()

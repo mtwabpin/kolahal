@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-09 Wed 17:37]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
@@ -14,6 +16,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** The Settings pages and the look settings that show home through them. */
 class SettingsCatalogTest {
@@ -125,7 +128,32 @@ class SettingsCatalogTest {
         assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
     }
 
-    /** The full build has a page for the Assistant with all its settings, each with a title; search finds them by service. */
+    /**
+     * The Assistant is in both builds since 0.5.40, the Play build too, behind the switch that could take it out again:
+     * every build type sets ASSISTANT on, so its settings page and keys are there, and the Play build's check
+     * (tools/check-play-build.sh) no longer fails on its services' addresses.
+     */
+    @Test
+    fun thePlayBuildHasTheAssistant() {
+        // The app's own folder: the repository's root has a build file of the same name.
+        val app = sourceFile("src/main").absoluteFile.parentFile.parentFile
+        val gradle = File(app, "build.gradle.kts").readText()
+        fun switch(on: Boolean) = """buildConfigField("boolean", "ASSISTANT", "$on")"""
+        assertTrue(switch(true) in gradle.substringAfter("defaultConfig {").substringBefore("signingConfigs {"))
+        val play = gradle.substringAfter("""create("play") {""").substringBefore("\n        }\n")
+        assertTrue("the Play build has the Assistant", switch(true) in play)
+        assertFalse("no build type leaves it out", switch(false) in gradle)
+        assertTrue(BuildConfig.ASSISTANT)
+        assertTrue(allCategories().any { it.id == ASSISTANT_CATEGORY })
+        assertTrue(Keys.ASSISTANT_PAGE in Keys.ALL)
+
+        val check = File(app.parentFile, "tools/check-play-build.sh").readText()
+        for (host in listOf("api.anthropic.com", "generativelanguage.googleapis.com", "api.openai.com", "a2ui")) {
+            assertFalse("the Play build's check fails on $host", host in check)
+        }
+    }
+
+    /** Both builds have a page for the Assistant with all its settings, each with a title; search finds them by service. */
     @Test
     fun theAssistantHasItsPage() {
         val page = allCategories().single { it.id == ASSISTANT_CATEGORY }

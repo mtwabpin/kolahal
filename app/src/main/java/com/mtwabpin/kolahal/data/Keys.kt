@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1410,8 +1410,8 @@ private val GESTURE_ACTIONS =
 
 /**
  * The Assistant's settings, as [Keys.ASSISTANT_PAGE] and the others name them. Its services and their
- * models come from Services.ALL. Read only behind BuildConfig.ASSISTANT (or through those getters): the
- * Play build never builds this object, and R8 drops it with the services and A2UI.
+ * models come from Services.ALL. Read only behind BuildConfig.ASSISTANT (or through those getters):
+ * a build without the Assistant never builds this object, and R8 drops it with the services and A2UI.
  */
 internal object AssistantConfig {
     val PAGE = ConfigKey.Bool(

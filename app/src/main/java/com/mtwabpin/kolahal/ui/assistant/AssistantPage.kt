@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 18:56]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -152,7 +152,7 @@ internal fun sentLine(service: Service) =
 internal fun choiceLabel(service: Service, model: String) = "${service.name} · ${service.modelName(model)}"
 
 /**
- * The Assistant's page (`assistant.page`, full build only): a thread of questions and answers with the
+ * The Assistant's page (`assistant.page`): a thread of questions and answers with the
  * service and model of `assistant.service` and `assistant.model`, drawn as A2UI (`assistant.rich`) or
  * written as text. A button in the title row names the service and model and opens their picker (TitleRow).
  * [asker] sends the questions: tests give a fake one. [onSettings] opens Settings → Assistant. [mail]

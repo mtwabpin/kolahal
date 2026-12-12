@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,7 +34,7 @@ internal data class PageMark(val kind: PageKind, val current: Boolean)
 /**
  * The marks for home's pages in [order], the one at [place] (from 0, the pager's place) current: one per
  * page home shows, in home's order from the start edge, as the pager lays them out. Pure, so it can be unit
- * tested. The Assistant is only ever a [HomeEntry.Assistant] in [order], never there in the Play build.
+ * tested. The Assistant is only ever a [HomeEntry.Assistant] in [order], never there in a build without BuildConfig.ASSISTANT.
  */
 internal fun pageMarks(order: HomeOrder, place: Int): List<PageMark> = order.entries.mapIndexed { i, entry ->
     PageMark(

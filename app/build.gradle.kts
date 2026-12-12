@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:05]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 import java.util.Properties
 
@@ -56,7 +56,7 @@ android {
         buildConfigField("boolean", "CONTACTS", "true")
         buildConfigField("boolean", "SELF_UPDATE", "true")
         buildConfigField("boolean", "SHADER_OVER_APPS", "true")
-        // The Assistant (`assistant.page`, its settings page, its keys): full build only.
+        // The Assistant (`assistant.page`, its settings page, its keys): in both builds, see ASSISTANT under play.
         buildConfigField("boolean", "ASSISTANT", "true")
         // The debug and fast builds: the developer's checks (Singleton, SharedSettings) and the Assistant's
         // hand-written answers (a question starting with `[`).
@@ -135,7 +135,12 @@ android {
             buildConfigField("boolean", "CALL_LOG", "false")
             buildConfigField("boolean", "CONTACTS", "false")
             buildConfigField("boolean", "SELF_UPDATE", "false")
-            buildConfigField("boolean", "ASSISTANT", "false")
+            // The Assistant is in the Play build too, since 0.5.40: the user's own API key, sent only to the service
+            // chosen, and Report under each answer, kept in the app, as Play's AI-Generated Content policy asks
+            // (docs/release/google-play.org). The switch stays so it can be taken out again if Google refuses it:
+            // set this to "false". Nothing else: every place that reads the switch hides the page, its settings
+            // and its keys, and R8 drops its code and A2UI's.
+            buildConfigField("boolean", "ASSISTANT", "true")
             // A one-off shader over other apps (SYSTEM_ALERT_WINDOW) is in the Play build too. The switch
             // stays so it can be taken out again if Google refuses it: set this to "false" and add to
             // src/play/AndroidManifest.xml <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"
@@ -200,7 +205,7 @@ dependencies {
     runtimeOnly(variantOf(libs.luajava.android) { classifier("lua54"); artifactType("aar") })
     implementation(libs.quickjs)
 
-    // The Assistant draws rich answers with A2UI: full build only (BuildConfig.ASSISTANT); R8 drops it from Play.
+    // The Assistant draws rich answers with A2UI (BuildConfig.ASSISTANT): R8 drops it from a build without the Assistant.
     implementation(libs.androidx.a2ui.compose.ui)
     implementation(libs.androidx.material3.a2ui)
 

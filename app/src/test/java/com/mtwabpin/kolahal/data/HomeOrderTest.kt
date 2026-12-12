@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-12 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -123,7 +123,7 @@ class HomeOrderTest {
 
     @Test
     fun pagesTurnedOffLeaveTheOrder() {
-        // widgets.show off, and the Assistant off (or a Play build): only what is on stays.
+        // widgets.show off, and the Assistant off (or a build without it): only what is on stays.
         assertEquals(listOf("assistant", "log"), of("widgets,assistant,log", three, widgets = false, assistant = true).ids)
         assertEquals(listOf("widgets", "log"), of("widgets,assistant,log", one).ids)
         assertEquals(listOf("log"), of("widgets,assistant,log", three, widgets = false).ids)
