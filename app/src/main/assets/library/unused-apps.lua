@@ -3,7 +3,7 @@
 -- @icon apps
 -- @desc The apps you haven't opened for a month, to tidy up: a widget. Its page lists every one
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @widget list 4x2
 -- @page list
 -- @uses usage
@@ -49,7 +49,8 @@ local function size(bytes)
   return string.format("%d MB", math.floor(bytes / 1e6))
 end
 
-local function since(a) return a.days and (math.floor(a.days) .. " days") or "no use recorded" end
+-- The days since the app was opened, or "Never used" for one Android has no use recorded for.
+local function since(a) return a.days and (math.floor(a.days) .. " days") or "Never used" end
 
 -- A row for each app, on the card and the page alike: its icon and name, its size under it, and
 -- the days since it was opened at its end.

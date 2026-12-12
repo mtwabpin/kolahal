@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:21]
+// LAST_UPDATED: [2026-12-12 Sat 08:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -395,7 +395,7 @@ class LibraryWidgetsTest {
                         "detail" to "96 MB",
                         "trailing" to "112 days"
                     ),
-                    luaTable("title" to "Old Game", "app" to "com.example.oldgame", "trailing" to "no use recorded"),
+                    luaTable("title" to "Old Game", "app" to "com.example.oldgame", "trailing" to "Never used"),
                 ),
             ),
         ) as WidgetSpec.Rows
@@ -406,7 +406,7 @@ class LibraryWidgetsTest {
                     detail = "96 MB",
                     trailing = "112 days",
                     app = "com.example.rail"
-                ), WidgetSpec.Row("Old Game", trailing = "no use recorded", app = "com.example.oldgame")
+                ), WidgetSpec.Row("Old Game", trailing = "Never used", app = "com.example.oldgame")
             ), spec.items
         )
         assertEquals(WidgetTap(args = "list", label = "Show the list", toPage = true), spec.base.tap)
