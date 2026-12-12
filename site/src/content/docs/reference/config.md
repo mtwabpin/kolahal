@@ -234,7 +234,7 @@ See [Widgets](/guides/widgets/).
 
 ## Assistant
 
-In the full build only. See [Assistant](/guides/assistant/). The API keys aren't settings: you enter them in
+See [Assistant](/guides/assistant/). The API keys aren't settings: you enter them in
 Settings → Assistant or on the page, and `config` neither shows nor changes them.
 
 | Key | Type | Default | Description |

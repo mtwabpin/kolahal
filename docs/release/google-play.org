@@ -104,6 +104,47 @@ Policy pages (opened 22 October 2026):
 [[https://support.google.com/googleplay/android-developer/answer/16558241][sensitive permissions]],
 [[https://support.google.com/googleplay/android-developer/answer/9888379][Device and Network Abuse]].
 
+* The Assistant on Play
+
+The Assistant is in the Play build since 0.5.40: the maintainer chose (12 December 2026) to add it once Play had
+approved production (card 105). Until then the Play build left it out, and =tools/check-play-build.sh= failed on
+its services' hosts, their models or A2UI in the APK; that check is gone. =ASSISTANT= in the =play= build type
+of =app/build.gradle.kts= is the switch: ="false"= takes the page, its settings and its keys out again, and R8
+its code and A2UI's (bring the check back from the script's history with it).
+
+What it is, for a reviewer: a page beside home, off until the user turns it on (Settings → Assistant, =Show the
+Assistant page=), where they ask Claude, Gemini or ChatGPT with their own API key. Each question goes from the
+phone straight to the service chosen, over https, and nowhere else; Kolahal has no server and gets nothing. The
+answers are text, or A2UI cards drawn from text: Kolahal makes no pictures, video or sound, and an answer can't
+load any, run a command or open a link.
+
+Play's [[https://support.google.com/googleplay/android-developer/answer/13985936][AI-Generated Content]] policy asks
+an app that generates content with AI to let users report or flag offensive content to the developer without
+leaving the app. Under each answer, *Report* (the flag) opens a dialog in the app: a reason (Offensive or harmful,
+Wrong or misleading, Other) and an optional note. *Report* marks the answer *Reported* and keeps the reason and
+note with it in the conversation, on the phone, so it still says so when the conversation is opened again. That
+is the whole report: nothing leaves the app. A switch in the same dialog, off at first, *Email it to the developer
+too*, opens a draft in the mail app with the question, the answer, the service and model and the app version,
+which the user reads and sends, as crash reports go. Kolahal has no server to receive a report: the email is how
+one reaches the developer.
+
+Play Console: nothing new. The content rating already declares online content, AI included (3 December 2026);
+there is no AI form; Data safety stays "no data collected": the user's own key, and their questions straight to
+the service they chose, nothing to the developer.
+
+** Testing the answers
+
+Kolahal leaves the services' own safety systems as they are. It sends no safety settings, so Gemini's defaults
+apply; Claude and ChatGPT answer under their providers' usage policies and safety training. Kolahal's own
+instructions to the model only shape the answer (plain text or A2UI, short, for a phone); they never loosen
+anything, and the user's custom instructions go after them.
+
+What was tried: the device tests (=AssistantPageTest=, with a fake service) cover the thread, rich and plain
+answers, answers that can't be drawn, and Report: kept in the app with no draft, Reported again after the
+conversation is opened from the history, and a draft only with the email switch on. By hand, on the phone, with
+each service: <the maintainer fills this in: what was asked, the model, and what came back, for example a refusal
+of a harmful request>.
+
 * The accessibility declaration
 
 The screen lock is an accessibility service (=gesture/LockService.kt=): Android lets an app lock the
@@ -243,6 +284,12 @@ scripts, at the same lengths. That evening both went into Play Console and were 
 still held an older text (the opening from before 5 December, five widgets pages, 39 ready-made
 scripts, 45 shaders), so those changes went in with them.
 The graphics and screenshots were not changed then.
+On 12 December 2026, for 0.5.40, the Assistant came into the Play build ([[*The Assistant on Play][The Assistant on Play]]): a line went
+in under LITTLE TOOLS BUILT IN, "An optional AI assistant with your own API key; report any answer in the app",
+without the services' names, which are other companies' products. To stay at 3995, four lines lost a few words:
+the long-press menu's "open", "the plugin and shader" before editors, the widget looks (Bold, Shape or Poster) and
+the seven terminal screens among the ready-made plugins. Play Console has the text as it was until this one is
+pasted again, with the release that brings the Assistant.
 
 App name (30 characters at most; this is 27):
 
@@ -273,11 +320,11 @@ Kolahal is a touch optimized terminal style launcher. Turn on the edge selector 
 
 BY TOUCH
 • Turn on the app selector on the screen's edge: slide your thumb through all your apps and lift to open one.
-• Tap a line of the log for its main action; long-press for copy, share, open, run again and more.
+• Tap a line of the log for its main action; long-press for copy, share, run again and more.
 • Swipe a line right to copy it, left to delete it.
 • Gestures that run any command: a double-tap, a swipe up on the prompt, a swipe down on the header if shown.
 • Up to ten widgets pages a swipe away, and a touch key bar while you type.
-• Notes, to-dos, usage and the plugin and shader editors open in their own windows, for Recents and split screen.
+• Notes, to-dos, usage and the editors open in their own windows, for Recents and split screen.
 • Double-tap to lock the screen, with an optional accessibility service that only locks it.
 
 BY TYPING
@@ -297,17 +344,18 @@ LITTLE TOOLS BUILT IN
 • Reminders, timers, alarms and your calendar's agenda
 • Torch, volume, ring mode, Do Not Disturb, brightness and rotation from the prompt
 • An RSS and Atom reader with unread counts and OPML import and export
+• An optional AI assistant with your own API key; report any answer in the app
 
 WIDGETS
 • Kolahal's own widgets for to-dos, shortcuts, your agenda, notes and what's playing, and other apps' widgets.
 • Plugins fill widgets too: weather, a countdown, a habit streak and more.
-• Each widget has its size, color and look, such as Bold, Shape or Poster.
+• Each widget has its size, color and look.
 
 PLUGINS IN LUA OR JAVASCRIPT
 • Run a plugin on a timer, at set times, or on an unlock, plugging in and more.
 • Make a plugin into a command of your own that takes arguments.
 • Pin a status line at the top, post a notification, fetch from the web.
-• Start from 38 ready-made plugins, such as weather, live scores and seven terminal screens, in an editor with completion.
+• Start from 38 ready-made plugins, such as weather and live scores, in an editor with completion.
 • Each plugin has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT

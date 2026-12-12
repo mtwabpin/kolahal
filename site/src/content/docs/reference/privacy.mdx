@@ -48,7 +48,7 @@ Kolahal itself makes network requests in exactly six cases:
    It also downloads the file of a plugin or shader you look at or install.
 5. **Updates**, in the full build only, and only when you run them. `update` asks GitHub for the
    latest release, and `update install` downloads its APK from GitHub. Nothing checks in the background.
-6. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to
+6. **The [Assistant](/guides/assistant/)**, in both builds, and only when you ask it something: a request to
    the service you chose, with your own API key ([the Assistant](#the-assistant)).
 
 Commands like `search`, `yt`, `wiki`, `maps`, `play` and `url` don't make requests themselves. They
@@ -58,7 +58,7 @@ Plain `http://` is allowed, because many feeds are still served without TLS.
 
 ## The Assistant
 
-The [Assistant](/guides/assistant/) is in the full build only, and off until you turn it on. When you ask it something:
+The [Assistant](/guides/assistant/) is in both builds, and off until you turn it on. When you ask it something:
 
 - **What is sent:** your question, the conversation so far (your questions, the answers, and the buttons you tapped
   in an answer), your custom instructions, and the instructions Kolahal gives the model about the answer's form.
@@ -80,6 +80,9 @@ The [Assistant](/guides/assistant/) is in the full build only, and off until you
   in Kolahal's backup file or in Android's cloud backup. **Delete all conversations** removes them.
 - **What an answer can do:** nothing on the phone. It can't run a command, open a link or an app, or load a picture,
   a video or a sound. A button in an answer only sends your tap back to the model.
+- **Reporting an answer:** **Report** under an answer marks it **Reported** and keeps the reason and your note with
+  it in the conversation, on the phone. Nothing is sent. Only if you turn on **Email it to the developer too** does
+  your mail app open a draft, which you read and send yourself.
 
 ## Crash reports
 

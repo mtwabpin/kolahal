@@ -4,7 +4,8 @@ description: A page beside home where you chat with Claude, Gemini or ChatGPT, w
 ---
 
 The Assistant is a page beside the terminal where you ask Claude, Gemini or ChatGPT a question and read the answer.
-It uses your own API key from the service you choose, and it's in the full build only.
+It uses your own API key from the service you choose, and it's in both builds: the one on Google Play and the full
+build on GitHub. It's off until you turn it on.
 
 ## Turning it on
 
@@ -85,9 +86,12 @@ What an answer can do is limited:
 ## Reporting an answer
 
 If an answer is offensive, harmful or wrong, tap **Report** (the flag) under it. Pick a reason, add a note if you
-like, and tap **Report**. Your mail app opens a draft to the developer with the reason and note, the question, the
-answer, the service and model, and the app version. Your API key and other conversations are never included. You
-read the draft and send it yourself. The answer then says **Reported**.
+like, and tap **Report**. The answer then says **Reported**, and the report stays with it in the conversation, so it
+still says so when you open the conversation again. You don't leave the app, and nothing leaves the phone.
+
+To tell the developer too, turn on **Email it to the developer too** before you tap **Report**. Your mail app then
+opens a draft with the reason and note, the question, the answer, the service and model, and the app version. Your
+API key and other conversations are never included. You read the draft and send it yourself.
 
 ## History
 
