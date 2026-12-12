@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -756,4 +757,29 @@ private fun DrawScope.drawGoal(y: Float?, width: Float, floor: Float, quiet: Col
     val half = 0.75.dp.toPx()
     val at = y.coerceIn(half, (floor - half).coerceAtLeast(half))
     drawLine(quiet, Offset(0f, at), Offset(width, at), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+}
+
+/**
+ * The height of chart card [spec] on a plugin's page, in dp: its size's, [sizeDp], and at a larger
+ * font as much more as its lines of words grow there ([fontGrowthDp]): the value, the label's line,
+ * the names under the plot and the callouts over it. So its plot keeps the room it has at the usual
+ * font size. A card lower than a large one keeps its size.
+ */
+@Composable
+internal fun pageChartDp(spec: WidgetSpec.Chart, sizeDp: Int): Int {
+    if (sizeDp < LARGE_LAYOUT_DP) return sizeDp
+    val type = MaterialTheme.typography
+    val value = if (spec.value != null) listOf(valueStyle(WidgetSizes.Box.LARGE)) else emptyList()
+    val marks = if (spec.style != "dots") listOf(type.labelSmall) else emptyList()
+    return sizeDp + fontGrowthDp(value + listOf(type.bodyMedium, type.labelSmall) + marks)
+}
+
+/**
+ * How much taller lines of [styles] are at the phone's font size than at the usual one, in whole dp:
+ * 0 at the usual size ([linesDp]).
+ */
+@Composable
+internal fun fontGrowthDp(styles: List<TextStyle>): Int {
+    val usual = styles.sumOf { s -> (if (s.lineHeight.isSp) s.lineHeight.value else s.fontSize.value * 1.25f).toDouble() }
+    return (linesDp(*styles.toTypedArray()) - kotlin.math.ceil(usual).toInt()).coerceAtLeast(0)
 }

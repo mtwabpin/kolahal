@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,7 +61,7 @@ class PageTableCardTest {
                     Box(Modifier.width(328.dp)) {
                         WidgetCard(
                             title = "The last 30 days",
-                            height = pageTableDp(spec, named = true).dp,
+                            height = pageTableDp(spec, named = true, widthDp = 328).dp,
                             spec = spec,
                             note = null,
                             description = WidgetWords.description("The last 30 days", spec, 0L, ZoneId.systemDefault()),
@@ -108,6 +108,28 @@ class PageTableCardTest {
             )
         )
         assertEquals(0f, scrolls())
+    }
+
+    /** A long cell in a cut column takes a second line before it ends in "…": its row is taller, and the card holds it. */
+    @Test
+    fun aLongCellTakesASecondLine() {
+        show(
+            WidgetSpec.Table(
+                WidgetBase(title = "Scores"),
+                rows = listOf(
+                    listOf("Team", "Score"),
+                    listOf("Perth Scorchers, the home side tonight", "186/6 (20/20 ov)"),
+                ),
+                header = true,
+            )
+        )
+        val card = compose.onNodeWithTag("widget-card", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val rows = compose.onNodeWithTag(PAGE_TABLE_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        // The header (28 dp and its line) and a row of two lines: more than a row of one (32 dp).
+        assertTrue("the row takes two lines: ${rows.height / density} dp", rows.height / density > 70f)
+        assertTrue("the rows end inside the card: $rows in $card", rows.bottom <= card.bottom)
+        assertTrue("little room under the rows", (card.bottom - rows.bottom) / density <= 24f)
     }
 
     /** A table too wide even with its columns cut scrolls sideways inside its card. */

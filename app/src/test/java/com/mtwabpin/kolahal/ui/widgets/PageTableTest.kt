@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -39,6 +39,14 @@ class PageTableTest {
         assertEquals(listOf(120, 120, 40), tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56))
         val widths = tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56)
         assertEquals(300, widths.sum() + 10 * 2)
+    }
+
+    /** A cut column keeps its longest word whole: its cells wrap between words, and a table that can't do that scrolls. */
+    @Test
+    fun aCutColumnKeepsItsLongestWord() {
+        assertEquals(listOf(150, 120, 40), tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56, words = listOf(150, 90, 40)))
+        // A word wider than the column would be is the column's width; one narrower changes nothing.
+        assertEquals(listOf(120, 120, 40), tableColumns(listOf(400, 300, 40), room = 300, gap = 10, least = 56, words = listOf(60, 60, 40)))
     }
 
     /** No column is cut below the least width: a table still too wide is wider than the card, and scrolls. */

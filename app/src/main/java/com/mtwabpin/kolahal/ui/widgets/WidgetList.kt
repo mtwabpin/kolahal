@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -743,6 +743,8 @@ private val RANGE_ROW_PAD = 8.dp
  * - A checkbox takes 34 dp from a row's start, and stays. An icon takes 28 dp more, a color's
  *   dot 18 and a [picture] its side and 10: those give way to the bars.
  * - Less room at the ends ([RANGE_ROW_PAD]) comes before the icons give way.
+ * - On a plugin's page ([LocalOnPage]) the icons never give way: a list with no room for both has
+ *   no bars.
  * - Without bars, the rows keep [ROW_PAD].
  */
 @Composable
@@ -779,7 +781,10 @@ private fun listBars(
             mark = rows.maxOf { start(it) + mark(it) } - bare)
     }
     fit(ROW_PAD)?.takeIf { it.marks }?.let { return it to ROW_PAD }
-    fit(RANGE_ROW_PAD)?.let { return it to RANGE_ROW_PAD }
+    // On a plugin's page the rows keep their icons and pictures (an app's icon says which app a row is):
+    // the bars give way to them there.
+    val page = LocalOnPage.current
+    fit(RANGE_ROW_PAD)?.takeIf { it.marks || !page }?.let { return it to RANGE_ROW_PAD }
     return null to ROW_PAD
 }
 

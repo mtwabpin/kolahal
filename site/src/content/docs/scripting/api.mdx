@@ -4016,6 +4016,9 @@ with these differences:
 - An `image` with `fit = "fit"` is as tall as its picture's shape needs, up to three times its
   width: a strip is low and a tall comic is tall. Until the picture has loaded, the card is its
   `size`'s height.
+- At a larger font a `chart` is taller by as much as its lines of words grow, so its plot keeps its
+  room. A `list`'s rows keep their icons and pictures: where the rows have no room for both, the
+  `range` bars give way, not the icons as on the widgets page.
 - A tap on a card, a row, or a button or a switch inside a card runs the plugin
   ([taps on a page](#taps-on-a-page)). A card without a `tap` does nothing when tapped, where on
   the widgets page it refreshes: the page's `refresh` does that.
@@ -4038,8 +4041,9 @@ the log.
 
 - A table takes no `size`: its card is as tall as its rows. It has no taps; rows that do
   something are a `list`.
-- A cell too long for its column ends in "…" before the table grows wider than the page. A
-  table that is still too wide scrolls sideways inside its card.
+- A cell too long for its column takes a second line, between words, and then ends in "…", before
+  the table grows wider than the page. A column is never narrower than its longest word: a table
+  that is still too wide scrolls sideways inside its card.
 - TalkBack says each row with its columns' names: "Habit Floss, Streak 4 days".
 - `widget.show` refuses a table: it needs a page's width.
 
