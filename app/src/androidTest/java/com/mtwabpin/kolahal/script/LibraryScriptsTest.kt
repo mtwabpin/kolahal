@@ -22,6 +22,7 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -859,6 +860,20 @@ class LibraryScriptsTest {
         val cards = pageCards()
         assertEquals(listOf("list"), cards.map { it["kind"] })
         assertEquals("Not enough readings yet: one comes each 30 minutes", cards[0]["footer"])
+    }
+
+    /**
+     * Headlines' page with an item whose date Kolahal can't read as a time, "Thursday, 10 December":
+     * the plugin reads the day itself and puts it at the row's end, as an age is, not under the title.
+     */
+    @Test
+    fun headlinesDateWithoutAYearIsTheRowsDay() {
+        val feed = "const rss = { parse: () => ({ title: 'News', items: [{ title: 'A story', date: 'Thursday, 10 December', time: null }] }) };\n"
+        run("headlines.js", "items", event = mapOf("name" to "action"), before = standIns("<rss/>") + feed + jsKeepsPage)
+        val row = (pageCards().single { it["kind"] == "list" }["items"] as List<*>).single() as Map<*, *>
+        assertNull(row["detail"])
+        // Its day, "Thu 10 Dec", or how long ago it was where the engine reads the date itself.
+        assertNotNull(row["trailing"])
     }
 
     /**

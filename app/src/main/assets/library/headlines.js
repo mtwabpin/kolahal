@@ -3,7 +3,7 @@
 // @desc The newest items of one feed, set by its url option: a widget, and a page of all its items with pictures
 // @connects *
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @widget list 4x2
 // @page items
 // @every 1h
@@ -45,17 +45,42 @@ const fail = (what, why) => {
 // A web address, the only kind of link a widget takes.
 const web = /^https?:\/\/\S+$/i;
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+// How old an item is, for the end of its row: "2 h" from its time; for a date Kolahal couldn't read,
+// "2 h" where it has a time and a year, else its day ("Thu 10 Dec") where it has a day and a month
+// ("Thursday, 10 December"); null without either.
+function age(it) {
+  if (it.time != null) return fmt.ago(it.time);
+  const date = (it.date || "").trim();
+  const now = Date.now();
+  const t = Date.parse(date);
+  // A date without a year can read as one long past: only a time in the last five years counts.
+  if (Number.isFinite(t) && t > now - 5 * 365 * 86400000 && t < now + 86400000) return fmt.ago(t / 1000);
+  const m = date.toLowerCase().match(/(\d{1,2})\s+([a-z]{3})[a-z]*\.?(?:,?\s+(\d{4}))?/) ||
+    date.toLowerCase().match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?/);
+  if (!m) return null;
+  const [day, month] = /\d/.test(m[1]) ? [Number(m[1]), MONTHS.indexOf(m[2])] : [Number(m[2]), MONTHS.indexOf(m[1])];
+  if (month < 0 || day < 1 || day > 31) return null;
+  // Without a year, the day is this year's, or last year's when this year's is still to come.
+  const year = Number(m[3]) || new Date(now).getFullYear();
+  let at = new Date(year, month, day, 12);
+  if (!m[3] && at.getTime() > now + 86400000) at = new Date(year - 1, month, day, 12);
+  return fmt.day(at.getTime() / 1000);
+}
+
 // An item as a row: its title, its picture, a tap opening it. On the page, its author under it and
-// how old it is at its end ("2 h"); an item with no time the feed can read has the date as the feed
-// wrote it under it instead.
+// how old it is at its end ("2 h"); an item whose date can't be read at all has the date as the
+// feed wrote it under it instead.
 const row = (it, more) => {
   const r = { title: (it.title || "").trim() || "(untitled)" };
   // An item's picture is an https address. A widget takes links up to 2000 characters.
   if (it.image && it.image.length <= 2000) r.image = it.image;
   if (more) {
-    const detail = [(it.author || "").trim(), it.time == null ? (it.date || "").trim() : ""].filter(Boolean).join(" · ");
+    const when = age(it);
+    const detail = [(it.author || "").trim(), when ? "" : (it.date || "").trim()].filter(Boolean).join(" · ");
     if (detail) r.detail = detail;
-    if (it.time != null) r.trailing = fmt.ago(it.time);
+    if (when) r.trailing = when;
   }
   // A row with no web link still shows; a tap on it does nothing.
   const link = (it.link || "").trim();
