@@ -739,11 +739,11 @@ until you switch them off:
   opens Plugins, where you switch it on again.
 - **Page**, for a plugin with a `@page` line or a call of `page.show`.
   When off, `gui <name>` doesn't offer or open it: it runs the plugin as its command does, and
-  `page.show` returns false, so the plugin writes to the log. A widget's button with
+  `page.show` returns false, so the plugin writes to the log. A widget's tap or menu entry with
   `page = "plugin"` runs it, and home turns to the log.
 
-A plugin's page opens from `gui <name>`, its widget and the page's own buttons. A typed command
-writes to the log, in either home style.
+A plugin's page opens from `gui <name>`, a tap or a menu entry on its widget, and a tap on the page
+itself. A typed command writes to the log, in either home style.
 
 In the terminal: `plugin widget <name> on|off` and `plugin page <name> on|off`. The switches stay
 through an update of the plugin, and a backup and `plugin export` keep them.
