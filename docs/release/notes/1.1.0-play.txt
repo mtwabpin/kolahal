@@ -1,0 +1,3 @@
+What's new:
+• Plugins you got from Get more plugins and never edited update by themselves, once a day. Turn it off in the Plugins tab.
+• Plugins have a puzzle piece for their icon.
