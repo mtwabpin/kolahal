@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,17 +17,22 @@ class ChartOnPageTest {
     private val words = listOf("3h 12m", "4h 5m", "2h 11m", "5h 12m", "3h 28m", "1h 36m", "3h 41m")
     private val bars = WidgetSpec.Chart(WidgetBase(), week, style = "bars", labels = days, texts = words)
 
-    /** The highest and the lowest, as marks with their words, in the order of the points. */
+    /**
+     * A line's highest and lowest, as marks with their words, in the order of the points. Bars have
+     * their highest alone: the lowest's label, on the plot's top line, would read as a tall neighbor's.
+     */
     @Test
     fun aPageCallsOutTheHighestAndTheLowest() {
+        val line = bars.copy(style = "line")
         assertEquals(
             listOf(WidgetSpec.ChartMark(4, "5h 12m"), WidgetSpec.ChartMark(6, "1h 36m")),
-            ChartMarks.shown(bars, WidgetSizes.Box.LARGE, page = true).marks,
+            ChartMarks.shown(line, WidgetSizes.Box.LARGE, page = true).marks,
         )
+        assertEquals(listOf(WidgetSpec.ChartMark(4, "5h 12m")), ChartMarks.shown(bars, WidgetSizes.Box.LARGE, page = true).marks)
         // Names alone call them out with their numbers.
         assertEquals(
             listOf(WidgetSpec.ChartMark(4, "312"), WidgetSpec.ChartMark(6, "96")),
-            ChartPoints.called(bars.copy(texts = emptyList())),
+            ChartPoints.called(line.copy(texts = emptyList())),
         )
     }
 

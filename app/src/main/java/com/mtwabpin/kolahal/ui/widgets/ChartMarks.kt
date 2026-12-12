@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,7 +33,7 @@ internal object ChartMarks {
      * the rings and the goal's line, in a small (1×1) one neither. Dots draw neither: they have no
      * height scale. Plain, Tonal and Split.
      * - On a plugin's [page], a large card whose chart has no marks of its own calls out its highest
-     *   and its lowest point as marks, with their words ([ChartPoints.called]).
+     *   point as a mark, and a line its lowest too, with their words ([ChartPoints.called]).
      */
     fun shown(spec: WidgetSpec.Chart, box: WidgetSizes.Box, page: Boolean = false): Shown {
         if (spec.style == "dots" || box == WidgetSizes.Box.SMALL) return Shown.NONE

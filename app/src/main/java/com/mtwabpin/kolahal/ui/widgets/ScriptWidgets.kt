@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:31]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -155,9 +155,9 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * - a text is a paragraph of every line, a stat shows every value, its label under the value, and an
  *   agenda every event ([pageTextDp], [pageStatDp], [pageAgendaDp]); a list, a text and an agenda
  *   lay out large at any height ([growsOnPage]);
- * - a chart names its points along the bottom, calls out its highest and lowest, and a finger on it
- *   picks a point ([ChartBody]); dots write each day under its dot where there is room, and a
- *   finger picks one ([DotsBody]);
+ * - a chart names its points along the bottom, calls out its highest (a line its lowest too), and a
+ *   finger on it picks a point ([ChartBody]); dots write each day under its dot where there is room,
+ *   and a finger picks one ([DotsBody]);
  * - a card's name is its own title, and a card without one has no name ([WidgetCard]).
  * A picture that shows whole is as tall as its shape through [LocalPagePictures], and a table, a
  * card of a page alone, is as tall as its rows ([pageTableDp]).

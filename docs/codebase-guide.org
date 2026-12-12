@@ -1006,7 +1006,7 @@ A page has the room a widget lacks, and no pager under a finger: =PageCards= giv
 (=WidgetParser.MAX_PAGE_ITEMS=) and is as tall as they are, with its footer under them
 (=pageListDp=); a text, a stat and an agenda show every word, value and event (=pageTextDp=,
 =pageStatDp=, =pageAgendaDp=); a card is named by its own title alone; and a large chart names its
-points along the bottom and calls out its highest and lowest point (=ChartPoints=,
+points along the bottom and calls out its highest point, a line its lowest too (=ChartPoints=,
 =ChartMarks.shown=). A finger on its plot picks a point (=detectPicks=), which only the head shows:
 it runs nothing, and the card's tap gives way, as does a sideways swipe of the page. For a screen
 reader the plot is an adjustable item. A month's dots there have the day under each dot, and are

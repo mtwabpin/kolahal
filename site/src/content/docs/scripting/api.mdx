@@ -1887,7 +1887,7 @@ widget.show({
 | `value` | text or a number, up to 40 | The headline over the chart. |
 | `label` | text, up to 60 | What the headline is. |
 | `labels` | a list of texts, up to 16 each | Two: words for the first and the last point, `Mon` and `Today`. Or a name for each point, the oldest first (with `series`, for each point of the longest), cut with the points to the last 60: a card writes the first and the last under the plot, and a screen reader hears each point it says by its name. On a plugin's [page](#pages), a large card writes as many names along the bottom as fit, the newest always. A list of another length keeps its first two. A name for each point needs Kolahal 0.5.38. |
-| `texts` | a list of texts, up to 16 each | Each point's value in words, the oldest first, such as `3h 41m` or `12°`, one for each point (another number is an error), cut with the points to the last 60. A screen reader says the points in these words, and on a plugin's [page](#pages) a large card calls out its highest and its lowest point with them, as marks, where it has no `marks` of its own (with names alone, with their numbers). With `series`, each series has its own `texts`, and the chart none. Needs Kolahal 0.5.38. |
+| `texts` | a list of texts, up to 16 each | Each point's value in words, the oldest first, such as `3h 41m` or `12°`, one for each point (another number is an error), cut with the points to the last 60. A screen reader says the points in these words, and on a plugin's [page](#pages) a large card calls out its highest point with them as a mark (a line its lowest too), where it has no `marks` of its own (with names alone, with their numbers). With `series`, each series has its own `texts`, and the chart none. Needs Kolahal 0.5.38. |
 | `summary` | text, up to 200 | What a screen reader says for the chart. |
 | `marks` | a list of up to 3 `{ at, label }` | Points to call out, such as a release day. `at` is the point's place in `points` as given, a whole number from 1; a mark on a point the 60-point cut dropped is left out. `label` is text, up to 12. On a line, a ring on the point; on bars, its bar in full color. A large card writes the labels at the plot's top, with a hairline down to a line's ring; of two labels that would touch, the later one shows. A wide card has the rings without labels; a `1x1` card, **Bold**, **Shape** and `dots` leave marks out. Needs Kolahal 0.5.28. |
 | `goal` | `{ value, label }` | A level to reach or to stay under, such as a budget: a dashed line across the plot. `value` is a number, needed; the scale takes it in, so a line under the goal is drawn under it. `label` is text, up to 16, beside the line at the plot's end on a large card. A wide card, **Bold** and **Shape** draw the line without the label; a `1x1` card and `dots` leave it out. Needs Kolahal 0.5.28. |
@@ -4004,12 +4004,12 @@ with these differences:
   where its size would leave one out, on a second row where one row is too short; an `agenda` shows
   every event of its days. For those three, the card's `size` is its least height.
 - A large `chart` has its `title` over its value where its `label` is another text, names its points
-  along the bottom where it has a name for each, and calls out its highest and its lowest point
-  where they have names or `texts` ([chart](#widgetshowdesc)). With names or `texts`, a finger on
-  its plot picks the point under it: its words take the value's place and its name the label's until
-  the finger lifts (without a `value`, both are on the label's line), and a drag sideways moves
-  along. A pick runs nothing, also on a card with a `tap`. A screen reader steps through the points
-  with a swipe up or down.
+  along the bottom where it has a name for each, and calls out its highest point (a line its lowest
+  too) where they have names or `texts` ([chart](#widgetshowdesc)). With names or `texts`, a finger
+  on its plot picks the point under it: its words take the value's place and its name the label's
+  until the finger lifts (without a `value`, both are on the label's line), and a drag sideways
+  moves along. A pick runs nothing, also on a card with a `tap`. A screen reader steps through the
+  points with a swipe up or down.
 - A large calendar of `dots` writes the day of the month under each dot, and a finger on a dot
   shows its day and its words, as a chart's point does.
 - An `image` with `fit = "fit"` is as tall as its picture's shape needs, up to three times its

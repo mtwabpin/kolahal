@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:38]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -96,8 +96,8 @@ internal const val POINTS = "Points"
  *   "In 24 hours" still say whose they are.
  * - On a plugin's page ([LocalOnPage]), a large card of a chart with a name for each point writes
  *   as many of them along the bottom as fit ([ChartPoints.bottomNames]), and one whose points have
- *   names or words calls out its highest and its lowest point with their words, as marks, where the
- *   plugin gave none of its own ([ChartMarks.shown]). There too a finger on the plot of a chart with
+ *   names or words calls out its highest point with its words, as a mark, and a line its lowest too,
+ *   where the plugin gave none of its own ([ChartMarks.shown]). There too a finger on the plot of a chart with
  *   names or words picks the point under it ([Plot]): while the finger is on the plot, the head says
  *   the point's words in the value's place and its name in the label's ([ChartPoints.picked]), and
  *   the head keeps its lines so a pick moves nothing. A chart without a value has no value's line,

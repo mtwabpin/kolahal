@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:38]
+// LAST_UPDATED: [2026-12-12 Sat 09:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -88,8 +88,10 @@ internal object ChartPoints {
     }
 
     /**
-     * The points a page calls out on [spec]'s plot, as marks ([ChartMarks.shown]): its highest and its
-     * lowest, each labeled with its words ([wordOf]), in the order of the points. They count the first
+     * The points a page calls out on [spec]'s plot, as marks ([ChartMarks.shown]): a line's highest and
+     * lowest, each labeled with its words ([wordOf]), in the order of the points; bars' highest alone.
+     * Marks' labels sit on the plot's top line, where the lowest bar's would read as its tall
+     * neighbor's value; a line has a hairline from each label down to its point. They count the first
      * series' points, as marks do. None for dots, for points without names or words ([hasWords]), and
      * where all are equal.
      */
@@ -100,7 +102,8 @@ internal object ChartPoints {
         val high = highest(points) ?: return emptyList()
         val low = lowest(points) ?: return emptyList()
         if (points[high] == points[low]) return emptyList()
-        return listOf(low, high).sorted().map { WidgetSpec.ChartMark(it + 1, wordOf(points, texts, it)) }
+        val shown = if (spec.style == "bars") listOf(high) else listOf(low, high)
+        return shown.sorted().map { WidgetSpec.ChartMark(it + 1, wordOf(points, texts, it)) }
     }
 
     /**
